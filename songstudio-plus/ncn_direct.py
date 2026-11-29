@@ -490,17 +490,25 @@ def plan_codes(root,out,mids):
 
 # Resume is a local verification cache, never a song database.
 # Bump this revision when parsing/output semantics change.
-RESUME_REVISION=2
+RESUME_REVISION=3
 RESUME_LIMIT=128*1024*1024
 
 def resume_key(midi):
     return os.path.normcase(str(midi))
 
+def verified_stamp(path):
+    before=file_stamp(path)
+    with path.open("rb") as stream:
+        digest=hashlib.file_digest(stream,"sha256").hexdigest()
+    if file_stamp(path)!=before:
+        raise ValueError("NCN component changed during verification")
+    return list(before)+[digest]
+
 def resume_stamp(parts,dest,code):
     return {"revision":RESUME_REVISION,"code":code,
-            "inputs":[[os.path.normcase(str(parts[k])),list(file_stamp(Path(parts[k])))]
+            "inputs":[[os.path.normcase(str(parts[k])),verified_stamp(Path(parts[k]))]
                       for k in ("midi","lyrics","cursor")],
-            "output":[os.path.normcase(str(dest)),list(file_stamp(dest))]}
+            "output":[os.path.normcase(str(dest)),verified_stamp(dest)]}
 
 def load_resume(out):
     cached={}
@@ -712,14 +720,15 @@ def _convert_locked(root,out,mids,index,progress,cancel,mode="retry"):
                                cached_with_credits=bool(old.get("credits")),
                                cached_with_warnings=bool(old.get("warnings")))
                     stats["fast_resumed"]+=1
-                elif mode=="failed_only" and (retained:=verify_report_skip(prior.get(key),before,parts,dest,code,prior_time)):
+                elif False:  # Legacy reports lack LYR/CUR digests; always revalidate.
+                    retained = {}
                     # Do not certify this as a current-parser cache entry.
                     cached.pop(key,None)
                     row.update(retained)
                     stats["report_skipped"]+=1
                 else:
                     cached.pop(key,None)
-                    inputs_before=[[os.path.normcase(str(parts[k])),list(file_stamp(Path(parts[k])))]
+                    inputs_before=[[os.path.normcase(str(parts[k])),verified_stamp(Path(parts[k]))]
                                    for k in ("midi","lyrics","cursor")]
                     row.update(convert_one(parts,dest,code,cancel))
                     if row["status"] in ("converted","skipped"):
