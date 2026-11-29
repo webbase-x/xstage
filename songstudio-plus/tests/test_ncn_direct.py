@@ -322,6 +322,24 @@ class ResumeVerificationTests(unittest.TestCase):
             self.assertEqual((changed["fast_resumed"],changed["failed"]),(1,1),changed)
             self.assertEqual((out/"00001.xmid").read_bytes(),existing)
 
+    def test_same_size_and_mtime_lyric_change_is_not_fast_resumed(self):
+        import os
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/"in";out=Path(d)/"out"
+            midi=fixture(root,["title","artist","C",""],body="abc")
+            self.assertEqual(direct.convert_folder(str(root),str(out))["converted"],1)
+            lyric=midi.with_suffix(".lyr")
+            stamp=lyric.stat()
+            target=out/"00001.xmid"
+            existing=target.read_bytes()
+            lyric.write_bytes(lyric.read_bytes().replace(b"abc",b"xyz"))
+            os.utime(lyric,ns=(stamp.st_atime_ns,stamp.st_mtime_ns))
+            self.assertEqual(lyric.stat().st_size,stamp.st_size)
+            self.assertEqual(lyric.stat().st_mtime_ns,stamp.st_mtime_ns)
+            result=direct.convert_folder(str(root),str(out))
+            self.assertEqual((result["fast_resumed"],result["failed"]),(0,1),result)
+            self.assertEqual(target.read_bytes(),existing)
+
     def test_deleted_or_modified_output_is_not_fast_resumed(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)/"in";out=Path(d)/"out"
