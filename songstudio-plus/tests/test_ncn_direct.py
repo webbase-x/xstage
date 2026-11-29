@@ -387,7 +387,7 @@ class ObservedMidiAndAlignmentTests(unittest.TestCase):
 
 
 class PriorReportRetryTests(unittest.TestCase):
-    def test_failed_only_mode_reuses_old_report_without_parser_cache(self):
+    def test_failed_only_mode_revalidates_old_report_without_parser_cache(self):
         import json
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as d:
@@ -404,7 +404,7 @@ class PriorReportRetryTests(unittest.TestCase):
             original=direct.convert_one
             with patch.object(direct,"convert_one",wraps=original) as convert:
                 result=direct.convert_folder(str(root),str(out),mode="failed_only")
-                self.assertEqual((result["report_skipped"],result["fast_resumed"],convert.call_count),(1,0,0),result)
+                self.assertEqual((result["report_skipped"],result["fast_resumed"],convert.call_count),(0,0,1),result)
             with patch.object(direct,"convert_one",wraps=original) as convert:
                 full=direct.convert_folder(str(root),str(out),mode="verify")
                 self.assertEqual((full["report_skipped"],full["skipped"],convert.call_count),(0,1,1),full)
