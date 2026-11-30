@@ -29,9 +29,13 @@ class NsdServiceManager(private val ctx: Context) {
         val wifi = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         synchronized(stateLock) {
             if (released || multicastLock != null) return
-            multicastLock = wifi.createMulticastLock("xstage_mirror_mdns").apply {
-                setReferenceCounted(false)
-                acquire()
+            try {
+                multicastLock = wifi.createMulticastLock("xstage_mirror_mdns").apply {
+                    setReferenceCounted(false)
+                    acquire()
+                }
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Unable to acquire multicast lock", e)
             }
         }
     }
@@ -48,11 +52,17 @@ class NsdServiceManager(private val ctx: Context) {
 
     private fun registerAttempt(service: MdnsService, attempt: Int) {
         if (released) return
-        val info = NsdServiceInfo().apply {
-            serviceName = service.name
-            serviceType = service.type
-            port = service.port
-            service.txt.forEach { (k, v) -> setAttribute(k, v) }
+        val info = try {
+            NsdServiceInfo().apply {
+                serviceName = service.name
+                serviceType = service.type
+                port = service.port
+                service.txt.forEach { (k, v) -> setAttribute(k, v) }
+            }
+        } catch (e: RuntimeException) {
+            synchronized(stateLock) { requested.remove(service) }
+            Log.w(TAG, "Invalid mDNS service metadata", e)
+            return
         }
         val listener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(actual: NsdServiceInfo) {
@@ -119,7 +129,11 @@ class NsdServiceManager(private val ctx: Context) {
         existing.forEach { listener ->
             try { manager.unregisterService(listener) } catch (_: Exception) { }
         }
-        if (lock?.isHeld == true) lock.release()
+        try {
+            if (lock?.isHeld == true) lock.release()
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Unable to release multicast lock", e)
+        }
     }
 
     private companion object {
