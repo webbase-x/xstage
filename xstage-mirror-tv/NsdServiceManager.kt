@@ -21,6 +21,7 @@ class NsdServiceManager(private val ctx: Context) {
     private val handler = Handler(Looper.getMainLooper())
     private val stateLock = Any()
     private var multicastLock: WifiManager.MulticastLock? = null
+    private val requested = mutableSetOf<MdnsService>()
     private val listeners = mutableSetOf<NsdManager.RegistrationListener>()
     @Volatile private var released = false
 
@@ -36,7 +37,13 @@ class NsdServiceManager(private val ctx: Context) {
     }
 
     fun register(services: List<MdnsService>) {
-        services.forEach { service -> registerAttempt(service, 0) }
+        synchronized(stateLock) {
+            if (released) return
+            services.forEach { service ->
+                val snapshot = service.copy(txt = service.txt.toMap())
+                if (requested.add(snapshot)) registerAttempt(snapshot, 0)
+            }
+        }
     }
 
     private fun registerAttempt(service: MdnsService, attempt: Int) {
@@ -87,11 +94,13 @@ class NsdServiceManager(private val ctx: Context) {
     }
 
     private fun scheduleRetry(service: MdnsService, attempt: Int) {
-        if (released) return
-        val next = (attempt + 1).coerceAtMost(RETRY_DELAYS_MS.lastIndex)
-        handler.postDelayed({
-            if (!released) registerAttempt(service, next)
-        }, RETRY_DELAYS_MS[attempt.coerceAtMost(RETRY_DELAYS_MS.lastIndex)])
+        synchronized(stateLock) {
+            if (released) return
+            val next = (attempt + 1).coerceAtMost(RETRY_DELAYS_MS.lastIndex)
+            handler.postDelayed({
+                if (!released) registerAttempt(service, next)
+            }, RETRY_DELAYS_MS[attempt.coerceAtMost(RETRY_DELAYS_MS.lastIndex)])
+        }
     }
 
     fun release() {
@@ -102,6 +111,7 @@ class NsdServiceManager(private val ctx: Context) {
             released = true
             existing = listeners.toList()
             listeners.clear()
+            requested.clear()
             lock = multicastLock
             multicastLock = null
         }
