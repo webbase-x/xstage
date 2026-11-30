@@ -428,6 +428,17 @@ try{
   };
   assert.equal((await retryDrive.getSqlite('sqlite12345')).length,3);
   assert.equal(calls,2,'An interrupted SQLite body must retry without returning partial bytes');
+  calls=0;
+  ctx.fetch=async()=>{
+    calls++;
+    if(calls===1||calls===3)return reply(503,{error:'busy'});
+    return {ok:true,status:200,headers:{get:()=>null},json:async()=>{throw new TypeError('Load failed');},arrayBuffer:async()=>{throw new TypeError('Load failed');}};
+  };
+  await assert.rejects(retryDrive.list("'root' in parents"),error=>error.code==='XSTAGE_DRIVE_RETRIES_EXHAUSTED');
+  assert.equal(calls,3,'HTTP and JSON body failures share one retry budget');
+  calls=0;
+  await assert.rejects(retryDrive.getSqlite('sqlite12345'),error=>error.code==='XSTAGE_DRIVE_RETRIES_EXHAUSTED');
+  assert.equal(calls,3,'HTTP and SQLite body failures share one retry budget');
 }finally{ctx.fetch=previousRetryFetch;}
 
 // An upload may exceed Google's short-lived access token lifetime. The first
