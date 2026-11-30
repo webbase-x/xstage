@@ -720,13 +720,8 @@ def _convert_locked(root,out,mids,index,progress,cancel,mode="retry"):
                                cached_with_credits=bool(old.get("credits")),
                                cached_with_warnings=bool(old.get("warnings")))
                     stats["fast_resumed"]+=1
-                elif False:  # Legacy reports lack LYR/CUR digests; always revalidate.
-                    retained = {}
-                    # Do not certify this as a current-parser cache entry.
-                    cached.pop(key,None)
-                    row.update(retained)
-                    stats["report_skipped"]+=1
                 else:
+                    # Legacy reports lack LYR/CUR digests; always revalidate.
                     cached.pop(key,None)
                     inputs_before=[[os.path.normcase(str(parts[k])),verified_stamp(Path(parts[k]))]
                                    for k in ("midi","lyrics","cursor")]
