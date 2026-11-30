@@ -139,7 +139,7 @@ class Drive {
       }
     }
   }
-  async fetch(url,options={}){
+  async fetch(url,options={},retry=true){
     const read=String(options.method||'GET').toUpperCase()==='GET'&&!options.body;
     const request=async()=>{
       const response=await this.signedFetch(url,options);
@@ -150,7 +150,7 @@ class Drive {
       }
       return response;
     };
-    const response=await (read?this.retryRead(request):request());
+    const response=await (read&&retry?this.retryRead(request):request());
     if(!response.ok){
       if(response.status===401)fail('Google ไม่ยืนยันสิทธิ์ Drive หลังต่ออายุ · กดเชื่อม Google แล้วทำต่อ');
       if(response.status===403)fail('ไม่มีสิทธิ์เขียน/อ่าน XStageKaraoke ใน Google Drive นี้ · ตรวจบัญชีและ drive.file');
@@ -168,7 +168,7 @@ class Drive {
       if(next)params.set('pageToken',next);
       // If the response body disconnects, replay this page, never the
       // previous pages. Malformed JSON remains a hard failure.
-      const result=await this.retryRead(async()=>(await this.fetch(API+'?'+params)).json());
+      const result=await this.retryRead(async()=>(await this.fetch(API+'?'+params,{},false)).json());
       if(!result || (result.files!=null&&!Array.isArray(result.files)) ||
          (result.nextPageToken!=null&&typeof result.nextPageToken!=='string'))
         fail('Google Drive ส่งรายการไฟล์ที่มีโครงสร้างไม่ถูกต้อง');
@@ -311,7 +311,7 @@ class Drive {
     return this.retryRead(()=>this.readSqliteOnce(id));
   }
   async readSqliteOnce(id){
-    const response=await this.fetch(API+'/'+driveId(id)+'?alt=media');
+    const response=await this.fetch(API+'/'+driveId(id)+'?alt=media',{},false);
     const max=192*1048576;
     if(Number(response.headers.get('Content-Length')||0)>max)
       fail('ฐานข้อมูล SQLite3 ใหญ่เกิน 192 MB');
