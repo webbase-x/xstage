@@ -222,7 +222,7 @@ def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchan
             stopped()
             media = _file(songs_root, parts)
             if not media.is_file() or _digest(media, cancel) != expected:
-                raise ValueError("ไฟล์บน Drive ไม่ตรงกับฐาน PC: " + asset)
+                raise ValueError("ขนาด/MD5 ไฟล์บน Drive ไม่ตรงกับฐาน PC: " + asset)
         with closing(sqlite3.connect(stage)) as db:
             for (payload,) in db.execute("SELECT payload FROM songs"):
                 row = json.loads(payload)
