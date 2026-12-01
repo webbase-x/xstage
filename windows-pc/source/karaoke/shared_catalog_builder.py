@@ -408,8 +408,17 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
     previous = _old_assets(old_file)
     if local_only:
         previous = {**_old_assets(root / "DB/songs.sqlite3"), **previous}
-    verified = list(_verified_rows(songs, Path(source_songs).resolve() if source_songs is not None else root,
-                                  references, cache_dir, cancel, full_verify, deduplicate))
+    verified = []
+    cached_count = 0
+    for index, entry in enumerate(_verified_rows(
+            songs, Path(source_songs).resolve() if source_songs is not None else root,
+            references, cache_dir, cancel, full_verify, deduplicate), 1):
+        _stop(cancel)
+        verified.append(entry)
+        cached_count += int(entry[2])
+        if progress and (index % 25 == 0 or index == len(songs)):
+            progress(dict(scanned=index, total=len(songs), reused=cached_count),
+                     "ตรวจไฟล์ใหม่และไฟล์เปลี่ยนแปลง XMID/XSK")
     current = {relative.casefold(): row[file_kind(row)]["md5Checksum"]
                for relative, row, _ in verified}
     if len(current) != len(verified):
