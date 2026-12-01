@@ -285,6 +285,39 @@ class SharedPcBuilderTests(unittest.TestCase):
         self.assertEqual(final["reused"], 0)
         self.assertEqual(final["generation"], removed["generation"])
 
+    def test_incremental_move_retains_previous_identity_and_rebinds_drive(self):
+        from karaoke.shared_catalog_builder import _pc_id, _unique_moves
+        cache = Path(self.tmp.name) / "index-cache"
+        build(self.root, cache_dir=cache)
+        db_path = self.root / "DB/songs.sqlite3"
+        identity = "legacy/custom/song-10001"
+        with closing(sqlite3.connect(db_path)) as db:
+            payload = json.loads(db.execute("SELECT payload FROM songs").fetchone()[0])
+            payload["webSongId"] = identity
+            payload["xmid"]["fileId"] = "OldDriveFile123"
+            payload["pendingDriveLink"] = False
+            db.execute("UPDATE songs SET id=?,web_song_id=?,payload=?",
+                       (_pc_id(identity), identity, json.dumps(payload)))
+            db.commit()
+        moved = self.root / "SONGS" / "ย้ายเพลง" / "new.xmid"
+        moved.parent.mkdir()
+        (self.songs / "10001.xmid").rename(moved)
+        result = build(self.root, cache_dir=cache)
+        self.assertEqual((result["added"], result["changed"], result["moved"],
+                          result["removed"]), (0, 0, 1, 0))
+        with closing(sqlite3.connect(db_path)) as db:
+            ident, raw = db.execute("SELECT web_song_id,payload FROM songs").fetchone()
+        self.assertEqual(ident, identity)
+        row = json.loads(raw)
+        self.assertEqual(row["xmid"]["path"], "SONGS/ย้ายเพลง/new.xmid")
+        self.assertEqual(row["xmid"]["fileId"], "")
+        self.assertTrue(row["pendingDriveLink"])
+        self.assertTrue(build(self.root, cache_dir=cache)["unchanged"])
+        self.assertEqual(_unique_moves({"old": ("hash", identity)},
+                                      {"new": "hash", "copy": "hash"}), {})
+        self.assertEqual(_unique_moves({"old": ("hash", identity), "copy": ("hash", "other")},
+                                      {"new": "hash"}), {})
+
     def test_fast_cache_keeps_verified_work_on_cancel(self):
         cache = Path(self.tmp.name) / "index-cache"
         for n in range(10002, 10030):
