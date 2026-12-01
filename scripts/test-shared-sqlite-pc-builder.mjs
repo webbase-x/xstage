@@ -119,6 +119,53 @@ try{
   wrongBase.run("UPDATE catalog_meta SET value='OTHER' WHERE key='pathBase'");
   const wrongBytes=wrongBase.export();wrongBase.close();
   await assert.rejects(scope.XStageDriveSQLite.read(wrongBytes));
+  // Separate PC and Drive roots: copy by the DB's exact relative path,
+  // never flatten or deduplicate across different destination paths.
+  const syncRoot=path.join(temp,'Separate Drive Library');
+  fs.mkdirSync(path.join(syncRoot,'SONGS/other'),{recursive:true});
+  fs.mkdirSync(path.join(syncRoot,'DB'),{recursive:true});
+  fs.copyFileSync(path.join(directory,'10001.xmid'),path.join(syncRoot,'SONGS/other/same.xmid'));
+  const syncScript=[
+    "import sys, threading",
+    "from pathlib import Path",
+    "from karaoke.portable_catalog_sync import sync_catalog",
+    "from karaoke.local_master import export_portable",
+    "home, drive = map(Path, sys.argv[1:3])",
+    "source=home/'SONGS'",
+    "relative=Path('MIDI/XMID/1/10001.xmid')",
+    "target=drive/'SONGS'/relative",
+    "plan=sync_catalog(home,source,drive)",
+    "assert plan['missing']==2 and not target.exists() and not plan['cloud_verified'],plan",
+    "target.parent.mkdir(parents=True)",
+    "target.write_bytes(b'conflicting user file')",
+    "blocked=sync_catalog(home,source,drive,copy=True)",
+    "assert blocked['conflict']==1 and blocked['copied']==0,blocked",
+    "assert target.read_bytes()==b'conflicting user file'",
+    "assert not (target.parent/'10002.xmid').exists()",
+    "target.unlink()",
+    "cancel=threading.Event(); cancel.set()",
+    "try: sync_catalog(home,source,drive,copy=True,cancel=cancel)",
+    "except InterruptedError: pass",
+    "else: raise AssertionError('cancel ignored')",
+    "assert not target.exists()",
+    "result=sync_catalog(home,source,drive,copy=True)",
+    "assert result['copied']==2 and not result['cloud_verified'],result",
+    "assert target.read_bytes()==(source/relative).read_bytes()",
+    "assert (drive/'SONGS/other/same.xmid').is_file()",
+    "repeat=sync_catalog(home,source,drive,copy=True)",
+    "assert repeat['identical']==2 and repeat['copied']==0,repeat",
+    "assert not (drive/'DB/songs.sqlite3').exists()",
+    "exported=export_portable(home,drive)",
+    "assert exported==drive/'DB/songs.sqlite3'",
+    "assert (home/'DB/songs.sqlite3').is_file()",
+    "print('PASS: separate PC/Drive sync, exact paths, conflicts, cancel, repeat and safe DB export')"
+  ].join('\n');
+  const syncResult=spawnSync(python,['-c',syncScript,root,syncRoot],{
+    encoding:'utf8',env:{...process.env,PYTHONPATH:source}});
+  assert.equal(syncResult.status,0,syncResult.stderr||syncResult.stdout||String(syncResult.error));
+  assert.equal((await scope.XStageDriveSQLite.read(new Uint8Array(
+    fs.readFileSync(path.join(syncRoot,'DB/songs.sqlite3'))))).songs.length,2);
+  console.log(syncResult.stdout.trim());
   const sqlite=new SQL.Database(dbBytes);
   assert.equal(sqlite.exec('PRAGMA quick_check(1)')[0].values[0][0],'ok');
   sqlite.close();
