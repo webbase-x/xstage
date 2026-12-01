@@ -289,6 +289,65 @@ def open_builder(app, initial_root=None, *, parent=None):
                 pass
         threading.Thread(target=worker, daemon=True, name="xstage-portable-sync").start()
 
+    def import_database():
+        if state["busy"] or getattr(app, "_shared_build_busy", False) or getattr(app, "scanning", False):
+            return
+        if app.settings.get("pending_online_master"):
+            status.set("เปิดโปรแกรมใหม่เพื่อใช้ฐานที่รอเปิดก่อนนำเข้า")
+            return
+        if not target.get():
+            change_target()
+        try:
+            _, root = drive_library(target.get(), explicit=True, remembered=target.get())
+            if not folder.get().strip():
+                raise ValueError("เลือกคลังเพลง PC ก่อนนำเข้าฐาน")
+            source = Path(folder.get()).resolve(strict=True)
+            if (source / "SONGS").is_dir():
+                source = source / "SONGS"
+            if not messagebox.askyesno("นำเข้า DB Online",
+                    "ตรวจไฟล์เพลงในคลัง PC ตามฐานจาก Drive\\n"
+                    "ไม่ดาวน์โหลดหรือแก้ไขเพลง · สำรองฐาน PC ก่อนเปิดใช้หลังเริ่มโปรแกรมใหม่",
+                    parent=panel, default="no"):
+                return
+        except (ValueError, OSError) as exc:
+            status.set(str(exc))
+            return
+        state["busy"] = True
+        app._shared_build_busy = True
+        stop.clear()
+        for button in (inspect, confirm, export_button, sync_button, import_button):
+            button.configure(state="disabled")
+        cancel.configure(state="normal")
+        status.set("กำลังตรวจฐาน Online กับคลังเพลง PC…")
+        def worker():
+            from .portable_catalog_sync import stage_import
+            try:
+                pending = stage_import(app.home, source, root, cancel=stop)
+                error = None
+            except Exception as exc:
+                pending, error = None, str(exc)
+            def done():
+                app._shared_build_busy = False
+                state["busy"] = False
+                if pending is not None:
+                    app.settings["pending_online_master"] = pending
+                    app.settings.pop("pending_pc_only", None)
+                    app.save_settings()
+                if not state["closed"]:
+                    for button in (inspect, confirm, export_button, sync_button, import_button):
+                        button.configure(state="normal")
+                    cancel.configure(state="disabled")
+                    status.set("ไม่สำเร็จ · " + error if error else
+                               "นำเข้าฐานแล้ว · เปิดโปรแกรมใหม่เพื่อใช้ฐานที่ตรวจสอบแล้ว")
+            try:
+                app.after(0, done)
+            except RuntimeError:
+                pass
+        threading.Thread(target=worker, daemon=True, name="xstage-portable-import").start()
+
+    import_button = ttk.Button(buttons, text="นำเข้า DB Online", command=import_database)
+    import_button.pack(side="left", padx=8)
+
     sync_button = ttk.Button(buttons, text="Sync เพลงตามฐาน PC", command=sync_songs)
     sync_button.pack(side="left", padx=8)
 
