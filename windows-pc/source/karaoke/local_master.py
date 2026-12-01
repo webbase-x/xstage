@@ -212,9 +212,25 @@ def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchan
     try:
         snapshot(source, stage)
         validate_shared(root, stage)
+        import json
+        # Validate every physical asset, not only the primary package. A
+        # multi-file Online row can carry IDs from a different Drive root.
+        # Until every consumer can rebind those IDs, fail closed on export.
+        from .portable_catalog_sync import _rows, _file, _digest
+        songs_root = (root / "SONGS").resolve(strict=True)
+        for asset, parts, expected in _rows(stage):
+            stopped()
+            media = _file(songs_root, parts)
+            if not media.is_file() or _digest(media, cancel) != expected:
+                raise ValueError("ไฟล์บน Drive ไม่ตรงกับฐาน PC: " + asset)
+        with closing(sqlite3.connect(stage)) as db:
+            for (payload,) in db.execute("SELECT payload FROM songs"):
+                row = json.loads(payload)
+                if any(row.get(key) is not None for key in
+                       ("midi", "audio", "video", "lyrics", "originalVideo", "cursor")):
+                    raise ValueError("ยังไม่รองรับการส่งฐานหลายไฟล์ไปคลัง Cloud ใหม่ · ไม่เผยแพร่ Drive File ID เดิม")
         # Drive file IDs belong to a particular cloud folder, not the PC
         # catalog. Resolve them from the selected folder at playback time.
-        import json
         with closing(sqlite3.connect(stage)) as db:
             for ident, payload, path, size in db.execute(
                     "SELECT id,payload,path,original_file_size FROM songs"):
