@@ -54,6 +54,31 @@ class DirectHardeningTests(unittest.TestCase):
             direct.scan(Path("root"),None)
         self.assertEqual(dirs,["normal"])
 
+    def test_verified_stamp_rejects_mutation_during_digest(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as d:
+            source=Path(d)/"source.lyr"
+            source.write_bytes(b"original")
+            real_digest=direct.hashlib.file_digest
+            def mutate(stream, algorithm):
+                digest=real_digest(stream, algorithm)
+                with source.open("ab") as writer:
+                    writer.write(b"changed")
+                return digest
+            with patch.object(direct.hashlib, "file_digest", side_effect=mutate):
+                with self.assertRaisesRegex(ValueError, "changed during verification"):
+                    direct.verified_stamp(source)
+
+    def test_verified_stamp_stable_file_has_expected_digest(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as d:
+            source=Path(d)/"source.lyr"
+            payload=b"original"
+            source.write_bytes(payload)
+            expected=list(direct.file_stamp(source))+[hashlib.sha256(payload).hexdigest()]
+            self.assertEqual(direct.verified_stamp(source),expected)
+            self.assertEqual(direct.verified_stamp(source),expected)
+
     def test_bounded_read_rejects_substituted_open_descriptor(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as d:
