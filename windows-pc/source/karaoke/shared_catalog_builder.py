@@ -190,7 +190,7 @@ def _files(root, cancel, source_songs=None):
             if file.is_symlink() or file.suffix.lower() not in (".xmid", ".xsk"):
                 continue
             relative = file.relative_to(songs).as_posix()
-            if any(c in (".", "..", "") or ":" in c for c in relative.split("/")):
+            if any(c in (".", "..", "") or ":" in c or chr(92) in c or chr(0) in c for c in relative.split("/")):
                 raise ValueError("พาธเพลงไม่ปลอดภัย: " + relative)
             files.append((relative, file))
             if len(files) > MAX_PACKAGES:
