@@ -134,7 +134,7 @@ def stage_import(home, source_songs, drive_root, *, cancel=None):
     Never replace the active PC DB. The caller records pending settings only
     after success; local_master.activate handles backup and restart activation.
     """
-    from .local_master import snapshot
+    from .local_master import snapshot, _catalog_fingerprint, _prepare_replacement
     home = Path(home).resolve(strict=True)
     source = Path(source_songs).resolve(strict=True)
     root = Path(inspect_layout(drive_root)["root"]).resolve(strict=True)
@@ -146,8 +146,20 @@ def stage_import(home, source_songs, drive_root, *, cancel=None):
     dbdir.mkdir(exist_ok=True)
     _safe_path(home, dbdir)
     pending = dbdir / ".online-pending.sqlite3"
-    if pending.exists() or pending.is_symlink():
-        raise ValueError("มีฐานรอเปิดอยู่แล้ว · เปิดโปรแกรมใหม่ก่อน")
+    _safe_path(home, pending)
+    previous = _catalog_fingerprint(pending, cancel)
+    if previous is not None:
+        # The builder retains its previous stage after activation. It is safe
+        # to replace only a stage whose generation is already active.
+        active = dbdir / "songs.sqlite3"
+        if not active.is_file():
+            raise ValueError("มีฐานรอเปิดอยู่แล้ว · เปิดโปรแกรมใหม่ก่อน")
+        def generation_of(file):
+            with closing(sqlite3.connect(file.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+                result = db.execute("SELECT value FROM catalog_meta WHERE key='generation'").fetchone()
+                return result[0] if result else None
+        if not generation_of(pending) or generation_of(pending) != generation_of(active):
+            raise ValueError("มีฐานรอเปิดอยู่แล้ว · เปิดโปรแกรมใหม่ก่อน")
     temporary = dbdir / (".portable-import-" + secrets.token_hex(16) + ".sqlite3")
     try:
         _stop(cancel)
@@ -167,7 +179,14 @@ def stage_import(home, source_songs, drive_root, *, cancel=None):
         if not generation or not generation[0]:
             raise ValueError("ฐาน Online ไม่มี generation")
         _stop(cancel)
-        _publish_exclusive(temporary, pending)
+        if previous is None:
+            _publish_exclusive(temporary, pending)
+        else:
+            if _catalog_fingerprint(pending, cancel) != previous:
+                raise ValueError("ฐานรอเปิดเปลี่ยนระหว่างนำเข้า")
+            _prepare_replacement(pending)
+            _stop(cancel)
+            os.replace(temporary, pending)
         return dict(root=str(home), generation=generation[0],
                     source_songs=str(source), local_only=True)
     finally:
