@@ -100,6 +100,15 @@ def sync_catalog(home, source_songs, drive_root, *, copy=False, cancel=None, pro
     validate_shared(home, dbfile)
     root = Path(inspect_layout(drive_root)["root"]).resolve(strict=True)
     dest = (root / "SONGS").resolve(strict=True)
+    return _sync_assets(dbfile, source, dest, copy=copy, cancel=cancel, progress=progress)
+
+
+def _sync_assets(dbfile, source, dest, *, copy=False, cancel=None, progress=None):
+    """Transfer missing assets in either direction, never replace existing files.
+
+    Each completed file is published atomically and serves as a checkpoint:
+    rerunning after cancellation or I/O failure skips already verified files.
+    """
     if not source.is_dir() or not dest.is_dir():
         raise ValueError("ต้องเลือก SONGS ต้นทางและปลายทางที่มีอยู่")
     if source != dest and (source in dest.parents or dest in source.parents):
@@ -112,7 +121,7 @@ def sync_catalog(home, source_songs, drive_root, *, copy=False, cancel=None, pro
         src, dst = _file(source, parts), _file(dest, parts)
         stats["total"] += 1
         if not src.is_file() or _digest(src, cancel) != expected:
-            raise ValueError("เพลงต้นทางไม่ตรงกับฐาน PC: " + path)
+            raise ValueError("เพลงต้นทางไม่ตรงกับฐาน (ขนาด/MD5): " + path)
         if dst.is_file():
             status = "identical" if _digest(dst, cancel) == expected else "conflict"
         else:
@@ -153,7 +162,7 @@ def sync_catalog(home, source_songs, drive_root, *, copy=False, cancel=None, pro
     return stats
 
 
-def stage_import(home, source_songs, drive_root, *, cancel=None):
+def stage_import(home, source_songs, drive_root, *, cancel=None, pull_missing=False, progress=None):
     """Validate a Drive snapshot against independent PC media before activation.
 
     Never replace the active PC DB. The caller records pending settings only
@@ -190,6 +199,11 @@ def stage_import(home, source_songs, drive_root, *, cancel=None):
         _stop(cancel)
         snapshot(incoming, temporary)
         validate_shared(home, temporary)
+        if pull_missing:
+            result = _sync_assets(temporary, (root / "SONGS").resolve(strict=True),
+                                  source, copy=True, cancel=cancel, progress=progress)
+            if result["conflict"]:
+                raise ValueError("ไฟล์เพลง PC ขัดแย้งกับ Online · ไม่เขียนทับ ไม่เปิดฐาน")
         count = 0
         for path, parts, expected in _rows(temporary):
             _stop(cancel)
