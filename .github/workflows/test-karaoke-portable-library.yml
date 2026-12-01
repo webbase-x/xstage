@@ -1,0 +1,37 @@
+name: Karaoke portable library integration
+on:
+  pull_request:
+    paths:
+      - 'windows-pc/source/karaoke/**'
+      - 'drive-sqlite.js'
+      - 'scripts/test-shared-sqlite-pc-builder.mjs'
+      - '.github/workflows/test-karaoke-portable-library.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: karaoke-portable-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  portable:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install SQLite WASM test dependency
+        run: npm install --no-save --package-lock=false --ignore-scripts sql.js@1.13.0
+      - name: Run real PC and Web SQLite portable integration
+        env:
+          PYTHON: python
+          PYTHONUTF8: '1'
+        run: node scripts/test-shared-sqlite-pc-builder.mjs
