@@ -126,3 +126,49 @@ def sync_catalog(home, source_songs, drive_root, *, copy=False, cancel=None, pro
         finally:
             tmp.unlink(missing_ok=True)
     return stats
+
+
+def stage_import(home, source_songs, drive_root, *, cancel=None):
+    """Validate a Drive snapshot against independent PC media before activation.
+
+    Never replace the active PC DB. The caller records pending settings only
+    after success; local_master.activate handles backup and restart activation.
+    """
+    from .local_master import snapshot
+    home = Path(home).resolve(strict=True)
+    source = Path(source_songs).resolve(strict=True)
+    root = Path(inspect_layout(drive_root)["root"]).resolve(strict=True)
+    if not source.is_dir():
+        raise ValueError("ไม่พบคลังเพลง PC")
+    incoming = root / "DB" / "songs.sqlite3"
+    validate_shared(root, incoming)
+    dbdir = home / "DB"
+    dbdir.mkdir(exist_ok=True)
+    _safe_path(home, dbdir)
+    pending = dbdir / ".online-pending.sqlite3"
+    if pending.exists() or pending.is_symlink():
+        raise ValueError("มีฐานรอเปิดอยู่แล้ว · เปิดโปรแกรมใหม่ก่อน")
+    temporary = dbdir / (".portable-import-" + secrets.token_hex(16) + ".sqlite3")
+    try:
+        _stop(cancel)
+        snapshot(incoming, temporary)
+        validate_shared(home, temporary)
+        count = 0
+        for path, parts, expected in _rows(temporary):
+            _stop(cancel)
+            media = _file(source, parts)
+            if not media.is_file() or _digest(media, cancel) != expected:
+                raise ValueError("เพลง PC ไม่ตรงกับฐาน Online: " + path)
+            count += 1
+        if not count:
+            raise ValueError("ฐานเพลงว่าง · ไม่เปิดแทนฐาน PC")
+        with closing(sqlite3.connect(temporary.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+            generation = db.execute("SELECT value FROM catalog_meta WHERE key='generation'").fetchone()
+        if not generation or not generation[0]:
+            raise ValueError("ฐาน Online ไม่มี generation")
+        _stop(cancel)
+        _publish_exclusive(temporary, pending)
+        return dict(root=str(home), generation=generation[0],
+                    source_songs=str(source), local_only=True)
+    finally:
+        temporary.unlink(missing_ok=True)
