@@ -128,7 +128,7 @@ class SharedSongLibrary:
     def _safe_parts(path):
         parts = str(path or "").split("/")
         safe = len(parts) >= 2 and parts[0] == "SONGS" and all(
-            part not in ("", ".", "..") and ":" not in part and chr(92) not in part
+            part not in ("", ".", "..") and ":" not in part and chr(92) not in part and chr(0) not in part
             for part in parts)
         return parts if safe else None
 
