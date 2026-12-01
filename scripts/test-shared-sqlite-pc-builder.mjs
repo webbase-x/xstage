@@ -254,6 +254,47 @@ try{
     encoding:'utf8',env:{...process.env,PYTHONPATH:source}});
   assert.equal(multiResult.status,0,multiResult.stderr||multiResult.stdout||String(multiResult.error));
   console.log(multiResult.stdout.trim());
+  // Reverse sync uses the same verified snapshot, and a completed file
+  // remains a safe checkpoint after an interrupted transfer.
+  fs.writeFileSync(path.join(multiDrive,'DB/songs.sqlite3'),multiBytes);
+  const pullHome=path.join(temp,'Reverse PC App');
+  const pullSongs=path.join(temp,'Reverse PC Songs');
+  fs.mkdirSync(pullHome);fs.mkdirSync(pullSongs);
+  const pullScript=[
+    "import sys,threading",
+    "from pathlib import Path",
+    "from karaoke.portable_catalog_sync import stage_import",
+    "home,source,drive=map(Path,sys.argv[1:4])",
+    "pending=home/'DB/.online-pending.sqlite3'",
+    "conflict=source/'legacy/song.json'",
+    "conflict.parent.mkdir(parents=True)",
+    "conflict.write_bytes(b'user conflict')",
+    "try: stage_import(home,source,drive,pull_missing=True)",
+    "except ValueError: pass",
+    "else: raise AssertionError('reverse conflict ignored')",
+    "assert not pending.exists() and not (source/'legacy/song.mid').exists()",
+    "assert conflict.read_bytes()==b'user conflict'",
+    "conflict.unlink()",
+    "stop=threading.Event()",
+    "def interrupt(info):",
+    "    if info['copied']==1: stop.set()",
+    "try: stage_import(home,source,drive,pull_missing=True,cancel=stop,progress=interrupt)",
+    "except InterruptedError: pass",
+    "else: raise AssertionError('reverse cancellation ignored')",
+    "assert not pending.exists()",
+    "assert len([f for f in source.rglob('*') if f.is_file()])==1",
+    "updates=[]",
+    "result=stage_import(home,source,drive,pull_missing=True,progress=updates.append)",
+    "assert pending.is_file() and result['generation']",
+    "assert updates[-1]['identical']==1 and updates[-1]['copied']==3,updates",
+    "assert all((source/f.relative_to(drive/'SONGS')).read_bytes()==f.read_bytes() for f in (drive/'SONGS').rglob('*') if f.is_file())",
+    "assert not (home/'DB/songs.sqlite3').exists()",
+    "print('PASS: reverse transfer, conflict protection, interruption and incremental resume')"
+  ].join('\n');
+  const pullResult=spawnSync(python,['-c',pullScript,pullHome,pullSongs,multiDrive],{
+    encoding:'utf8',env:{...process.env,PYTHONPATH:source}});
+  assert.equal(pullResult.status,0,pullResult.stderr||pullResult.stdout||String(pullResult.error));
+  console.log(pullResult.stdout.trim());
   // Malformed sidecar metadata must not be silently ignored.
   const invalid=new SQL.Database(multiBytes);
   invalid.run('UPDATE songs SET payload=? WHERE web_song_id=?',[
