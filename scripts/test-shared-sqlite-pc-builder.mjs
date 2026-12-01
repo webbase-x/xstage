@@ -74,6 +74,51 @@ try{
     /^[0-9a-f]{32}$/.test(song.xmid.md5Checksum)));
   const regenerated=await scope.XStageDriveSQLite.create('snapshot',catalog.songs,[], 'from-online');
   assert.equal((await scope.XStageDriveSQLite.read(regenerated)).songs.length,2);
+  // Move only the portable library: no absolute path or optional SoundFont
+  // directory may be required, including after Online re-exports the DB.
+  const moved=path.join(temp,'คลังเพลง ย้ายเครื่อง');
+  fs.mkdirSync(path.join(moved,'DB'),{recursive:true});
+  fs.cpSync(path.join(root,'SONGS'),path.join(moved,'SONGS'),{recursive:true});
+  const movedDb=path.join(moved,'DB/songs.sqlite3');
+  const verifyMoved=[
+    "import sys",
+    "from pathlib import Path",
+    "from karaoke.shared_song_library import SharedSongLibrary",
+    "root=Path(sys.argv[1]).resolve()",
+    "pc=SharedSongLibrary(root,{})",
+    "assert pc.count()==2",
+    "rows=pc.search('เพลง')",
+    "assert len(rows)==2",
+    "assert all(Path(pc.get(row['id'])['path']).is_relative_to(root/'SONGS') for row in rows)",
+    "assert all(Path(pc.get(row['id'])['path']).is_file() for row in rows)"
+  ].join('\n');
+  for(const bytes of [dbBytes,regenerated]){
+    fs.writeFileSync(movedDb,bytes);
+    const movedResult=spawnSync(python,['-c',verifyMoved,moved],{
+      encoding:'utf8',env:{...process.env,PYTHONPATH:source}});
+    assert.equal(movedResult.status,0,movedResult.stderr||movedResult.stdout||String(movedResult.error));
+  }
+  // Full nested path must survive Web serialization without truncation.
+  const longRelative=Array(12).fill('ก'.repeat(90)).join('/')+'/10001.xmid';
+  const original=catalog.songs[0];
+  const longSong={...original,originalRelativePath:longRelative,
+    xmid:{...original.xmid,path:'SONGS/'+longRelative}};
+  const longDb=await scope.XStageDriveSQLite.create('snapshot',[longSong]);
+  assert.equal((await scope.XStageDriveSQLite.read(longDb)).songs[0].originalRelativePath,longRelative);
+  // Matching but unsafe payload/path pairs must not pass the shared reader.
+  for(const bad of ['../outside.xmid','nested//song.xmid','C:/song.xmid','nested/./song.xmid','nested/']){
+    const badSong={...original,originalRelativePath:bad,xmid:{...original.xmid,path:'SONGS/'+bad}};
+    await assert.rejects(scope.XStageDriveSQLite.create('snapshot',[badSong]));
+    const altered=new SQL.Database(regenerated);
+    altered.run('UPDATE songs SET path=?,original_relative_path=?,payload=? WHERE web_song_id=?',
+      ['SONGS/'+bad,bad,JSON.stringify(badSong),original.webSongId]);
+    const alteredBytes=altered.export();altered.close();
+    await assert.rejects(scope.XStageDriveSQLite.read(alteredBytes));
+  }
+  const wrongBase=new SQL.Database(regenerated);
+  wrongBase.run("UPDATE catalog_meta SET value='OTHER' WHERE key='pathBase'");
+  const wrongBytes=wrongBase.export();wrongBase.close();
+  await assert.rejects(scope.XStageDriveSQLite.read(wrongBytes));
   const sqlite=new SQL.Database(dbBytes);
   assert.equal(sqlite.exec('PRAGMA quick_check(1)')[0].values[0][0],'ok');
   sqlite.close();
