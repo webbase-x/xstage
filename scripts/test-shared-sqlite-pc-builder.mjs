@@ -74,6 +74,129 @@ try{
     /^[0-9a-f]{32}$/.test(song.xmid.md5Checksum)));
   const regenerated=await scope.XStageDriveSQLite.create('snapshot',catalog.songs,[], 'from-online');
   assert.equal((await scope.XStageDriveSQLite.read(regenerated)).songs.length,2);
+  // Move only the portable library: no absolute path or optional SoundFont
+  // directory may be required, including after Online re-exports the DB.
+  const moved=path.join(temp,'คลังเพลง ย้ายเครื่อง');
+  fs.mkdirSync(path.join(moved,'DB'),{recursive:true});
+  const movedSongs=path.join(moved,'SONGS','MIDI','XMID','1');
+  fs.mkdirSync(movedSongs,{recursive:true});
+  for(const file of fs.readdirSync(directory))
+    fs.copyFileSync(path.join(directory,file),path.join(movedSongs,file));
+  assert.ok(fs.statSync(path.join(moved,'SONGS')).isDirectory());
+  assert.ok(fs.statSync(path.join(moved,'DB')).isDirectory());
+  const movedDb=path.join(moved,'DB/songs.sqlite3');
+  const verifyMoved=[
+    "import sys",
+    "from pathlib import Path",
+    "from karaoke.shared_song_library import SharedSongLibrary",
+    "root=Path(sys.argv[1]).resolve(strict=True)",
+    "assert (root/\'SONGS\').is_dir() and (root/\'DB\').is_dir(), (str(root), list(root.iterdir()))",
+    "pc=SharedSongLibrary(root,{})",
+    "assert pc.count()==2",
+    "rows=pc.search('เพลง')",
+    "assert len(rows)==2",
+    "assert all(Path(pc.get(row['id'])['path']).is_relative_to(root/'SONGS') for row in rows)",
+    "assert all(Path(pc.get(row['id'])['path']).is_file() for row in rows)"
+  ].join('\n');
+  for(const bytes of [dbBytes,regenerated]){
+    fs.writeFileSync(movedDb,bytes);
+    const movedResult=spawnSync(python,['-c',verifyMoved,moved],{
+      encoding:'utf8',env:{...process.env,PYTHONPATH:source}});
+    assert.equal(movedResult.status,0,movedResult.stderr||movedResult.stdout||String(movedResult.error));
+  }
+  // Full nested path must survive Web serialization without truncation.
+  const longRelative=Array(12).fill('ก'.repeat(90)).join('/')+'/10001.xmid';
+  const original=catalog.songs[0];
+  const longSong={...original,originalRelativePath:longRelative,
+    xmid:{...original.xmid,path:'SONGS/'+longRelative}};
+  const longDb=await scope.XStageDriveSQLite.create('snapshot',[longSong]);
+  assert.equal((await scope.XStageDriveSQLite.read(longDb)).songs[0].originalRelativePath,longRelative);
+  // Matching but unsafe payload/path pairs must not pass the shared reader.
+  for(const bad of ['../outside.xmid','nested//song.xmid','C:/song.xmid','nested/./song.xmid','nested/']){
+    const badSong={...original,originalRelativePath:bad,xmid:{...original.xmid,path:'SONGS/'+bad}};
+    await assert.rejects(scope.XStageDriveSQLite.create('snapshot',[badSong]));
+    const altered=new SQL.Database(regenerated);
+    altered.run('UPDATE songs SET path=?,original_relative_path=?,payload=? WHERE web_song_id=?',
+      ['SONGS/'+bad,bad,JSON.stringify(badSong),original.webSongId]);
+    const alteredBytes=altered.export();altered.close();
+    await assert.rejects(scope.XStageDriveSQLite.read(alteredBytes));
+  }
+  const wrongBase=new SQL.Database(regenerated);
+  wrongBase.run("UPDATE catalog_meta SET value='OTHER' WHERE key='pathBase'");
+  const wrongBytes=wrongBase.export();wrongBase.close();
+  await assert.rejects(scope.XStageDriveSQLite.read(wrongBytes));
+  // Separate PC and Drive roots: copy by the DB's exact relative path,
+  // never flatten or deduplicate across different destination paths.
+  const syncRoot=path.join(temp,'Separate Drive Library');
+  fs.mkdirSync(path.join(syncRoot,'SONGS/other'),{recursive:true});
+  fs.mkdirSync(path.join(syncRoot,'DB'),{recursive:true});
+  fs.copyFileSync(path.join(directory,'10001.xmid'),path.join(syncRoot,'SONGS/other/same.xmid'));
+  const syncScript=[
+    "import sys, threading",
+    "from pathlib import Path",
+    "from karaoke.portable_catalog_sync import sync_catalog",
+    "from karaoke.local_master import export_portable",
+    "home, drive = map(Path, sys.argv[1:3])",
+    "source=home/'SONGS'",
+    "relative=Path('MIDI/XMID/1/10001.xmid')",
+    "target=drive/'SONGS'/relative",
+    "plan=sync_catalog(home,source,drive)",
+    "assert plan['missing']==2 and not target.exists() and not plan['cloud_verified'],plan",
+    "target.parent.mkdir(parents=True)",
+    "target.write_bytes(b'conflicting user file')",
+    "blocked=sync_catalog(home,source,drive,copy=True)",
+    "assert blocked['conflict']==1 and blocked['copied']==0,blocked",
+    "assert target.read_bytes()==b'conflicting user file'",
+    "assert not (target.parent/'10002.xmid').exists()",
+    "target.unlink()",
+    "cancel=threading.Event(); cancel.set()",
+    "try: sync_catalog(home,source,drive,copy=True,cancel=cancel)",
+    "except InterruptedError: pass",
+    "else: raise AssertionError('cancel ignored')",
+    "assert not target.exists()",
+    "result=sync_catalog(home,source,drive,copy=True)",
+    "assert result['copied']==2 and not result['cloud_verified'],result",
+    "assert target.read_bytes()==(source/relative).read_bytes()",
+    "assert (drive/'SONGS/other/same.xmid').is_file()",
+    "repeat=sync_catalog(home,source,drive,copy=True)",
+    "assert repeat['identical']==2 and repeat['copied']==0,repeat",
+    "assert not (drive/'DB/songs.sqlite3').exists()",
+    "exported=export_portable(home,drive)",
+    "assert exported==drive/'DB/songs.sqlite3'",
+    "assert (home/'DB/songs.sqlite3').is_file()",
+    "from karaoke.portable_catalog_sync import stage_import",
+    "from karaoke.local_master import activate",
+    "from karaoke.shared_song_library import SharedSongLibrary",
+    "pc2=home.parent/'Independent PC App'",
+    "pc2.mkdir()",
+    "local_songs=home.parent/'Independent Music'",
+    "import shutil",
+    "shutil.copytree(source,local_songs)",
+    "bad=local_songs/relative",
+    "original=bad.read_bytes(); bad.write_bytes(b'wrong music')",
+    "try: stage_import(pc2,local_songs,drive)",
+    "except ValueError: pass",
+    "else: raise AssertionError('mismatched local music accepted')",
+    "assert not (pc2/'DB/.online-pending.sqlite3').exists()",
+    "bad.write_bytes(original)",
+    "pending=stage_import(pc2,local_songs,drive)",
+    "assert not (pc2/'DB/songs.sqlite3').exists()",
+    "settings={'pending_online_master':pending}",
+    "activate(pc2,pc2/'data',settings,installed=True)",
+    "assert Path(settings['shared_source_songs']).resolve(strict=True)==local_songs.resolve(strict=True), (settings, str(local_songs))",
+    "assert not settings.get('shared_drive_root')",
+    "pc=SharedSongLibrary(pc2,settings,database=pc2/'DB/songs.sqlite3')",
+    "assert pc.count()==2",
+    "assert all(Path(pc.get(row['id'])['path']).resolve(strict=True).is_relative_to(local_songs.resolve(strict=True)) for row in pc.search('เพลง'))",
+    "assert stage_import(pc2,local_songs,drive)['generation']==pending['generation']",
+    "print('PASS: separate PC/Drive sync, exact paths, conflicts, cancel, repeat, safe export and import')"
+  ].join('\n');
+  const syncResult=spawnSync(python,['-c',syncScript,root,syncRoot],{
+    encoding:'utf8',env:{...process.env,PYTHONPATH:source}});
+  assert.equal(syncResult.status,0,syncResult.stderr||syncResult.stdout||String(syncResult.error));
+  assert.equal((await scope.XStageDriveSQLite.read(new Uint8Array(
+    fs.readFileSync(path.join(syncRoot,'DB/songs.sqlite3'))))).songs.length,2);
+  console.log(syncResult.stdout.trim());
   const sqlite=new SQL.Database(dbBytes);
   assert.equal(sqlite.exec('PRAGMA quick_check(1)')[0].values[0][0],'ok');
   sqlite.close();

@@ -206,11 +206,19 @@ final class NativeCatalogStore implements AutoCloseable {
             require("xstage-sqlite3-v1".equals(scalar(db, "SELECT value FROM catalog_meta WHERE key='format'", null)) &&
                     "1".equals(scalar(db, "SELECT value FROM catalog_meta WHERE key='schemaVersion'", null)) &&
                     "snapshot".equals(scalar(db, "SELECT value FROM catalog_meta WHERE key='kind'", null)) &&
-                    "shared-v1".equals(scalar(db, "SELECT value FROM catalog_meta WHERE key='pcSchema'", null)), "Unsupported SQLite catalog schema");
+                    "shared-v1".equals(scalar(db, "SELECT value FROM catalog_meta WHERE key='pcSchema'", null)) &&
+                    "SONGS".equals(scalar(db, "SELECT value FROM catalog_meta WHERE key='pathBase'", null)), "Unsupported SQLite catalog schema");
             // Verify required tables/columns without materializing all rows.
-            try (Cursor ignored = db.rawQuery("SELECT ordinal,id,web_song_id,payload,code,title,artist,playable FROM songs LIMIT 0", null)) {
+            try (Cursor ignored = db.rawQuery("SELECT ordinal,id,web_song_id,payload,code,title,artist,playable,path,original_relative_path FROM songs LIMIT 0", null)) {
                 ignored.getColumnCount();
             }
+            if (fullCheck) require("0".equals(scalar(db,
+                    "SELECT EXISTS(SELECT 1 FROM songs WHERE path IS NULL OR original_relative_path IS NULL " +
+                    "OR original_relative_path=\'\' OR path<>\'SONGS/\'||original_relative_path " +
+                    "OR instr(path,char(0))>0 OR instr(path,char(92))>0 OR instr(path,\':\')>0 " +
+                    "OR instr(path,\'//\')>0 OR instr(path||\'/\',\'/./\')>0 " +
+                    "OR instr(path||\'/\',\'/../\')>0 OR substr(path,-1)=\'/\')", null)),
+                    "Invalid portable song path");
             valid = true;
             return db;
         } finally { if (!valid) db.close(); }

@@ -23,9 +23,9 @@ def shared_root(value):
     if not root.is_dir() or root.is_symlink() or root.name in ("", ".", ".."):
         raise ValueError("เลือกโฟลเดอร์หลักที่ใช้งานจริงบน Google Drive for desktop")
     root = root.resolve(strict=True)
-    required = ("SONGS", "SOUNDFONT", "DB")
+    required = ("SONGS", "DB")
     if any(not (root / item).is_dir() or (root / item).is_symlink() for item in required):
-        raise ValueError("คลังที่เลือกต้องมีโครงสร้าง SONGS, SOUNDFONT และ DB; ตั้งค่าโฟลเดอร์ก่อน")
+        raise ValueError("คลังที่เลือกต้องมีโครงสร้าง SONGS และ DB; ตั้งค่าโฟลเดอร์ก่อน")
     db = root / "DB" / "songs.sqlite3"
     if not db.is_file() or db.is_symlink():
         raise ValueError("ยังไม่มี DB/songs.sqlite3 บน Google Drive PC ห้ามสร้างฐานว่างแทน")
@@ -74,7 +74,7 @@ def summary(root_value):
 
 def _local_media(root, relative, *, source_songs=None):
     """Resolve exact Online relative location, never guess by song title/code."""
-    if not isinstance(relative, str) or not relative.strip():
+    if not isinstance(relative, str) or not relative.strip() or chr(0) in relative:
         return None
     normalized = relative.replace(chr(92), "/")
     path = PurePosixPath(normalized)

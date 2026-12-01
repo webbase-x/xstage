@@ -24,6 +24,11 @@ function pcKind(row){
 }
 function catalogText(value,max){return typeof value==='string'||typeof value==='number'?String(value).trim().slice(0,max):'';}
 function catalogFields(row){return [catalogText(row.firstLyric??row.first_lyric,512),catalogText(row.rhythm,80),catalogText(row.keySignature??row.key_signature,40),catalogText(row.bpm,32)];}
+// A portable catalog must never silently change a filename or resolve outside SONGS.
+function safeRelativePath(value){
+  return typeof value==='string' && value.length>0 &&
+    !value.split('/').some(p=>!p||p==='.'||p==='..'||p.includes(':')||p.includes('\\')||p.includes('\0'));
+}
 function pcSearch(row){return [row.code,row.title,row.artist,...catalogFields(row).slice(0,2)].map(x=>String(x||'')).join(' ').normalize('NFC').toLowerCase();}
 const CDN='https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.13.0/';
 const CDN_FALLBACK='https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/';
@@ -166,11 +171,10 @@ async function create(kind,songs,removes=[],generation=''){
         if(!/^SONGS\//i.test(cloudPath))
           fail('ไฟล์เพลงต้องอยู่ใต้ XStageKaraoke/SONGS: '+row.webSongId);
         const relativeCloudPath=/^SONGS\/(.+)$/i.exec(cloudPath)?.[1]||'';
-        const originalPath=String(relativeCloudPath||row.originalRelativePath||'')
-          .replaceAll('\\','/').slice(0,1024);
+        const originalPath=relativeCloudPath;
         // The relative path is the exact location under XStageKaraoke/SONGS.
         // Reject paths that cannot be mapped identically on PC and Online.
-        if(!originalPath||originalPath.startsWith('/')||originalPath.split('/').some(p=>!p||p==='.'||p==='..'||p.includes(':')))
+        if(!safeRelativePath(originalPath))
           fail('พาธเพลงไม่ตรงโครงสร้าง SONGS: '+originalPath);
         const pcPath='SONGS/'+originalPath;
         const pcPathKey=pcPath.toLowerCase();
@@ -230,6 +234,7 @@ async function read(bytes){
       .map(row=>String(row[1])));
     const indexed=columns.has('midi_md5')&&columns.has('midi_size');
     const shared=metadata.pcSchema==='shared-v1';
+    if(shared&&metadata.pathBase!=='SONGS')fail('ฐาน SQLite ไม่ได้อ้างอิง SONGS');
     if(shared&&!['id','ordinal','path','kind','search','duplicate_of','duplicate_state'].every(c=>columns.has(c)))
       fail('ฐาน SQLite ไม่ครบโครงสร้าง PC/Online ร่วม');
     const rowsSql=shared
@@ -245,8 +250,8 @@ async function read(bytes){
       try{song=JSON.parse(payload);}catch{fail('ข้อมูล JSON ในแถว SQLite ไม่ถูกต้อง');}
       if(!validId(id)||song?.webSongId!==id)fail('รหัสอ้างอิงในฐานเพลงไม่ตรงกัน');
       if(shared){
-        const relative=String(song.originalRelativePath||'').replaceAll('\\','/');
-        if(pcSongId!==pcId(id)||portablePath!=='SONGS/'+relative||portableKind!==pcKind(song))
+        const relative=song.originalRelativePath;
+        if(!safeRelativePath(relative)||pcSongId!==pcId(id)||portablePath!=='SONGS/'+relative||portableKind!==pcKind(song))
           fail('รหัสหรือเส้นทางเพลง PC ไม่ตรงกับข้อมูล Online');
       }
       if(indexed){
