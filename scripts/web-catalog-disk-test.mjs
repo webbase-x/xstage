@@ -42,3 +42,61 @@ assert.equal(got.fromDisk,false);
 got=await api.getOrFetch({owner:'another-account:root',pointer,fetcher});
 assert.equal(got.fromDisk,false,'never expose other account bytes');
 console.log('PASS: simulated OPFS streaming persistence, revision reuse, checksum and account scope');
+
+
+// Exercise the actual app fallback when OPFS is not available (e.g. private
+// browsing or a legacy browser). A new File ID with the same verified bytes
+// must reuse the persistent parsed snapshot; a changed hash must not.
+const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+const start=app.indexOf('function catalogContentKey(');
+const end=app.indexOf('// Native APK catalog transport:',start);
+assert.ok(start>=0&&end>start);
+const pieces=new Map();
+const fallback={
+  state:{authId:1,catalogCache:new Map()},DOMException,console,
+  window:{XStageImportCore:env.XStageImportCore,
+    XStageDriveSQLite:{read:async()=>({schemaVersion:1,kind:'snapshot',generation:'g',songs:[]})}},
+  loadCatalogPiece:async(owner,key)=>pieces.get(JSON.stringify([owner,key])),
+  saveCatalogPiece:async(owner,key,data)=>pieces.set(JSON.stringify([owner,key]),data),
+  readCatalogBytes:async response=>new Uint8Array(await response.arrayBuffer()),
+  privateFile:async()=>{requests++;return new Response(bytes);}
+};
+vm.runInNewContext(app.slice(start,end),fallback);
+const full={...pointer,schemaVersion:1,layoutVersion:6,directFile:true,format:'xstage-sqlite3-v1',generation:'first'};
+const initial=requests;
+await fallback.readPublishedCatalog(full,'token',{sub:'account:root'});
+assert.equal(requests,initial+1);
+fallback.state.catalogCache.clear();
+await fallback.readPublishedCatalog({...full,catalogFileId:'drive-B',generation:'second'},'token',{sub:'account:root'});
+assert.equal(requests,initial+1,'fallback persistent cache must reuse identical verified bytes');
+await assert.rejects(fallback.readPublishedCatalog({...full,contentMD5:md5(changed)},'token',{sub:'account:root'}),/MD5/);
+assert.equal(requests,initial+2);
+await fallback.readPublishedCatalog(full,'token',{sub:'different-root'});
+assert.equal(requests,initial+3,'fallback cache must isolate library scope');
+
+// Cloud binding must verify every sidecar before modifying ANY Drive ID.
+const bindStart=app.indexOf('function getFileId(');
+const bindEnd=app.indexOf('function requestHeaders(',bindStart);
+assert.ok(bindStart>=0&&bindEnd>bindStart);
+const folderMime='application/vnd.google-apps.folder';
+const entries={
+  ROOT:[{id:'SONGS_123',name:'SONGS',mimeType:folderMime,parents:['ROOT']}],
+  SONGS_123:[
+    {id:'MIDI_123',name:'song.mid',mimeType:'audio/midi',size:'200',md5Checksum:md5(bytes),parents:['SONGS_123']},
+    {id:'LYRIC_123',name:'song.json',mimeType:'application/json',size:'200',md5Checksum:md5(bytes),parents:['SONGS_123']}
+  ]
+};
+const binding={state:{token:'token',libraryRootId:'ROOT'},DOMException,
+  isRetiredDriveRoot:()=>false,
+  driveList:async q=>entries[q.match(/^'([^']+)'/)[1]].filter(x=>q.includes("name='"+x.name+"'"))};
+vm.runInNewContext(app.slice(bindStart,bindEnd),binding);
+const song={sourceFormat:'MIDI',pendingDriveLink:true,
+  midi:{path:'SONGS/song.mid',size:200,md5Checksum:md5(bytes),fileId:''},
+  lyrics:{path:'SONGS/song.json',size:200,md5Checksum:md5(changed),fileId:''}};
+assert.equal(binding.playable(song),true);
+await assert.rejects(binding.resolvePcDriveLink(song,'token'),/MD5/);
+assert.equal(song.midi.fileId,'');assert.equal(song.lyrics.fileId,'');assert.equal(song.pendingDriveLink,true);
+song.lyrics.md5Checksum=md5(bytes);
+await binding.resolvePcDriveLink(song,'token');
+assert.equal(song.midi.fileId,'MIDI_123');assert.equal(song.lyrics.fileId,'LYRIC_123');assert.equal(song.pendingDriveLink,false);
+console.log('PASS: fallback cache content identity and atomic Cloud media binding');
