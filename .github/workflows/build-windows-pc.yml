@@ -1,4 +1,4 @@
-name: X-Stage Karaoke PC installer candidate (v1.0.90)
+name: X-Stage Karaoke PC installer candidate
 
 on:
   workflow_dispatch:
@@ -37,6 +37,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       ready: ${{ steps.verify.outputs.ready }}
+      version: ${{ steps.verify.outputs.version }}
+      build: ${{ steps.verify.outputs.build }}
     steps:
       - uses: actions/checkout@v5
       - id: verify
@@ -44,8 +46,9 @@ jobs:
         run: |
           if [ -f windows-pc/source/Build-Source.ps1 ] &&
              [ -f windows-pc/source/karaoke/continuous_medley.py ] &&
-             python3 -c "import json,sys; m=json.load(open('windows-pc/manifest.json')); sys.exit(0 if m.get('source_imported') is True and m.get('version')=='1.0.90' and m.get('build')==1090 else 1)"; then
+             python3 -c "import json,sys,re; m=json.load(open('windows-pc/manifest.json')); sys.exit(0 if m.get('source_imported') is True and re.fullmatch(r'[0-9]+[.][0-9]+[.][0-9]+', str(m.get('version'))) and type(m.get('build')) is int and m['build']>0 else 1)"; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
+            python3 -c "import json; m=json.load(open('windows-pc/manifest.json')); print('version='+m['version']); print('build='+str(m['build']))" >> "$GITHUB_OUTPUT"
             echo "Windows source verified and imported; installer build can proceed."
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
@@ -71,8 +74,8 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $meta = Get-Content windows-pc/manifest.json -Raw | ConvertFrom-Json
-          if ($meta.source_imported -ne $true -or $meta.version -ne '1.0.90' -or $meta.build -ne 1090) {
-            throw 'Windows v1.0.90 source is not imported. Upload the SHA-256 verified source ZIP before building.'
+          if ($meta.source_imported -ne $true -or $meta.version -ne '${{ needs.inspect-windows-source.outputs.version }}' -or $meta.build -ne [int]'${{ needs.inspect-windows-source.outputs.build }}') {
+            throw 'Windows source import or candidate identity verification failed.'
           }
           if (-not (Test-Path windows-pc/source/Build-Source.ps1) -or
               -not (Test-Path windows-pc/source/karaoke/continuous_medley.py)) {
@@ -426,7 +429,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v6
         with:
-          name: X-Stage-Karaoke-PC-Windows-v1.0.90-build1090-CANDIDATE
+          name: X-Stage-Karaoke-PC-Windows-v${{ needs.inspect-windows-source.outputs.version }}-build${{ needs.inspect-windows-source.outputs.build }}-CANDIDATE
           if-no-files-found: error
           retention-days: 30
           path: |
