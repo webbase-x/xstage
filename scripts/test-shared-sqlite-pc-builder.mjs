@@ -158,7 +158,32 @@ try{
     "exported=export_portable(home,drive)",
     "assert exported==drive/'DB/songs.sqlite3'",
     "assert (home/'DB/songs.sqlite3').is_file()",
-    "print('PASS: separate PC/Drive sync, exact paths, conflicts, cancel, repeat and safe DB export')"
+    "from karaoke.portable_catalog_sync import stage_import",
+    "from karaoke.local_master import activate",
+    "from karaoke.shared_song_library import SharedSongLibrary",
+    "pc2=home.parent/'Independent PC App'",
+    "pc2.mkdir()",
+    "local_songs=home.parent/'Independent Music'",
+    "import shutil",
+    "shutil.copytree(source,local_songs)",
+    "bad=local_songs/relative",
+    "original=bad.read_bytes(); bad.write_bytes(b'wrong music')",
+    "try: stage_import(pc2,local_songs,drive)",
+    "except ValueError: pass",
+    "else: raise AssertionError('mismatched local music accepted')",
+    "assert not (pc2/'DB/.online-pending.sqlite3').exists()",
+    "bad.write_bytes(original)",
+    "pending=stage_import(pc2,local_songs,drive)",
+    "assert not (pc2/'DB/songs.sqlite3').exists()",
+    "settings={'pending_online_master':pending}",
+    "activate(pc2,pc2/'data',settings,installed=True)",
+    "assert settings['shared_source_songs']==str(local_songs)",
+    "assert not settings.get('shared_drive_root')",
+    "pc=SharedSongLibrary(pc2,settings,database=pc2/'DB/songs.sqlite3')",
+    "assert pc.count()==2",
+    "assert all(Path(pc.get(row['id'])['path']).is_relative_to(local_songs) for row in pc.search('เพลง'))",
+    "assert stage_import(pc2,local_songs,drive)['generation']==pending['generation']",
+    "print('PASS: separate PC/Drive sync, exact paths, conflicts, cancel, repeat, safe export and import')"
   ].join('\n');
   const syncResult=spawnSync(python,['-c',syncScript,root,syncRoot],{
     encoding:'utf8',env:{...process.env,PYTHONPATH:source}});
