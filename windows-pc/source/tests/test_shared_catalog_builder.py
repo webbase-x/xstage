@@ -254,6 +254,37 @@ class SharedPcBuilderTests(unittest.TestCase):
         self.assertEqual(SharedSongLibrary(self.root,{}).search("10001")[0]["title"],"เพลงใหม่ยาวกว่า")
         self.assertFalse((self.root/"DB/songs.sqlite3-wal").exists())
 
+    def test_incremental_snapshot_noop_and_changed_rows(self):
+        cache = Path(self.tmp.name) / "index-cache"
+        first = build(self.root, cache_dir=cache)
+        db = self.root / "DB/songs.sqlite3"
+        before = db.read_bytes()
+        stamp = db.stat().st_mtime_ns
+        repeat = build(self.root, cache_dir=cache)
+        self.assertTrue(repeat["unchanged"])
+        self.assertEqual(repeat["generation"], first["generation"])
+        self.assertEqual(repeat["reused"], 1)
+        self.assertEqual(db.read_bytes(), before)
+        self.assertEqual(db.stat().st_mtime_ns, stamp)
+        self.assertEqual(list((self.root / "BACKUP").glob("*.bak")), [])
+        second_midi = bytearray(self.midi)
+        second_midi[13] = 97
+        extra = self.songs / "10002.xmid"
+        extra.write_bytes(_xmid("10002", "เพลงใหม่", "ศิลปิน", bytes(second_midi)))
+        added = build(self.root, cache_dir=cache)
+        self.assertEqual(added["accepted"], 2)
+        self.assertEqual(added["reused"], 1)
+        self.assertNotEqual(added["generation"], first["generation"])
+        extra.unlink()
+        removed = build(self.root, cache_dir=cache)
+        self.assertEqual(removed["accepted"], 1)
+        self.assertNotEqual(removed["generation"], added["generation"])
+        self.assertEqual(SharedSongLibrary(self.root, {}).count(), 1)
+        final = build(self.root, cache_dir=cache, full_verify=True)
+        self.assertTrue(final["unchanged"])
+        self.assertEqual(final["reused"], 0)
+        self.assertEqual(final["generation"], removed["generation"])
+
     def test_fast_cache_keeps_verified_work_on_cancel(self):
         cache = Path(self.tmp.name) / "index-cache"
         for n in range(10002, 10030):
