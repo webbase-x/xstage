@@ -175,6 +175,38 @@ def _old_ids(path):
         return {}
 
 
+def _old_assets(path):
+    """Read previous package identities without trusting old cloud file IDs."""
+    if not path.is_file():
+        return {}
+    try:
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+            result = {}
+            for rel, ident, payload in db.execute(
+                    "SELECT original_relative_path,web_song_id,payload FROM songs"):
+                row = json.loads(payload)
+                media = row.get("xmid") or row.get("xsk")
+                if not isinstance(media, dict) or not isinstance(ident, str):
+                    continue
+                digest = str(media.get("md5Checksum", "")).lower()
+                if re.fullmatch(r"[0-9a-f]{32}", digest) and re.fullmatch(r"[A-Za-z0-9_./:-]{1,240}", ident):
+                    result[str(rel).casefold()] = (digest, ident)
+            return result
+    except (sqlite3.Error, ValueError, TypeError, AttributeError):
+        return {}
+
+
+def _unique_moves(previous, current):
+    """Recognize only unambiguous one-to-one moves of identical packages."""
+    from collections import Counter
+    old_counts = Counter(digest for digest, _ in previous.values())
+    new_counts = Counter(current.values())
+    missing = {digest: (key, ident) for key, (digest, ident) in previous.items()
+               if key not in current and old_counts[digest] == 1}
+    return {key: missing[digest] for key, digest in current.items()
+            if key not in previous and new_counts[digest] == 1 and digest in missing}
+
+
 def _files(root, cancel, source_songs=None):
     songs = Path(source_songs).resolve(strict=True) if source_songs is not None else root / "SONGS"
     if not songs.is_dir():
@@ -373,11 +405,32 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
     old_ids = _old_ids(old_file)
     if local_only:
         old_ids = {**_old_ids(root / "DB/songs.sqlite3"), **old_ids}
+    previous = _old_assets(old_file)
+    if local_only:
+        previous = {**_old_assets(root / "DB/songs.sqlite3"), **previous}
+    verified = list(_verified_rows(songs, Path(source_songs).resolve() if source_songs is not None else root,
+                                  references, cache_dir, cancel, full_verify, deduplicate))
+    current = {relative.casefold(): row[file_kind(row)]["md5Checksum"]
+               for relative, row, _ in verified}
+    if len(current) != len(verified):
+        raise ValueError("พบชื่อไฟล์ซ้ำบน Windows")
+    moves = _unique_moves(previous, current)
     old_id_owners = {value: key for key, value in old_ids.items()}
+    for key, (old_key, ident) in moves.items():
+        old_ids[key] = ident
+        old_id_owners[ident] = key
+    moved_from = {old_key for old_key, _ in moves.values()}
+    changes = {
+        "added": sum(key not in previous and key not in moves for key in current),
+        "changed": sum(key in previous and previous[key][0] != digest for key, digest in current.items()),
+        "moved": len(moves),
+        "removed": sum(key not in current and key not in moved_from for key in previous),
+        "unchanged_files": sum(key in previous and previous[key][0] == digest for key, digest in current.items()),
+    }
     seen_web_ids = set()
     rows, midi_hashes, paths, codes, ids = [], set(), set(), set(), set()
     duplicates = reused = 0
-    for index, (relative, row, cached) in enumerate(_verified_rows(songs, Path(source_songs).resolve() if source_songs is not None else root, references, cache_dir, cancel, full_verify, deduplicate), 1):
+    for index, (relative, row, cached) in enumerate(verified, 1):
         reused += int(cached)
         _stop(cancel)
         key = relative.casefold()
@@ -422,7 +475,7 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
         raise ValueError("ไม่พบ MIDI ที่อ่านได้และไม่ซ้ำกัน")
     if not publish:
         return {"scanned": len(songs), "accepted": len(rows),
-                "duplicates": duplicates, "reused": reused,
+                "duplicates": duplicates, "reused": reused, **changes,
                 "pending_drive_ids": sum(bool(row.get("pendingDriveLink")) for _, row in rows)}
     if local_database is None:
         generation = _unchanged_generation(old_file, rows, cancel)
@@ -431,7 +484,7 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
             if _hash(old_file) != original_signature:
                 raise ValueError("ฐานเปลี่ยนระหว่างตรวจ · กรุณาตรวจใหม่")
             return {"scanned": len(songs), "accepted": len(rows),
-                    "duplicates": duplicates, "reused": reused,
+                    "duplicates": duplicates, "reused": reused, **changes,
                     "generation": generation, "database": str(old_file),
                     "unchanged": True,
                     "pending_drive_ids": sum(bool(row.get("pendingDriveLink")) for _, row in rows)}
@@ -524,7 +577,7 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
                 raise ValueError("ฐาน Drive เปลี่ยนระหว่างทำงาน · ฐาน PC บันทึกแล้ว")
         os.replace(cloud_stage, old_file)  # same Drive volume, atomic local replacement
         return {"scanned": len(songs), "accepted": len(rows),
-                "duplicates": duplicates, "reused": reused, "generation": generation,
+                "duplicates": duplicates, "reused": reused, **changes, "generation": generation,
                 "database": str(old_file),
                 "pending_drive_ids": sum(bool(row.get("pendingDriveLink")) for _, row in rows)}
     finally:
