@@ -315,6 +315,48 @@ def _verified_rows(songs, root, references, cache_dir, cancel, full_verify, fing
             cache.commit()
 
 
+def _insert_values(ident, ordinal, row):
+    return (ident, ordinal, row["webSongId"],
+        "SONGS/" + row["originalRelativePath"], "MIDI",
+        unicodedata.normalize("NFC",
+        " ".join(str(row.get(k, "")) for k in ("code","title","artist","firstLyric","rhythm"))).lower(),
+        row["sourceFormat"], row["code"], row["title"], row["artist"],
+        row["sourceFormat"], row["originalFilename"],
+        row["originalRelativePath"], row["originalFileSize"],
+        row["sourceCode"], row["midiSize"], row.get("midiHash"),
+        json.dumps(row, ensure_ascii=False, separators=(",",":")),
+        row["firstLyric"], row["rhythm"], row["keySignature"], row["bpm"])
+
+
+def _unchanged_generation(path, rows, cancel):
+    """Compare canonical snapshot rows; retain generation on an exact no-op."""
+    if not path.is_file():
+        return None
+    try:
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+            meta = dict(db.execute("SELECT key,value FROM catalog_meta"))
+            if any(meta.get(k) != v for k, v in {
+                "format": "xstage-sqlite3-v1", "schemaVersion": "1",
+                "kind": "snapshot", "pcSchema": "shared-v1", "pathBase": "SONGS"
+            }.items()) or not meta.get("generation"):
+                return None
+            if db.execute("SELECT COUNT(*) FROM songs").fetchone()[0] != len(rows):
+                return None
+            if db.execute("SELECT COUNT(*) FROM removed_songs").fetchone()[0]:
+                return None
+            columns = INSERT.split("(", 1)[1].split(")", 1)[0]
+            for ordinal, ((ident, row), existing) in enumerate(zip(
+                    rows, db.execute("SELECT " + columns + " FROM songs ORDER BY ordinal"))):
+                _stop(cancel)
+                if _insert_values(ident, ordinal, row) != existing:
+                    return None
+            if db.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok":
+                return None
+            return meta["generation"]
+    except (sqlite3.Error, ValueError, TypeError):
+        return None
+
+
 def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=None, full_verify=False, deduplicate=True, local_database=None, source_songs=None, local_only=False):
     """Create fresh verified snapshot; atomically replace after explicit consent."""
     root = _root(root_value, local_only=local_only)
@@ -382,6 +424,17 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
         return {"scanned": len(songs), "accepted": len(rows),
                 "duplicates": duplicates, "reused": reused,
                 "pending_drive_ids": sum(bool(row.get("pendingDriveLink")) for _, row in rows)}
+    if local_database is None:
+        generation = _unchanged_generation(old_file, rows, cancel)
+        if generation is not None:
+            _stop(cancel)
+            if _hash(old_file) != original_signature:
+                raise ValueError("ฐานเปลี่ยนระหว่างตรวจ · กรุณาตรวจใหม่")
+            return {"scanned": len(songs), "accepted": len(rows),
+                    "duplicates": duplicates, "reused": reused,
+                    "generation": generation, "database": str(old_file),
+                    "unchanged": True,
+                    "pending_drive_ids": sum(bool(row.get("pendingDriveLink")) for _, row in rows)}
     for directory in ("DB", "CACHE", "BACKUP"):
         (root / directory).mkdir(parents=True, exist_ok=True)
     # Share the same advisory lock namespace as the browser importer.
@@ -418,16 +471,7 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
                                "kind": "snapshot", "generation": generation,
                                "pcSchema": "shared-v1", "pathBase": "SONGS"}.items()])
             for ordinal, (ident, row) in enumerate(rows):
-                db.execute(INSERT, (ident, ordinal, row["webSongId"],
-                    "SONGS/" + row["originalRelativePath"], "MIDI",
-                    unicodedata.normalize("NFC",
-                        " ".join(str(row.get(k, "")) for k in ("code","title","artist","firstLyric","rhythm"))).lower(),
-                    row["sourceFormat"], row["code"], row["title"], row["artist"],
-                    row["sourceFormat"], row["originalFilename"],
-                    row["originalRelativePath"], row["originalFileSize"],
-                    row["sourceCode"], row["midiSize"], row.get("midiHash"),
-                    json.dumps(row, ensure_ascii=False, separators=(",",":")),
-                    row["firstLyric"], row["rhythm"], row["keySignature"], row["bpm"]))
+                db.execute(INSERT, _insert_values(ident, ordinal, row))
             db.commit()
             if db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                 raise ValueError("SQLite ที่สร้างไม่ผ่าน integrity_check")
