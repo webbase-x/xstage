@@ -243,6 +243,11 @@ try{
     "assert result['copied']==4 and not result['cloud_verified'],result",
     "assert all((target/f.relative_to(source)).read_bytes()==f.read_bytes() for f in source.rglob('*') if f.is_file())",
     "assert sync_catalog(home,source,drive,copy=True)['identical']==4",
+    "from karaoke.local_master import export_portable",
+    "try: export_portable(home,drive)",
+    "except ValueError as error: assert 'Drive File ID' in str(error),str(error)",
+    "else: raise AssertionError('stale multi-file cloud IDs published')",
+    "assert not (drive/'DB/songs.sqlite3').exists()",
     "print('PASS: multi-file Online catalog sync verifies all assets and preserves conflicts')"
   ].join('\n');
   const multiResult=spawnSync(python,['-c',multiTest,multiHome,multiDrive],{
