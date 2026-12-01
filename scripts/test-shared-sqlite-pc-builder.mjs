@@ -244,10 +244,7 @@ try{
     "assert all((target/f.relative_to(source)).read_bytes()==f.read_bytes() for f in source.rglob('*') if f.is_file())",
     "assert sync_catalog(home,source,drive,copy=True)['identical']==4",
     "from karaoke.local_master import export_portable",
-    "try: export_portable(home,drive)",
-    "except ValueError as error: assert 'Drive File ID' in str(error),str(error)",
-    "else: raise AssertionError('stale multi-file cloud IDs published')",
-    "assert not (drive/'DB/songs.sqlite3').exists()",
+    "assert export_portable(home,drive)==drive/'DB/songs.sqlite3'",
     "print('PASS: multi-file Online catalog sync verifies all assets and preserves conflicts')"
   ].join('\n');
   const multiResult=spawnSync(python,['-c',multiTest,multiHome,multiDrive],{
@@ -256,7 +253,13 @@ try{
   console.log(multiResult.stdout.trim());
   // Reverse sync uses the same verified snapshot, and a completed file
   // remains a safe checkpoint after an interrupted transfer.
-  fs.writeFileSync(path.join(multiDrive,'DB/songs.sqlite3'),multiBytes);
+  const exportedMulti=await scope.XStageDriveSQLite.read(new Uint8Array(fs.readFileSync(path.join(multiDrive,'DB/songs.sqlite3'))));
+  assert.ok(exportedMulti.songs.every(song=>song.pendingDriveLink===true));
+  for(const song of exportedMulti.songs)
+    for(const key of ['midi','audio','lyrics','video'])
+      if(song[key])assert.equal(song[key].fileId,'','must never export stale cloud IDs');
+  const republished=await scope.XStageDriveSQLite.create('snapshot',exportedMulti.songs,[],'pending-multi');
+  assert.equal((await scope.XStageDriveSQLite.read(republished)).songs.length,2);
   const pullHome=path.join(temp,'Reverse PC App');
   const pullSongs=path.join(temp,'Reverse PC Songs');
   fs.mkdirSync(pullHome);fs.mkdirSync(pullSongs);
