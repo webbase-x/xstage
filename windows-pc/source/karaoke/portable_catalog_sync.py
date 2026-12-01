@@ -48,19 +48,44 @@ def _file(root, parts):
 
 
 def _rows(dbfile):
+    """Yield each verified physical asset once, including Online media pairs.
+
+    The primary reference must match the indexed path. Every additional
+    reference is validated before any copy; never infer sidecar filenames.
+    """
+    seen = {}
     with closing(sqlite3.connect(dbfile.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
         for path, payload in db.execute("SELECT path,payload FROM songs ORDER BY ordinal"):
-            parts = SharedSongLibrary._safe_parts(path)
-            if parts is None:
-                raise ValueError("พาธไม่ปลอดภัย: " + str(path))
             row = json.loads(payload)
-            media = row.get("xmid") or row.get("xsk")
-            if not isinstance(media, dict) or media.get("path") != path:
-                raise ValueError("ไม่รองรับการส่งไฟล์ประเภทนี้โดยอัตโนมัติ: " + path)
-            size, digest = media.get("size"), str(media.get("md5Checksum", "")).lower()
-            if type(size) is not int or size < 1 or len(digest) != 32 or any(c not in "0123456789abcdef" for c in digest):
-                raise ValueError("ข้อมูลตรวจสอบไฟล์ไม่ครบ: " + path)
-            yield path, parts[1:], (size, digest)
+            primary = next((row.get(key) for key in ("xmid", "xsk", "midi", "audio", "video")
+                            if isinstance(row.get(key), dict) and row[key].get("path")), None)
+            if primary is None or primary.get("path") != path:
+                raise ValueError("พาธเพลงหลักไม่ตรงฐาน: " + str(path))
+            for key in ("xmid", "xsk", "midi", "audio", "video", "lyrics", "originalVideo", "cursor"):
+                media = row.get(key)
+                if media is None:
+                    continue
+                if not isinstance(media, dict):
+                    raise ValueError("ข้อมูลไฟล์ไม่ถูกต้อง: " + str(path))
+                asset = media.get("path")
+                parts = SharedSongLibrary._safe_parts(asset)
+                if not isinstance(asset, str) or parts is None:
+                    raise ValueError("พาธไม่ปลอดภัย: " + str(asset))
+                size = media.get("size")
+                if isinstance(size, str) and size.isascii() and size.isdecimal():
+                    size = int(size)
+                digest = str(media.get("md5Checksum", "")).lower()
+                if type(size) is not int or size < 1 or len(digest) != 32 or any(c not in "0123456789abcdef" for c in digest):
+                    raise ValueError("ข้อมูลตรวจสอบไฟล์ไม่ครบ: " + asset)
+                expected = (size, digest)
+                folded = asset.casefold()
+                previous = seen.get(folded)
+                if previous is not None:
+                    if previous != (asset, expected):
+                        raise ValueError("พาธหรือข้อมูลไฟล์ขัดแย้ง: " + asset)
+                    continue
+                seen[folded] = (asset, expected)
+                yield asset, parts[1:], expected
 
 
 def sync_catalog(home, source_songs, drive_root, *, copy=False, cancel=None, progress=None):
