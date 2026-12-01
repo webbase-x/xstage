@@ -100,3 +100,27 @@ song.lyrics.md5Checksum=md5(bytes);
 await binding.resolvePcDriveLink(song,'token');
 assert.equal(song.midi.fileId,'MIDI_123');assert.equal(song.lyrics.fileId,'LYRIC_123');assert.equal(song.pendingDriveLink,false);
 console.log('PASS: fallback cache content identity and atomic Cloud media binding');
+
+
+// Publication uses fresh folder listings and validates pending rows as a
+// group; an incomplete Google Drive desktop sync cannot publish stale IDs.
+const importer=readFileSync(new URL('../cloud-import.js',import.meta.url),'utf8');
+const cloudStart=importer.indexOf('async function bindPendingCatalogRows(');
+const cloudEnd=importer.indexOf('async function loadCatalog(',cloudStart);
+assert.ok(cloudStart>=0&&cloudEnd>cloudStart);
+const cloud={MIME_FOLDER:folderMime,isRetiredDriveRoot:()=>false,
+  driveId:id=>id,fail:message=>{throw Error(message);}};
+vm.runInNewContext(importer.slice(cloudStart,cloudEnd),cloud);
+let lists=0;
+const drive={list:async q=>{lists++;return entries[q.match(/^'([^']+)'/)[1]];}};
+const pending={...song,pendingDriveLink:true,midi:{...song.midi,fileId:''},
+  lyrics:{...song.lyrics,fileId:'',md5Checksum:md5(changed)}};
+const rows=new Map([['song',pending]]);
+await assert.rejects(cloud.bindPendingCatalogRows(drive,'ROOT',rows),/MD5/);
+assert.equal(rows.get('song').midi.fileId,'');
+pending.lyrics.md5Checksum=md5(bytes);lists=0;
+assert.equal(await cloud.bindPendingCatalogRows(drive,'ROOT',rows),1);
+assert.equal(lists,2,'each shared folder must be listed once per verification');
+assert.equal(rows.get('song').lyrics.fileId,'LYRIC_123');
+assert.equal(rows.get('song').pendingDriveLink,false);
+console.log('PASS: Cloud publication binds only complete verified portable media groups');
