@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
-const begin=app.indexOf('async function resolvePcDriveLink(');
+const begin=app.indexOf('async function verifyPortableMedia(');
 const end=app.indexOf('\nfunction playable(',begin);
 assert.ok(begin>0&&end>begin,'Web must expose the on-demand PC Drive ID resolver');
 const code=app.slice(begin,end);
@@ -16,18 +16,23 @@ const files=[
  {id:'actualDriveSong100',name:'10001.xmid',parents:['bucketFolder100'],
   mimeType:'application/octet-stream',size:'300',md5Checksum:'a'.repeat(32)}
 ];
-let queries=0;
-const resolver=new Function('state','driveList','getFileId','DOMException',
+let queries=0,retired=false;
+const resolver=new Function('state','driveList','getFileId','DOMException','isRetiredDriveRoot',
   code+';return resolvePcDriveLink;')(state,async q=>{
     queries++;
     const match=q.match(/^'([^']+)' in parents and name='([^']+)' and trashed=false$/);
     assert.ok(match,'resolver must constrain parent and exact filename in Drive query');
     return files.filter(x=>x.parents.includes(match[1])&&x.name===match[2]);
-  },media=>media?.fileId||'',DOMException);
+  },media=>media?.fileId||'',DOMException,()=>retired);
 const song=()=>({pendingDriveLink:true,xmid:{fileId:'',
   path:'SONGS/MIDI/XMID/1/10001.xmid',size:300,
   md5Checksum:'a'.repeat(32)}});
 const expected=song();
+retired=true;
+await assert.rejects(resolver(expected,token),/Google Drive/);
+assert.equal(queries,0,'Retired root must not issue any Drive query');
+assert.equal(expected.xmid.fileId,'');
+retired=false;
 await resolver(expected,token);
 assert.equal(expected.xmid.fileId,'actualDriveSong100');
 assert.equal(expected.pendingDriveLink,false);
