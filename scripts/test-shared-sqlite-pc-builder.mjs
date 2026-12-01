@@ -78,13 +78,19 @@ try{
   // directory may be required, including after Online re-exports the DB.
   const moved=path.join(temp,'คลังเพลง ย้ายเครื่อง');
   fs.mkdirSync(path.join(moved,'DB'),{recursive:true});
-  fs.cpSync(path.join(root,'SONGS'),path.join(moved,'SONGS'),{recursive:true});
+  const movedSongs=path.join(moved,'SONGS','MIDI','XMID','1');
+  fs.mkdirSync(movedSongs,{recursive:true});
+  for(const file of fs.readdirSync(directory))
+    fs.copyFileSync(path.join(directory,file),path.join(movedSongs,file));
+  assert.ok(fs.statSync(path.join(moved,'SONGS')).isDirectory());
+  assert.ok(fs.statSync(path.join(moved,'DB')).isDirectory());
   const movedDb=path.join(moved,'DB/songs.sqlite3');
   const verifyMoved=[
     "import sys",
     "from pathlib import Path",
     "from karaoke.shared_song_library import SharedSongLibrary",
-    "root=Path(sys.argv[1]).resolve()",
+    "root=Path(sys.argv[1]).resolve(strict=True)",
+    "assert (root/\'SONGS\').is_dir() and (root/\'DB\').is_dir(), (str(root), list(root.iterdir()))",
     "pc=SharedSongLibrary(root,{})",
     "assert pc.count()==2",
     "rows=pc.search('เพลง')",
