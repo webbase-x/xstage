@@ -183,11 +183,11 @@ try{
     "assert not (pc2/'DB/songs.sqlite3').exists()",
     "settings={'pending_online_master':pending}",
     "activate(pc2,pc2/'data',settings,installed=True)",
-    "assert settings['shared_source_songs']==str(local_songs)",
+    "assert Path(settings['shared_source_songs']).resolve(strict=True)==local_songs.resolve(strict=True), (settings, str(local_songs))",
     "assert not settings.get('shared_drive_root')",
     "pc=SharedSongLibrary(pc2,settings,database=pc2/'DB/songs.sqlite3')",
     "assert pc.count()==2",
-    "assert all(Path(pc.get(row['id'])['path']).is_relative_to(local_songs) for row in pc.search('เพลง'))",
+    "assert all(Path(pc.get(row['id'])['path']).resolve(strict=True).is_relative_to(local_songs.resolve(strict=True)) for row in pc.search('เพลง'))",
     "assert stage_import(pc2,local_songs,drive)['generation']==pending['generation']",
     "print('PASS: separate PC/Drive sync, exact paths, conflicts, cancel, repeat, safe export and import')"
   ].join('\n');
