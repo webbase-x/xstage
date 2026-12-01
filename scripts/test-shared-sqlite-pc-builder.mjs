@@ -197,6 +197,73 @@ try{
   assert.equal((await scope.XStageDriveSQLite.read(new Uint8Array(
     fs.readFileSync(path.join(syncRoot,'DB/songs.sqlite3'))))).songs.length,2);
   console.log(syncResult.stdout.trim());
+  // Online-created rows may reference separate MIDI/audio, lyrics and video.
+  // Verify every physical asset and reject conflicts before copying anything.
+  const multiHome=path.join(temp,'Multi asset PC');
+  const multiDrive=path.join(temp,'Multi asset Drive');
+  for(const base of [multiHome,multiDrive])
+    for(const dir of ['SONGS','DB','SOUNDFONT','FX'])
+      fs.mkdirSync(path.join(base,dir),{recursive:true});
+  const makeMedia=(relative,bytes,id)=>{
+    const file=path.join(multiHome,'SONGS',relative);
+    fs.mkdirSync(path.dirname(file),{recursive:true});
+    fs.writeFileSync(file,bytes);
+    return {path:'SONGS/'+relative,fileId:id,size:String(bytes.length),
+      md5Checksum:createHash('md5').update(bytes).digest('hex')};
+  };
+  const midi=makeMedia('legacy/song.mid',midi1,'midi_file_123');
+  const lyrics=makeMedia('legacy/song.json',Buffer.from('{"lyrics":[]}'),'lyrics_file_123');
+  const audio=makeMedia('audio/song.mp3',Buffer.from('synthetic audio'),'audio_file_123');
+  const video=makeMedia('video/song.mp4',Buffer.from('synthetic video'),'video_file_123');
+  const multiSongs=[
+    {webSongId:'multi-midi',sourceFormat:'MIDI',title:'MIDI',midi,lyrics},
+    {webSongId:'multi-audio',sourceFormat:'MP3',title:'Audio',audio,lyrics,video}
+  ];
+  const multiDB=path.join(multiHome,'DB/songs.sqlite3');
+  const multiBytes=await scope.XStageDriveSQLite.create('snapshot',multiSongs,[],'multi-assets');
+  fs.writeFileSync(multiDB,multiBytes);
+  const multiTest=[
+    "import sys",
+    "from pathlib import Path",
+    "from karaoke.portable_catalog_sync import sync_catalog",
+    "home,drive=map(Path,sys.argv[1:3])",
+    "source=home/'SONGS'",
+    "target=drive/'SONGS'",
+    "plan=sync_catalog(home,source,drive)",
+    "assert plan['total']==4 and plan['missing']==4,plan",
+    "conflict=target/'legacy/song.json'",
+    "conflict.parent.mkdir(parents=True)",
+    "conflict.write_bytes(b'user sidecar')",
+    "blocked=sync_catalog(home,source,drive,copy=True)",
+    "assert blocked['conflict']==1 and blocked['copied']==0,blocked",
+    "assert not (target/'legacy/song.mid').exists()",
+    "assert conflict.read_bytes()==b'user sidecar'",
+    "conflict.unlink()",
+    "result=sync_catalog(home,source,drive,copy=True)",
+    "assert result['copied']==4 and not result['cloud_verified'],result",
+    "assert all((target/f.relative_to(source)).read_bytes()==f.read_bytes() for f in source.rglob('*') if f.is_file())",
+    "assert sync_catalog(home,source,drive,copy=True)['identical']==4",
+    "print('PASS: multi-file Online catalog sync verifies all assets and preserves conflicts')"
+  ].join('\n');
+  const multiResult=spawnSync(python,['-c',multiTest,multiHome,multiDrive],{
+    encoding:'utf8',env:{...process.env,PYTHONPATH:source}});
+  assert.equal(multiResult.status,0,multiResult.stderr||multiResult.stdout||String(multiResult.error));
+  console.log(multiResult.stdout.trim());
+  // Malformed sidecar metadata must not be silently ignored.
+  const invalid=new SQL.Database(multiBytes);
+  invalid.run('UPDATE songs SET payload=? WHERE web_song_id=?',[
+    JSON.stringify({...multiSongs[0],lyrics:{...lyrics,path:'SONGS/../outside.json'}}),'multi-midi']);
+  fs.writeFileSync(multiDB,invalid.export());invalid.close();
+  const reject=spawnSync(python,['-c',[
+    "import sys",
+    "from pathlib import Path",
+    "from karaoke.portable_catalog_sync import sync_catalog",
+    "home,drive=map(Path,sys.argv[1:3])",
+    "try: sync_catalog(home,home/'SONGS',drive,copy=True)",
+    "except ValueError: pass",
+    "else: raise AssertionError('unsafe sidecar accepted')"
+  ].join('\n'),multiHome,multiDrive],{encoding:'utf8',env:{...process.env,PYTHONPATH:source}});
+  assert.equal(reject.status,0,reject.stderr||reject.stdout||String(reject.error));
   const sqlite=new SQL.Database(dbBytes);
   assert.equal(sqlite.exec('PRAGMA quick_check(1)')[0].values[0][0],'ok');
   sqlite.close();
