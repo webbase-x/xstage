@@ -2163,6 +2163,13 @@ async function readCatalogBytes(response,maxBytes=192*1048576,idleMs=30000){
     try{reader.releaseLock();}catch{}
   }
 }
+// The authorized account/root scopes the cache; identical verified bytes
+// remain reusable if Google Drive replaces the file with a new ID.
+function catalogContentKey(pointer){
+  const md5=String(pointer?.contentMD5||'').toLowerCase(),size=Number(pointer?.contentBytes);
+  return /^[a-f0-9]{32}$/.test(md5)&&Number.isSafeInteger(size)&&size>=100?
+    'verified-v2:'+md5+':'+size:'';
+}
 async function readPublishedCatalog(pointer,token,{sub='',onProgress=null}={}){
   if(pointer?.schemaVersion!==1||pointer?.layoutVersion!==6||
      pointer?.directFile!==true||pointer?.format!=='xstage-sqlite3-v1'||
@@ -2186,7 +2193,8 @@ async function readPublishedCatalog(pointer,token,{sub='',onProgress=null}={}){
   async function fetchImmutable(id,label){
     if(typeof id!=='string'||!id)throw Error('ฐานเพลงไม่มี Drive File ID');
     assertCurrent();
-    const cacheKey=pointer.directFile?id+':'+pointer.generation:id;
+    const contentKey=catalogContentKey(pointer);
+    const cacheKey=contentKey|| (pointer.directFile?id+':'+pointer.generation:id);
     const memoryKey=JSON.stringify([sub,cacheKey]);
     if(state.catalogCache.has(memoryKey)){report(label+' · พร้อมแล้ว',true);return state.catalogCache.get(memoryKey);}
     const persisted=await loadCatalogPiece(sub,cacheKey);
@@ -2217,6 +2225,14 @@ async function readPublishedCatalog(pointer,token,{sub='',onProgress=null}={}){
     if(!bytes){
       const response=await privateFile(id,token);
       bytes=await readCatalogBytes(response);
+      if(contentKey){
+        const md5=window.XStageImportCore?.MD5;
+        if(!md5)throw Error('ไม่พบตัวตรวจ MD5 ของฐานเพลง');
+        const hash=new md5();
+        hash.append(bytes);
+        if(bytes.byteLength!==Number(pointer.contentBytes)||hash.end()!==String(pointer.contentMD5).toLowerCase())
+          throw Error('MD5 หรือขนาดฐานเพลงไม่ตรง Cloud · เก็บฐานเดิมไว้');
+      }
     }
     assertCurrent();
     const data=await codec.read(bytes);
