@@ -951,11 +951,22 @@ assert.ok(app.includes('const media=useOriginal?song.originalVideo:song.video;')
           'Video must load from the private Drive ID and follow audio speed');
 assert.match(app,/function clearIdleStage\(message\)\{\s*resetSongVideo\(\)/,
              'Stop, cancel and exhausted queue must release any old video');
-assert.ok(app.includes("console.warn('Video unavailable; using verified audio + timed lyrics:") &&
-          app.includes('function playable(song) {') &&
-          app.includes('getFileId(song?.xsk)') &&
-          app.includes('(getFileId(song?.lyrics) && (getFileId(song?.audio) || getFileId(song?.midi)))'),
-          'Unsupported MP4 must not prevent original AAC + timed lyrics playback');
+assert.ok(app.includes("console.warn('Video unavailable; using verified audio + timed lyrics:"),
+          'Video failure must retain audio fallback');
+{
+  const start=app.indexOf('function getFileId(');
+  const end=app.indexOf('function requestHeaders(',start);
+  assert.ok(start>=0&&end>start);
+  const playable=new Function(app.slice(start,end)+'\nreturn playable;')();
+  const audio={fileId:'audio123',path:'SONGS/song.aac'};
+  const lyrics={fileId:'lyrics123',path:'SONGS/song.json'};
+  assert.equal(playable({audio,lyrics,originalVideo:{path:'SONGS/unsupported.mp4'}}),true);
+  assert.equal(playable({audio}),false);
+  assert.equal(playable({xsk:{fileId:'package123'}}),true);
+  assert.equal(playable({midi:{fileId:'midi123'},sourceFormat:'KAR'}),true);
+  assert.equal(playable({pendingDriveLink:true,audio:{path:audio.path},lyrics:{path:lyrics.path}}),true);
+  assert.equal(playable({pendingDriveLink:true,audio:{path:audio.path}}),false);
+}
 assert.ok(style.includes('#karaoke-video[hidden]') &&
           style.includes('.stage:has(#karaoke-video:not([hidden])) #lyrics'),
           'Video must hide when stopped and lyrics must stay above the video');
