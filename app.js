@@ -1537,17 +1537,11 @@ function getFileId(data) {
 // PC-created catalogs preserve the same IDs/paths but Google Drive for
 // desktop cannot expose API file IDs. Bind on *first playback* by walking the
 // selected XStageKaraoke root and verifying exact path, bytes and package MD5.
-async function resolvePcDriveLink(song,token,signal){
-  if(song?.pendingDriveLink!==true)return;
-  const media= song?.xmid?.path&&!getFileId(song.xmid)?song.xmid:
-               song?.xsk?.path&&!getFileId(song.xsk)?song.xsk:null;
-  if(!media)return;
-  const root=state.libraryRootId;
-  if(!root||!token)throw Error('กรุณาเชื่อมคลัง XStageKaraoke บน Google Drive');
-  const raw=String(media.path||'').replace(/\\/g,'/');
+async function verifyPortableMedia(media,root,token,signal){
+  const raw=String(media.path||'');
   const parts=raw.split('/');
   if(parts[0]!=='SONGS'||parts.length<2||parts.length>20||
-    parts.some(part=>!part||part==='.'||part==='..'||part.includes(':')))
+    parts.some(part=>!part||part==='.'||part==='..'||part.includes(':')||part.includes('\\')||part.includes('\0')))
     throw Error('ตำแหน่งเพลงจากฐาน PC ไม่ปลอดภัย: '+raw);
   const expected=String(media.md5Checksum||'').toLowerCase();
   const expectedSize=Number(media.size);
@@ -1558,16 +1552,17 @@ async function resolvePcDriveLink(song,token,signal){
   let parent=root;
   for(let i=0;i<parts.length;i++){
     if(signal?.aborted)throw new DOMException('ยกเลิก','AbortError');
-    if(token!==state.token)throw Error('บัญชี Google เปลี่ยนระหว่างตรวจเพลง');
+    if(token!==state.token||root!==state.libraryRootId)throw Error('บัญชี Google เปลี่ยนระหว่างตรวจเพลง');
     const name=parts[i],isFile=i===parts.length-1;
     const list=await driveList(
       "'"+parent+"' in parents and name='"+queryName(name)+"' and trashed=false",token);
     const matches=list.filter(item=>item.name===name&&
       item.parents?.includes(parent)&&
-      (isFile?item.mimeType!==folderMime:item.mimeType===folderMime));
+      (isFile?item.mimeType!==folderMime&&item.mimeType!=='application/vnd.google-apps.shortcut':item.mimeType===folderMime));
     if(matches.length!==1)
       throw Error('พบไฟล์หรือโฟลเดอร์ซ้ำ/ไม่พบใน XStageKaraoke: '+raw+
         ' · ตรวจ Google Drive for desktop แล้วอัปเดตฐานเพลง');
+    if(signal?.aborted||token!==state.token||root!==state.libraryRootId)throw new DOMException('คลังหรือบัญชีเปลี่ยน','AbortError');
     const selected=matches[0];
     if(isFile){
       if(Number(selected.size)!==expectedSize||
@@ -1575,21 +1570,33 @@ async function resolvePcDriveLink(song,token,signal){
         throw Error('ไฟล์บน Google Drive ไม่ตรงกับเพลงในฐาน PC (ขนาด/MD5): '+raw);
       if(!/^[A-Za-z0-9_-]{5,256}$/.test(String(selected.id||'')))
         throw Error('Google Drive File ID ของเพลงไม่ถูกต้อง');
-      media.fileId=selected.id;
-      song.pendingDriveLink=false;
+      return selected.id;
     }else{
       parent=selected.id;
     }
   }
 }
+
+async function resolvePcDriveLink(song,token,signal){
+  if(song?.pendingDriveLink!==true)return;
+  const root=state.libraryRootId;
+  if(!root||!token||isRetiredDriveRoot(root))throw Error('กรุณาเชื่อมคลัง XStageKaraoke บน Google Drive');
+  const parts=['xmid','xsk','midi','audio','video','lyrics','originalVideo','cursor']
+    .map(key=>song[key]).filter(item=>item!=null);
+  if(!parts.length)throw Error('ฐานเพลงไม่มีไฟล์ที่ตรวจสอบได้');
+  const verified=[];
+  // Validate ALL assets in the selected root before mutating any reference.
+  for(const media of parts)verified.push([media,await verifyPortableMedia(media,root,token,signal)]);
+  if(signal?.aborted||token!==state.token||root!==state.libraryRootId)
+    throw new DOMException('คลังหรือบัญชีเปลี่ยน','AbortError');
+  for(const [media,id] of verified)media.fileId=id;
+  song.pendingDriveLink=false;
+}
 function playable(song) {
-  // XSK2 is a complete, self-describing media+lyrics package on Drive.
-  // Old catalog pairs remain supported without migration.
-  return !!((song?.pendingDriveLink===true&&
-      (song?.xmid?.path||song?.xsk?.path))||
-    getFileId(song?.xmid) || getFileId(song?.xsk) ||
-    (getFileId(song?.midi) && song?.sourceFormat==='KAR') ||
-    (getFileId(song?.lyrics) && (getFileId(song?.audio) || getFileId(song?.midi))));
+  const present=media=>song?.pendingDriveLink===true?!!media?.path:!!getFileId(media);
+  return !!(present(song?.xmid)||present(song?.xsk)||
+    (present(song?.midi)&&song?.sourceFormat==='KAR')||
+    (present(song?.lyrics)&&(present(song?.audio)||present(song?.midi))));
 }
 function requestHeaders(token) { return { Authorization: `Bearer ${token}` }; }
 const GOOGLE_FETCH_TIMEOUT_MS=18_000;
@@ -4469,6 +4476,7 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
   },1000);
   publishPlaybackStatus('loading',song,'กำลังเตรียมไฟล์เพลงจาก Google Drive');
   try {
+    if(song.pendingDriveLink===true)await resolvePcDriveLink(song,token,controller.signal);
     const cached=state.queuePreparedCache.get(song);
     const prepared=(preloaded?.song===song&&preloaded.token===token?preloaded
       :cached?.token===token?cached
