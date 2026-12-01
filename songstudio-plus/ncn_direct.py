@@ -498,8 +498,17 @@ def resume_key(midi):
 
 def verified_stamp(path):
     before=file_stamp(path)
+    def descriptor_stamp(stream):
+        info=os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError("NCN component changed during verification")
+        return (info.st_dev,info.st_ino,info.st_size,info.st_mtime_ns,info.st_ctime_ns)
     with path.open("rb") as stream:
+        if descriptor_stamp(stream)!=before:
+            raise ValueError("NCN component changed during verification")
         digest=hashlib.file_digest(stream,"sha256").hexdigest()
+        if descriptor_stamp(stream)!=before:
+            raise ValueError("NCN component changed during verification")
     if file_stamp(path)!=before:
         raise ValueError("NCN component changed during verification")
     return list(before)+[digest]
