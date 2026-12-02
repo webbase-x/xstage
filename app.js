@@ -2233,8 +2233,12 @@ async function readPublishedCatalog(pointer,token,{sub='',onProgress=null}={}){
       }
     }
     if(!bytes){
+      // A failed persistent-cache operation may have outlived the selected account.
+      assertCurrent();
       const response=await privateFile(id,token);
+      assertCurrent();
       bytes=await readCatalogBytes(response);
+      assertCurrent();
       if(contentKey){
         const md5=window.XStageImportCore?.MD5;
         if(!md5)throw Error('ไม่พบตัวตรวจ MD5 ของฐานเพลง');
