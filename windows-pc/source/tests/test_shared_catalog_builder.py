@@ -285,6 +285,71 @@ class SharedPcBuilderTests(unittest.TestCase):
         self.assertEqual(final["reused"], 0)
         self.assertEqual(final["generation"], removed["generation"])
 
+    def test_paired_incremental_noop_preserves_both_snapshots(self):
+        local = Path(self.tmp.name) / "Installed" / "DB" / "songs.sqlite3"
+        cloud = self.root / "DB/songs.sqlite3"
+        cache = Path(self.tmp.name) / "index-cache"
+        first = build(self.root, local_database=local, cache_dir=cache)
+        paths = (local, cloud)
+        def fingerprint(path):
+            return (hashlib.sha256(path.read_bytes()).hexdigest(), path.stat().st_mtime_ns)
+        before = [fingerprint(path) for path in paths]
+        repeat = build(self.root, local_database=local, cache_dir=cache)
+        self.assertTrue(repeat["unchanged"])
+        self.assertEqual(repeat["generation"], first["generation"])
+        self.assertEqual([fingerprint(path) for path in paths], before)
+        for directory in (local.parent.parent / "BACKUP", self.root / "BACKUP"):
+            self.assertEqual(list(directory.glob("*.bak")), [])
+        # A deleted local snapshot must be recreated, not skipped.
+        local.unlink()
+        repaired = build(self.root, local_database=local, cache_dir=cache)
+        self.assertFalse(repaired.get("unchanged", False))
+        self.assertTrue(local.is_file())
+        # Changed song content must still update both destinations.
+        (self.songs / "10001.xmid").write_bytes(
+            _xmid("10001", "เพลงเปลี่ยน", "ศิลปิน", self.midi))
+        changed = build(self.root, local_database=local, cache_dir=cache)
+        self.assertNotEqual(changed["generation"], repaired["generation"])
+        for path in paths:
+            with closing(sqlite3.connect(path)) as db:
+                self.assertEqual(db.execute("PRAGMA quick_check").fetchone()[0], "ok")
+                self.assertEqual(db.execute("SELECT title FROM songs").fetchone()[0], "เพลงเปลี่ยน")
+                self.assertEqual(db.execute("SELECT value FROM catalog_meta WHERE key='generation'").fetchone()[0],
+                                 changed["generation"])
+
+    def test_paired_incremental_detects_concurrent_local_change(self):
+        local = Path(self.tmp.name) / "Installed" / "DB" / "songs.sqlite3"
+        cloud = self.root / "DB/songs.sqlite3"
+        build(self.root, local_database=local)
+        before = cloud.read_bytes()
+        edited = []
+        def progress(*args):
+            if not edited:
+                with closing(sqlite3.connect(local)) as db:
+                    db.execute("UPDATE songs SET favorite=1")
+                    db.commit()
+                edited.append(local.read_bytes())
+        with self.assertRaisesRegex(ValueError, "เปลี่ยนระหว่าง"):
+            build(self.root, local_database=local, progress=progress)
+        self.assertTrue(edited)
+        self.assertEqual(local.read_bytes(), edited[0])
+        self.assertEqual(cloud.read_bytes(), before)
+
+    def test_paired_incremental_rejects_live_sidecars_and_same_destination(self):
+        local = Path(self.tmp.name) / "Installed" / "DB" / "songs.sqlite3"
+        cloud = self.root / "DB/songs.sqlite3"
+        build(self.root, local_database=local)
+        before = (local.read_bytes(), cloud.read_bytes())
+        # An interrupted/hot journal must not be ignored by immutable SQLite.
+        sidecar = local.with_name(local.name + "-journal")
+        sidecar.write_bytes(b"fixture")
+        with self.assertRaisesRegex(ValueError, "กำลังใช้งาน"):
+            build(self.root, local_database=local)
+        self.assertEqual((local.read_bytes(), cloud.read_bytes()), before)
+        self.assertEqual(sidecar.read_bytes(), b"fixture")
+        with self.assertRaisesRegex(ValueError, "แยกจาก Drive"):
+            build(self.root, local_database=cloud)
+
     def test_incremental_move_retains_previous_identity_and_rebinds_drive(self):
         from karaoke.shared_catalog_builder import _pc_id, _unique_moves
         cache = Path(self.tmp.name) / "index-cache"

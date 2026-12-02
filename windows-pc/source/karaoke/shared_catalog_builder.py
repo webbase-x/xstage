@@ -389,6 +389,19 @@ def _unchanged_generation(path, rows, cancel):
         return None
 
 
+def _paired_signature(path):
+    """A paired publication must not compare or replace a live SQLite file."""
+    if path.is_symlink() or path.parent.is_symlink() or getattr(path.parent, "is_junction", lambda: False)():
+        raise ValueError("ฐาน SQLite เป็นลิงก์ที่ไม่ปลอดภัย")
+    for suffix in ("-wal", "-shm", "-journal"):
+        sidecar = path.with_name(path.name + suffix)
+        if sidecar.exists() or sidecar.is_symlink():
+            raise ValueError("ฐาน SQLite กำลังใช้งาน · ปิดฐานก่อนซิงก์")
+    if path.exists() and not path.is_file():
+        raise ValueError("ฐาน SQLite ไม่ใช่ไฟล์ปกติ")
+    return _hash(path) if path.exists() else None
+
+
 def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=None, full_verify=False, deduplicate=True, local_database=None, source_songs=None, local_only=False):
     """Create fresh verified snapshot; atomically replace after explicit consent."""
     root = _root(root_value, local_only=local_only)
@@ -401,6 +414,15 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
     if old_file.is_symlink() or (old_file.exists() and not old_file.is_file()):
         raise ValueError("DB/songs.sqlite3 ไม่ใช่ไฟล์ SQLite ปกติ หยุดเพื่อไม่เขียนนอกคลัง")
     original_signature = _hash(old_file) if old_file.exists() else None
+    local = None
+    local_signature = None
+    if publish and local_database is not None:
+        local = Path(local_database).absolute()
+        if local.resolve() == old_file.resolve() or (
+                local.exists() and old_file.exists() and local.samefile(old_file)):
+            raise ValueError("ฐานหลัก PC ต้องเป็นไฟล์ในเครื่องที่แยกจาก Drive")
+        local_signature = _paired_signature(local)
+        original_signature = _paired_signature(old_file)
     references = {} if local_only else _old_refs(old_file)
     old_ids = _old_ids(old_file)
     if local_only:
@@ -486,17 +508,26 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
         return {"scanned": len(songs), "accepted": len(rows),
                 "duplicates": duplicates, "reused": reused, **changes,
                 "pending_drive_ids": sum(bool(row.get("pendingDriveLink")) for _, row in rows)}
-    if local_database is None:
-        generation = _unchanged_generation(old_file, rows, cancel)
-        if generation is not None:
-            _stop(cancel)
-            if _hash(old_file) != original_signature:
-                raise ValueError("ฐานเปลี่ยนระหว่างตรวจ · กรุณาตรวจใหม่")
-            return {"scanned": len(songs), "accepted": len(rows),
-                    "duplicates": duplicates, "reused": reused, **changes,
-                    "generation": generation, "database": str(old_file),
-                    "unchanged": True,
-                    "pending_drive_ids": sum(bool(row.get("pendingDriveLink")) for _, row in rows)}
+    generation = _unchanged_generation(old_file, rows, cancel)
+    if local is not None:
+        # Both snapshots must independently match the proposed rows AND share
+        # a generation. A missing/stale local copy is not a synchronized no-op.
+        local_generation = _unchanged_generation(local, rows, cancel)
+        if local_generation != generation:
+            generation = None
+        _stop(cancel)
+        if (_paired_signature(local) != local_signature or
+                _paired_signature(old_file) != original_signature):
+            raise ValueError("ฐาน PC หรือ Drive เปลี่ยนระหว่างตรวจ · กรุณาตรวจใหม่")
+    if generation is not None:
+        _stop(cancel)
+        if local is None and _hash(old_file) != original_signature:
+            raise ValueError("ฐานเปลี่ยนระหว่างตรวจ · กรุณาตรวจใหม่")
+        return {"scanned": len(songs), "accepted": len(rows),
+                "duplicates": duplicates, "reused": reused, **changes,
+                "generation": generation, "database": str(old_file),
+                "unchanged": True,
+                "pending_drive_ids": sum(bool(row.get("pendingDriveLink")) for _, row in rows)}
     for directory in ("DB", "CACHE", "BACKUP"):
         (root / directory).mkdir(parents=True, exist_ok=True)
     # Share the same advisory lock namespace as the browser importer.
@@ -552,8 +583,9 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
             if _hash(backup) != original_signature:
                 raise ValueError("ไฟล์สำรองฐานเดิมไม่ผ่านการตรวจ checksum")
         _stop(cancel)
-        if local_database is not None:
-            local = Path(local_database).absolute()
+        if local is not None:
+            if _paired_signature(local) != local_signature or _paired_signature(old_file) != original_signature:
+                raise ValueError("ฐาน PC หรือ Drive เปลี่ยนระหว่างทำงาน · กรุณาตรวจใหม่")
             local.parent.mkdir(parents=True, exist_ok=True)
             if local.parent.is_symlink() or local.is_symlink() or local.resolve() == old_file.resolve():
                 raise ValueError("ฐานหลัก PC ต้องเป็นไฟล์ในเครื่องที่แยกจาก Drive")
@@ -568,12 +600,16 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
                 backup_dir.mkdir(parents=True, exist_ok=True)
                 backup = backup_dir / ("songs-" + secrets.token_hex(8) + ".sqlite3.bak")
                 shutil.copyfile(local, backup)
+                if _hash(backup) != local_signature:
+                    raise ValueError("ไฟล์สำรองฐาน PC ไม่ผ่านการตรวจ checksum")
             local_stage = local.with_name(".songs-" + secrets.token_hex(12) + ".sqlite3")
             with closing(sqlite3.connect(stage)) as src, closing(sqlite3.connect(local_stage)) as dst:
                 src.backup(dst)
                 if dst.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                     raise ValueError("สำเนาฐาน PC ไม่สมบูรณ์")
             _stop(cancel)
+            if _paired_signature(local) != local_signature or _paired_signature(old_file) != original_signature:
+                raise ValueError("ฐาน PC หรือ Drive เปลี่ยนระหว่างทำงาน · กรุณาตรวจใหม่")
             os.replace(local_stage, local)
             # Copy the completed local snapshot, never copy a live SQLite WAL.
             _stop(cancel)
@@ -582,7 +618,7 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
                 if dst.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                     raise ValueError("สำเนาฐาน Drive ไม่สมบูรณ์ · ฐาน PC บันทึกแล้ว")
             _stop(cancel)
-            if (_hash(old_file) if old_file.exists() else None) != original_signature:
+            if _paired_signature(old_file) != original_signature:
                 raise ValueError("ฐาน Drive เปลี่ยนระหว่างทำงาน · ฐาน PC บันทึกแล้ว")
         os.replace(cloud_stage, old_file)  # same Drive volume, atomic local replacement
         return {"scanned": len(songs), "accepted": len(rows),
