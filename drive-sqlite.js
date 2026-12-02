@@ -157,8 +157,25 @@ async function create(kind,songs,removes=[],generation=''){
         // PC can build the same SQLite from Google Drive for desktop. A
         // freshly copied package has no Drive API file ID yet: the web player
         // must bind it by verified canonical path, size and package MD5.
-        const pending=row.pendingDriveLink===true &&
-          ['XMID','XSK'].includes(String(row.sourceFormat||'').toUpperCase());
+        const pending=row.pendingDriveLink===true;
+        if(pending){
+          const refs=['xmid','xsk','midi','audio','video','lyrics','originalVideo','cursor']
+            .map(key=>row[key]).filter(asset=>asset!=null);
+          if(row.ncnSource!=null){
+            const native=row.ncnSource;
+            if(typeof native!=='object'||['midi','lyr','cur'].some(key=>!native[key]||
+                typeof native[key]!=='object'||Array.isArray(native[key])))
+              fail('ไฟล์ต้นฉบับ NCN ไม่ครบ MID/LYR/CUR: '+row.webSongId);
+            refs.push(native.midi,native.lyr,native.cur);
+          }
+          for(const asset of refs){
+            if(typeof asset!=='object'||typeof asset.path!=='string'||
+               !asset.path.startsWith('SONGS/')||!safeRelativePath(asset.path.slice(6))||
+               !/^[a-f0-9]{32}$/i.test(String(asset.md5Checksum||''))||
+               !Number.isSafeInteger(Number(asset.size))||Number(asset.size)<1)
+              fail('ไฟล์ประกอบเพลงจาก PC ไม่มีพาธ/MD5/ขนาดที่ตรวจสอบได้: '+row.webSongId);
+          }
+        }
         const sourceMedia=[row.xmid,row.xsk,row.midi,row.audio,row.video]
           .find(item=>item?.path&&(item?.fileId||pending));
         if(!sourceMedia||(!sourceMedia.fileId&&!pending))
