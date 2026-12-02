@@ -181,12 +181,14 @@ def companions(midi,index):
             raise ValueError("Ambiguous companion")
         return items[0] if items else None
     lyr,cur=one(midi.parent,".lyr"),one(midi.parent,".cur")
-    if lyr is None and cur is None:
+    if lyr is None or cur is None:
         found=reader.describe(midi)
         if found and found[1]=="song":
             root,_,subdir,_=found
-            lyr=one(root/"Lyrics"/subdir,".lyr")
-            cur=one(root/"Cursor"/subdir,".cur")
+            if lyr is None:
+                lyr=one(root/"Lyrics"/subdir,".lyr")
+            if cur is None:
+                cur=one(root/"Cursor"/subdir,".cur")
     if lyr is None or cur is None:
         missing = "/".join(label for label, part in (("LYR", lyr), ("CUR", cur)) if part is None)
         raise ValueError("Missing exact matching " + missing)
@@ -490,7 +492,7 @@ def plan_codes(root,out,mids):
 
 # Resume is a local verification cache, never a song database.
 # Bump this revision when parsing/output semantics change.
-RESUME_REVISION=3
+RESUME_REVISION=4
 RESUME_LIMIT=128*1024*1024
 
 def resume_key(midi):
