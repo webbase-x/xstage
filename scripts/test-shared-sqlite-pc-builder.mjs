@@ -128,6 +128,52 @@ try{
   assert.equal(karSong.midi.path,'SONGS/MIDI/KAR/20001.kar');
   const karRoundtrip=await scope.XStageDriveSQLite.create('snapshot',karCatalog.songs,[],'kar-roundtrip');
   assert.equal((await scope.XStageDriveSQLite.read(karRoundtrip)).songs[0].webSongId,karSong.webSongId);
+  // MIDI+JSON is an independent physical pair with portable SMF identity.
+  const pairRoot=path.join(temp,'Original MIDI pair');
+  for(const dir of ['SONGS/MIDI/MID','DB','SOUNDFONT'])
+    fs.mkdirSync(path.join(pairRoot,dir),{recursive:true});
+  const pairMidi=path.join(pairRoot,'SONGS/MIDI/MID/30001.mid');
+  fs.writeFileSync(pairMidi,karBytes);
+  const pairDoc=JSON.stringify({schemaVersion:1,songCode:'30001',
+    title:'MIDI pair',artist:'Artist',lines:[{startTime:0,endTime:1,text:'Hello'}]});
+  fs.writeFileSync(pairMidi.replace(/\.mid$/,'.json'),pairDoc);
+  const pairBuild=spawnSync(python,['-c',[
+    'import sys',
+    'from karaoke.shared_catalog_builder import build',
+    'assert build(sys.argv[1],deduplicate=False)["accepted"]==1'
+  ].join('\n'),pairRoot],{encoding:'utf8',env:{...process.env,PYTHONPATH:source}});
+  assert.equal(pairBuild.status,0,pairBuild.stderr||pairBuild.stdout||String(pairBuild.error));
+  const pairCatalog=await scope.XStageDriveSQLite.read(new Uint8Array(fs.readFileSync(path.join(pairRoot,'DB/songs.sqlite3'))));
+  const pairSong=pairCatalog.songs[0];
+  assert.equal(pairSong.webSongId,'browser/midi/'+karHash);
+  assert.equal(pairSong.sourceFormat,'SMF');
+  assert.equal(pairSong.lyrics.md5Checksum,createHash('md5').update(pairDoc).digest('hex'));
+  assert.equal(pairSong.lyrics.path,'SONGS/MIDI/MID/30001.json');
+  const pairRoundtrip=await scope.XStageDriveSQLite.create('snapshot',pairCatalog.songs,[],'pair-roundtrip');
+  assert.equal((await scope.XStageDriveSQLite.read(pairRoundtrip)).songs[0].webSongId,pairSong.webSongId);
+  // Raw NCN trio and bare MIDI use the portable snapshot without generated files.
+  const ncnRoot=path.join(temp,'Original NCN library');
+  for(const dir of ['SONGS/MIDI/NCN/SONG/4','SONGS/MIDI/NCN/LYR/4','SONGS/MIDI/NCN/CUR/4','DB','SOUNDFONT'])
+    fs.mkdirSync(path.join(ncnRoot,dir),{recursive:true});
+  fs.writeFileSync(path.join(ncnRoot,'SONGS/MIDI/NCN/SONG/4/40001.mid'),karBytes);
+  const rawLyr=Buffer.from('Title\nArtist\nC\n.\nHI\n','ascii');
+  const rawCur=Buffer.from([0,0,0,0,24,0]);
+  fs.writeFileSync(path.join(ncnRoot,'SONGS/MIDI/NCN/LYR/4/40001.lyr'),rawLyr);
+  fs.writeFileSync(path.join(ncnRoot,'SONGS/MIDI/NCN/CUR/4/40001.cur'),rawCur);
+  const ncnBuild=spawnSync(python,['-c',[
+    'import sys',
+    'from karaoke.shared_catalog_builder import build',
+    'assert build(sys.argv[1],deduplicate=False)["accepted"]==1'
+  ].join('\n'),ncnRoot],{encoding:'utf8',env:{...process.env,PYTHONPATH:source}});
+  assert.equal(ncnBuild.status,0,ncnBuild.stderr||ncnBuild.stdout||String(ncnBuild.error));
+  const ncnCatalog=await scope.XStageDriveSQLite.read(new Uint8Array(fs.readFileSync(path.join(ncnRoot,'DB/songs.sqlite3'))));
+  const nativeSong=ncnCatalog.songs[0];
+  assert.equal(nativeSong.webSongId,'browser/midi/'+karHash);
+  assert.equal(nativeSong.sourceFormat,'NCN');
+  assert.equal(nativeSong.ncnSource.lyr.md5Checksum,createHash('md5').update(rawLyr).digest('hex'));
+  assert.equal(nativeSong.ncnSource.cur.path,'SONGS/MIDI/NCN/CUR/4/40001.cur');
+  const ncnRoundtrip=await scope.XStageDriveSQLite.create('snapshot',ncnCatalog.songs,[],'native-ncn-roundtrip');
+  assert.equal((await scope.XStageDriveSQLite.read(ncnRoundtrip)).songs[0].webSongId,nativeSong.webSongId);
   // Full nested path must survive Web serialization without truncation.
   const longRelative=Array(12).fill('ก'.repeat(90)).join('/')+'/10001.xmid';
   const original=catalog.songs[0];
