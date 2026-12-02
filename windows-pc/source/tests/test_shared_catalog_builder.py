@@ -109,6 +109,42 @@ class SharedPcBuilderTests(unittest.TestCase):
         self.assertTrue(Path(library.get(library.search("10001")[0]["id"])["path"]).samefile(self.songs / "10001.xmid"))
         self.assertTrue(library.path.samefile(master))
 
+    def test_local_only_repeat_activation_does_not_rewrite_master(self):
+        from karaoke.local_master import activate
+        home = Path(self.tmp.name) / "Installed"
+        home.mkdir()
+        source = self.root / "SONGS"
+        def stage():
+            result = build(home, source_songs=source, local_only=True, deduplicate=False)
+            settings["pending_online_master"] = {
+                "root": str(home), "generation": result["generation"],
+                "source_songs": str(source), "local_only": True}
+            return result
+        settings = {}
+        first = stage()
+        master = activate(home, home / "data", settings, installed=True)
+        before = (hashlib.sha256(master.read_bytes()).hexdigest(), master.stat().st_mtime_ns)
+        repeat = stage()
+        self.assertTrue(repeat["unchanged"])
+        self.assertEqual(repeat["generation"], first["generation"])
+        self.assertEqual(activate(home, home / "data", settings, installed=True), master)
+        self.assertEqual((hashlib.sha256(master.read_bytes()).hexdigest(),
+                          master.stat().st_mtime_ns), before)
+        self.assertEqual(list(master.parent.glob("*.sqlite3.bak")), [])
+        self.assertNotIn("pending_online_master", settings)
+        self.assertEqual(settings["shared_source_songs"], str(source))
+        # Generation alone is not enough: preserve the different original as
+        # a backup if the confirmed rebuild must replace it.
+        with closing(sqlite3.connect(master)) as db:
+            db.execute("UPDATE songs SET favorite=1")
+            db.commit()
+        stage()
+        activate(home, home / "data", settings, installed=True)
+        backups = list(master.parent.glob("*.sqlite3.bak"))
+        self.assertEqual(len(backups), 1)
+        with closing(sqlite3.connect(backups[0])) as db:
+            self.assertEqual(db.execute("SELECT favorite FROM songs").fetchone()[0], 1)
+
     def test_export_portable_after_copy_without_rebuilding(self):
         from karaoke.local_master import activate, export_portable
         import shutil
@@ -253,6 +289,135 @@ class SharedPcBuilderTests(unittest.TestCase):
         self.assertEqual(changed["reused"], 0)
         self.assertEqual(SharedSongLibrary(self.root,{}).search("10001")[0]["title"],"เพลงใหม่ยาวกว่า")
         self.assertFalse((self.root/"DB/songs.sqlite3-wal").exists())
+
+    def test_incremental_snapshot_noop_and_changed_rows(self):
+        cache = Path(self.tmp.name) / "index-cache"
+        first = build(self.root, cache_dir=cache)
+        db = self.root / "DB/songs.sqlite3"
+        before = db.read_bytes()
+        stamp = db.stat().st_mtime_ns
+        repeat = build(self.root, cache_dir=cache)
+        self.assertTrue(repeat["unchanged"])
+        self.assertEqual(repeat["generation"], first["generation"])
+        self.assertEqual(repeat["reused"], 1)
+        self.assertEqual(db.read_bytes(), before)
+        self.assertEqual(db.stat().st_mtime_ns, stamp)
+        self.assertEqual(list((self.root / "BACKUP").glob("*.bak")), [])
+        second_midi = bytearray(self.midi)
+        second_midi[13] = 97
+        extra = self.songs / "10002.xmid"
+        extra.write_bytes(_xmid("10002", "เพลงใหม่", "ศิลปิน", bytes(second_midi)))
+        added = build(self.root, cache_dir=cache)
+        self.assertEqual(added["accepted"], 2)
+        self.assertEqual(added["reused"], 1)
+        self.assertNotEqual(added["generation"], first["generation"])
+        extra.unlink()
+        removed = build(self.root, cache_dir=cache)
+        self.assertEqual(removed["accepted"], 1)
+        self.assertNotEqual(removed["generation"], added["generation"])
+        self.assertEqual(SharedSongLibrary(self.root, {}).count(), 1)
+        final = build(self.root, cache_dir=cache, full_verify=True)
+        self.assertTrue(final["unchanged"])
+        self.assertEqual(final["reused"], 0)
+        self.assertEqual(final["generation"], removed["generation"])
+
+    def test_paired_incremental_noop_preserves_both_snapshots(self):
+        local = Path(self.tmp.name) / "Installed" / "DB" / "songs.sqlite3"
+        cloud = self.root / "DB/songs.sqlite3"
+        cache = Path(self.tmp.name) / "index-cache"
+        first = build(self.root, local_database=local, cache_dir=cache)
+        paths = (local, cloud)
+        def fingerprint(path):
+            return (hashlib.sha256(path.read_bytes()).hexdigest(), path.stat().st_mtime_ns)
+        before = [fingerprint(path) for path in paths]
+        repeat = build(self.root, local_database=local, cache_dir=cache)
+        self.assertTrue(repeat["unchanged"])
+        self.assertEqual(repeat["generation"], first["generation"])
+        self.assertEqual([fingerprint(path) for path in paths], before)
+        for directory in (local.parent.parent / "BACKUP", self.root / "BACKUP"):
+            self.assertEqual(list(directory.glob("*.bak")), [])
+        # A deleted local snapshot must be recreated, not skipped.
+        local.unlink()
+        repaired = build(self.root, local_database=local, cache_dir=cache)
+        self.assertFalse(repaired.get("unchanged", False))
+        self.assertTrue(local.is_file())
+        # Changed song content must still update both destinations.
+        (self.songs / "10001.xmid").write_bytes(
+            _xmid("10001", "เพลงเปลี่ยน", "ศิลปิน", self.midi))
+        changed = build(self.root, local_database=local, cache_dir=cache)
+        self.assertNotEqual(changed["generation"], repaired["generation"])
+        for path in paths:
+            with closing(sqlite3.connect(path)) as db:
+                self.assertEqual(db.execute("PRAGMA quick_check").fetchone()[0], "ok")
+                self.assertEqual(db.execute("SELECT title FROM songs").fetchone()[0], "เพลงเปลี่ยน")
+                self.assertEqual(db.execute("SELECT value FROM catalog_meta WHERE key='generation'").fetchone()[0],
+                                 changed["generation"])
+
+    def test_paired_incremental_detects_concurrent_local_change(self):
+        local = Path(self.tmp.name) / "Installed" / "DB" / "songs.sqlite3"
+        cloud = self.root / "DB/songs.sqlite3"
+        build(self.root, local_database=local)
+        before = cloud.read_bytes()
+        edited = []
+        def progress(*args):
+            if not edited:
+                with closing(sqlite3.connect(local)) as db:
+                    db.execute("UPDATE songs SET favorite=1")
+                    db.commit()
+                edited.append(local.read_bytes())
+        with self.assertRaisesRegex(ValueError, "เปลี่ยนระหว่าง"):
+            build(self.root, local_database=local, progress=progress)
+        self.assertTrue(edited)
+        self.assertEqual(local.read_bytes(), edited[0])
+        self.assertEqual(cloud.read_bytes(), before)
+
+    def test_paired_incremental_rejects_live_sidecars_and_same_destination(self):
+        local = Path(self.tmp.name) / "Installed" / "DB" / "songs.sqlite3"
+        cloud = self.root / "DB/songs.sqlite3"
+        build(self.root, local_database=local)
+        before = (local.read_bytes(), cloud.read_bytes())
+        # An interrupted/hot journal must not be ignored by immutable SQLite.
+        sidecar = local.with_name(local.name + "-journal")
+        sidecar.write_bytes(b"fixture")
+        with self.assertRaisesRegex(ValueError, "กำลังใช้งาน"):
+            build(self.root, local_database=local)
+        self.assertEqual((local.read_bytes(), cloud.read_bytes()), before)
+        self.assertEqual(sidecar.read_bytes(), b"fixture")
+        with self.assertRaisesRegex(ValueError, "แยกจาก Drive"):
+            build(self.root, local_database=cloud)
+
+    def test_incremental_move_retains_previous_identity_and_rebinds_drive(self):
+        from karaoke.shared_catalog_builder import _pc_id, _unique_moves
+        cache = Path(self.tmp.name) / "index-cache"
+        build(self.root, cache_dir=cache)
+        db_path = self.root / "DB/songs.sqlite3"
+        identity = "legacy/custom/song-10001"
+        with closing(sqlite3.connect(db_path)) as db:
+            payload = json.loads(db.execute("SELECT payload FROM songs").fetchone()[0])
+            payload["webSongId"] = identity
+            payload["xmid"]["fileId"] = "OldDriveFile123"
+            payload["pendingDriveLink"] = False
+            db.execute("UPDATE songs SET id=?,web_song_id=?,payload=?",
+                       (_pc_id(identity), identity, json.dumps(payload)))
+            db.commit()
+        moved = self.root / "SONGS" / "ย้ายเพลง" / "new.xmid"
+        moved.parent.mkdir()
+        (self.songs / "10001.xmid").rename(moved)
+        result = build(self.root, cache_dir=cache)
+        self.assertEqual((result["added"], result["changed"], result["moved"],
+                          result["removed"]), (0, 0, 1, 0))
+        with closing(sqlite3.connect(db_path)) as db:
+            ident, raw = db.execute("SELECT web_song_id,payload FROM songs").fetchone()
+        self.assertEqual(ident, identity)
+        row = json.loads(raw)
+        self.assertEqual(row["xmid"]["path"], "SONGS/ย้ายเพลง/new.xmid")
+        self.assertEqual(row["xmid"]["fileId"], "")
+        self.assertTrue(row["pendingDriveLink"])
+        self.assertTrue(build(self.root, cache_dir=cache)["unchanged"])
+        self.assertEqual(_unique_moves({"old": ("hash", identity)},
+                                      {"new": "hash", "copy": "hash"}), {})
+        self.assertEqual(_unique_moves({"old": ("hash", identity), "copy": ("hash", "other")},
+                                      {"new": "hash"}), {})
 
     def test_fast_cache_keeps_verified_work_on_cancel(self):
         cache = Path(self.tmp.name) / "index-cache"

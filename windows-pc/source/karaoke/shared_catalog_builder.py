@@ -175,6 +175,38 @@ def _old_ids(path):
         return {}
 
 
+def _old_assets(path):
+    """Read previous package identities without trusting old cloud file IDs."""
+    if not path.is_file():
+        return {}
+    try:
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+            result = {}
+            for rel, ident, payload in db.execute(
+                    "SELECT original_relative_path,web_song_id,payload FROM songs"):
+                row = json.loads(payload)
+                media = row.get("xmid") or row.get("xsk")
+                if not isinstance(media, dict) or not isinstance(ident, str):
+                    continue
+                digest = str(media.get("md5Checksum", "")).lower()
+                if re.fullmatch(r"[0-9a-f]{32}", digest) and re.fullmatch(r"[A-Za-z0-9_./:-]{1,240}", ident):
+                    result[str(rel).casefold()] = (digest, ident)
+            return result
+    except (sqlite3.Error, ValueError, TypeError, AttributeError):
+        return {}
+
+
+def _unique_moves(previous, current):
+    """Recognize only unambiguous one-to-one moves of identical packages."""
+    from collections import Counter
+    old_counts = Counter(digest for digest, _ in previous.values())
+    new_counts = Counter(current.values())
+    missing = {digest: (key, ident) for key, (digest, ident) in previous.items()
+               if key not in current and old_counts[digest] == 1}
+    return {key: missing[digest] for key, digest in current.items()
+            if key not in previous and new_counts[digest] == 1 and digest in missing}
+
+
 def _files(root, cancel, source_songs=None):
     songs = Path(source_songs).resolve(strict=True) if source_songs is not None else root / "SONGS"
     if not songs.is_dir():
@@ -315,6 +347,61 @@ def _verified_rows(songs, root, references, cache_dir, cancel, full_verify, fing
             cache.commit()
 
 
+def _insert_values(ident, ordinal, row):
+    return (ident, ordinal, row["webSongId"],
+        "SONGS/" + row["originalRelativePath"], "MIDI",
+        unicodedata.normalize("NFC",
+        " ".join(str(row.get(k, "")) for k in ("code","title","artist","firstLyric","rhythm"))).lower(),
+        row["sourceFormat"], row["code"], row["title"], row["artist"],
+        row["sourceFormat"], row["originalFilename"],
+        row["originalRelativePath"], row["originalFileSize"],
+        row["sourceCode"], row["midiSize"], row.get("midiHash"),
+        json.dumps(row, ensure_ascii=False, separators=(",",":")),
+        row["firstLyric"], row["rhythm"], row["keySignature"], row["bpm"])
+
+
+def _unchanged_generation(path, rows, cancel):
+    """Compare canonical snapshot rows; retain generation on an exact no-op."""
+    if not path.is_file():
+        return None
+    try:
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+            meta = dict(db.execute("SELECT key,value FROM catalog_meta"))
+            if any(meta.get(k) != v for k, v in {
+                "format": "xstage-sqlite3-v1", "schemaVersion": "1",
+                "kind": "snapshot", "pcSchema": "shared-v1", "pathBase": "SONGS"
+            }.items()) or not meta.get("generation"):
+                return None
+            if db.execute("SELECT COUNT(*) FROM songs").fetchone()[0] != len(rows):
+                return None
+            if db.execute("SELECT COUNT(*) FROM removed_songs").fetchone()[0]:
+                return None
+            columns = INSERT.split("(", 1)[1].split(")", 1)[0]
+            for ordinal, ((ident, row), existing) in enumerate(zip(
+                    rows, db.execute("SELECT " + columns + " FROM songs ORDER BY ordinal"))):
+                _stop(cancel)
+                if _insert_values(ident, ordinal, row) != existing:
+                    return None
+            if db.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok":
+                return None
+            return meta["generation"]
+    except (sqlite3.Error, ValueError, TypeError):
+        return None
+
+
+def _paired_signature(path):
+    """A paired publication must not compare or replace a live SQLite file."""
+    if path.is_symlink() or path.parent.is_symlink() or getattr(path.parent, "is_junction", lambda: False)():
+        raise ValueError("ฐาน SQLite เป็นลิงก์ที่ไม่ปลอดภัย")
+    for suffix in ("-wal", "-shm", "-journal"):
+        sidecar = path.with_name(path.name + suffix)
+        if sidecar.exists() or sidecar.is_symlink():
+            raise ValueError("ฐาน SQLite กำลังใช้งาน · ปิดฐานก่อนซิงก์")
+    if path.exists() and not path.is_file():
+        raise ValueError("ฐาน SQLite ไม่ใช่ไฟล์ปกติ")
+    return _hash(path) if path.exists() else None
+
+
 def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=None, full_verify=False, deduplicate=True, local_database=None, source_songs=None, local_only=False):
     """Create fresh verified snapshot; atomically replace after explicit consent."""
     root = _root(root_value, local_only=local_only)
@@ -327,15 +414,54 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
     if old_file.is_symlink() or (old_file.exists() and not old_file.is_file()):
         raise ValueError("DB/songs.sqlite3 ไม่ใช่ไฟล์ SQLite ปกติ หยุดเพื่อไม่เขียนนอกคลัง")
     original_signature = _hash(old_file) if old_file.exists() else None
+    local = None
+    local_signature = None
+    if publish and local_database is not None:
+        local = Path(local_database).absolute()
+        if local.resolve() == old_file.resolve() or (
+                local.exists() and old_file.exists() and local.samefile(old_file)):
+            raise ValueError("ฐานหลัก PC ต้องเป็นไฟล์ในเครื่องที่แยกจาก Drive")
+        local_signature = _paired_signature(local)
+        original_signature = _paired_signature(old_file)
     references = {} if local_only else _old_refs(old_file)
     old_ids = _old_ids(old_file)
     if local_only:
         old_ids = {**_old_ids(root / "DB/songs.sqlite3"), **old_ids}
+    previous = _old_assets(old_file)
+    if local_only:
+        previous = {**_old_assets(root / "DB/songs.sqlite3"), **previous}
+    verified = []
+    cached_count = 0
+    for index, entry in enumerate(_verified_rows(
+            songs, Path(source_songs).resolve() if source_songs is not None else root,
+            references, cache_dir, cancel, full_verify, deduplicate), 1):
+        _stop(cancel)
+        verified.append(entry)
+        cached_count += int(entry[2])
+        if progress and (index % 25 == 0 or index == len(songs)):
+            progress(dict(scanned=index, total=len(songs), reused=cached_count),
+                     "ตรวจไฟล์ใหม่และไฟล์เปลี่ยนแปลง XMID/XSK")
+    current = {relative.casefold(): row[file_kind(row)]["md5Checksum"]
+               for relative, row, _ in verified}
+    if len(current) != len(verified):
+        raise ValueError("พบชื่อไฟล์ซ้ำบน Windows")
+    moves = _unique_moves(previous, current)
     old_id_owners = {value: key for key, value in old_ids.items()}
+    for key, (old_key, ident) in moves.items():
+        old_ids[key] = ident
+        old_id_owners[ident] = key
+    moved_from = {old_key for old_key, _ in moves.values()}
+    changes = {
+        "added": sum(key not in previous and key not in moves for key in current),
+        "changed": sum(key in previous and previous[key][0] != digest for key, digest in current.items()),
+        "moved": len(moves),
+        "removed": sum(key not in current and key not in moved_from for key in previous),
+        "unchanged_files": sum(key in previous and previous[key][0] == digest for key, digest in current.items()),
+    }
     seen_web_ids = set()
     rows, midi_hashes, paths, codes, ids = [], set(), set(), set(), set()
     duplicates = reused = 0
-    for index, (relative, row, cached) in enumerate(_verified_rows(songs, Path(source_songs).resolve() if source_songs is not None else root, references, cache_dir, cancel, full_verify, deduplicate), 1):
+    for index, (relative, row, cached) in enumerate(verified, 1):
         reused += int(cached)
         _stop(cancel)
         key = relative.casefold()
@@ -380,7 +506,27 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
         raise ValueError("ไม่พบ MIDI ที่อ่านได้และไม่ซ้ำกัน")
     if not publish:
         return {"scanned": len(songs), "accepted": len(rows),
-                "duplicates": duplicates, "reused": reused,
+                "duplicates": duplicates, "reused": reused, **changes,
+                "pending_drive_ids": sum(bool(row.get("pendingDriveLink")) for _, row in rows)}
+    generation = _unchanged_generation(old_file, rows, cancel)
+    if local is not None:
+        # Both snapshots must independently match the proposed rows AND share
+        # a generation. A missing/stale local copy is not a synchronized no-op.
+        local_generation = _unchanged_generation(local, rows, cancel)
+        if local_generation != generation:
+            generation = None
+        _stop(cancel)
+        if (_paired_signature(local) != local_signature or
+                _paired_signature(old_file) != original_signature):
+            raise ValueError("ฐาน PC หรือ Drive เปลี่ยนระหว่างตรวจ · กรุณาตรวจใหม่")
+    if generation is not None:
+        _stop(cancel)
+        if local is None and _hash(old_file) != original_signature:
+            raise ValueError("ฐานเปลี่ยนระหว่างตรวจ · กรุณาตรวจใหม่")
+        return {"scanned": len(songs), "accepted": len(rows),
+                "duplicates": duplicates, "reused": reused, **changes,
+                "generation": generation, "database": str(old_file),
+                "unchanged": True,
                 "pending_drive_ids": sum(bool(row.get("pendingDriveLink")) for _, row in rows)}
     for directory in ("DB", "CACHE", "BACKUP"):
         (root / directory).mkdir(parents=True, exist_ok=True)
@@ -418,16 +564,7 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
                                "kind": "snapshot", "generation": generation,
                                "pcSchema": "shared-v1", "pathBase": "SONGS"}.items()])
             for ordinal, (ident, row) in enumerate(rows):
-                db.execute(INSERT, (ident, ordinal, row["webSongId"],
-                    "SONGS/" + row["originalRelativePath"], "MIDI",
-                    unicodedata.normalize("NFC",
-                        " ".join(str(row.get(k, "")) for k in ("code","title","artist","firstLyric","rhythm"))).lower(),
-                    row["sourceFormat"], row["code"], row["title"], row["artist"],
-                    row["sourceFormat"], row["originalFilename"],
-                    row["originalRelativePath"], row["originalFileSize"],
-                    row["sourceCode"], row["midiSize"], row.get("midiHash"),
-                    json.dumps(row, ensure_ascii=False, separators=(",",":")),
-                    row["firstLyric"], row["rhythm"], row["keySignature"], row["bpm"]))
+                db.execute(INSERT, _insert_values(ident, ordinal, row))
             db.commit()
             if db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                 raise ValueError("SQLite ที่สร้างไม่ผ่าน integrity_check")
@@ -446,8 +583,9 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
             if _hash(backup) != original_signature:
                 raise ValueError("ไฟล์สำรองฐานเดิมไม่ผ่านการตรวจ checksum")
         _stop(cancel)
-        if local_database is not None:
-            local = Path(local_database).absolute()
+        if local is not None:
+            if _paired_signature(local) != local_signature or _paired_signature(old_file) != original_signature:
+                raise ValueError("ฐาน PC หรือ Drive เปลี่ยนระหว่างทำงาน · กรุณาตรวจใหม่")
             local.parent.mkdir(parents=True, exist_ok=True)
             if local.parent.is_symlink() or local.is_symlink() or local.resolve() == old_file.resolve():
                 raise ValueError("ฐานหลัก PC ต้องเป็นไฟล์ในเครื่องที่แยกจาก Drive")
@@ -462,12 +600,16 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
                 backup_dir.mkdir(parents=True, exist_ok=True)
                 backup = backup_dir / ("songs-" + secrets.token_hex(8) + ".sqlite3.bak")
                 shutil.copyfile(local, backup)
+                if _hash(backup) != local_signature:
+                    raise ValueError("ไฟล์สำรองฐาน PC ไม่ผ่านการตรวจ checksum")
             local_stage = local.with_name(".songs-" + secrets.token_hex(12) + ".sqlite3")
             with closing(sqlite3.connect(stage)) as src, closing(sqlite3.connect(local_stage)) as dst:
                 src.backup(dst)
                 if dst.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                     raise ValueError("สำเนาฐาน PC ไม่สมบูรณ์")
             _stop(cancel)
+            if _paired_signature(local) != local_signature or _paired_signature(old_file) != original_signature:
+                raise ValueError("ฐาน PC หรือ Drive เปลี่ยนระหว่างทำงาน · กรุณาตรวจใหม่")
             os.replace(local_stage, local)
             # Copy the completed local snapshot, never copy a live SQLite WAL.
             _stop(cancel)
@@ -476,11 +618,11 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
                 if dst.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                     raise ValueError("สำเนาฐาน Drive ไม่สมบูรณ์ · ฐาน PC บันทึกแล้ว")
             _stop(cancel)
-            if (_hash(old_file) if old_file.exists() else None) != original_signature:
+            if _paired_signature(old_file) != original_signature:
                 raise ValueError("ฐาน Drive เปลี่ยนระหว่างทำงาน · ฐาน PC บันทึกแล้ว")
         os.replace(cloud_stage, old_file)  # same Drive volume, atomic local replacement
         return {"scanned": len(songs), "accepted": len(rows),
-                "duplicates": duplicates, "reused": reused, "generation": generation,
+                "duplicates": duplicates, "reused": reused, **changes, "generation": generation,
                 "database": str(old_file),
                 "pending_drive_ids": sum(bool(row.get("pendingDriveLink")) for _, row in rows)}
     finally:
