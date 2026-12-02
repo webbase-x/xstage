@@ -1,4 +1,12 @@
-# X-Stage Karaoke PC — unified v1.0.76 (pending build)
+# X-Stage Karaoke PC — current channels
+
+See [verified status](../STATUS.md), [source manifest](manifest.json), [unsigned Preview feed](../downloads/windows-pc-preview-latest.json) and [signed Stable feed](../downloads/windows-pc-latest.json).
+
+At the 2026-12-03 audit, imported Windows source is 1.0.90 / 1090 and the same version is advertised in the unsigned public Preview channel. The Stable feed is unavailable (inactive identity 1.0.83 / 1083). Windows candidate CI has passed; physical hardware and signed stable release are not certified. WEB/APK have independent versions (1.0.226 / 1226 at this audit).
+
+The following archival source-import instructions and version labels describe older revisions. They must not be used to downgrade the source manifest, re-import old archives, or overwrite a verified installer.
+
+## Historical: v1.0.76 source import
 
 The Web app, Android TV/tablet source and Windows PC source now use **v1.0.76 / build 1076** as a shared release label, but each platform has independent installation artifacts. A version label alone is **not** proof that a Windows installer is published.
 
@@ -15,11 +23,11 @@ The source ZIP `X-Stage-Karaoke-v1.0.76-Windows-Source-Continuous-Medley.zip` in
 
 ---
 
-# X-Stage Karaoke PC — Windows PC (source import)
+## Historical: v0.9.48 source import
 
 The Windows PC application is **separate** from the Android TV/tablet APK and the GitHub Pages web app. Keep all three in this existing repository `webbase-x/xstage`.
 
-## Latest Windows source identified
+### Archived Windows source identified
 
 - **Windows app version:** `v0.9.48`
 - **Source revision:** `TurboSync R18.1 — Thai ETA`

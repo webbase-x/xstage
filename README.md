@@ -1,4 +1,11 @@
-## X-Stage Karaoke Online v1.0.108 (Build 1108) — browser MIDI/NCN SoundFont and Song Studio Web PC-style workflow
+# X-Stage Karaoke — PC, WEB and Android APK
+
+Current channel identities and verified QA evidence: [STATUS.md](STATUS.md).
+At the 2026-12-03 audit: WEB source 1.0.226 / 1226; Android 1.0.226 / 1226 **test APK**; PC source and unsigned Preview 1.0.90 / 1090; PC signed Stable unavailable. These are independent channels; see their linked feeds in STATUS.md for current values.
+
+The sections below are historical release notes, not a current version or library-layout contract.
+
+## Historical: X-Stage Karaoke Online v1.0.108 (Build 1108) — browser MIDI/NCN SoundFont and Song Studio Web PC-style workflow
 
 - Song Studio Web now uses the shared, tested MIDI/NCN parser, locally selected SF2/SF3 SoundFont preview, 16-channel mixer and resource preflight with PC-style four-step layout; can export unchanged NCN source and real Lyrics JSON or optional FFmpeg M4A.
 - This shared browser MIDI module also adds transpose and channel mute/volume controls to its API. Existing karaoke playback behavior is unchanged when optional controls are not used.
