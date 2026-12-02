@@ -252,41 +252,24 @@ def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchan
     try:
         snapshot(source, stage)
         validate_shared(root, stage)
-        # Drive file IDs belong to a particular cloud folder, not the PC
-        # catalog. Resolve them from the selected folder at playback time.
         import json
+        # Validate all physical assets before publishing. Drive IDs are
+        # specific to the source library; clear every ID and let Online bind
+        # the complete group from the selected cloud root before playback.
+        from .portable_catalog_sync import _rows, _file, _digest, _asset_refs
+        songs_root = (root / "SONGS").resolve(strict=True)
+        for asset, parts, expected in _rows(stage):
+            stopped()
+            media = _file(songs_root, parts)
+            if not media.is_file() or _digest(media, cancel) != expected:
+                raise ValueError("ขนาด/MD5 ไฟล์บน Drive ไม่ตรงกับฐาน PC: " + asset)
         with closing(sqlite3.connect(stage)) as db:
-            for ident, payload, path, size in db.execute(
-                    "SELECT id,payload,path,original_file_size FROM songs"):
+            for ident, payload in db.execute("SELECT id,payload FROM songs"):
                 stopped()
                 row = json.loads(payload)
-                parts = path.split("/")
-                if (len(parts) < 2 or parts[0] != "SONGS" or
-                    any(x in ("", ".", "..") or ":" in x or chr(92) in x for x in parts)):
-                    raise ValueError("พาธเพลงในฐานไม่ปลอดภัย: " + path)
-                media = root.joinpath(*parts)
-                if (not media.is_file() or media.is_symlink() or
-                    (root / "SONGS").resolve() not in media.resolve().parents or
-                    (size is not None and media.stat().st_size != size)):
-                    raise ValueError("เพลงบน Drive ไม่ตรงกับฐาน PC: " + path)
-                for key in ("xmid", "xsk"):
-                    if row.get(key):
-                        import hashlib
-                        expected = str(row[key].get("md5Checksum", "")).lower()
-                        if len(expected) != 32 or any(ch not in "0123456789abcdef" for ch in expected):
-                            raise ValueError("ฐานเพลงไม่มี MD5 ที่ตรวจสอบได้: " + path)
-                        digest = hashlib.md5(usedforsecurity=False)
-                        with media.open("rb") as stream:
-                            while True:
-                                stopped()
-                                chunk = stream.read(1024 * 1024)
-                                if not chunk:
-                                    break
-                                digest.update(chunk)
-                        if digest.hexdigest() != expected:
-                            raise ValueError("MD5 เพลงบน Drive ไม่ตรงกับฐาน PC: " + path)
-                        row[key]["fileId"] = ""
-                        row["pendingDriveLink"] = True
+                for asset in _asset_refs(row):
+                    asset["fileId"] = ""
+                row["pendingDriveLink"] = True
                 db.execute("UPDATE songs SET payload=? WHERE id=?",
                            (json.dumps(row, ensure_ascii=False, separators=(",", ":")), ident))
             db.commit()

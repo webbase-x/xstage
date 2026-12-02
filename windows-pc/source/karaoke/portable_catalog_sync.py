@@ -47,20 +47,57 @@ def _file(root, parts):
     return path
 
 
+def _asset_refs(row):
+    """Enumerate portable playback and lossless NCN source assets."""
+    for key in ("xmid", "xsk", "midi", "audio", "video", "lyrics", "originalVideo", "cursor"):
+        media = row.get(key)
+        if media is not None:
+            yield media
+    native = row.get("ncnSource")
+    if native is not None:
+        if not isinstance(native, dict) or any(
+                not isinstance(native.get(key), dict) for key in ("midi", "lyr", "cur")):
+            raise ValueError("ไฟล์ต้นฉบับ NCN ไม่ครบ MID/LYR/CUR")
+        for key in ("midi", "lyr", "cur"):
+            yield native[key]
+
+
 def _rows(dbfile):
+    """Yield each verified physical asset once, including Online media pairs.
+
+    The primary reference must match the indexed path. Every additional
+    reference is validated before any copy; never infer sidecar filenames.
+    """
+    seen = {}
     with closing(sqlite3.connect(dbfile.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
         for path, payload in db.execute("SELECT path,payload FROM songs ORDER BY ordinal"):
-            parts = SharedSongLibrary._safe_parts(path)
-            if parts is None:
-                raise ValueError("พาธไม่ปลอดภัย: " + str(path))
             row = json.loads(payload)
-            media = row.get("xmid") or row.get("xsk")
-            if not isinstance(media, dict) or media.get("path") != path:
-                raise ValueError("ไม่รองรับการส่งไฟล์ประเภทนี้โดยอัตโนมัติ: " + path)
-            size, digest = media.get("size"), str(media.get("md5Checksum", "")).lower()
-            if type(size) is not int or size < 1 or len(digest) != 32 or any(c not in "0123456789abcdef" for c in digest):
-                raise ValueError("ข้อมูลตรวจสอบไฟล์ไม่ครบ: " + path)
-            yield path, parts[1:], (size, digest)
+            primary = next((row.get(key) for key in ("xmid", "xsk", "midi", "audio", "video")
+                            if isinstance(row.get(key), dict) and row[key].get("path")), None)
+            if primary is None or primary.get("path") != path:
+                raise ValueError("พาธเพลงหลักไม่ตรงฐาน: " + str(path))
+            for media in _asset_refs(row):
+                if not isinstance(media, dict):
+                    raise ValueError("ข้อมูลไฟล์ไม่ถูกต้อง: " + str(path))
+                asset = media.get("path")
+                parts = SharedSongLibrary._safe_parts(asset)
+                if not isinstance(asset, str) or parts is None:
+                    raise ValueError("พาธไม่ปลอดภัย: " + str(asset))
+                size = media.get("size")
+                if isinstance(size, str) and size.isascii() and size.isdecimal():
+                    size = int(size)
+                digest = str(media.get("md5Checksum", "")).lower()
+                if type(size) is not int or size < 1 or len(digest) != 32 or any(c not in "0123456789abcdef" for c in digest):
+                    raise ValueError("ข้อมูลตรวจสอบไฟล์ไม่ครบ: " + asset)
+                expected = (size, digest)
+                folded = asset.casefold()
+                previous = seen.get(folded)
+                if previous is not None:
+                    if previous != (asset, expected):
+                        raise ValueError("พาธหรือข้อมูลไฟล์ขัดแย้ง: " + asset)
+                    continue
+                seen[folded] = (asset, expected)
+                yield asset, parts[1:], expected
 
 
 def sync_catalog(home, source_songs, drive_root, *, copy=False, cancel=None, progress=None):
@@ -75,6 +112,15 @@ def sync_catalog(home, source_songs, drive_root, *, copy=False, cancel=None, pro
     validate_shared(home, dbfile)
     root = Path(inspect_layout(drive_root)["root"]).resolve(strict=True)
     dest = (root / "SONGS").resolve(strict=True)
+    return _sync_assets(dbfile, source, dest, copy=copy, cancel=cancel, progress=progress)
+
+
+def _sync_assets(dbfile, source, dest, *, copy=False, cancel=None, progress=None):
+    """Transfer missing assets in either direction, never replace existing files.
+
+    Each completed file is published atomically and serves as a checkpoint:
+    rerunning after cancellation or I/O failure skips already verified files.
+    """
     if not source.is_dir() or not dest.is_dir():
         raise ValueError("ต้องเลือก SONGS ต้นทางและปลายทางที่มีอยู่")
     if source != dest and (source in dest.parents or dest in source.parents):
@@ -87,7 +133,7 @@ def sync_catalog(home, source_songs, drive_root, *, copy=False, cancel=None, pro
         src, dst = _file(source, parts), _file(dest, parts)
         stats["total"] += 1
         if not src.is_file() or _digest(src, cancel) != expected:
-            raise ValueError("เพลงต้นทางไม่ตรงกับฐาน PC: " + path)
+            raise ValueError("เพลงต้นทางไม่ตรงกับฐาน (ขนาด/MD5): " + path)
         if dst.is_file():
             status = "identical" if _digest(dst, cancel) == expected else "conflict"
         else:
@@ -128,7 +174,7 @@ def sync_catalog(home, source_songs, drive_root, *, copy=False, cancel=None, pro
     return stats
 
 
-def stage_import(home, source_songs, drive_root, *, cancel=None):
+def stage_import(home, source_songs, drive_root, *, cancel=None, pull_missing=False, progress=None):
     """Validate a Drive snapshot against independent PC media before activation.
 
     Never replace the active PC DB. The caller records pending settings only
@@ -165,6 +211,11 @@ def stage_import(home, source_songs, drive_root, *, cancel=None):
         _stop(cancel)
         snapshot(incoming, temporary)
         validate_shared(home, temporary)
+        if pull_missing:
+            result = _sync_assets(temporary, (root / "SONGS").resolve(strict=True),
+                                  source, copy=True, cancel=cancel, progress=progress)
+            if result["conflict"]:
+                raise ValueError("ไฟล์เพลง PC ขัดแย้งกับ Online · ไม่เขียนทับ ไม่เปิดฐาน")
         count = 0
         for path, parts, expected in _rows(temporary):
             _stop(cancel)

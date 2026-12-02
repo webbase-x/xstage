@@ -513,7 +513,73 @@ function chooseImportRoot(roots,activeRootId){
     fail('ไม่สามารถนำเข้าไปยังโฟลเดอร์ที่ไม่ได้เป็นเจ้าของโดยไม่ได้อนุญาต');
   return selected?.id||'';
 }
-async function loadCatalog(drive,root,{verifyChecksum=false}={}){
+// Resolve PC snapshots against fresh Drive metadata, once per visited folder.
+// Do not change any row or publish a DB until every pending asset is verified.
+async function bindPendingCatalogRows(drive,root,rows,check=()=>{}){
+  if(isRetiredDriveRoot(root))fail('คลัง Google Drive นี้ถูกยกเลิกแล้ว');
+  driveId(root);
+  const folders=new Map(),updates=[];
+  const children=async parent=>{
+    check();
+    if(!folders.has(parent)){
+      const list=await drive.list("'"+driveId(parent)+"' in parents and trashed=false");
+      const names=new Map();
+      for(const item of list){
+        if(!item.parents?.includes(parent))continue;
+        const prior=names.get(item.name);
+        names.set(item.name,prior===undefined?item:null);
+      }
+      folders.set(parent,names);
+    }
+    return folders.get(parent);
+  };
+  for(const [id,row] of rows){
+    if(row.pendingDriveLink!==true)continue;
+    const next={...row};
+    let count=0;
+    const refs=['xmid','xsk','midi','audio','video','lyrics','originalVideo','cursor']
+      .filter(key=>row[key]!=null).map(key=>[row,key,next]);
+    if(row.ncnSource!=null){
+      const native=row.ncnSource;
+      if(typeof native!=='object'||['midi','lyr','cur'].some(key=>!native[key]||
+          typeof native[key]!=='object'||Array.isArray(native[key])))
+        fail('ไฟล์ต้นฉบับ NCN ไม่ครบ MID/LYR/CUR');
+      next.ncnSource={...native};
+      for(const key of ['midi','lyr','cur'])refs.push([native,key,next.ncnSource]);
+    }
+    for(const [source,key,target] of refs){
+      const asset=source[key];
+      const parts=String(asset.path||'').split('/');
+      if(parts[0]!=='SONGS'||parts.length<2||parts.length>20||
+         parts.some(part=>!part||part==='.'||part==='..'||part.includes(':')||part.includes('\\')||part.includes('\0')))
+        fail('พาธไฟล์เพลงไม่ปลอดภัย: '+asset.path);
+      const md5=String(asset.md5Checksum||'').toLowerCase(),size=Number(asset.size);
+      if(!/^[a-f0-9]{32}$/.test(md5)||!Number.isSafeInteger(size)||size<1)
+        fail('ไฟล์เพลงไม่มีขนาด/MD5 ที่ยืนยันได้: '+asset.path);
+      let parent=root;
+      for(let i=0;i<parts.length;i++){
+        check();
+        const entry=(await children(parent)).get(parts[i]);
+        const leaf=i===parts.length-1;
+        if(!entry||entry.mimeType==='application/vnd.google-apps.shortcut'||
+           (leaf?entry.mimeType===MIME_FOLDER:entry.mimeType!==MIME_FOLDER))
+          fail('Cloud ไม่พบไฟล์ที่ตรงพาธหรือมีชื่อซ้ำ: '+asset.path);
+        parent=driveId(entry.id);
+        if(leaf&&(Number(entry.size)!==size||String(entry.md5Checksum||'').toLowerCase()!==md5))
+          fail('Cloud ขนาด/MD5 ไม่ตรงฐาน PC: '+asset.path);
+      }
+      target[key]={...asset,fileId:parent};
+      count++;
+    }
+    if(!count)fail('ฐาน PC ไม่มีไฟล์เพลง: '+id);
+    next.pendingDriveLink=false;
+    updates.push([id,next]);
+  }
+  check();
+  for(const [id,row] of updates)rows.set(id,row);
+  return updates.length;
+}
+async function loadCatalog(drive,root,{verifyChecksum=false,bindPending=false,check=()=>{}}={}){
   const children=await drive.listChildren(root);
   const dbDirs=children.filter(x=>x.name===driveLayout.db&&x.mimeType===MIME_FOLDER);
   if(dbDirs.length>1)fail('พบโฟลเดอร์ DB ซ้ำใน XStageKaraoke');
@@ -545,6 +611,7 @@ async function loadCatalog(drive,root,{verifyChecksum=false}={}){
         fail('ฐานเพลงมีรหัสซ้ำหรือข้อมูลไม่ถูกต้อง');
       rows.set(row.webSongId,row);
     }
+    if(bindPending)await bindPendingCatalogRows(drive,root,rows,check);
     return {rows,pointer:{schemaVersion:1,layoutVersion:6,
       format:'xstage-sqlite3-v1',directFile:true,generation:base.generation,
       catalogFileId:canonical[0].id,catalogMd5:String(canonical[0].md5Checksum||''),
@@ -634,6 +701,7 @@ async function publishSingleCatalog({drive,rootId,pointer,rows,check,status}){
     }
   };
   await verifySource();
+  await bindPendingCatalogRows(drive,rootId,rows,check);
   status?.('กำลังสร้าง DB/songs.sqlite3 สำหรับ '+rows.size.toLocaleString('th-TH')+' เพลง');
   const bytes=await codec.create('snapshot',[...rows.values()],[],generation);
   const local=await codec.read(bytes);
@@ -1396,7 +1464,7 @@ class Importer {
           fail('พบคลังชื่อเริ่มต้นบน Drive ระหว่างนำเข้า · เลือกคลังนั้นก่อน ไม่สร้างซ้ำ');
         rootId=await drive.folder('root',driveLayout.root);
       }
-      let {pointer,rows}=await loadCatalog(drive,rootId);
+      let {pointer,rows}=await loadCatalog(drive,rootId,{verifyChecksum:true,bindPending:true,check:()=>this.check()});
       // Create directories only when an actual upload or catalog publication
       // needs them. Scanning must never leave empty folders in the library.
       if(pointer&&!pointer.directFile)fail('รองรับเฉพาะ DB/songs.sqlite3');
@@ -1515,7 +1583,7 @@ class Importer {
             this.status('มีการนำเข้าเพลงจากเครื่องอื่น · รวมข้อมูลล่าสุดแล้วลองใหม่');
             await sleep(200*(attempt+1));
             drive.children.clear();drive.childNames.clear();
-            const fresh=await loadCatalog(drive,rootId);
+            const fresh=await loadCatalog(drive,rootId,{verifyChecksum:true,bindPending:true,check:()=>this.check()});
             const indexed=await buildMidiIndex(fresh.rows,drive,()=>this.check());
             const pending=[...revisions];
             const newCodes=new Map();
@@ -2033,6 +2101,6 @@ class Importer {
   }
 }
 scope.XStageCloudImport={init:(options)=>new Importer(options),Drive,loadCatalog,
-  buildMidiIndex,distinctImportCode,sourceXmidName,pathFor,sameMidiBytes,
+  buildMidiIndex,bindPendingCatalogRows,distinctImportCode,sourceXmidName,pathFor,sameMidiBytes,
   acquireCatalogLease,publishSingleCatalog};
 })(window);

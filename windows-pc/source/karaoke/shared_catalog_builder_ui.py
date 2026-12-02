@@ -265,7 +265,7 @@ def open_builder(app, initial_root=None, *, parent=None):
         state["busy"] = True
         app._shared_build_busy = True
         stop.clear()
-        for button in (inspect, confirm, export_button, sync_button):
+        for button in (inspect, confirm, export_button, sync_button, import_button):
             button.configure(state="disabled")
         cancel.configure(state="normal")
         status.set("กำลังตรวจและส่งเพลงตามพาธในฐาน PC…")
@@ -309,10 +309,13 @@ def open_builder(app, initial_root=None, *, parent=None):
             source = Path(folder.get()).resolve(strict=True)
             if (source / "SONGS").is_dir():
                 source = source / "SONGS"
-            if not messagebox.askyesno("นำเข้า DB Online",
-                    "ตรวจไฟล์เพลงในคลัง PC ตามฐานจาก Drive\\n"
-                    "ไม่ดาวน์โหลดหรือแก้ไขเพลง · สำรองฐาน PC ก่อนเปิดใช้หลังเริ่มโปรแกรมใหม่",
-                    parent=panel, default="no"):
+            pull = messagebox.askyesnocancel("นำเข้า DB Online",
+                    "ใช่: คัดลอกเฉพาะเพลงที่ขาดจาก Drive เข้า PC แล้วตรวจฐาน\n"
+                    "ไม่: ตรวจเพลง PC ที่มีอยู่เท่านั้น\n"
+                    "ยกเลิก: ไม่เปลี่ยนแปลงอะไร\n"
+                    "ไม่เขียนทับ ไม่ลบเพลง · สำรองฐาน PC ก่อนเปิดใช้หลังเริ่มโปรแกรมใหม่",
+                    parent=panel, default="cancel")
+            if pull is None:
                 return
         except (ValueError, OSError) as exc:
             status.set(str(exc))
@@ -327,7 +330,7 @@ def open_builder(app, initial_root=None, *, parent=None):
         def worker():
             from .portable_catalog_sync import stage_import
             try:
-                pending = stage_import(app.home, source, root, cancel=stop)
+                pending = stage_import(app.home, source, root, cancel=stop, pull_missing=pull)
                 error = None
             except Exception as exc:
                 pending, error = None, str(exc)

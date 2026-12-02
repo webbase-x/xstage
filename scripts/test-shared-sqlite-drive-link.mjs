@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
-const begin=app.indexOf('async function resolvePcDriveLink(');
+const begin=app.indexOf('async function verifyPortableMedia(');
 const end=app.indexOf('\nfunction playable(',begin);
 assert.ok(begin>0&&end>begin,'Web must expose the on-demand PC Drive ID resolver');
 const code=app.slice(begin,end);
@@ -16,18 +16,23 @@ const files=[
  {id:'actualDriveSong100',name:'10001.xmid',parents:['bucketFolder100'],
   mimeType:'application/octet-stream',size:'300',md5Checksum:'a'.repeat(32)}
 ];
-let queries=0;
-const resolver=new Function('state','driveList','getFileId','DOMException',
+let queries=0,retired=false;
+const resolver=new Function('state','driveList','getFileId','DOMException','isRetiredDriveRoot',
   code+';return resolvePcDriveLink;')(state,async q=>{
     queries++;
     const match=q.match(/^'([^']+)' in parents and name='([^']+)' and trashed=false$/);
     assert.ok(match,'resolver must constrain parent and exact filename in Drive query');
     return files.filter(x=>x.parents.includes(match[1])&&x.name===match[2]);
-  },media=>media?.fileId||'',DOMException);
+  },media=>media?.fileId||'',DOMException,()=>retired);
 const song=()=>({pendingDriveLink:true,xmid:{fileId:'',
   path:'SONGS/MIDI/XMID/1/10001.xmid',size:300,
   md5Checksum:'a'.repeat(32)}});
 const expected=song();
+retired=true;
+await assert.rejects(resolver(expected,token),/Google Drive/);
+assert.equal(queries,0,'Retired root must not issue any Drive query');
+assert.equal(expected.xmid.fileId,'');
+retired=false;
 await resolver(expected,token);
 assert.equal(expected.xmid.fileId,'actualDriveSong100');
 assert.equal(expected.pendingDriveLink,false);
@@ -51,6 +56,28 @@ const flat=song();flat.xmid.path='SONGS/flat.xmid';
 await resolver(flat,token);
 assert.equal(flat.xmid.fileId,'flatDriveSong100');
 assert.equal(flat.pendingDriveLink,false);
+// Native NCN source files also belong to the selected Drive root.
+for(const [name,id] of [['native.mid','nativeMidi123'],['native.lyr','nativeLyr123'],['native.cur','nativeCur123']]){
+  files.push({id,name,parents:['songsFolder100'],mimeType:'application/octet-stream',
+    size:'300',md5Checksum:'a'.repeat(32)});
+}
+const nativeAsset=name=>({path:'SONGS/'+name,size:300,md5Checksum:'a'.repeat(32),fileId:'staleId123'});
+const ncn=()=>({pendingDriveLink:true,sourceFormat:'NCN',
+  midi:nativeAsset('native.mid'),ncnSource:{midi:nativeAsset('native.mid'),
+    lyr:nativeAsset('native.lyr'),cur:nativeAsset('native.cur')}});
+const complete=ncn();
+await resolver(complete,token);
+assert.equal(complete.ncnSource.lyr.fileId,'nativeLyr123');
+assert.equal(complete.ncnSource.cur.fileId,'nativeCur123');
+assert.equal(complete.pendingDriveLink,false);
+const incomplete=ncn();delete incomplete.ncnSource.cur;
+await assert.rejects(resolver(incomplete,token),/NCN/);
+assert.equal(incomplete.midi.fileId,'staleId123');
+const corrupt=ncn();corrupt.ncnSource.cur.md5Checksum='b'.repeat(32);
+await assert.rejects(resolver(corrupt,token),/MD5/);
+assert.equal(corrupt.pendingDriveLink,true);
+assert.equal(corrupt.midi.fileId,'staleId123');
+assert.equal(corrupt.ncnSource.lyr.fileId,'staleId123');
 const duplicate=song();
 files.push({...files.find(x=>x.id==='actualDriveSong100'),id:'otherDriveSong101'});
 await assert.rejects(resolver(duplicate,token),/ซ้ำ\/ไม่พบ/);
