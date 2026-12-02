@@ -195,6 +195,22 @@ for(const switchAt of ['response','bytes','decode','disk-failure']){
 }
 console.log('PASS: catalog loader revision reuse, corruption and stale session guards (simulated Drive, real SQLite)');
 
+// Exact PC/Online media kind agreement for every newly supported container.
+{
+  const formats=['MP3','M4A','WAV','AAC','FLAC','OGG','OGA','MP4'];
+  const records=formats.map((format,index)=>{
+    const path='SONGS/media/'+index+'.'+format.toLowerCase();
+    const audio={fileId:'file_'+index,path};
+    return {webSongId:'media/'+index,code:'M'+index,title:'Media '+index,
+      artist:'Fixture',sourceFormat:format,audio,
+      ...(format==='MP4'?{video:{...audio}}:{})};
+  });
+  const mediaBytes=await codec.create('snapshot',records,[],'media-kinds');
+  const mediaDb=new SQL.Database(mediaBytes);
+  assert.deepEqual(mediaDb.exec('SELECT source_format,kind FROM songs ORDER BY ordinal')[0].values,
+    formats.map(format=>[format,format==='MP4'?'VIDEO':'AUDIO']));
+  mediaDb.close();
+}
 const parsed=await codec.read(bytes);
 assert.equal(parsed.kind,'snapshot');
 assert.equal(parsed.generation,'releaseA');

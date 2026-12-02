@@ -19,7 +19,7 @@ function pcId(webSongId){
 function pcKind(row){
   const fmt=String(row.sourceFormat||'').toLowerCase();
   if(/mp4|webm|mkv|avi|mov|video/.test(fmt))return 'VIDEO';
-  if(/mp3|m4a|wav|aac|flac|ogg|audio/.test(fmt))return 'AUDIO';
+  if(/mp3|m4a|wav|aac|flac|ogg|oga|audio/.test(fmt))return 'AUDIO';
   return 'MIDI';
 }
 function catalogText(value,max){return typeof value==='string'||typeof value==='number'?String(value).trim().slice(0,max):'';}

@@ -74,6 +74,34 @@ try{
     /^[0-9a-f]{32}$/.test(song.xmid.md5Checksum)));
   const regenerated=await scope.XStageDriveSQLite.create('snapshot',catalog.songs,[], 'from-online');
   assert.equal((await scope.XStageDriveSQLite.read(regenerated)).songs.length,2);
+  // Build genuine PCM WAV+timed JSON in an isolated library, read and
+  // regenerate in SQL.js; the Web and PC IDs/kind must be identical.
+  const audioRoot=path.join(temp,'Audio portable library');
+  fs.mkdirSync(path.join(audioRoot,'SONGS'),{recursive:true});
+  fs.mkdirSync(path.join(audioRoot,'SOUNDFONT'),{recursive:true});
+  const wave=Buffer.alloc(44+1600);
+  wave.write('RIFF');wave.writeUInt32LE(wave.length-8,4);wave.write('WAVEfmt ',8);
+  wave.writeUInt32LE(16,16);wave.writeUInt16LE(1,20);wave.writeUInt16LE(1,22);
+  wave.writeUInt32LE(8000,24);wave.writeUInt32LE(16000,28);wave.writeUInt16LE(2,32);
+  wave.writeUInt16LE(16,34);wave.write('data',36);wave.writeUInt32LE(1600,40);
+  fs.writeFileSync(path.join(audioRoot,'SONGS','wave.wav'),wave);
+  fs.writeFileSync(path.join(audioRoot,'SONGS','wave.json'),JSON.stringify({
+    schemaVersion:1,songCode:'WAVE01',title:'เพลงเสียง',artist:'ศิลปิน',
+    lines:[{startTime:0,text:'ทดสอบ'}]}));
+  const audioBuild=spawnSync(python,['-c',
+    'import sys; from karaoke.shared_catalog_builder import build; assert build(sys.argv[1])["accepted"]==1',
+    audioRoot],{encoding:'utf8',env:{...process.env,PYTHONPATH:source}});
+  assert.equal(audioBuild.status,0,audioBuild.stderr||audioBuild.stdout);
+  const audioCatalog=await scope.XStageDriveSQLite.read(new Uint8Array(fs.readFileSync(path.join(audioRoot,'DB/songs.sqlite3'))));
+  const audioSong=audioCatalog.songs[0];
+  assert.equal(audioSong.webSongId,'browser/'+createHash('md5').update(wave).digest('hex'));
+  assert.equal(audioSong.audio.path,'SONGS/wave.wav');
+  assert.equal(audioSong.lyrics.path,'SONGS/wave.json');
+  const audioRegenerated=await scope.XStageDriveSQLite.create('snapshot',audioCatalog.songs,[],'audio-online');
+  const audioDb=new SQL.Database(audioRegenerated);
+  assert.equal(audioDb.exec('SELECT kind FROM songs')[0].values[0][0],'AUDIO');
+  audioDb.close();
+  console.log('PASS: synthetic PCM WAV + original timed JSON round-trip PC/Online');
   // Move only the portable library: no absolute path or optional SoundFont
   // directory may be required, including after Online re-exports the DB.
   const moved=path.join(temp,'คลังเพลง ย้ายเครื่อง');

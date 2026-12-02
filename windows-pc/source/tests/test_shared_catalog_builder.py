@@ -60,6 +60,59 @@ class SharedPcBuilderTests(unittest.TestCase):
         (self.songs/"10001.xmid").write_bytes(
             _xmid("10001","เพลงทดสอบ","ศิลปิน",self.midi))
 
+    def test_timed_wav_portable_identity_and_incremental_lyrics(self):
+        import wave
+        import hashlib
+        from karaoke.shared_catalog_builder import _pc_id
+        audio = self.songs / "20001.wav"
+        with wave.open(str(audio), "wb") as wav:
+            wav.setparams((1, 2, 8000, 0, "NONE", "not compressed"))
+            wav.writeframes(b"\\x00\\x01" * 800)
+        lyrics = audio.with_suffix(".json")
+        doc = {"schemaVersion": 1, "songCode": "20001", "title": "เพลงเสียง",
+               "artist": "ศิลปิน", "lines": [{"startTime": 0, "text": "คำเดิม"}]}
+        lyrics.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+        cache = Path(self.tmp.name) / "audio-cache"
+        first = build(self.root, cache_dir=cache)
+        self.assertEqual(first["accepted"], 2)
+        self.assertTrue(build(self.root, cache_dir=cache)["unchanged"])
+        dbfile = self.root / "DB/songs.sqlite3"
+        expected = "browser/" + hashlib.md5(audio.read_bytes()).hexdigest()
+        with closing(sqlite3.connect(dbfile)) as db:
+            ident, kind, midi_size, midi_hash, payload = db.execute(
+                "SELECT id,kind,midi_size,midi_md5,payload FROM songs WHERE source_format='WAV'").fetchone()
+        self.assertEqual((ident, kind, midi_size, midi_hash), (_pc_id(expected), "AUDIO", None, None))
+        row = json.loads(payload)
+        self.assertEqual(row["webSongId"], expected)
+        self.assertEqual(row["audio"]["path"], "SONGS/MIDI/XMID/1/20001.wav")
+        self.assertTrue(row["pendingDriveLink"])
+        doc["lines"][0]["text"] = "คำใหม่"
+        lyrics.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+        second = build(self.root, cache_dir=cache)
+        self.assertEqual(second["changed"], 1)
+        self.assertNotEqual(second["generation"], first["generation"])
+        with closing(sqlite3.connect(dbfile)) as db:
+            self.assertEqual(db.execute("SELECT id,first_lyric FROM songs WHERE source_format='WAV'").fetchone(),
+                             (ident, "คำใหม่"))
+        original = dbfile.read_bytes()
+        lyrics.unlink()
+        with self.assertRaisesRegex(ValueError, "Lyrics JSON"):
+            build(self.root, cache_dir=cache)
+        self.assertEqual(dbfile.read_bytes(), original)
+
+    def test_media_extension_is_not_sufficient_and_old_db_is_preserved(self):
+        build(self.root)
+        database = self.root / "DB/songs.sqlite3"
+        previous = database.read_bytes()
+        audio = self.songs / "30001.mp3"
+        audio.write_bytes(b"not a media file")
+        audio.with_suffix(".json").write_text(json.dumps({
+            "schemaVersion": 1, "songCode": "30001", "lines": [{"startTime": 0, "text": "test"}]}),
+            encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "ส่วนหัวไฟล์"):
+            build(self.root)
+        self.assertEqual(database.read_bytes(), previous)
+
     def test_native_ncn_and_instrumental_midi_portable_records(self):
         events = bytes.fromhex("00 90 3c 40 60 80 3c 00 00 ff 2f 00")
         midi = self.midi[:14] + b"MTrk" + struct.pack(">I", len(events)) + events
