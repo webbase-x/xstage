@@ -155,6 +155,31 @@ class DirectHardeningTests(unittest.TestCase):
                 midi.with_suffix(ext).rename(folder/("00001"+ext.upper()))
             self.assertEqual(direct.convert_folder(str(root),str(out))["converted"],1)
 
+    def test_mixed_companion_layouts(self):
+        for ext, folder in ((".lyr", "Lyrics"), (".cur", "Cursor")):
+            with self.subTest(ext=ext), tempfile.TemporaryDirectory() as d:
+                root=Path(d)/"NCN";out=Path(d)/"out"
+                midi=fixture(root/"Song"/"A",["title","artist","C",""])
+                target=root/folder/"A";target.mkdir(parents=True)
+                midi.with_suffix(ext).rename(target/("00001"+ext))
+                before={p.relative_to(root):p.read_bytes() for p in root.rglob("*") if p.is_file()}
+                result=direct.convert_folder(str(root),str(out))
+                self.assertEqual((result["converted"],result["failed"]),(1,0),result)
+                core.read_xfile(out/"00001.xmid",verify_media=True)
+                self.assertEqual(direct.convert_folder(str(root),str(out))["skipped"],1)
+                self.assertEqual(before,{p.relative_to(root):p.read_bytes() for p in root.rglob("*") if p.is_file()})
+                self.assertFalse(list(Path(d).rglob("*.sqlite*")))
+
+    def test_mixed_companion_never_uses_other_subdirectory(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/"NCN";out=Path(d)/"out"
+            midi=fixture(root/"Song"/"A",["title","artist","C",""])
+            target=root/"Cursor"/"B";target.mkdir(parents=True)
+            midi.with_suffix(".cur").rename(target/"00001.cur")
+            result=direct.convert_folder(str(root),str(out))
+            self.assertEqual((result["converted"],result["failed"]),(0,1),result)
+            self.assertFalse(list(out.glob("*.xmid")))
+
     def test_plan_100000_virtual_paths_and_stable_resume(self):
         # Allocation/ledger benchmark, not 100k actual file conversions.
         with tempfile.TemporaryDirectory() as d:
