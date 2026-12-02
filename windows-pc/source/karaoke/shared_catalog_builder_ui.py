@@ -116,7 +116,7 @@ def open_builder(app, initial_root=None, *, parent=None):
         inspect.configure(state="disabled")
         confirm.configure(state="disabled")
         cancel.configure(state="normal")
-        status.set("กำลังตรวจ XMID/XSK2 ใน SONGS…")
+        status.set("กำลังตรวจ XMID/XSK2/KAR/MIDI+JSON ใน SONGS…")
         def work():
             error = None
             try:
