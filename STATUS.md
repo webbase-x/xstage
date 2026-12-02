@@ -1,6 +1,6 @@
 # X-Stage Karaoke — verified release status
 
-Audit: 2026-12-03 (Asia/Bangkok). Baseline main: `c082f24568a47f6dff02b4ba8ea185cd33b70841`.
+Audit: 2026-12-03 (Asia/Bangkok). Baseline main: `d5b6342e40f29a4b17044a21266f6c4cc3fd3125`.
 Scope: Karaoke PC, Web and Android TV/tablet only. This is a dated snapshot, not a release manifest. Check linked machine-readable feeds for later changes.
 
 ## Independent version and distribution channels
@@ -29,9 +29,11 @@ stable-release flags. Windows CI has passed candidate builds, but that is not ev
 | PR / SHA | Evidence | Remaining |
 |---|---|---|
 | [#124](https://github.com/webbase-x/xstage/pull/124), merged at `c082f245` | [SQLite main CI](https://github.com/webbase-x/xstage/actions/runs/46973160501), [real Chromium E2E](https://github.com/webbase-x/xstage/actions/runs/46973160586), [Android build](https://github.com/webbase-x/xstage/actions/runs/46973160510) passed; 10 observed main push workflows succeeded | Physical playback not verified; no new release identity |
-| [#125](https://github.com/webbase-x/xstage/pull/125), `edba5501` | [29 SQLite/Python integration tests](https://github.com/webbase-x/xstage/actions/runs/46973656873), [portable library](https://github.com/webbase-x/xstage/actions/runs/46973672003), [Windows installer](https://github.com/webbase-x/xstage/actions/runs/46973672001) passed | Open PR; cloud-only song IDs protected from stale PC exports; not complete two-way metadata merge |
-| [#126](https://github.com/webbase-x/xstage/pull/126), `3e18308d` | [SQLite](https://github.com/webbase-x/xstage/actions/runs/46974796158), [Windows installer](https://github.com/webbase-x/xstage/actions/runs/46974811390), [Android build](https://github.com/webbase-x/xstage/actions/runs/46974811359) passed; PCM WAV round-trip and format classification | Open PR; timed same-stem JSON only; codec playback not certified |
-| [#123](https://github.com/webbase-x/xstage/pull/123), `fbd72535` | [Windows installer](https://github.com/webbase-x/xstage/actions/runs/46974632831) and [SQLite](https://github.com/webbase-x/xstage/actions/runs/46974623293) passed | Open PR; preview publication workflow repair, no new version or signed stable release |
+| [#125](https://github.com/webbase-x/xstage/pull/125), `edba5501` | [29 SQLite/Python integration tests](https://github.com/webbase-x/xstage/actions/runs/46973656873), [portable library](https://github.com/webbase-x/xstage/actions/runs/46973672003), [Windows installer](https://github.com/webbase-x/xstage/actions/runs/46973672001) passed | Merged at `cbd7bcf3`; cloud-only song IDs protected from stale PC exports; not complete two-way metadata merge |
+| [#126](https://github.com/webbase-x/xstage/pull/126), `3e18308d` | [SQLite](https://github.com/webbase-x/xstage/actions/runs/46974796158), [Windows installer](https://github.com/webbase-x/xstage/actions/runs/46974811390), [Android build](https://github.com/webbase-x/xstage/actions/runs/46974811359) passed; PCM WAV round-trip and format classification | Merged at `d5b6342e`; timed same-stem JSON only; codec playback not certified |
+| [#123](https://github.com/webbase-x/xstage/pull/123), `fbd72535` | [Windows installer](https://github.com/webbase-x/xstage/actions/runs/46974632831) and [SQLite](https://github.com/webbase-x/xstage/actions/runs/46974623293) passed | Merged at `5d5f2aea`; preview publication workflow repair, no new version or signed stable release |
+
+After the merges, [main SQLite](https://github.com/webbase-x/xstage/actions/runs/46979737539), [Web regression](https://github.com/webbase-x/xstage/actions/runs/46979737753) and [Android build](https://github.com/webbase-x/xstage/actions/runs/46979737545) passed. [Combined Windows candidate](https://github.com/webbase-x/xstage/actions/runs/46979737607) is in progress at this audit. No new release has yet been published.
 
 The three Windows candidate runs above include full regression, Tk GUI regression, installer compilation, silent install/installed runtime check, and Sigstore attestation/verification. They are PASS-CI, not physical hardware acceptance. Source-grep assertions are not equivalent to runtime behavior; preserve genuine SQLite, Chromium and installed-runtime tests.
 

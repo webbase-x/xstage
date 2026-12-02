@@ -211,6 +211,48 @@ def _catalog_fingerprint(path, cancel=None):
     return before.st_size, digest.hexdigest()
 
 
+def _reject_cloud_only_songs(stage, target, cancel=None):
+    """Never erase Cloud-only IDs with a stale PC snapshot.
+
+    An explicit overwrite permits replacement of a compatible snapshot, not
+    deletion of songs that were added on another platform. Legacy non-portable
+    catalogs retain the existing backed-up migration behavior.
+    """
+    if not target.is_file():
+        return
+    if cancel is not None and cancel.is_set():
+        raise InterruptedError("ยกเลิกการตรวจฐานข้อมูล")
+    with closing(sqlite3.connect(target.resolve().as_uri() + "?mode=ro",
+                                 uri=True)) as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='catalog_meta'").fetchone():
+            return
+        meta = dict(db.execute("SELECT key,value FROM catalog_meta"))
+        if meta.get("format") != "xstage-sqlite3-v1" or meta.get("kind") != "snapshot":
+            return
+        db.execute("ATTACH DATABASE ? AS proposed", (stage.resolve().as_uri() + "?mode=ro",))
+        if cancel is not None:
+            db.set_progress_handler(lambda: int(cancel.is_set()), 1000)
+        try:
+            missing = db.execute(
+                "SELECT count(*) FROM main.songs AS cloud "
+                "WHERE NOT EXISTS (SELECT 1 FROM proposed.songs AS pc "
+                "WHERE pc.web_song_id=cloud.web_song_id)"
+            ).fetchone()[0]
+        except sqlite3.OperationalError:
+            if cancel is not None and cancel.is_set():
+                raise InterruptedError("ยกเลิกการตรวจฐานข้อมูล")
+            raise
+        finally:
+            db.set_progress_handler(None, 0)
+        if cancel is not None and cancel.is_set():
+            raise InterruptedError("ยกเลิกการตรวจฐานข้อมูล")
+        if missing:
+            raise ValueError(
+                f"พบเพลงบน Cloud ที่ไม่มีในฐาน PC {missing} รายการ · "
+                "นำเข้าหรือกระทบยอดฐานก่อนส่งใหม่ · ไม่เขียนทับ"
+            )
+
+
 def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchanged=None):
     """Publish a completed PC snapshot independently of catalog scanning.
 
@@ -252,6 +294,8 @@ def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchan
     try:
         snapshot(source, stage)
         validate_shared(root, stage)
+        if overwrite:
+            _reject_cloud_only_songs(stage, target, cancel)
         import json
         # Validate all physical assets before publishing. Drive IDs are
         # specific to the source library; clear every ID and let Online bind
