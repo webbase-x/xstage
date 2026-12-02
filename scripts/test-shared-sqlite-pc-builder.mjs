@@ -128,6 +128,29 @@ try{
   assert.equal(karSong.midi.path,'SONGS/MIDI/KAR/20001.kar');
   const karRoundtrip=await scope.XStageDriveSQLite.create('snapshot',karCatalog.songs,[],'kar-roundtrip');
   assert.equal((await scope.XStageDriveSQLite.read(karRoundtrip)).songs[0].webSongId,karSong.webSongId);
+  // MIDI+JSON is an independent physical pair with portable SMF identity.
+  const pairRoot=path.join(temp,'Original MIDI pair');
+  for(const dir of ['SONGS/MIDI/MID','DB','SOUNDFONT'])
+    fs.mkdirSync(path.join(pairRoot,dir),{recursive:true});
+  const pairMidi=path.join(pairRoot,'SONGS/MIDI/MID/30001.mid');
+  fs.writeFileSync(pairMidi,karBytes);
+  const pairDoc=JSON.stringify({schemaVersion:1,songCode:'30001',
+    title:'MIDI pair',artist:'Artist',lines:[{startTime:0,endTime:1,text:'Hello'}]});
+  fs.writeFileSync(pairMidi.replace(/\.mid$/,'.json'),pairDoc);
+  const pairBuild=spawnSync(python,['-c',[
+    'import sys',
+    'from karaoke.shared_catalog_builder import build',
+    'assert build(sys.argv[1],deduplicate=False)["accepted"]==1'
+  ].join('\n'),pairRoot],{encoding:'utf8',env:{...process.env,PYTHONPATH:source}});
+  assert.equal(pairBuild.status,0,pairBuild.stderr||pairBuild.stdout||String(pairBuild.error));
+  const pairCatalog=await scope.XStageDriveSQLite.read(new Uint8Array(fs.readFileSync(path.join(pairRoot,'DB/songs.sqlite3'))));
+  const pairSong=pairCatalog.songs[0];
+  assert.equal(pairSong.webSongId,'browser/midi/'+karHash);
+  assert.equal(pairSong.sourceFormat,'SMF');
+  assert.equal(pairSong.lyrics.md5Checksum,createHash('md5').update(pairDoc).digest('hex'));
+  assert.equal(pairSong.lyrics.path,'SONGS/MIDI/MID/30001.json');
+  const pairRoundtrip=await scope.XStageDriveSQLite.create('snapshot',pairCatalog.songs,[],'pair-roundtrip');
+  assert.equal((await scope.XStageDriveSQLite.read(pairRoundtrip)).songs[0].webSongId,pairSong.webSongId);
   // Full nested path must survive Web serialization without truncation.
   const longRelative=Array(12).fill('ก'.repeat(90)).join('/')+'/10001.xmid';
   const original=catalog.songs[0];

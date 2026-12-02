@@ -60,6 +60,44 @@ class SharedPcBuilderTests(unittest.TestCase):
         (self.songs/"10001.xmid").write_bytes(
             _xmid("10001","เพลงทดสอบ","ศิลปิน",self.midi))
 
+    def test_midi_json_pair_detects_lyrics_only_change(self):
+        events = bytes.fromhex("00 90 3c 40 60 80 3c 00 00 ff 2f 00")
+        midi = self.midi[:14] + b"MTrk" + struct.pack(">I", len(events)) + events
+        source = self.songs / "30001.mid"
+        source.write_bytes(midi)
+        companion = source.with_suffix(".json")
+        doc = {"schemaVersion": 1, "songCode": "30001",
+               "title": "เพลงคู่", "artist": "ศิลปิน",
+               "lines": [{"startTime": 0, "endTime": 1, "text": "คำเดิม"}]}
+        companion.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+        cache = Path(self.tmp.name) / "pair-cache"
+        first = build(self.root, cache_dir=cache, deduplicate=False)
+        self.assertEqual(first["accepted"], 2)
+        again = build(self.root, cache_dir=cache, deduplicate=False)
+        self.assertTrue(again["unchanged"])
+        dbfile = self.root / "DB/songs.sqlite3"
+        def record():
+            with closing(sqlite3.connect(dbfile)) as db:
+                return json.loads(db.execute("SELECT payload FROM songs WHERE source_format='SMF'").fetchone()[0])
+        before = record()
+        self.assertEqual(before["webSongId"], "browser/midi/" + hashlib.md5(midi).hexdigest())
+        self.assertEqual(before["lyrics"]["md5Checksum"], hashlib.md5(companion.read_bytes()).hexdigest())
+        doc["lines"][0]["text"] = "คำใหม่"
+        companion.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+        changed = build(self.root, cache_dir=cache, deduplicate=False)
+        self.assertEqual(changed["changed"], 1)
+        self.assertNotEqual(changed["generation"], first["generation"])
+        after = record()
+        self.assertEqual(after["webSongId"], before["webSongId"])
+        self.assertEqual(after["firstLyric"], "คำใหม่")
+        self.assertNotEqual(after["lyrics"]["md5Checksum"], before["lyrics"]["md5Checksum"])
+        self.assertEqual(source.read_bytes(), midi)
+        previous = dbfile.read_bytes()
+        companion.write_text("{}", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "schemaVersion"):
+            build(self.root, cache_dir=cache, deduplicate=False)
+        self.assertEqual(dbfile.read_bytes(), previous)
+
     def test_kar_original_file_roundtrip_and_duplicate_identity(self):
         from karaoke.shared_catalog_builder import _pc_id
         def meta(text):
