@@ -245,9 +245,18 @@ assert.equal(pending.songs[0].pendingDriveLink,true);
 assert.equal(pending.songs[0].xmid.path,pcPending.xmid.path);
 await assert.rejects(codec.create('snapshot',[{...pcPending,pendingDriveLink:false}],[],'bad'),
   /ไม่มี Drive File ID/,'Unverified arbitrary links must not be imported as published songs');
-await assert.rejects(codec.create('snapshot',[{...pcPending,xmid:{...pcPending.xmid,
-  md5Checksum:'invalid'}}],[],'bad'),/ไม่มี MD5/,
-  'Pending PC-created tracks must have an exact Google Drive package fingerprint');
+// All pending PC assets must have a verified canonical path, MD5 and size.
+for(const changes of [{md5Checksum:'invalid'},{size:0},{size:-1},
+  {size:1.5},{path:'SONGS/../outside.xmid'},{path:'outside.xmid'}]){
+  await assert.rejects(codec.create('snapshot',[{...pcPending,
+    xmid:{...pcPending.xmid,...changes}}],[],'bad'),
+    /ไม่มีพาธ\/MD5\/ขนาดที่ตรวจสอบได้/,
+    'Reject invalid pending package fingerprint: '+JSON.stringify(changes));
+}
+await assert.rejects(codec.create('snapshot',[{...pcPending,ncnSource:{
+  midi:pcPending.xmid,lyr:pcPending.xmid
+}}],[],'bad'),/NCN ไม่ครบ MID\/LYR\/CUR/,
+  'Reject an incomplete native NCN trio before publication');
 
 await assert.rejects(codec.read(new Uint8Array(400)),/ไม่ใช่ฐานข้อมูล SQLite3/);
 console.log('PASS: real SQLite3 binary (SQLite format 3), schema, single canonical snapshot, legacy delta reader, Thai titles, integrity and corruption guard');
