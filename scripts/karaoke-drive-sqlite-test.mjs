@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import {createHash} from 'node:crypto';
 import initSqlJs from 'sql.js';
 
 const read=path=>fs.readFileSync(new URL('../'+path,import.meta.url),'utf8');
@@ -11,8 +12,6 @@ assert.ok(version.build>=1144,'revision must not regress');
 assert.ok(page.indexOf('drive-sqlite.js?v=')>0&&
   page.indexOf('drive-sqlite.js?v=')<page.indexOf('cloud-import.js?v='),
   'Shared SQLite codec must load before importer');
-assert.match(app,/bytes=await readCatalogBytes\(response\);\s*\}\s*assertCurrent\(\);\s*const data=await codec\.read\(bytes\);/,
-  'Drive SQLite must pass bounded bytes to the codec after checking the active session');
 assert.match(app,/bytes=await readCatalogBytes\(new Response\(saved\.file\)\)/,
   'Persisted OPFS bytes must use the same bounded reader as downloaded bytes');
 const readerStart=app.indexOf('async function readCatalogBytes(');
@@ -113,6 +112,89 @@ assert.equal(db.exec("SELECT count(*) FROM sqlite_master WHERE type='index' AND 
 assert.equal(db.exec("SELECT count(*) FROM sqlite_master WHERE type='index' AND name='songs_midi_size_idx'")[0].values[0][0],1);
 assert.equal(db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='songs'")[0].values[0][0],'songs');
 db.close();
+// Test the actual catalog loader with a real SQLite codec and simulated Drive.
+function extractFunction(name){
+  const start=app.indexOf('function '+name+'(');
+  const end=app.indexOf('\n}',start)+2;
+  assert.ok(start>=0&&end>start,'missing '+name);
+  return app.slice(start,end);
+}
+const fingerprint=createHash('md5').update(bytes).digest('hex');
+const pointer={schemaVersion:1,layoutVersion:6,directFile:true,
+  format:'xstage-sqlite3-v1',catalogFileId:'test-catalog',
+  deltaFileIds:[],generation:'test-revision',contentMD5:fingerprint,
+  contentBytes:bytes.byteLength};
+function loaderFixture({switchAt='',badBytes=false,useDisk=false}={}){
+  const state={authId:1,catalogCache:new Map()};
+  const counts={fetch:0,read:0,hash:0,save:0};
+  class MD5 {
+    constructor(){this.hash=createHash('md5');}
+    append(value){counts.hash++;this.hash.update(value);}
+    end(){return this.hash.digest('hex');}
+  }
+  const window={XStageImportCore:{MD5},XStageDriveSQLite:{read:async value=>{
+    counts.read++;
+    const result=await codec.read(value);
+    if(switchAt==='decode')state.authId++;
+    return result;
+  }}};
+  if(useDisk)window.XStageWebCatalogDisk={available:()=>true,
+    getOrFetch:async()=>{
+      if(switchAt==='disk-failure'){state.authId++;throw Error('disk unavailable');}
+      return {file:new Blob([bytes])};
+    }};
+  const context={state,window,DOMException,Response,Error,Number,String,JSON,Set,
+    Uint8Array,console:{warn(){}},loadCatalogPiece:async()=>null,
+    saveCatalogPiece:async()=>{counts.save++;},
+    privateFile:async()=>{
+      counts.fetch++;
+      if(switchAt==='response')state.authId++;
+      const value=bytes.slice();
+      if(badBytes)value[value.length-1]^=1;
+      return new Response(value);
+    },
+    readCatalogBytes:async response=>{
+      const value=await readBytes(response,192*1048576,1000);
+      if(switchAt==='bytes')state.authId++;
+      return value;
+    }};
+  context.catalogContentKey=vm.runInNewContext('('+extractFunction('catalogContentKey')+')',context);
+  const loader=vm.runInNewContext('(async '+extractFunction('readPublishedCatalog')+')',context);
+  return {state,counts,load:()=>loader(pointer,'test-token',{sub:'test-account'})};
+}
+{
+  const fixture=loaderFixture();
+  assert.equal((await fixture.load()).songs.length,2);
+  assert.deepEqual(fixture.counts,{fetch:1,read:1,hash:1,save:1});
+  await fixture.load();
+  assert.deepEqual(fixture.counts,{fetch:1,read:1,hash:1,save:1},
+    'An identical verified revision must not download or parse again');
+}
+{
+  const fixture=loaderFixture({badBytes:true});
+  await assert.rejects(fixture.load(),/MD5/);
+  assert.equal(fixture.counts.read,0,'Corrupt bytes must not reach SQLite');
+  assert.equal(fixture.counts.save,0);
+  assert.equal(fixture.state.catalogCache.size,0);
+}
+for(const switchAt of ['response','bytes','decode','disk-failure']){
+  const fixture=loaderFixture({switchAt,useDisk:switchAt==='disk-failure'});
+  await assert.rejects(fixture.load(),{name:'AbortError'});
+  assert.equal(fixture.counts.read,switchAt==='decode'?1:0);
+  assert.equal(fixture.counts.save,0);
+  assert.equal(fixture.state.catalogCache.size,0);
+  if(switchAt==='disk-failure')assert.equal(fixture.counts.fetch,0,
+    'A stale disk failure must not trigger a download using the old account');
+  if(switchAt==='bytes')assert.equal(fixture.counts.hash,0,
+    'Do not hash bytes belonging to an abandoned account');
+}
+{
+  const fixture=loaderFixture({useDisk:true});
+  assert.equal((await fixture.load()).songs.length,2);
+  assert.deepEqual(fixture.counts,{fetch:0,read:1,hash:0,save:1});
+}
+console.log('PASS: catalog loader revision reuse, corruption and stale session guards (simulated Drive, real SQLite)');
+
 const parsed=await codec.read(bytes);
 assert.equal(parsed.kind,'snapshot');
 assert.equal(parsed.generation,'releaseA');
@@ -163,9 +245,18 @@ assert.equal(pending.songs[0].pendingDriveLink,true);
 assert.equal(pending.songs[0].xmid.path,pcPending.xmid.path);
 await assert.rejects(codec.create('snapshot',[{...pcPending,pendingDriveLink:false}],[],'bad'),
   /ไม่มี Drive File ID/,'Unverified arbitrary links must not be imported as published songs');
-await assert.rejects(codec.create('snapshot',[{...pcPending,xmid:{...pcPending.xmid,
-  md5Checksum:'invalid'}}],[],'bad'),/ไม่มี MD5/,
-  'Pending PC-created tracks must have an exact Google Drive package fingerprint');
+// All pending PC assets must have a verified canonical path, MD5 and size.
+for(const changes of [{md5Checksum:'invalid'},{size:0},{size:-1},
+  {size:1.5},{path:'SONGS/../outside.xmid'},{path:'outside.xmid'}]){
+  await assert.rejects(codec.create('snapshot',[{...pcPending,
+    xmid:{...pcPending.xmid,...changes}}],[],'bad'),
+    /ไม่มีพาธ\/MD5\/ขนาดที่ตรวจสอบได้/,
+    'Reject invalid pending package fingerprint: '+JSON.stringify(changes));
+}
+await assert.rejects(codec.create('snapshot',[{...pcPending,ncnSource:{
+  midi:pcPending.xmid,lyr:pcPending.xmid
+}}],[],'bad'),/NCN ไม่ครบ MID\/LYR\/CUR/,
+  'Reject an incomplete native NCN trio before publication');
 
 await assert.rejects(codec.read(new Uint8Array(400)),/ไม่ใช่ฐานข้อมูล SQLite3/);
 console.log('PASS: real SQLite3 binary (SQLite format 3), schema, single canonical snapshot, legacy delta reader, Thai titles, integrity and corruption guard');
