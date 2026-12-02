@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 
 const source=fs.readFileSync(new URL('../browser-midi.js',import.meta.url),'utf8');
 const context={Uint8Array,ArrayBuffer,DataView,TextDecoder,Blob,console,setTimeout};
@@ -96,6 +97,39 @@ assert.equal(incomplete.metadata.timingComplete,false);
 assert.ok(incomplete.metadata.timingWarnings.length);
 assert.throws(()=>runtime.ncnLyrics(lyricsBytes,new Uint8Array([0,0,1]),'T100',tempoSong),
   /CUR NCN/);
+
+// Exercise the production NCN fetch/decode adapter with real MIDI timing.
+const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
+const nativeStart=app.indexOf('async function loadOriginalMidiLyrics(');
+const nativeEnd=app.indexOf('async function prepareQueuedSong(',nativeStart);
+assert.ok(nativeStart>=0&&nativeEnd>nativeStart);
+const assetBytes=new Map([['lyr123',lyricsBytes],['cur123',timed]]);
+const checksum=bytes=>createHash('md5').update(bytes).digest('hex');
+const nativeAsset=id=>({fileId:id,size:assetBytes.get(id).length,md5Checksum:checksum(assetBytes.get(id))});
+class MD5{
+  constructor(){this.hash=createHash('md5');}
+  append(bytes){this.hash.update(bytes);}
+  end(){return this.hash.digest('hex');}
+}
+let requests=0;
+const nativeLoader=new Function('window','getFileId','fastPrivateBlob','DOMException',
+  app.slice(nativeStart,nativeEnd)+';return loadOriginalMidiLyrics;')(
+    {XStageBrowserMidi:runtime,XStageImportCore:{MD5}},media=>media?.fileId||'',
+    async id=>{requests++;return new Blob([assetBytes.get(id)]);},DOMException);
+const rawNcn={sourceFormat:'NCN',code:'N100',ncnSource:{lyr:nativeAsset('lyr123'),cur:nativeAsset('cur123')}};
+const rawDoc=await nativeLoader(rawNcn,tempoSong,'token',new AbortController().signal);
+assert.equal(rawDoc.lines[1].text,'กิข');
+assert.equal(rawDoc.lines[1].syllables[1].start,2);
+assert.equal(requests,2);
+const badDigest={...rawNcn,ncnSource:{...rawNcn.ncnSource,cur:{...rawNcn.ncnSource.cur,md5Checksum:'b'.repeat(32)}}};
+await assert.rejects(nativeLoader(badDigest,tempoSong,'token'),/MD5/);
+assetBytes.set('cur123',uint16(0,0,12,24,48,48,48));
+const partialNcn={...rawNcn,ncnSource:{...rawNcn.ncnSource,cur:nativeAsset('cur123')}};
+await assert.rejects(nativeLoader(partialNcn,tempoSong,'token'),/CUR/);
+const instrumental=await nativeLoader({sourceFormat:'SMF',lyricsMode:'instrumental',code:'M100'},parsed,'token');
+assert.equal(instrumental.schemaVersion,1);
+assert.ok(instrumental.lines.length);
+console.log('PASS: original NCN Cloud adapter verifies both sidecars and uses exact MIDI timing');
 
 // A minimal in-memory SF2 preset exercises real RIFF/zone/sample mapping.
 const pack=(...chunks)=>Buffer.concat(chunks.map(x=>Buffer.from(x)));

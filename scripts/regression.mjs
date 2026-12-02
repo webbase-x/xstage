@@ -964,6 +964,12 @@ assert.ok(app.includes("console.warn('Video unavailable; using verified audio + 
   assert.equal(playable({audio}),false);
   assert.equal(playable({xsk:{fileId:'package123'}}),true);
   assert.equal(playable({midi:{fileId:'midi123'},sourceFormat:'KAR'}),true);
+  assert.equal(playable({midi:{fileId:'midi123'},sourceFormat:'SMF',lyricsMode:'instrumental'}),true);
+  assert.equal(playable({midi:{fileId:'midi123'},sourceFormat:'SMF'}),false);
+  assert.equal(playable({midi:{fileId:'midi123'},sourceFormat:'NCN',ncnSource:{
+    lyr:{fileId:'lyr123'},cur:{fileId:'cur123'}}}),true);
+  assert.equal(playable({midi:{fileId:'midi123'},sourceFormat:'NCN',ncnSource:{
+    lyr:{fileId:'lyr123'}}}),false);
   assert.equal(playable({pendingDriveLink:true,audio:{path:audio.path},lyrics:{path:lyrics.path}}),true);
   assert.equal(playable({pendingDriveLink:true,audio:{path:audio.path}}),false);
 }

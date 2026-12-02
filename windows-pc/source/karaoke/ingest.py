@@ -76,11 +76,18 @@ class Inspector:
             if parent.name.casefold() == 'song':
                 relative = midi.relative_to(parent).with_suffix('')
                 paired = []
-                for folder, ext in (('Lyrics', '.lyr'), ('Cursor', '.cur')):
-                    base = self.sibling(parent.parent / folder)
-                    for part in relative.parent.parts:
-                        base = self.sibling(base / part)
-                    paired.append(self.sibling(base / (relative.name + ext)))
+                for folders, ext in ((('Lyrics', 'LYR'), '.lyr'), (('Cursor', 'CUR'), '.cur')):
+                    matches = []
+                    for folder in folders:
+                        base = self.sibling(parent.parent / folder)
+                        for part in relative.parent.parts:
+                            base = self.sibling(base / part)
+                        candidate = self.sibling(base / (relative.name + ext))
+                        if candidate.is_file() or candidate.is_symlink():
+                            matches.append(candidate)
+                    if len(matches) > 1 and matches[0] != matches[1]:
+                        raise ValueError('พบไฟล์ NCN ประกอบซ้ำ: ' + str(midi))
+                    paired.append(matches[0] if matches else parent.parent / folders[0] / relative.with_suffix(ext))
                 return tuple(local[i] if local[i].is_file() else paired[i] for i in range(2))
         return tuple(local)
 
