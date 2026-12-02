@@ -30,6 +30,11 @@ MAX_PACKAGES = 300000
 MAX_SQLITE_BYTES = 192 * 1048576
 MAX_XSK_BYTES = 152 * 1048576
 MAX_XSK_MEDIA = 128 * 1048576
+# Intersection of native PC and browser media containers. Other formats need
+# a separate conversion/codec contract; never silently relabel them.
+PORTABLE_AUDIO = {".mp3", ".m4a", ".wav", ".aac", ".flac", ".ogg", ".oga"}
+PORTABLE_VIDEO = {".mp4"}
+PORTABLE_MEDIA = PORTABLE_AUDIO | PORTABLE_VIDEO
 SCHEMA = """
 CREATE TABLE catalog_meta (key TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL);
 CREATE TABLE songs (
@@ -152,7 +157,7 @@ def _old_refs(path):
         with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
             for (payload,) in db.execute("SELECT payload FROM songs"):
                 row = json.loads(payload)
-                assets = [row.get(key) for key in ("xmid", "xsk", "midi", "lyrics")]
+                assets = [row.get(key) for key in ("xmid", "xsk", "midi", "audio", "video", "lyrics", "originalVideo")]
                 native = row.get("ncnSource")
                 if isinstance(native, dict):
                     assets.extend(native.get(key) for key in ("midi", "lyr", "cur"))
@@ -190,7 +195,7 @@ def _old_assets(path):
                     "SELECT original_relative_path,web_song_id,payload FROM songs"):
                 row = json.loads(payload)
                 media = row.get("xmid") or row.get("xsk") or (
-                    row.get("midi") if row.get("sourceFormat") in ("KAR", "SMF", "NCN") else None)
+                    row.get("midi") if row.get("sourceFormat") in ("KAR", "SMF", "NCN") else row.get("audio"))
                 if not isinstance(media, dict) or not isinstance(ident, str):
                     continue
                 digest = str(media.get("md5Checksum", "")).lower()
@@ -270,7 +275,7 @@ def _files(root, cancel, source_songs=None):
                             and not d.startswith("."))
         for name in sorted(names):
             file = Path(directory) / name
-            if file.is_symlink() or file.suffix.lower() not in (".xmid", ".xsk", ".kar", ".mid", ".midi"):
+            if file.is_symlink() or file.suffix.lower() not in ({".xmid", ".xsk", ".kar", ".mid", ".midi"} | PORTABLE_MEDIA):
                 continue
             relative = file.relative_to(songs).as_posix()
             if any(c in (".", "..", "") or ":" in c or chr(92) in c or chr(0) in c for c in relative.split("/")):
@@ -473,8 +478,101 @@ def _raw_midi_record(relative, file, old, companions):
     return row
 
 
+def _media_sources(file, inspector):
+    # Do not guess a distant companion or invent lyric timestamps. A paired
+    # LRC would take precedence in native PC playback, so reconcile it first.
+    companion = _midi_companion(file, inspector)
+    lrc = inspector.sibling(file.with_suffix(".lrc"))
+    if lrc.exists() or lrc.is_symlink():
+        raise ValueError("ต้องกระทบยอด LRC กับ Lyrics JSON ก่อนสร้างฐานร่วม: " + str(file))
+    if companion is None:
+        raise ValueError("เพลงเสียง/วิดีโอไม่มี Lyrics JSON คู่ไฟล์: " + str(file))
+    return (companion,)
+
+
+def _media_record(relative, file, old, companion):
+    """Index existing media+timed JSON without rewriting either original."""
+    import math
+    import wave
+    from .ingest import Inspector
+    from .lyrics import timed_json_lyrics, MAX_TIMED_JSON
+
+    lyric_relative = _safe_source_relative(file, relative, companion)
+    if not file.stat().st_size:
+        raise ValueError("ไฟล์เสียง/วิดีโอว่าง: " + relative)
+    # Reuse the native container inspection rather than accepting extensions
+    # alone. Compressed codec playback is separately verified at runtime.
+    Inspector().inspect(file)
+    if file.suffix.lower() == ".wav":
+        with wave.open(str(file), "rb") as wav:
+            frames = wav.getnframes()
+            block = wav.getnchannels() * wav.getsampwidth()
+            while frames:
+                count = min(frames, 65536)
+                if len(wav.readframes(count)) != count * block:
+                    raise ValueError("WAV ข้อมูลเสียงไม่ครบ: " + relative)
+                frames -= count
+    with companion.open("rb") as stream:
+        raw = stream.read(MAX_TIMED_JSON + 1)
+    if not raw or len(raw) > MAX_TIMED_JSON:
+        raise ValueError("Lyrics JSON ใหญ่เกินขอบเขต: " + relative)
+    doc = json.loads(raw.decode("utf-8"))
+    if not isinstance(doc, dict) or doc.get("schemaVersion") != 1:
+        raise ValueError("Lyrics JSON ต้องใช้ schemaVersion 1 สำหรับ Online")
+    timed_json_lyrics(doc)
+    for line in doc["lines"]:
+        end = line.get("endTime")
+        if not line["text"].strip() or ("endTime" in line and (
+                isinstance(end, bool) or not isinstance(end, (int, float)) or
+                not math.isfinite(end) or end < line["startTime"])):
+            raise ValueError("Lyrics JSON มีข้อความหรือ endTime ไม่ถูกต้อง")
+    digest = _hash(file)
+    code = str(doc.get("songCode") or file.stem).strip()
+    if not code or len(code) > 140 or any(ord(ch) < 32 or ch in "/\\\\" for ch in code):
+        raise ValueError("Lyrics JSON มีรหัสเพลงไม่ปลอดภัย")
+    meta = doc.get("metadata") if isinstance(doc.get("metadata"), dict) else {}
+    def clean(value, *, title=False):
+        if not isinstance(value, str):
+            return ""
+        value = unicodedata.normalize("NFC", value).strip()[:200]
+        if value.casefold() in ("x-stage karaoke", "x-stage song studio",
+                "xstage karaoke", "xstage song studio", "unknown", "ไม่ทราบ",
+                "ไม่ระบุ", "ไม่ระบุชื่อเพลง", "ไม่ระบุศิลปิน") or (title and value == code):
+            return ""
+        return value
+    title = clean(doc.get("title"), title=True) or clean(meta.get("title"), title=True)
+    artist = clean(doc.get("artist")) or clean(meta.get("artist"))
+    def asset(rel, checksum, size):
+        media_path = "SONGS/" + rel
+        return {"path": media_path, "size": size, "md5Checksum": checksum,
+                "fileId": old.get((media_path.casefold(), checksum), "")}
+    media = asset(relative, digest, file.stat().st_size)
+    lyric = asset(lyric_relative, hashlib.md5(raw).hexdigest(), len(raw))
+    row = {"webSongId": "browser/" + digest, "code": code, "sourceCode": code,
+           "title": title or "ไม่ระบุชื่อเพลง", "artist": artist or "ไม่ระบุศิลปิน",
+           "metadataComplete": bool(title and artist), "sourceFormat": file.suffix[1:].upper(),
+           "originalFilename": file.name, "originalRelativePath": relative,
+           "originalFileSize": media["size"], "midiSize": None, "lyricsMode": "timed",
+           "firstLyric": " ".join(line["text"].strip() for line in doc["lines"][:8])[:512].strip(),
+           "rhythm": str(doc.get("rhythm") or "").strip()[:80],
+           "keySignature": str(doc.get("keySignature") or doc.get("key_signature") or "").strip()[:40],
+           "bpm": str(doc.get("bpm") or "").strip()[:32],
+           "audio": media, "lyrics": lyric}
+    if file.suffix.lower() in PORTABLE_VIDEO:
+        # Online uses the playable video as its primary audio stream too.
+        row["video"] = dict(media)
+    if not media["fileId"] or not lyric["fileId"]:
+        row["pendingDriveLink"] = True
+    return row
+
+
 def _record(relative, file, old, *, fingerprint=True, companions=None):
     ext = file.suffix.lower()
+    if ext in PORTABLE_MEDIA:
+        if companions is None:
+            from .ingest import Inspector
+            companions = _media_sources(file, Inspector())
+        return _media_record(relative, file, old, companions[0])
     if ext in (".mid", ".midi"):
         if companions is None:
             from .ingest import Inspector
@@ -525,6 +623,8 @@ def _record(relative, file, old, *, fingerprint=True, companions=None):
 
 def file_kind(row):
     fmt = str(row["sourceFormat"]).lower()
+    if "." + fmt in PORTABLE_MEDIA:
+        return "audio"
     return "midi" if fmt in ("kar", "smf", "ncn") else fmt
 
 
@@ -551,7 +651,7 @@ def _file_stamp(file):
 
 def _record_stamp(file, companions=()):
     primary = _file_stamp(file)
-    if file.suffix.lower() in (".mid", ".midi"):
+    if file.suffix.lower() in ({".mid", ".midi"} | PORTABLE_MEDIA):
         return json.dumps([primary, *[(str(path), _file_stamp(path)) for path in companions]])
     return primary
 
@@ -561,9 +661,11 @@ def _verified_rows(songs, root, references, cache_dir, cancel, full_verify, fing
     from .ingest import Inspector
     inspector = Inspector()
     def sources(file):
+        if file.suffix.lower() in PORTABLE_MEDIA:
+            return _media_sources(file, inspector)
         return _midi_sources(file, inspector) if file.suffix.lower() in (".mid", ".midi") else ()
     def record(relative, file, refs, companions):
-        if file.suffix.lower() in (".mid", ".midi"):
+        if file.suffix.lower() in ({".mid", ".midi"} | PORTABLE_MEDIA):
             return _record(relative, file, refs, companions=companions)
         return _record(relative, file, refs) if fingerprint else _record(relative, file, refs, fingerprint=False)
     if cache_dir is None:
@@ -605,6 +707,8 @@ def _verified_rows(songs, root, references, cache_dir, cancel, full_verify, fing
                 if _record_stamp(file, companions) != stamp:
                     raise ValueError("ไฟล์เปลี่ยนระหว่างตรวจ: " + relative)
                 assets = [row[file_kind(row)]]
+                if isinstance(row.get("video"), dict):
+                    assets.append(row["video"])
                 if isinstance(row.get("lyrics"), dict):
                     assets.append(row["lyrics"])
                 if isinstance(row.get("ncnSource"), dict):
@@ -623,7 +727,9 @@ def _verified_rows(songs, root, references, cache_dir, cancel, full_verify, fing
 
 def _insert_values(ident, ordinal, row):
     return (ident, ordinal, row["webSongId"],
-        "SONGS/" + row["originalRelativePath"], "MIDI",
+        "SONGS/" + row["originalRelativePath"],
+        "VIDEO" if "." + row["sourceFormat"].lower() in PORTABLE_VIDEO else
+        "AUDIO" if "." + row["sourceFormat"].lower() in PORTABLE_AUDIO else "MIDI",
         unicodedata.normalize("NFC",
         " ".join(str(row.get(k, "")) for k in ("code","title","artist","firstLyric","rhythm"))).lower(),
         row["sourceFormat"], row["code"], row["title"], row["artist"],
@@ -683,7 +789,7 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
         raise ValueError("Local build requires a song source and the standard PC destination")
     songs = _files(root, cancel, source_songs)
     if not songs:
-        raise ValueError("ไม่มี XMID/XSK/KAR/MIDI/NCN ที่พร้อมสร้างฐานในโฟลเดอร์ SONGS ของคลังที่เลือก")
+        raise ValueError("ไม่มี XMID/XSK/KAR/MIDI/NCN หรือเพลงเสียง/วิดีโอที่พร้อมสร้างฐานใน SONGS")
     old_file = root / ("DB/.online-pending.sqlite3" if local_only else "DB/songs.sqlite3")
     if old_file.is_symlink() or (old_file.exists() and not old_file.is_file()):
         raise ValueError("DB/songs.sqlite3 ไม่ใช่ไฟล์ SQLite ปกติ หยุดเพื่อไม่เขียนนอกคลัง")
@@ -714,7 +820,7 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
         cached_count += int(entry[2])
         if progress and (index % 25 == 0 or index == len(songs)):
             progress(dict(scanned=index, total=len(songs), reused=cached_count),
-                     "ตรวจไฟล์ใหม่และไฟล์เปลี่ยนแปลง XMID/XSK/KAR/MIDI/NCN")
+                     "ตรวจไฟล์เพลงใหม่และไฟล์ประกอบที่เปลี่ยนแปลง")
     current = {relative.casefold(): _row_digest(row)
                for relative, row, _ in verified}
     if len(current) != len(verified):
@@ -735,6 +841,7 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
     seen_web_ids = set()
     rows, midi_hashes, paths, codes, ids = [], set(), set(), set(), set()
     duplicates = reused = 0
+    media_pairs = {}
     for index, (relative, row, cached) in enumerate(verified, 1):
         reused += int(cached)
         _stop(cancel)
@@ -742,7 +849,18 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
         if key in paths:
             raise ValueError("พบชื่อไฟล์ซ้ำบน Windows: " + relative)
         paths.add(key)
-        if deduplicate or row["sourceFormat"] in ("KAR", "SMF", "NCN"):
+        if file_kind(row) == "audio":
+            # Match the Web importer identity (primary media MD5). Identical
+            # media with different timed lyrics is a conflict, not a duplicate.
+            primary = row["audio"]["md5Checksum"]
+            pair = _row_digest(row)
+            if primary in media_pairs:
+                if media_pairs[primary] != pair:
+                    raise ValueError("ไฟล์เสียงซ้ำแต่เนื้อร้องต่างกัน: " + relative)
+                duplicates += 1
+                continue
+            media_pairs[primary] = pair
+        elif deduplicate or row["sourceFormat"] in ("KAR", "SMF", "NCN"):
             # A raw KAR is a MIDI asset, so its canonical MIDI fingerprint
             # must remain unique even in the fast, package-preserving mode.
             if row["midiHash"] in midi_hashes:
@@ -776,10 +894,10 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
         rows.append((number, row))
         if progress and (index % 25 == 0 or index == len(songs)):
             progress(dict(scanned=index, total=len(songs), accepted=len(rows),
-                          duplicates=duplicates, reused=reused), "ตรวจไฟล์ XMID/XSK/KAR/MIDI/NCN")
+                          duplicates=duplicates, reused=reused), "ตรวจไฟล์เพลงและไฟล์ประกอบ")
     _stop(cancel)
     if not rows:
-        raise ValueError("ไม่พบ MIDI ที่อ่านได้และไม่ซ้ำกัน")
+        raise ValueError("ไม่พบเพลงที่อ่านได้และไม่ซ้ำกัน")
     if not publish:
         return {"scanned": len(songs), "accepted": len(rows),
                 "duplicates": duplicates, "reused": reused, **changes,
