@@ -139,12 +139,17 @@ def open_builder(app, initial_root=None, *, parent=None):
                     state["approved"] = None
                     status.set("ไม่สำเร็จ · "+error+" · เก็บต้นฉบับและงานที่บันทึกแล้วไว้")
                     return
+                summary = (" · ใหม่ " + str(result.get("added", 0)) +
+                           " · เปลี่ยน " + str(result.get("changed", 0)) +
+                           " · ย้าย " + str(result.get("moved", 0)) +
+                           " · ไม่พบ " + str(result.get("removed", 0)) +
+                           " · เดิม " + str(result.get("unchanged_files", 0)))
                 if not publish:
                     state["approved"] = requested
                     confirm.configure(state="normal" if result["accepted"] else "disabled")
                     status.set("พร้อม "+str(result["accepted"])+" เพลง · MIDI ซ้ำ "+
                         str(result["duplicates"])+" · ยังไม่มี Drive File ID "+
-                        str(result["pending_drive_ids"])+" รายการ · กดยืนยันสร้างฐาน")
+                        str(result["pending_drive_ids"])+" รายการ"+summary+" · กดยืนยันสร้างฐาน")
                 else:
                     state["approved"] = None
                     app.settings["pending_online_master"] = {
@@ -158,8 +163,8 @@ def open_builder(app, initial_root=None, *, parent=None):
                         "ฐาน PC พร้อมแล้ว · ไม่ได้ส่งไป Drive" +
                         "\nเปิดโปรแกรมใหม่เพื่อใช้งานฐานหลักใน DB/songs.sqlite3",
                         parent=panel)
-                    status.set("สร้าง SQLite ใหม่สำเร็จ "+str(result["accepted"]) +
-                               " เพลง · ไม่ตรวจเพลงซ้ำ" +
+                    status.set(("ฐาน SQLite ไม่เปลี่ยนแปลง " if result.get("unchanged") else "อัปเดต SQLite สำเร็จ ")+str(result["accepted"]) +
+                               " เพลง" + summary +
                                " · เปิดโปรแกรมใหม่เพื่อใช้ฐาน PC")
                     if getattr(app, "shared_drive_mode", False):
                         try:
