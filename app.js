@@ -2375,6 +2375,17 @@ async function activeDriveCatalog(dbId,token){
   if(direct.length>1)throw Error('พบ songs.sqlite3 ซ้ำใน DB');
   return direct.length?{pointer:directCatalogPointer(direct[0])}:null;
 }
+// Revalidate the selected root's canonical file after a potentially long
+// download. A complete old snapshot is safe to cache, but must not become
+// active when a different publication or account has superseded it.
+async function catalogRevisionStillPublished(rootId,dbId,pointer,token){
+  if(!catalogContentKey(pointer))return false;
+  const folders=await driveList(`'${rootId}' in parents and name='DB' and mimeType='application/vnd.google-apps.folder' and trashed=false`,token);
+  if(folders.length!==1||folders[0].id!==dbId)return false;
+  const latest=(await activeDriveCatalog(dbId,token))?.pointer;
+  return !!latest&&latest.generation===pointer.generation&&
+    catalogContentKey(latest)===catalogContentKey(pointer);
+}
 async function pollPublishedCatalog(){
   if(!state.token||!state.libraryRootId||isRetiredDriveRoot(state.libraryRootId)||state.catalogPolling||state.catalogStartupAuthId===state.authId)return;
   const authId=state.authId,token=state.token,rootId=state.libraryRootId,sub=state.accountSub;
@@ -2394,6 +2405,9 @@ async function pollPublishedCatalog(){
     state.catalogDbDirId=dbId;
     const pointer=published?.pointer;
     if(!pointer||!pointer.generation||pointer.generation===state.catalogGeneration)return;
+    // No checksum means the new bytes cannot be certified. Keep the active
+    // catalog rather than accepting a weak size/timestamp-only revision.
+    if(!catalogContentKey(pointer))return;
     if(typeof nativeCatalogBridgeAvailable==='function'&&nativeCatalogBridgeAvailable()){
       const busy=()=>state.queue.length||state.loading||state.queuePreload||state.medleyPrefetch||playbackHasActiveIntent();
       if(busy())return; // Playback and its next song take priority over DB transfer.
@@ -2406,6 +2420,11 @@ async function pollPublishedCatalog(){
         staged={result,generation:pointer.generation,authId};state.nativeCatalogDeferred=staged;
       }
       if(busy())return; // The old database remains active until the queue drains.
+      if(!await catalogRevisionStillPublished(rootId,dbId,pointer,token)){
+        if(sameLibrary())state.nativeCatalogDeferred=null;
+        return;
+      }
+      if(!sameLibrary()||busy())return;
       activateNativeCatalog(staged.result,pointer,sub,rootId,dbId);
       restorePersistentQueue();renderSongs();renderQueue();
       ui.libraryState.textContent='SQLite ในเครื่อง · อัปเดตแล้ว';
@@ -2430,6 +2449,9 @@ async function pollPublishedCatalog(){
       // active generation and retry later; readPublishedCatalog caches it.
       return;
     }
+    if(!await catalogRevisionStillPublished(rootId,dbId,pointer,token))return;
+    if(!sameLibrary()||state.queue.length||state.loading||
+       (typeof playbackHasActiveIntent==='function'&&playbackHasActiveIntent()))return;
     const countBefore=state.songs.length;
     state.manifest=catalog;
     state.songs=catalog.songs.filter(playable);

@@ -124,3 +124,63 @@ assert.equal(lists,2,'each shared folder must be listed once per verification');
 assert.equal(rows.get('song').lyrics.fileId,'LYRIC_123');
 assert.equal(rows.get('song').pendingDriveLink,false);
 console.log('PASS: Cloud publication binds only complete verified portable media groups');
+
+
+// Simulate both runtime paths using the production polling implementation.
+// A changed Cloud generation during download must not activate stale data.
+const pollStart=app.indexOf('function directCatalogPointer(');
+const pollEnd=app.indexOf('setInterval(pollPublishedCatalog,45000);',pollStart);
+assert.ok(pollStart>=0&&pollEnd>pollStart);
+for(const native of [false,true]){
+  const oldFile={id:'db-file-A',name:'songs.sqlite3',md5Checksum:md5(bytes),size:bytes.length};
+  const newFile={...oldFile,md5Checksum:md5(changed)};
+  const st={token:'token',libraryRootId:'ROOT',accountSub:'account',authId:1,
+    catalogStartupAuthId:null,catalogPolling:false,catalogGeneration:'old',
+    queue:[],loading:false,current:null,songs:[{webSongId:'old'}],nativeCatalogDeferred:null};
+  let file=oldFile,folders=[{id:'DB_123'}],transfers=0,activations=0,failListing=false;
+  let afterTransfer=()=>{};
+  const candidate={schemaVersion:1,kind:'snapshot',generation:'new',songs:[{webSongId:'new'}]};
+  const ctx={state:st,console:{warn(){}},isRetiredDriveRoot:()=>false,
+    catalogContentKey:fallback.catalogContentKey,
+    driveList:async q=>{
+      if(failListing)throw Error('simulated network interruption');
+      return q.includes("name='DB'")?folders:file?[file]:[];
+    },
+    nativeCatalogBridgeAvailable:()=>native,
+    stageNativeCatalog:async()=>{transfers++;afterTransfer();return {count:1,capability:'fixture'};},
+    activateNativeCatalog:(_data,p)=>{activations++;st.catalogGeneration=p.generation;},
+    readPublishedCatalog:async()=>{transfers++;afterTransfer();return candidate;},
+    playbackHasActiveIntent:()=>false,libraryCacheOwner:(sub,root)=>sub+':'+root,
+    restorePersistentQueue(){},renderSongs(){},renderQueue(){},saveCachedCatalog:async()=>{},
+    playable:()=>true,num:String,setStatus(){},ui:{libraryState:{},songTotal:{}}};
+  vm.runInNewContext(app.slice(pollStart,pollEnd),ctx);
+  st.catalogGeneration=ctx.directCatalogPointer(oldFile).generation;
+  await ctx.pollPublishedCatalog();
+  assert.equal(transfers,0,'same revision: metadata only');
+  st.catalogGeneration='old';
+  afterTransfer=()=>{file=newFile;};
+  await ctx.pollPublishedCatalog();
+  assert.equal(st.catalogGeneration,'old','newer cloud revision must retain the old active catalog');
+  assert.equal(activations,0);
+  assert.equal(st.nativeCatalogDeferred,null);
+  afterTransfer=()=>{failListing=true;};
+  await ctx.pollPublishedCatalog();
+  assert.equal(st.catalogGeneration,'old','network error during revalidation must retain the old catalog');
+  failListing=false;
+  afterTransfer=()=>{folders=[{id:'DB_123'},{id:'duplicate'}];};
+  await ctx.pollPublishedCatalog();
+  assert.equal(st.catalogGeneration,'old','ambiguous DB must not activate');
+  folders=[{id:'DB_123'}];
+  afterTransfer=()=>{};
+  await ctx.pollPublishedCatalog();
+  assert.equal(st.catalogGeneration,ctx.directCatalogPointer(newFile).generation);
+  if(native)assert.equal(activations,1);
+  else assert.equal(st.songs[0].webSongId,'new');
+  const before=transfers;
+  await ctx.pollPublishedCatalog();
+  assert.equal(transfers,before,'unchanged revision after recovery: no download');
+  file={...newFile,md5Checksum:'',modifiedTime:'later'};
+  await ctx.pollPublishedCatalog();
+  assert.equal(transfers,before,'weak revision without checksum must not replace verified catalog');
+}
+console.log('PASS: simulated Web and APK Cloud revision race, offline recovery and unchanged refresh');
