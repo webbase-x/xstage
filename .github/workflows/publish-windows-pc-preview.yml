@@ -3,11 +3,12 @@ name: Publish X-Stage Karaoke PC Windows binary preview
 on:
   workflow_run:
     workflows:
-      - 'X-Stage Karaoke PC installer candidate (v1.0.90)'
+      - 'X-Stage Karaoke PC installer candidate'
     types: [completed]
 
 permissions:
   actions: read
+  attestations: read
   contents: write
 
 concurrency:
@@ -26,7 +27,6 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       SOURCE_RUN: ${{ github.event.workflow_run.id }}
       SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
-      TAG: "xstage-karaoke-pc-preview-v1.0.90-build1090"
       INSTALLER: "X-StageKaraoke.exe"
     steps:
       - uses: actions/checkout@v5
@@ -36,89 +36,108 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import json
-          d=json.load(open('windows-pc/manifest.json',encoding='utf8'))
-          assert d['source_imported'] and d['version']=='1.0.90' and d['build']==1090
-          PY
+          python3 windows-pc/source/tools/preview_publish_guard.py identity windows-pc/manifest.json "$GITHUB_ENV"
           verified=$(gh run view "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --json conclusion,headSha --jq '[.conclusion,.headSha]|join(" ")')
           test "$verified" = "success $SOURCE_SHA" || { echo "::error::Original candidate run was not successful"; exit 1; }
 
-      - name: Extract only verified public EXE (no source ZIP)
+      - name: Check for a strictly newer preview before downloading an installer
+        id: newer
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p dist
-          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "X-Stage-Karaoke-PC-Windows-v1.0.90-build1090-CANDIDATE" --dir dist
-          exe=$(find dist -type f -name "$INSTALLER" -print -quit)
-          check=$(find dist -type f -name "$INSTALLER.sha256" -print -quit)
-          test -n "$exe" && test -n "$check"
-          test "$(stat -c %s "$exe")" -gt 1000000
-          expected=$(head -c 64 "$check" | tr '[:upper:]' '[:lower:]')
-          actual=$(sha256sum "$exe" | cut -d ' ' -f1)
-          test "$expected" = "$actual" || { echo "::error::Installer SHA-256 mismatch"; exit 1; }
-          test "$(head -c 2 "$exe")" = "MZ" || { echo "::error::Not a Windows executable"; exit 1; }
-          cp "$exe" "dist/verified-$INSTALLER"
-          mv "dist/verified-$INSTALLER" "dist/$INSTALLER"
-          printf '%s  %s\n' "$actual" "$INSTALLER" > "dist/$INSTALLER.sha256"
-
-      # The public GitHub Releases endpoint rejects this repository's CI token
-      # (HTTP 403). Publish only the verified EXE to the existing Pages file
-      # channel, exactly as the tested Android APK channel already does.
-      - name: Publish verified unsigned Windows PREVIEW EXE for public users
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -s "dist/$INSTALLER"
-          size=$(stat -c %s "dist/$INSTALLER")
-          if [ "$size" -gt 90000000 ]; then
-            echo "::error::Installer is too large for safe public-repo distribution; configure a release upload token instead."
-            exit 1
+          git fetch origin main
+          git show origin/main:downloads/windows-pc-preview-latest.json > "$RUNNER_TEMP/current-preview.json"
+          if python3 windows-pc/source/tools/preview_publish_guard.py check "$RUNNER_TEMP/current-preview.json" "$VERSION" "$BUILD"; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            result=$?
+            if [ "$result" -eq 3 ]; then
+              echo "::notice::This preview identity is already published; no rebuild or download is needed."
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+            else
+              exit "$result"
+            fi
           fi
-          HASH=$(cut -d ' ' -f1 "dist/$INSTALLER.sha256")
+
+      - name: Extract and verify only the selected candidate EXE
+        if: steps.newer.outputs.publish == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pc-candidate"
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "X-Stage-Karaoke-PC-Windows-v${VERSION}-build${BUILD}-CANDIDATE" --dir "$RUNNER_TEMP/pc-candidate"
+          base="$RUNNER_TEMP/pc-candidate"
+          mapfile -t exe < <(find "$base" -type f -name "$INSTALLER")
+          mapfile -t checks < <(find "$base" -type f -name "$INSTALLER.sha256")
+          mapfile -t summaries < <(find "$base" -type f -name build-tests-summary.json)
+          test "${#exe[@]}" -eq 1 && test "${#checks[@]}" -eq 1 && test "${#summaries[@]}" -eq 1
+          python3 windows-pc/source/tools/preview_publish_guard.py summary "${summaries[0]}"
+          test "$(stat -c %s "${exe[0]}")" -gt 1000000
+          test "$(stat -c %s "${exe[0]}")" -le 90000000
+          expected=$(head -c 64 "${checks[0]}" | tr '[:upper:]' '[:lower:]')
+          actual=$(sha256sum "${exe[0]}" | cut -d ' ' -f1)
+          test "$expected" = "$actual" || { echo "::error::Installer SHA-256 mismatch"; exit 1; }
+          test "$(head -c 2 "${exe[0]}")" = "MZ" || { echo "::error::Not a Windows executable"; exit 1; }
+          gh attestation verify "${exe[0]}" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/build-windows-pc.yml"
+          mkdir -p "$RUNNER_TEMP/pc-preview"
+          cp "${exe[0]}" "$RUNNER_TEMP/pc-preview/$INSTALLER"
+          printf '%s  %s\n' "$actual" "$INSTALLER" > "$RUNNER_TEMP/pc-preview/$INSTALLER.sha256"
+
+      # The public preview remains distinct from Authenticode-signed stable
+      # releases. Publish only through the existing Pages update channel.
+      - name: Publish verified Windows PREVIEW EXE
+        if: steps.newer.outputs.publish == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          HASH=$(cut -d ' ' -f1 "$RUNNER_TEMP/pc-preview/$INSTALLER.sha256")
           export HASH
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin main
-          # Do not overwrite an update with an obsolete candidate if PC source changed.
           verify_current_source() {
             git diff --quiet "$SOURCE_SHA" origin/main -- windows-pc/source windows-pc/installer windows-pc/manifest.json .github/workflows/build-windows-pc.yml .github/workflows/publish-windows-pc-preview.yml
           }
-          if ! verify_current_source; then
-            echo "::notice::A newer PC source exists; refusing stale preview publication."
-            exit 0
-          fi
-          git switch -C main origin/main
-          mkdir -p downloads
-          cp "dist/$INSTALLER" "downloads/$INSTALLER"
-          cp "dist/$INSTALLER.sha256" "downloads/$INSTALLER.sha256"
-          python3 - <<'PY'
-          import json,os
-          from pathlib import Path
-          name=os.environ['INSTALLER']
-          info={
-            'channel':'preview','available':True,
-            'name':'X-Stage Karaoke PC Windows PREVIEW',
-            'platform':'windows-x64','version':'1.0.90','build':1090,
-            'installer_file':name,'sha256':os.environ['HASH'],
-            'download_url':'https://webbase-x.github.io/xstage/downloads/'+name,
-            'source_commit':os.environ['SOURCE_SHA'],
-            'note':'Unsigned public binary preview from verified Windows CI. Not an official signed updater; SmartScreen may warn.'
-          }
-          Path('downloads/windows-pc-preview-latest.json').write_text(json.dumps(info,ensure_ascii=False,indent=2)+'\n',encoding='utf8')
-          PY
-          git add "downloads/$INSTALLER" "downloads/$INSTALLER.sha256" downloads/windows-pc-preview-latest.json
-          if git diff --cached --quiet; then exit 0; fi
-          git commit -m "build(windows): publish verified public preview EXE"
           for attempt in 1 2 3 4; do
             git fetch origin main
             if ! verify_current_source; then
-              echo "::notice::PC source changed during publication; leaving current download intact."
+              echo "::notice::Newer PC source exists; refusing stale preview publication."
               exit 0
             fi
-            if git rebase origin/main && git push origin HEAD:main; then
-              echo "Published signed SHA-256 manifest and unsigned Windows EXE to public binary channel."
+            git switch --detach origin/main
+            if python3 windows-pc/source/tools/preview_publish_guard.py check downloads/windows-pc-preview-latest.json "$VERSION" "$BUILD"; then
+              :
+            else
+              result=$?
+              if [ "$result" -eq 3 ]; then
+                echo "::notice::Preview already published; retaining the exact current bytes."
+                exit 0
+              fi
+              exit "$result"
+            fi
+            cp "$RUNNER_TEMP/pc-preview/$INSTALLER" "downloads/$INSTALLER"
+            cp "$RUNNER_TEMP/pc-preview/$INSTALLER.sha256" "downloads/$INSTALLER.sha256"
+            python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          name = os.environ['INSTALLER']
+          info = {
+            'channel': 'preview', 'available': True,
+            'name': 'X-Stage Karaoke PC Windows PREVIEW',
+            'platform': 'windows-x64', 'version': os.environ['VERSION'],
+            'build': int(os.environ['BUILD']),
+            'installer_file': name, 'sha256': os.environ['HASH'],
+            'download_url': 'https://webbase-x.github.io/xstage/downloads/' + name,
+            'source_commit': os.environ['SOURCE_SHA'],
+            'note': 'Unsigned public binary preview with verified Windows CI provenance. Not an official signed updater; SmartScreen may warn.'
+          }
+          Path('downloads/windows-pc-preview-latest.json').write_text(json.dumps(info, ensure_ascii=False, indent=2) + '\n', encoding='utf8')
+          PY
+            git add "downloads/$INSTALLER" "downloads/$INSTALLER.sha256" downloads/windows-pc-preview-latest.json
+            git commit -m "build(windows): publish verified preview v${VERSION} build ${BUILD}"
+            if git push origin HEAD:main; then
+              echo "Published verified unsigned Windows PREVIEW with SHA-256 and build provenance."
               exit 0
             fi
-            if [ "$attempt" -eq 4 ]; then exit 1; fi
+            echo "::notice::Main advanced; revalidate source and published identity before retry."
           done
+          exit 1
