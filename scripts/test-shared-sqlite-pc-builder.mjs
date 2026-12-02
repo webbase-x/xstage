@@ -215,8 +215,11 @@ try{
   const lyrics=makeMedia('legacy/song.json',Buffer.from('{"lyrics":[]}'),'lyrics_file_123');
   const audio=makeMedia('audio/song.mp3',Buffer.from('synthetic audio'),'audio_file_123');
   const video=makeMedia('video/song.mp4',Buffer.from('synthetic video'),'video_file_123');
+  const nativeLyr=makeMedia('legacy/song.lyr',Buffer.from('synthetic NCN lyrics'),'native_lyr_123');
+  const nativeCur=makeMedia('legacy/song.cur',Buffer.from('synthetic NCN cursor'),'native_cur_123');
   const multiSongs=[
-    {webSongId:'multi-midi',sourceFormat:'MIDI',title:'MIDI',midi,lyrics},
+    {webSongId:'multi-midi',sourceFormat:'NCN',title:'MIDI',midi,lyrics,
+     ncnSource:{midi:{...midi},lyr:nativeLyr,cur:nativeCur}},
     {webSongId:'multi-audio',sourceFormat:'MP3',title:'Audio',audio,lyrics,video}
   ];
   const multiDB=path.join(multiHome,'DB/songs.sqlite3');
@@ -230,8 +233,8 @@ try{
     "source=home/'SONGS'",
     "target=drive/'SONGS'",
     "plan=sync_catalog(home,source,drive)",
-    "assert plan['total']==4 and plan['missing']==4,plan",
-    "conflict=target/'legacy/song.json'",
+    "assert plan['total']==6 and plan['missing']==6,plan",
+    "conflict=target/'legacy/song.cur'",
     "conflict.parent.mkdir(parents=True)",
     "conflict.write_bytes(b'user sidecar')",
     "blocked=sync_catalog(home,source,drive,copy=True)",
@@ -240,9 +243,9 @@ try{
     "assert conflict.read_bytes()==b'user sidecar'",
     "conflict.unlink()",
     "result=sync_catalog(home,source,drive,copy=True)",
-    "assert result['copied']==4 and not result['cloud_verified'],result",
+    "assert result['copied']==6 and not result['cloud_verified'],result",
     "assert all((target/f.relative_to(source)).read_bytes()==f.read_bytes() for f in source.rglob('*') if f.is_file())",
-    "assert sync_catalog(home,source,drive,copy=True)['identical']==4",
+    "assert sync_catalog(home,source,drive,copy=True)['identical']==6",
     "from karaoke.local_master import export_portable",
     "assert export_portable(home,drive)==drive/'DB/songs.sqlite3'",
     "print('PASS: multi-file Online catalog sync verifies all assets and preserves conflicts')"
@@ -258,6 +261,10 @@ try{
   for(const song of exportedMulti.songs)
     for(const key of ['midi','audio','lyrics','video'])
       if(song[key])assert.equal(song[key].fileId,'','must never export stale cloud IDs');
+  const nativeExport=exportedMulti.songs.find(song=>song.webSongId==='multi-midi').ncnSource;
+  for(const key of ['midi','lyr','cur'])assert.equal(nativeExport[key].fileId,'','must clear native NCN IDs');
+  const brokenNative={...exportedMulti.songs[0],ncnSource:{midi:nativeExport.midi,lyr:nativeExport.lyr}};
+  await assert.rejects(scope.XStageDriveSQLite.create('snapshot',[brokenNative],[],'bad-native'),/NCN/);
   const republished=await scope.XStageDriveSQLite.create('snapshot',exportedMulti.songs,[],'pending-multi');
   assert.equal((await scope.XStageDriveSQLite.read(republished)).songs.length,2);
   const pullHome=path.join(temp,'Reverse PC App');
@@ -289,7 +296,7 @@ try{
     "updates=[]",
     "result=stage_import(home,source,drive,pull_missing=True,progress=updates.append)",
     "assert pending.is_file() and result['generation']",
-    "assert updates[-1]['identical']==1 and updates[-1]['copied']==3,updates",
+    "assert updates[-1]['identical']==1 and updates[-1]['copied']==5,updates",
     "assert all((source/f.relative_to(drive/'SONGS')).read_bytes()==f.read_bytes() for f in (drive/'SONGS').rglob('*') if f.is_file())",
     "assert not (home/'DB/songs.sqlite3').exists()",
     "print('PASS: reverse transfer, conflict protection, interruption and incremental resume')"
@@ -301,7 +308,7 @@ try{
   // Malformed sidecar metadata must not be silently ignored.
   const invalid=new SQL.Database(multiBytes);
   invalid.run('UPDATE songs SET payload=? WHERE web_song_id=?',[
-    JSON.stringify({...multiSongs[0],lyrics:{...lyrics,path:'SONGS/../outside.json'}}),'multi-midi']);
+    JSON.stringify({...multiSongs[0],ncnSource:{...multiSongs[0].ncnSource,cur:{...nativeCur,path:'SONGS/../outside.cur'}}}),'multi-midi']);
   fs.writeFileSync(multiDB,invalid.export());invalid.close();
   const reject=spawnSync(python,['-c',[
     "import sys",

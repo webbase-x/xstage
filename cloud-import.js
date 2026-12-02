@@ -537,9 +537,18 @@ async function bindPendingCatalogRows(drive,root,rows,check=()=>{}){
     if(row.pendingDriveLink!==true)continue;
     const next={...row};
     let count=0;
-    for(const key of ['xmid','xsk','midi','audio','video','lyrics','originalVideo','cursor']){
-      const asset=row[key];
-      if(asset==null)continue;
+    const refs=['xmid','xsk','midi','audio','video','lyrics','originalVideo','cursor']
+      .filter(key=>row[key]!=null).map(key=>[row,key,next]);
+    if(row.ncnSource!=null){
+      const native=row.ncnSource;
+      if(typeof native!=='object'||['midi','lyr','cur'].some(key=>!native[key]||
+          typeof native[key]!=='object'||Array.isArray(native[key])))
+        fail('ไฟล์ต้นฉบับ NCN ไม่ครบ MID/LYR/CUR');
+      next.ncnSource={...native};
+      for(const key of ['midi','lyr','cur'])refs.push([native,key,next.ncnSource]);
+    }
+    for(const [source,key,target] of refs){
+      const asset=source[key];
       const parts=String(asset.path||'').split('/');
       if(parts[0]!=='SONGS'||parts.length<2||parts.length>20||
          parts.some(part=>!part||part==='.'||part==='..'||part.includes(':')||part.includes('\\')||part.includes('\0')))
@@ -559,7 +568,7 @@ async function bindPendingCatalogRows(drive,root,rows,check=()=>{}){
         if(leaf&&(Number(entry.size)!==size||String(entry.md5Checksum||'').toLowerCase()!==md5))
           fail('Cloud ขนาด/MD5 ไม่ตรงฐาน PC: '+asset.path);
       }
-      next[key]={...asset,fileId:parent};
+      target[key]={...asset,fileId:parent};
       count++;
     }
     if(!count)fail('ฐาน PC ไม่มีไฟล์เพลง: '+id);

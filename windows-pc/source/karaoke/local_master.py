@@ -216,7 +216,7 @@ def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchan
         # Validate all physical assets before publishing. Drive IDs are
         # specific to the source library; clear every ID and let Online bind
         # the complete group from the selected cloud root before playback.
-        from .portable_catalog_sync import _rows, _file, _digest
+        from .portable_catalog_sync import _rows, _file, _digest, _asset_refs
         songs_root = (root / "SONGS").resolve(strict=True)
         for asset, parts, expected in _rows(stage):
             stopped()
@@ -227,9 +227,8 @@ def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchan
             for ident, payload in db.execute("SELECT id,payload FROM songs"):
                 stopped()
                 row = json.loads(payload)
-                for key in ("xmid", "xsk", "midi", "audio", "video", "lyrics", "originalVideo", "cursor"):
-                    if row.get(key) is not None:
-                        row[key]["fileId"] = ""
+                for asset in _asset_refs(row):
+                    asset["fileId"] = ""
                 row["pendingDriveLink"] = True
                 db.execute("UPDATE songs SET payload=? WHERE id=?",
                            (json.dumps(row, ensure_ascii=False, separators=(",", ":")), ident))

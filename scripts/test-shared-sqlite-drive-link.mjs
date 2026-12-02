@@ -56,6 +56,28 @@ const flat=song();flat.xmid.path='SONGS/flat.xmid';
 await resolver(flat,token);
 assert.equal(flat.xmid.fileId,'flatDriveSong100');
 assert.equal(flat.pendingDriveLink,false);
+// Native NCN source files also belong to the selected Drive root.
+for(const [name,id] of [['native.mid','nativeMidi123'],['native.lyr','nativeLyr123'],['native.cur','nativeCur123']]){
+  files.push({id,name,parents:['songsFolder100'],mimeType:'application/octet-stream',
+    size:'300',md5Checksum:'a'.repeat(32)});
+}
+const nativeAsset=name=>({path:'SONGS/'+name,size:300,md5Checksum:'a'.repeat(32),fileId:'staleId123'});
+const ncn=()=>({pendingDriveLink:true,sourceFormat:'NCN',
+  midi:nativeAsset('native.mid'),ncnSource:{midi:nativeAsset('native.mid'),
+    lyr:nativeAsset('native.lyr'),cur:nativeAsset('native.cur')}});
+const complete=ncn();
+await resolver(complete,token);
+assert.equal(complete.ncnSource.lyr.fileId,'nativeLyr123');
+assert.equal(complete.ncnSource.cur.fileId,'nativeCur123');
+assert.equal(complete.pendingDriveLink,false);
+const incomplete=ncn();delete incomplete.ncnSource.cur;
+await assert.rejects(resolver(incomplete,token),/NCN/);
+assert.equal(incomplete.midi.fileId,'staleId123');
+const corrupt=ncn();corrupt.ncnSource.cur.md5Checksum='b'.repeat(32);
+await assert.rejects(resolver(corrupt,token),/MD5/);
+assert.equal(corrupt.pendingDriveLink,true);
+assert.equal(corrupt.midi.fileId,'staleId123');
+assert.equal(corrupt.ncnSource.lyr.fileId,'staleId123');
 const duplicate=song();
 files.push({...files.find(x=>x.id==='actualDriveSong100'),id:'otherDriveSong101'});
 await assert.rejects(resolver(duplicate,token),/ซ้ำ\/ไม่พบ/);

@@ -159,9 +159,16 @@ async function create(kind,songs,removes=[],generation=''){
         // must bind it by verified canonical path, size and package MD5.
         const pending=row.pendingDriveLink===true;
         if(pending){
-          for(const key of ['xmid','xsk','midi','audio','video','lyrics','originalVideo','cursor']){
-            const asset=row[key];
-            if(asset==null)continue;
+          const refs=['xmid','xsk','midi','audio','video','lyrics','originalVideo','cursor']
+            .map(key=>row[key]).filter(asset=>asset!=null);
+          if(row.ncnSource!=null){
+            const native=row.ncnSource;
+            if(typeof native!=='object'||['midi','lyr','cur'].some(key=>!native[key]||
+                typeof native[key]!=='object'||Array.isArray(native[key])))
+              fail('ไฟล์ต้นฉบับ NCN ไม่ครบ MID/LYR/CUR: '+row.webSongId);
+            refs.push(native.midi,native.lyr,native.cur);
+          }
+          for(const asset of refs){
             if(typeof asset!=='object'||typeof asset.path!=='string'||
                !asset.path.startsWith('SONGS/')||!safeRelativePath(asset.path.slice(6))||
                !/^[a-f0-9]{32}$/i.test(String(asset.md5Checksum||''))||

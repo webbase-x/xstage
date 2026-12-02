@@ -1583,6 +1583,13 @@ async function resolvePcDriveLink(song,token,signal){
   if(!root||!token||isRetiredDriveRoot(root))throw Error('กรุณาเชื่อมคลัง XStageKaraoke บน Google Drive');
   const parts=['xmid','xsk','midi','audio','video','lyrics','originalVideo','cursor']
     .map(key=>song[key]).filter(item=>item!=null);
+  if(song.ncnSource!=null){
+    const native=song.ncnSource;
+    if(typeof native!=='object'||['midi','lyr','cur'].some(key=>!native[key]||
+        typeof native[key]!=='object'||Array.isArray(native[key])))
+      throw Error('ไฟล์ต้นฉบับ NCN ไม่ครบ MID/LYR/CUR');
+    parts.push(native.midi,native.lyr,native.cur);
+  }
   if(!parts.length)throw Error('ฐานเพลงไม่มีไฟล์ที่ตรวจสอบได้');
   const verified=[];
   // Validate ALL assets in the selected root before mutating any reference.

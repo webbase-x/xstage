@@ -47,6 +47,21 @@ def _file(root, parts):
     return path
 
 
+def _asset_refs(row):
+    """Enumerate portable playback and lossless NCN source assets."""
+    for key in ("xmid", "xsk", "midi", "audio", "video", "lyrics", "originalVideo", "cursor"):
+        media = row.get(key)
+        if media is not None:
+            yield media
+    native = row.get("ncnSource")
+    if native is not None:
+        if not isinstance(native, dict) or any(
+                not isinstance(native.get(key), dict) for key in ("midi", "lyr", "cur")):
+            raise ValueError("ไฟล์ต้นฉบับ NCN ไม่ครบ MID/LYR/CUR")
+        for key in ("midi", "lyr", "cur"):
+            yield native[key]
+
+
 def _rows(dbfile):
     """Yield each verified physical asset once, including Online media pairs.
 
@@ -61,10 +76,7 @@ def _rows(dbfile):
                             if isinstance(row.get(key), dict) and row[key].get("path")), None)
             if primary is None or primary.get("path") != path:
                 raise ValueError("พาธเพลงหลักไม่ตรงฐาน: " + str(path))
-            for key in ("xmid", "xsk", "midi", "audio", "video", "lyrics", "originalVideo", "cursor"):
-                media = row.get(key)
-                if media is None:
-                    continue
+            for media in _asset_refs(row):
                 if not isinstance(media, dict):
                     raise ValueError("ข้อมูลไฟล์ไม่ถูกต้อง: " + str(path))
                 asset = media.get("path")
