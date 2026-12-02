@@ -152,7 +152,7 @@ def _old_refs(path):
         with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
             for (payload,) in db.execute("SELECT payload FROM songs"):
                 row = json.loads(payload)
-                for key in ("xmid", "xsk"):
+                for key in ("xmid", "xsk", "midi"):
                     media = row.get(key) or {}
                     if media.get("fileId") and media.get("path") and media.get("md5Checksum"):
                         refs[(str(media["path"]).casefold(),
@@ -185,7 +185,8 @@ def _old_assets(path):
             for rel, ident, payload in db.execute(
                     "SELECT original_relative_path,web_song_id,payload FROM songs"):
                 row = json.loads(payload)
-                media = row.get("xmid") or row.get("xsk")
+                media = row.get("xmid") or row.get("xsk") or (
+                    row.get("midi") if row.get("sourceFormat") == "KAR" else None)
                 if not isinstance(media, dict) or not isinstance(ident, str):
                     continue
                 digest = str(media.get("md5Checksum", "")).lower()
@@ -219,7 +220,7 @@ def _files(root, cancel, source_songs=None):
                             and not d.startswith("."))
         for name in sorted(names):
             file = Path(directory) / name
-            if file.is_symlink() or file.suffix.lower() not in (".xmid", ".xsk"):
+            if file.is_symlink() or file.suffix.lower() not in (".xmid", ".xsk", ".kar"):
                 continue
             relative = file.relative_to(songs).as_posix()
             if any(c in (".", "..", "") or ":" in c or chr(92) in c or chr(0) in c for c in relative.split("/")):
@@ -250,8 +251,47 @@ def _catalog_metadata(doc, midi):
     return {"firstLyric": lyric, "rhythm": rhythm, "keySignature": key, "bpm": bpm}
 
 
+def _kar_record(relative, file, old):
+    """Index an original, self-contained Soft Karaoke file without converting it."""
+    if not 14 <= file.stat().st_size <= MAX_XSK_MEDIA:
+        raise ValueError("KAR มีขนาดไม่ถูกต้อง: " + relative)
+    with file.open("rb") as stream:
+        midi = stream.read(MAX_XSK_MEDIA + 1)
+    if len(midi) > MAX_XSK_MEDIA:
+        raise ValueError("KAR ใหญ่เกินขอบเขต: " + relative)
+    song = parse_structure(midi, legacy=False)
+    if not song.has_notes or not any(line.text.strip() for line in song.lyrics.lines):
+        raise ValueError("KAR ไม่มีโน้ตหรือเนื้อร้องที่เล่นได้: " + relative)
+    digest = hashlib.md5(midi).hexdigest()
+    code = file.stem
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", code):
+        code = "KAR-" + digest[:16]
+    media_path = "SONGS/" + relative
+    file_id = old.get((media_path.casefold(), digest), "")
+    title, artist = song.title.strip(), song.artist.strip()
+    row = {
+        "webSongId": "browser/midi/" + digest,
+        "code": code, "sourceCode": code,
+        "title": title or file.stem, "artist": artist or "ไม่ระบุศิลปิน",
+        "metadataComplete": bool(title and artist),
+        "sourceFormat": "KAR", "originalFilename": file.name,
+        "originalRelativePath": relative, "originalFileSize": len(midi),
+        "midiHash": digest, "midiSize": len(midi),
+        "firstLyric": " ".join(line.text for line in song.lyrics.lines[:8])[:512].strip(),
+        "rhythm": "", "keySignature": song.key_signature,
+        "bpm": format(round(song.initial_bpm, 2), "g"),
+        "midi": {"fileId": file_id, "md5Checksum": digest,
+                 "size": len(midi), "path": media_path},
+    }
+    if not file_id:
+        row["pendingDriveLink"] = True
+    return row
+
+
 def _record(relative, file, old, *, fingerprint=True):
     ext = file.suffix.lower()
+    if ext == ".kar":
+        return _kar_record(relative, file, old)
     if ext == ".xmid":
         midi, doc = read_xmid(file)
     else:
@@ -292,7 +332,8 @@ def _record(relative, file, old, *, fingerprint=True):
 
 
 def file_kind(row):
-    return str(row["sourceFormat"]).lower()
+    fmt = str(row["sourceFormat"]).lower()
+    return "midi" if fmt == "kar" else fmt
 
 
 def _file_stamp(file):
@@ -335,7 +376,7 @@ def _verified_rows(songs, root, references, cache_dir, cancel, full_verify, fing
                         pending = 0
                 if _file_stamp(file) != stamp:
                     raise ValueError("ไฟล์เปลี่ยนระหว่างตรวจ: " + relative)
-                media = row[file.suffix.lower()[1:]]
+                media = row[file_kind(row)]
                 media["fileId"] = references.get((media["path"].casefold(), media["md5Checksum"]), "")
                 if media["fileId"]:
                     row.pop("pendingDriveLink", None)
@@ -409,7 +450,7 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
         raise ValueError("Local build requires a song source and the standard PC destination")
     songs = _files(root, cancel, source_songs)
     if not songs:
-        raise ValueError("ไม่มี XMID/XSK ที่พร้อมสร้างฐานในโฟลเดอร์ SONGS ของคลังที่เลือก")
+        raise ValueError("ไม่มี XMID/XSK/KAR ที่พร้อมสร้างฐานในโฟลเดอร์ SONGS ของคลังที่เลือก")
     old_file = root / ("DB/.online-pending.sqlite3" if local_only else "DB/songs.sqlite3")
     if old_file.is_symlink() or (old_file.exists() and not old_file.is_file()):
         raise ValueError("DB/songs.sqlite3 ไม่ใช่ไฟล์ SQLite ปกติ หยุดเพื่อไม่เขียนนอกคลัง")
@@ -440,7 +481,7 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
         cached_count += int(entry[2])
         if progress and (index % 25 == 0 or index == len(songs)):
             progress(dict(scanned=index, total=len(songs), reused=cached_count),
-                     "ตรวจไฟล์ใหม่และไฟล์เปลี่ยนแปลง XMID/XSK")
+                     "ตรวจไฟล์ใหม่และไฟล์เปลี่ยนแปลง XMID/XSK/KAR")
     current = {relative.casefold(): row[file_kind(row)]["md5Checksum"]
                for relative, row, _ in verified}
     if len(current) != len(verified):
@@ -468,7 +509,9 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
         if key in paths:
             raise ValueError("พบชื่อไฟล์ซ้ำบน Windows: " + relative)
         paths.add(key)
-        if deduplicate:
+        if deduplicate or row["sourceFormat"] == "KAR":
+            # A raw KAR is a MIDI asset, so its canonical MIDI fingerprint
+            # must remain unique even in the fast, package-preserving mode.
             if row["midiHash"] in midi_hashes:
                 duplicates += 1
                 continue
@@ -500,7 +543,7 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
         rows.append((number, row))
         if progress and (index % 25 == 0 or index == len(songs)):
             progress(dict(scanned=index, total=len(songs), accepted=len(rows),
-                          duplicates=duplicates, reused=reused), "ตรวจแพ็กเกจ XMID/XSK")
+                          duplicates=duplicates, reused=reused), "ตรวจไฟล์ XMID/XSK/KAR")
     _stop(cancel)
     if not rows:
         raise ValueError("ไม่พบ MIDI ที่อ่านได้และไม่ซ้ำกัน")

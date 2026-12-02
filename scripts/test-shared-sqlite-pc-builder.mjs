@@ -104,6 +104,30 @@ try{
       encoding:'utf8',env:{...process.env,PYTHONPATH:source}});
     assert.equal(movedResult.status,0,movedResult.stderr||movedResult.stdout||String(movedResult.error));
   }
+  // Raw KAR uses the same browser/midi/MD5 identity and schema as Online.
+  const karRoot=path.join(temp,'Original KAR library');
+  for(const dir of ['SONGS/MIDI/KAR','DB','SOUNDFONT'])
+    fs.mkdirSync(path.join(karRoot,dir),{recursive:true});
+  const meta=text=>{const b=Buffer.from(text,'ascii');return Buffer.concat([Buffer.from([0,255,1,b.length]),b]);};
+  const karEvents=Buffer.concat([meta('@KMIDI KARAOKE FILE'),meta('@TKAR title'),
+    meta('@TKAR artist'),meta('/Hello'),Buffer.from([0,144,60,64,96,128,60,0,0,255,47,0])]);
+  const karTrack=Buffer.alloc(8);karTrack.write('MTrk');karTrack.writeUInt32BE(karEvents.length,4);
+  const karBytes=Buffer.concat([midi1.subarray(0,14),karTrack,karEvents]);
+  fs.writeFileSync(path.join(karRoot,'SONGS/MIDI/KAR/20001.kar'),karBytes);
+  const karBuild=spawnSync(python,['-c',[
+    'import sys',
+    'from karaoke.shared_catalog_builder import build',
+    'assert build(sys.argv[1],deduplicate=False)["accepted"]==1'
+  ].join('\n'),karRoot],{encoding:'utf8',env:{...process.env,PYTHONPATH:source}});
+  assert.equal(karBuild.status,0,karBuild.stderr||karBuild.stdout||String(karBuild.error));
+  const karCatalog=await scope.XStageDriveSQLite.read(new Uint8Array(fs.readFileSync(path.join(karRoot,'DB/songs.sqlite3'))));
+  const karSong=karCatalog.songs[0],karHash=createHash('md5').update(karBytes).digest('hex');
+  assert.equal(karSong.webSongId,'browser/midi/'+karHash);
+  assert.equal(karSong.sourceFormat,'KAR');
+  assert.equal(karSong.midi.md5Checksum,karHash);
+  assert.equal(karSong.midi.path,'SONGS/MIDI/KAR/20001.kar');
+  const karRoundtrip=await scope.XStageDriveSQLite.create('snapshot',karCatalog.songs,[],'kar-roundtrip');
+  assert.equal((await scope.XStageDriveSQLite.read(karRoundtrip)).songs[0].webSongId,karSong.webSongId);
   // Full nested path must survive Web serialization without truncation.
   const longRelative=Array(12).fill('ก'.repeat(90)).join('/')+'/10001.xmid';
   const original=catalog.songs[0];

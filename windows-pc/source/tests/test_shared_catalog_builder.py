@@ -60,6 +60,46 @@ class SharedPcBuilderTests(unittest.TestCase):
         (self.songs/"10001.xmid").write_bytes(
             _xmid("10001","เพลงทดสอบ","ศิลปิน",self.midi))
 
+    def test_kar_original_file_roundtrip_and_duplicate_identity(self):
+        from karaoke.shared_catalog_builder import _pc_id
+        def meta(text):
+            value = text.encode("ascii")
+            return bytes((0, 0xff, 1, len(value))) + value
+        events = (meta("@KMIDI KARAOKE FILE") + meta("@TOriginal title") +
+                  meta("@TOriginal artist") + meta("/Hello") +
+                  bytes.fromhex("00 90 3c 40 60 80 3c 00 00 ff 2f 00"))
+        raw = self.midi[:14] + b"MTrk" + struct.pack(">I", len(events)) + events
+        kar = self.songs / "20001.kar"
+        kar.write_bytes(raw)
+        (self.songs / "20002.kar").write_bytes(raw)
+        cache = Path(self.tmp.name) / "kar-cache"
+        first = build(self.root, cache_dir=cache, deduplicate=False)
+        self.assertEqual((first["accepted"], first["duplicates"]), (2, 1))
+        digest = hashlib.md5(raw).hexdigest()
+        expected = "browser/midi/" + digest
+        with closing(sqlite3.connect(self.root / "DB/songs.sqlite3")) as db:
+            ident, web_id, title, artist, lyric, payload = db.execute(
+                "SELECT id,web_song_id,title,artist,first_lyric,payload FROM songs WHERE source_format='KAR'").fetchone()
+        self.assertEqual((ident, web_id, title, artist, lyric),
+                         (_pc_id(expected), expected, "Original title", "Original artist", "Hello"))
+        row = json.loads(payload)
+        self.assertEqual(row["midi"]["md5Checksum"], digest)
+        self.assertEqual(row["midi"]["path"], "SONGS/MIDI/XMID/1/20001.kar")
+        self.assertTrue(row["pendingDriveLink"])
+        self.assertEqual(kar.read_bytes(), raw)
+        again = build(self.root, cache_dir=cache, deduplicate=False)
+        self.assertTrue(again["unchanged"])
+        self.assertEqual(again["generation"], first["generation"])
+
+    def test_kar_without_lyrics_does_not_replace_existing_catalog(self):
+        build(self.root)
+        db = self.root / "DB/songs.sqlite3"
+        original = db.read_bytes()
+        (self.songs / "20001.kar").write_bytes(self.midi)
+        with self.assertRaisesRegex(ValueError, "KAR"):
+            build(self.root)
+        self.assertEqual(db.read_bytes(), original)
+
     def test_metadata_and_identity_match_portable_schema(self):
         from karaoke.shared_catalog_builder import _pc_id
         # 100 BPM, G major, end of track.
