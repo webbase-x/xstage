@@ -1602,7 +1602,9 @@ async function resolvePcDriveLink(song,token,signal){
 function playable(song) {
   const present=media=>song?.pendingDriveLink===true?!!media?.path:!!getFileId(media);
   return !!(present(song?.xmid)||present(song?.xsk)||
-    (present(song?.midi)&&song?.sourceFormat==='KAR')||
+    (present(song?.midi)&&(song?.sourceFormat==='KAR'||
+      (song?.sourceFormat==='SMF'&&['embedded','instrumental'].includes(song.lyricsMode))||
+      (song?.sourceFormat==='NCN'&&present(song.ncnSource?.lyr)&&present(song.ncnSource?.cur))))||
     (present(song?.lyrics)&&(present(song?.audio)||present(song?.midi))));
 }
 function requestHeaders(token) { return { Authorization: `Bearer ${token}` }; }
@@ -1721,7 +1723,8 @@ async function privateFile(id, token, opts = {}) {
 function queuedMediaParts(song){
   if(!song)return [];
   if(song.xmid||song.xsk)return [song.xmid||song.xsk].filter(Boolean);
-  return [song.midi||song.audio,song.lyrics].filter(Boolean);
+  return [song.midi||song.audio,song.lyrics,
+    !song.lyrics?song.ncnSource?.lyr:null,!song.lyrics?song.ncnSource?.cur:null].filter(Boolean);
 }
 function diskPreloadCount(){
   try{
@@ -3841,6 +3844,35 @@ function releaseQueuePreload(){
   state.queuePreloadSkipped.clear();
   updateMemoryIndicators();
 }
+async function loadOriginalMidiLyrics(song,parsed,token,signal){
+  const runtime=window.XStageBrowserMidi;
+  if(song.sourceFormat==='KAR'||
+      (song.sourceFormat==='SMF'&&['embedded','instrumental'].includes(song.lyricsMode)))
+    return runtime.midiLyrics(parsed,song.code);
+  if(song.sourceFormat!=='NCN')return null;
+  const fetchVerified=async(media,limit)=>{
+    const size=Number(media?.size),expected=String(media?.md5Checksum||'').toLowerCase();
+    if(!getFileId(media)||!Number.isSafeInteger(size)||size<1||size>limit||
+        !/^[a-f0-9]{32}$/.test(expected))throw Error('NCN ไม่มีไฟล์ประกอบที่ตรวจสอบได้');
+    if(signal?.aborted)throw new DOMException('ยกเลิก','AbortError');
+    const blob=await fastPrivateBlob(media.fileId,token,{signal,size,md5Checksum:expected});
+    if(blob.size!==size)throw Error('NCN ขนาดไฟล์ประกอบไม่ตรงฐาน');
+    const bytes=new Uint8Array(await blob.arrayBuffer());
+    const MD5=window.XStageImportCore?.MD5;
+    if(!MD5)throw Error('ไม่พบตัวตรวจ MD5 ของ NCN');
+    const hash=new MD5();hash.append(bytes);
+    if(hash.end()!==expected)throw Error('NCN MD5 ไฟล์ประกอบไม่ตรงฐาน');
+    return bytes;
+  };
+  const [lyr,cur]=await Promise.all([
+    fetchVerified(song.ncnSource?.lyr,1024*1024),
+    fetchVerified(song.ncnSource?.cur,2*1024*1024)
+  ]);
+  if(signal?.aborted)throw new DOMException('ยกเลิก','AbortError');
+  const doc=runtime.ncnLyrics(lyr,cur,song.code,parsed);
+  if(doc?.metadata?.timingComplete!==true)throw Error('NCN มีเวลา CUR ไม่ครบ · ไม่สร้างเวลาเนื้อร้องแทน');
+  return doc;
+}
 async function prepareQueuedSong(song,token,signal){
   const monitor=window.XStageMemory;
   if(!monitor)return null;
@@ -3870,8 +3902,7 @@ async function prepareQueuedSong(song,token,signal){
     if(signal.aborted)throw new DOMException('Aborted','AbortError');
     const parsed=window.XStageBrowserMidi.parseMidi(bytes);
     if(isLive){
-      const timedLyrics=lyrics||(song.sourceFormat==='KAR'
-        ?window.XStageBrowserMidi.midiLyrics(parsed,song.code):null);
+      const timedLyrics=lyrics||await loadOriginalMidiLyrics(song,parsed,token,signal);
       if(timedLyrics?.schemaVersion!==1||!Array.isArray(timedLyrics.lines))return null;
       return {song,token,blob:null,lyrics:timedLyrics,liveMidi:bytes,
         liveFont:null,lateFont:null,bytes:bytes.byteLength};
@@ -3881,8 +3912,7 @@ async function prepareQueuedSong(song,token,signal){
     if(!monitor.canHold(workingBytes,memoryResources()))return null;
     const rendered=await window.XStageBrowserMidi.render(bytes,{fontBytes,signal});
     if(signal.aborted||!monitor.canHold(rendered.audio.size,memoryResources()))return null;
-    const timedLyrics=lyrics||(song.sourceFormat==='KAR'
-      ?window.XStageBrowserMidi.midiLyrics(parsed,song.code):null);
+    const timedLyrics=lyrics||await loadOriginalMidiLyrics(song,parsed,token,signal);
     if(timedLyrics?.schemaVersion!==1||!Array.isArray(timedLyrics.lines))return null;
     return {song,token,blob:rendered.audio,lyrics:timedLyrics,bytes:rendered.audio.size};
   }
@@ -4564,9 +4594,9 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
       lateFontPromise=lateFont;
       if(controller.signal.aborted)throw new DOMException('ยกเลิก','AbortError');
       const midiBytes=new Uint8Array(await midiBlob.arrayBuffer());
-      if(song.sourceFormat==='KAR'&&!getFileId(song.lyrics)){
+      if(!getFileId(song.lyrics)){
         const parsed=window.XStageBrowserMidi.parseMidi(midiBytes);
-        embeddedKaraokeLyrics=window.XStageBrowserMidi.midiLyrics(parsed,song.code);
+        embeddedKaraokeLyrics=await loadOriginalMidiLyrics(song,parsed,token,controller.signal);
       }
       if(window.XStageBrowserMidi.supportsRealtime?.()){
         const parsed=window.XStageBrowserMidi.parseMidi(midiBytes);
@@ -4603,7 +4633,7 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
           ?privateJson(song.lyrics.fileId,token,{signal:controller.signal,media:song.lyrics})
           :Promise.resolve(null)
       ]),120,'เตรียมเพลงจาก Google Drive/เรนเดอร์ MIDI นานเกินไป',controller);
-      if(!lyrics&&song.sourceFormat==='KAR')lyrics=embeddedKaraokeLyrics;
+      if(!lyrics)lyrics=embeddedKaraokeLyrics;
     }
     if (lyrics?.schemaVersion !== 1 || !Array.isArray(lyrics.lines)) throw Error('ไฟล์ Lyrics JSON ไม่รองรับ');
     if (request!==state.requestId||token!==state.token){controller.abort();return;}

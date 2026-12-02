@@ -151,6 +151,29 @@ try{
   assert.equal(pairSong.lyrics.path,'SONGS/MIDI/MID/30001.json');
   const pairRoundtrip=await scope.XStageDriveSQLite.create('snapshot',pairCatalog.songs,[],'pair-roundtrip');
   assert.equal((await scope.XStageDriveSQLite.read(pairRoundtrip)).songs[0].webSongId,pairSong.webSongId);
+  // Raw NCN trio and bare MIDI use the portable snapshot without generated files.
+  const ncnRoot=path.join(temp,'Original NCN library');
+  for(const dir of ['SONGS/MIDI/NCN/SONG/4','SONGS/MIDI/NCN/LYR/4','SONGS/MIDI/NCN/CUR/4','DB','SOUNDFONT'])
+    fs.mkdirSync(path.join(ncnRoot,dir),{recursive:true});
+  fs.writeFileSync(path.join(ncnRoot,'SONGS/MIDI/NCN/SONG/4/40001.mid'),karBytes);
+  const rawLyr=Buffer.from('Title\nArtist\nC\n.\nHI\n','ascii');
+  const rawCur=Buffer.from([0,0,0,0,24,0]);
+  fs.writeFileSync(path.join(ncnRoot,'SONGS/MIDI/NCN/LYR/4/40001.lyr'),rawLyr);
+  fs.writeFileSync(path.join(ncnRoot,'SONGS/MIDI/NCN/CUR/4/40001.cur'),rawCur);
+  const ncnBuild=spawnSync(python,['-c',[
+    'import sys',
+    'from karaoke.shared_catalog_builder import build',
+    'assert build(sys.argv[1],deduplicate=False)["accepted"]==1'
+  ].join('\n'),ncnRoot],{encoding:'utf8',env:{...process.env,PYTHONPATH:source}});
+  assert.equal(ncnBuild.status,0,ncnBuild.stderr||ncnBuild.stdout||String(ncnBuild.error));
+  const ncnCatalog=await scope.XStageDriveSQLite.read(new Uint8Array(fs.readFileSync(path.join(ncnRoot,'DB/songs.sqlite3'))));
+  const nativeSong=ncnCatalog.songs[0];
+  assert.equal(nativeSong.webSongId,'browser/midi/'+karHash);
+  assert.equal(nativeSong.sourceFormat,'NCN');
+  assert.equal(nativeSong.ncnSource.lyr.md5Checksum,createHash('md5').update(rawLyr).digest('hex'));
+  assert.equal(nativeSong.ncnSource.cur.path,'SONGS/MIDI/NCN/CUR/4/40001.cur');
+  const ncnRoundtrip=await scope.XStageDriveSQLite.create('snapshot',ncnCatalog.songs,[],'native-ncn-roundtrip');
+  assert.equal((await scope.XStageDriveSQLite.read(ncnRoundtrip)).songs[0].webSongId,nativeSong.webSongId);
   // Full nested path must survive Web serialization without truncation.
   const longRelative=Array(12).fill('ก'.repeat(90)).join('/')+'/10001.xmid';
   const original=catalog.songs[0];

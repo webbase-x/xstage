@@ -60,6 +60,49 @@ class SharedPcBuilderTests(unittest.TestCase):
         (self.songs/"10001.xmid").write_bytes(
             _xmid("10001","เพลงทดสอบ","ศิลปิน",self.midi))
 
+    def test_native_ncn_and_instrumental_midi_portable_records(self):
+        events = bytes.fromhex("00 90 3c 40 60 80 3c 00 00 ff 2f 00")
+        midi = self.midi[:14] + b"MTrk" + struct.pack(">I", len(events)) + events
+        native = self.root / "SONGS/MIDI/NCN"
+        for part in ("SONG", "LYR", "CUR"):
+            (native / part / "4").mkdir(parents=True)
+        mid = native / "SONG/4/40001.mid"
+        lyr = native / "LYR/4/40001.lyr"
+        cur = native / "CUR/4/40001.cur"
+        mid.write_bytes(midi)
+        lyr.write_bytes("เพลงไทย\nศิลปิน\nC\n.\nกิข\n".encode("cp874"))
+        cur.write_bytes(struct.pack("<4H", 0, 0, 12, 24))
+        bare = self.songs / "40002.midi"
+        bare.write_bytes(midi[:13] + bytes([97]) + midi[14:])
+        cache = Path(self.tmp.name) / "native-cache"
+        first = build(self.root, cache_dir=cache, deduplicate=False)
+        self.assertEqual(first["accepted"], 3)
+        dbfile = self.root / "DB/songs.sqlite3"
+        with closing(sqlite3.connect(dbfile)) as db:
+            ncn = json.loads(db.execute("SELECT payload FROM songs WHERE source_format='NCN'").fetchone()[0])
+            smf = json.loads(db.execute("SELECT payload FROM songs WHERE source_format='SMF'").fetchone()[0])
+        self.assertEqual(ncn["title"], "เพลงไทย")
+        self.assertEqual(ncn["firstLyric"], "กิข")
+        self.assertEqual(ncn["ncnSource"]["lyr"]["path"], "SONGS/MIDI/NCN/LYR/4/40001.lyr")
+        self.assertEqual(ncn["ncnSource"]["cur"]["md5Checksum"], hashlib.md5(cur.read_bytes()).hexdigest())
+        self.assertEqual(ncn["webSongId"], "browser/midi/" + hashlib.md5(midi).hexdigest())
+        self.assertEqual(smf["lyricsMode"], "instrumental")
+        again = build(self.root, cache_dir=cache, deduplicate=False)
+        self.assertTrue(again["unchanged"])
+        cur.write_bytes(struct.pack("<4H", 0, 1, 12, 24))
+        changed = build(self.root, cache_dir=cache, deduplicate=False)
+        self.assertEqual(changed["changed"], 1)
+        self.assertNotEqual(changed["generation"], first["generation"])
+        previous = dbfile.read_bytes()
+        cur.write_bytes(struct.pack("<2H", 0, 0))
+        with self.assertRaises(ValueError):
+            build(self.root, cache_dir=cache, deduplicate=False)
+        self.assertEqual(dbfile.read_bytes(), previous)
+        cur.unlink()
+        with self.assertRaisesRegex(ValueError, "LYR/CUR"):
+            build(self.root, cache_dir=cache, deduplicate=False)
+        self.assertEqual(dbfile.read_bytes(), previous)
+
     def test_midi_json_pair_detects_lyrics_only_change(self):
         events = bytes.fromhex("00 90 3c 40 60 80 3c 00 00 ff 2f 00")
         midi = self.midi[:14] + b"MTrk" + struct.pack(">I", len(events)) + events
