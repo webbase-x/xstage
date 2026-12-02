@@ -138,13 +138,18 @@ for(const native of [false,true]){
     catalogStartupAuthId:null,catalogPolling:false,catalogGeneration:'old',
     queue:[],loading:false,current:null,songs:[{webSongId:'old'}],nativeCatalogDeferred:null};
   let file=oldFile,folders=[{id:'DB_123'}],transfers=0,activations=0,failListing=false;
+  let duplicateOnRecheck=false,folderReads=0;
   let afterTransfer=()=>{};
   const candidate={schemaVersion:1,kind:'snapshot',generation:'new',songs:[{webSongId:'new'}]};
   const ctx={state:st,console:{warn(){}},isRetiredDriveRoot:()=>false,
     catalogContentKey:fallback.catalogContentKey,
     driveList:async q=>{
       if(failListing)throw Error('simulated network interruption');
-      return q.includes("name='DB'")?folders:file?[file]:[];
+      if(q.includes("name='DB'")){
+        folderReads++;
+        return duplicateOnRecheck&&folderReads===2?[...folders,{id:'duplicate'}]:folders;
+      }
+      return file?[file]:[];
     },
     nativeCatalogBridgeAvailable:()=>native,
     stageNativeCatalog:async()=>{transfers++;afterTransfer();return {count:1,capability:'fixture'};},
@@ -167,11 +172,11 @@ for(const native of [false,true]){
   await ctx.pollPublishedCatalog();
   assert.equal(st.catalogGeneration,'old','network error during revalidation must retain the old catalog');
   failListing=false;
-  afterTransfer=()=>{folders=[{id:'DB_123'},{id:'duplicate'}];};
-  await ctx.pollPublishedCatalog();
-  assert.equal(st.catalogGeneration,'old','ambiguous DB must not activate');
-  folders=[{id:'DB_123'}];
   afterTransfer=()=>{};
+  folderReads=0;duplicateOnRecheck=true;
+  await ctx.pollPublishedCatalog();
+  assert.equal(st.catalogGeneration,'old','ambiguous DB at revalidation must not activate');
+  duplicateOnRecheck=false;
   await ctx.pollPublishedCatalog();
   assert.equal(st.catalogGeneration,ctx.directCatalogPointer(newFile).generation);
   if(native)assert.equal(activations,1);
