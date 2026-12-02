@@ -109,6 +109,42 @@ class SharedPcBuilderTests(unittest.TestCase):
         self.assertTrue(Path(library.get(library.search("10001")[0]["id"])["path"]).samefile(self.songs / "10001.xmid"))
         self.assertTrue(library.path.samefile(master))
 
+    def test_local_only_repeat_activation_does_not_rewrite_master(self):
+        from karaoke.local_master import activate
+        home = Path(self.tmp.name) / "Installed"
+        home.mkdir()
+        source = self.root / "SONGS"
+        def stage():
+            result = build(home, source_songs=source, local_only=True, deduplicate=False)
+            settings["pending_online_master"] = {
+                "root": str(home), "generation": result["generation"],
+                "source_songs": str(source), "local_only": True}
+            return result
+        settings = {}
+        first = stage()
+        master = activate(home, home / "data", settings, installed=True)
+        before = (hashlib.sha256(master.read_bytes()).hexdigest(), master.stat().st_mtime_ns)
+        repeat = stage()
+        self.assertTrue(repeat["unchanged"])
+        self.assertEqual(repeat["generation"], first["generation"])
+        self.assertEqual(activate(home, home / "data", settings, installed=True), master)
+        self.assertEqual((hashlib.sha256(master.read_bytes()).hexdigest(),
+                          master.stat().st_mtime_ns), before)
+        self.assertEqual(list(master.parent.glob("*.sqlite3.bak")), [])
+        self.assertNotIn("pending_online_master", settings)
+        self.assertEqual(settings["shared_source_songs"], str(source))
+        # Generation alone is not enough: preserve the different original as
+        # a backup if the confirmed rebuild must replace it.
+        with closing(sqlite3.connect(master)) as db:
+            db.execute("UPDATE songs SET favorite=1")
+            db.commit()
+        stage()
+        activate(home, home / "data", settings, installed=True)
+        backups = list(master.parent.glob("*.sqlite3.bak"))
+        self.assertEqual(len(backups), 1)
+        with closing(sqlite3.connect(backups[0])) as db:
+            self.assertEqual(db.execute("SELECT favorite FROM songs").fetchone()[0], 1)
+
     def test_export_portable_after_copy_without_rebuilding(self):
         from karaoke.local_master import activate, export_portable
         import shutil

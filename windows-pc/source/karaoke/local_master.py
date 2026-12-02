@@ -82,6 +82,43 @@ def snapshot(source, target):
     finally:
         stage.unlink(missing_ok=True)
 
+def _same_activated_snapshot(staged, local):
+    """Avoid replacing an already activated, logically identical snapshot.
+
+    SQLite backup can change header counters even when every SQL row agrees.
+    Compare the full SQL projection, not just generation or raw file bytes.
+    Refuse the shortcut if either database has active/recovery sidecars.
+    """
+    from itertools import zip_longest
+
+    def has_sidecars(path):
+        return any(p.exists() or p.is_symlink() for p in (
+            path.with_name(path.name + suffix) for suffix in ("-wal", "-shm", "-journal")))
+
+    if has_sidecars(staged) or has_sidecars(local):
+        return False
+    before = (_catalog_fingerprint(staged), _catalog_fingerprint(local))
+    if None in before:
+        return False
+    try:
+        with closing(sqlite3.connect(staged.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)) as src, \
+                closing(sqlite3.connect(local.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)) as dst:
+            generation_sql = "SELECT value FROM catalog_meta WHERE key='generation'"
+            generation = src.execute(generation_sql).fetchone()
+            if not generation or generation != dst.execute(generation_sql).fetchone():
+                return False
+            if dst.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok":
+                return False
+            equal = all(left == right for left, right in zip_longest(
+                src.iterdump(), dst.iterdump(), fillvalue=None))
+    except sqlite3.Error:
+        return False
+    if (has_sidecars(staged) or has_sidecars(local) or
+            before != (_catalog_fingerprint(staged), _catalog_fingerprint(local))):
+        raise ValueError("ฐานรอเปิดหรือฐาน PC เปลี่ยนระหว่างตรวจ · กรุณาตรวจใหม่")
+    return equal
+
+
 def activate(home, data, settings, *, installed=False):
     """Call before opening any song reader. Legacy database and archives survive."""
     home, data = Path(home), Path(data)
@@ -104,12 +141,15 @@ def activate(home, data, settings, *, installed=False):
         if not generation or generation[0] != pending.get("generation"):
             raise ValueError("ฐานรอเปิดไม่ตรงรุ่นที่สร้าง")
         current = kind(local)
-        if current:
-            backup = local.with_name(current + "-" + secrets.token_hex(8) + ".sqlite3.bak")
-            snapshot(local, backup)
-            if current == "pc":
-                settings["pc_only_backup"] = backup.name
-        snapshot(staged, local)
+        unchanged = (pending.get("local_only") and current == "online" and
+                     _same_activated_snapshot(staged, local))
+        if not unchanged:
+            if current:
+                backup = local.with_name(current + "-" + secrets.token_hex(8) + ".sqlite3.bak")
+                snapshot(local, backup)
+                if current == "pc":
+                    settings["pc_only_backup"] = backup.name
+            snapshot(staged, local)
         if not pending.get("local_only"):
             if settings.get("shared_drive_root") != pending["root"]:
                 settings.pop("shared_drive_folder_id", None)
