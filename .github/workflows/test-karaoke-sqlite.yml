@@ -18,6 +18,8 @@ on:
       - "scripts/cloud-drive-folders-test.mjs"
       - "cloud-drive-folders.js"
       - "windows-pc/source/karaoke/shared_song_library.py"
+      - "windows-pc/source/karaoke/local_master.py"
+      - "windows-pc/source/tests/test_shared_export_conflicts.py"
       - "windows-pc/source/karaoke/drive_online_catalog.py"
       - "windows-pc/source/tests/test_shared_song_library.py"
       - ".github/workflows/test-karaoke-sqlite.yml"
