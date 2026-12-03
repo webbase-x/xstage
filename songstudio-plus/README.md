@@ -1,4 +1,10 @@
-# X-Stage Song Studio Pro — Technical Preview v0.1.47
+# X-Stage Song Studio Pro — Technical Preview v0.1.48
+
+## v0.1.48 — Grouped direct NCN conversion
+
+- New XMID outputs use first-code-character folders (0–9, A–Z).
+- Existing flat and grouped outputs are checked for duplicates and verified before reuse; relocated outputs are revalidated.
+- Resume verifies SHA-256 and supports cancellation during hashing.
 
 ## v0.1.47 — Legacy NCN and XMID catalog review
 
