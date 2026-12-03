@@ -498,7 +498,11 @@ RESUME_LIMIT=128*1024*1024
 def resume_key(midi):
     return os.path.normcase(str(midi))
 
-def verified_stamp(path):
+class VerificationCancelled(Exception):
+    """Stop verification without recording a failed song."""
+
+
+def verified_stamp(path, cancel=None):
     before=file_stamp(path)
     def descriptor_stamp(stream):
         info=os.fstat(stream.fileno())
@@ -508,18 +512,28 @@ def verified_stamp(path):
     with path.open("rb") as stream:
         if descriptor_stamp(stream)!=before:
             raise ValueError("NCN component changed during verification")
-        digest=hashlib.file_digest(stream,"sha256").hexdigest()
+        hasher=hashlib.sha256()
+        while True:
+            if cancel is not None and cancel.is_set():
+                raise VerificationCancelled()
+            block=stream.read(1024*1024)
+            if not block:
+                break
+            hasher.update(block)
+        if cancel is not None and cancel.is_set():
+            raise VerificationCancelled()
+        digest=hasher.hexdigest()
         if descriptor_stamp(stream)!=before:
             raise ValueError("NCN component changed during verification")
     if file_stamp(path)!=before:
         raise ValueError("NCN component changed during verification")
     return list(before)+[digest]
 
-def resume_stamp(parts,dest,code):
+def resume_stamp(parts,dest,code,cancel=None):
     return {"revision":RESUME_REVISION,"code":code,
-            "inputs":[[os.path.normcase(str(parts[k])),verified_stamp(Path(parts[k]))]
+            "inputs":[[os.path.normcase(str(parts[k])),verified_stamp(Path(parts[k]),cancel)]
                       for k in ("midi","lyrics","cursor")],
-            "output":[os.path.normcase(str(dest)),verified_stamp(dest)]}
+            "output":[os.path.normcase(str(dest)),verified_stamp(dest,cancel)]}
 
 def load_resume(out):
     cached={}
@@ -721,12 +735,12 @@ def _convert_locked(root,out,mids,index,progress,cancel,mode="retry"):
                 before=None
                 if dest.exists() and not dest.is_symlink():
                     try:
-                        before=resume_stamp(parts,dest,code)
+                        before=resume_stamp(parts,dest,code,cancel)
                     except (OSError,ValueError,KeyError):
                         pass
                 old=cached.get(key)
                 if (mode!="verify" and before is not None and isinstance(old,dict)
-                        and old.get("stamp")==before and resume_stamp(parts,dest,code)==before):
+                        and old.get("stamp")==before and resume_stamp(parts,dest,code,cancel)==before):
                     row.update(status="skipped",fast_resume=True,resume=old,
                                cached_with_credits=bool(old.get("credits")),
                                cached_with_warnings=bool(old.get("warnings")))
@@ -734,12 +748,12 @@ def _convert_locked(root,out,mids,index,progress,cancel,mode="retry"):
                 else:
                     # Legacy reports lack LYR/CUR digests; always revalidate.
                     cached.pop(key,None)
-                    inputs_before=[[os.path.normcase(str(parts[k])),verified_stamp(Path(parts[k]))]
+                    inputs_before=[[os.path.normcase(str(parts[k])),verified_stamp(Path(parts[k]),cancel)]
                                    for k in ("midi","lyrics","cursor")]
                     row.update(convert_one(parts,dest,code,cancel))
                     if row["status"] in ("converted","skipped"):
                         try:
-                            stamp=resume_stamp(parts,dest,code)
+                            stamp=resume_stamp(parts,dest,code,cancel)
                             if stamp["inputs"]==inputs_before:
                                 record={"stamp":stamp,
                                         "credits":bool(row.get("header_credit") or row.get("footer_credit")),
@@ -758,6 +772,8 @@ def _convert_locked(root,out,mids,index,progress,cancel,mode="retry"):
                     stats["with_warnings"]+=1
                 if not matches:
                     outputs[code].append(dest)
+            except VerificationCancelled:
+                break
             except (ValueError,OSError,OverflowError,KeyError) as exc:
                 cached.pop(resume_key(midi),None)
                 category, error_code = diagnostic_category(exc)
