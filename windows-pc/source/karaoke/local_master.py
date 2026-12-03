@@ -182,7 +182,12 @@ def activate(home, data, settings, *, installed=False):
         settings["catalog_local_master"] = True
         settings.pop("shared_local_master", None)
         settings.pop("pending_pc_only", None)
-    elif settings.get("library_mode") != "google-drive" and target != data / "songs.sqlite3":
+    elif target != data / "songs.sqlite3" and (
+            settings.get("library_mode") != "google-drive" or
+            (target == local and not settings.get("shared_local_master")
+             and not settings.get("shared_drive_root"))):
+        # Also recover an incomplete Online-mode setting if no remote root
+        # was explicitly selected. Never override a configured remote root.
         if kind(target) == "online":
             # A portable snapshot copied into the installed PC master is
             # already the correct database. Open it with the read-only
@@ -202,7 +207,8 @@ def activate(home, data, settings, *, installed=False):
             settings.update(library_mode="google-drive", shared_local_master=True,
                             shared_source_songs=str(source))
             return target
-        if not target.exists() and kind(data / "songs.sqlite3") == "pc":
+        if (settings.get("library_mode") != "google-drive" and not target.exists()
+                and kind(data / "songs.sqlite3") == "pc"):
             snapshot(data / "songs.sqlite3", target)
     return target
 
