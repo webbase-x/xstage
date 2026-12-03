@@ -1005,9 +1005,10 @@
         const n=job.progress||{}, result=job.result||{};
         const s=Object.assign({},n,result);
         const percent=s.total?Math.min(100,Math.max(0,100*Number(s.done||0)/Number(s.total))):0;
-        text("ncn-progress", (job.error||job.message||"")+" · "+number(s.done)+" / "+number(s.total)+" ("+percent.toFixed(2)+"%) · สำเร็จ "+number(s.converted)+" · มีไฟล์เดิม "+number(s.skipped)+" (Fast Resume "+number(s.fast_resumed)+" / รายงานเดิม "+number(s.report_skipped)+") · ข้าม (ตรวจไม่ผ่าน) "+number(s.rejected)+" · ข้อผิดพลาด "+number(Math.max(0,Number(s.failed||0)-Number(s.rejected||0))));
+        text("ncn-progress", (job.error||job.message||"")+" · "+number(s.done)+" / "+number(s.total)+" ("+percent.toFixed(2)+"%) · กู้จากรายงานเดิม "+number(s.resumed_attempts)+" · คงเหลือ "+number(Math.max(0,Number(s.total||0)-Number(s.done||0)))+" · สำเร็จ "+number(s.converted)+" · มีไฟล์เดิม "+number(s.skipped)+" (Fast Resume "+number(s.fast_resumed)+" / รายงานเดิม "+number(s.report_skipped)+") · ข้าม (ตรวจไม่ผ่าน) "+number(s.rejected)+" · ข้อผิดพลาด "+number(Math.max(0,Number(s.failed||0)-Number(s.rejected||0))));
         $("ncn-progress-bar").max=100;
         $("ncn-progress-bar").value=percent;
+        $("ncn-start").textContent=(job.status==="failed"||job.status==="cancelled")?"ทำต่อจากงานที่ค้าง / เริ่มใหม่":"เริ่มแปลง / ทำต่อ NCN to XMID";
         text("ncn-report",s.log_folder?"CSV / สรุป: "+s.log_folder+"\nJSONL: "+s.report:s.report?"รายงาน: "+s.report:"");
         const reasons=Object.entries(s.errors||{}).sort((a,b)=>b[1]-a[1]);
         text("ncn-errors","มีเครดิต "+number(s.with_credits)+" · มีคำเตือน "+number(s.with_warnings)+"\n"+reasons.map(([reason,count])=>number(count)+" · "+reason).join("\n"));
@@ -2607,23 +2608,39 @@
     }
     paint();
   }
+  let ncnFolderWrites=Promise.resolve();
+  function restoreNcnFolders(session){
+    const saved=session?.ncn_folders||{};
+    if(!$( "ncn-source").value&&typeof saved.source==="string")$("ncn-source").value=saved.source;
+    if(!$( "ncn-dest").value&&typeof saved.destination==="string")$("ncn-dest").value=saved.destination;
+  }
+  function rememberNcnFolders(){
+    const payload={source:$("ncn-source").value.trim(),destination:$("ncn-dest").value.trim()};
+    ncnFolderWrites=ncnFolderWrites.catch(()=>{}).then(()=>api("/api/ncn-folders",payload));
+    return ncnFolderWrites.catch(error=>{toast("บันทึกโฟลเดอร์ไม่สำเร็จ: "+error.message,true);});
+  }
   function bind(){
     bindXmidManager();
+    for(const id of ["ncn-source","ncn-dest"]){
+      $(id).addEventListener("change",()=>{if(state.ready)void rememberNcnFolders();});
+    }
     for(const [id,target] of [["ncn-source-pick","ncn-source"],["ncn-dest-pick","ncn-dest"]]){
       $(id).addEventListener("click",async()=>{
         $(id).disabled=true;
         try{
           const found=await api("/api/pick",{kind:"folder",current:$(target).value.trim()},0);
-          if(found.path)$(target).value=found.path;
+          if(found.path){$(target).value=found.path;await rememberNcnFolders();}
         }catch(error){toast(error.message,true);}
         finally{$(id).disabled=false;}
       });
     }
-    $("ncn-start").addEventListener("click",()=>{
-      if(!state.ready||state.activeJob)return;
+    $("ncn-start").addEventListener("click",async()=>{
+      if(!state.ready||state.activeJob||state.ncnStarting)return;
       const source=$("ncn-source").value.trim(),destination=$("ncn-dest").value.trim();
       if(!source||!destination)return toast("เลือกต้นทางและปลายทาง",true);
-      void startJob("ncn-direct",{source,destination,mode:$("ncn-mode").value});
+      state.ncnStarting=true;
+      try{await ncnFolderWrites.catch(()=>{});await startJob("ncn-direct",{source,destination,mode:$("ncn-mode").value});}
+      finally{state.ncnStarting=false;}
     });
     $("ncn-stop").addEventListener("click",()=>{$("cancel-job").click();});
     $("toast-dismiss").addEventListener("click",dismissToast);
@@ -3293,6 +3310,7 @@
     try{
       const session=await api("/api/session");
       state.token=session.token;
+      restoreNcnFolders(session);
       showRunningVersion(session);
       setReady(true);
       text("workspace-chip","คลัง: "+session.workspace.split(/[\\/]/).pop());
@@ -3330,6 +3348,7 @@
           const session=await api("/api/session");
           if(!session?.token)return;
           state.token=session.token;
+          restoreNcnFolders(session);
           showRunningVersion(session);
           setReady(true);
           text("workspace-chip","คลัง: "+session.workspace.split(/[\\/]/).pop());

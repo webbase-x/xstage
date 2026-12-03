@@ -294,7 +294,8 @@ class Handler(BaseHTTPRequestHandler):
         q=urllib.parse.parse_qs(url.query)
         if path=="/api/session":
             self.send_json(200,{"token":self.state.token,"version":updater.VERSION,
-                                "workspace":str(self.state.workspace)})
+                                "workspace":str(self.state.workspace),
+                                "ncn_folders":ncn_direct.load_folder_selection(self.state.workspace)})
             return
         if path=="/api/status":
             self.send_json(200,core.stats(self.state.workspace));return
@@ -553,11 +554,16 @@ class Handler(BaseHTTPRequestHandler):
                                 body.get("destination",""),body.get("action",""))
                         finally:
                             self.state.xmid_manager_plan=None
+            elif path=="/api/ncn-folders":
+                with self.state.lock:
+                    result=ncn_direct.save_folder_selection(self.state.workspace,body.get("source",""),body.get("destination",""))
             elif path=="/api/ncn-direct":
                 source=body.get("source","")
                 destination=body.get("destination","")
-                result=self.state.start_job("ncn-direct",lambda progress,cancel:
-                    ncn_direct.convert_folder(source,destination,progress,cancel,body.get("mode","retry")))
+                with self.state.lock:
+                    ncn_direct.save_folder_selection(self.state.workspace,source,destination)
+                    result=self.state.start_job("ncn-direct",lambda progress,cancel:
+                        ncn_direct.convert_folder(source,destination,progress,cancel,body.get("mode","retry")))
             elif path=="/api/import":
                 source=body.get("folder","")
                 self.state.diagnostic("import.request",folder=source,
