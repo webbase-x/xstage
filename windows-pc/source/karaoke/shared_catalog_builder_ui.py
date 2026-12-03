@@ -17,7 +17,7 @@ def open_builder(app, initial_root=None, *, parent=None):
     panel = parent.winfo_toplevel()
     frame = ttk.Frame(parent, padding=24)
     frame.pack(fill="both", expand=True)
-    ttk.Label(frame, text="สร้างฐานใหม่สำหรับ PC / Online",
+    ttk.Label(frame, text="สร้างฐาน SQLite ร่วม PC / WEB / APK",
               font=("Leelawadee UI", 17, "bold")).pack(anchor="w")
     ttk.Label(frame, text="ไฟล์เพลงอยู่ที่ใดก็ได้ · ฐานหลัก PC อยู่ในโฟลเดอร์ติดตั้ง DB/songs.sqlite3",
               style="Muted.TLabel").pack(anchor="w", pady=(6, 15))
@@ -103,7 +103,7 @@ def open_builder(app, initial_root=None, *, parent=None):
             return
         if publish and not messagebox.askyesno(
                 "สร้างฐาน SQLite สำหรับ PC / Web / APK",
-                "สร้างฐานร่วมจากเพลงที่เลือกใน App/DB เท่านั้น\n"
+                "สร้าง SQLite มาตรฐานร่วม PC / WEB / APK จากไฟล์เพลงโดยตรง\n"
                 "ไม่คัดลอกเพลงหรือเชื่อม Google Drive\nเปิดโปรแกรมใหม่เพื่อใช้ฐานที่สร้าง",
                 parent=panel, default="no"):
             return
@@ -160,7 +160,7 @@ def open_builder(app, initial_root=None, *, parent=None):
                     app.settings["catalog_source"] = requested
                     app.save_settings()
                     messagebox.showinfo("สร้างฐานเพลงสำเร็จ",
-                        "ฐาน PC พร้อมแล้ว · ไม่ได้ส่งไป Drive" +
+                        "สร้างฐาน SQLite ร่วมสำเร็จ · ไม่ได้ส่งไป Drive" +
                         "\nเปิดโปรแกรมใหม่เพื่อใช้งานฐานหลักใน DB/songs.sqlite3",
                         parent=panel)
                     status.set(("ฐาน SQLite ไม่เปลี่ยนแปลง " if result.get("unchanged") else "อัปเดต SQLite สำเร็จ ")+str(result["accepted"]) +
@@ -181,67 +181,12 @@ def open_builder(app, initial_root=None, *, parent=None):
 
     inspect = ttk.Button(buttons, text="ตรวจเพลงซ้ำจากต้นทาง", command=lambda: submit(False))
     inspect.pack(side="left", padx=(0, 10))
-    confirm = ttk.Button(buttons, text="สร้าง/อัปเดตฐาน PC",
+    confirm = ttk.Button(buttons, text="สร้าง/อัปเดตฐานร่วม",
                          command=lambda: submit(True))
     confirm.pack(side="left", padx=(0, 10))
     cancel = ttk.Button(buttons, text="หยุดอย่างปลอดภัย",
                         command=stop.set, state="disabled")
     cancel.pack(side="left")
-    def migrate_existing():
-        if state["busy"] or getattr(app, "_shared_build_busy", False) or getattr(app, "scanning", False):
-            return
-        source_db = filedialog.askopenfilename(parent=panel, title="เลือกฐาน PC เดิม",
-            initialdir=str(Path(app.home) / "DB"), filetypes=[("SQLite", "*.sqlite3"), ("All files", "*.*")])
-        if not source_db:
-            return
-        source = Path(folder.get())
-        if (source / "SONGS").is_dir():
-            source = source / "SONGS"
-        if not source.is_dir() or source.name.casefold() != "songs":
-            status.set("เลือกโฟลเดอร์ SONGS ของคลังที่ใช้งานก่อน")
-            return
-        output = filedialog.asksaveasfilename(parent=panel, title="บันทึกฐานร่วมเป็นไฟล์ใหม่",
-            defaultextension=".sqlite3", initialfile="songs-shared.sqlite3",
-            filetypes=[("SQLite", "*.sqlite3")])
-        if not output:
-            return
-        if not messagebox.askyesno("แปลงฐานเดิม",
-                "ใช้ข้อมูลชื่อเพลงและรหัสเดิม ไม่สแกนโฟลเดอร์หรือถอด MIDI ใหม่\n"
-                "อ่านเฉพาะไฟล์ XMID ตามรายการเดิมเพื่อยืนยันขนาดและ MD5\n"
-                "สร้างไฟล์ใหม่เท่านั้น ไม่แทนที่ฐานที่กำลังใช้งาน",
-                parent=panel, default="no"):
-            return
-        state["busy"] = True
-        app._shared_build_busy = True
-        stop.clear()
-        for button in (inspect, confirm, migrate_button, export_button, sync_button, import_button):
-            button.configure(state="disabled")
-        cancel.configure(state="normal")
-        status.set("กำลังแปลงรายการเพลงเดิมเป็น SQLite ร่วม…")
-        def worker():
-            from .local_catalog_migration import migrate
-            try:
-                result = migrate(source_db, source, output, progress=update, cancel=stop)
-                message = "สร้างสำเนาฐานร่วม " + str(result["accepted"]) + " เพลง: " + result["database"]
-            except Exception as exc:
-                message = "ไม่สำเร็จ · " + str(exc)
-            def done():
-                app._shared_build_busy = False
-                state["busy"] = False
-                if not state["closed"]:
-                    for button in (inspect, confirm, migrate_button, export_button, sync_button, import_button):
-                        button.configure(state="normal")
-                    cancel.configure(state="disabled")
-                    status.set(message)
-            try:
-                app.after(0, done)
-            except RuntimeError:
-                pass
-        threading.Thread(target=worker, daemon=True, name="xstage-catalog-migration").start()
-
-    migrate_button = ttk.Button(buttons, text="แปลงฐาน XMID เดิม", command=migrate_existing)
-    migrate_button.pack(side="left", padx=(8, 0))
-
     def export_database():
         if state["busy"] or getattr(app, "_shared_build_busy", False) or getattr(app, "scanning", False):
             return
