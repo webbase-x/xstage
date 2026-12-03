@@ -182,10 +182,33 @@ def activate(home, data, settings, *, installed=False):
         settings["catalog_local_master"] = True
         settings.pop("shared_local_master", None)
         settings.pop("pending_pc_only", None)
-    elif settings.get("library_mode") != "google-drive" and target != data / "songs.sqlite3":
+    elif target != data / "songs.sqlite3" and (
+            settings.get("library_mode") != "google-drive" or
+            (target == local and not settings.get("shared_local_master")
+             and not settings.get("shared_drive_root"))):
+        # Also recover an incomplete Online-mode setting if no remote root
+        # was explicitly selected. Never override a configured remote root.
         if kind(target) == "online":
-            raise ValueError("ฐานหลักเป็นชนิด Online · กรุณาเลือกสลับโหมดอย่างปลอดภัย")
-        if not target.exists() and kind(data / "songs.sqlite3") == "pc":
+            # A portable snapshot copied into the installed PC master is
+            # already the correct database. Open it with the read-only
+            # shared reader, never run the legacy SongLibrary migrations.
+            # Do not switch a separate portable/test profile to home/DB.
+            if target != local:
+                raise ValueError("ฐานหลักเป็นชนิด Online · กรุณาเลือกสลับโหมดอย่างปลอดภัย")
+            from .shared_song_library import validate_shared
+            validate_shared(home, target)
+            source = settings.get("shared_source_songs") or settings.get("catalog_source")
+            if isinstance(source, str) and source.strip():
+                source = Path(source).expanduser()
+                if (source / "SONGS").is_dir():
+                    source = source / "SONGS"
+            else:
+                source = home / "SONGS"
+            settings.update(library_mode="google-drive", shared_local_master=True,
+                            shared_source_songs=str(source))
+            return target
+        if (settings.get("library_mode") != "google-drive" and not target.exists()
+                and kind(data / "songs.sqlite3") == "pc"):
             snapshot(data / "songs.sqlite3", target)
     return target
 
