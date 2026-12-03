@@ -89,21 +89,15 @@ def open_builder(app, initial_root=None, *, parent=None):
             status.set("กรุณาเลือกโฟลเดอร์ต้นทางเพลงก่อน")
             return
         try:
-            source = Path(requested).resolve(strict=True)
-            if not source.is_dir():
-                raise ValueError("ไม่พบโฟลเดอร์ต้นทางเพลง")
-            # The selected source and the Online destination are independent.
-            if (source / "SONGS").is_dir():
-                source = source / "SONGS"
+            source = builder.pc_song_root(requested)
             root = Path(app.home).resolve(strict=True)
-            # Retain paths relative to SONGS if user chose the shared root.
-            source = source.resolve(strict=True)
         except (ValueError, OSError) as exc:
             status.set(str(exc))
             return
         if publish and not messagebox.askyesno(
                 "สร้างฐาน SQLite สำหรับ PC / Web / APK",
                 "สร้าง SQLite มาตรฐานร่วม PC / WEB / APK จากไฟล์เพลงโดยตรง\n"
+                "ต้นทาง: " + str(source) + "\n"
                 "ไม่คัดลอกเพลงหรือเชื่อม Google Drive\nเปิดโปรแกรมใหม่เพื่อใช้ฐานที่สร้าง",
                 parent=panel, default="no"):
             return
@@ -120,10 +114,10 @@ def open_builder(app, initial_root=None, *, parent=None):
         def work():
             error = None
             try:
-                result = builder.build(selected_library, progress=update, cancel=stop,
-                                       publish=publish, cache_dir=Path(app.data_dir) / "index-cache",
-                                       full_verify=verify_all, deduplicate=not publish,
-                                       source_songs=selected_source, local_only=True)
+                result = builder.build_pc(selected_library, selected_source,
+                                          progress=update, cancel=stop, publish=publish,
+                                          cache_dir=Path(app.data_dir) / "index-cache",
+                                          full_verify=verify_all, deduplicate=not publish)
                 result["root"] = str(selected_library)
             except Exception as exc:
                 result, error = None, str(exc)
