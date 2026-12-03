@@ -1,0 +1,12 @@
+{
+  "app": "X-Stage TouchPad",
+  "version": "2.6",
+  "channel": "preview",
+  "available": true,
+  "file": "X-Stage-TouchPad-Setup-v2.6.exe",
+  "download_url": "https://webbase-x.github.io/xstage/downloads/X-Stage-TouchPad-Setup-v2.6.exe",
+  "sha256": "21c7893bea5713b1cb13e1cfbf7ad7fcc3ff9b164e003853dd5832aad39030b1",
+  "size": 204800,
+  "code_signed": false,
+  "pc_auto_update": false
+}

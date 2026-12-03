@@ -75,6 +75,16 @@
       note:"ดาวน์โหลดได้ต่อเมื่อโครงการเผยแพร่ตัวติดตั้ง Windows ที่ตรวจสอบแล้วเท่านั้น หากยังไม่มี กรุณาดูประกาศที่ GitHub Releases",
       fallback:"ยังไม่มีตัวติดตั้ง Windows ที่ยืนยัน"
     },
+    "touchpad":{
+      title:"X-Stage TouchPad",category:"WINDOWS · REMOTE INPUT",
+      subtitle:"v2.6 Preview · ใช้ iPhone เป็นทัชแพดและแป้นตัวเลข",
+      description:"โปรแกรมติดตั้ง Windows 10/11 x64 สำหรับควบคุมเมาส์และป้อนตัวเลขจาก iPhone ผ่าน Wi-Fi ภายในเครือข่ายเดียวกัน เปิดเว็บผ่าน Safari แล้วเพิ่มลง Home Screen ได้โดยไม่ติดตั้งแอป iOS เพิ่ม",
+      features:["ติดตั้งถาวร สร้างทางลัด เปิดหลังเข้าสู่ Windows และทำงานใน System Tray","สแกน QR ครั้งแรกและใช้การจับคู่เดิมเมื่อ IP และรหัสไม่เปลี่ยน","คลิกซ้ายขวา ลาก เลื่อนหน้าจอ และแป้นตัวเลข 123 / NumPad","UI ตอบสนองตามขนาดหน้าจอ ไอคอนบนปุ่ม แถบชื่อขนาดเล็ก และซ่อนคำแนะนำเมื่อจอเตี้ย","หน้า iPhone ตรวจเลขรุ่นจาก PC และโหลดหน้าใหม่เมื่อรุ่นเปลี่ยน"],
+      hero:"เปลี่ยน iPhone เป็น Touchpad",blurb:"Wi-Fi · Mouse · Numeric Keypad",preview:"TOUCHPAD · WINDOWS / iPHONE",
+      type:"manifest",manifest:"./downloads/touchpad-latest.json",
+      note:"v2.6 Preview · SHA-256 ตรวจสอบแล้ว · EXE ยังไม่ลงลายเซ็นดิจิทัล · ผ่านการจำลอง 12 ขนาดหน้าจอ แต่ยังไม่ได้ทดสอบ Windows/iPhone จริง · ใช้เฉพาะเครือข่ายที่เชื่อถือได้ ไม่เปิดพอร์ตสู่อินเทอร์เน็ต · PC ต้องเข้าสู่ Windows แล้ว · ระบบอัปเดต PC ออนไลน์ยังไม่ได้เปิดใช้งาน",
+      fallback:"ยังไม่มี Setup EXE ที่ตรวจสอบได้"
+    },
     "download-manager":{
       title:"X-Stage Download Manager",category:"WINDOWS · DOWNLOADS",
       subtitle:"ดาวน์โหลดไฟล์และวิดีโอ · เชื่อม Chrome/Edge · ตรวจอัปเดตอัตโนมัติ",
@@ -232,6 +242,13 @@
   }
   function getRelease(id,data){
     if(!data||typeof data!=="object")throw Error("invalid release data");
+    if(id==="touchpad"){
+      const version=String(data.version||"");
+      const file="X-Stage-TouchPad-Setup-v"+version+".exe";
+      const valid=data.available===true&&data.channel==="preview"&&/^\d+\.\d+(?:\.\d+)?$/.test(version)&&data.file===file&&SHA256.test(data.sha256||"")&&data.download_url==="https://webbase-x.github.io/xstage/downloads/"+file;
+      const url=valid?sameOriginFile(file,"downloads",/^X-Stage-TouchPad-Setup-v\d+\.\d+(?:\.\d+)?\.exe$/):"";
+      return url?{available:true,url,status:"Setup EXE v"+version+" · Preview (ยังไม่ลงนาม)",kind:"download",version,installer:true}:{available:false,url:"",status:"ยังไม่มี Setup EXE ที่ตรวจสอบได้",kind:"pending"};
+    }
     if(id==="download-manager"){
       const version=String(data.version||"");
       const build=data.build;
@@ -367,7 +384,7 @@
         const isWindowsExe=/\.exe$/i.test(new URL(states[id].url,location.href).pathname);
         quick.textContent=isWindowsExe?
           (id==="studio-pro"?"⬇ ดาวน์โหลด Song Studio Pro Setup EXE v"+states[id].version+" · Preview":
-          id==="download-manager"||id==="mirror-pc"||id==="mirror-ios-pc"||id==="mirror-android-pc"?
+          id==="touchpad"||id==="download-manager"||id==="mirror-pc"||id==="mirror-ios-pc"||id==="mirror-android-pc"?
           "⬇ ดาวน์โหลด Setup EXE v"+states[id].version+
             (Number.isSafeInteger(states[id].build)?" (Build "+states[id].build+")":""):
           "⬇ ดาวน์โหลด EXE สำหรับ Windows"):
@@ -462,6 +479,7 @@
       container.appendChild(disabled);
     }else if(state.available && isInstallableDownload(state.url)){
       const label=id==="download-manager"?"ดาวน์โหลด Setup EXE v"+state.version+" (Build "+state.build+") ↗":
+        id==="touchpad"?"ดาวน์โหลด Setup EXE v"+state.version+" · Preview ↗":
         id==="studio-pro"?"ดาวน์โหลดตัวติดตั้ง Song Studio Pro ↗":
         (id==="mirror-pc"||id==="mirror-ios-pc"||id==="mirror-android-pc")?"ดาวน์โหลด Setup EXE พร้อมใช้ ↗":
         id==="karaoke-pc"?"ดาวน์โหลดตัวติดตั้ง Windows EXE ↗":
@@ -527,7 +545,7 @@
       preview.appendChild(cardArt.firstElementChild.cloneNode(true));
     }else{
       const img=document.createElement("img");
-      img.src=({ "karaoke-web":"./assets/xstage-app-icon.svg","karaoke-pc":"./assets/app-icons/karaoke-pc.svg","download-manager":"./assets/app-icons/download-manager.svg","studio-pro":"./songstudio-plus/web/icon.svg","ag06-studio":"./ag06/icon.svg","karaoke-android":"./assets/app-icons/karaoke-android.svg","mirror-tv":"./assets/app-icons/mirror-tv.svg","mirror-pc":"./assets/app-icons/mirror-pc.svg","mirror-ios-pc":"./assets/app-icons/mirror-ios-pc.svg","mirror-android-pc":"./assets/app-icons/mirror-android-pc.svg","file-share":"./assets/app-icons/file-share.svg" })[id]||"./assets/xstage-stage-logo.png";
+      img.src=({ "karaoke-web":"./assets/xstage-app-icon.svg","karaoke-pc":"./assets/app-icons/karaoke-pc.svg","touchpad":"./assets/app-icons/touchpad.svg","download-manager":"./assets/app-icons/download-manager.svg","studio-pro":"./songstudio-plus/web/icon.svg","ag06-studio":"./ag06/icon.svg","karaoke-android":"./assets/app-icons/karaoke-android.svg","mirror-tv":"./assets/app-icons/mirror-tv.svg","mirror-pc":"./assets/app-icons/mirror-pc.svg","mirror-ios-pc":"./assets/app-icons/mirror-ios-pc.svg","mirror-android-pc":"./assets/app-icons/mirror-android-pc.svg","file-share":"./assets/app-icons/file-share.svg" })[id]||"./assets/xstage-stage-logo.png";
       img.alt="";
       preview.appendChild(img);
     }
