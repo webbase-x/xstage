@@ -42,12 +42,12 @@ class GroupedOutputTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)/"in";out=Path(d)/"out"
             midi=fixture(root,["title","artist","C",""],body="abc")
-            for code in ("10001","a0001"):
+            for code in ("10001","a00001"):
                 for ext in (".mid",".lyr",".cur"):
                     (root/(code+ext)).write_bytes(midi.with_suffix(ext).read_bytes())
             first=direct.convert_folder(str(root),str(out))
             self.assertEqual(first["converted"],3,first)
-            for relative in ("0/00001.xmid","1/10001.xmid","A/a0001.xmid"):
+            for relative in ("0/00001.xmid","1/10001.xmid","A/a00001.xmid"):
                 core.read_xfile(out/relative,verify_media=True)
             flat=out/"00001.xmid"
             (out/"0"/"00001.xmid").rename(flat)
