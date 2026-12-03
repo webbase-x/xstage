@@ -69,3 +69,19 @@ class LocalSharedStartupTests(unittest.TestCase):
             activate(self.home, self.data, settings, installed=True)
         self.assertEqual(settings, {"library_mode": "pc"})
         self.assertEqual(self.fingerprint(), before)
+
+    def test_incomplete_online_mode_recovers_local_shared_master(self):
+        settings = {"library_mode": "google-drive", "catalog_source": str(self.source)}
+        before = self.fingerprint()
+        activate(self.home, self.data, settings, installed=True)
+        self.assertTrue(settings["shared_local_master"])
+        self.assertEqual(settings["shared_source_songs"], str(self.source))
+        self.assertEqual(self.fingerprint(), before)
+
+    def test_explicit_remote_selection_is_not_overridden(self):
+        settings = {"library_mode": "google-drive", "shared_drive_root": str(self.root)}
+        before = self.fingerprint()
+        activate(self.home, self.data, settings, installed=True)
+        self.assertNotIn("shared_local_master", settings)
+        self.assertEqual(settings["shared_drive_root"], str(self.root))
+        self.assertEqual(self.fingerprint(), before)
