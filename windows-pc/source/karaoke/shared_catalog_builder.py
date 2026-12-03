@@ -782,6 +782,36 @@ def _paired_signature(path):
     return _hash(path) if path.exists() else None
 
 
+def pc_song_root(value):
+    """Preserve canonical SONGS-relative paths when a Drive subfolder is picked."""
+    source = Path(value).expanduser().resolve(strict=True)
+    if not source.is_dir():
+        raise ValueError("ไม่พบโฟลเดอร์ต้นทางเพลง")
+    child = source / "SONGS"
+    if child.is_dir():
+        return child.resolve(strict=True)
+    # An arbitrary PC music folder is supported, but a selection inside
+    # the named shared library must use its actual SONGS boundary.
+    for candidate in (source, *source.parents):
+        if (candidate.name.casefold() == "songs"
+                and candidate.parent.name.casefold() == "xstagekaraoke"):
+            return candidate
+    return source
+
+
+def build_pc(home, source, *, progress=None, cancel=None, cache_dir=None,
+             full_verify=False, publish=True, deduplicate=False):
+    """The PC producer always writes the canonical shared-v1 snapshot.
+
+    Stage in App/DB; activate on restart. No legacy local schema, converter,
+    Cloud writes or changes to source media.
+    """
+    source = pc_song_root(source)
+    return build(home, progress=progress, cancel=cancel, publish=publish,
+                 cache_dir=cache_dir, full_verify=full_verify,
+                 deduplicate=deduplicate, source_songs=source, local_only=True)
+
+
 def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=None, full_verify=False, deduplicate=True, local_database=None, source_songs=None, local_only=False):
     """Create fresh verified snapshot; atomically replace after explicit consent."""
     root = _root(root_value, local_only=local_only)
