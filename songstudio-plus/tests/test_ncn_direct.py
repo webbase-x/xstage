@@ -59,15 +59,39 @@ class DirectHardeningTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             source=Path(d)/"source.lyr"
             source.write_bytes(b"original")
-            real_digest=direct.hashlib.file_digest
-            def mutate(stream, algorithm):
-                digest=real_digest(stream, algorithm)
-                with source.open("ab") as writer:
-                    writer.write(b"changed")
-                return digest
-            with patch.object(direct.hashlib, "file_digest", side_effect=mutate):
+            real_sha256=direct.hashlib.sha256
+            class MutatingDigest:
+                def __init__(self):
+                    self.digest=real_sha256()
+                def update(self, block):
+                    self.digest.update(block)
+                    with source.open("ab") as writer:
+                        writer.write(b"changed")
+                def hexdigest(self):
+                    return self.digest.hexdigest()
+            # Mutate only once, otherwise the streaming reader could chase EOF.
+            digest=MutatingDigest()
+            original_update=digest.update
+            def update_once(block):
+                digest.update=digest.digest.update
+                original_update(block)
+            digest.update=update_once
+            with patch.object(direct.hashlib, "sha256", return_value=digest):
                 with self.assertRaisesRegex(ValueError, "changed during verification"):
                     direct.verified_stamp(source)
+
+    def test_verified_stamp_cancel_between_blocks(self):
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as d:
+            source=Path(d)/"source.lyr"
+            payload=b"x"*(2*1024*1024)
+            source.write_bytes(payload)
+            cancel=Mock()
+            cancel.is_set.side_effect=[False, True]
+            with self.assertRaises(direct.VerificationCancelled):
+                direct.verified_stamp(source,cancel)
+            self.assertEqual(cancel.is_set.call_count,2)
+            self.assertEqual(source.read_bytes(),payload)
 
     def test_verified_stamp_stable_file_has_expected_digest(self):
         import hashlib
