@@ -74,6 +74,62 @@ try{
     /^[0-9a-f]{32}$/.test(song.xmid.md5Checksum)));
   const regenerated=await scope.XStageDriveSQLite.create('snapshot',catalog.songs,[], 'from-online');
   assert.equal((await scope.XStageDriveSQLite.read(regenerated)).songs.length,2);
+  // Exercise the installed PC UI producer, including a nested Drive selection.
+  // The final App/DB file must be readable by the real browser SQLite codec,
+  // without a converter or a second build.
+  const installed=path.join(temp,'Installed Karaoke');
+  fs.mkdirSync(installed);
+  const localBuild=spawnSync(python,['-c',[
+    "import sys,sqlite3",
+    "from pathlib import Path",
+    "from contextlib import closing",
+    "from karaoke.shared_catalog_builder import build_pc,pc_song_root",
+    "from karaoke.local_master import activate",
+    "from karaoke.shared_song_library import SharedSongLibrary",
+    "home, picked = map(Path,sys.argv[1:3])",
+    "source=pc_song_root(picked)",
+    "assert source==picked.parents[2], source",
+    "result=build_pc(home,picked)",
+    "assert result['accepted']==3,result",
+    "settings={'pending_online_master':{'root':str(home),'generation':result['generation'],'source_songs':str(source),'local_only':True}}",
+    "master=activate(home,home/'data',settings,installed=True)",
+    "assert master==home/'DB/songs.sqlite3'",
+    "pc=SharedSongLibrary(home,settings,database=master)",
+    "assert pc.count()==3",
+    "assert len(pc.search('เพลง'))==3",
+    "assert all(Path(pc.get(song['id'])['path']).is_file() for song in pc.search(''))",
+    "with closing(sqlite3.connect(master)) as db:",
+    "    assert db.execute('SELECT COUNT(*) FROM songs WHERE path LIKE ?',('SONGS/MIDI/XMID/1/%',)).fetchone()[0]==3"
+  ].join('\n'),installed,directory],{encoding:'utf8',env:{...process.env,PYTHONPATH:source}});
+  assert.equal(localBuild.status,0,localBuild.stderr||localBuild.stdout||String(localBuild.error));
+  const localBytes=fs.readFileSync(path.join(installed,'DB/songs.sqlite3'));
+  const localCatalog=await scope.XStageDriveSQLite.read(new Uint8Array(localBytes));
+  assert.equal(localCatalog.songs.length,3);
+  assert.equal(localCatalog.songs.find(song=>song.code==='10001').title,'เพลงทดสอบหนึ่ง');
+  assert.ok(localCatalog.songs.every(song=>song.xmid.path.startsWith('SONGS/MIDI/XMID/1/')));
+  const roundTrip=await scope.XStageDriveSQLite.create('snapshot',localCatalog.songs,[],'pc-installed-roundtrip');
+  const newHome=path.join(temp,'Second Installed PC');
+  fs.mkdirSync(path.join(newHome,'DB'),{recursive:true});
+  fs.writeFileSync(path.join(newHome,'DB/songs.sqlite3'),roundTrip);
+  const returned=spawnSync(python,['-c',[
+    "import sys",
+    "from pathlib import Path",
+    "from karaoke.local_master import activate",
+    "from karaoke.shared_song_library import SharedSongLibrary",
+    "home,source=map(Path,sys.argv[1:3])",
+    "settings={'library_mode':'pc','catalog_source':str(source)}",
+    "before=(home/'DB/songs.sqlite3').read_bytes()",
+    "master=activate(home,home/'data',settings,installed=True)",
+    "assert settings['shared_local_master']",
+    "pc=SharedSongLibrary(home,settings,database=master)",
+    "assert pc.count()==3",
+    "assert len(pc.search('เพลง'))==3",
+    "assert all(Path(pc.get(song['id'])['path']).is_file() for song in pc.search(''))",
+    "assert master.read_bytes()==before"
+  ].join('\n'),newHome,path.join(root,'SONGS')],{encoding:'utf8',env:{...process.env,PYTHONPATH:source}});
+  assert.equal(returned.status,0,returned.stderr||returned.stdout||String(returned.error));
+  console.log('PASS: installed PC producer / exact SONGS path / real SQLite Web round-trip / direct PC activation');
+
   // Build genuine PCM WAV+timed JSON in an isolated library, read and
   // regenerate in SQL.js; the Web and PC IDs/kind must be identical.
   const audioRoot=path.join(temp,'Audio portable library');
