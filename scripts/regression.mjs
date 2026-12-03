@@ -232,6 +232,7 @@ const expectedPlatformCards={
   'apps-portal':'android',
   'karaoke-web':'website',
   'karaoke-pc':'windows',
+  'touchpad':'windows',
   'download-manager':'windows',
   'ag06-studio':'website windows android',
   'studio-pro':'windows',

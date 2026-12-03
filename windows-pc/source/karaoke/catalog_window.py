@@ -235,8 +235,8 @@ class CatalogWindow:
 
         actions = ActionBar(self.local_footer, padding=(12, 7))
         actions.pack(fill='x')
-        self.update_button = ttk.Button(actions, text='เริ่มสร้างรายการ', style='Accent.TButton',
-                                        command=lambda: self._start('run'))
+        self.update_button = ttk.Button(actions, text='สร้างฐาน PC / WEB / APK', style='Accent.TButton',
+                                        command=lambda: self.show_page('build', self.source))
         self.rebuild_button = self.update_button  # Backward-compatible widget reference.
         self.clear_button = ttk.Button(actions, text='ล้างรายการทั้งหมด…', command=lambda: self._start('clear'))
         self.report_button = ttk.Button(actions, text='รายงานเพลงซ้ำ', command=self._open_duplicate_report)
