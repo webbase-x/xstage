@@ -1,6 +1,6 @@
 {
   "name": "X-Stage Song Studio Pro",
-  "version": "0.1.48",
+  "version": "0.1.49",
   "channel": "preview",
   "available": true,
   "windows_artifact_build": false,
@@ -9,9 +9,9 @@
   "player_compatible": false,
   "workflow_url": "https://github.com/webbase-x/xstage/actions/workflows/test-songstudio-pro.yml",
   "documentation_url": "https://github.com/webbase-x/xstage/tree/main/songstudio-plus",
-  "status": "Verified Song Studio Pro v0.1.48 grouped NCN to XMID Windows Setup: installs in Program Files with UAC, Start Menu shortcut and uninstall support, preserving existing SQLite and original media. Unsigned Preview.",
-  "file": "X-Stage-Song-Studio-Pro-v0.1.48-win-x64-Setup.exe",
-  "sha256": "c8ea0bd4532b05433ff4a33ed31c2bbb5519766ec5c45703f60af7406d8dee9e",
-  "download_url": "https://github.com/webbase-x/xstage/releases/download/song-studio-pro-v0.1.48-preview/X-Stage-Song-Studio-Pro-v0.1.48-win-x64-Setup.exe",
-  "release_url": "https://github.com/webbase-x/xstage/releases/tag/song-studio-pro-v0.1.48-preview"
+  "status": "Verified Song Studio Pro v0.1.49 grouped NCN to XMID Windows Setup: installs in Program Files with UAC, Start Menu shortcut and uninstall support, preserving existing SQLite and original media. Unsigned Preview.",
+  "file": "X-Stage-Song-Studio-Pro-v0.1.49-win-x64-Setup.exe",
+  "sha256": "ef4f005478be01e269771af3d0daadce08ea49ec12cf40df234b29153c85350d",
+  "download_url": "https://github.com/webbase-x/xstage/releases/download/song-studio-pro-v0.1.49-preview/X-Stage-Song-Studio-Pro-v0.1.49-win-x64-Setup.exe",
+  "release_url": "https://github.com/webbase-x/xstage/releases/tag/song-studio-pro-v0.1.49-preview"
 }
