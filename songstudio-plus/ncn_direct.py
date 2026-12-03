@@ -181,12 +181,14 @@ def companions(midi,index):
             raise ValueError("Ambiguous companion")
         return items[0] if items else None
     lyr,cur=one(midi.parent,".lyr"),one(midi.parent,".cur")
-    if lyr is None and cur is None:
+    if lyr is None or cur is None:
         found=reader.describe(midi)
         if found and found[1]=="song":
             root,_,subdir,_=found
-            lyr=one(root/"Lyrics"/subdir,".lyr")
-            cur=one(root/"Cursor"/subdir,".cur")
+            if lyr is None:
+                lyr=one(root/"Lyrics"/subdir,".lyr")
+            if cur is None:
+                cur=one(root/"Cursor"/subdir,".cur")
     if lyr is None or cur is None:
         missing = "/".join(label for label, part in (("LYR", lyr), ("CUR", cur)) if part is None)
         raise ValueError("Missing exact matching " + missing)
@@ -432,7 +434,43 @@ def output_lock(out):
             else:
                 fcntl.flock(lock,fcntl.LOCK_UN)
 
-def plan_codes(root,out,mids):
+def output_index(out):
+    """Index old flat outputs and new first-character buckets once."""
+    outputs=defaultdict(list)
+    buckets={}
+    for path in out.iterdir():
+        if path.suffix.casefold()==".xmid":
+            outputs[path.stem.casefold()].append(path)
+        elif len(path.name)==1 and path.name in string.ascii_letters+string.digits:
+            if path.is_symlink() or getattr(path,"is_junction",lambda:False)():
+                raise ValueError("Output bucket cannot be a symlink or junction")
+            if not path.is_dir():
+                continue
+            prefix=path.name.upper()
+            if prefix in buckets:
+                raise ValueError("Ambiguous case-insensitive output bucket")
+            buckets[prefix]=path
+            for child in path.iterdir():
+                if child.suffix.casefold()==".xmid":
+                    outputs[child.stem.casefold()].append(child)
+    return outputs,buckets
+
+
+def grouped_destination(out,code,buckets):
+    prefix=code[0].upper()
+    if prefix not in string.ascii_uppercase+string.digits:
+        raise ValueError("Invalid XMID output prefix")
+    bucket=buckets.get(prefix,out/prefix)
+    if bucket.is_symlink() or getattr(bucket,"is_junction",lambda:False)():
+        raise ValueError("Output bucket cannot be a symlink or junction")
+    bucket.mkdir(exist_ok=True)
+    if not bucket.is_dir() or bucket.resolve().parent!=out:
+        raise ValueError("Unsafe XMID output bucket")
+    buckets[prefix]=bucket
+    return bucket/(code+".xmid")
+
+
+def plan_codes(root,out,mids,outputs=None):
     # JSON is only a persistent filename reservation ledger, not a song DB.
     ledger=out/".ncn-code-map.json"
     if ledger.is_symlink():
@@ -449,7 +487,7 @@ def plan_codes(root,out,mids):
     taken=set(saved.values())
     if len(taken)!=len(saved):
         raise ValueError("Duplicate code ledger entries")
-    existing={p.stem.casefold() for p in out.iterdir() if p.suffix.casefold()==".xmid"}
+    existing=set(output_index(out)[0] if outputs is None else outputs)
     keys={m:json.dumps([os.path.normcase(str(root)),os.path.normcase(m.relative_to(root).as_posix())],ensure_ascii=False) for m in mids}
     plan={m:saved[k] for m,k in keys.items() if k in saved}
     # Valid original codes get priority. Existing untracked files can only
@@ -490,17 +528,48 @@ def plan_codes(root,out,mids):
 
 # Resume is a local verification cache, never a song database.
 # Bump this revision when parsing/output semantics change.
-RESUME_REVISION=2
+RESUME_REVISION=4
 RESUME_LIMIT=128*1024*1024
 
 def resume_key(midi):
     return os.path.normcase(str(midi))
 
-def resume_stamp(parts,dest,code):
+class VerificationCancelled(Exception):
+    """Stop verification without recording a failed song."""
+
+
+def verified_stamp(path, cancel=None):
+    before=file_stamp(path)
+    def descriptor_stamp(stream):
+        info=os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError("NCN component changed during verification")
+        return (info.st_dev,info.st_ino,info.st_size,info.st_mtime_ns,info.st_ctime_ns)
+    with path.open("rb") as stream:
+        if descriptor_stamp(stream)!=before:
+            raise ValueError("NCN component changed during verification")
+        hasher=hashlib.sha256()
+        while True:
+            if cancel is not None and cancel.is_set():
+                raise VerificationCancelled()
+            block=stream.read(1024*1024)
+            if not block:
+                break
+            hasher.update(block)
+        if cancel is not None and cancel.is_set():
+            raise VerificationCancelled()
+        digest=hasher.hexdigest()
+        if descriptor_stamp(stream)!=before:
+            raise ValueError("NCN component changed during verification")
+    if file_stamp(path)!=before:
+        raise ValueError("NCN component changed during verification")
+    return list(before)+[digest]
+
+def resume_stamp(parts,dest,code,cancel=None):
     return {"revision":RESUME_REVISION,"code":code,
-            "inputs":[[os.path.normcase(str(parts[k])),list(file_stamp(Path(parts[k])))]
+            "inputs":[[os.path.normcase(str(parts[k])),verified_stamp(Path(parts[k]),cancel)]
                       for k in ("midi","lyrics","cursor")],
-            "output":[os.path.normcase(str(dest)),list(file_stamp(dest))]}
+            "output":[os.path.normcase(str(dest)),verified_stamp(dest,cancel)]}
 
 def load_resume(out):
     cached={}
@@ -665,12 +734,9 @@ def _convert_locked(root,out,mids,index,progress,cancel,mode="retry"):
     stats={"done":0,"total":len(mids),"converted":0,"skipped":0,"failed":0,"rejected":0,
            "report":str(report),"log_folder":str(run),"with_credits":0,"with_warnings":0,
            "fast_resumed":0,"report_skipped":0,"previous_report":prior_path,"errors":{},"error_codes":{}}
-    codes=plan_codes(root,out,mids)
+    outputs,buckets=output_index(out)
+    codes=plan_codes(root,out,mids,outputs)
     last_progress=0.0
-    outputs=defaultdict(list)
-    for path in out.iterdir():
-        if path.suffix.casefold()==".xmid":
-            outputs[path.stem.casefold()].append(path)
     fields = ("source", "original_code", "code", "destination", "status", "error_code", "error", "title", "artist", "encoding", "warnings")
     with ExitStack() as stack:
         log = stack.enter_context(report.open("x", encoding="utf-8", buffering=65536))
@@ -695,36 +761,35 @@ def _convert_locked(root,out,mids,index,progress,cancel,mode="retry"):
                 matches=outputs.get(code,[])
                 if len(matches)>1:
                     raise ValueError("Ambiguous case-insensitive output")
-                dest=matches[0] if matches else out/(code+".xmid")
+                # Keep verified legacy flat files in place; never create a duplicate.
+                dest=matches[0] if matches else grouped_destination(out,code,buckets)
                 row["destination"]=str(dest)
+                if dest.parent!=out and (dest.parent.is_symlink() or getattr(dest.parent,"is_junction",lambda:False)() or dest.parent.resolve().parent!=out):
+                    raise ValueError("Unsafe XMID output bucket")
                 parts=companions(midi,index)
                 key=resume_key(midi)
                 before=None
                 if dest.exists() and not dest.is_symlink():
                     try:
-                        before=resume_stamp(parts,dest,code)
+                        before=resume_stamp(parts,dest,code,cancel)
                     except (OSError,ValueError,KeyError):
                         pass
                 old=cached.get(key)
                 if (mode!="verify" and before is not None and isinstance(old,dict)
-                        and old.get("stamp")==before and resume_stamp(parts,dest,code)==before):
+                        and old.get("stamp")==before and resume_stamp(parts,dest,code,cancel)==before):
                     row.update(status="skipped",fast_resume=True,resume=old,
                                cached_with_credits=bool(old.get("credits")),
                                cached_with_warnings=bool(old.get("warnings")))
                     stats["fast_resumed"]+=1
-                elif mode=="failed_only" and (retained:=verify_report_skip(prior.get(key),before,parts,dest,code,prior_time)):
-                    # Do not certify this as a current-parser cache entry.
-                    cached.pop(key,None)
-                    row.update(retained)
-                    stats["report_skipped"]+=1
                 else:
+                    # Legacy reports lack LYR/CUR digests; always revalidate.
                     cached.pop(key,None)
-                    inputs_before=[[os.path.normcase(str(parts[k])),list(file_stamp(Path(parts[k])))]
+                    inputs_before=[[os.path.normcase(str(parts[k])),verified_stamp(Path(parts[k]),cancel)]
                                    for k in ("midi","lyrics","cursor")]
                     row.update(convert_one(parts,dest,code,cancel))
                     if row["status"] in ("converted","skipped"):
                         try:
-                            stamp=resume_stamp(parts,dest,code)
+                            stamp=resume_stamp(parts,dest,code,cancel)
                             if stamp["inputs"]==inputs_before:
                                 record={"stamp":stamp,
                                         "credits":bool(row.get("header_credit") or row.get("footer_credit")),
@@ -743,6 +808,8 @@ def _convert_locked(root,out,mids,index,progress,cancel,mode="retry"):
                     stats["with_warnings"]+=1
                 if not matches:
                     outputs[code].append(dest)
+            except VerificationCancelled:
+                break
             except (ValueError,OSError,OverflowError,KeyError) as exc:
                 cached.pop(resume_key(midi),None)
                 category, error_code = diagnostic_category(exc)

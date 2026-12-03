@@ -28,13 +28,55 @@ class DirectTests(unittest.TestCase):
                 self.assertEqual(direct.convert_folder(str(root),str(out))["skipped"],1)
                 self.assertFalse(list(Path(d).rglob("*.sqlite*")))
                 self.assertEqual(before,{p.name:p.read_bytes() for p in root.iterdir()})
-                core.read_xfile(out/"00001.xmid",verify_media=True)
+                core.read_xfile(out/"0"/"00001.xmid",verify_media=True)
     def test_ambiguous_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)/"ncn";out=Path(d)/"out"
             fixture(root,["ศิลปินจริง","ชื่อจริง","unknown"])
             self.assertEqual(direct.convert_folder(str(root),str(out))["failed"],1)
-            self.assertFalse(list(out.glob("*.xmid")))
+            self.assertFalse(list(out.rglob("*.xmid")))
+
+
+class GroupedOutputTests(unittest.TestCase):
+    def test_grouped_outputs_and_legacy_flat_resume(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/"in";out=Path(d)/"out"
+            midi=fixture(root,["title","artist","C",""],body="abc")
+            for code in ("10001","a00001"):
+                for ext in (".mid",".lyr",".cur"):
+                    (root/(code+ext)).write_bytes(midi.with_suffix(ext).read_bytes())
+            first=direct.convert_folder(str(root),str(out))
+            self.assertEqual(first["converted"],3,first)
+            for relative in ("0/00001.xmid","1/10001.xmid","A/a00001.xmid"):
+                core.read_xfile(out/relative,verify_media=True)
+            flat=out/"00001.xmid"
+            (out/"0"/"00001.xmid").rename(flat)
+            previous=flat.read_bytes()
+            resumed=direct.convert_folder(str(root),str(out))
+            self.assertEqual((resumed["skipped"],resumed["failed"]),(3,0),resumed)
+            self.assertEqual(flat.read_bytes(),previous)
+            self.assertFalse((out/"0"/"00001.xmid").exists())
+            self.assertEqual(len(list(out.rglob("*.xmid"))),3)
+
+    def test_grouped_and_flat_duplicate_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/"in";out=Path(d)/"out"
+            fixture(root,["title","artist","C",""],body="abc")
+            self.assertEqual(direct.convert_folder(str(root),str(out))["converted"],1)
+            grouped=out/"0"/"00001.xmid"
+            flat=out/"00001.xmid"
+            flat.write_bytes(grouped.read_bytes())
+            result=direct.convert_folder(str(root),str(out))
+            self.assertEqual((result["failed"],result["converted"]),(1,0),result)
+            self.assertEqual(flat.read_bytes(),grouped.read_bytes())
+
+    def test_grouped_reserves_existing_untracked_codes(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/"in";out=Path(d)/"out"
+            root.mkdir();(out/"0").mkdir(parents=True)
+            (out/"0"/"00001.xmid").write_bytes(b"existing")
+            path=root/"legacy-name.mid"
+            self.assertEqual(direct.plan_codes(root,out,[path])[path],"00002")
 
 
 class DirectHardeningTests(unittest.TestCase):
@@ -53,6 +95,55 @@ class DirectHardeningTests(unittest.TestCase):
         with patch.object(direct.os,"walk",return_value=[("root",dirs,[])]), patch.object(Path,"is_symlink",return_value=False), patch.object(Path,"is_junction",lambda p:p.name=="junction",create=True):
             direct.scan(Path("root"),None)
         self.assertEqual(dirs,["normal"])
+
+    def test_verified_stamp_rejects_mutation_during_digest(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as d:
+            source=Path(d)/"source.lyr"
+            source.write_bytes(b"original")
+            real_sha256=direct.hashlib.sha256
+            class MutatingDigest:
+                def __init__(self):
+                    self.digest=real_sha256()
+                def update(self, block):
+                    self.digest.update(block)
+                    with source.open("ab") as writer:
+                        writer.write(b"changed")
+                def hexdigest(self):
+                    return self.digest.hexdigest()
+            # Mutate only once, otherwise the streaming reader could chase EOF.
+            digest=MutatingDigest()
+            original_update=digest.update
+            def update_once(block):
+                digest.update=digest.digest.update
+                original_update(block)
+            digest.update=update_once
+            with patch.object(direct.hashlib, "sha256", return_value=digest):
+                with self.assertRaisesRegex(ValueError, "changed during verification"):
+                    direct.verified_stamp(source)
+
+    def test_verified_stamp_cancel_between_blocks(self):
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as d:
+            source=Path(d)/"source.lyr"
+            payload=b"x"*(2*1024*1024)
+            source.write_bytes(payload)
+            cancel=Mock()
+            cancel.is_set.side_effect=[False, True]
+            with self.assertRaises(direct.VerificationCancelled):
+                direct.verified_stamp(source,cancel)
+            self.assertEqual(cancel.is_set.call_count,2)
+            self.assertEqual(source.read_bytes(),payload)
+
+    def test_verified_stamp_stable_file_has_expected_digest(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as d:
+            source=Path(d)/"source.lyr"
+            payload=b"original"
+            source.write_bytes(payload)
+            expected=list(direct.file_stamp(source))+[hashlib.sha256(payload).hexdigest()]
+            self.assertEqual(direct.verified_stamp(source),expected)
+            self.assertEqual(direct.verified_stamp(source),expected)
 
     def test_bounded_read_rejects_substituted_open_descriptor(self):
         from unittest.mock import patch
@@ -84,7 +175,7 @@ class DirectHardeningTests(unittest.TestCase):
                 midi=fixture(root,["ชื่อจริง","ศิลปินจริง","C",""])
                 midi.with_suffix(".cur").write_bytes(struct.pack("<"+"H"*len(positions),*positions))
                 self.assertEqual(direct.convert_folder(str(root),str(out))["failed"],1)
-                self.assertFalse(list(out.glob("*.xmid")))
+                self.assertFalse(list(out.rglob("*.xmid")))
 
     def test_code_reservation_stable_cancel_resume_and_add(self):
         import threading
@@ -98,14 +189,14 @@ class DirectHardeningTests(unittest.TestCase):
                 if stats.get("done")==1:
                     cancel.set()
             self.assertEqual(direct.convert_folder(str(root),str(out),notify,cancel)["converted"],1)
-            before=(out/"00001.xmid").read_bytes()
+            before=(out/"0"/"00001.xmid").read_bytes()
             midi=fixture(root,["เพลงใหม่","ผู้ร้องใหม่","C",""])
             for p in root.glob("00001.*"):
                 p.rename(p.with_stem("legacy-a"))
             result=direct.convert_folder(str(root),str(out))
             self.assertEqual((result["converted"],result["skipped"]),(1,1),result)
-            self.assertEqual((out/"00001.xmid").read_bytes(),before)
-            self.assertTrue((out/"00002.xmid").exists())
+            self.assertEqual((out/"0"/"00001.xmid").read_bytes(),before)
+            self.assertTrue((out/"0"/"00002.xmid").exists())
 
     def test_component_change_rejected_before_publish(self):
         from unittest.mock import patch
@@ -119,7 +210,7 @@ class DirectHardeningTests(unittest.TestCase):
                 return result
             with patch.object(direct.reader,"ncn_document",side_effect=change):
                 self.assertEqual(direct.convert_folder(str(root),str(out))["failed"],1)
-            self.assertFalse(list(out.glob("*.xmid")))
+            self.assertFalse(list(out.rglob("*.xmid")))
 
     def test_split_tree_case_insensitive(self):
         with tempfile.TemporaryDirectory() as d:
@@ -129,6 +220,31 @@ class DirectHardeningTests(unittest.TestCase):
                 folder=root/name/"A";folder.mkdir(parents=True)
                 midi.with_suffix(ext).rename(folder/("00001"+ext.upper()))
             self.assertEqual(direct.convert_folder(str(root),str(out))["converted"],1)
+
+    def test_mixed_companion_layouts(self):
+        for ext, folder in ((".lyr", "Lyrics"), (".cur", "Cursor")):
+            with self.subTest(ext=ext), tempfile.TemporaryDirectory() as d:
+                root=Path(d)/"NCN";out=Path(d)/"out"
+                midi=fixture(root/"Song"/"A",["title","artist","C",""])
+                target=root/folder/"A";target.mkdir(parents=True)
+                midi.with_suffix(ext).rename(target/("00001"+ext))
+                before={p.relative_to(root):p.read_bytes() for p in root.rglob("*") if p.is_file()}
+                result=direct.convert_folder(str(root),str(out))
+                self.assertEqual((result["converted"],result["failed"]),(1,0),result)
+                core.read_xfile(out/"0"/"00001.xmid",verify_media=True)
+                self.assertEqual(direct.convert_folder(str(root),str(out))["skipped"],1)
+                self.assertEqual(before,{p.relative_to(root):p.read_bytes() for p in root.rglob("*") if p.is_file()})
+                self.assertFalse(list(Path(d).rglob("*.sqlite*")))
+
+    def test_mixed_companion_never_uses_other_subdirectory(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/"NCN";out=Path(d)/"out"
+            midi=fixture(root/"Song"/"A",["title","artist","C",""])
+            target=root/"Cursor"/"B";target.mkdir(parents=True)
+            midi.with_suffix(".cur").rename(target/"00001.cur")
+            result=direct.convert_folder(str(root),str(out))
+            self.assertEqual((result["converted"],result["failed"]),(0,1),result)
+            self.assertFalse(list(out.rglob("*.xmid")))
 
     def test_plan_100000_virtual_paths_and_stable_resume(self):
         # Allocation/ledger benchmark, not 100k actual file conversions.
@@ -180,7 +296,7 @@ class DirectHardeningTests(unittest.TestCase):
             result=direct.convert_folder(str(root),str(out))
             elapsed=time.monotonic()-start
             self.assertEqual((result["converted"],result["failed"]),(10000,0),result)
-            self.assertEqual(len(list(out.glob("*.xmid"))),10000)
+            self.assertEqual(len(list(out.rglob("*.xmid"))),10000)
             self.assertFalse(list(Path(d).rglob("*.sqlite*")))
             self.assertEqual(first.read_bytes(),triplet[".mid"])
             start=time.monotonic()
@@ -208,7 +324,7 @@ class DirectCreditTests(unittest.TestCase):
             self.assertEqual(lyr.read_bytes(),before)
             self.assertEqual(result["with_credits"],1)
             self.assertEqual(result["with_warnings"],1)
-            core.read_xfile(out/"00001.xmid",verify_media=True)
+            core.read_xfile(out/"0"/"00001.xmid",verify_media=True)
 
     def test_surplus_real_public_fixture(self):
         import json
@@ -229,7 +345,7 @@ class DirectCreditTests(unittest.TestCase):
             lyr.write_bytes(lyr.read_bytes()+"เนื้อร้องอีกบรรทัด\r\n".encode("cp874"))
             result=direct.convert_folder(str(root),str(out))
             self.assertEqual(result["failed"],1,result)
-            self.assertFalse(list(out.glob("*.xmid")))
+            self.assertFalse(list(out.rglob("*.xmid")))
 
     def test_timed_credit_kept_as_lyric(self):
         with tempfile.TemporaryDirectory() as d:
@@ -317,17 +433,35 @@ class ResumeVerificationTests(unittest.TestCase):
                 full=direct.convert_folder(str(root),str(out),mode="verify")
                 self.assertEqual((full["fast_resumed"],full["skipped"],convert.call_count),(0,2,2),full)
             first.with_suffix(".lyr").write_bytes(first.with_suffix(".lyr").read_bytes().replace(b"abc",b"xyz"))
-            existing=(out/"00001.xmid").read_bytes()
+            existing=(out/"0"/"00001.xmid").read_bytes()
             changed=direct.convert_folder(str(root),str(out))
             self.assertEqual((changed["fast_resumed"],changed["failed"]),(1,1),changed)
-            self.assertEqual((out/"00001.xmid").read_bytes(),existing)
+            self.assertEqual((out/"0"/"00001.xmid").read_bytes(),existing)
+
+    def test_same_size_and_mtime_lyric_change_is_not_fast_resumed(self):
+        import os
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/"in";out=Path(d)/"out"
+            midi=fixture(root,["title","artist","C",""],body="abc")
+            self.assertEqual(direct.convert_folder(str(root),str(out))["converted"],1)
+            lyric=midi.with_suffix(".lyr")
+            stamp=lyric.stat()
+            target=out/"0"/"00001.xmid"
+            existing=target.read_bytes()
+            lyric.write_bytes(lyric.read_bytes().replace(b"abc",b"xyz"))
+            os.utime(lyric,ns=(stamp.st_atime_ns,stamp.st_mtime_ns))
+            self.assertEqual(lyric.stat().st_size,stamp.st_size)
+            self.assertEqual(lyric.stat().st_mtime_ns,stamp.st_mtime_ns)
+            result=direct.convert_folder(str(root),str(out))
+            self.assertEqual((result["fast_resumed"],result["failed"]),(0,1),result)
+            self.assertEqual(target.read_bytes(),existing)
 
     def test_deleted_or_modified_output_is_not_fast_resumed(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)/"in";out=Path(d)/"out"
             fixture(root,["title","artist","C",""],body="abc")
             self.assertEqual(direct.convert_folder(str(root),str(out))["converted"],1)
-            target=out/"00001.xmid"
+            target=out/"0"/"00001.xmid"
             target.unlink()
             again=direct.convert_folder(str(root),str(out))
             self.assertEqual((again["converted"],again["fast_resumed"]),(1,0),again)
@@ -349,7 +483,7 @@ class ObservedMidiAndAlignmentTests(unittest.TestCase):
             cur.write_bytes(struct.pack("<"+"H"*(count+3),*(list(range(count))+[65535]*3)))
             result=direct.convert_folder(str(root),str(out))
             self.assertEqual(result["converted"],1,result)
-            parsed=core.read_xfile(out/"00001.xmid",verify_media=True)
+            parsed=core.read_xfile(out/"0"/"00001.xmid",verify_media=True)
             self.assertEqual([x["text"] for x in parsed["lines"]],[lead,body])
 
     def test_ambiguous_blank_marker_does_not_guess(self):
@@ -376,7 +510,7 @@ class ObservedMidiAndAlignmentTests(unittest.TestCase):
             row=json.loads(Path(result["report"]).read_text(encoding="utf-8"))
             self.assertTrue(row["midi_header_normalized"])
             self.assertEqual(row["original_midi_sha256"],hashlib.sha256(legacy).hexdigest())
-            target=out/"00001.xmid"
+            target=out/"0"/"00001.xmid"
             info=core.read_xfile(target,verify_media=True)
             self.assertEqual(target.read_bytes()[info["mediaOffset"]:],standard)
             self.assertEqual(midi.read_bytes(),legacy)
@@ -387,7 +521,7 @@ class ObservedMidiAndAlignmentTests(unittest.TestCase):
 
 
 class PriorReportRetryTests(unittest.TestCase):
-    def test_failed_only_mode_reuses_old_report_without_parser_cache(self):
+    def test_failed_only_mode_revalidates_old_report_without_parser_cache(self):
         import json
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as d:
@@ -404,7 +538,7 @@ class PriorReportRetryTests(unittest.TestCase):
             original=direct.convert_one
             with patch.object(direct,"convert_one",wraps=original) as convert:
                 result=direct.convert_folder(str(root),str(out),mode="failed_only")
-                self.assertEqual((result["report_skipped"],result["fast_resumed"],convert.call_count),(1,0,0),result)
+                self.assertEqual((result["report_skipped"],result["fast_resumed"],convert.call_count),(0,0,1),result)
             with patch.object(direct,"convert_one",wraps=original) as convert:
                 full=direct.convert_folder(str(root),str(out),mode="verify")
                 self.assertEqual((full["report_skipped"],full["skipped"],convert.call_count),(0,1,1),full)
