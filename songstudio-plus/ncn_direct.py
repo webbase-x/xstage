@@ -434,7 +434,43 @@ def output_lock(out):
             else:
                 fcntl.flock(lock,fcntl.LOCK_UN)
 
-def plan_codes(root,out,mids):
+def output_index(out):
+    """Index old flat outputs and new first-character buckets once."""
+    outputs=defaultdict(list)
+    buckets={}
+    for path in out.iterdir():
+        if path.suffix.casefold()==".xmid":
+            outputs[path.stem.casefold()].append(path)
+        elif len(path.name)==1 and path.name in string.ascii_letters+string.digits:
+            if path.is_symlink() or getattr(path,"is_junction",lambda:False)():
+                raise ValueError("Output bucket cannot be a symlink or junction")
+            if not path.is_dir():
+                continue
+            prefix=path.name.upper()
+            if prefix in buckets:
+                raise ValueError("Ambiguous case-insensitive output bucket")
+            buckets[prefix]=path
+            for child in path.iterdir():
+                if child.suffix.casefold()==".xmid":
+                    outputs[child.stem.casefold()].append(child)
+    return outputs,buckets
+
+
+def grouped_destination(out,code,buckets):
+    prefix=code[0].upper()
+    if prefix not in string.ascii_uppercase+string.digits:
+        raise ValueError("Invalid XMID output prefix")
+    bucket=buckets.get(prefix,out/prefix)
+    if bucket.is_symlink() or getattr(bucket,"is_junction",lambda:False)():
+        raise ValueError("Output bucket cannot be a symlink or junction")
+    bucket.mkdir(exist_ok=True)
+    if not bucket.is_dir() or bucket.resolve().parent!=out:
+        raise ValueError("Unsafe XMID output bucket")
+    buckets[prefix]=bucket
+    return bucket/(code+".xmid")
+
+
+def plan_codes(root,out,mids,outputs=None):
     # JSON is only a persistent filename reservation ledger, not a song DB.
     ledger=out/".ncn-code-map.json"
     if ledger.is_symlink():
@@ -451,7 +487,7 @@ def plan_codes(root,out,mids):
     taken=set(saved.values())
     if len(taken)!=len(saved):
         raise ValueError("Duplicate code ledger entries")
-    existing={p.stem.casefold() for p in out.iterdir() if p.suffix.casefold()==".xmid"}
+    existing=set(output_index(out)[0] if outputs is None else outputs)
     keys={m:json.dumps([os.path.normcase(str(root)),os.path.normcase(m.relative_to(root).as_posix())],ensure_ascii=False) for m in mids}
     plan={m:saved[k] for m,k in keys.items() if k in saved}
     # Valid original codes get priority. Existing untracked files can only
@@ -698,12 +734,9 @@ def _convert_locked(root,out,mids,index,progress,cancel,mode="retry"):
     stats={"done":0,"total":len(mids),"converted":0,"skipped":0,"failed":0,"rejected":0,
            "report":str(report),"log_folder":str(run),"with_credits":0,"with_warnings":0,
            "fast_resumed":0,"report_skipped":0,"previous_report":prior_path,"errors":{},"error_codes":{}}
-    codes=plan_codes(root,out,mids)
+    outputs,buckets=output_index(out)
+    codes=plan_codes(root,out,mids,outputs)
     last_progress=0.0
-    outputs=defaultdict(list)
-    for path in out.iterdir():
-        if path.suffix.casefold()==".xmid":
-            outputs[path.stem.casefold()].append(path)
     fields = ("source", "original_code", "code", "destination", "status", "error_code", "error", "title", "artist", "encoding", "warnings")
     with ExitStack() as stack:
         log = stack.enter_context(report.open("x", encoding="utf-8", buffering=65536))
@@ -728,8 +761,11 @@ def _convert_locked(root,out,mids,index,progress,cancel,mode="retry"):
                 matches=outputs.get(code,[])
                 if len(matches)>1:
                     raise ValueError("Ambiguous case-insensitive output")
-                dest=matches[0] if matches else out/(code+".xmid")
+                # Keep verified legacy flat files in place; never create a duplicate.
+                dest=matches[0] if matches else grouped_destination(out,code,buckets)
                 row["destination"]=str(dest)
+                if dest.parent!=out and (dest.parent.is_symlink() or getattr(dest.parent,"is_junction",lambda:False)() or dest.parent.resolve().parent!=out):
+                    raise ValueError("Unsafe XMID output bucket")
                 parts=companions(midi,index)
                 key=resume_key(midi)
                 before=None
