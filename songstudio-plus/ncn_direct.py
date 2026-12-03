@@ -200,23 +200,79 @@ def file_stamp(path):
         raise ValueError("Component must be a regular non-symlink file")
     return (info.st_dev,info.st_ino,info.st_size,info.st_mtime_ns,info.st_ctime_ns)
 
+WINDOWS_FILE_HANDLES = os.name == "nt"
+
+
+def windows_file_identity(stream):
+    """Read the volume and file index from the actual Windows file handle.
+
+    CPython's Windows stat(path) and fstat(fd) can report different inode
+    and device values for the same file. Compare handle identities instead.
+    """
+    import ctypes
+    from ctypes import wintypes
+    import msvcrt
+
+    class FileInformation(ctypes.Structure):
+        _fields_ = [
+            ("attributes", wintypes.DWORD),
+            ("created", wintypes.FILETIME),
+            ("accessed", wintypes.FILETIME),
+            ("written", wintypes.FILETIME),
+            ("volume", wintypes.DWORD),
+            ("size_high", wintypes.DWORD),
+            ("size_low", wintypes.DWORD),
+            ("links", wintypes.DWORD),
+            ("index_high", wintypes.DWORD),
+            ("index_low", wintypes.DWORD),
+        ]
+
+    info = FileInformation()
+    query = ctypes.WinDLL("kernel32", use_last_error=True).GetFileInformationByHandle
+    query.argtypes = (wintypes.HANDLE, ctypes.POINTER(FileInformation))
+    query.restype = wintypes.BOOL
+    if not query(msvcrt.get_osfhandle(stream.fileno()), ctypes.byref(info)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    if not (info.index_high or info.index_low):
+        raise ValueError("Windows file identity unavailable")
+    return (info.volume, info.index_high, info.index_low)
+
+
+def descriptor_stamp(stream):
+    info = os.fstat(stream.fileno())
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError("Component must be a regular file")
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def descriptor_matches_path(path, stream, expected, observed):
+    if not WINDOWS_FILE_HANDLES:
+        return observed == expected
+    # Do not compare CRT descriptor inode/device to Win32 path stat.
+    # Independently open the path and verify both native handle identities.
+    if observed[2] != expected[2] or file_stamp(path) != expected:
+        return False
+    with open(path, "rb") as current:
+        same = windows_file_identity(stream) == windows_file_identity(current)
+    return same and file_stamp(path) == expected
+
+
 def bounded_read(path,limit):
     before=file_stamp(path)
     if before[2]>limit:
         raise ValueError("NCN component exceeds size limit")
-    def descriptor_stamp(stream):
-        info=os.fstat(stream.fileno())
-        if not stat.S_ISREG(info.st_mode):
-            raise ValueError("NCN component changed during read")
-        return (info.st_dev,info.st_ino,info.st_size,info.st_mtime_ns,info.st_ctime_ns)
+    message=f"NCN component changed during read: {path}"
     with path.open("rb") as stream:
-        if descriptor_stamp(stream)!=before:
-            raise ValueError("NCN component changed during read")
+        opened=descriptor_stamp(stream)
+        if not descriptor_matches_path(path,stream,before,opened):
+            raise ValueError(message)
         raw=stream.read(limit+1)
-        if descriptor_stamp(stream)!=before:
-            raise ValueError("NCN component changed during read")
+        if descriptor_stamp(stream)!=opened:
+            raise ValueError(message)
+        if WINDOWS_FILE_HANDLES and not descriptor_matches_path(path,stream,before,opened):
+            raise ValueError(message)
     if len(raw)>limit or len(raw)!=before[2] or file_stamp(path)!=before:
-        raise ValueError("NCN component changed during read")
+        raise ValueError(message)
     return raw,before
 
 def explicit_midi_tags(events,code):
@@ -336,8 +392,9 @@ def convert_one(parts,dest,code,cancel=None):
             raise ValueError("Ambiguous blank-line CUR alignment")
         return valid[0]
     def verify_sources():
-        if any(file_stamp(p)!=stamp for p,stamp in ((midi,ms),(lyr,ls),(cur,cs))):
-            raise ValueError("NCN component changed during conversion")
+        for p,stamp in ((midi,ms),(lyr,ls),(cur,cs)):
+            if file_stamp(p)!=stamp:
+                raise ValueError(f"NCN component changed during conversion: {p}")
     try:
         doc=parse_checked(body,bool(details["footer_credit"]))
     except ValueError:
@@ -540,14 +597,11 @@ class VerificationCancelled(Exception):
 
 def verified_stamp(path, cancel=None):
     before=file_stamp(path)
-    def descriptor_stamp(stream):
-        info=os.fstat(stream.fileno())
-        if not stat.S_ISREG(info.st_mode):
-            raise ValueError("NCN component changed during verification")
-        return (info.st_dev,info.st_ino,info.st_size,info.st_mtime_ns,info.st_ctime_ns)
+    message=f"NCN component changed during verification: {path}"
     with path.open("rb") as stream:
-        if descriptor_stamp(stream)!=before:
-            raise ValueError("NCN component changed during verification")
+        opened=descriptor_stamp(stream)
+        if not descriptor_matches_path(path,stream,before,opened):
+            raise ValueError(message)
         hasher=hashlib.sha256()
         while True:
             if cancel is not None and cancel.is_set():
@@ -559,10 +613,12 @@ def verified_stamp(path, cancel=None):
         if cancel is not None and cancel.is_set():
             raise VerificationCancelled()
         digest=hasher.hexdigest()
-        if descriptor_stamp(stream)!=before:
-            raise ValueError("NCN component changed during verification")
+        if descriptor_stamp(stream)!=opened:
+            raise ValueError(message)
+        if WINDOWS_FILE_HANDLES and not descriptor_matches_path(path,stream,before,opened):
+            raise ValueError(message)
     if file_stamp(path)!=before:
-        raise ValueError("NCN component changed during verification")
+        raise ValueError(message)
     return list(before)+[digest]
 
 def resume_stamp(parts,dest,code,cancel=None):

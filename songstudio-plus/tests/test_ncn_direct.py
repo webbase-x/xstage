@@ -79,6 +79,59 @@ class GroupedOutputTests(unittest.TestCase):
             self.assertEqual(direct.plan_codes(root,out,[path])[path],"00002")
 
 
+class WindowsFileIdentityTests(unittest.TestCase):
+    def test_native_or_posix_read_and_resume_existing_ledger(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/"in";out=Path(d)/"out"
+            midi=fixture(root,["title","artist","C",""],body="abc")
+            first=direct.convert_folder(str(root),str(out))
+            self.assertEqual(first["converted"],1,first)
+            target=out/"0"/"00001.xmid"
+            original=target.read_bytes()
+            ledger=out/".ncn-code-map.json"
+            saved=ledger.read_bytes()
+            again=direct.convert_folder(str(root),str(out))
+            self.assertEqual((again["skipped"],again["failed"]),(1,0),again)
+            self.assertEqual(ledger.read_bytes(),saved)
+            self.assertEqual(target.read_bytes(),original)
+            self.assertEqual(len(list(out.rglob("*.xmid"))),1)
+            self.assertEqual(direct.bounded_read(midi,1024)[0],midi.read_bytes())
+
+    def test_windows_path_descriptor_id_difference_is_not_mutation(self):
+        import os
+        import hashlib
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"ledger.json"
+            p.write_bytes(b'{"codes":{}}')
+            real_stamp=direct.descriptor_stamp
+            def crt_stamp(stream):
+                actual=real_stamp(stream)
+                return (-1,-1,*actual[2:])
+            def native_id(stream):
+                info=os.fstat(stream.fileno())
+                return (info.st_dev,info.st_ino)
+            with patch.object(direct,"WINDOWS_FILE_HANDLES",True), \
+                 patch.object(direct,"descriptor_stamp",side_effect=crt_stamp), \
+                 patch.object(direct,"windows_file_identity",side_effect=native_id):
+                self.assertEqual(direct.bounded_read(p,1024)[0],p.read_bytes())
+                self.assertEqual(direct.verified_stamp(p)[-1],hashlib.sha256(p.read_bytes()).hexdigest())
+
+    def test_substituted_descriptor_is_rejected_even_with_equal_size(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"one";other=Path(d)/"two"
+            p.write_bytes(b"original");other.write_bytes(b"replaced")
+            real_open=Path.open
+            def substitute(path,*args,**kwargs):
+                return real_open(other if path==p else path,*args,**kwargs)
+            with patch.object(Path,"open",substitute):
+                with self.assertRaisesRegex(ValueError,"changed during read"):
+                    direct.bounded_read(p,1024)
+                with self.assertRaisesRegex(ValueError,"changed during verification"):
+                    direct.verified_stamp(p)
+
+
 class DirectHardeningTests(unittest.TestCase):
     def test_scan_cancel_inside_single_directory(self):
         from unittest.mock import Mock, patch

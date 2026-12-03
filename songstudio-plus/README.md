@@ -1,4 +1,9 @@
-# X-Stage Song Studio Pro — Technical Preview v0.1.48
+# X-Stage Song Studio Pro — Technical Preview v0.1.49
+
+## v0.1.49 — Windows file identity hotfix
+
+- Verify Windows file handles without comparing incompatible path and descriptor IDs.
+- Keep existing code ledger and grouped outputs; include failing path in read diagnostics.
 
 ## v0.1.48 — Grouped direct NCN conversion
 
