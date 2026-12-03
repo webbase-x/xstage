@@ -34,8 +34,24 @@ def _relative(raw):
     return relative
 
 
-def _fingerprint(root, parts, cancel):
-    file = root.joinpath(*parts)
+def _fingerprint(root, parts, cancel, names):
+    # The PC index lowercases absolute paths. Recover exact Drive filename
+    # spelling from directory metadata, once per directory, not song contents.
+    file = root
+    for part in parts:
+        if file not in names:
+            entries = {}
+            with os.scandir(file) as children:
+                for child in children:
+                    key = child.name.casefold()
+                    entries[key] = child.name if key not in entries else None
+            names[file] = entries
+        actual = names[file].get(part.casefold())
+        if actual is None:
+            raise ValueError('Missing or ambiguous song path: ' + str(file / part))
+        file = file / actual
+        if file.is_symlink() or getattr(file, 'is_junction', lambda: False)():
+            raise ValueError('Unsafe linked song: ' + str(file))
     cursor = file
     while cursor != root:
         if cursor.is_symlink() or getattr(cursor, "is_junction", lambda: False)():
@@ -69,7 +85,7 @@ def migrate(source, songs_root, destination, *, inventory=None, progress=None, c
         raise ValueError("Select the SONGS directory of the authorized library")
     stage = destination.with_name(".migration-" + secrets.token_hex(12) + ".sqlite3")
     generation = secrets.token_hex(12)
-    seen_ids, seen_paths = set(), set()
+    seen_ids, seen_paths, names = set(), set(), {}
     try:
         with closing(sqlite3.connect(source.as_uri()+"?mode=ro", uri=True)) as src, closing(sqlite3.connect(stage)) as out:
             src.row_factory = sqlite3.Row
@@ -94,7 +110,7 @@ def migrate(source, songs_root, destination, *, inventory=None, progress=None, c
                 if not parts[-1].lower().endswith(".xmid"):
                     raise ValueError("XMID extension mismatch")
                 if inventory is None:
-                    relative, size, digest = _fingerprint(root, parts, cancel)
+                    relative, size, digest = _fingerprint(root, parts, cancel, names)
                 else:
                     entry = inventory.get("/".join(parts).casefold())
                     if not isinstance(entry, dict):
