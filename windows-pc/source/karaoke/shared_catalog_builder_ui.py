@@ -142,14 +142,15 @@ def open_builder(app, initial_root=None, *, parent=None):
                 ("\nยืนยันสร้างเฉพาะเพลงที่ผ่าน แม้บางเพลงเดิมจะไม่รวมในฐานใหม่" if permit_partial else ""),
                 parent=panel, default="no"):
             return
+        allow_rejected.set(False)  # consent applies to this build only
         selected_library = root
         selected_source = source
         verify_all = full_verify.get()
         state["busy"] = True
         app._shared_build_busy = True
         stop.clear()
-        inspect.configure(state="disabled")
-        confirm.configure(state="disabled")
+        for button in (inspect, confirm, export_button, sync_button, import_button):
+            button.configure(state="disabled")
         cancel.configure(state="normal")
         status.set("กำลังตรวจ XMID/XSK2/KAR/MIDI+JSON ใน SONGS…")
         report_path.set("")
@@ -182,8 +183,8 @@ def open_builder(app, initial_root=None, *, parent=None):
                 if state["closed"]:
                     return
                 state["busy"] = False
-                inspect.configure(state="normal")
-                confirm.configure(state="normal")
+                for button in (inspect, confirm, export_button, sync_button, import_button):
+                    button.configure(state="normal")
                 cancel.configure(state="disabled")
                 report_path.set(report)
                 if report:
@@ -370,9 +371,7 @@ def open_builder(app, initial_root=None, *, parent=None):
             _, root = drive_library(target.get(), explicit=True, remembered=target.get())
             if not folder.get().strip():
                 raise ValueError("เลือกคลังเพลง PC ก่อนนำเข้าฐาน")
-            source = Path(folder.get()).resolve(strict=True)
-            if (source / "SONGS").is_dir():
-                source = source / "SONGS"
+            source = builder.pc_song_root(folder.get())
             pull = messagebox.askyesnocancel("นำเข้า DB Online",
                     "ใช่: คัดลอกเฉพาะเพลงที่ขาดจาก Drive เข้า PC แล้วตรวจฐาน\n"
                     "ไม่: ตรวจเพลง PC ที่มีอยู่เท่านั้น\n"
@@ -420,10 +419,10 @@ def open_builder(app, initial_root=None, *, parent=None):
     import_button = ttk.Button(extra_actions, text="นำฐาน Online มาใช้บน PC", command=import_database)
     import_button.pack(side="left", padx=8)
 
-    sync_button = ttk.Button(online_actions, text="1. ส่งเพลงที่ขาด", command=sync_songs)
+    sync_button = ttk.Button(online_actions, text="ส่งเพลงที่ขาด (ถ้ามี)", command=sync_songs)
     sync_button.pack(side="left", padx=8)
 
-    export_button = ttk.Button(online_actions, text="2. ส่งฐานร่วมไป Drive", command=export_database)
+    export_button = ttk.Button(online_actions, text="ส่งฐานร่วมไป Drive", command=export_database)
     export_button.pack(side="left", padx=8)
 
     ttk.Label(step3, text="ถ้าเพลงอยู่ในคลัง Drive นี้แล้ว ให้ส่งฐานได้เลย · หากอยู่คนละคลัง ให้ส่งเพลงที่ขาดก่อน · รอ Drive ซิงก์เสร็จ",
