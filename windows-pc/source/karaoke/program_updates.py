@@ -63,16 +63,26 @@ def check_release(current, current_build=None):
     if current_build is None:
         from . import __build__
         current_build = __build__
-    stable = validate_manifest(_read_feed(FEED), current, current_build)
+    version_tuple(current)
+    stable_error = None
+    try:
+        stable = validate_manifest(_read_feed(FEED), current, current_build)
+    except (OSError, ValueError) as exc:
+        stable_error = exc
+        stable = None
     if stable:
         return dict(stable, channel='stable')
     preview = _read_feed(PREVIEW_FEED)
     if not isinstance(preview, dict) or preview.get('available') is not True:
+        if stable_error is not None:
+            raise stable_error
         return None
     if preview.get('channel') != 'preview' or preview.get('platform') != 'windows-x64':
         raise ValueError('ข้อมูลช่องทาง Windows Preview ไม่ถูกต้อง')
     update = validate_manifest(preview, current, current_build)
     if update is None:
+        if stable_error is not None:
+            raise stable_error
         return None
     if preview.get('download_url') != DOWNLOADS + update['name']:
         raise ValueError('ตำแหน่งดาวน์โหลด Preview ไม่ถูกต้อง')
