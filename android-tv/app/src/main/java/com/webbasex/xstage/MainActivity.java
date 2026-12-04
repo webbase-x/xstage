@@ -603,6 +603,15 @@ public final class MainActivity extends Activity {
     public final class AndroidBridge {
         @JavascriptInterface
         public void catalogOpen(String requestId, String sub, String root, String db, String file) {
+            stageCatalog(requestId, sub, root, db, file, false);
+        }
+
+        @JavascriptInterface
+        public void catalogOpenCached(String requestId, String sub, String root, String db, String file) {
+            stageCatalog(requestId, sub, root, db, file, true);
+        }
+
+        private void stageCatalog(String requestId, String sub, String root, String db, String file, boolean cachedOnly) {
             if (requestId == null || !requestId.matches("[A-Za-z0-9_-]{8,128}")) return;
             final String token = catalogAccessToken;
             if (token.isEmpty()) {
@@ -619,7 +628,8 @@ public final class MainActivity extends Activity {
                     NativeCatalogStore next = new NativeCatalogStore(MainActivity.this);
                     boolean kept = false;
                     try {
-                        JSONObject result = next.open(token, sub, root, db, file, (received, total) -> {
+                        JSONObject result = cachedOnly ? next.openCached(token, sub, root, db, file) :
+                                next.open(token, sub, root, db, file, (received, total) -> {
                             if (epoch != catalogEpoch) return;
                             try {
                                 catalogCallback(requestId, "progress", new JSONObject().put("received", received).put("total", total));
@@ -653,6 +663,7 @@ public final class MainActivity extends Activity {
                 stagedCatalog = null;
                 stagedCatalogCapability = "";
                 activeCatalog.cleanupObsolete();
+                activeCatalog.startSearchIndex();
                 return true;
             }
         }

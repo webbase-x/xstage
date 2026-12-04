@@ -2289,7 +2289,7 @@ window.XStageNativeCatalogEvent=(requestId,kind,raw)=>{
   if(kind==='ready'&&data?.capability&&data?.revision&&Number.isSafeInteger(data.count)&&data.count>=0)pending.resolve(data);
   else pending.reject(Object.assign(Error(data?.error||'เปิดฐานเพลงในเครื่องไม่สำเร็จ'),{code:'CATALOG_LOAD_FAILED'}));
 };
-function stageNativeCatalog(pointer,sub,root,dbId,progress){
+function stageNativeCatalog(pointer,sub,root,dbId,progress,cachedOnly=false){
   if(!nativeCatalogBridgeAvailable())return Promise.reject(Error('Native SQLite unavailable'));
   const requestId=typeof crypto.randomUUID==='function'?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,'0')).join('');
   return new Promise((resolve,reject)=>{
@@ -2301,10 +2301,10 @@ function stageNativeCatalog(pointer,sub,root,dbId,progress){
       },180000);
     }};
     nativeCatalogRequests.set(requestId,pending);pending.arm();
-    try{window.XStageAndroid.catalogOpen(requestId,String(sub),String(root),String(dbId),String(pointer.catalogFileId));}
+    try{window.XStageAndroid[cachedOnly?'catalogOpenCached':'catalogOpen'](requestId,String(sub),String(root),String(dbId),String(pointer.catalogFileId));}
     catch(error){clearTimeout(pending.timer);nativeCatalogRequests.delete(requestId);reject(Object.assign(error,{code:'CATALOG_LOAD_FAILED'}));}
   }).then(data=>{
-    if(pointer.contentMD5&&pointer.contentBytes&&data.revision!==pointer.contentMD5+'-'+pointer.contentBytes)
+    if(!cachedOnly&&pointer.contentMD5&&pointer.contentBytes&&data.revision!==pointer.contentMD5+'-'+pointer.contentBytes)
       throw Object.assign(Error('ฐานเพลง Cloud เปลี่ยนระหว่างตรวจสอบ · ลองอีกครั้ง'),{code:'CATALOG_LOAD_FAILED'});
     return data;
   });
@@ -2703,6 +2703,25 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
     }
     const pointer=directCatalogPointer(canonical[0]);
     if(nativeCatalogBridgeAvailable()){
+      if(typeof window.XStageAndroid.catalogOpenCached==='function'){
+        let cached=null;
+        try{cached=await stageNativeCatalog(pointer,account.sub,root.id,dbId,null,true);}
+        catch(error){console.info('Native warm catalog unavailable:',error?.message||error);}
+        if(authId!==state.authId||state.libraryRootId!==root.id)return;
+        if(cached&&cached.count>0){
+          const sameRevision=cached.revision===pointer.contentMD5+'-'+pointer.contentBytes;
+          activateNativeCatalog(cached,sameRevision?pointer:{...pointer,generation:'local:'+cached.revision},account.sub,root.id,dbId);
+          restorePersistentQueue();renderSongs();renderQueue();
+          ui.libraryState.textContent='SQLite ในเครื่อง · '+libraryLabel(root);
+          hideCatalogLoading();
+          setAndroidTvStageAccess(true,account.sub);
+          setStatus('พร้อมใช้ · '+num(cached.count)+' เพลง · ฐานเดิมในเครื่อง'+(sameRevision?'':' · จะตรวจอัปเดตเบื้องหลัง'),'success');
+          void restorePlaybackAfterReload();
+          if(!readPlaybackResumeState())ui.search.focus();
+          if(!sameRevision)setTimeout(()=>void pollPublishedCatalog(),0);
+          return;
+        }
+      }
       showCatalogLoading('กำลังตรวจฐานเพลงในเครื่อง','ตรวจขนาดและ MD5 ก่อนดาวน์โหลด',35);
       const data=await stageNativeCatalog(pointer,account.sub,root.id,dbId,progress=>{
         if(authId!==state.authId)return;
@@ -5284,7 +5303,7 @@ function ensureAndroidTvQrLibrary(){
     if(stale)stale.remove();
     const script=document.createElement('script');
     script.id='xstage-qrcode';
-    script.src='./assets/vendor/qrcode.min.js?v=1229';
+    script.src='./assets/vendor/qrcode.min.js?v=1230';
     script.async=true;
     let done=false;
     const finish=error=>{

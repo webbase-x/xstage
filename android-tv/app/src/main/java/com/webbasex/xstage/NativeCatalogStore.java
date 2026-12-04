@@ -35,6 +35,12 @@ final class NativeCatalogStore implements AutoCloseable {
     private String activeRevision = "";
     private long activeCount;
     private File activeFile;
+    private String countedTerm = "";
+    private long countedTotal;
+    private boolean warmCache;
+    private SQLiteDatabase searchIndex;
+    private volatile Thread indexBuilder;
+    private static final String INDEX_SUFFIX = ".search-v1.db";
     interface Progress {
         void update(long received, long total);
     }
@@ -257,13 +263,18 @@ final class NativeCatalogStore implements AutoCloseable {
         try {
             if (target.isFile() && target.length() == size) {
                 try {
-                    MessageDigest digest = MessageDigest.getInstance("MD5");
-                    try (InputStream in = new java.io.FileInputStream(target)) {
-                        byte[] b = new byte[BUFFER_SIZE]; int n;
-                        while ((n = in.read(b)) != -1) digest.update(b, 0, n);
+                    // A private, previously verified immutable file can be reopened
+                    // without rereading every byte. Older/unmarked files are hashed once.
+                    boolean stamped = verifiedStamp(target);
+                    if (!stamped) {
+                        MessageDigest digest = MessageDigest.getInstance("MD5");
+                        try (InputStream in = new java.io.FileInputStream(target)) {
+                            byte[] b = new byte[BUFFER_SIZE]; int n;
+                            while ((n = in.read(b)) != -1) digest.update(b, 0, n);
+                        }
+                        require(md5.equals(hex(digest.digest())), "Cached checksum mismatch");
                     }
-                    require(md5.equals(hex(digest.digest())), "Cached checksum mismatch");
-                    candidate = openVerified(target, false);
+                    candidate = openVerified(target, !stamped);
                     cached = true;
                 } catch (Exception invalid) {
                     if (candidate != null) candidate.close();
@@ -289,6 +300,7 @@ final class NativeCatalogStore implements AutoCloseable {
                 candidate = openVerified(target, false);
             }
             long count = Long.parseLong(scalar(candidate, "SELECT COUNT(*) FROM songs WHERE playable=1", null));
+            require(count > 0, "Catalog contains no playable songs");
             SQLiteDatabase previous = database;
             database = candidate;
             candidate = null;
@@ -301,6 +313,64 @@ final class NativeCatalogStore implements AutoCloseable {
         } finally {
             if (candidate != null) candidate.close();
         }
+    }
+
+    private static File stampFile(File file) {
+        return new File(file.getParentFile(), file.getName() + ".verified");
+    }
+
+    private static String fileStamp(File file) {
+        return file.getName() + ":" + file.length() + ":" + file.lastModified();
+    }
+
+    private static boolean verifiedStamp(File file) {
+        try (InputStream in = new java.io.FileInputStream(stampFile(file))) {
+            byte[] bytes = new byte[512];
+            int n = in.read(bytes);
+            return n > 0 && in.read() == -1 &&
+                    fileStamp(file).equals(new String(bytes, 0, n, StandardCharsets.UTF_8));
+        } catch (Exception ignored) { return false; }
+    }
+
+    private static void writeVerifiedStamp(File file) {
+        File stamp = stampFile(file);
+        File temp = new File(stamp.getParentFile(), stamp.getName() + ".tmp");
+        try {
+            try (FileOutputStream out = new FileOutputStream(temp)) {
+                out.write(fileStamp(file).getBytes(StandardCharsets.UTF_8));
+                out.getFD().sync();
+            }
+            Os.rename(temp.getAbsolutePath(), stamp.getAbsolutePath());
+        } catch (Exception ignored) { temp.delete(); }
+    }
+
+    // Only the last activated, validated snapshot is eligible for fast startup.
+    // Recheck current Drive file access before exposing any old private data.
+    synchronized JSONObject openCached(String token, String sub, String root,
+                                      String dbId, String fileId) throws Exception {
+        String owner = scope(sub, root);
+        File folder = new File(directory, owner);
+        File[] files = folder.listFiles();
+        if (files == null) throw new IOException("No verified local catalog");
+        File chosen = null;
+        for (File f : files) {
+            if (!f.getName().matches("[a-f0-9]{32}-[0-9]+[.]sqlite3") || !verifiedStamp(f)) continue;
+            if (chosen == null || stampFile(f).lastModified() > stampFile(chosen).lastModified()) chosen = f;
+        }
+        if (chosen == null) throw new IOException("No verified local catalog");
+        verifySource(token, sub, root, dbId, fileId);
+        SQLiteDatabase db = openVerified(chosen, false);
+        try {
+            long count = Long.parseLong(scalar(db, "SELECT COUNT(*) FROM songs WHERE playable=1", null));
+            require(count > 0, "Catalog contains no playable songs");
+            database = db;
+            activeScope = owner;
+            activeFile = chosen;
+            activeRevision = chosen.getName().substring(0, chosen.getName().length() - 8);
+            activeCount = count;
+            warmCache = true;
+            return summary(true);
+        } finally { if (database != db) db.close(); }
     }
 
     private JSONObject summary(boolean cached) throws Exception {
@@ -329,6 +399,8 @@ final class NativeCatalogStore implements AutoCloseable {
         JSONObject result = new JSONObject();
         JSONArray songs = new JSONArray();
         if (term.isEmpty()) return result.put("total", 0).put("songs", songs);
+        JSONObject indexed = indexedSearch(term, offset);
+        if (indexed != null) return indexed;
         ArrayList<String> args = new ArrayList<>();
         StringBuilder where = new StringBuilder("playable=1");
         String combined = "(lower(code)||' '||lower(title)||' '||lower(artist))";
@@ -337,7 +409,13 @@ final class NativeCatalogStore implements AutoCloseable {
             args.add(word);
         }
         String[] countArgs = args.toArray(new String[0]);
-        long total = Long.parseLong(scalar(database, "SELECT COUNT(*) FROM songs WHERE " + where, countArgs));
+        long total;
+        if (term.equals(countedTerm)) total = countedTotal;
+        else {
+            total = Long.parseLong(scalar(database, "SELECT COUNT(*) FROM songs WHERE " + where, countArgs));
+            countedTerm = term;
+            countedTotal = total;
+        }
         String order = "CASE WHEN lower(code)=? THEN 0 WHEN lower(title)=? THEN 10 " +
                 "WHEN instr(lower(title),?)=1 THEN 20 WHEN instr(lower(code),?)=1 THEN 30 " +
                 "WHEN lower(artist)=? THEN 40 WHEN instr(lower(artist),?)=1 THEN 50 ELSE 60 END";
@@ -352,6 +430,137 @@ final class NativeCatalogStore implements AutoCloseable {
             }
         }
         return result.put("total", total).put("songs", songs);
+    }
+
+    // FTS4 uses ASCII-encoded Unicode trigrams, avoiding reliance on the device's
+    // FTS5/trigram support or Thai word segmentation. The shared DB stays read-only.
+    private static String grams(String text) {
+        int[] cps = new int[text.codePointCount(0, text.length())];
+        for (int at = 0, i = 0; at < text.length(); i++) {
+            cps[i] = text.codePointAt(at); at += Character.charCount(cps[i]);
+        }
+        java.util.LinkedHashSet<String> tokens = new java.util.LinkedHashSet<>();
+        for (int i = 0; i + 2 < cps.length; i++)
+            tokens.add("g" + Integer.toHexString(cps[i]) + "x" +
+                    Integer.toHexString(cps[i+1]) + "x" + Integer.toHexString(cps[i+2]));
+        return android.text.TextUtils.join(" ", tokens);
+    }
+
+    private static String matchExpression(String term) {
+        java.util.LinkedHashSet<String> tokens = new java.util.LinkedHashSet<>();
+        for (String word : term.split(" ")) {
+            String encoded = grams(word);
+            if (!encoded.isEmpty()) java.util.Collections.addAll(tokens, encoded.split(" "));
+        }
+        return android.text.TextUtils.join(" AND ", tokens);
+    }
+
+    private File indexFile(File source) {
+        return new File(source.getParentFile(), source.getName() + INDEX_SUFFIX);
+    }
+
+    // Called after activation; fallback remains immediately available while indexing.
+    synchronized void startSearchIndex() {
+        if (activeFile == null || indexBuilder != null || searchIndex != null) return;
+        final File source = activeFile;
+        final File target = indexFile(source);
+        if (target.isFile()) {
+            try {
+                searchIndex = SQLiteDatabase.openDatabase(target.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
+                require(fileStamp(source).equals(scalar(searchIndex, "SELECT stamp FROM source_stamp", null)), "Stale search index");
+                require(Long.toString(activeCount).equals(scalar(searchIndex, "SELECT COUNT(*) FROM meta", null)), "Incomplete search index");
+                return;
+            } catch (Exception ignored) {
+                if (searchIndex != null) searchIndex.close();
+                searchIndex = null;
+                target.delete();
+            }
+        }
+        Thread worker = new Thread(() -> buildSearchIndex(source, target), "xstage-catalog-index");
+        worker.setPriority(Thread.MIN_PRIORITY);
+        indexBuilder = worker;
+        worker.start();
+    }
+
+    private void buildSearchIndex(File source, File target) {
+        File temp = new File(target.getParentFile(), target.getName() + "." + java.util.UUID.randomUUID() + ".tmp");
+        SQLiteDatabase out = null;
+        try {
+            temp.delete();
+            if (source.getParentFile().getUsableSpace() < DISK_RESERVE + source.length()) return;
+            try (SQLiteDatabase input = openVerified(source, false)) {
+                out = SQLiteDatabase.openOrCreateDatabase(temp, null);
+                out.execSQL("CREATE TABLE source_stamp(stamp TEXT NOT NULL)");
+                out.execSQL("CREATE TABLE meta (rowid INTEGER PRIMARY KEY, songid TEXT NOT NULL, code TEXT, title TEXT, artist TEXT, ordinal INTEGER, id INTEGER, combined TEXT)");
+                out.execSQL("CREATE VIRTUAL TABLE gram USING fts4(tokens)");
+                out.beginTransaction();
+                try (Cursor c = input.rawQuery("SELECT web_song_id,lower(code),lower(title),lower(artist),ordinal,id FROM songs WHERE playable=1", null)) {
+                    try (android.database.sqlite.SQLiteStatement m = out.compileStatement("INSERT INTO meta(songid,code,title,artist,ordinal,id,combined) VALUES(?,?,?,?,?,?,?)");
+                         android.database.sqlite.SQLiteStatement g = out.compileStatement("INSERT INTO gram(docid,tokens) VALUES(?,?)")) {
+                        while (c.moveToNext()) {
+                            if (Thread.currentThread().isInterrupted()) throw new IOException("Index cancelled");
+                            // Preserve the existing SQLite lower()/substring ranking exactly.
+                            String code = c.getString(1), title = c.getString(2), artist = c.getString(3);
+                            String combined = code == null || title == null || artist == null ? "" : code + " " + title + " " + artist;
+                            m.clearBindings(); m.bindString(1,c.getString(0));
+                            if(code!=null)m.bindString(2,code); if(title!=null)m.bindString(3,title); if(artist!=null)m.bindString(4,artist);
+                            if(!c.isNull(4))m.bindLong(5,c.getLong(4)); if(!c.isNull(5))m.bindLong(6,c.getLong(5));
+                            m.bindString(7,combined);
+                            long row = m.executeInsert();
+                            g.clearBindings(); g.bindLong(1,row); g.bindString(2,grams(combined)); g.executeInsert();
+                        }
+                    }
+                    out.execSQL("INSERT INTO source_stamp VALUES(?)", new Object[]{fileStamp(source)});
+                    out.setTransactionSuccessful();
+                } finally { out.endTransaction(); }
+                out.close(); out = null;
+            }
+            synchronized (this) {
+                if (Thread.currentThread().isInterrupted() || !source.equals(activeFile)) return;
+                Os.rename(temp.getAbsolutePath(), target.getAbsolutePath());
+                searchIndex = SQLiteDatabase.openDatabase(target.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
+                countedTerm = "";
+            }
+        } catch (Exception ignored) {
+            // Unsupported FTS, low storage, or an interrupted index never blocks search.
+        } finally {
+            if (out != null) out.close();
+            temp.delete();
+            synchronized (this) { if (indexBuilder == Thread.currentThread()) indexBuilder = null; }
+        }
+    }
+
+    private JSONObject indexedSearch(String term, long offset) throws Exception {
+        if (searchIndex == null) return null;
+        String match = matchExpression(term);
+        if (match.isEmpty()) return null; // 1–2 codepoints: exact legacy fallback.
+        try {
+            ArrayList<String> args = new ArrayList<>();
+            args.add(match);
+            String where = "gram MATCH ?";
+            for (String word : term.split(" ")) { where += " AND instr(combined,?)>0"; args.add(word); }
+            long total;
+            if (term.equals(countedTerm)) total = countedTotal;
+            else {
+                total = Long.parseLong(scalar(searchIndex, "SELECT COUNT(*) FROM gram JOIN meta ON meta.rowid=gram.docid WHERE " + where, args.toArray(new String[0])));
+                countedTerm = term; countedTotal = total;
+            }
+            String order = "CASE WHEN code=? THEN 0 WHEN title=? THEN 10 WHEN instr(title,?)=1 THEN 20 WHEN instr(code,?)=1 THEN 30 WHEN artist=? THEN 40 WHEN instr(artist,?)=1 THEN 50 ELSE 60 END";
+            for(int i=0;i<6;i++) args.add(term);
+            args.add(Long.toString(offset));
+            JSONArray songs = new JSONArray();
+            try (Cursor c = searchIndex.rawQuery("SELECT songid FROM gram JOIN meta ON meta.rowid=gram.docid WHERE " + where + " ORDER BY " + order + ",ordinal,id LIMIT " + PAGE_SIZE + " OFFSET ?", args.toArray(new String[0]))) {
+                while (c.moveToNext()) {
+                    JSONObject song = firstSong("web_song_id=?",new String[]{c.getString(0)});
+                    require(song != null, "Indexed song missing");
+                    songs.put(song);
+                }
+            }
+            return new JSONObject().put("total",total).put("songs",songs);
+        } catch (Exception ignored) {
+            searchIndex.close(); searchIndex = null; countedTerm = "";
+            return null;
+        }
     }
 
     synchronized JSONObject lookup(String sub, String root, String revision, String id,
@@ -398,14 +607,22 @@ final class NativeCatalogStore implements AutoCloseable {
 
     synchronized void cleanupObsolete() {
         if (activeFile == null) return;
+        writeVerifiedStamp(activeFile);
+        if (warmCache) return; // Preserve a partially downloaded newer revision.
         File[] files = activeFile.getParentFile().listFiles();
         if (files != null) for (File item : files) {
             if (!item.equals(activeFile) && item.isFile() &&
-                    (item.getName().endsWith(".sqlite3") || item.getName().endsWith(".part"))) item.delete();
+                    (item.getName().endsWith(".sqlite3") || item.getName().endsWith(".part") ||
+                     (item.getName().endsWith(".verified") && !item.equals(stampFile(activeFile))) ||
+                     (item.getName().endsWith(INDEX_SUFFIX) && !item.equals(indexFile(activeFile))))) item.delete();
         }
     }
 
     @Override public synchronized void close() {
+        if (indexBuilder != null) indexBuilder.interrupt();
+        if (searchIndex != null) searchIndex.close();
+        searchIndex = null;
+        countedTerm = "";
         if (database != null) database.close();
         database = null;
         activeScope = "";
