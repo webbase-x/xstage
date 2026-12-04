@@ -491,7 +491,7 @@ final class NativeCatalogStore implements AutoCloseable {
             try (SQLiteDatabase input = openVerified(source, false)) {
                 out = SQLiteDatabase.openOrCreateDatabase(temp, null);
                 out.execSQL("CREATE TABLE source_stamp(stamp TEXT NOT NULL)");
-                out.execSQL("CREATE TABLE meta (rowid INTEGER PRIMARY KEY, songid TEXT NOT NULL, code TEXT, title TEXT, artist TEXT, ordinal INTEGER, id TEXT, combined TEXT)");
+                out.execSQL("CREATE TABLE meta (rowid INTEGER PRIMARY KEY, songid TEXT NOT NULL, code TEXT, title TEXT, artist TEXT, ordinal INTEGER, id INTEGER, combined TEXT)");
                 out.execSQL("CREATE VIRTUAL TABLE gram USING fts4(tokens)");
                 out.beginTransaction();
                 try (Cursor c = input.rawQuery("SELECT web_song_id,lower(code),lower(title),lower(artist),ordinal,id FROM songs WHERE playable=1", null)) {
@@ -504,7 +504,7 @@ final class NativeCatalogStore implements AutoCloseable {
                             String combined = code == null || title == null || artist == null ? "" : code + " " + title + " " + artist;
                             m.clearBindings(); m.bindString(1,c.getString(0));
                             if(code!=null)m.bindString(2,code); if(title!=null)m.bindString(3,title); if(artist!=null)m.bindString(4,artist);
-                            if(!c.isNull(4))m.bindLong(5,c.getLong(4)); if(!c.isNull(5))m.bindString(6,c.getString(5));
+                            if(!c.isNull(4))m.bindLong(5,c.getLong(4)); if(!c.isNull(5))m.bindLong(6,c.getLong(5));
                             m.bindString(7,combined);
                             long row = m.executeInsert();
                             g.clearBindings(); g.bindLong(1,row); g.bindString(2,grams(combined)); g.executeInsert();
