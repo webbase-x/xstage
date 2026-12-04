@@ -10,6 +10,7 @@ from tkinter import ttk, messagebox, filedialog
 from pathlib import Path
 
 from . import shared_catalog_builder as builder
+from .catalog_styles import install_catalog_styles
 from .library_setup import remembered_drive_root, drive_library, remember_drive_library
 
 
@@ -18,35 +19,35 @@ def open_builder(app, initial_root=None, *, parent=None):
         from .catalog_window import open_song_management
         return open_song_management(app, 'build', initial_root)
     panel = parent.winfo_toplevel()
-    frame = ttk.Frame(parent, padding=24)
+    install_catalog_styles(panel)
+    frame = ttk.Frame(parent, padding=12, style="Catalog.TFrame")
     frame.pack(fill="both", expand=True)
-    ttk.Label(frame, text="สร้างฐาน SQLite ร่วม PC / WEB / APK",
+    ttk.Label(frame, style="Catalog.TLabel", text="สร้างฐาน SQLite ร่วม PC / WEB / APK",
               font=("Leelawadee UI", 17, "bold")).pack(anchor="w")
     ttk.Label(frame, text="ไฟล์เพลงอยู่ที่ใดก็ได้ · ฐานหลัก PC อยู่ในโฟลเดอร์ติดตั้ง DB/songs.sqlite3",
-              style="Muted.TLabel").pack(anchor="w", pady=(6, 15))
-    step1 = ttk.LabelFrame(frame, text="1. เลือกคลังเพลง", padding=10)
+              style="Catalog.Muted.TLabel", wraplength=610).pack(anchor="w", pady=(6, 10))
+    step1 = ttk.LabelFrame(frame, style="Catalog.TLabelframe", text="1. เลือกคลังเพลง", padding=10)
     step1.pack(fill="x", pady=(0, 8))
-    step2 = ttk.LabelFrame(frame, text="2. สร้างฐานร่วม", padding=10)
+    step2 = ttk.LabelFrame(frame, style="Catalog.TLabelframe", text="2. สร้างฐานร่วม", padding=10)
     step2.pack(fill="x", pady=(0, 8))
-    step3 = ttk.LabelFrame(frame, text="3. ใช้ร่วมกับ WEB / APK (ถ้าต้องการ)", padding=10)
+    step3 = ttk.LabelFrame(frame, style="Catalog.TLabelframe", text="3. ใช้ร่วมกับ WEB / APK (ถ้าต้องการ)", padding=10)
     step3.pack(fill="x", pady=(0, 8))
-    row = ttk.Frame(step1)
+    row = ttk.Frame(step1, style="Catalog.TFrame")
     row.pack(fill="x")
     saved_root = remembered_drive_root(app.settings)
     folder = tk.StringVar(value=str(initial_root or app.settings.get("catalog_source") or saved_root))
     target = tk.StringVar(value=saved_root)
-    ttk.Label(row, text="ต้นทางเพลง").pack(side="left", padx=(0, 8))
-    ttk.Entry(row, textvariable=folder, state="readonly", width=20).pack(side="left", fill="x", expand=True, padx=(0, 8))
+    ttk.Entry(row, textvariable=folder, state="readonly", width=12, style="Catalog.TEntry").pack(fill="x", pady=(0, 5))
     def select():
         name = filedialog.askdirectory(parent=panel, title="เลือกโฟลเดอร์คลังเพลง",
                                        initialdir=folder.get() or str(Path.home()))
         if name and not state["busy"]:
             set_source(name)
-    ttk.Button(row, text="เปลี่ยนต้นทางเพลง…", command=select).pack(side="left")
-    target_row = ttk.Frame(step3)
+    ttk.Button(row, text="เปลี่ยนต้นทางเพลง…", command=select, style="Catalog.TButton").pack(anchor="w")
+    target_row = ttk.Frame(step3, style="Catalog.TFrame")
     target_row.pack(fill="x", pady=(0, 8))
-    ttk.Label(target_row, text="คลัง Google Drive").pack(side="left", padx=(0, 8))
-    ttk.Entry(target_row, textvariable=target, state="readonly", width=20).pack(side="left", fill="x", expand=True)
+    ttk.Label(target_row, text="คลัง Google Drive", style="Catalog.TLabel").pack(anchor="w")
+    ttk.Entry(target_row, textvariable=target, state="readonly", width=12, style="Catalog.TEntry").pack(fill="x", pady=(4, 5))
     def change_target():
         if state["busy"] or getattr(app, "_shared_build_busy", False):
             return
@@ -58,26 +59,33 @@ def open_builder(app, initial_root=None, *, parent=None):
                 state["approved"] = None
             except (ValueError, OSError) as exc:
                 status.set(str(exc))
-    ttk.Button(target_row, text="เปลี่ยนคลัง…", command=change_target).pack(side="left", padx=(8, 0))
+    ttk.Button(target_row, text="เปลี่ยนคลัง…", command=change_target, style="Catalog.TButton").pack(anchor="w")
 
-    ttk.Label(step2, text="ฐานหลัก PC: " + str(Path(getattr(app, "home", app.data_dir)) / "DB" / "songs.sqlite3"), style="Muted.TLabel", wraplength=640).pack(anchor="w", pady=5)
+    ttk.Label(step2, text="ฐานหลัก PC: " + str(Path(getattr(app, "home", app.data_dir)) / "DB" / "songs.sqlite3"), style="Catalog.Muted.TLabel", wraplength=540).pack(anchor="w", pady=5)
     full_verify = tk.BooleanVar(value=False)
     allow_rejected = tk.BooleanVar(value=False)
     report_path = tk.StringVar(value="")
     ttk.Label(step2, text="สร้างจากไฟล์เพลงโดยตรง · เปิดโปรแกรมใหม่เมื่อสร้างเสร็จ",
-              style="Muted.TLabel", wraplength=720).pack(anchor="w")
+              style="Catalog.Muted.TLabel", wraplength=540).pack(anchor="w")
     status = tk.StringVar(value="เลือกต้นทางเพลง แล้วสร้างฐาน PC · คัดลอกฐานไป Drive ได้ภายหลัง")
-    ttk.Label(step2, textvariable=status, style="Muted.TLabel",
-              wraplength=860).pack(fill="x", pady=8)
-    progress = ttk.Progressbar(step2, mode="determinate", maximum=100)
+    status_label = ttk.Label(step2, textvariable=status, style="Catalog.TLabel", wraplength=540, font=("Leelawadee UI", 11, "bold"))
+    status_label.pack(fill="x", pady=8)
+    def update_status_color(*_):
+        value = status.get()
+        style = ("Error" if value.startswith("ไม่สำเร็จ") else
+                 "Warning" if "XMID ไม่ผ่าน" in value or "ฐานไม่ครบ" in value else
+                 "Success" if value.startswith(("อัปเดต SQLite สำเร็จ", "คัดลอกฐานสำเร็จ")) else "")
+        status_label.configure(style="Catalog." + (style + "." if style else "") + "TLabel")
+    status.trace_add("write", update_status_color)
+    progress = ttk.Progressbar(step2, mode="determinate", maximum=100, style="Catalog.Horizontal.TProgressbar")
     progress.pack(fill="x", pady=(7, 16))
     state = {"busy": False, "approved": None, "closed": False}
     stop = threading.Event()
-    buttons = ttk.Frame(step2)
+    buttons = ttk.Frame(step2, style="Catalog.TFrame")
     buttons.pack(fill="x")
-    online_actions = ttk.Frame(step3)
+    online_actions = ttk.Frame(step3, style="Catalog.TFrame")
     online_actions.pack(fill="x", pady=4)
-    advanced = ttk.Frame(frame, padding=8)
+    advanced = ttk.Frame(frame, padding=8, style="Catalog.TFrame")
     def toggle_advanced():
         if advanced.winfo_manager():
             advanced.pack_forget()
@@ -85,14 +93,14 @@ def open_builder(app, initial_root=None, *, parent=None):
         else:
             advanced.pack(fill="x", pady=4)
             advanced_toggle.configure(text="เครื่องมือเพิ่มเติม ▾")
-    advanced_toggle = ttk.Button(frame, text="เครื่องมือเพิ่มเติม ▸", command=toggle_advanced)
+    advanced_toggle = ttk.Button(frame, style="Catalog.TButton", text="เครื่องมือเพิ่มเติม ▸", command=toggle_advanced)
     advanced_toggle.pack(anchor="w", pady=4)
-    ttk.Checkbutton(advanced, text="ตรวจแพ็กเกจใหม่ทั้งหมด (ช้ากว่า)", variable=full_verify).pack(anchor="w")
-    ttk.Checkbutton(advanced, text="อนุญาตสร้างเฉพาะเพลงที่ผ่าน (อาจไม่รวมเพลงเดิมที่อ่านไม่ได้)",
+    ttk.Checkbutton(advanced, style="Catalog.TCheckbutton", text="ตรวจแพ็กเกจใหม่ทั้งหมด (ช้ากว่า)", variable=full_verify).pack(anchor="w")
+    ttk.Checkbutton(advanced, style="Catalog.TCheckbutton", text="อนุญาตสร้างเฉพาะเพลงที่ผ่าน (อาจไม่รวมเพลงเดิมที่อ่านไม่ได้)",
                     variable=allow_rejected).pack(anchor="w")
     ttk.Label(advanced, text="ไม่ลบไฟล์เพลง · ฐานเดิมไม่ถูกแทนที่เมื่อพบ XMID ไม่ผ่าน เว้นแต่ยืนยัน",
-              wraplength=720, style="Muted.TLabel").pack(anchor="w")
-    extra_actions = ttk.Frame(advanced)
+              wraplength=720, style="Catalog.Muted.TLabel").pack(anchor="w")
+    extra_actions = ttk.Frame(advanced, style="Catalog.TFrame")
     extra_actions.pack(fill="x", pady=4)
     def open_report():
         if report_path.get():
@@ -100,7 +108,7 @@ def open_builder(app, initial_root=None, *, parent=None):
                 os.startfile(report_path.get())
             except (OSError, AttributeError):
                 messagebox.showinfo("รายงาน XMID", report_path.get(), parent=panel)
-    report_button = ttk.Button(buttons, text="รายงานข้อผิดพลาด", command=open_report)
+    report_button = ttk.Button(buttons, style="Catalog.TButton", text="รายงานข้อผิดพลาด", command=open_report)
 
 
     def update(info, message):
@@ -188,7 +196,7 @@ def open_builder(app, initial_root=None, *, parent=None):
                 cancel.configure(state="disabled")
                 report_path.set(report)
                 if report:
-                    report_button.pack(side="left", padx=8)
+                    report_button.pack(anchor="w", pady=4)
                 rejected_note = (" · XMID ไม่ผ่าน " + str(len(rejected)) + " รายการ" if rejected else "")
                 if report_error:
                     rejected_note += " · บันทึกรายงานไม่ได้: " + report_error
@@ -238,14 +246,14 @@ def open_builder(app, initial_root=None, *, parent=None):
         threading.Thread(target=work, daemon=True,
                          name="xstage-shared-sqlite-pc-build").start()
 
-    inspect = ttk.Button(extra_actions, text="ตรวจสอบคลัง / เพลงซ้ำ", command=lambda: submit(False))
-    inspect.pack(side="left", padx=(0, 10))
-    confirm = ttk.Button(buttons, text="สร้าง / อัปเดตฐานร่วม", style="Accent.TButton",
+    inspect = ttk.Button(extra_actions, style="Catalog.TButton", text="ตรวจสอบคลัง / เพลงซ้ำ", command=lambda: submit(False))
+    inspect.pack(anchor="w", pady=3)
+    confirm = ttk.Button(buttons, text="สร้าง / อัปเดตฐานร่วม", style="Catalog.Accent.TButton",
                          command=lambda: submit(True))
-    confirm.pack(side="left", padx=(0, 10))
-    cancel = ttk.Button(buttons, text="หยุดอย่างปลอดภัย",
+    confirm.pack(anchor="w", pady=3)
+    cancel = ttk.Button(buttons, style="Catalog.Cancel.TButton", text="หยุดอย่างปลอดภัย",
                         command=stop.set, state="disabled")
-    cancel.pack(side="left")
+    cancel.pack(anchor="w", pady=3)
     def export_database():
         if state["busy"] or getattr(app, "_shared_build_busy", False) or getattr(app, "scanning", False):
             return
@@ -416,17 +424,17 @@ def open_builder(app, initial_root=None, *, parent=None):
                 pass
         threading.Thread(target=worker, daemon=True, name="xstage-portable-import").start()
 
-    import_button = ttk.Button(extra_actions, text="นำฐาน Online มาใช้บน PC", command=import_database)
-    import_button.pack(side="left", padx=8)
+    import_button = ttk.Button(extra_actions, style="Catalog.TButton", text="นำฐาน Online มาใช้บน PC", command=import_database)
+    import_button.pack(anchor="w", pady=3)
 
-    sync_button = ttk.Button(online_actions, text="ส่งเพลงที่ขาด (ถ้ามี)", command=sync_songs)
-    sync_button.pack(side="left", padx=8)
+    sync_button = ttk.Button(online_actions, style="Catalog.TButton", text="ส่งเพลงที่ขาด (ถ้ามี)", command=sync_songs)
+    sync_button.pack(anchor="w", pady=3)
 
-    export_button = ttk.Button(online_actions, text="ส่งฐานร่วมไป Drive", command=export_database)
-    export_button.pack(side="left", padx=8)
+    export_button = ttk.Button(online_actions, style="Catalog.TButton", text="ส่งฐานร่วมไป Drive", command=export_database)
+    export_button.pack(anchor="w", pady=3)
 
     ttk.Label(step3, text="ถ้าเพลงอยู่ในคลัง Drive นี้แล้ว ให้ส่งฐานได้เลย · หากอยู่คนละคลัง ให้ส่งเพลงที่ขาดก่อน · รอ Drive ซิงก์เสร็จ",
-              style="Muted.TLabel", wraplength=860).pack(anchor="w")
+              style="Catalog.Muted.TLabel", wraplength=540).pack(anchor="w")
     def set_source(value):
         if not state["busy"]:
             folder.set(str(value))
