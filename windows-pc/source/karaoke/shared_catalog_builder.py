@@ -19,7 +19,7 @@ import threading
 import time
 import unicodedata
 import zipfile
-from contextlib import closing
+from contextlib import closing, ExitStack
 from pathlib import Path
 
 from .xmid_reader import read_xmid_with_checksum
@@ -706,7 +706,22 @@ def _verified_rows(songs, root, references, cache_dir, cancel, full_verify, fing
     cache_dir = Path(cache_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)
     key = hashlib.sha256(os.path.normcase(str(root)).encode("utf-8")).hexdigest()
-    with closing(sqlite3.connect(cache_dir / (("shared-index-v2-" if fingerprint else "shared-index-fast-v2-") + key + ".sqlite3"), timeout=15)) as cache:
+    with ExitStack() as stack:
+        cache = stack.enter_context(closing(sqlite3.connect(
+            cache_dir / (("shared-index-v2-" if fingerprint else "shared-index-fast-v2-") + key + ".sqlite3"), timeout=15)))
+        # A full verification already computes the package AND MIDI checksums.
+        # A package-preserving build can reuse that stronger result, but never
+        # the reverse for XMID/XSK (the fast cache may omit midiHash).
+        # Both caches are scoped to the identical canonical source path.
+        stronger_cache = None
+        if not fingerprint and not full_verify:
+            stronger_path = cache_dir / ("shared-index-v2-" + key + ".sqlite3")
+            if stronger_path.is_file() and not stronger_path.is_symlink():
+                try:
+                    stronger_cache = stack.enter_context(closing(sqlite3.connect(
+                        stronger_path.resolve().as_uri() + "?mode=ro", uri=True, timeout=0.2)))
+                except sqlite3.Error:
+                    pass
         cache.execute("CREATE TABLE IF NOT EXISTS checked (path TEXT PRIMARY KEY, stamp TEXT NOT NULL, payload TEXT NOT NULL)")
         cache.commit()
         pending = 0
@@ -717,6 +732,22 @@ def _verified_rows(songs, root, references, cache_dir, cancel, full_verify, fing
                 stamp = _record_stamp(file, companions)
                 saved = None if full_verify else cache.execute(
                     "SELECT payload FROM checked WHERE path=? AND stamp=?", (relative, stamp)).fetchone()
+                if saved is None and stronger_cache is not None:
+                    try:
+                        saved = stronger_cache.execute(
+                            "SELECT payload FROM checked WHERE path=? AND stamp=?", (relative, stamp)).fetchone()
+                    except sqlite3.Error:
+                        # A damaged/busy optional cache is not a catalog error.
+                        stronger_cache = None
+                    if saved is not None:
+                        # Promote verified rows to the fast cache for future
+                        # runs, without touching the source file or its MD5.
+                        cache.execute("INSERT OR REPLACE INTO checked VALUES (?,?,?)",
+                                      (relative, stamp, saved[0]))
+                        pending += 1
+                        if pending >= 100:
+                            cache.commit()
+                            pending = 0
                 if saved:
                     row = json.loads(saved[0])
                 else:
