@@ -13,6 +13,7 @@ from .xmid_reader import read_xmid_index
 
 FORMAT = "xstage-fast-local-v1"
 NAME = "songs-fast.sqlite3"
+PENDING = ".fast-pending.sqlite3"
 
 
 def _cached_rows(path, source):
@@ -34,17 +35,19 @@ def build_fast(home, source, *, progress=None, cancel=None):
     source = shared.pc_song_root(source)
     directory = home / "DB"
     directory.mkdir(exist_ok=True)
-    target = directory / NAME
+    active = directory / NAME
+    target = directory / PENDING
     from .local_master import _safe, _prepare_replacement
     _safe(directory)
+    _safe(active)
     _safe(target)
     if target.exists() and not target.is_file():
         raise ValueError("ดัชนีเร็วไม่ใช่ไฟล์ฐานข้อมูล")
     _prepare_replacement(target)
-    previous = _cached_rows(target, source)
-    # Existing verified IDs are reused when the selected path still agrees.
-    # New IDs are local-only and never used to manufacture canonical MD5.
-    verified_ids = shared._old_ids(directory / "songs.sqlite3")
+    previous = _cached_rows(active, source)
+    previous.update(_cached_rows(target, source))
+    # Private identities are scoped to this selected source; canonical IDs
+    # remain in songs.sqlite3 and are never reused across unrelated roots.
     files = shared._files(home, cancel, source, progress=progress)
     if not files:
         raise ValueError("ไม่พบไฟล์เพลงที่รองรับ")
@@ -104,8 +107,7 @@ def build_fast(home, source, *, progress=None, cancel=None):
                             raise OSError("ไฟล์เปลี่ยนระหว่างสร้างดัชนี: " + rel)
                     row["localStamp"] = stamp
                     row["localIndexOnly"] = True
-                    identity = verified_ids.get(folded) or (
-                        "local-index/" + hashlib.blake2s(folded.encode("utf-8")).hexdigest())
+                    identity = "local-index/" + hashlib.blake2s((os.path.normcase(str(source)) + "\\0" + folded).encode("utf-8")).hexdigest()
                     ident = shared._pc_id(identity)
                     if ident in used:
                         raise RuntimeError("รหัสเพลงในดัชนีชนกัน: " + rel)
