@@ -472,8 +472,10 @@ function xstageTvRenderSearch(panel){
   results.replaceChildren();results.scrollTop=0;panel.searchPager=null;
   const term=normalizeSearchText(input.value.trim());
   if(!state.token){status.textContent='กรุณาเข้าสู่ Google Drive ก่อนค้นหาเพลง';return;}
+  if(state.nativeCatalog&&state.nativeCatalog.count<=0){status.textContent='ฐาน SQLite ยังไม่พร้อม · ลองโหลดฐานใหม่';return;}
   if(!term){status.textContent='พิมพ์ชื่อเพลง ศิลปิน หรือรหัสเพลง';return;}
-  panel.searchPager={pager:createSearchPager(state.songs,term),source:state.songs,authId:state.authId,term};
+  try{panel.searchPager={pager:createSearchPager(state.songs,term),source:state.songs,authId:state.authId,term};}
+  catch(error){status.textContent='อ่านฐานเพลงไม่สำเร็จ · '+String(error.message||'ลองโหลดฐานใหม่');return;}
   if(!panel.searchPager.pager.total){status.textContent='ไม่พบเพลงที่ตรงกับคำค้น';return;}
   xstageTvAppendSearchPage(panel);
 }
@@ -2286,7 +2288,7 @@ window.XStageNativeCatalogEvent=(requestId,kind,raw)=>{
   }
   clearTimeout(pending.timer);
   nativeCatalogRequests.delete(String(requestId));
-  if(kind==='ready'&&data?.capability&&data?.revision&&Number.isSafeInteger(data.count)&&data.count>=0)pending.resolve(data);
+  if(kind==='ready'&&data?.capability&&data?.revision&&Number.isSafeInteger(data.count)&&data.count>0)pending.resolve(data);
   else pending.reject(Object.assign(Error(data?.error||'เปิดฐานเพลงในเครื่องไม่สำเร็จ'),{code:'CATALOG_LOAD_FAILED'}));
 };
 function stageNativeCatalog(pointer,sub,root,dbId,progress,cachedOnly=false){
@@ -2318,6 +2320,8 @@ function resetNativeCatalogClient(){
   try{window.XStageAndroid?.catalogReset?.();}catch{}
 }
 function activateNativeCatalog(data,pointer,sub,root,dbId){
+  if(!Number.isSafeInteger(data?.count)||data.count<=0||(data.sample&&!playable(data.sample)))
+    throw Object.assign(Error('ฐาน SQLite ไม่มีข้อมูลเพลงพร้อมเล่นที่เข้ากันได้'),{code:'CATALOG_LOAD_FAILED'});
   if(!window.XStageAndroid.catalogActivate(data.capability))
     throw Object.assign(Error('ฐานใหม่ยังไม่พร้อมใช้งาน'),{code:'CATALOG_LOAD_FAILED'});
   state.nativeCatalog={capability:data.capability,revision:data.revision,count:data.count,sub:String(sub),root:String(root)};
@@ -2583,6 +2587,9 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
     if(!instant)showCatalogLoading('กำลังเปิดคลังเพลง','พบคลังเพลง · กำลังตรวจฐานในเครื่อง…',24);
     if(authId!==state.authId)return;
     if(!roots.length){
+      if(nativeCatalogBridgeAvailable()){
+        throw Object.assign(Error('Google เชื่อมต่อแล้ว แต่ APK ไม่พบโฟลเดอร์คลังเพลงที่ได้รับสิทธิ์ · ตรวจบัญชีและสิทธิ์เข้าถึงใน X-Stage Karaoke Online แล้วลองโหลดฐานใหม่'),{code:'CATALOG_LOAD_FAILED'});
+      }
       // A verified empty Drive is NOT a valid cached library. An account
       // whose XStageKaraoke was deleted must never show ghost songs that fail 404.
       // Do not erase the user's browser cache permanently: their library may
@@ -2657,7 +2664,9 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
     const layoutTask=(async()=>{
       try{await xstageDriveFolders?.discoverDefaults();}catch(error){console.warn('Standard Drive layout:',error.message);}
     })();
-    if(!instant)await layoutTask;
+    // Native discovery needs only the canonical DB; unrelated media folders
+    // must not block first catalog activation.
+    if(!instant&&!nativeCatalogBridgeAvailable())await layoutTask;
     if(authId!==state.authId)return;
     void window.XStageBrowserMidi?.refreshFonts({token,rootId:root.id,sub:account.sub,ownedByMe:!!root.ownedByMe})
       .catch(error=>console.warn('SoundFont selector:',error.message));
@@ -2671,6 +2680,9 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
     if(canonical.length>1)throw Error('พบ songs.sqlite3 ซ้ำใน DB');
     if(!instant)showCatalogLoading('กำลังเปิดคลังเพลง','กำลังตรวจรุ่นฐาน SQLite3…',34);
     if(!canonical.length){
+      if(nativeCatalogBridgeAvailable()){
+        throw Object.assign(Error(dbId?'พบโฟลเดอร์ DB แต่ไม่พบ songs.sqlite3 ที่ APK ได้รับสิทธิ์ · ตรวจไฟล์และสิทธิ์ Google Drive':'ไม่พบโฟลเดอร์ DB ที่ APK ได้รับสิทธิ์ในคลังหลัก · ตรวจคลังและสิทธิ์ Google Drive'),{code:'CATALOG_LOAD_FAILED'});
+      }
       // A newly created XStageKaraoke may contain only empty category folders or
       // a SoundFont uploaded first. It is not a broken catalog. Discard the
       // previous session's visible songs, but NEVER delete any Drive data.
@@ -5158,9 +5170,8 @@ function androidTvNativeBridgeReady(){
 }
 function isNativeAndroidTvMode(){
   try{
-    if(androidTvNativeBridgeReady()&&typeof window.XStageAndroid.isAndroidTvApp==='function'){
-      return !!window.XStageAndroid.isAndroidTvApp();
-    }
+    // The APK always uses its dedicated TV display, even on emulators/tablets.
+    if(androidTvNativeBridgeReady())return true;
   }catch{}
   try{return new URLSearchParams(location.search).get('source')==='android-tv';}
   catch{return false;}
@@ -5182,6 +5193,9 @@ function setupNativeAndroidTvUi(){
   }
   const queue=document.getElementById('stage-queue-toggle');
   if(queue){queue.tabIndex=-1;queue.hidden=true;queue.style.pointerEvents='none';}
+  // Touch and emulator users can open the same TV menu via the clock.
+  const clock=$('stage-clock');
+  if(clock){clock.tabIndex=0;clock.setAttribute('role','button');clock.setAttribute('aria-label','เปิดเมนูทีวี');clock.addEventListener('click',()=>window.XStageTvOpenMenu?.());}
 }
 
 let androidTvVerifiedConnectionSub='';
