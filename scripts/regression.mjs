@@ -502,14 +502,16 @@ assert.ok(androidMain.includes('callJavascript("window.XStageTvOpenMenu'),'Andro
 assert.ok(androidMain.includes('if (isTelevisionDevice())')&&androidMain.includes('window.XStageTvOpenMenu'),'Android TV SEARCH key must open TV quick menu instead of focusing hidden search');
 assert.ok(androidMain.includes('settings.setUseWideViewPort(true)')&&androidMain.includes('settings.setTextZoom(100)'),'Android TV WebView must use stable viewport and text scaling');
 assert.ok(androidManifest.includes('android:usesCleartextTraffic="false"')&&androidManifest.includes('android:hardwareAccelerated="true"'),'Android TV app must use HTTPS-only traffic and hardware acceleration');
-assert.ok(androidGradle.includes('b.setColor(java.awt.Color.WHITE)')&&androidGradle.includes('b.fillRect(0,0,320,180)'),'Android TV launcher banner must use a pure white 16:9 background');
-assert.ok(androidGradle.includes('rootProject.file("../assets/xstage-stage-logo.png")')&&
-          androidGradle.includes('splashFile.bytes = logoSource.bytes')&&
-          androidGradle.includes('b.drawImage(icon,17,28,115,115,null)')&&
-          androidGradle.includes('b.drawString("KARAOKE",142,100)')&&
-          androidGradle.includes('b.drawString("TV",143,122)')&&
-          androidGradle.includes('b.drawString("X-STAGE",142,65)'),
-          'Android TV must preserve original splash while using its dedicated Karaoke icon and navy text on a white 320x180 banner');
+const tvLauncherArtwork=fs.readFileSync(new URL('../android-tv/store-assets/xstage-tv-launcher-neon.jpg',import.meta.url));
+assert.equal((await import('node:crypto')).createHash('sha256').update(tvLauncherArtwork).digest('hex'),
+  'ca5591a97b007ab8e214d14635a861855dc533dd6cf4133aa79f749343bc0ffa','Use the approved dark TV launcher artwork');
+assert.ok(androidGradle.includes('inputs.file(launcherBannerSource)')&&
+  androidGradle.includes('ImageIO.read(launcherBannerSource)')&&
+  androidGradle.includes('banner.getWidth() != 320')&&androidGradle.includes('banner.getHeight() != 180')&&
+  androidGradle.includes('ImageIO.write(banner, "png", bannerFile)')&&
+  androidGradle.includes('splashFile.bytes = logoSource.bytes')&&
+  !androidGradle.includes('b.fillRect(0,0,320,180)'),
+  'Android TV must package the dedicated dark launcher banner without replacing the splash');
 assert.ok(androidGradle.includes('drawable-nodpi/xstage_tv_banner.png'),'TV launcher banner must use nodpi without Android density rescaling');
 assert.ok(androidGradle.includes('def label = "KARAOKE TV"')&&androidGradle.includes('g.fillPolygon([222,222,306]')&&!androidGradle.includes('g.drawImage(sourceLogo,iconLeft,iconTop,iconW,iconH,null)'),'Android launcher must render its own TV/play/remote icon, not the Web or stage-banner art');
 assert.ok(!androidGradle.includes('g.drawRoundRect(218,160,76,140')&&!androidGradle.includes('g.drawLine(205,398,307,398)'),'obsolete synthetic microphone launcher icon must not be regenerated');
