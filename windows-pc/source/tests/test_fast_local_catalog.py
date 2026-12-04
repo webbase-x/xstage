@@ -91,7 +91,7 @@ class FastLocalCatalogTests(unittest.TestCase):
         library = SharedSongLibrary(self.home, settings, database=active, fast_source=first["source"])
         rows = library.search("เพลงทดสอบ")
         self.assertEqual(len(rows), 1)
-        self.assertEqual(Path(library.get(rows[0]["id"])["path"]), self.file)
+        self.assertTrue(Path(library.get(rows[0]["id"])["path"]).samefile(self.file))
         with self.assertRaises(ValueError):
             validate_shared(self.home, active)
         with self.assertRaises(ValueError):
