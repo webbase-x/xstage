@@ -205,6 +205,51 @@
     return {ready:remoteCatalogReady(),catalogEpoch:remoteCatalogEpoch,
       catalogCount:state.nativeCatalog?Number(state.nativeCatalog.count)||0:state.songs?.length||0};
   }
+  // Expose only the currently available host controls to authenticated Owner.
+  const remoteMenuTargets=Object.freeze({
+    'open-library':'cloud-import-open','open-favorites':'mobile-favorites',
+    'open-tools':'mobile-more-tools','open-midi-keyboard':'midi-keyboard-toggle',
+    'video-lyrics':'video-lyrics-toggle','video-original':'video-original-toggle',
+    'soundfont-list':'xstage-soundfont-refresh'
+  });
+  function ownerMenuAvailable(el){return !!el&&!el.hidden&&!el.disabled;}
+  function ownerSettingsState(){
+    const font=byId('xstage-soundfont-select'),seek=ui.seek,volume=ui.volume;
+    const menu={};
+    for(const [action,id] of Object.entries(remoteMenuTargets))menu[action]=ownerMenuAvailable(byId(id));
+    return {menu,seekEnabled:!!seek&&!seek.disabled,volumeEnabled:!!volume&&!volume.disabled,
+      seek:Number(seek?.value)||0,
+      soundfont:{selected:String(font?.value||''),enabled:!!font&&!font.disabled&&typeof font.onchange==='function',
+        options:Array.from(font?.options||[]).filter(o=>o.value&&!o.disabled)
+          .map(o=>({value:String(o.value),label:String(o.textContent||o.text||o.label||o.value).slice(0,180)})),
+        status:String(byId('xstage-soundfont-local-status')?.textContent||byId('xstage-soundfont-scan-status')?.textContent||'').slice(0,300)},
+      videoLyrics:String(byId('video-lyrics-toggle')?.textContent||''),
+      videoOriginal:String(byId('video-original-toggle')?.textContent||'')};
+  }
+  function applyOwnerSetting(action,value){
+    if(action==='soundfont-select'){
+      const font=byId('xstage-soundfont-select'),next=String(value||'');
+      if(!font||font.disabled||typeof font.onchange!=='function'||!Array.from(font.options||[]).some(o=>o.value===next&&!o.disabled&&next))
+        throw Error('SoundFont ไม่อยู่ในรายการที่จอ TV อนุญาต');
+      if(font.value!==next){font.value=next;font.dispatchEvent(new Event('change',{bubbles:true}));}
+      if(font.value!==next)throw Error('จอ TV ไม่ยืนยัน SoundFont ที่เลือก');
+      return 'เลือก SoundFont แล้ว · ตรวจสถานะการโหลดบนจอ TV';
+    }
+    if(action==='seek-position'||action==='volume-set'){
+      const el=action==='seek-position'?ui.seek:ui.volume;
+      const max=action==='seek-position'?1000:100,n=Number(value);
+      if(!el||el.disabled||typeof value!=='number'||!Number.isInteger(n)||n<0||n>max)
+        throw Error('ค่าหรือตำแหน่งการเล่นไม่พร้อม');
+      el.value=String(n);el.dispatchEvent(new Event('input',{bubbles:true}));
+      return 'ส่งค่าควบคุมไปยังจอ TV แล้ว';
+    }
+    if(Object.prototype.hasOwnProperty.call(remoteMenuTargets,action)){
+      const el=byId(remoteMenuTargets[action]);
+      if(!ownerMenuAvailable(el))throw Error('เมนูนี้ยังไม่พร้อมบนจอ TV');
+      el.click();return action==='soundfont-list'?'กำลังตรวจรายการ SoundFont':'เปิดเมนู / ส่งคำสั่งบนจอ TV แล้ว';
+    }
+    return null;
+  }
   function snapshot(entry){
     const duration=Number.isFinite(ui.player.duration)?ui.player.duration:Number(state.current?.duration)||0;
     const eq=byId('xstage-eq-preset');
@@ -217,6 +262,7 @@
       midiKey:String(ui.songKey?.textContent||"คีย์ —"),midiKeyEnabled:entry?.role==="owner"&&!!byId("midi-key-up")&&!byId("midi-key-up").disabled,
       repeat:!!ui.repeat?.checked,speed:Number(ui.speed?.value)||1,eqPreset:String(eq?.value||'auto'),eqActive:!!window.XStageEqIsActive?.(),
       nativeAudioDirect:!!window.XStageNativeAudioBypass?.(),nativeMeterStatus:window.XStageNativeMeterStatus?.()?.status||'',
+      ownerSettings:entry?.role==='owner'?ownerSettingsState():null,
       visualSettings:entry?.role==='owner'&&typeof window.XStageRemoteVisualSettings==='function'?window.XStageRemoteVisualSettings('state'):null,
       updateAvailable:entry?.role==='owner'?(state.nativeUpdateAvailable||state.updateAvailable||null):null,
       updateStatus:entry?.role==='owner'?String(state.nativeUpdateStatus||''):'',
@@ -436,7 +482,7 @@
         await shareLibraryWithEmail(email);adminResult(entry,action,true,'แชร์คลังให้ '+email+' แล้ว');return;
       }else if(action==='qr-pause'){pausePairing();adminResult(entry,action,true,'พัก QR แล้ว · ผู้ใช้เดิมยังเชื่อมต่ออยู่');return;}
       else if(action==='qr-resume'){await resumePairing();adminResult(entry,action,true,'เปิด QR ใหม่แล้ว');return;}
-      else throw Error('ไม่รู้จักคำสั่งผู้ดูแล');
+      else {const message=applyOwnerSetting(action,value);if(!message)throw Error('ไม่รู้จักคำสั่งผู้ดูแล');adminResult(entry,action,true,message);broadcastStatus();return;}
       adminResult(entry,action,true,'ดำเนินการแล้ว');broadcastStatus();
     }catch(error){adminResult(entry,action,false,String(error?.message||'ดำเนินการไม่สำเร็จ'));}
   }

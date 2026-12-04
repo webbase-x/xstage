@@ -211,6 +211,8 @@
 
       <section class="admin-section">
        <h3>การเล่นขั้นสูง</h3>
+       <label>ตำแหน่งเล่นเพลง <input id="owner-seek" type="range" min="0" max="1000" value="0" disabled></label>
+       <label>ระดับเสียง <input id="owner-volume" type="range" min="0" max="100" value="80" disabled></label>
        <div class="admin-grid three">
         <button data-admin="previous" type="button">⏮ ก่อนหน้า</button>
         <button data-admin="restart" type="button">↺ เริ่มใหม่</button>
@@ -241,7 +243,10 @@
       </section>
 
       <section class="admin-section">
-       <h3>เสียง / EQ</h3>
+       <h3>เสียง / SoundFont / EQ</h3>
+       <label>ชุดเสียง MIDI <select id="owner-soundfont" disabled><option value="">รอรายการจากจอ TV</option></select></label>
+       <p id="owner-soundfont-state" class="remote-state" aria-live="polite"></p>
+       <div class="admin-grid"><button data-admin="soundfont-list" data-owner-menu type="button" disabled>ตรวจรายการ SoundFont</button></div>
        <label>EQ Preset
         <select id="owner-eq-preset"><option value="auto">AUTO</option><option value="flat">Flat</option><option value="pop">Pop</option><option value="rock">Rock</option><option value="jazz">Jazz</option><option value="vocal">Vocal</option><option value="edm">Dance / EDM</option><option value="acoustic">Acoustic</option><option value="classical">Classical</option></select>
        </label>
@@ -254,6 +259,10 @@
 
       <section class="admin-section">
        <h3>เวที / เนื้อร้อง</h3>
+       <div class="admin-grid">
+        <button data-admin="video-lyrics" data-owner-menu type="button" disabled>แสดง / ซ่อนเนื้อร้องวิดีโอ</button>
+        <button data-admin="video-original" data-owner-menu type="button" disabled>สลับภาพวิดีโอต้นฉบับ</button>
+       </div>
        <label>พื้นหลังเวที
         <select id="owner-background"><option value="neon">เวทีนีออน</option><option value="photo">ภาพเวที</option><option value="deep-blue">น้ำเงินเข้ม</option></select>
        </label>
@@ -276,6 +285,16 @@
        <div id="owner-history-list" class="remote-state"></div>
       </section>
 
+      <section class="admin-section">
+       <h3>จัดการคลังและเครื่องมือบนจอ TV</h3>
+       <div class="admin-grid">
+        <button data-admin="open-library" data-owner-menu type="button" disabled>เปิดจัดการคลัง Google Drive</button>
+        <button data-admin="open-favorites" data-owner-menu type="button" disabled>เปิดรายการเพลงโปรด</button>
+        <button data-admin="open-midi-keyboard" data-owner-menu type="button" disabled>เปิดคีย์บอร์ด MIDI</button>
+        <button data-admin="open-tools" data-owner-menu type="button" disabled>เปิดเครื่องมือขั้นสูง</button>
+       </div>
+       <p class="remote-state">เมนูที่ต้องเลือกไฟล์หรือยืนยันสิทธิ์จะแสดงบนจอ TV</p>
+      </section>
       <section class="admin-section">
        <h3>แชร์คลังเพลง</h3>
        <div class="admin-inline"><input id="owner-share-email" type="email" placeholder="อีเมล Google ผู้รับ"><button id="owner-share" type="button">แชร์อ่านอย่างเดียว</button></div>
@@ -307,6 +326,6 @@
  <script src="config.js?v=1228"></script>
  <script src="https://accounts.google.com/gsi/client" defer></script>
  <script src="assets/vendor/peerjs.min.js?v=1228" defer></script>
- <script src="remote.js?v=1228-auto-status" defer></script>
+ <script src="remote.js?v=1228-owner-settings" defer></script>
 </body>
 </html>
