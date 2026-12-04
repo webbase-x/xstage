@@ -5303,7 +5303,7 @@ function ensureAndroidTvQrLibrary(){
     if(stale)stale.remove();
     const script=document.createElement('script');
     script.id='xstage-qrcode';
-    script.src='./assets/vendor/qrcode.min.js?v=1229';
+    script.src='./assets/vendor/qrcode.min.js?v=1230';
     script.async=true;
     let done=false;
     const finish=error=>{
