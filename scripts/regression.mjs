@@ -914,7 +914,7 @@ assert.ok(noRootBranch.includes('state.songs=[]') &&
           noRootBranch.includes("สร้าง '+driveLayout.root") &&
           noRootBranch.includes('setSharedLibraryGate(true') &&
           !noRootBranch.includes('if(instant){'),
-          'Empty Drive should show a clean catalog and actionable first-upload instructions');
+          'Empty WEB Drive should show a clean catalog and actionable first-upload instructions');
 
 // Newly created XStageKaraoke may be empty or contain SOUNDFONT first. The
 // player should stay usable with 0 entries, not throw a missing DB error.
@@ -925,7 +925,9 @@ assert.ok(missingPointerBranch.includes('state.songs=[]') &&
           missingPointerBranch.includes("ui.songTotal.textContent='0 เพลง'") &&
           missingPointerBranch.includes('setAndroidTvStageAccess(true,account.sub)') &&
           missingPointerBranch.includes('songs.sqlite3'),
-          'Empty or SoundFont-first XStageKaraoke must show a clean 0-song stage');
+          'Empty WEB catalog must show a clean 0-song stage');
+assert.ok(noRootBranch.includes("if(nativeCatalogBridgeAvailable())")&&noRootBranch.includes("code:'CATALOG_LOAD_FAILED'"),'APK missing root must enter actionable retry instead of an empty stage');
+assert.ok(missingPointerBranch.includes("if(nativeCatalogBridgeAvailable())")&&missingPointerBranch.includes("code:'CATALOG_LOAD_FAILED'"),'APK missing DB must enter actionable retry instead of an empty stage');
 assert.ok(app.includes("พบ songs.sqlite3 ซ้ำใน DB"),
           'Duplicate current pointers must remain an explicit integrity error');
 
@@ -991,13 +993,14 @@ assert.ok(androidGradle.includes('splashFile.bytes = logoSource.bytes'),'the exa
 assert.ok(singerStage.includes('class="stage-official-banner"'),'separate singer stage must use one original image');
 
 const stageParityStart=css.lastIndexOf('/* v1.0.91: Android TV stage shares the WEB stage design exactly.');
-assert.ok(stageParityStart>0,'shared WEB / Android TV stage parity rules must be last');
-const stageParity=css.slice(stageParityStart);
-assert.ok(!/\.stage-(?:hero|brand-lockup|brand-scene|brand-side-viz|brand-spectrum):not\(\.xstage-native-tv\)/.test(stageParity),
-  'stage hero and visualizers must stay aligned between Web and Android TV; responsive toolbar controls may differ');
-assert.ok(stageParity.includes('top:37%!important')&&stageParity.includes('width:min(72cqw,760px)!important'),'all devices must share the exact stationary Web hero geometry');
-assert.ok(stageParity.includes('grid-template-columns:minmax(0,1fr) minmax(0,4fr) minmax(0,1fr)!important'),'both stages must share the same EQ/banner/EQ layout');
-assert.ok(stageParity.includes('height:clamp(36px,9cqh,110px)!important'),'live EQ side meters must match Web');
-assert.ok(stageParity.includes('#stage-viz-wave{display:none!important}'),'web and TV use the same EQ visualizer placement');
-assert.ok(stageParity.includes('z-index:90!important')&&stageParity.includes('z-index:100!important'),'lyrics must be above the banner without blocking controls');
-assert.ok(stageParity.includes('.stage:not(.playing) .stage-hero')&&stageParity.includes('.stage.playing .stage-hero'),'TV and Web banners may not move or shrink while singing');
+const restoredStageStart=css.lastIndexOf('/* Build 1231: restore the dedicated APK display-only stage');
+assert.ok(stageParityStart>0&&restoredStageStart>stageParityStart,'APK-specific overrides must follow shared WEB rules');
+const webStage=css.slice(stageParityStart,restoredStageStart);
+const apkStage=css.slice(restoredStageStart);
+assert.ok(webStage.includes('top:37%!important')&&webStage.includes('width:min(72cqw,760px)!important'),'WEB keeps centered stationary hero');
+assert.ok(webStage.includes('grid-template-columns:minmax(0,1fr) minmax(0,4fr) minmax(0,1fr)!important'),'WEB retains EQ/banner/EQ layout');
+assert.ok(apkStage.includes('.stage.tv-display-only')&&apkStage.includes('transform:none!important'),'APK keeps dedicated fixed brand layout');
+assert.ok(apkStage.includes('.stage-search-slot')&&apkStage.includes('.transport-main')&&apkStage.includes('display:none!important'),'APK hides web chrome');
+assert.ok(apkStage.includes('#stage-clock')&&apkStage.includes('#remote-pair-panel:not([hidden])'),'APK clock and QR remain visible');
+assert.ok(apkStage.includes('#lyrics')&&apkStage.includes('z-index:90!important'),'lyrics above visual elements');
+
