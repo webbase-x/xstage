@@ -199,6 +199,7 @@ class Inspector:
                 '.wma': head.startswith(asf), '.wmv': head.startswith(asf),
                 '.mp4': head[4:8] == b'ftyp', '.mov': head[4:8] in (b'ftyp', b'moov', b'mdat', b'wide'),
                 '.mkv': head.startswith(bytes.fromhex('1a45dfa3')),
+                '.webm': head.startswith(bytes.fromhex('1a45dfa3')) and b'webm' in head[:4096],
                 '.mpg': head.startswith((b'\x00\x00\x01\xba', b'\x00\x00\x01\xb3')),
                 '.mpeg': head.startswith((b'\x00\x00\x01\xba', b'\x00\x00\x01\xb3')),
             }

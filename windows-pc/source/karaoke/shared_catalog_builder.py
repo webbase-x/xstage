@@ -33,7 +33,7 @@ MAX_XSK_MEDIA = 128 * 1048576
 # Intersection of native PC and browser media containers. Other formats need
 # a separate conversion/codec contract; never silently relabel them.
 PORTABLE_AUDIO = {".mp3", ".m4a", ".wav", ".aac", ".flac", ".ogg", ".oga"}
-PORTABLE_VIDEO = {".mp4"}
+PORTABLE_VIDEO = {".mp4", ".webm"}
 PORTABLE_MEDIA = PORTABLE_AUDIO | PORTABLE_VIDEO
 SCHEMA = """
 CREATE TABLE catalog_meta (key TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL);

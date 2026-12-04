@@ -15,7 +15,7 @@ from uuid import uuid4
 
 MIDI_EXT = {".mid", ".midi", ".kar", ".emk", ".xsk", ".xmid"}
 AUDIO_EXT = {".wav", ".mp3", ".wma", ".m4a", ".aac", ".flac", ".ogg", ".oga"}
-VIDEO_EXT = {".mp4", ".avi", ".mpg", ".mpeg", ".wmv", ".mkv", ".mov"}
+VIDEO_EXT = {".mp4", ".avi", ".mpg", ".mpeg", ".wmv", ".mkv", ".mov", ".webm"}
 SUPPORTED = MIDI_EXT | AUDIO_EXT | VIDEO_EXT
 
 
