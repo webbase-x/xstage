@@ -406,7 +406,7 @@
       $('remote-volume-label').textContent=data.muted?'ปิดเสียง · '+volumeText:volumeText;
       const mute=$('remote-mute');mute.setAttribute('aria-pressed',String(!!data.muted));mute.textContent=data.muted?'🔇 เปิดเสียง':'🔊 ปิดเสียง';
       if(role==='owner'){
-        $('owner-midi-key').textContent=String(data.midiKey||'คีย์ —');
+        if($('owner-midi-key'))$('owner-midi-key').textContent=String(data.midiKey||'คีย์ —');
         for(const button of document.querySelectorAll('[data-admin="midi-key-down"],[data-admin="midi-key-up"]'))button.disabled=!data.midiKeyEnabled;
         $('owner-medley').setAttribute('aria-pressed',String(!!data.medley));
         $('owner-medley').textContent=data.medley?'♫ ปิดเมดเลย์':'♫ เปิดเมดเลย์';
