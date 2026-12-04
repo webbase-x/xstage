@@ -2601,7 +2601,7 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
     if(authId!==state.authId)return;
     if(!roots.length){
       if(nativeCatalogBridgeAvailable()){
-        throw Object.assign(Error('Google เชื่อมต่อแล้ว แต่ APK ไม่พบโฟลเดอร์คลังเพลงที่ได้รับสิทธิ์ · ตรวจบัญชีและสิทธิ์เข้าถึงใน X-Stage Karaoke Online แล้วลองโหลดฐานใหม่'),{code:'CATALOG_LOAD_FAILED'});
+        throw Object.assign(Error('Google เชื่อมต่อแล้ว แต่ APK ไม่พบโฟลเดอร์คลังเพลงที่ได้รับสิทธิ์ · ตรวจบัญชีและสิทธิ์เข้าถึงใน X-Stage Karaoke Online แล้วลองโหลดฐานใหม่'),{code:'CATALOG_LOAD_FAILED',needsDriveConsent:true});
       }
       // A verified empty Drive is NOT a valid cached library. An account
       // whose XStageKaraoke was deleted must never show ghost songs that fail 404.
@@ -2695,7 +2695,7 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
     if(!instant)showCatalogLoading('กำลังเปิดคลังเพลง','กำลังตรวจรุ่นฐาน SQLite3…',34);
     if(!canonical.length){
       if(nativeCatalogBridgeAvailable()){
-        throw Object.assign(Error(dbId?'พบโฟลเดอร์ DB แต่ไม่พบ songs.sqlite3 ที่ APK ได้รับสิทธิ์ · ตรวจไฟล์และสิทธิ์ Google Drive':'ไม่พบโฟลเดอร์ DB ที่ APK ได้รับสิทธิ์ในคลังหลัก · ตรวจคลังและสิทธิ์ Google Drive'),{code:'CATALOG_LOAD_FAILED'});
+        throw Object.assign(Error(dbId?'พบโฟลเดอร์ DB แต่ไม่พบ songs.sqlite3 ที่ APK ได้รับสิทธิ์ · ตรวจไฟล์และสิทธิ์ Google Drive':'ไม่พบโฟลเดอร์ DB ที่ APK ได้รับสิทธิ์ในคลังหลัก · ตรวจคลังและสิทธิ์ Google Drive'),{code:'CATALOG_LOAD_FAILED',needsDriveConsent:true});
       }
       // A newly created XStageKaraoke may contain only empty category folders or
       // a SoundFont uploaded first. It is not a broken catalog. Discard the
@@ -5368,7 +5368,7 @@ function ensureAndroidTvQrLibrary(){
     if(stale)stale.remove();
     const script=document.createElement('script');
     script.id='xstage-qrcode';
-    script.src='./assets/vendor/qrcode.min.js?v=1231';
+    script.src='./assets/vendor/qrcode.min.js?v=1232';
     script.async=true;
     let done=false;
     const finish=error=>{
@@ -5384,7 +5384,7 @@ function ensureAndroidTvQrLibrary(){
   return androidTvQrLibraryPromise;
 }
 window.XStageEnsureQrLibrary=ensureAndroidTvQrLibrary;
-async function renderAndroidTvLoginQr(url){
+async function renderAndroidTvLoginQr(url,fallback='เปิด google.com/device บนมือถือ แล้วกรอกรหัสด้านขวา'){
   const sequence=++androidTvQrRenderSequence;
   const canvas=$('android-tv-auth-qr');
   const wait=$('android-tv-auth-qr-wait');
@@ -5404,7 +5404,7 @@ async function renderAndroidTvLoginQr(url){
     if(wait)wait.hidden=true;
   }catch{
     if(sequence!==androidTvQrRenderSequence)return;
-    if(wait){wait.hidden=false;wait.textContent='เปิด google.com/device บนมือถือ แล้วกรอกรหัสด้านขวา';}
+    if(wait){wait.hidden=false;wait.textContent=fallback;}
   }
 }
 function showAndroidTvAuthPanel(){
@@ -5532,6 +5532,15 @@ window.XStageReceiveAndroidToken=async(token,expiresIn=3600)=>{
         $('android-tv-auth-url').textContent='ไม่ต้องสแกน QR ใหม่';
         $('android-tv-auth-code').textContent='SQLite';
         $('android-tv-auth-status').textContent='เชื่อมต่อ Google สำเร็จ · '+String(error.message||'เปิดฐานเพลงไม่สำเร็จ');
+        // Missing Drive files may require a per-file grant on the user's phone, not another TV login.
+        if(error?.needsDriveConsent){
+          const consentUrl='https://webbase-x.github.io/xstage/tv-drive-consent.html';
+          $('android-tv-auth-title').textContent='อนุญาตไฟล์คลังเพลง Google Drive';
+          $('android-tv-auth-url').textContent='สแกน QR เพื่ออนุญาตไฟล์เดิม';
+          $('android-tv-auth-code').textContent='Drive';
+          $('android-tv-auth-status').textContent='Google เชื่อมต่อแล้ว · เปิด '+consentUrl+' บนมือถือ เลือกคลัง / DB / songs.sqlite3 แล้วกดลองโหลดฐานใหม่';
+          void renderAndroidTvLoginQr(consentUrl,'เปิด '+consentUrl+' บนมือถือ');
+        }
         const retry=$('android-tv-auth-retry');retry.hidden=false;retry.textContent='ลองโหลดฐานเพลงใหม่';
         const library=$('android-tv-auth-library');if(library)library.hidden=false;
         setStatus('เชื่อมต่อ Google สำเร็จ · '+String(error.message||'เปิดฐานเพลงไม่สำเร็จ'),'error');
