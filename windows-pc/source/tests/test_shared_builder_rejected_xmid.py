@@ -98,7 +98,7 @@ class RejectedXmidTests(unittest.TestCase):
     def test_installed_pc_can_publish_with_program_files_root_read_only(self):
         from karaoke.local_master import activate
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp).resolve()
             home = root / "Installed"
             home.mkdir()
             (home / "DB").mkdir()
