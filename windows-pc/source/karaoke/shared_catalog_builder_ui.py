@@ -201,8 +201,8 @@ def open_builder(app, initial_root=None, *, parent=None):
                 if error:
                     state["approved"] = None
                     status.set("ไม่สำเร็จ · "+error+rejected_note+" · เก็บต้นฉบับและงานที่บันทึกแล้วไว้")
-                    if rejected:
-                        messagebox.showwarning("XMID ไม่ผ่าน", str(error) + "\n" + str(rejected[0]["path"]) + "\n" + (report or report_error), parent=panel)
+                    messagebox.showwarning("สร้างฐาน SQLite ไม่สำเร็จ", str(error) +
+                        ("\nXMID ไม่ผ่าน " + str(len(rejected)) + " รายการ\n" + (report or report_error) if rejected else ""), parent=panel)
                     return
                 summary = (" · ใหม่ " + str(result.get("added", 0)) +
                            " · เปลี่ยน " + str(result.get("changed", 0)) +
