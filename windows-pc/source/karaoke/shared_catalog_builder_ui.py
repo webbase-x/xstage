@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import threading
+import json
+import os
+import tempfile
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 from pathlib import Path
@@ -21,8 +24,14 @@ def open_builder(app, initial_root=None, *, parent=None):
               font=("Leelawadee UI", 17, "bold")).pack(anchor="w")
     ttk.Label(frame, text="ไฟล์เพลงอยู่ที่ใดก็ได้ · ฐานหลัก PC อยู่ในโฟลเดอร์ติดตั้ง DB/songs.sqlite3",
               style="Muted.TLabel").pack(anchor="w", pady=(6, 15))
-    row = ttk.Frame(frame)
-    row.pack(fill="x", pady=(2, 12))
+    step1 = ttk.LabelFrame(frame, text="1. เลือกคลังเพลง", padding=10)
+    step1.pack(fill="x", pady=(0, 8))
+    step2 = ttk.LabelFrame(frame, text="2. สร้างฐานร่วม", padding=10)
+    step2.pack(fill="x", pady=(0, 8))
+    step3 = ttk.LabelFrame(frame, text="3. ใช้ร่วมกับ WEB / APK (ถ้าต้องการ)", padding=10)
+    step3.pack(fill="x", pady=(0, 8))
+    row = ttk.Frame(step1)
+    row.pack(fill="x")
     saved_root = remembered_drive_root(app.settings)
     folder = tk.StringVar(value=str(initial_root or app.settings.get("catalog_source") or saved_root))
     target = tk.StringVar(value=saved_root)
@@ -34,9 +43,9 @@ def open_builder(app, initial_root=None, *, parent=None):
         if name and not state["busy"]:
             set_source(name)
     ttk.Button(row, text="เปลี่ยนต้นทางเพลง…", command=select).pack(side="left")
-    target_row = ttk.Frame(frame)
+    target_row = ttk.Frame(step3)
     target_row.pack(fill="x", pady=(0, 8))
-    ttk.Label(target_row, text="สำเนา DB Online").pack(side="left", padx=(0, 8))
+    ttk.Label(target_row, text="คลัง Google Drive").pack(side="left", padx=(0, 8))
     ttk.Entry(target_row, textvariable=target, state="readonly", width=20).pack(side="left", fill="x", expand=True)
     def change_target():
         if state["busy"] or getattr(app, "_shared_build_busy", False):
@@ -51,18 +60,48 @@ def open_builder(app, initial_root=None, *, parent=None):
                 status.set(str(exc))
     ttk.Button(target_row, text="เปลี่ยนคลัง…", command=change_target).pack(side="left", padx=(8, 0))
 
-    ttk.Label(frame, text="ฐานหลัก PC: " + str(Path(getattr(app, "home", app.data_dir)) / "DB" / "songs.sqlite3"), style="Muted.TLabel", wraplength=640).pack(anchor="w", pady=5)
+    ttk.Label(step2, text="ฐานหลัก PC: " + str(Path(getattr(app, "home", app.data_dir)) / "DB" / "songs.sqlite3"), style="Muted.TLabel", wraplength=640).pack(anchor="w", pady=5)
     full_verify = tk.BooleanVar(value=False)
-    ttk.Checkbutton(frame, text="ตรวจแพ็กเกจใหม่ทั้งหมด (ช้ากว่า)", variable=full_verify).pack(anchor="w")
+    allow_rejected = tk.BooleanVar(value=False)
+    report_path = tk.StringVar(value="")
+    ttk.Label(step2, text="สร้างจากไฟล์เพลงโดยตรง · เปิดโปรแกรมใหม่เมื่อสร้างเสร็จ",
+              style="Muted.TLabel", wraplength=720).pack(anchor="w")
     status = tk.StringVar(value="เลือกต้นทางเพลง แล้วสร้างฐาน PC · คัดลอกฐานไป Drive ได้ภายหลัง")
-    ttk.Label(frame, textvariable=status, style="Muted.TLabel",
+    ttk.Label(step2, textvariable=status, style="Muted.TLabel",
               wraplength=860).pack(fill="x", pady=8)
-    progress = ttk.Progressbar(frame, mode="determinate", maximum=100)
+    progress = ttk.Progressbar(step2, mode="determinate", maximum=100)
     progress.pack(fill="x", pady=(7, 16))
     state = {"busy": False, "approved": None, "closed": False}
     stop = threading.Event()
-    buttons = ttk.Frame(frame)
-    buttons.pack(fill="x", pady=(4, 10))
+    buttons = ttk.Frame(step2)
+    buttons.pack(fill="x")
+    online_actions = ttk.Frame(step3)
+    online_actions.pack(fill="x", pady=4)
+    advanced = ttk.Frame(frame, padding=8)
+    def toggle_advanced():
+        if advanced.winfo_manager():
+            advanced.pack_forget()
+            advanced_toggle.configure(text="เครื่องมือเพิ่มเติม ▸")
+        else:
+            advanced.pack(fill="x", pady=4)
+            advanced_toggle.configure(text="เครื่องมือเพิ่มเติม ▾")
+    advanced_toggle = ttk.Button(frame, text="เครื่องมือเพิ่มเติม ▸", command=toggle_advanced)
+    advanced_toggle.pack(anchor="w", pady=4)
+    ttk.Checkbutton(advanced, text="ตรวจแพ็กเกจใหม่ทั้งหมด (ช้ากว่า)", variable=full_verify).pack(anchor="w")
+    ttk.Checkbutton(advanced, text="อนุญาตสร้างเฉพาะเพลงที่ผ่าน (อาจไม่รวมเพลงเดิมที่อ่านไม่ได้)",
+                    variable=allow_rejected).pack(anchor="w")
+    ttk.Label(advanced, text="ไม่ลบไฟล์เพลง · ฐานเดิมไม่ถูกแทนที่เมื่อพบ XMID ไม่ผ่าน เว้นแต่ยืนยัน",
+              wraplength=720, style="Muted.TLabel").pack(anchor="w")
+    extra_actions = ttk.Frame(advanced)
+    extra_actions.pack(fill="x", pady=4)
+    def open_report():
+        if report_path.get():
+            try:
+                os.startfile(report_path.get())
+            except (OSError, AttributeError):
+                messagebox.showinfo("รายงาน XMID", report_path.get(), parent=panel)
+    report_button = ttk.Button(buttons, text="รายงานข้อผิดพลาด", command=open_report)
+
 
     def update(info, message):
         if state["closed"]:
@@ -75,7 +114,7 @@ def open_builder(app, initial_root=None, *, parent=None):
                 progress.configure(value=min(100, info.get("scanned", 0) * 100 / total))
             status.set(message + " · " + str(info.get("scanned", 0)) + " / " +
                        str(total) + " · พร้อม " + str(info.get("accepted", 0)) +
-                       " · MIDI ซ้ำ " + str(info.get("duplicates", 0)) + " · ใช้ผลเดิม " + str(info.get("reused", 0)))
+                       " · MIDI ซ้ำ " + str(info.get("duplicates", 0)) + " · ใช้ผลเดิม " + str(info.get("reused", 0)) + " · XMID ไม่ผ่าน " + str(info.get("rejected", 0)))
         try:
             app.after(0, paint)
         except RuntimeError:
@@ -94,50 +133,76 @@ def open_builder(app, initial_root=None, *, parent=None):
         except (ValueError, OSError) as exc:
             status.set(str(exc))
             return
+        permit_partial = bool(allow_rejected.get())
         if publish and not messagebox.askyesno(
                 "สร้างฐาน SQLite สำหรับ PC / Web / APK",
                 "สร้าง SQLite มาตรฐานร่วม PC / WEB / APK จากไฟล์เพลงโดยตรง\n"
                 "ต้นทาง: " + str(source) + "\n"
-                "ไม่คัดลอกเพลงหรือเชื่อม Google Drive\nเปิดโปรแกรมใหม่เพื่อใช้ฐานที่สร้าง",
+                "ไม่คัดลอกเพลงหรือเชื่อม Google Drive\nเปิดโปรแกรมใหม่เพื่อใช้ฐานที่สร้าง" +
+                ("\nยืนยันสร้างเฉพาะเพลงที่ผ่าน แม้บางเพลงเดิมจะไม่รวมในฐานใหม่" if permit_partial else ""),
                 parent=panel, default="no"):
             return
+        allow_rejected.set(False)  # consent applies to this build only
         selected_library = root
         selected_source = source
         verify_all = full_verify.get()
         state["busy"] = True
         app._shared_build_busy = True
         stop.clear()
-        inspect.configure(state="disabled")
-        confirm.configure(state="disabled")
+        for button in (inspect, confirm, export_button, sync_button, import_button):
+            button.configure(state="disabled")
         cancel.configure(state="normal")
         status.set("กำลังตรวจ XMID/XSK2/KAR/MIDI+JSON ใน SONGS…")
+        report_path.set("")
+        report_button.pack_forget()
         def work():
             error = None
+            rejected = []
+            report = ""
+            report_error = ""
             try:
                 result = builder.build_pc(selected_library, selected_source,
                                           progress=update, cancel=stop, publish=publish,
                                           cache_dir=Path(app.data_dir) / "index-cache",
-                                          full_verify=verify_all, deduplicate=not publish)
+                                          full_verify=verify_all, deduplicate=not publish,
+                                          rejected=rejected, allow_rejected=permit_partial)
                 result["root"] = str(selected_library)
             except Exception as exc:
                 result, error = None, str(exc)
+            if rejected:
+                try:
+                    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".json",
+                            prefix="xmid-rejected-", dir=app.data_dir, delete=False) as handle:
+                        json.dump({"source": str(selected_source), "count": len(rejected),
+                                   "rejected": rejected}, handle, ensure_ascii=False, indent=2)
+                        report = handle.name
+                except OSError as exc:
+                    report_error = str(exc)
             def finish():
                 app._shared_build_busy = False
                 if state["closed"]:
                     return
                 state["busy"] = False
-                inspect.configure(state="normal")
-                confirm.configure(state="normal")
+                for button in (inspect, confirm, export_button, sync_button, import_button):
+                    button.configure(state="normal")
                 cancel.configure(state="disabled")
+                report_path.set(report)
+                if report:
+                    report_button.pack(side="left", padx=8)
+                rejected_note = (" · XMID ไม่ผ่าน " + str(len(rejected)) + " รายการ" if rejected else "")
+                if report_error:
+                    rejected_note += " · บันทึกรายงานไม่ได้: " + report_error
                 if error:
                     state["approved"] = None
-                    status.set("ไม่สำเร็จ · "+error+" · เก็บต้นฉบับและงานที่บันทึกแล้วไว้")
+                    status.set("ไม่สำเร็จ · "+error+rejected_note+" · เก็บต้นฉบับและงานที่บันทึกแล้วไว้")
+                    if rejected:
+                        messagebox.showwarning("XMID ไม่ผ่าน", str(error) + "\n" + str(rejected[0]["path"]) + "\n" + (report or report_error), parent=panel)
                     return
                 summary = (" · ใหม่ " + str(result.get("added", 0)) +
                            " · เปลี่ยน " + str(result.get("changed", 0)) +
                            " · ย้าย " + str(result.get("moved", 0)) +
                            " · ไม่พบ " + str(result.get("removed", 0)) +
-                           " · เดิม " + str(result.get("unchanged_files", 0)))
+                           " · เดิม " + str(result.get("unchanged_files", 0)) + rejected_note)
                 if not publish:
                     state["approved"] = requested
                     confirm.configure(state="normal" if result["accepted"] else "disabled")
@@ -153,8 +218,8 @@ def open_builder(app, initial_root=None, *, parent=None):
                     app.save_settings()
                     app.settings["catalog_source"] = requested
                     app.save_settings()
-                    messagebox.showinfo("สร้างฐานเพลงสำเร็จ",
-                        "สร้างฐาน SQLite ร่วมสำเร็จ · ไม่ได้ส่งไป Drive" +
+                    messagebox.showinfo("สร้างฐานเพลงแล้ว" if rejected else "สร้างฐานเพลงสำเร็จ",
+                        ("ฐานไม่ครบ · ข้าม XMID " + str(len(rejected)) + " รายการ\n" + (report or report_error) if rejected else "สร้างฐาน SQLite ร่วมสำเร็จ") + " · ไม่ได้ส่งไป Drive" +
                         "\nเปิดโปรแกรมใหม่เพื่อใช้งานฐานหลักใน DB/songs.sqlite3",
                         parent=panel)
                     status.set(("ฐาน SQLite ไม่เปลี่ยนแปลง " if result.get("unchanged") else "อัปเดต SQLite สำเร็จ ")+str(result["accepted"]) +
@@ -173,9 +238,9 @@ def open_builder(app, initial_root=None, *, parent=None):
         threading.Thread(target=work, daemon=True,
                          name="xstage-shared-sqlite-pc-build").start()
 
-    inspect = ttk.Button(buttons, text="ตรวจเพลงซ้ำจากต้นทาง", command=lambda: submit(False))
+    inspect = ttk.Button(extra_actions, text="ตรวจสอบคลัง / เพลงซ้ำ", command=lambda: submit(False))
     inspect.pack(side="left", padx=(0, 10))
-    confirm = ttk.Button(buttons, text="สร้าง/อัปเดตฐานร่วม",
+    confirm = ttk.Button(buttons, text="สร้าง / อัปเดตฐานร่วม", style="Accent.TButton",
                          command=lambda: submit(True))
     confirm.pack(side="left", padx=(0, 10))
     cancel = ttk.Button(buttons, text="หยุดอย่างปลอดภัย",
@@ -189,6 +254,8 @@ def open_builder(app, initial_root=None, *, parent=None):
             return
         if not target.get():
             change_target()
+        if not target.get():
+            return
         try:
             _, root = drive_library(target.get(), explicit=True, remembered=target.get())
             destination = root / "DB" / "songs.sqlite3"
@@ -242,6 +309,8 @@ def open_builder(app, initial_root=None, *, parent=None):
             return
         if not target.get():
             change_target()
+        if not target.get():
+            return
         try:
             _, root = drive_library(target.get(), explicit=True, remembered=target.get())
             source = Path(app.settings.get("shared_source_songs") or (Path(app.home) / "SONGS"))
@@ -278,7 +347,7 @@ def open_builder(app, initial_root=None, *, parent=None):
                 app._shared_build_busy = False
                 state["busy"] = False
                 if not state["closed"]:
-                    for button in (inspect, confirm, export_button, sync_button):
+                    for button in (inspect, confirm, export_button, sync_button, import_button):
                         button.configure(state="normal")
                     cancel.configure(state="disabled")
                     status.set(message)
@@ -296,13 +365,13 @@ def open_builder(app, initial_root=None, *, parent=None):
             return
         if not target.get():
             change_target()
+        if not target.get():
+            return
         try:
             _, root = drive_library(target.get(), explicit=True, remembered=target.get())
             if not folder.get().strip():
                 raise ValueError("เลือกคลังเพลง PC ก่อนนำเข้าฐาน")
-            source = Path(folder.get()).resolve(strict=True)
-            if (source / "SONGS").is_dir():
-                source = source / "SONGS"
+            source = builder.pc_song_root(folder.get())
             pull = messagebox.askyesnocancel("นำเข้า DB Online",
                     "ใช่: คัดลอกเฉพาะเพลงที่ขาดจาก Drive เข้า PC แล้วตรวจฐาน\n"
                     "ไม่: ตรวจเพลง PC ที่มีอยู่เท่านั้น\n"
@@ -347,17 +416,16 @@ def open_builder(app, initial_root=None, *, parent=None):
                 pass
         threading.Thread(target=worker, daemon=True, name="xstage-portable-import").start()
 
-    import_button = ttk.Button(buttons, text="นำเข้า DB Online", command=import_database)
+    import_button = ttk.Button(extra_actions, text="นำฐาน Online มาใช้บน PC", command=import_database)
     import_button.pack(side="left", padx=8)
 
-    sync_button = ttk.Button(buttons, text="Sync เพลงตามฐาน PC", command=sync_songs)
+    sync_button = ttk.Button(online_actions, text="ส่งเพลงที่ขาด (ถ้ามี)", command=sync_songs)
     sync_button.pack(side="left", padx=8)
 
-    export_button = ttk.Button(buttons, text="คัดลอกฐานไป Google Drive", command=export_database)
+    export_button = ttk.Button(online_actions, text="ส่งฐานร่วมไป Drive", command=export_database)
     export_button.pack(side="left", padx=8)
 
-    ttk.Label(frame, text="ใช้ Sync เพลงตามฐาน PC ก่อนคัดลอก DB · ตรวจสถานะ Google Drive ซิงก์ "
-              "· SQLite ของ Song Studio Pro ยังแยก · ไม่มีการลบไฟล์เพลงต้นฉบับ",
+    ttk.Label(step3, text="ถ้าเพลงอยู่ในคลัง Drive นี้แล้ว ให้ส่งฐานได้เลย · หากอยู่คนละคลัง ให้ส่งเพลงที่ขาดก่อน · รอ Drive ซิงก์เสร็จ",
               style="Muted.TLabel", wraplength=860).pack(anchor="w")
     def set_source(value):
         if not state["busy"]:
