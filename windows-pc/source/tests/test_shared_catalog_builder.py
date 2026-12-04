@@ -100,6 +100,41 @@ class SharedPcBuilderTests(unittest.TestCase):
             build(self.root, cache_dir=cache)
         self.assertEqual(dbfile.read_bytes(), original)
 
+    def test_webm_timed_sidecar_shared_schema_and_native_video_classification(self):
+        from karaoke.library import VIDEO_EXT
+        from karaoke.ingest import Inspector
+        from karaoke.shared_drive_sync import FORMATS, _flat_relative
+        from karaoke.shared_catalog_builder import _pc_id
+        import hashlib
+        video = self.songs / "20003.webm"
+        # Synthetic EBML header fixture; verifies indexing, not codec playback.
+        video.write_bytes(bytes.fromhex("1a45dfa387428284") + b"webm")
+        video.with_suffix(".json").write_text(json.dumps({
+            "schemaVersion": 1, "songCode": "20003", "title": "Video",
+            "artist": "Artist", "lines": [{"startTime": 0, "text": "Test"}]}),
+            encoding="utf-8")
+        self.assertIn(".webm", VIDEO_EXT)
+        self.assertEqual(Inspector().inspect(video)[0]["kind"], "VIDEO")
+        self.assertIn(".midi", FORMATS["SONGS"])
+        self.assertEqual(_flat_relative(Path("20004.midi"), "SONGS"),
+                         Path("MIDI/MID/SONG/2/20004.midi"))
+        result = build(self.root)
+        self.assertEqual(result["accepted"], 2)
+        with closing(sqlite3.connect(self.root / "DB/songs.sqlite3")) as db:
+            ident, kind, payload = db.execute(
+                "SELECT id,kind,payload FROM songs WHERE source_format='WEBM'").fetchone()
+            self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+        row = json.loads(payload)
+        self.assertEqual(kind, "VIDEO")
+        self.assertEqual(ident, _pc_id("browser/" + hashlib.md5(video.read_bytes()).hexdigest()))
+        self.assertEqual(row["video"], row["audio"])
+        self.assertTrue(row["lyrics"]["path"].endswith("20003.json"))
+        before = (self.root / "DB/songs.sqlite3").read_bytes()
+        video.write_bytes(bytes.fromhex("1a45dfa3") + b"matroska")
+        with self.assertRaisesRegex(ValueError, "ส่วนหัวไฟล์"):
+            build(self.root)
+        self.assertEqual((self.root / "DB/songs.sqlite3").read_bytes(), before)
+
     def test_media_extension_is_not_sufficient_and_old_db_is_preserved(self):
         build(self.root)
         database = self.root / "DB/songs.sqlite3"
