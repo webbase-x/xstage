@@ -553,6 +553,31 @@ class SharedPcBuilderTests(unittest.TestCase):
         verified = builder.build_pc(home, source, cache_dir=cache, full_verify=True)
         self.assertEqual(verified["reused"], 0)
 
+    def test_warm_package_cache_checks_source_stamp_once(self):
+        from unittest.mock import patch
+        from karaoke import shared_catalog_builder as builder
+        source = self.root / "SONGS"
+        cache = Path(self.tmp.name) / "warm-cache"
+        song = self.songs / "10001.xmid"
+        files = [("MIDI/XMID/1/10001.xmid", song)]
+        def rows(full=False):
+            return list(builder._verified_rows(files, source, {}, cache, None, full, False))
+        initial = rows()
+        self.assertFalse(initial[0][2])
+        with patch.object(builder, "_record_stamp", wraps=builder._record_stamp) as stamps, \
+                patch.object(builder, "_record", side_effect=AssertionError("warm cache re-read source")):
+            warm = rows()
+        self.assertTrue(warm[0][2])
+        self.assertEqual(stamps.call_count, 1)
+        self.assertEqual(warm[0][1], initial[0][1])
+        song.write_bytes(_xmid("10001", "Changed title", "Artist", self.midi))
+        with patch.object(builder, "_record_stamp", wraps=builder._record_stamp) as stamps:
+            changed = rows()
+        self.assertFalse(changed[0][2])
+        self.assertGreaterEqual(stamps.call_count, 2)
+        self.assertEqual(changed[0][1]["title"], "Changed title")
+        self.assertFalse(rows(full=True)[0][2])
+
     def test_fast_cache_reuses_verified_unchanged_files(self):
         cache = Path(self.tmp.name) / "index-cache"
         first = build(self.root, cache_dir=cache, publish=False)
