@@ -60,6 +60,36 @@ class SharedPcBuilderTests(unittest.TestCase):
         (self.songs/"10001.xmid").write_bytes(
             _xmid("10001","เพลงทดสอบ","ศิลปิน",self.midi))
 
+    def test_xmid_catalog_reads_package_only_once_with_same_identity(self):
+        from unittest.mock import patch
+        from karaoke.shared_catalog_builder import _record
+        from karaoke.xmid_reader import read_xmid, read_xmid_with_checksum
+        file = self.songs / "10001.xmid"
+        expected = hashlib.md5(file.read_bytes()).hexdigest()
+        old_midi, old_doc = read_xmid(file)
+        midi, doc, checksum = read_xmid_with_checksum(file)
+        self.assertEqual((midi, doc, checksum), (old_midi, old_doc, expected))
+        opened = []
+        original_open = Path.open
+
+        def counted_open(path, *args, **kwargs):
+            if path == file:
+                opened.append(path)
+            return original_open(path, *args, **kwargs)
+
+        with patch.object(Path, "open", counted_open):
+            row = _record("MIDI/XMID/1/10001.xmid", file, {}, fingerprint=False)
+        self.assertEqual(len(opened), 1)
+        self.assertEqual(row["webSongId"], "browser/xmid/" + expected)
+        self.assertEqual(row["xmid"]["md5Checksum"], expected)
+        self.assertEqual(row["title"], "เพลงทดสอบ")
+
+        corrupt = bytearray(file.read_bytes())
+        corrupt[-1] ^= 1
+        file.write_bytes(corrupt)
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            read_xmid_with_checksum(file)
+
     def test_timed_wav_portable_identity_and_incremental_lyrics(self):
         import wave
         import hashlib
