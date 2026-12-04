@@ -135,3 +135,40 @@ console.log('X-Stage mobile remote request and reconnect contract passed');
   t.request({index:999},{xstageNativeResults:{capability:'native-active',items:new Map([[123,'stable-42']])}});
   assert.equal(t.messages[2].type,'request-error');
 }
+
+{
+  const start=remote.indexOf('  function autoStatus(){');
+  const end=remote.indexOf('\n  }',start);
+  assert.ok(start>=0&&end>start);
+  const events=[],doc={hidden:false},net={onLine:true};
+  const run=new Function('document','navigator','send','disconnected','scheduleReconnect',
+    'connecting','approved','conn','reconnectTimer','lastStatusAt',
+    remote.slice(start,end+4)+'\nreturn autoStatus;');
+  const tick=(options={})=>run(doc,net,msg=>events.push(msg.type),
+    ()=>events.push('stale'),()=>events.push('reconnect'),
+    !!options.connecting,options.approved!==false,{open:options.open!==false},
+    options.timer||0,Date.now()-(options.age||0))();
+  tick();assert.deepEqual(events,['refresh']);
+  doc.hidden=true;tick();doc.hidden=false;
+  net.onLine=false;tick();net.onLine=true;
+  tick({connecting:true});assert.equal(events.length,1);
+  tick({age:16000});assert.equal(events.pop(),'stale');
+  tick({approved:false});assert.equal(events.pop(),'reconnect');
+  tick({approved:false,timer:1});assert.equal(events.length,1);
+}
+{
+  const begin=source.indexOf('  async function handleAdmin(entry,msg){');
+  const finish=source.indexOf('\n  async function verifyOwner',begin);
+  assert.ok(begin>=0&&finish>begin);
+  const actions=[],results=[];
+  const admin=new Function('clickHost','adminResult','broadcastStatus',
+    source.slice(begin,finish)+'\nreturn handleAdmin;')(
+      action=>{actions.push(action);return action==='midi-key-up';},
+      (_entry,_action,ok)=>results.push(ok),()=>{});
+  await admin({role:'guest'},{action:'midi-key-up'});
+  assert.deepEqual(actions,[]);assert.equal(results.pop(),false);
+  await admin({role:'owner'},{action:'midi-key-up'});
+  assert.deepEqual(actions,['midi-key-up']);assert.equal(results.pop(),true);
+  await admin({role:'owner'},{action:'midi-key-down'});
+  assert.equal(results.pop(),false);
+}
