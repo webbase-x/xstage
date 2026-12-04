@@ -729,9 +729,23 @@ def _verified_rows(songs, root, references, cache_dir, cancel, full_verify, fing
             for relative, file in songs:
                 _stop(cancel)
                 companions = sources(file)
+                # A warm single-package hit needs only one current filesystem
+                # stamp. Read the local cache first, then validate its stamp
+                # against the source. No source bytes are read on this path.
+                single_package = file.suffix.lower() in (".xmid", ".xsk")
+                candidate = None
+                if single_package and not full_verify:
+                    candidate = cache.execute(
+                        "SELECT stamp,payload FROM checked WHERE path=?", (relative,)).fetchone()
                 stamp = _record_stamp(file, companions)
-                saved = None if full_verify else cache.execute(
-                    "SELECT payload FROM checked WHERE path=? AND stamp=?", (relative, stamp)).fetchone()
+                warm_package = candidate is not None and candidate[0] == stamp
+                if full_verify:
+                    saved = None
+                elif single_package:
+                    saved = (candidate[1],) if warm_package else None
+                else:
+                    saved = cache.execute(
+                        "SELECT payload FROM checked WHERE path=? AND stamp=?", (relative, stamp)).fetchone()
                 if saved is None and stronger_cache is not None:
                     try:
                         saved = stronger_cache.execute(
@@ -763,7 +777,10 @@ def _verified_rows(songs, root, references, cache_dir, cancel, full_verify, fing
                     if pending >= 100:
                         cache.commit()
                         pending = 0
-                if _record_stamp(file, companions) != stamp:
+                # Preserve the before/after check for all source reads,
+                # promoted records and multi-file songs. Only a verified
+                # warm XMID/XSK hit skips the redundant second Drive stat.
+                if not warm_package and _record_stamp(file, companions) != stamp:
                     raise ValueError("ไฟล์เปลี่ยนระหว่างตรวจ: " + relative)
                 assets = [row[file_kind(row)]]
                 if isinstance(row.get("video"), dict):
