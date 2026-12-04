@@ -42,6 +42,7 @@ for(const scenario of ['same','changed','missing','denied','legacy','switched','
         if(scenario==='missing')throw Error('no cache');
         return cached;
       }
+      if(scenario==='denied')throw Error('access denied');
       return fresh;
     },
     activateNativeCatalog:(data,p)=>events.push('activate:'+data.capability+':'+p.generation),
@@ -53,6 +54,11 @@ for(const scenario of ['same','changed','missing','denied','legacy','switched','
     setTimeout:fn=>fn(),pollPublishedCatalog:()=>events.push('poll'),
     console:{info(){}}
   };
+  if(scenario==='denied'){
+    await assert.rejects(warmStart(ctx)(),/access denied/);
+    assert.ok(!events.some(e=>e.startsWith('activate:')||e==='access'));
+    continue;
+  }
   await warmStart(ctx)();
   if(scenario==='switched'){assert.deepEqual(events,['warm']);continue;}
   if(scenario==='same'||scenario==='changed'){
