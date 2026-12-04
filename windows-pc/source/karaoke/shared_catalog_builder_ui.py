@@ -64,7 +64,6 @@ def open_builder(app, initial_root=None, *, parent=None):
 
     ttk.Label(step2, text="ฐานหลัก PC: " + str(Path(getattr(app, "home", app.data_dir)) / "DB" / "songs.sqlite3"), style="Catalog.Muted.TLabel", wraplength=540).pack(anchor="w", pady=5)
     full_verify = tk.BooleanVar(value=False)
-    allow_rejected = tk.BooleanVar(value=False)
     report_path = tk.StringVar(value="")
     ttk.Label(step2, text="สร้างจากไฟล์เพลงโดยตรง · เปิดโปรแกรมใหม่เมื่อสร้างเสร็จ",
               style="Catalog.Muted.TLabel", wraplength=540).pack(anchor="w")
@@ -97,8 +96,6 @@ def open_builder(app, initial_root=None, *, parent=None):
     advanced_toggle = ttk.Button(frame, style="Catalog.TButton", text="เครื่องมือเพิ่มเติม ▸", command=toggle_advanced)
     advanced_toggle.pack(anchor="w", pady=4)
     ttk.Checkbutton(advanced, style="Catalog.TCheckbutton", text="ตรวจแพ็กเกจใหม่ทั้งหมด (ช้ากว่า)", variable=full_verify).pack(anchor="w")
-    ttk.Checkbutton(advanced, style="Catalog.TCheckbutton", text="อนุญาตสร้างเฉพาะเพลงที่ผ่าน (อาจไม่รวมเพลงเดิมที่อ่านไม่ได้)",
-                    variable=allow_rejected).pack(anchor="w")
     ttk.Label(advanced, text="ไม่ลบไฟล์เพลง · ฐานเดิมไม่ถูกแทนที่เมื่อพบ XMID ไม่ผ่าน เว้นแต่ยืนยัน",
               wraplength=720, style="Catalog.Muted.TLabel").pack(anchor="w")
     extra_actions = ttk.Frame(advanced, style="Catalog.TFrame")
@@ -142,16 +139,16 @@ def open_builder(app, initial_root=None, *, parent=None):
         except (ValueError, OSError) as exc:
             status.set(str(exc))
             return
-        permit_partial = bool(allow_rejected.get())
+        # The primary confirmation explicitly authorizes a partial local snapshot.
+        permit_partial = bool(publish)
         if publish and not messagebox.askyesno(
                 "สร้างฐาน SQLite สำหรับ PC / Web / APK",
                 "สร้าง SQLite มาตรฐานร่วม PC / WEB / APK จากไฟล์เพลงโดยตรง\n"
                 "ต้นทาง: " + str(source) + "\n"
                 "ไม่คัดลอกเพลงหรือเชื่อม Google Drive\nเปิดโปรแกรมใหม่เพื่อใช้ฐานที่สร้าง" +
-                ("\nยืนยันสร้างเฉพาะเพลงที่ผ่าน แม้บางเพลงเดิมจะไม่รวมในฐานใหม่" if permit_partial else ""),
+                "\nหาก XMID อ่านไม่ได้ ให้สร้างจากเพลงที่ผ่านและแสดงรายงาน\nเพลงเดิมที่อ่านไม่ได้อาจไม่อยู่ในฐานใหม่ แต่ไม่ลบไฟล์ต้นฉบับ\nกด Yes เพื่อยืนยันเงื่อนไขนี้",
                 parent=panel, default="no"):
             return
-        allow_rejected.set(False)  # consent applies to this build only
         selected_library = root
         selected_source = source
         verify_all = full_verify.get()
