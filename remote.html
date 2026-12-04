@@ -222,6 +222,8 @@
         <button data-admin="loop-b" type="button">B · จุดจบวน</button>
         <button data-admin="loop-clear" type="button">ยกเลิก A–B</button>
        </div>
+       <p id="owner-midi-key" class="remote-state" aria-live="polite">คีย์ —</p>
+       <div class="admin-grid"><button data-admin="midi-key-down" type="button" disabled>ลดคีย์ MIDI −</button><button data-admin="midi-key-up" type="button" disabled>เพิ่มคีย์ MIDI +</button></div>
        <label>ความเร็วเพลง
         <select id="owner-speed"><option value="0.75">0.75×</option><option value="0.9">0.90×</option><option value="1">1.00×</option><option value="1.1">1.10×</option><option value="1.25">1.25×</option><option value="1.5">1.50×</option></select>
        </label>
@@ -302,9 +304,9 @@
   </section>
   <footer>Guest ไม่ต้องล็อกอิน Google และเข้าถึงได้เฉพาะคำสั่งพื้นฐาน · Owner ต้องใช้บัญชี Google เดียวกับจอ TV</footer>
  </main>
- <script src="config.js?v=1227"></script>
+ <script src="config.js?v=1228"></script>
  <script src="https://accounts.google.com/gsi/client" defer></script>
- <script src="assets/vendor/peerjs.min.js?v=1227" defer></script>
- <script src="remote.js?v=1227-custom-folder" defer></script>
+ <script src="assets/vendor/peerjs.min.js?v=1228" defer></script>
+ <script src="remote.js?v=1228-auto-status" defer></script>
 </body>
 </html>

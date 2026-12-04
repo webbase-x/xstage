@@ -153,9 +153,9 @@
   async function ensureRemoteLibraries(){
     if(typeof Peer==='function'&&typeof QRCode!=='undefined')return;
     remoteLibrariesPromise ||= (async()=>{
-      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1227','xstage-peerjs',()=>typeof Peer==='function');
+      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1228','xstage-peerjs',()=>typeof Peer==='function');
       if(typeof window.XStageEnsureQrLibrary==='function')await window.XStageEnsureQrLibrary();
-      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1227','xstage-qrcode',()=>typeof QRCode!=='undefined');
+      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1228','xstage-qrcode',()=>typeof QRCode!=='undefined');
     })();
     try{await remoteLibrariesPromise;}
     catch(error){remoteLibrariesPromise=null;throw error;}
@@ -191,15 +191,30 @@
     return {title:String(song?.title||''),artist:String(song?.artist||''),code:String(song?.code||''),singer:String(song?.queueSinger||'')};
   }
   function entryPermissions(entry){return entry?.role==='owner'?ownerPermissions:guestPermissions;}
+  // Google authorization is not equivalent to a loaded song catalog.
+  function remoteCatalogReady(){
+    return !!state.token&&!!(state.nativeCatalog||state.catalogGeneration||state.songs?.length);
+  }
+  let lastRemoteCatalog=null,remoteCatalogEpoch=0;
+  function remoteCatalogStatus(){
+    const current=state.nativeCatalog||state.songs;
+    const generation=String(state.catalogGeneration||'');
+    if(!lastRemoteCatalog||lastRemoteCatalog.current!==current||lastRemoteCatalog.generation!==generation){
+      lastRemoteCatalog={current,generation};remoteCatalogEpoch++;
+    }
+    return {ready:remoteCatalogReady(),catalogEpoch:remoteCatalogEpoch,
+      catalogCount:state.nativeCatalog?Number(state.nativeCatalog.count)||0:state.songs?.length||0};
+  }
   function snapshot(entry){
     const duration=Number.isFinite(ui.player.duration)?ui.player.duration:Number(state.current?.duration)||0;
     const eq=byId('xstage-eq-preset');
-    return {type:'status',ready:!!state.token,role:entry?.role==='owner'?'owner':'guest',
+    return {type:'status',...remoteCatalogStatus(),role:entry?.role==='owner'?'owner':'guest',
       ownerEmail:entry?.role==='owner'?String(ui.account?.textContent||''):'',
       platform:nativeTvMode?'android-tv':'web',
       playing:!!ui.player.src&&!ui.player.paused,now:songSummary(state.current),
       queue:state.queue.slice(0,150).map(songSummary),queueCount:state.queue.length,
       volume:Math.round(Number(ui.volume.value)||0),muted:ui.player.muted,medley:!!state.medley,
+      midiKey:String(ui.songKey?.textContent||"คีย์ —"),midiKeyEnabled:entry?.role==="owner"&&!!byId("midi-key-up")&&!byId("midi-key-up").disabled,
       repeat:!!ui.repeat?.checked,speed:Number(ui.speed?.value)||1,eqPreset:String(eq?.value||'auto'),eqActive:!!window.XStageEqIsActive?.(),
       nativeAudioDirect:!!window.XStageNativeAudioBypass?.(),nativeMeterStatus:window.XStageNativeMeterStatus?.()?.status||'',
       visualSettings:entry?.role==='owner'&&typeof window.XStageRemoteVisualSettings==='function'?window.XStageRemoteVisualSettings('state'):null,
@@ -352,6 +367,8 @@
         const allowed=['0.75','0.9','1','1.1','1.25','1.5'],next=String(value||'1');
         if(!allowed.includes(next))throw Error('ค่าความเร็วไม่ถูกต้อง');
         ui.speed.value=next;ui.speed.dispatchEvent(new Event('change',{bubbles:true}));
+      }else if(action==='midi-key-down'||action==='midi-key-up'){
+        if(!clickHost(action))throw Error('เพลงปัจจุบันยังไม่รองรับปรับคีย์ MIDI');
       }else if(action==='loop-a')clickHost('pc-loop-a');
       else if(action==='loop-b')clickHost('pc-loop-b');
       else if(action==='loop-clear')clickHost('pc-loop-clear');
@@ -538,11 +555,15 @@
           return;
         }
         if(msg.type==='search'){
-          if(!entryPermissions(entry).search){send(conn,{type:'results',items:[],query:String(msg.query||'').trim().toLocaleLowerCase('th')});return;}
-          const now=Date.now();if(now-entry.lastSearch<150)return;entry.lastSearch=now;
           const term=String(msg.query||'').trim().slice(0,70).toLocaleLowerCase('th'),items=[];
+          const requestSeq=Number.isSafeInteger(msg.querySequence)?msg.querySequence:null;
+          const reply=extra=>send(conn,{type:'results',items,query:term,querySequence:requestSeq,...extra});
+          if(!entryPermissions(entry).search){reply({searchError:'จอ TV ปิดการค้นหาเพลง'});return;}
+          const now=Date.now();if(now-entry.lastSearch<150)return;entry.lastSearch=now;
           conn.xstageNativeResults=null;
-          if(term&&state.token){
+          if(!remoteCatalogReady()){reply({notReady:true});return;}
+          try{
+          if(term){
             if(state.nativeCatalog){
               const pager=nativeCatalogPager(term),mapping=new Map();
               while(pager.hasMore&&items.length<30){
@@ -561,7 +582,13 @@
               for(const match of ranked){const song=match.song;if(!playable(song))continue;items.push({index:match.index,code:String(song.code||''),title:String(song.title||''),artist:String(song.artist||'')});if(items.length>=30)break;}
             }
           }
-          send(conn,{type:'results',items,query:term,notReady:!state.token});
+          reply({notReady:false});
+          }catch(error){
+            conn.xstageNativeResults=null;items.length=0;
+            // Do not leak private Drive paths or authorization information.
+            console.warn('Remote catalog search failed',error);
+            reply({searchError:'ค้นหาฐานเพลงไม่สำเร็จ · ตรวจสอบฐานเพลงบนจอ TV'});
+          }
         }else if(msg.type==='request')acceptRequest(conn,msg,entry.requests);
         else if(msg.type==='control')handleControl(conn,msg,entry);
         else if(msg.type==='admin')void handleAdmin(entry,msg);

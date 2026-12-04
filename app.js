@@ -669,7 +669,6 @@ function xstageTvQuickMenu(){
     '<button type="button" id="xstage-tv-quick-key-down">ลดคีย์ MIDI −</button>'+
     '<button type="button" id="xstage-tv-quick-key-up">เพิ่มคีย์ MIDI +</button>'+
     '<button type="button" id="xstage-tv-quick-update">ตรวจสอบอัปเดต</button>'+
-    '<button type="button" id="xstage-tv-quick-refresh">รีเฟรชหน้าจอทีวี</button>'+
     '<button type="button" id="xstage-tv-quick-home">เพิ่มไอคอนลงหน้าหลักทีวี</button>'+
     '<button type="button" id="xstage-tv-quick-close">กลับสู่เวที</button>'+
     '</div></div>';
@@ -706,7 +705,6 @@ function xstageTvQuickMenu(){
     panel.hidden=true;
     void triggerImmediateVersionUpdate();
   });
-  panel.querySelector('#xstage-tv-quick-refresh').addEventListener('click',()=>{panel.hidden=true;window.XStageTvRefreshPage?.();});
   panel.querySelector('#xstage-tv-quick-home').addEventListener('click',()=>{panel.hidden=true;try{window.XStageAndroid?.requestHomeIcon?.();}catch{} });
   panel.querySelector('#xstage-tv-quick-close').addEventListener('click',()=>{panel.hidden=true;});
   return panel;
@@ -5286,7 +5284,7 @@ function ensureAndroidTvQrLibrary(){
     if(stale)stale.remove();
     const script=document.createElement('script');
     script.id='xstage-qrcode';
-    script.src='./assets/vendor/qrcode.min.js?v=1227';
+    script.src='./assets/vendor/qrcode.min.js?v=1228';
     script.async=true;
     let done=false;
     const finish=error=>{
