@@ -22,7 +22,7 @@ CHUNK = 1024 * 1024
 MAX_FILES = 300000
 
 FORMATS = {
-    "SONGS": {".xmid", ".xsk", ".mid", ".kar", ".lyr", ".cur",
+    "SONGS": {".xmid", ".xsk", ".mid", ".midi", ".kar", ".lyr", ".cur",
               ".lrc", ".json", ".mp3", ".m4a", ".wav", ".flac",
               ".aac", ".ogg", ".oga", ".wma", ".mp4", ".mkv",
               ".webm", ".avi", ".mov", ".mpg", ".mpeg", ".vob"},
@@ -93,7 +93,7 @@ def _flat_relative(file, area):
     bucket = _bucket(file.stem)
     if suffix in (".xmid", ".xsk", ".kar"):
         return Path("MIDI") / suffix[1:].upper() / bucket / file.name
-    if suffix == ".mid":
+    if suffix in (".mid", ".midi"):
         return Path("MIDI/MID/SONG") / bucket / file.name
     if suffix in (".lyr", ".cur"):
         return Path("MIDI/NCN") / suffix[1:].upper() / bucket / file.name
