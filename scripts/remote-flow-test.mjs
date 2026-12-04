@@ -181,6 +181,8 @@ console.log('X-Stage mobile remote request and reconnect contract passed');
   const model=new Function('state',source.slice(begin,end)+'return {remoteCatalogReady,remoteCatalogStatus};')(state);
   assert.equal(model.remoteCatalogReady(),false,'Google authorization alone is not catalog readiness');
   const initial=model.remoteCatalogStatus();
+  state.nativeCatalog={count:0,capability:'invalid'};
+  assert.equal(model.remoteCatalogReady(),false,'zero-song native catalog cannot report ready');
   state.nativeCatalog={count:50500,capability:'test'};
   const loaded=model.remoteCatalogStatus();
   assert.equal(loaded.ready,true);
