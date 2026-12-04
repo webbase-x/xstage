@@ -33,8 +33,8 @@ def validate_shared(root, database=None, *, fast_source=None):
     with closing(_open_read_only(root, database)) as db:
         metadata = dict(db.execute("SELECT key,value FROM catalog_meta"))
         if fast_source is not None:
-            from .fast_local_catalog import FORMAT, NAME
-            if (database != root / "DB" / NAME or metadata.get("format") != FORMAT
+            from .fast_local_catalog import FORMAT, NAME, PENDING
+            if (database not in (root / "DB" / NAME, root / "DB" / PENDING) or metadata.get("format") != FORMAT
                     or metadata.get("sourceRoot") != str(Path(fast_source).resolve())):
                 raise ValueError("ดัชนีเร็วไม่ตรงกับคลัง PC ที่เลือก")
             expected_format = FORMAT
@@ -95,7 +95,7 @@ class SharedReader(SearchReader):
         self._refresh_if_changed()
         # Apply local-only favorites and portable path validation before LIMIT,
         # so pages cannot end early when unsupported songs precede valid songs.
-        favorites = self.library.settings.get("shared_favorite_song_ids", [])
+        favorites = self.library.settings.get(self.library.favorite_key, [])
         favorite_ids = frozenset(x for x in favorites if type(x) is int) if isinstance(favorites, list) else frozenset()
         if favorite_ids != getattr(self, '_page_favorites', None):
             self._cache.clear()
@@ -120,6 +120,7 @@ class SharedSongLibrary:
 
     def __init__(self, drive_root, settings=None, save_settings=None, *, database=None, fast_source=None):
         self.fast_source = fast_source
+        self.favorite_key = "fast_favorite_song_ids" if fast_source is not None else "shared_favorite_song_ids"
         self.root = validate_shared(drive_root, database, fast_source=fast_source)
         self.path = Path(database).resolve() if database is not None else self.root / "DB" / "songs.sqlite3"
         self.fts = False
@@ -165,7 +166,7 @@ class SharedSongLibrary:
         else:
             row["path"] = str(self.source_songs.joinpath(*parts[1:]))
             row["playable"] = int(bool(row.get("playable")))
-        favorites = self.settings.get("shared_favorite_song_ids", [])
+        favorites = self.settings.get(self.favorite_key, [])
         row["favorite"] = int(row["id"] in favorites) if isinstance(favorites, list) else 0
         return row
 
@@ -201,13 +202,13 @@ class SharedSongLibrary:
         song_id = int(song_id)
         if self.get(song_id) is None:
             return
-        selected = set(x for x in self.settings.get("shared_favorite_song_ids", [])
+        selected = set(x for x in self.settings.get(self.favorite_key, [])
                        if type(x) is int and x > 0)
         if song_id in selected:
             selected.remove(song_id)
         else:
             selected.add(song_id)
-        self.settings["shared_favorite_song_ids"] = sorted(selected)
+        self.settings[self.favorite_key] = sorted(selected)
         if self.save_settings:
             self.save_settings()
 
