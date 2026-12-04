@@ -158,7 +158,7 @@ assert.ok(read('mirror-tv/index.html').includes('../assets/app-icons/mirror-tv.s
 const tvReload=read('tv-refresh.js');
 assert.doesNotThrow(()=>new Function(tvReload),'TV refresh JS must parse');
 assert.ok(read('karaoke.html').includes('id="tv-refresh-window"')&&/tv-refresh\.js\?v=/.test(read('karaoke.html')),'Karaoke TV player must expose refresh button and logic');
-assert.ok(app.includes('xstage-tv-quick-refresh')&&app.includes('window.XStageTvRefreshPage?.()'),'Android TV remote quick menu must contain a working refresh action');
+assert.ok(!app.includes('xstage-tv-quick-refresh')&&tvReload.includes('button.hidden=!tvBrowser||nativeApk'),'Android APK must hide manual refresh; browser TV recovery remains available');
 assert.ok(css.includes('body.xstage-ui-v2 .stage #tv-refresh-window:not([hidden])'),'TV refresh must override stage overlay hiding');
 assert.ok(singerStage.includes('id="refresh-window"')&&singerStage.includes('window.location.reload()'),'separate TV stage must have clickable reload');
 assert.ok(read('mirror-tv/index.html').includes('id="mirror-refresh-window"')&&read('mirror-tv/index.html').includes('window.location.reload()'),'Mirror TV website must expose a refresh button');
