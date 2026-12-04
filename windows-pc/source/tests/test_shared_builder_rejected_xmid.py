@@ -93,3 +93,52 @@ class RejectedXmidTests(unittest.TestCase):
             self.assertEqual(result["accepted"], 1)
             self.assertEqual(result["rejected"], 0)
             self.assertEqual(len(calls), 2)
+
+
+    def test_installed_pc_can_publish_with_program_files_root_read_only(self):
+        from karaoke.local_master import activate
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "Installed"
+            home.mkdir()
+            (home / "DB").mkdir()
+            (home / "data").mkdir()
+            songs = root / "SONGS"
+            songs.mkdir()
+            midi = b"MThd\x00\x00\x00\x06\x00\x00\x00\x01\x00\x60MTrk\x00\x00\x00\x04\x00\xff\x2f\x00"
+            valid = songs / "valid.xmid"
+            valid.write_bytes(_xmid("999", "Valid", "Artist", midi))
+            for i in range(140):
+                (songs / f"bad{i:03}.xmid").write_bytes(b"BAD!")
+            real_mkdir = Path.mkdir
+            def restricted(path, *args, **kwargs):
+                if path.parent == home and path.name not in ("DB", "data"):
+                    raise PermissionError(5, "Access is denied", str(path))
+                return real_mkdir(path, *args, **kwargs)
+            with patch.object(Path, "mkdir", restricted), patch("karaoke.shared_catalog_builder.time.sleep"):
+                result = build_pc(home, songs, cache_dir=home / "data/index-cache",
+                                  allow_rejected=True)
+                self.assertEqual(result["accepted"], 1)
+                self.assertEqual(result["rejected"], 140)
+                pending = Path(result["database"])
+                self.assertEqual(pending.parent, home / "DB")
+                with closing(sqlite3.connect(pending)) as db:
+                    self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+                # Changing valid metadata forces replacement of an existing pending file.
+                valid.write_bytes(_xmid("999", "Changed title", "Artist", midi))
+                updated = build_pc(home, songs, cache_dir=home / "data/index-cache",
+                                   allow_rejected=True)
+                self.assertNotEqual(updated["generation"], result["generation"])
+                self.assertTrue(list((home / "DB").glob("*.sqlite3.bak")))
+                settings = {"pending_online_master": {
+                    "root": str(home), "generation": updated["generation"],
+                    "source_songs": str(songs), "local_only": True}}
+                master = activate(home, home / "data", settings, installed=True)
+                self.assertEqual(master, home / "DB/songs.sqlite3")
+                with closing(sqlite3.connect(master)) as db:
+                    self.assertEqual(db.execute("SELECT title FROM songs").fetchone()[0], "Changed title")
+            self.assertFalse((home / "CACHE").exists())
+            self.assertFalse((home / "BACKUP").exists())
+            self.assertEqual(len(list(songs.glob("*.xmid"))), 141)
+            self.assertFalse(list((home / "DB").glob(".xstage-import-lock-*")))
+            self.assertFalse(list((home / "DB").glob(".write-test-*")))
