@@ -246,7 +246,7 @@ def open_builder(app, initial_root=None, *, parent=None):
                         ("\nXMID ไม่ผ่าน " + str(len(rejected)) + " รายการ\n" + (report or report_error) if rejected else ""), parent=panel)
                     return
                 if fast:
-                    app.settings["fast_local_index"] = {"source": result["source"]}
+                    app.settings["fast_local_index"] = {"source": result["source"], "pendingGeneration": result["generation"]}
                     app.settings["catalog_source"] = requested
                     app.save_settings()
                     status.set(f"ดัชนีเร็วพร้อม {result['accepted']:,} เพลง · ใช้ผลเดิม {result['reused']:,} · ไม่ผ่าน {len(rejected):,} · เปิดโปรแกรมใหม่")
