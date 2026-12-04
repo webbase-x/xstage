@@ -2415,7 +2415,7 @@ async function pollPublishedCatalog(){
     if(!catalogContentKey(pointer))return;
     if(typeof nativeCatalogBridgeAvailable==='function'&&nativeCatalogBridgeAvailable()){
       const busy=()=>state.queue.length||state.loading||state.queuePreload||state.medleyPrefetch||playbackHasActiveIntent();
-      if(state.loading||state.queuePreload||state.medleyPrefetch||playbackHasActiveIntent())return; // Avoid competing with active audio preparation; an idle queue may sync.
+      if(busy())return; // Playback and its next song take priority over DB transfer.
       let staged=state.nativeCatalogDeferred;
       if(!staged||staged.generation!==pointer.generation||staged.authId!==authId){
         const result=await stageNativeCatalog(pointer,sub,rootId,dbId,progress=>{
