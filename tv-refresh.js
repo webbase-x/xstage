@@ -9,7 +9,8 @@
   const tvBrowser=/(Android TV|Google TV|AFT[A-Z0-9]+|SHIELD Android TV|BRAVIA)/i.test(ua)||
       params.get("tv")==="1"||params.get("source")==="android-tv"||
       document.body.classList.contains("xstage-native-tv");
-  button.hidden=!tvBrowser;
+  const nativeApk=params.get('source')==='android-tv'||/XStageAndroidTV\//i.test(ua)||document.body.classList.contains('xstage-native-tv')||!!window.XStageAndroid;
+  button.hidden=!tvBrowser||nativeApk;
   const refresh=()=>{window.location.reload();};
   window.XStageTvRefreshPage=refresh;
   button.addEventListener("click",refresh);
