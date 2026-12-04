@@ -8,6 +8,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from .dialog_layout import ActionBar, DialogWindow, scrollable_tree
+from .catalog_styles import install_catalog_styles
 from .library import SearchReader, normalize
 from .library_setup import remembered_drive_root
 
@@ -98,7 +99,8 @@ class CatalogWindow:
         self.duplicates = tk.StringVar(self.window, value='review')
         self.shutdown_after = tk.BooleanVar(self.window, value=False)
         self.duplicate_report_path = None
-        self.tabs = ttk.Notebook(self.window.content)
+        install_catalog_styles(self.window)
+        self.tabs = ttk.Notebook(self.window.content, style='Catalog.TNotebook')
         self.tabs.pack(fill='both', expand=True)
         self.pages = {}
         self.page_views = {}
@@ -109,7 +111,7 @@ class CatalogWindow:
             ('sync', 'ส่งไฟล์ / Sync Drive'),
             ('duplicates', 'จัดการเพลงซ้ำ'),
         ):
-            page = ttk.Frame(self.tabs)
+            page = ttk.Frame(self.tabs, style='Catalog.TFrame')
             self.tabs.add(page, text=title)
             self.pages[key] = page
         self.local_footer = ttk.Frame(self.pages['local'])
@@ -126,7 +128,7 @@ class CatalogWindow:
         style.map('Catalog.Treeview', background=[('selected', '#225064')], foreground=[('selected', INK)])
         style.configure('Catalog.Treeview.Heading', background=ALT, foreground=INK, padding=(8, 6),
                         font=('Leelawadee UI', 10, 'bold'))
-        style.configure('Catalog.Horizontal.TProgressbar', background=TEAL, troughcolor=ALT, thickness=8)
+        # Catalog progress palette is installed before the notebook.
 
         header = tk.Frame(self.pages['local'], bg='#152740', padx=22, pady=14)
         header.pack(fill='x')
