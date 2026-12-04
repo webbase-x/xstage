@@ -87,6 +87,9 @@ tasks.register("generateXStageTvAssets") {
     def storeBanner = rootProject.file("store-assets/xstage-tv-banner-320x180.png")
     outputs.files(iconFile, bannerFile, splashFile, storeIcon, storeBanner)
     inputs.file(rootProject.file("../assets/xstage-stage-logo.png"))
+    def launcherBannerSource = rootProject.file("store-assets/xstage-tv-launcher-neon.jpg")
+    inputs.file(launcherBannerSource)
+    inputs.file(file("build.gradle"))
 
     doLast {
         // Previous builds generated an xhdpi banner. Never package both
@@ -96,9 +99,7 @@ tasks.register("generateXStageTvAssets") {
             throw new GradleException("Cannot remove stale xhdpi Android TV banner")
         [iconFile.parentFile, bannerFile.parentFile, splashFile.parentFile, storeIcon.parentFile, storeBanner.parentFile].each { it.mkdirs() }
 
-        // One official user-supplied source for Android TV launcher banner,
-        // square launcher icon, Play Store previews and app startup splash.
-        // IMPORTANT: do not generate the old X/microphone emblem here.
+        // Preserve the original stage artwork for the native startup splash.
         def logoSource = rootProject.file("../assets/xstage-stage-logo.png")
         if (!logoSource.isFile()) throw new GradleException("Missing official X-Stage stage logo: " + logoSource)
         def sourceLogo = javax.imageio.ImageIO.read(logoSource)
@@ -154,31 +155,11 @@ tasks.register("generateXStageTvAssets") {
         javax.imageio.ImageIO.write(icon, "png", iconFile)
         javax.imageio.ImageIO.write(icon, "png", storeIcon)
 
-        // White 16:9 (320x180) banner for Android TV and TrueID app grids.
-        // The dedicated Karaoke TV app icon is legible on white; the stage
-        // splash remains unchanged. Both densities use this same image.
-        def banner = new java.awt.image.BufferedImage(320,180,java.awt.image.BufferedImage.TYPE_INT_RGB)
-        def b = banner.createGraphics()
-        b.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC)
-        b.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
-        b.setColor(java.awt.Color.WHITE)
-        b.fillRect(0,0,320,180)
-        // A dark app-tile symbol makes the product identity visible in both
-        // white and dark TV launchers, independently of the original stage art.
-        b.drawImage(icon,17,28,115,115,null)
-        // Prioritize the application name rather than the X-STAGE parent brand.
-        b.setFont(new java.awt.Font("SansSerif",java.awt.Font.BOLD,14))
-        b.setColor(new java.awt.Color(87,104,126))
-        b.drawString("X-STAGE",142,65)
-        b.setFont(new java.awt.Font("SansSerif",java.awt.Font.BOLD,24))
-        b.setColor(new java.awt.Color(15,78,134))
-        b.drawString("KARAOKE",142,100)
-        b.setFont(new java.awt.Font("SansSerif",java.awt.Font.BOLD,18))
-        b.drawString("TV",143,122)
-        b.setFont(new java.awt.Font("SansSerif",java.awt.Font.PLAIN,11))
-        b.setColor(new java.awt.Color(87,104,126))
-        b.drawString("Karaoke for Android TV",143,142)
-        b.dispose()
+        // Approved dark artwork for the Android TV / TrueID Apps & Games tile.
+        // Use the exact dedicated 320x180 asset; do not regenerate white tiles.
+        def banner = javax.imageio.ImageIO.read(launcherBannerSource)
+        if (banner == null || banner.getWidth() != 320 || banner.getHeight() != 180)
+            throw new GradleException("Invalid dedicated Android TV launcher artwork")
         javax.imageio.ImageIO.write(banner, "png", bannerFile)
         javax.imageio.ImageIO.write(banner, "png", storeBanner)
     }
