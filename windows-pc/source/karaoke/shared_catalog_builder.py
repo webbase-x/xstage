@@ -22,7 +22,7 @@ import zipfile
 from contextlib import closing
 from pathlib import Path
 
-from .xmid_reader import read_xmid
+from .xmid_reader import read_xmid_with_checksum
 from .midi_structure import parse_structure
 from .inspection_errors import ReviewRequired
 
@@ -583,9 +583,10 @@ def _record(relative, file, old, *, fingerprint=True, companions=None):
     if ext == ".kar":
         return _kar_record(relative, file, old)
     if ext == ".xmid":
-        midi, doc = read_xmid(file)
+        midi, doc, packed_hash = read_xmid_with_checksum(file)
     else:
         midi, doc = _read_xsk(file)
+        packed_hash = None
     code = str(doc.get("code") or "").strip()
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", code):
         raise ValueError("รหัสเพลงในแพ็กเกจไม่รองรับ: " + str(file))
@@ -599,7 +600,8 @@ def _record(relative, file, old, *, fingerprint=True, companions=None):
     elif not metadata_complete:
         raise ValueError("ไฟล์ไม่มีชื่อเพลงหรือศิลปิน: " + str(file))
     midi_hash = hashlib.md5(midi).hexdigest() if fingerprint else None
-    packed_hash = _hash(file)
+    if packed_hash is None:
+        packed_hash = _hash(file)
     kind = ext[1:]
     ident = "browser/" + kind + "/" + packed_hash
     media_path = "SONGS/" + relative
