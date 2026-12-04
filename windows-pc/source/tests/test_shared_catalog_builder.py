@@ -514,6 +514,45 @@ class SharedPcBuilderTests(unittest.TestCase):
             build(self.root,cancel=stopped)
         self.assertEqual(old.read_bytes(),b"old-database-placeholder")
 
+    def test_pc_preview_checksums_reused_by_package_preserving_build(self):
+        from unittest.mock import patch
+        from karaoke import shared_catalog_builder as builder
+        home = Path(self.tmp.name) / "Installed"
+        home.mkdir()
+        cache = Path(self.tmp.name) / "pc-index-cache"
+        source = self.root / "SONGS"
+        preview = builder.build_pc(home, source, cache_dir=cache,
+                                   publish=False, deduplicate=True)
+        self.assertEqual(preview["accepted"], 1)
+        self.assertEqual(preview["reused"], 0)
+        # A new fast-cache file is empty; it must promote the full-check row
+        # rather than opening the original XMID and hashing it again.
+        with patch.object(builder, "_record", side_effect=AssertionError("unexpected rehash")):
+            result = builder.build_pc(home, source, cache_dir=cache)
+        self.assertEqual(result["accepted"], 1)
+        self.assertEqual(result["reused"], 1)
+        with closing(sqlite3.connect(result["database"])) as db:
+            ident, payload = db.execute("SELECT web_song_id,payload FROM songs").fetchone()
+            self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+        expected = hashlib.md5((self.songs / "10001.xmid").read_bytes()).hexdigest()
+        self.assertEqual(ident, "browser/xmid/" + expected)
+        self.assertEqual(json.loads(payload)["xmid"]["md5Checksum"], expected)
+        # Promotion persists in the fast cache, even if the optional stronger
+        # cache is no longer present.
+        for path in cache.glob("shared-index-v2-*.sqlite3"):
+            path.unlink()
+        with patch.object(builder, "_record", side_effect=AssertionError("unexpected rehash")):
+            again = builder.build_pc(home, source, cache_dir=cache)
+        self.assertEqual(again["reused"], 1)
+        self.assertTrue(again["unchanged"])
+        # Changed bytes or explicit full verification must never use the shortcut.
+        (self.songs / "10001.xmid").write_bytes(_xmid("10001", "Changed", "Artist", self.midi))
+        changed = builder.build_pc(home, source, cache_dir=cache)
+        self.assertEqual(changed["reused"], 0)
+        self.assertEqual(changed["changed"], 1)
+        verified = builder.build_pc(home, source, cache_dir=cache, full_verify=True)
+        self.assertEqual(verified["reused"], 0)
+
     def test_fast_cache_reuses_verified_unchanged_files(self):
         cache = Path(self.tmp.name) / "index-cache"
         first = build(self.root, cache_dir=cache, publish=False)
