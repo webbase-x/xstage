@@ -5209,6 +5209,36 @@ function notifyAndroidTvLoginReady(){
 let androidTvLoginWatchdog=0;
 let androidTvLoginInProgress=false;
 let androidTvCatalogRetryPending=false;
+let androidTvAuthClock=0;
+let androidTvAuthStartedAt=0,androidTvAuthExpiresAt=0;
+function stopAndroidTvAuthClock(){
+  if(androidTvAuthClock)clearInterval(androidTvAuthClock);
+  androidTvAuthClock=0;androidTvAuthStartedAt=0;androidTvAuthExpiresAt=0;
+  const clock=$('android-tv-auth-clock');if(clock)clock.hidden=true;
+}
+window.XStageStopAndroidTvAuthClock=stopAndroidTvAuthClock;
+function startAndroidTvAuthClock(expiresIn=0){
+  stopAndroidTvAuthClock();
+  androidTvAuthStartedAt=Date.now();
+  androidTvAuthExpiresAt=expiresIn>0?androidTvAuthStartedAt+expiresIn*1000:0;
+  const clock=$('android-tv-auth-clock');if(!clock)return;
+  clock.hidden=false;
+  const fmt=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+  const tick=()=>{
+    const now=Date.now(),elapsed=Math.max(0,Math.floor((now-androidTvAuthStartedAt)/1000));
+    const remaining=androidTvAuthExpiresAt?Math.max(0,Math.ceil((androidTvAuthExpiresAt-now)/1000)):null;
+    clock.textContent='ใช้เวลา '+fmt(elapsed)+(remaining===null?'':' · รหัสหมดอายุใน '+fmt(remaining));
+    if(remaining===0){
+      ++androidTvQrRenderSequence;
+      const qr=$('android-tv-auth-qr');if(qr)qr.hidden=true;
+      $('android-tv-auth-code').textContent='หมดอายุ';
+      const retry=$('android-tv-auth-retry');retry.hidden=false;retry.textContent='สร้าง QR ใหม่';
+      clock.textContent='รหัสหมดอายุ · กำลังขอรหัสใหม่';
+      clearInterval(androidTvAuthClock);androidTvAuthClock=0;
+    }
+  };
+  tick();androidTvAuthClock=setInterval(tick,1000);
+}
 function clearAndroidTvLoginWatchdog(){
   if(androidTvLoginWatchdog){clearTimeout(androidTvLoginWatchdog);androidTvLoginWatchdog=0;}
 }
@@ -5219,8 +5249,8 @@ function armAndroidTvLoginWatchdog(){
     if(androidTvLoginCancelled||state.token||!androidTvLoginInProgress)return;
     androidTvLoginInProgress=false;
     try{window.XStageAndroid?.cancelGoogleLogin?.();}catch{}
-    window.XStageAndroidAuthError?.('Google ยังไม่ส่งรหัสเข้าสู่ระบบภายใน 30 วินาที · ตรวจอินเทอร์เน็ตแล้วกด ลองใหม่');
-  },30000);
+    window.XStageAndroidAuthError?.('Google ยังไม่ส่งรหัสเข้าสู่ระบบภายใน 55 วินาที · ตรวจอินเทอร์เน็ตแล้วกด ลองใหม่');
+  },55000);
 }
 function androidTvAuthPanel(){
   let panel=$('android-tv-auth-panel');
@@ -5243,7 +5273,8 @@ function androidTvAuthPanel(){
         '<div id="android-tv-auth-url" class="android-tv-auth-url">https://www.google.com/device</div>'+
         '<div class="android-tv-auth-code-label">รหัสเข้าสู่ระบบ</div>'+
         '<div id="android-tv-auth-code" class="android-tv-auth-code">----</div>'+
-        '<div id="android-tv-auth-status" class="android-tv-auth-status">กำลังเตรียมรหัส…</div>'+
+        '<div id="android-tv-auth-status" class="android-tv-auth-status" role="status" aria-live="polite">กำลังเตรียมรหัส…</div>'+
+        '<div id="android-tv-auth-clock" hidden style="font-size:clamp(14px,2vw,24px);margin-top:6px;color:#d7e6f5;font-variant-numeric:tabular-nums"></div>'+
       '</div>'+
     '</div>'+
     '<div class="android-tv-auth-actions"><button id="android-tv-auth-retry" type="button" hidden>ลองใหม่</button><button id="android-tv-auth-cancel" type="button">ยกเลิก</button></div>'+
@@ -5262,15 +5293,20 @@ function androidTvAuthPanel(){
     if(versionText)versionText.textContent='v'+String(window.XSTAGE_RELEASE?.version||'');
   }
   $('android-tv-auth-retry')?.addEventListener('click',()=>{
-    if(androidTvLoginInProgress)return;
     $('android-tv-auth-retry').hidden=true;
+    if(androidTvLoginInProgress){
+      clearAndroidTvLoginWatchdog();stopAndroidTvAuthClock();
+      try{window.XStageAndroid?.cancelGoogleLogin?.();}catch{}
+      androidTvLoginInProgress=false;
+    }
     if(androidTvCatalogRetryPending && state.token && state.accountSub){
       if(state.tokenExpiresAt>Date.now()+30000)
         void window.XStageReceiveAndroidToken(state.token,Math.floor((state.tokenExpiresAt-Date.now())/1000));
       else restoreAndroidTvGoogleSession();
       return;
     }
-    startAndroidTvDeviceLogin(true);
+    if(androidTvHasStoredGoogleSession())restoreAndroidTvGoogleSession();
+    else startAndroidTvDeviceLogin(true);
   });
   $('android-tv-auth-cancel')?.addEventListener('click',()=>{
     // Cancel the native device-code poll as well as the UI. Do not automatically
@@ -5278,7 +5314,7 @@ function androidTvAuthPanel(){
     androidTvLoginCancelled=true;
     androidTvLoginInProgress=false;
     androidTvRefreshingSession=false;
-    clearAndroidTvLoginWatchdog();
+    clearAndroidTvLoginWatchdog();stopAndroidTvAuthClock();
     try{window.XStageAndroid?.cancelGoogleLogin?.();}catch{}
     panel.hidden=true;
     ui.login.disabled=ui.gateLogin.disabled=false;
@@ -5352,13 +5388,15 @@ function showAndroidTvAuthPanel(){
   $('android-tv-auth-url').textContent='https://www.google.com/device';
   $('android-tv-auth-code').textContent='----';
   $('android-tv-auth-status').textContent='กำลังเตรียมรหัส…';
-  $('android-tv-auth-retry').hidden=true;
-  $('android-tv-auth-retry').textContent='ลองใหม่';
+  $('android-tv-auth-retry').hidden=false;
+  $('android-tv-auth-retry').textContent='สร้าง QR ใหม่';
+  startAndroidTvAuthClock();
   const qr=$('android-tv-auth-qr');if(qr)qr.hidden=true;
   const qrWait=$('android-tv-auth-qr-wait');if(qrWait){qrWait.hidden=false;qrWait.textContent='กำลังขอรหัสจาก Google…';}
   setTimeout(()=>$('android-tv-auth-cancel')?.focus?.(),20);
 }
 function hideAndroidTvAuthPanel(){
+  stopAndroidTvAuthClock();
   ++androidTvQrRenderSequence;
   const panel=$('android-tv-auth-panel');
   if(panel)panel.hidden=true;
@@ -5374,7 +5412,9 @@ window.XStageAndroidDeviceCode=payload=>{
   $('android-tv-auth-url').textContent=verificationUrl;
   $('android-tv-auth-code').textContent=String(data.user_code||'----');
   $('android-tv-auth-status').textContent='สแกน QR และอนุญาตบนมือถือ…';
-  $('android-tv-auth-retry').hidden=true;
+  $('android-tv-auth-retry').hidden=false;
+  $('android-tv-auth-retry').textContent='สร้าง QR ใหม่';
+  startAndroidTvAuthClock(Math.max(1,Math.min(86400,Number(data.expires_in)||1800)));
   void renderAndroidTvLoginQr(verificationUrl);
 };
 window.XStageAndroidAuthStatus=message=>{
@@ -5385,10 +5425,15 @@ window.XStageAndroidAuthStatus=message=>{
 };
 window.XStageAndroidAuthError=message=>{
   if(androidTvLoginCancelled)return;
-  clearAndroidTvLoginWatchdog();
+  clearAndroidTvLoginWatchdog();stopAndroidTvAuthClock();
   androidTvLoginInProgress=false;
   androidTvRefreshingSession=false;
   const text=String(message||'เข้าสู่ระบบ Google ไม่สำเร็จ');
+  // A transient refresh failure must not cover the active stage or discard its queue.
+  if(androidTvVerifiedConnectionSub&&state.token&&state.tokenExpiresAt>Date.now()&&androidTvHasStoredGoogleSession()){
+    setStatus('ต่ออายุ Google ไม่สำเร็จ · จะลองใหม่อัตโนมัติ','error');
+    return;
+  }
   const panel=androidTvAuthPanel();
   panel.hidden=false;
   const missingOauth=text.includes('ยังไม่ได้ตั้งค่า Google OAuth')||text.includes('XSTAGE_TV_OAUTH_CLIENT_ID');
@@ -5403,6 +5448,7 @@ window.XStageAndroidAuthError=message=>{
   }else{
     $('android-tv-auth-status').textContent=text;
     $('android-tv-auth-retry').hidden=false;
+    $('android-tv-auth-retry').textContent=androidTvHasStoredGoogleSession()?'เชื่อมต่อบัญชีเดิมใหม่':'สร้าง QR ใหม่';
   }
   ui.login.disabled=ui.gateLogin.disabled=false;
   setStatus(text,'error');
@@ -5410,6 +5456,7 @@ window.XStageAndroidAuthError=message=>{
 window.XStageReceiveAndroidToken=async(token,expiresIn=3600)=>{
   if(androidTvLoginCancelled)return;
   clearAndroidTvLoginWatchdog();
+  window.XStageStopAndroidTvAuthClock?.();
   if(!token)return;
   androidTvLoginInProgress=true;
   const existingSub=state.token&&state.accountSub?state.accountSub:'';
@@ -5622,6 +5669,10 @@ function androidTvHasStoredGoogleSession(){
 function restoreAndroidTvGoogleSession(){
   if(!androidTvNativeBridgeReady()||androidTvLoginCancelled)return;
   androidTvLoginInProgress=true;
+  if(!state.token){
+    startAndroidTvAuthClock();
+    const retry=$('android-tv-auth-retry');if(retry){retry.hidden=false;retry.textContent='เชื่อมต่อบัญชีเดิมใหม่';}
+  }
   try{window.XStageAndroid.restoreGoogleSession?.();armAndroidTvLoginWatchdog();}
   catch(error){androidTvLoginInProgress=false;window.XStageAndroidAuthError?.(error?.message||'คืนค่า Google Session ไม่สำเร็จ');}
 }
@@ -5689,7 +5740,9 @@ window.addEventListener('focus',guardAndroidTvSession);
 window.addEventListener('pageshow',guardAndroidTvSession);
 function startManualGoogleLogin(){
   if(androidTvNativeBridgeReady()){
-    startAndroidTvDeviceLogin(false);
+    if(androidTvHasStoredGoogleSession()){
+      androidTvLoginCancelled=false;showAndroidTvAuthPanel();restoreAndroidTvGoogleSession();
+    }else startAndroidTvDeviceLogin(false);
     return;
   }
   // Explicit tap: reuse the last verified Google account and existing Drive
