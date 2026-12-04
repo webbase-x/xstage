@@ -37,6 +37,7 @@ final class NativeCatalogStore implements AutoCloseable {
     private File activeFile;
     private String countedTerm = "";
     private long countedTotal;
+    private boolean warmCache;
     private SQLiteDatabase searchIndex;
     private volatile Thread indexBuilder;
     private static final String INDEX_SUFFIX = ".search-v1.db";
@@ -264,7 +265,8 @@ final class NativeCatalogStore implements AutoCloseable {
                 try {
                     // A private, previously verified immutable file can be reopened
                     // without rereading every byte. Older/unmarked files are hashed once.
-                    if (!verifiedStamp(target)) {
+                    boolean stamped = verifiedStamp(target);
+                    if (!stamped) {
                         MessageDigest digest = MessageDigest.getInstance("MD5");
                         try (InputStream in = new java.io.FileInputStream(target)) {
                             byte[] b = new byte[BUFFER_SIZE]; int n;
@@ -272,7 +274,7 @@ final class NativeCatalogStore implements AutoCloseable {
                         }
                         require(md5.equals(hex(digest.digest())), "Cached checksum mismatch");
                     }
-                    candidate = openVerified(target, false);
+                    candidate = openVerified(target, !stamped);
                     cached = true;
                 } catch (Exception invalid) {
                     if (candidate != null) candidate.close();
@@ -347,7 +349,6 @@ final class NativeCatalogStore implements AutoCloseable {
     synchronized JSONObject openCached(String token, String sub, String root,
                                       String dbId, String fileId) throws Exception {
         String owner = scope(sub, root);
-        verifySource(token, sub, root, dbId, fileId);
         File folder = new File(directory, owner);
         File[] files = folder.listFiles();
         if (files == null) throw new IOException("No verified local catalog");
@@ -357,6 +358,7 @@ final class NativeCatalogStore implements AutoCloseable {
             if (chosen == null || stampFile(f).lastModified() > stampFile(chosen).lastModified()) chosen = f;
         }
         if (chosen == null) throw new IOException("No verified local catalog");
+        verifySource(token, sub, root, dbId, fileId);
         SQLiteDatabase db = openVerified(chosen, false);
         try {
             long count = Long.parseLong(scalar(db, "SELECT COUNT(*) FROM songs WHERE playable=1", null));
@@ -366,6 +368,7 @@ final class NativeCatalogStore implements AutoCloseable {
             activeFile = chosen;
             activeRevision = chosen.getName().substring(0, chosen.getName().length() - 8);
             activeCount = count;
+            warmCache = true;
             return summary(true);
         } finally { if (database != db) db.close(); }
     }
@@ -480,7 +483,7 @@ final class NativeCatalogStore implements AutoCloseable {
     }
 
     private void buildSearchIndex(File source, File target) {
-        File temp = new File(target.getParentFile(), target.getName() + ".tmp");
+        File temp = new File(target.getParentFile(), target.getName() + "." + java.util.UUID.randomUUID() + ".tmp");
         SQLiteDatabase out = null;
         try {
             temp.delete();
@@ -605,6 +608,7 @@ final class NativeCatalogStore implements AutoCloseable {
     synchronized void cleanupObsolete() {
         if (activeFile == null) return;
         writeVerifiedStamp(activeFile);
+        if (warmCache) return; // Preserve a partially downloaded newer revision.
         File[] files = activeFile.getParentFile().listFiles();
         if (files != null) for (File item : files) {
             if (!item.equals(activeFile) && item.isFile() &&
