@@ -61,6 +61,53 @@ def _read_xmid(path, *, packed_checksum):
         return media, doc, checksum
 
 
+def read_xmid_index(path, *, file_size=None):
+    """Read only searchable XMID metadata; not a playback/integrity check.
+
+    Never read the embedded MIDI, hash the package, or decode character cues.
+    Full read_xmid validation is still required by playback and shared export.
+    """
+    path = Path(path)
+    size = path.stat().st_size if file_size is None else file_size
+    with path.open("rb") as stream:
+        header = stream.read(HEADER.size)
+        if len(header) != HEADER.size:
+            raise ValueError("ส่วนหัว XMID ไม่ครบ")
+        magic, version, meta_len, midi_len, _, _ = HEADER.unpack(header)
+        if (magic != MAGIC or version != 1 or not 0 < meta_len <= MAX_METADATA
+                or not 0 < midi_len <= MAX_MIDI
+                or size != HEADER.size + meta_len + midi_len):
+            raise ValueError("ส่วนหัวหรือขนาด XMID ไม่ถูกต้อง")
+        remaining = meta_len
+
+        def take(n):
+            nonlocal remaining
+            if n < 0 or n > remaining:
+                raise ValueError("metadata XMID ไม่ครบ")
+            raw = stream.read(n)
+            if len(raw) != n:
+                raise ValueError("metadata XMID ไม่ครบ")
+            remaining -= n
+            return raw
+
+        def text():
+            length = struct.unpack("<I", take(4))[0]
+            if length > 1024 * 1024:
+                raise ValueError("ข้อความ XMID ใหญ่เกินกำหนด")
+            return take(length).decode("utf-8", "strict")
+
+        _, code, _, title, artist, _ = (text() for _ in range(6))
+        count = struct.unpack("<I", take(4))[0]
+        if count > 100000:
+            raise ValueError("XMID มีบรรทัดเนื้อร้องเกินขอบเขต")
+        first = ""
+        if count:
+            take(16)  # first line timestamps; validated only at playback
+            first = text().strip()[:512]
+        return {"code": code, "title": title, "artist": artist,
+                "firstLyric": first, "midiSize": midi_len}
+
+
 def decode_metadata(payload):
     raw = memoryview(payload)
     pos = 0
