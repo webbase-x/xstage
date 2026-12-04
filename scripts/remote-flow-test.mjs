@@ -212,3 +212,44 @@ console.log('X-Stage mobile remote request and reconnect contract passed');
   assert.ok(remote.includes("ready&&(!wasReady||catalogChanged)")&&remote.includes('data.querySequence!==querySequence'),
     'mobile must retry a pending term on catalog activation and ignore stale results');
 }
+
+{
+  const a=source.indexOf('  const remoteMenuTargets=Object.freeze({');
+  const b=source.indexOf('  function snapshot(entry){',a);
+  assert.ok(a>=0&&b>a);
+  const events=[],clicks=[];
+  const element=(value,extra={})=>({value,disabled:false,hidden:false,dispatchEvent:e=>events.push(e.type),...extra});
+  const font=element('builtin:TimGM6mb',{onchange(){},options:[
+    {value:'builtin:TimGM6mb',text:'GM'},{value:'approved-font',text:'Approved'},{value:'disabled-font',disabled:true}]});
+  const controls={'xstage-soundfont-select':font,'cloud-import-open':{hidden:false,disabled:false,click:()=>clicks.push('library')},
+    'video-lyrics-toggle':{hidden:true,disabled:false,click:()=>clicks.push('video')}};
+  const ui={seek:element('0'),volume:element('80')};
+  const model=new Function('byId','ui','Event',source.slice(a,b)+'return {ownerSettingsState,applyOwnerSetting};')(
+    id=>controls[id],ui,class{constructor(type){this.type=type;}});
+  const settings=model.ownerSettingsState();
+  assert.equal(settings.soundfont.options.length,2);
+  assert.equal(settings.menu['open-library'],true);
+  assert.equal(settings.menu['video-lyrics'],false);
+  assert.match(model.applyOwnerSetting('soundfont-select','approved-font'),/SoundFont/);
+  assert.equal(font.value,'approved-font');
+  assert.throws(()=>model.applyOwnerSetting('soundfont-select','arbitrary-id'));
+  assert.throws(()=>model.applyOwnerSetting('soundfont-select','disabled-font'));
+  model.applyOwnerSetting('seek-position',450);assert.equal(ui.seek.value,'450');
+  model.applyOwnerSetting('volume-set',75);assert.equal(ui.volume.value,'75');
+  assert.throws(()=>model.applyOwnerSetting('volume-set',101));
+  assert.throws(()=>model.applyOwnerSetting('seek-position','450'));
+  model.applyOwnerSetting('open-library');assert.deepEqual(clicks,['library']);
+  assert.throws(()=>model.applyOwnerSetting('video-lyrics'));
+  assert.equal(model.applyOwnerSetting('arbitrary-dom-id'),null);
+  assert.deepEqual(events,['change','input','input']);
+  const start=source.indexOf('  async function handleAdmin(entry,msg){');
+  const end=source.indexOf('\n  async function verifyOwner',start);
+  const results=[];
+  const dispatch=new Function('applyOwnerSetting','adminResult','broadcastStatus',
+    source.slice(start,end)+'return handleAdmin;')(model.applyOwnerSetting,
+      (_entry,_action,ok)=>results.push(ok),()=>{});
+  await dispatch({role:'guest'},{action:'volume-set',value:12});
+  assert.equal(results.pop(),false);assert.equal(ui.volume.value,'75');
+  await dispatch({role:'owner'},{action:'volume-set',value:12});
+  assert.equal(results.pop(),true);assert.equal(ui.volume.value,'12');
+}
