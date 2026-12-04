@@ -669,19 +669,27 @@ def _verified_rows(songs, root, references, cache_dir, cancel, full_verify, fing
             return _record(relative, file, refs, companions=companions)
         return _record(relative, file, refs) if fingerprint else _record(relative, file, refs, fingerprint=False)
     def checked_record(relative, file, refs, companions, stamp):
-        try:
-            return record(relative, file, refs, companions)
-        except ValueError as error:
-            # A stable malformed XMID is a per-song rejection, not an I/O
-            # failure. Never hide a changing file, cancellation, or other
-            # format error. Strict callers keep their original behaviour.
-            if rejected is None or file.suffix.casefold() != ".xmid":
-                raise ValueError(str(relative) + " · " + str(error)) from error
-            if _record_stamp(file, companions) != stamp:
-                raise ValueError("ไฟล์เปลี่ยนระหว่างตรวจ: " + relative) from error
+        # Retry only stable malformed XMID packages. I/O failures, changed
+        # files and cancellation remain fatal to protect the existing catalog.
+        attempts = 3 if rejected is not None and file.suffix.casefold() == ".xmid" else 1
+        for attempt in range(attempts):
             _stop(cancel)
-            rejected.append({"path": "SONGS/" + relative, "reason": str(error)})
-            return None
+            try:
+                return record(relative, file, refs, companions)
+            except ValueError as error:
+                if rejected is None or file.suffix.casefold() != ".xmid":
+                    raise ValueError(str(relative) + " · " + str(error)) from error
+                if _record_stamp(file, companions) != stamp:
+                    raise ValueError("ไฟล์เปลี่ยนระหว่างตรวจ: " + relative) from error
+                _stop(cancel)
+                if attempt + 1 == attempts:
+                    rejected.append({"path": "SONGS/" + relative, "reason": str(error),
+                                     "attempts": attempts})
+                    return None
+                if cancel is not None:
+                    cancel.wait(0.05)
+                else:
+                    time.sleep(0.05)
 
     if cache_dir is None:
         for relative, file in songs:
