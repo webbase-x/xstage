@@ -1,7 +1,7 @@
 ; X-Stage Karaoke PC — runtime-only Windows installer.
 ; Build/testing/source files stay in CI and are never distributed to end users.
-#define AppVersion "1.0.96"
-#define BuildNumber "1096"
+#define AppVersion "1.0.97"
+#define BuildNumber "1097"
 #define AppExe "X-StageKaraoke.exe"
 
 [Setup]
