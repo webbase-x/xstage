@@ -13,6 +13,17 @@ MAX_MIDI = 64 * 1024 * 1024
 
 
 def read_xmid(path):
+    """Validate XMID and return MIDI bytes and metadata (legacy API)."""
+    media, doc, _ = _read_xmid(path, packed_checksum=False)
+    return media, doc
+
+
+def read_xmid_with_checksum(path):
+    """Validate XMID and compute its canonical package MD5 in the same read."""
+    return _read_xmid(path, packed_checksum=True)
+
+
+def _read_xmid(path, *, packed_checksum):
     """Validate container and return embedded MIDI bytes and Studio metadata.
 
     Metadata SHA-256 is always checked. MIDI SHA-256 is checked as well, so
@@ -41,7 +52,13 @@ def read_xmid(path):
             raise ValueError("SHA-256 ของ MIDI XMID ไม่ตรง")
         if media[:4] not in (b"MThd", b"NCN1"):
             raise ValueError("XMID ไม่ได้บรรจุ MIDI ที่รองรับ")
-        return media, doc
+        checksum = None
+        if packed_checksum:
+            digest = hashlib.md5()
+            for part in (header, payload, media):
+                digest.update(part)
+            checksum = digest.hexdigest()
+        return media, doc, checksum
 
 
 def decode_metadata(payload):
