@@ -656,7 +656,7 @@ def _record_stamp(file, companions=()):
     return primary
 
 
-def _verified_rows(songs, root, references, cache_dir, cancel, full_verify, fingerprint=True):
+def _verified_rows(songs, root, references, cache_dir, cancel, full_verify, fingerprint=True, *, rejected=None):
     """Cache verified metadata locally, never in the synchronized catalog."""
     from .ingest import Inspector
     inspector = Inspector()
@@ -668,12 +668,27 @@ def _verified_rows(songs, root, references, cache_dir, cancel, full_verify, fing
         if file.suffix.lower() in ({".mid", ".midi"} | PORTABLE_MEDIA):
             return _record(relative, file, refs, companions=companions)
         return _record(relative, file, refs) if fingerprint else _record(relative, file, refs, fingerprint=False)
+    def checked_record(relative, file, refs, companions, stamp):
+        try:
+            return record(relative, file, refs, companions)
+        except ValueError as error:
+            # A stable malformed XMID is a per-song rejection, not an I/O
+            # failure. Never hide a changing file, cancellation, or other
+            # format error. Strict callers keep their original behaviour.
+            if rejected is None or file.suffix.casefold() != ".xmid":
+                raise ValueError(str(relative) + " · " + str(error)) from error
+            if _record_stamp(file, companions) != stamp:
+                raise ValueError("ไฟล์เปลี่ยนระหว่างตรวจ: " + relative) from error
+            _stop(cancel)
+            rejected.append({"path": "SONGS/" + relative, "reason": str(error)})
+            return None
+
     if cache_dir is None:
         for relative, file in songs:
             _stop(cancel)
             companions = sources(file)
             stamp = _record_stamp(file, companions)
-            row = record(relative, file, references, companions)
+            row = checked_record(relative, file, references, companions, stamp)
             if _record_stamp(file, companions) != stamp:
                 raise ValueError("ไฟล์เปลี่ยนระหว่างตรวจ: " + relative)
             yield relative, row, False
@@ -695,7 +710,10 @@ def _verified_rows(songs, root, references, cache_dir, cancel, full_verify, fing
                 if saved:
                     row = json.loads(saved[0])
                 else:
-                    row = record(relative, file, {}, companions)
+                    row = checked_record(relative, file, {}, companions, stamp)
+                    if row is None:
+                        yield relative, None, False
+                        continue
                     if _record_stamp(file, companions) != stamp:
                         raise ValueError("ไฟล์เปลี่ยนระหว่างตรวจ: " + relative)
                     cache.execute("INSERT OR REPLACE INTO checked VALUES (?,?,?)",
@@ -800,20 +818,27 @@ def pc_song_root(value):
 
 
 def build_pc(home, source, *, progress=None, cancel=None, cache_dir=None,
-             full_verify=False, publish=True, deduplicate=False):
+             full_verify=False, publish=True, deduplicate=False, rejected=None, allow_rejected=False):
     """The PC producer always writes the canonical shared-v1 snapshot.
 
     Stage in App/DB; activate on restart. No legacy local schema, converter,
     Cloud writes or changes to source media.
     """
     source = pc_song_root(source)
+    if rejected is None:
+        rejected = []
     return build(home, progress=progress, cancel=cancel, publish=publish,
                  cache_dir=cache_dir, full_verify=full_verify,
-                 deduplicate=deduplicate, source_songs=source, local_only=True)
+                 deduplicate=deduplicate, source_songs=source, local_only=True,
+                 rejected=rejected, allow_rejected=allow_rejected)
 
 
-def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=None, full_verify=False, deduplicate=True, local_database=None, source_songs=None, local_only=False):
+def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=None, full_verify=False, deduplicate=True, local_database=None, source_songs=None, local_only=False, rejected=None, allow_rejected=False):
     """Create fresh verified snapshot; atomically replace after explicit consent."""
+    if (rejected is not None or allow_rejected) and not local_only:
+        raise ValueError("Partial catalog builds are restricted to the local PC producer")
+    if rejected is not None:
+        rejected.clear()
     root = _root(root_value, local_only=local_only)
     if local_only and (source_songs is None or local_database is not None):
         raise ValueError("Local build requires a song source and the standard PC destination")
@@ -844,13 +869,19 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
     cached_count = 0
     for index, entry in enumerate(_verified_rows(
             songs, Path(source_songs).resolve() if source_songs is not None else root,
-            references, cache_dir, cancel, full_verify, deduplicate), 1):
+            references, cache_dir, cancel, full_verify, deduplicate, rejected=rejected), 1):
         _stop(cancel)
-        verified.append(entry)
-        cached_count += int(entry[2])
-        if progress and (index % 25 == 0 or index == len(songs)):
-            progress(dict(scanned=index, total=len(songs), reused=cached_count),
+        if entry[1] is not None:
+            verified.append(entry)
+            cached_count += int(entry[2])
+        if progress and (index % 25 == 0 or index == len(songs) or entry[1] is None):
+            progress(dict(scanned=index, total=len(songs), reused=cached_count,
+                          accepted=len(verified), rejected=len(rejected or [])),
                      "ตรวจไฟล์เพลงใหม่และไฟล์ประกอบที่เปลี่ยนแปลง")
+    rejected_count = len(rejected or [])
+    if publish and rejected_count and not allow_rejected:
+        raise ValueError("พบ XMID ที่อ่านไม่ได้ " + str(rejected_count) +
+                         " รายการ · ตรวจรายงานก่อนยืนยันสร้างเฉพาะเพลงที่ผ่าน")
     current = {relative.casefold(): _row_digest(row)
                for relative, row, _ in verified}
     if len(current) != len(verified):
@@ -930,7 +961,7 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
         raise ValueError("ไม่พบเพลงที่อ่านได้และไม่ซ้ำกัน")
     if not publish:
         return {"scanned": len(songs), "accepted": len(rows),
-                "duplicates": duplicates, "reused": reused, **changes,
+                "duplicates": duplicates, "reused": reused, "rejected": rejected_count, **changes,
                 "pending_drive_ids": sum(bool(row.get("pendingDriveLink")) for _, row in rows)}
     generation = _unchanged_generation(old_file, rows, cancel)
     if local is not None:
@@ -948,7 +979,7 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
         if local is None and _hash(old_file) != original_signature:
             raise ValueError("ฐานเปลี่ยนระหว่างตรวจ · กรุณาตรวจใหม่")
         return {"scanned": len(songs), "accepted": len(rows),
-                "duplicates": duplicates, "reused": reused, **changes,
+                "duplicates": duplicates, "reused": reused, "rejected": rejected_count, **changes,
                 "generation": generation, "database": str(old_file),
                 "unchanged": True,
                 "pending_drive_ids": sum(bool(row.get("pendingDriveLink")) for _, row in rows)}
@@ -1046,7 +1077,7 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
                 raise ValueError("ฐาน Drive เปลี่ยนระหว่างทำงาน · ฐาน PC บันทึกแล้ว")
         os.replace(cloud_stage, old_file)  # same Drive volume, atomic local replacement
         return {"scanned": len(songs), "accepted": len(rows),
-                "duplicates": duplicates, "reused": reused, **changes, "generation": generation,
+                "duplicates": duplicates, "reused": reused, "rejected": rejected_count, **changes, "generation": generation,
                 "database": str(old_file),
                 "pending_drive_ids": sum(bool(row.get("pendingDriveLink")) for _, row in rows)}
     finally:
