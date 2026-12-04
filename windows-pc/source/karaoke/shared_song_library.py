@@ -22,7 +22,7 @@ REQUIRED = {
 }
 
 
-def validate_shared(root, database=None):
+def validate_shared(root, database=None, *, fast_source=None):
     if database is None:
         root = shared_root(root)
     else:
@@ -32,7 +32,15 @@ def validate_shared(root, database=None):
             raise ValueError("ยังไม่มีฐานหลัก PC · สร้างฐานก่อน")
     with closing(_open_read_only(root, database)) as db:
         metadata = dict(db.execute("SELECT key,value FROM catalog_meta"))
-        if (metadata.get("format") != "xstage-sqlite3-v1" or
+        if fast_source is not None:
+            from .fast_local_catalog import FORMAT, NAME
+            if (database != root / "DB" / NAME or metadata.get("format") != FORMAT
+                    or metadata.get("sourceRoot") != str(Path(fast_source).resolve())):
+                raise ValueError("ดัชนีเร็วไม่ตรงกับคลัง PC ที่เลือก")
+            expected_format = FORMAT
+        else:
+            expected_format = "xstage-sqlite3-v1"
+        if (metadata.get("format") != expected_format or
             metadata.get("schemaVersion") != "1" or
             metadata.get("pcSchema") != SHARED_SCHEMA or
             metadata.get("pathBase") != "SONGS" or
@@ -66,7 +74,7 @@ class SharedReader(SearchReader):
         signature=self.library.file_signature()
         if signature==self._file_signature:
             return
-        validate_shared(self.library.root, self.library.path)
+        validate_shared(self.library.root, self.library.path, fast_source=self.library.fast_source)
         self.db.close()
         self.db=_open_read_only(self.library.root, self.library.path)
         self.db.create_function("xstage_rank",4,self.library._rank,deterministic=True)
@@ -110,13 +118,16 @@ class SharedReader(SearchReader):
 class SharedSongLibrary:
     shared_drive = True
 
-    def __init__(self, drive_root, settings=None, save_settings=None, *, database=None):
-        self.root = validate_shared(drive_root, database)
+    def __init__(self, drive_root, settings=None, save_settings=None, *, database=None, fast_source=None):
+        self.fast_source = fast_source
+        self.root = validate_shared(drive_root, database, fast_source=fast_source)
         self.path = Path(database).resolve() if database is not None else self.root / "DB" / "songs.sqlite3"
         self.fts = False
         self.settings = settings if isinstance(settings, dict) else {}
         self.save_settings = save_settings
         self.source_songs = Path(self.settings['shared_source_songs']) if database is not None and self.settings.get('shared_source_songs') else self.root / 'SONGS'
+        if fast_source is not None:
+            self.source_songs = Path(fast_source).resolve()
         from .library import search_rank
         self._rank = search_rank
 
