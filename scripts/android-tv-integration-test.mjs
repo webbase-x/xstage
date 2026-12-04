@@ -372,3 +372,33 @@ assert.ok(nativeMeter.includes("document.getElementById('stage-viz-right')")&&
   }
 }
 console.log('PASS: native login shows SQLite progress, retains verified account on catalog/listing failure and retries');
+
+ // Exercise the actual QR countdown with a fake clock and DOM.
+{
+  const nodes=new Map(), el=id=>{if(!nodes.has(id))nodes.set(id,{});return nodes.get(id);};
+  let now=100000, tick=null;
+  const code=segment(app,'let androidTvAuthClock=0;','function clearAndroidTvLoginWatchdog(){');
+  const clock=new Function('$','Date','setInterval','clearInterval','window',`
+    let androidTvQrRenderSequence=0;
+    ${code}
+    return {start:startAndroidTvAuthClock,stop:stopAndroidTvAuthClock};
+  `)(el,{now:()=>now},fn=>{tick=fn;return 1;},()=>{tick=null;},{});
+  clock.start(3);
+  assert.match(el('android-tv-auth-clock').textContent,/0:03/);
+  now+=2000;tick();
+  assert.match(el('android-tv-auth-clock').textContent,/0:02.*0:01/);
+  now+=1000;tick();
+  assert.equal(el('android-tv-auth-code').textContent,'หมดอายุ');
+  assert.equal(el('android-tv-auth-qr').hidden,true);
+  assert.equal(el('android-tv-auth-retry').hidden,false);
+  assert.equal(tick,null);
+  clock.start(120);clock.stop();
+  assert.equal(el('android-tv-auth-clock').hidden,true);
+  assert.equal(tick,null);
+}
+assert.match(auth,/SystemClock\.elapsedRealtime\(\)/,'monotonic device-code expiration');
+assert.match(auth,/if \("expired_token"\.equals\(code\)\) \{ renewExpiredCode\(run\); return; \}/);
+assert.match(auth,/catch \(IOException transientError\)/,'network recovery keeps device authorization alive');
+assert.match(auth,/interval \+= 5L/,'honor Google slow_down');
+assert.match(auth,/synchronized \(this\) \{ if \(!isCurrent\(run\)\) return; if \(!refreshToken\.isEmpty\(\)\) tokenStore\.write\(refreshToken\); \}/,'cancelled worker cannot store credentials');
+console.log('PASS: QR countdown, expiry, cleanup and native recovery contracts');
