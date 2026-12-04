@@ -103,7 +103,7 @@ def _root(value, *, local_only=False):
         child = root / kind
         if not child.is_dir() or child.is_symlink():
             raise ValueError("ไม่มีโฟลเดอร์ " + kind + " ใน XStageKaraoke")
-    for kind in ("DB", "CACHE", "BACKUP"):
+    for kind in (("DB",) if local_only else ("DB", "CACHE", "BACKUP")):
         child = root / kind
         if child.is_symlink() or (child.exists() and not child.is_dir()):
             raise ValueError("โฟลเดอร์ " + kind + " ไม่ปลอดภัย")
@@ -850,6 +850,17 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
     root = _root(root_value, local_only=local_only)
     if local_only and (source_songs is None or local_database is not None):
         raise ValueError("Local build requires a song source and the standard PC destination")
+    if local_only and publish:
+        # The installer grants standard users modify access to App/DB, not
+        # the Program Files root. Check the actual destination before scanning.
+        db_dir = root / "DB"
+        db_dir.mkdir(parents=True, exist_ok=True)
+        if db_dir.is_symlink() or getattr(db_dir, "is_junction", lambda: False)():
+            raise ValueError("โฟลเดอร์ฐาน PC เป็นลิงก์ที่ไม่ปลอดภัย")
+        probe = db_dir / (".write-test-" + secrets.token_hex(12))
+        with probe.open("xb"):
+            pass
+        probe.unlink()
     songs = _files(root, cancel, source_songs)
     if not songs:
         raise ValueError("ไม่มี XMID/XSK/KAR/MIDI/NCN หรือเพลงเสียง/วิดีโอที่พร้อมสร้างฐานใน SONGS")
@@ -991,17 +1002,19 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
                 "generation": generation, "database": str(old_file),
                 "unchanged": True,
                 "pending_drive_ids": sum(bool(row.get("pendingDriveLink")) for _, row in rows)}
-    for directory in ("DB", "CACHE", "BACKUP"):
+    for directory in (("DB",) if local_only else ("DB", "CACHE", "BACKUP")):
         (root / directory).mkdir(parents=True, exist_ok=True)
     # Share the same advisory lock namespace as the browser importer.
     # Drive Desktop propagation is asynchronous, so also re-check the old
     # snapshot immediately before committing the new database.
-    cache_root = root / "CACHE"
+    # Keep local temporary snapshots and locks on the writable DB volume.
+    # Cloud publication retains its separate CACHE/BACKUP protocol.
+    cache_root = root / ("DB" if local_only else "CACHE")
     for other in cache_root.glob(".xstage-import-lock-*"):
         if other.is_symlink():
-            raise ValueError("CACHE มี symlink ของงานสร้างฐาน ไม่ปลอดภัย")
+            raise ValueError("พบ symlink ของงานสร้างฐาน ไม่ปลอดภัย")
         if other.is_file() and time.time() - other.stat().st_mtime < 300:
-            raise ValueError("อีกอุปกรณ์กำลังสร้างฐานบน Google Drive กรุณารอให้เสร็จ")
+            raise ValueError("มีงานสร้างฐานอื่นกำลังทำงาน กรุณารอให้เสร็จ")
     lock = cache_root / (".xstage-import-lock-pc-" + secrets.token_hex(12) + ".json")
     with lock.open("x", encoding="utf-8") as handle:
         json.dump({"format": "xstage-catalog-import-lock-v1",
@@ -1039,7 +1052,7 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
         if (_hash(old_file) if old_file.exists() else None) != original_signature:
             raise ValueError("ฐานบน Google Drive เปลี่ยนระหว่างทำงาน กรุณาสร้างใหม่")
         if old_file.exists():
-            backup = root / "BACKUP" / (
+            backup = root / ("DB" if local_only else "BACKUP") / (
                 "songs-" + time.strftime("%Y%m%d-%H%M%S") + "-" +
                 original_signature[:12] + ".sqlite3.bak")
             shutil.copyfile(old_file, backup)
