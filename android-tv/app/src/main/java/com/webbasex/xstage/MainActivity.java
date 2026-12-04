@@ -369,7 +369,12 @@ public final class MainActivity extends Activity {
                 && uiModeManager.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION) {
             return true;
         }
-        return getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+        // Some operator Android TV boxes omit both TV mode and Leanback.
+        // A non-touch device still needs the dedicated TV stage and D-pad.
+        PackageManager features = getPackageManager();
+        return features.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+                || features.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
+                || !features.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
     }
 
     private String buildAppUrl() {

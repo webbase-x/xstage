@@ -372,3 +372,34 @@ assert.ok(nativeMeter.includes("document.getElementById('stage-viz-right')")&&
   }
 }
 console.log('PASS: native login shows SQLite progress, retains verified account on catalog/listing failure and retries');
+
+
+ // APK startup must not treat an inaccessible database as an empty successful catalog.
+{
+  const guard=segment(app,'    if(authId!==state.authId||state.libraryRootId!==root.id)return;\n    if(!canonical.length && androidTvNativeBridgeReady())','    if(!canonical.length){');
+  const run=new Function('authId','state','root','canonical','androidTvNativeBridgeReady','setSearchAvailability',guard);
+  const availability=[];
+  const call=(native,files,authId=1)=>run(authId,{authId:1,libraryRootId:'root'},{id:'root'},files,()=>native,v=>availability.push(v));
+  assert.throws(()=>call(true,[]),e=>e.code==='CATALOG_LOAD_FAILED'&&/DB\/songs\.sqlite3/.test(e.message));
+  assert.deepEqual(availability,[false]);
+  call(false,[]);call(true,[{id:'db'}]);call(true,[],2);
+  assert.deepEqual(availability,[false]);
+}
+{
+  const guard=segment(app,'    if(androidTvNativeBridgeReady()&&!nativeCatalogBridgeAvailable()){','    if(nativeCatalogBridgeAvailable()){');
+  const run=new Function('androidTvNativeBridgeReady','nativeCatalogBridgeAvailable',guard);
+  assert.throws(()=>run(()=>true,()=>false),e=>e.code==='CATALOG_LOAD_FAILED');
+  run(()=>false,()=>false);run(()=>true,()=>true);
+}
+{
+  const source=segment(app,'function isNativeAndroidTvMode(){','function setupNativeAndroidTvUi(){');
+  const check=(query,nativeValue,bridge=true)=>new Function('location','window','androidTvNativeBridgeReady',source+'return isNativeAndroidTvMode();')(
+    {search:query},{XStageAndroid:{isAndroidTvApp:()=>nativeValue}},()=>bridge);
+  assert.equal(check('?source=android-tv',false),true,'explicit TV source must win over missing device classification');
+  assert.equal(check('?source=android-tablet',false),false,'touch tablet retains its own mode');
+  assert.equal(check('',false,false),false,'ordinary web is unchanged');
+  assert.equal(check('',true),true);
+  assert.ok(main.includes('!features.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)'),
+    'non-touch set-top boxes must retain TV layout even without Leanback');
+}
+console.log('PASS: APK missing SQLite is retryable, missing native bridge is rejected, dedicated TV layout is preserved');
