@@ -172,3 +172,43 @@ console.log('X-Stage mobile remote request and reconnect contract passed');
   await admin({role:'owner'},{action:'midi-key-down'});
   assert.equal(results.pop(),false);
 }
+
+{
+  const begin=source.indexOf('  function remoteCatalogReady(){');
+  const end=source.indexOf('  function snapshot(entry){',begin);
+  assert.ok(begin>=0&&end>begin);
+  const state={token:'test',songs:[],catalogGeneration:'',nativeCatalog:null};
+  const model=new Function('state',source.slice(begin,end)+'return {remoteCatalogReady,remoteCatalogStatus};')(state);
+  assert.equal(model.remoteCatalogReady(),false,'Google authorization alone is not catalog readiness');
+  const initial=model.remoteCatalogStatus();
+  state.nativeCatalog={count:50500,capability:'test'};
+  const loaded=model.remoteCatalogStatus();
+  assert.equal(loaded.ready,true);
+  assert.equal(loaded.catalogCount,50500);
+  assert.notEqual(loaded.catalogEpoch,initial.catalogEpoch);
+  assert.equal(model.remoteCatalogStatus().catalogEpoch,loaded.catalogEpoch);
+  const a=source.indexOf("        if(msg.type==='search'){");
+  const b=source.indexOf("        }else if(msg.type==='request')",a);
+  assert.ok(a>=0&&b>a);
+  const messages=[],conn={},entry={lastSearch:0};
+  const handle=new Function('msg','entry','conn','state','entryPermissions','send','remoteCatalogReady',
+    'nativeCatalogPager','playable','songIdentity','console',source.slice(a,b)+'}');
+  const invoke=(pager,seq)=>{
+    entry.lastSearch=0;
+    handle({type:'search',query:'รัก',querySequence:seq},entry,conn,state,()=>({search:true}),
+      (_,msg)=>messages.push(msg),model.remoteCatalogReady,pager,()=>true,x=>x.webSongId,{warn(){}});
+  };
+  invoke(()=>{let more=true;return {get hasMore(){return more;},next(){more=false;
+    return [{webSongId:'browser/xmid/test',code:'001',title:'รักเธอ',artist:'ทดสอบ'}];}};},1);
+  assert.equal(messages.at(-1).items[0].title,'รักเธอ');
+  assert.equal(conn.xstageNativeResults.items.get(messages.at(-1).items[0].index),'browser/xmid/test');
+  invoke(()=>{throw Error('SQLite unavailable');},2);
+  assert.ok(messages.at(-1).searchError);
+  assert.equal(messages.at(-1).querySequence,2);
+  assert.equal(conn.xstageNativeResults,null);
+  state.nativeCatalog=null;
+  invoke(()=>{throw Error('must not read');},3);
+  assert.equal(messages.at(-1).notReady,true);
+  assert.ok(remote.includes("ready&&(!wasReady||catalogChanged)")&&remote.includes('data.querySequence!==querySequence'),
+    'mobile must retry a pending term on catalog activation and ignore stale results');
+}
