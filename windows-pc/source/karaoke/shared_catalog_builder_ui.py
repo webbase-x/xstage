@@ -4,6 +4,7 @@ from __future__ import annotations
 import threading
 import json
 import os
+import re
 import tempfile
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -73,7 +74,7 @@ def open_builder(app, initial_root=None, *, parent=None):
     def update_status_color(*_):
         value = status.get()
         style = ("Error" if value.startswith("ไม่สำเร็จ") else
-                 "Warning" if "XMID ไม่ผ่าน" in value or "ฐานไม่ครบ" in value else
+                 "Warning" if re.search(r"XMID ไม่ผ่าน [1-9][0-9]*", value) or "ฐานไม่ครบ" in value else
                  "Success" if value.startswith(("อัปเดต SQLite สำเร็จ", "คัดลอกฐานสำเร็จ")) else "")
         status_label.configure(style="Catalog." + (style + "." if style else "") + "TLabel")
     status.trace_add("write", update_status_color)
