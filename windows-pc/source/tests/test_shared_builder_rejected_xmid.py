@@ -2,6 +2,7 @@
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 from karaoke.shared_catalog_builder import build_pc
@@ -61,7 +62,7 @@ class RejectedXmidTests(unittest.TestCase):
                 self.assertEqual(result["accepted"], 1)
                 self.assertEqual(result["rejected"], 140)
                 self.assertTrue(all(item["attempts"] == 3 for item in rejected))
-                with sqlite3.connect(result["database"]) as db:
+                with closing(sqlite3.connect(result["database"])) as db:
                     self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0], "ok")
                     self.assertEqual(db.execute("SELECT COUNT(*) FROM songs").fetchone()[0], 1)
                 again = build_pc(home, songs, cache_dir=root / "cache",
