@@ -301,25 +301,38 @@ assert.ok(main.includes('WebSettings.LOAD_NO_CACHE')&&main.includes('if (isStart
 assert.ok(main.includes('updateManager.installLatestUpdate()')&&main.includes('startupHandler.removeCallbacksAndMessages(null)'),'native recovery can update without hosted JS and cancels timers on destroy');
 assert.ok(read('karaoke.html').includes('xstage-native-startup-recovery'),'older APKs have independent hosted startup recovery');
 const ux = read('xstage-ux.css');
-const unified = ux.slice(ux.lastIndexOf('/* v1.0.91: Android TV stage shares the WEB stage design exactly.'));
-assert.ok(unified.includes('top:37%!important')&&unified.includes('width:min(72cqw,760px)!important'),'native TV uses identical WEB stage placement');
-assert.ok(unified.includes('grid-template-columns:minmax(0,1fr) minmax(0,4fr) minmax(0,1fr)!important'),'native TV EQ stays beside the official logo');
-assert.ok(unified.includes('z-index:90!important'),'native TV lyrics stay above the stage banner');
-assert.ok(app.includes("document.body.classList.add('xstage-native-tv')"),'native TV retains its dedicated remote/login behavior');
-
-
-const parityFix=ux.slice(ux.lastIndexOf('/* v1.0.93 Android TV/Web stage parity'));
+const restored=ux.slice(ux.lastIndexOf('/* Build 1231: restore the dedicated APK display-only stage'));
+assert.ok(restored.includes('top:clamp(16px,2.2vh,26px)!important')&&restored.includes('left:clamp(18px,2vw,30px)!important'),'APK brand stays top-left');
+assert.ok(restored.includes('.stage.tv-display-only')&&restored.includes('.stage-search-slot')&&restored.includes('.transport-main'),'APK hides web chrome');
+assert.ok(restored.includes('#remote-pair-panel:not([hidden])')&&restored.includes('#stage-clock'),'TV shows permanent QR and clock');
+assert.ok(restored.includes('.stage.tv-display-only.playing .stage-hero')&&restored.includes('transform:none!important'),'TV logo stays fixed during playback');
+assert.ok(restored.includes('#stage-viz-left')&&restored.includes('#stage-viz-right')&&restored.includes('grid-row:2!important'),'both native meters remain in compact brand area');
+assert.ok(restored.includes('#lyrics')&&restored.includes('z-index:90!important'),'TV lyrics remain above visuals');
+assert.ok(restored.includes('.transport-song-info')&&restored.includes('grid-template-areas:"title key" "artist key" "timeline timeline"'),'TV song strip retains title artist key and progress');
+assert.ok(app.includes("document.body.classList.add('xstage-native-tv')"));
 const nativeMeter=read('native-audio-meter.js');
-assert.ok(parityFix.includes('top:37%!important')&&parityFix.includes('width:min(72cqw,760px)!important'),
-  'Native Audio Direct TV must share Web stage geometry, including while playing');
-assert.ok(parityFix.includes('.stage.playing .stage-hero')&&parityFix.includes('transform:translate(-50%,-50%)!important'),
-  'TV banner must remain centered and stationary during playback');
-assert.ok(parityFix.includes('.stage-hero #stage-viz-left')&&parityFix.includes('.stage-hero #stage-viz-right'),
-  'Both native EQ meters must be beside the banner, not floating below or hidden');
-assert.ok(parityFix.includes('position:static!important')&&parityFix.includes('display:block!important'),
-  'Old Audio Direct absolute-position and hidden-right-meter CSS must be overridden');
-assert.ok(parityFix.includes('#lyrics')&&parityFix.includes('z-index:90!important'),
-  'TV lyrics must overlay visual elements just like the Web stage');
+{
+  const detect=segment(app,'function isNativeAndroidTvMode(){','function setupNativeAndroidTvUi(){');
+  const mode=new Function('androidTvNativeBridgeReady','window','location',detect+'return isNativeAndroidTvMode();');
+  assert.equal(mode(()=>true,{XStageAndroid:{isAndroidTvApp:()=>false}},{search:'?source=android-tablet'}),true,'emulator APK uses TV display');
+  assert.equal(mode(()=>true,{XStageAndroid:{isAndroidTvApp:()=>true}},{search:'?source=android-tv'}),true);
+  assert.equal(mode(()=>false,{}, {search:''}),false,'normal web is unchanged');
+}
+{
+  const source=segment(app,'function activateNativeCatalog(','function nativeCatalogQuery(');
+  let activated=0;
+  const state={catalogCache:new Map()};
+  const ui={songTotal:{}};
+  const activate=new Function('window','state','ui','playable','num','setSearchAvailability',source+'return activateNativeCatalog;')(
+    {XStageAndroid:{catalogActivate:()=>{activated++;return true;}}},state,ui,x=>x.valid,String,()=>{});
+  const p={generation:'g'};
+  assert.throws(()=>activate({count:0,capability:'a'},p,'sub','root','db'),/SQLite/);
+  assert.throws(()=>activate({count:1,capability:'a',sample:{valid:false}},p,'sub','root','db'),/SQLite/);
+  assert.equal(activated,0);
+  activate({count:100,capability:'a',revision:'r',sample:{valid:true}},p,'sub','root','db');
+  assert.equal(activated,1);assert.equal(state.nativeCatalog.count,100);
+  assert.equal(state.songs.length,0,'native catalog is not materialized into JS RAM');
+}
 assert.ok(nativeMeter.includes("document.getElementById('stage-viz-right')")&&
   nativeMeter.includes('view.mirror?LEVELS-1-index:index'),
   'TV must paint both visual meters from live media-capture FFT levels');
@@ -372,3 +385,33 @@ assert.ok(nativeMeter.includes("document.getElementById('stage-viz-right')")&&
   }
 }
 console.log('PASS: native login shows SQLite progress, retains verified account on catalog/listing failure and retries');
+
+ // Exercise the actual QR countdown with a fake clock and DOM.
+{
+  const nodes=new Map(), el=id=>{if(!nodes.has(id))nodes.set(id,{});return nodes.get(id);};
+  let now=100000, tick=null;
+  const code=segment(app,'let androidTvAuthClock=0;','function clearAndroidTvLoginWatchdog(){');
+  const clock=new Function('$','Date','setInterval','clearInterval','window',`
+    let androidTvQrRenderSequence=0;
+    ${code}
+    return {start:startAndroidTvAuthClock,stop:stopAndroidTvAuthClock};
+  `)(el,{now:()=>now},fn=>{tick=fn;return 1;},()=>{tick=null;},{});
+  clock.start(3);
+  assert.match(el('android-tv-auth-clock').textContent,/0:03/);
+  now+=2000;tick();
+  assert.match(el('android-tv-auth-clock').textContent,/0:02.*0:01/);
+  now+=1000;tick();
+  assert.equal(el('android-tv-auth-code').textContent,'หมดอายุ');
+  assert.equal(el('android-tv-auth-qr').hidden,true);
+  assert.equal(el('android-tv-auth-retry').hidden,false);
+  assert.equal(tick,null);
+  clock.start(120);clock.stop();
+  assert.equal(el('android-tv-auth-clock').hidden,true);
+  assert.equal(tick,null);
+}
+assert.match(auth,/SystemClock\.elapsedRealtime\(\)/,'monotonic device-code expiration');
+assert.match(auth,/if \("expired_token"\.equals\(code\)\) \{ renewExpiredCode\(run\); return; \}/);
+assert.match(auth,/catch \(IOException transientError\)/,'network recovery keeps device authorization alive');
+assert.match(auth,/interval \+= 5L/,'honor Google slow_down');
+assert.match(auth,/synchronized \(this\) \{ if \(!isCurrent\(run\)\) return; if \(!refreshToken\.isEmpty\(\)\) tokenStore\.write\(refreshToken\); \}/,'cancelled worker cannot store credentials');
+console.log('PASS: QR countdown, expiry, cleanup and native recovery contracts');

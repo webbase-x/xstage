@@ -65,7 +65,17 @@ const startup=app.slice(app.indexOf('async function openDrive('),app.indexOf('co
 assert.ok(startup.includes('selectedDriveRootById(preferredRootId,token)')&&startup.includes('loadLatestCachedCatalog(account.sub,preferredRootId)')&&startup.includes('if(selectedRoot&&rootCached){'));
 assert.ok(startup.indexOf('applyInstantCatalog(instant)')<startup.indexOf('await rootsTask'));
 assert.ok(startup.indexOf('applyInstantCatalog(instant)')<startup.indexOf('discoverDefaults()'));
-assert.ok(startup.includes('if(!instant)await layoutTask')&&startup.includes('warmStartBusy()'));
+// WEB still waits for layout discovery when there is no cached catalog.
+// APK can open the canonical DB without waiting for unrelated media folders.
+assert.ok(startup.includes('warmStartBusy()'));
+const layoutWait=startup.match(/if\(!instant&&!nativeCatalogBridgeAvailable\(\)\)await layoutTask;/);
+assert.ok(layoutWait,'native catalog startup must not be blocked by optional layout discovery');
+const waitForLayout=new Function('instant','nativeCatalogBridgeAvailable','layoutTask','return (async()=>{'+layoutWait[0]+'})()');
+for(const [instant,native,expected] of [[null,false,true],[{},false,false],[null,true,false],[{},true,false]]){
+  let waited=false;
+  await waitForLayout(instant,()=>native,{then(resolve){waited=true;resolve();}});
+  assert.equal(waited,expected,'WEB must preserve original cold-start wait and APK must skip it');
+}
 assert.ok(app.includes('else tx.oncomplete=()=>resolve(request.result)'));
 assert.ok(!startup.includes('if(!applyInstantCatalog(instant))'));
 console.log('PASS: verified warm start before listing, transactional cache and playback-safe refresh');

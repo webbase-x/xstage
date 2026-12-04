@@ -5557,3 +5557,76 @@ body.xstage-ui-v2 .stage .mobile-stage-menu .mobile-menu-brand{display:flex;flex
 body.xstage-ui-v2 .stage .mobile-stage-menu .mobile-menu-brand img{display:block;width:128px;max-width:100%;height:auto;object-fit:contain}
 body.xstage-ui-v2 .stage .mobile-stage-menu .mobile-menu-brand small{display:block;font-size:.7rem;line-height:1.35;font-weight:600;color:#b8d5ef;overflow-wrap:anywhere}
 body.xstage-ui-v2 .stage .mobile-stage-menu #mobile-menu-close{flex-shrink:0;align-self:flex-start}
+
+
+/* Build 1231: restore the dedicated APK display-only stage, independently of WEB.
+ * The native bridge identifies the app, not the Android device form factor. */
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only{
+  position:absolute!important;inset:0!important;width:100vw!important;
+  height:100vh!important;height:100dvh!important;min-height:0!important;
+  border:0!important;border-radius:0!important;margin:0!important;overflow:hidden!important;
+}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only :is(.stage-toolbar,.stage-search-slot,#pc-search,.stage-quick-actions,.queue-dock,.transport-row,.transport-main,.transport-right,.transport-right-actions,.transport-cover,.transport-now-caption,.play-status,#stage-queue-toggle,#stage-tools-toggle,.mobile-stage-menu){
+  display:none!important;visibility:hidden!important;pointer-events:none!important;
+}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .stage-hero,
+html body.xstage-native-tv.xstage-native-audio-direct.xstage-ui-v2 .stage.tv-display-only .stage-hero,
+html body.xstage-native-tv.xstage-native-audio-direct.xstage-ui-v2 .stage.tv-display-only.playing .stage-hero{
+  position:absolute!important;top:clamp(16px,2.2vh,26px)!important;left:clamp(18px,2vw,30px)!important;
+  right:auto!important;bottom:auto!important;width:min(34vw,390px)!important;max-width:46vw!important;
+  height:auto!important;transform:none!important;scale:1!important;align-items:flex-start!important;
+  justify-content:flex-start!important;opacity:1!important;z-index:30!important;
+}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .stage-hero .stage-brand-scene,
+html body.xstage-native-tv.xstage-native-audio-direct.xstage-ui-v2 .stage.tv-display-only .stage-hero .stage-brand-scene{
+  display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+  gap:4px!important;width:100%!important;
+}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .stage-hero .stage-brand-lockup{
+  grid-column:1/-1!important;grid-row:1!important;width:100%!important;max-width:100%!important;
+  padding:0!important;background:none!important;box-shadow:none!important;aspect-ratio:2048/682!important;
+}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .stage-official-banner{
+  display:block!important;visibility:visible!important;width:100%!important;height:auto!important;
+}
+html body.xstage-native-tv.xstage-native-audio-direct.xstage-ui-v2 .stage.tv-display-only .stage-hero :is(#stage-viz-left,#stage-viz-right),
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .stage-hero :is(#stage-viz-left,#stage-viz-right){
+  display:block!important;visibility:visible!important;position:static!important;
+  grid-row:2!important;width:100%!important;max-width:100%!important;height:clamp(18px,3vh,36px)!important;
+}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .stage-hero #stage-viz-left{grid-column:1!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .stage-hero #stage-viz-right{grid-column:2!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .stage-hero .stage-brand-tagline{display:none!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .stage-metrics{
+  display:flex!important;visibility:visible!important;position:absolute!important;
+  top:clamp(12px,2vh,26px)!important;right:clamp(14px,2vw,30px)!important;left:auto!important;bottom:auto!important;
+  width:clamp(140px,18vw,245px)!important;z-index:101!important;pointer-events:auto!important;
+}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only #stage-clock{
+  display:block!important;visibility:visible!important;pointer-events:auto!important;cursor:pointer!important;
+}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only #remote-pair-panel:not([hidden]){
+  display:block!important;visibility:visible!important;position:absolute!important;
+  top:clamp(56px,8.4vh,82px)!important;right:clamp(14px,2vw,30px)!important;left:auto!important;bottom:auto!important;
+  width:clamp(140px,18vw,245px)!important;max-width:245px!important;z-index:100!important;
+}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .transport-panel{
+  display:block!important;position:absolute!important;left:clamp(14px,2vw,30px)!important;right:clamp(14px,2vw,30px)!important;
+  bottom:clamp(12px,2vh,24px)!important;width:auto!important;min-height:0!important;
+  padding:9px 14px!important;margin:0!important;z-index:100!important;
+}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .transport-now{display:block!important;width:100%!important;min-width:0!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .transport-song-info{
+  display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;
+  grid-template-areas:"title key" "artist key" "timeline timeline"!important;width:100%!important;
+}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .tv-song-meta{display:flex!important;grid-area:key!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .timeline{display:grid!important;grid-area:timeline!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only #lyrics{z-index:90!important;pointer-events:none!important}
+
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .transport-song-detail{grid-area:title!important;min-width:0!important;width:100%!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .transport-song-copy{display:block!important;min-width:0!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .song-key-stack{display:none!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .transport-song-title{display:block!important;min-width:0!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .transport-song-info{grid-template-areas:"title key" "artist key" "timeline timeline"!important;grid-template-rows:auto 0 auto!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .transport-time{display:inline-block!important;visibility:visible!important}

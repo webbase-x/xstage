@@ -3,6 +3,8 @@ package com.webbasex.xstage;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
+import java.io.IOException;
 
 import org.json.JSONObject;
 
@@ -43,6 +45,8 @@ final class GoogleDeviceAuth {
     private final ExecutorService executor = Executors.newCachedThreadPool();
     private final AtomicInteger generation = new AtomicInteger();
     private Future<?> activeAuthJob;
+    private final java.util.concurrent.ConcurrentHashMap<Thread,HttpURLConnection> connections = new java.util.concurrent.ConcurrentHashMap<>();
+    private volatile Thread activeWorker;
 
     // A previous OAuth device poll can sleep for several seconds. Interrupt it
     // when Cancel/Retry is pressed so the next QR request never waits behind it.
@@ -50,6 +54,12 @@ final class GoogleDeviceAuth {
         Future<?> job = activeAuthJob;
         activeAuthJob = null;
         if (job != null) job.cancel(true);
+        Thread worker = activeWorker;
+        activeWorker = null;
+        if (worker != null) {
+            HttpURLConnection c = connections.remove(worker);
+            if (c != null) executor.execute(c::disconnect);
+        }
     }
 
     GoogleDeviceAuth(Context context, Listener listener) {
@@ -72,7 +82,8 @@ final class GoogleDeviceAuth {
         status(run, "กำลังสร้างรหัสสำหรับเข้าสู่ระบบผ่านมือถือ…");
         activeAuthJob = executor.submit(() -> {
             try {
-                JSONObject code = postForm(DEVICE_ENDPOINT, mapOf(
+                if (!registerWorker(run)) return;
+                JSONObject code = postWithRetry(run, DEVICE_ENDPOINT, mapOf(
                         "client_id", BuildConfig.XSTAGE_TV_OAUTH_CLIENT_ID,
                         "scope", SCOPE
                 ));
@@ -92,7 +103,7 @@ final class GoogleDeviceAuth {
                 pollToken(run, deviceCode, expiresIn, interval);
             } catch (Exception e) {
                 if (isCurrent(run)) error(run, readable(e));
-            }
+            } finally { synchronized (this) { if (activeWorker == Thread.currentThread()) activeWorker = null; } }
         });
     }
 
@@ -111,7 +122,8 @@ final class GoogleDeviceAuth {
         status(run, "กำลังกู้คืนการเชื่อมต่อ Google Drive…");
         activeAuthJob = executor.submit(() -> {
             try {
-                JSONObject token = postForm(TOKEN_ENDPOINT, mapOf(
+                if (!registerWorker(run)) return;
+                JSONObject token = postWithRetry(run, TOKEN_ENDPOINT, mapOf(
                         "client_id", BuildConfig.XSTAGE_TV_OAUTH_CLIENT_ID,
                         "client_secret", BuildConfig.XSTAGE_TV_OAUTH_CLIENT_SECRET,
                         "refresh_token", refreshToken,
@@ -121,14 +133,16 @@ final class GoogleDeviceAuth {
                 String accessToken = token.optString("access_token");
                 if (accessToken.isEmpty()) {
                     String code = token.optString("error");
-                    if ("invalid_grant".equals(code)) tokenStore.clear();
+                    synchronized (this) { if (isCurrent(run) && "invalid_grant".equals(code)) tokenStore.clear(); }
                     throw new IllegalStateException(readError(token, "กู้คืน Google Login ไม่สำเร็จ"));
                 }
+                String rotated = token.optString("refresh_token");
+                synchronized (this) { if (!isCurrent(run)) return; if (!rotated.isEmpty()) tokenStore.write(rotated); }
                 long expiresIn = token.optLong("expires_in", 3600L);
                 main.post(() -> { if (isCurrent(run)) listener.onToken(accessToken, expiresIn); });
             } catch (Exception e) {
                 if (isCurrent(run)) error(run, readable(e));
-            }
+            } finally { synchronized (this) { if (activeWorker == Thread.currentThread()) activeWorker = null; } }
         });
     }
 
@@ -165,19 +179,29 @@ final class GoogleDeviceAuth {
     }
 
     private void pollToken(int run, String deviceCode, long expiresIn, long intervalSeconds) throws Exception {
-        long deadline = System.currentTimeMillis() + expiresIn * 1000L;
+        long deadline = SystemClock.elapsedRealtime() + Math.max(1, Math.min(expiresIn, 86400L)) * 1000L;
         long interval = intervalSeconds;
 
-        while (isCurrent(run) && System.currentTimeMillis() < deadline) {
-            Thread.sleep(interval * 1000L);
+        long networkDelay = 0;
+        while (isCurrent(run) && SystemClock.elapsedRealtime() < deadline) {
+            Thread.sleep(Math.min(Math.max(interval, networkDelay)*1000L, Math.max(1, deadline-SystemClock.elapsedRealtime())));
             if (!isCurrent(run)) return;
-
-            JSONObject token = postForm(TOKEN_ENDPOINT, mapOf(
+            if (SystemClock.elapsedRealtime() >= deadline) break;
+            JSONObject token;
+            try {
+                token = postForm(TOKEN_ENDPOINT, mapOf(
                     "client_id", BuildConfig.XSTAGE_TV_OAUTH_CLIENT_ID,
                     "client_secret", BuildConfig.XSTAGE_TV_OAUTH_CLIENT_SECRET,
                     "device_code", deviceCode,
                     "grant_type", "urn:ietf:params:oauth:grant-type:device_code"
-            ));
+                ));
+                networkDelay = 0;
+            } catch (IOException transientError) {
+                if (!isCurrent(run)) return;
+                networkDelay = Math.min(60L, Math.max(interval, networkDelay * 2L));
+                status(run, "เครือข่ายสะดุด · กำลังเชื่อมต่อใหม่อัตโนมัติ");
+                continue;
+            }
             // Cancellation can happen while the HTTP request is on the wire.
             // Never save a refresh token from a cancelled QR session.
             if (!isCurrent(run)) return;
@@ -185,7 +209,7 @@ final class GoogleDeviceAuth {
             String accessToken = token.optString("access_token");
             if (!accessToken.isEmpty()) {
                 String refreshToken = token.optString("refresh_token");
-                if (!refreshToken.isEmpty()) tokenStore.write(refreshToken);
+                synchronized (this) { if (!isCurrent(run)) return; if (!refreshToken.isEmpty()) tokenStore.write(refreshToken); }
                 long tokenExpires = token.optLong("expires_in", 3600L);
                 main.post(() -> { if (isCurrent(run)) listener.onToken(accessToken, tokenExpires); });
                 return;
@@ -198,15 +222,44 @@ final class GoogleDeviceAuth {
             }
             if ("slow_down".equals(code)) {
                 interval += 5L;
+                status(run, "Google ขอให้ลดความถี่ · กำลังรออนุญาตจากมือถือ");
                 continue;
             }
             if ("access_denied".equals(code)) throw new IllegalStateException("ผู้ใช้ไม่อนุญาตการเข้าถึง Google Drive");
-            if ("expired_token".equals(code)) throw new IllegalStateException("รหัสเข้าสู่ระบบหมดอายุ กรุณาลองใหม่");
+            if ("expired_token".equals(code)) { renewExpiredCode(run); return; }
             if ("invalid_client".equals(code)) throw new IllegalStateException("Google TV OAuth Client ไม่ถูกต้อง ต้องเป็นชนิด TVs and Limited Input devices");
             throw new IllegalStateException(readError(token, "เข้าสู่ระบบ Google ไม่สำเร็จ"));
         }
 
-        if (isCurrent(run)) throw new IllegalStateException("รหัสเข้าสู่ระบบหมดอายุ กรุณากดเข้าสู่ระบบใหม่");
+        if (isCurrent(run)) renewExpiredCode(run);
+    }
+
+    private synchronized boolean registerWorker(int run) {
+        if (!isCurrent(run)) return false;
+        activeWorker = Thread.currentThread();
+        return true;
+    }
+
+    private void renewExpiredCode(int run) {
+        main.post(() -> {
+            synchronized (GoogleDeviceAuth.this) {
+                if (!isCurrent(run)) return;
+                listener.onStatus("รหัสหมดอายุ · กำลังสร้าง QR ใหม่");
+                startDeviceLogin();
+            }
+        });
+    }
+
+    private JSONObject postWithRetry(int run, String endpoint, Map<String,String> params) throws Exception {
+        for (int attempt=0;;attempt++) {
+            if (!isCurrent(run)) throw new InterruptedException();
+            try { return postForm(endpoint, params); }
+            catch (IOException transientError) {
+                if (attempt >= 1 || !isCurrent(run)) throw transientError;
+                status(run, "เครือข่ายสะดุด · กำลังลองเชื่อมต่อใหม่");
+                Thread.sleep(2000L);
+            }
+        }
     }
 
     private boolean configured() {
@@ -247,7 +300,7 @@ final class GoogleDeviceAuth {
         return map;
     }
 
-    private static JSONObject postForm(String endpoint, Map<String,String> params) throws Exception {
+    private JSONObject postForm(String endpoint, Map<String,String> params) throws Exception {
         StringBuilder body = new StringBuilder();
         for (Map.Entry<String,String> entry : params.entrySet()) {
             if (entry.getValue() == null || entry.getValue().isEmpty()) continue;
@@ -258,9 +311,13 @@ final class GoogleDeviceAuth {
         }
 
         HttpURLConnection connection = (HttpURLConnection) new URL(endpoint).openConnection();
+        Thread worker = Thread.currentThread();
+        connections.put(worker, connection);
+        try {
+        if (worker.isInterrupted()) throw new IOException("Request cancelled");
         connection.setRequestMethod("POST");
-        connection.setConnectTimeout(15000);
-        connection.setReadTimeout(15000);
+        connection.setConnectTimeout(10000);
+        connection.setReadTimeout(10000);
         connection.setDoOutput(true);
         connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
         byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
@@ -280,7 +337,7 @@ final class GoogleDeviceAuth {
                 while ((line = reader.readLine()) != null) response.append(line);
             }
         }
-        connection.disconnect();
+        if (status == 429 || status >= 500) throw new IOException("Google temporarily unavailable: HTTP " + status);
 
         if (response.length() == 0) {
             JSONObject empty = new JSONObject();
@@ -290,5 +347,9 @@ final class GoogleDeviceAuth {
             return empty;
         }
         return new JSONObject(response.toString());
+        } finally {
+            connections.remove(worker, connection);
+            connection.disconnect();
+        }
     }
 }
