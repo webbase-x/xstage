@@ -2503,7 +2503,7 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
 
   // A new short-lived token for the SAME account must not reset the player,
   // downloaded audio, search results or queue. Only the credential changes.
-  if (androidTvCatalogRetryPending) reuseExistingSession=false;
+  if (androidTvCatalogRetryPending || (androidTvNativeBridgeReady() && !state.nativeCatalog && !state.manifest)) reuseExistingSession=false;
   if (reuseExistingSession && state.token && state.accountSub===account.sub && state.libraryRootId && !isRetiredDriveRoot(state.libraryRootId)) {
     if(fullReadGranted){fullDriveReadToken=token;rememberFullDriveRead(account.sub);}
     state.token=token;
@@ -2670,6 +2670,11 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
       :[];
     if(canonical.length>1)throw Error('พบ songs.sqlite3 ซ้ำใน DB');
     if(!instant)showCatalogLoading('กำลังเปิดคลังเพลง','กำลังตรวจรุ่นฐาน SQLite3…',34);
+    if(authId!==state.authId||state.libraryRootId!==root.id)return;
+    if(!canonical.length && androidTvNativeBridgeReady()){
+      setSearchAvailability(false);
+      throw Object.assign(Error('ไม่พบ DB/songs.sqlite3 ที่ APK มีสิทธิ์อ่าน · ตรวจคลังที่เลือกและสิทธิ์ Google Drive แล้วลองใหม่'),{code:'CATALOG_LOAD_FAILED'});
+    }
     if(!canonical.length){
       // A newly created XStageKaraoke may contain only empty category folders or
       // a SoundFont uploaded first. It is not a broken catalog. Discard the
@@ -2702,6 +2707,9 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
       return;
     }
     const pointer=directCatalogPointer(canonical[0]);
+    if(androidTvNativeBridgeReady()&&!nativeCatalogBridgeAvailable()){
+      throw Object.assign(Error('ระบบ SQLite ของ APK ไม่พร้อม · ตรวจการอัปเดตแอปแล้วลองใหม่'),{code:'CATALOG_LOAD_FAILED'});
+    }
     if(nativeCatalogBridgeAvailable()){
       showCatalogLoading('กำลังตรวจฐานเพลงในเครื่อง','ตรวจขนาดและ MD5 ก่อนดาวน์โหลด',35);
       const data=await stageNativeCatalog(pointer,account.sub,root.id,dbId,progress=>{
@@ -2713,6 +2721,7 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
       activateNativeCatalog(data,pointer,account.sub,root.id,dbId);
       restorePersistentQueue();renderSongs();renderQueue();
       ui.libraryState.textContent='SQLite ในเครื่อง · '+libraryLabel(root);
+      showCatalogLoading('พร้อมใช้งาน','เปิดฐาน SQLite สำเร็จ · '+num(data.count)+' เพลง',100);
       hideCatalogLoading();
       setAndroidTvStageAccess(true,account.sub);
       setStatus('พร้อมใช้ · '+num(data.count)+' เพลง · '+(data.fromDisk?'ใช้ฐานเดิมในเครื่อง':'บันทึกฐาน SQLite ลงเครื่องแล้ว'),'success');
@@ -5139,12 +5148,12 @@ function androidTvNativeBridgeReady(){
 }
 function isNativeAndroidTvMode(){
   try{
+    if(new URLSearchParams(location.search).get('source')==='android-tv')return true;
     if(androidTvNativeBridgeReady()&&typeof window.XStageAndroid.isAndroidTvApp==='function'){
       return !!window.XStageAndroid.isAndroidTvApp();
     }
   }catch{}
-  try{return new URLSearchParams(location.search).get('source')==='android-tv';}
-  catch{return false;}
+  return false;
 }
 function setupNativeAndroidTvUi(){
   if(!isNativeAndroidTvMode())return;
