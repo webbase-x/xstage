@@ -918,9 +918,6 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
         with probe.open("xb"):
             pass
         probe.unlink()
-    songs = _files(root, cancel, source_songs, progress=progress)
-    if not songs:
-        raise ValueError("ไม่มี XMID/XSK/KAR/MIDI/NCN หรือเพลงเสียง/วิดีโอที่พร้อมสร้างฐานใน SONGS")
     old_file = root / ("DB/.online-pending.sqlite3" if local_only else "DB/songs.sqlite3")
     if old_file.is_symlink() or (old_file.exists() and not old_file.is_file()):
         raise ValueError("DB/songs.sqlite3 ไม่ใช่ไฟล์ SQLite ปกติ หยุดเพื่อไม่เขียนนอกคลัง")
@@ -934,6 +931,9 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
             raise ValueError("ฐานหลัก PC ต้องเป็นไฟล์ในเครื่องที่แยกจาก Drive")
         local_signature = _paired_signature(local)
         original_signature = _paired_signature(old_file)
+    songs = _files(root, cancel, source_songs, progress=progress)
+    if not songs:
+        raise ValueError("ไม่มี XMID/XSK/KAR/MIDI/NCN หรือเพลงเสียง/วิดีโอที่พร้อมสร้างฐานใน SONGS")
     references = {} if local_only else _old_refs(old_file)
     old_ids = _old_ids(old_file)
     if local_only:
