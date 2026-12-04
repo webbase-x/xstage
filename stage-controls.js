@@ -173,7 +173,7 @@
   const requestClose=byId('remote-request-close');
   const nativeTvMode=(()=>{
     try{return new URLSearchParams(location.search).get('source')==='android-tv'||
-      !!(window.XStageAndroid&&window.XStageAndroid.isAndroidTvApp?.());}
+      !!(window.XStageAndroid&&typeof window.XStageAndroid.requestGoogleLogin==='function');}
     catch{return false;}
   })();
   const guestPermissions={search:true,request:true,playpause:true,'volume-up':true,'volume-down':true,mute:true};
@@ -193,7 +193,7 @@
   function entryPermissions(entry){return entry?.role==='owner'?ownerPermissions:guestPermissions;}
   // Google authorization is not equivalent to a loaded song catalog.
   function remoteCatalogReady(){
-    return !!state.token&&!!(state.nativeCatalog||state.catalogGeneration||state.songs?.length);
+    return !!state.token&&(state.nativeCatalog?Number(state.nativeCatalog.count)>0:!!(state.catalogGeneration||state.songs?.length));
   }
   let lastRemoteCatalog=null,remoteCatalogEpoch=0;
   function remoteCatalogStatus(){
