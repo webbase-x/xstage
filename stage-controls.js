@@ -200,6 +200,7 @@
       playing:!!ui.player.src&&!ui.player.paused,now:songSummary(state.current),
       queue:state.queue.slice(0,150).map(songSummary),queueCount:state.queue.length,
       volume:Math.round(Number(ui.volume.value)||0),muted:ui.player.muted,medley:!!state.medley,
+      midiKey:String(ui.songKey?.textContent||"คีย์ —"),midiKeyEnabled:entry?.role==="owner"&&!!byId("midi-key-up")&&!byId("midi-key-up").disabled,
       repeat:!!ui.repeat?.checked,speed:Number(ui.speed?.value)||1,eqPreset:String(eq?.value||'auto'),eqActive:!!window.XStageEqIsActive?.(),
       nativeAudioDirect:!!window.XStageNativeAudioBypass?.(),nativeMeterStatus:window.XStageNativeMeterStatus?.()?.status||'',
       visualSettings:entry?.role==='owner'&&typeof window.XStageRemoteVisualSettings==='function'?window.XStageRemoteVisualSettings('state'):null,
@@ -352,6 +353,8 @@
         const allowed=['0.75','0.9','1','1.1','1.25','1.5'],next=String(value||'1');
         if(!allowed.includes(next))throw Error('ค่าความเร็วไม่ถูกต้อง');
         ui.speed.value=next;ui.speed.dispatchEvent(new Event('change',{bubbles:true}));
+      }else if(action==='midi-key-down'||action==='midi-key-up'){
+        if(!clickHost(action))throw Error('เพลงปัจจุบันยังไม่รองรับปรับคีย์ MIDI');
       }else if(action==='loop-a')clickHost('pc-loop-a');
       else if(action==='loop-b')clickHost('pc-loop-b');
       else if(action==='loop-clear')clickHost('pc-loop-clear');
