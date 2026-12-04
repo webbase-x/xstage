@@ -378,6 +378,9 @@ final class NativeCatalogStore implements AutoCloseable {
         result.put("revision", activeRevision);
         result.put("count", activeCount);
         result.put("fromDisk", cached);
+        JSONObject sample = firstSong("1=1", new String[0]);
+        require(sample != null, "Catalog has no readable song payload");
+        result.put("sample", sample);
         return result;
     }
 
