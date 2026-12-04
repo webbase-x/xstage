@@ -504,7 +504,7 @@ assert.ok(androidMain.includes('settings.setUseWideViewPort(true)')&&androidMain
 assert.ok(androidManifest.includes('android:usesCleartextTraffic="false"')&&androidManifest.includes('android:hardwareAccelerated="true"'),'Android TV app must use HTTPS-only traffic and hardware acceleration');
 const tvLauncherArtwork=fs.readFileSync(new URL('../android-tv/store-assets/xstage-tv-launcher-neon.jpg',import.meta.url));
 assert.equal((await import('node:crypto')).createHash('sha256').update(tvLauncherArtwork).digest('hex'),
-  'ca5591a97b007ab8e214d14635a861855dc533dd6cf4133aa79f749343bc0ffa','Use the approved dark TV launcher artwork');
+  '89d1ad5f35bbe7ad105b6daf60770581f106712608a915b9093d4f3446d98fcb','Use the approved dark TV launcher artwork');
 assert.ok(androidGradle.includes('inputs.file(launcherBannerSource)')&&
   androidGradle.includes('ImageIO.read(launcherBannerSource)')&&
   androidGradle.includes('banner.getWidth() != 320')&&androidGradle.includes('banner.getHeight() != 180')&&
