@@ -78,7 +78,9 @@ def open_builder(app, initial_root=None, *, parent=None):
         status_label.configure(style="Catalog." + (style + "." if style else "") + "TLabel")
     status.trace_add("write", update_status_color)
     progress = ttk.Progressbar(step2, mode="determinate", maximum=100, style="Catalog.Horizontal.TProgressbar")
-    progress.pack(fill="x", pady=(7, 16))
+    progress.pack(fill="x", pady=(7, 4))
+    format_status = tk.StringVar(value="")
+    ttk.Label(step2, textvariable=format_status, wraplength=570, style="Catalog.Muted.TLabel").pack(fill="x", pady=(0, 12))
     state = {"busy": False, "approved": None, "closed": False}
     stop = threading.Event()
     buttons = ttk.Frame(step2, style="Catalog.TFrame")
@@ -115,12 +117,29 @@ def open_builder(app, initial_root=None, *, parent=None):
         def paint():
             if state["closed"]:
                 return
+            phase = info.get("phase")
+            scanned = info.get("scanned", 0)
             total = info.get("total") or 0
+            if phase == "inventory":
+                if str(progress.cget("mode")) != "indeterminate":
+                    progress.configure(mode="indeterminate")
+                    progress.start(15)
+                status.set(f"{message} · พบ {scanned:,} ไฟล์เพลงหลัก · {info.get('directories', 0):,} โฟลเดอร์")
+                formats = info.get("formats", {})
+                format_status.set(" · ".join(f"{ext} {count:,}" for ext, count in sorted(formats.items())))
+                return
             if total:
-                progress.configure(value=min(100, info.get("scanned", 0) * 100 / total))
-            status.set(message + " · " + str(info.get("scanned", 0)) + " / " +
-                       str(total) + " · พร้อม " + str(info.get("accepted", 0)) +
-                       " · MIDI ซ้ำ " + str(info.get("duplicates", 0)) + " · ใช้ผลเดิม " + str(info.get("reused", 0)) + " · XMID ไม่ผ่าน " + str(info.get("rejected", 0)))
+                if str(progress.cget("mode")) != "determinate":
+                    progress.stop()
+                    progress.configure(mode="determinate")
+                progress.configure(value=min(100, scanned * 100 / total))
+            detail = (f"{message} · {scanned:,} / {total:,} · พร้อม {info.get('accepted', 0):,}"
+                      f" · MIDI ซ้ำ {info.get('duplicates', 0):,} · ใช้ผลเดิม {info.get('reused', 0):,}"
+                      f" · XMID ไม่ผ่าน {info.get('rejected', 0):,}")
+            if phase == "verify" and info.get("rate", 0) > 0:
+                seconds = max(0, int(info.get("eta_seconds", 0)))
+                detail += f" · {info['rate']:.1f} เพลง/วินาที · เหลือประมาณ {seconds // 3600:02d}:{seconds // 60 % 60:02d}:{seconds % 60:02d}"
+            status.set(detail)
         try:
             app.after(0, paint)
         except RuntimeError:
@@ -158,7 +177,10 @@ def open_builder(app, initial_root=None, *, parent=None):
         for button in (inspect, confirm, export_button, sync_button, import_button):
             button.configure(state="disabled")
         cancel.configure(state="normal")
-        status.set("กำลังตรวจ XMID/XSK2/KAR/MIDI+JSON ใน SONGS…")
+        format_status.set("")
+        progress.configure(mode="indeterminate", value=0)
+        progress.start(15)
+        status.set("กำลังนับไฟล์เพลงหลักทุกสกุลที่รองรับในทุกโฟลเดอร์…")
         report_path.set("")
         report_button.pack_forget()
         def work():
@@ -189,6 +211,8 @@ def open_builder(app, initial_root=None, *, parent=None):
                 if state["closed"]:
                     return
                 state["busy"] = False
+                progress.stop()
+                progress.configure(mode="determinate", value=0 if error else 100)
                 for button in (inspect, confirm, export_button, sync_button, import_button):
                     button.configure(state="normal")
                 cancel.configure(state="disabled")
