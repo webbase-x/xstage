@@ -99,6 +99,32 @@
   function send(msg){if(connected&&conn?.open)try{conn.send(msg);}catch{}}
   function control(action){send({type:'control',action});}
   function admin(action,value){if(role==='owner')send({type:'admin',action,value});}
+  let ownerFontSignature='',ownerSettingsDragging=new Set();
+  function drawOwnerSettings(settings,volume){
+    const supported=settings||{};
+    const font=$('owner-soundfont'),fontState=$('owner-soundfont-state');
+    if(font){
+      const info=supported.soundfont||{},options=Array.isArray(info.options)?info.options:[];
+      const signature=JSON.stringify(options);
+      if(signature!==ownerFontSignature){
+        ownerFontSignature=signature;
+        font.replaceChildren(...options.map(o=>new Option(String(o.label||''),String(o.value||''))));
+        if(!options.length)font.append(new Option('รอรายการจากจอ TV',''));
+      }
+      font.disabled=!info.enabled||!options.length;
+      if(options.some(o=>o.value===info.selected)&&document.activeElement!==font)font.value=info.selected;
+      if(fontState)fontState.textContent=String(info.status||'');
+    }
+    for(const [id,key,value] of [['owner-seek','seekEnabled',supported.seek],['owner-volume','volumeEnabled',volume]]){
+      const el=$(id);if(!el)continue;el.disabled=!supported[key];
+      if(!ownerSettingsDragging.has(id)&&document.activeElement!==el&&Number.isFinite(Number(value)))el.value=String(value);
+    }
+    for(const button of document.querySelectorAll('[data-owner-menu]')){
+      button.disabled=!supported.menu?.[button.dataset.admin];
+      if(button.dataset.admin==='video-lyrics'&&supported.videoLyrics)button.textContent=supported.videoLyrics;
+      if(button.dataset.admin==='video-original'&&supported.videoOriginal)button.textContent=supported.videoOriginal;
+    }
+  }
   function setRole(next,email=''){
     role=next==='owner'?'owner':'guest';
     document.body.dataset.remoteRole=role;
@@ -411,6 +437,7 @@
       $('remote-volume-label').textContent=data.muted?'ปิดเสียง · '+volumeText:volumeText;
       const mute=$('remote-mute');mute.setAttribute('aria-pressed',String(!!data.muted));mute.textContent=data.muted?'🔇 เปิดเสียง':'🔊 ปิดเสียง';
       if(role==='owner'){
+        drawOwnerSettings(data.ownerSettings,data.volume);
         if($('owner-midi-key'))$('owner-midi-key').textContent=String(data.midiKey||'คีย์ —');
         for(const button of document.querySelectorAll('[data-admin="midi-key-down"],[data-admin="midi-key-up"]'))button.disabled=!data.midiKeyEnabled;
         $('owner-medley').setAttribute('aria-pressed',String(!!data.medley));
@@ -491,6 +518,15 @@
     $(id).addEventListener('click',()=>control(action));
 
   document.querySelectorAll('[data-admin]').forEach(button=>button.addEventListener('click',()=>admin(button.dataset.admin)));
+  $('owner-soundfont')?.addEventListener('change',()=>admin('soundfont-select',$('owner-soundfont').value));
+  for(const [id,action] of [['owner-seek','seek-position'],['owner-volume','volume-set']]){
+    const el=$(id);if(!el)continue;
+    el.addEventListener('pointerdown',()=>ownerSettingsDragging.add(id));
+    el.addEventListener('pointercancel',()=>ownerSettingsDragging.delete(id));
+    el.addEventListener('pointerup',()=>ownerSettingsDragging.delete(id));
+    el.addEventListener('blur',()=>ownerSettingsDragging.delete(id));
+    el.addEventListener('change',()=>{ownerSettingsDragging.delete(id);admin(action,Number(el.value));});
+  }
   $('owner-speed').addEventListener('change',()=>admin('speed',$('owner-speed').value));
   $('owner-eq-preset').addEventListener('change',()=>admin('eq-preset',$('owner-eq-preset').value));
   $('owner-background').addEventListener('change',()=>admin('visual-background',$('owner-background').value));
