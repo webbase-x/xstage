@@ -145,32 +145,134 @@ def _sync_assets(dbfile, source, dest, *, copy=False, cancel=None, progress=None
     if not copy or stats["conflict"]:
         return stats
     for src, dst, expected in plan:
+        _copy_asset(src, dst, dest, expected, cancel)
+        stats["copied"] += 1
+        if progress:
+            progress(dict(stats))
+    return stats
+
+
+def _copy_asset(src, dst, dest, expected, cancel):
+    _stop(cancel)
+    _safe_path(dest, dst)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    _safe_path(dest, dst)
+    tmp = dst.with_name(".xstage-portable-" + secrets.token_hex(12) + ".part")
+    try:
+        h = hashlib.md5(usedforsecurity=False)
+        with src.open("rb") as incoming, tmp.open("xb") as outgoing:
+            while True:
+                _stop(cancel)
+                block = incoming.read(CHUNK)
+                if not block:
+                    break
+                outgoing.write(block)
+                h.update(block)
+            outgoing.flush()
+            os.fsync(outgoing.fileno())
+        if (tmp.stat().st_size, h.hexdigest()) != expected:
+            raise ValueError("ต้นทางเปลี่ยนระหว่างคัดลอก: " + str(src))
         _stop(cancel)
-        _safe_path(dest, dst)
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        _safe_path(dest, dst)
-        tmp = dst.with_name(".xstage-portable-" + secrets.token_hex(12) + ".part")
-        try:
-            h = hashlib.md5(usedforsecurity=False)
-            with src.open("rb") as incoming, tmp.open("xb") as outgoing:
-                while True:
-                    _stop(cancel)
-                    block = incoming.read(CHUNK)
-                    if not block:
-                        break
-                    outgoing.write(block)
-                    h.update(block)
-                outgoing.flush()
-                os.fsync(outgoing.fileno())
-            if (tmp.stat().st_size, h.hexdigest()) != expected:
-                raise ValueError("ต้นทางเปลี่ยนระหว่างคัดลอก: " + str(src))
+        _publish_exclusive(tmp, dst)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def sync_bidirectional(home, source_songs, drive_root, *, copy=False, cancel=None, progress=None):
+    """Reconcile missing assets from both portable catalogs, never overwrite.
+
+    Catalogs are not replaced or merged here. Divergent references, explicit
+    tombstones, missing source data and different bytes at the same path
+    block all transfers. A retry skips already verified completed copies.
+    """
+    from .local_master import _catalog_fingerprint
+    home = Path(home).resolve(strict=True)
+    source = Path(source_songs).resolve(strict=True)
+    root = Path(inspect_layout(drive_root)["root"]).resolve(strict=True)
+    dest = (root / "SONGS").resolve(strict=True)
+    local_db = home / "DB" / "songs.sqlite3"
+    cloud_db = root / "DB" / "songs.sqlite3"
+    if not source.is_dir() or not dest.is_dir():
+        raise ValueError("ไม่พบคลังเพลงที่เลือก")
+    if source != dest and (source in dest.parents or dest in source.parents):
+        raise ValueError("คลังเพลงซ้อนกัน · ไม่คัดลอก")
+
+    def fingerprints():
+        for dbfile in (local_db, cloud_db):
+            _safe_path(dbfile.parent.parent, dbfile)
+            for suffix in ("-wal", "-shm", "-journal"):
+                sidecar = dbfile.with_name(dbfile.name + suffix)
+                if sidecar.exists() or sidecar.is_symlink():
+                    raise ValueError("ฐานมี journal ค้าง · ไม่ซิงก์")
+        return tuple(_catalog_fingerprint(dbfile, cancel) for dbfile in (local_db, cloud_db))
+
+    baseline = fingerprints()
+    if None in baseline:
+        raise ValueError("ต้องมีฐานร่วม PC และ Online ก่อนซิงก์สองทิศทาง")
+    validate_shared(home, local_db)
+    validate_shared(root, cloud_db)
+    stats = dict(total=0, identical=0, missing=0, conflict=0, copied=0,
+                 pushed=0, pulled=0, cloud_verified=False, conflicts=[])
+    assets = {}
+    plan = []
+
+    def conflict(reason):
+        stats["conflict"] += 1
+        if len(stats["conflicts"]) < 50:
+            stats["conflicts"].append(reason)
+
+    # A deletion recorded by either catalog must not be resurrected by copying
+    # a still-present asset from the other catalog.
+    def ids(dbfile):
+        with closing(sqlite3.connect(dbfile.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+            live = {row[0] for row in db.execute("SELECT web_song_id FROM songs")}
+            removed = ({row[0] for row in db.execute("SELECT web_song_id FROM removed_songs")}
+                       if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='removed_songs'").fetchone()
+                       else set())
+            return live, removed
+
+    pc_live, pc_removed = ids(local_db)
+    cloud_live, cloud_removed = ids(cloud_db)
+    for ident in sorted((pc_live & cloud_removed) | (cloud_live & pc_removed)):
+        conflict("พบสถานะลบขัดแย้ง: " + ident)
+    for dbfile in (local_db, cloud_db):
+        for path, parts, expected in _rows(dbfile):
             _stop(cancel)
-            _publish_exclusive(tmp, dst)
-            stats["copied"] += 1
-            if progress:
-                progress(dict(stats))
-        finally:
-            tmp.unlink(missing_ok=True)
+            key = path.casefold()
+            prior = assets.get(key)
+            if prior is not None and prior != (path, parts, expected):
+                conflict("ข้อมูลไฟล์สองฐานขัดแย้ง: " + path)
+            else:
+                assets[key] = (path, parts, expected)
+
+    for path, parts, expected in assets.values():
+        _stop(cancel)
+        src, dst = _file(source, parts), _file(dest, parts)
+        stats["total"] += 1
+        a = _digest(src, cancel) if src.is_file() else None
+        b = _digest(dst, cancel) if dst.is_file() else None
+        if (a is not None and a != expected) or (b is not None and b != expected) or (a is None and b is None):
+            conflict("ไฟล์ขาดหรือเปลี่ยนจากฐาน: " + path)
+        elif a is not None and b is not None:
+            stats["identical"] += 1
+        else:
+            stats["missing"] += 1
+            plan.append((src, dst, dest, expected, "pushed") if a is not None
+                        else (dst, src, source, expected, "pulled"))
+        if progress and stats["total"] % 20 == 0:
+            progress(dict(stats))
+    if fingerprints() != baseline:
+        raise ValueError("ฐาน PC หรือ Online เปลี่ยนระหว่างตรวจ · ไม่ซิงก์")
+    if not copy or stats["conflict"]:
+        return stats
+    for src, dst, target_root, expected, direction in plan:
+        _copy_asset(src, dst, target_root, expected, cancel)
+        stats["copied"] += 1
+        stats[direction] += 1
+        if progress:
+            progress(dict(stats))
+    if fingerprints() != baseline:
+        raise ValueError("ฐานเปลี่ยนระหว่างซิงก์ · เก็บไฟล์ที่ตรวจแล้วไว้ ตรวจใหม่ก่อนส่งฐาน")
     return stats
 
 
