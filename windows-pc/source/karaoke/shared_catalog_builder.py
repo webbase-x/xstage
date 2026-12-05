@@ -245,16 +245,19 @@ def _midi_sources(file, inspector):
 
 
 def _safe_source_relative(file, relative, companion):
-    root = file.parents[len(Path(relative).parts) - 1].resolve(strict=True)
+    # Keep the lexical root for relative paths and link checks. Windows
+    # resolve() expands 8.3 aliases (RUNNER~1), unlike absolute().
+    lexical_root = file.absolute().parents[len(Path(relative).parts) - 1]
+    root = lexical_root.resolve(strict=True)
     absolute = companion.absolute()
     try:
-        parts = absolute.relative_to(root).parts
+        parts = absolute.relative_to(lexical_root).parts
         if not absolute.resolve(strict=True).is_relative_to(root):
             raise ValueError("outside root")
     except (ValueError, OSError) as error:
         raise ValueError("ไฟล์ประกอบอยู่นอก SONGS: " + str(companion)) from error
     cursor = absolute
-    while cursor != root:
+    while cursor != lexical_root:
         if cursor.is_symlink() or getattr(cursor, "is_junction", lambda: False)():
             raise ValueError("ไฟล์ประกอบเป็นลิงก์: " + str(companion))
         cursor = cursor.parent
