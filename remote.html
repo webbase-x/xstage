@@ -212,12 +212,15 @@
       <section class="admin-section">
        <h3>จัดการคลังเพลง / ฐานข้อมูล DB</h3>
        <p id="owner-drive-setup-status" class="remote-state">ตรวจสถานะคลังเพลงจากจอหลัก</p>
-       <p>ใช้บัญชี Google เดียวกับจอหลัก เลือกโฟลเดอร์และไฟล์เดิมที่ต้องการอนุญาต ไม่ต้องสแกน QR เพิ่ม</p>
-       <a href="./tv-drive-consent.html" target="_blank" rel="noopener noreferrer">เปิดหน้าตั้งค่าสิทธิ์ Google Drive ↗</a>
+       <p>เลือกไฟล์ songs.sqlite3 ครั้งเดียว แล้วรีโมทจะสั่งทีวีเปิดฐานเพลงให้อัตโนมัติ</p>
+       <button id="owner-grant-db" type="button" style="width:100%;min-height:48px;background:#17638a;color:white;font-weight:700">เลือกไฟล์ฐานเพลงจาก Google Drive</button>
+       <p id="owner-grant-status" class="remote-state" role="status" aria-live="polite" hidden></p>
+       <button data-admin="retry-catalog" type="button">ตรวจฐานเพลงบนทีวีอีกครั้ง</button>
+       <details><summary>เปลี่ยนโฟลเดอร์คลังหลัก (ขั้นสูง)</summary>
        <label>โฟลเดอร์คลังหลัก <input id="owner-library-root" type="text" placeholder="ลิงก์ Google Drive หรือ Folder ID" autocomplete="off"></label>
        <button id="owner-select-library" type="button">เลือกคลังนี้บนจอหลัก</button>
-       <button data-admin="retry-catalog" type="button">ตรวจคลัง / โหลดฐานเพลงใหม่บนจอหลัก</button>
-       <p><a href="./karaoke.html" target="_blank" rel="noopener noreferrer">เปิด Web จัดการเพลง / สร้างหรืออัปเดต DB ↗</a></p>
+       </details>
+       <p id="owner-web-tools" hidden><a href="./karaoke.html" target="_blank" rel="noopener noreferrer">จัดการคลัง Web</a></p>
       </section>
       <section class="admin-section">
        <h3>การเล่นขั้นสูง</h3>
@@ -336,6 +339,7 @@
  <script src="config.js?v=1237"></script>
  <script src="https://accounts.google.com/gsi/client" defer></script>
  <script src="assets/vendor/peerjs.min.js?v=1237" defer></script>
- <script src="remote.js?v=1237-owner-drive-setup" defer></script>
+ <script src="https://apis.google.com/js/api.js" defer></script>
+ <script src="remote.js?v=1237-inline-catalog-setup-1" defer></script>
 </body>
 </html>

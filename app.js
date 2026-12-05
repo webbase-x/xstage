@@ -2354,6 +2354,7 @@ function activateNativeCatalog(data,pointer,sub,root,dbId){
   state.nativeCatalog={capability:data.capability,revision:data.revision,count:data.count,sub:String(sub),root:String(root)};
   state.nativeCatalogDeferred=null;
   state.catalogGeneration=String(pointer.generation||'');state.catalogDbDirId=dbId;
+  state.nativeCatalogGrant=null;
   state.manifest=null;state.songs=[];state.catalogCache.clear();state.medleyPoolSource=null;
   state.medleyUpcoming=null;
   ui.songTotal.textContent=num(data.count)+' เพลง';
@@ -2703,9 +2704,25 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
     const dbDirs=await driveList(`'${root.id}' in parents and name='DB' and mimeType='application/vnd.google-apps.folder' and trashed=false`,token);
     if(dbDirs.length>1)throw Error('พบ DB ซ้ำใน '+String(root.name||'คลังเพลง'));
     const dbId=dbDirs[0]?.id||'';
-    const canonical=dbId
+    if(nativeCatalogBridgeAvailable())state.catalogDbDirId=dbId;
+    let canonical=dbId
       ?await driveList(`'${dbId}' in parents and name='songs.sqlite3' and trashed=false`,token)
       :[];
+    // A Picker grant can precede Drive list indexing. Verify the exact selected
+    // file using the TV's own token; never trust a mobile grant as TV access.
+    const grant=state.nativeCatalogGrant;
+    const selectedGrant=nativeCatalogBridgeAvailable()&&dbId&&grant?.sub===account.sub&&grant.root===root.id&&grant.db===dbId;
+    if(selectedGrant&&canonical.length===1&&canonical[0].id!==grant.id)throw Error('ไฟล์ที่เลือกไม่ตรงกับ songs.sqlite3 ปัจจุบันของคลังนี้');
+    if(!canonical.length&&selectedGrant){
+      const fields='id,name,mimeType,trashed,parents,modifiedTime,md5Checksum,size,capabilities(canDownload)';
+      const result=await googleFetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(grant.id)+'?supportsAllDrives=true&fields='+encodeURIComponent(fields),
+        {headers:requestHeaders(token),cache:'no-store'},'ฐานเพลงที่เลือก');
+      if(!result.ok)throw Object.assign(driveError(result.status,'songs.sqlite3 ที่เลือกบนมือถือ'),{code:'CATALOG_LOAD_FAILED',needsDriveConsent:result.status===403||result.status===404});
+      const file=await result.json();
+      if(file.id!==grant.id||file.name!=='songs.sqlite3'||file.trashed||!file.parents?.includes(dbId)||file.mimeType==='application/vnd.google-apps.folder'||file.capabilities?.canDownload===false)throw Error('ไฟล์ที่เลือกไม่ใช่ DB/songs.sqlite3 ของคลังนี้');
+      canonical=[file];
+    }
+    if(authId!==state.authId)return;
     if(canonical.length>1)throw Error('พบ songs.sqlite3 ซ้ำใน DB');
     if(!instant)showCatalogLoading('กำลังเปิดคลังเพลง','กำลังตรวจรุ่นฐาน SQLite3…',34);
     if(!canonical.length){
@@ -3074,7 +3091,7 @@ function resetPrivate({revoke = false, keepAuth = false} = {}) {
   showNativeCatalogSetup();
   queueDiskOwner='';
   state.songs = [];state.shown = [];state.queue = [];state.history = [];
-  state.catalogPointerId='';state.catalogDbDirId='';state.catalogGeneration='';state.catalogCache.clear();
+  state.catalogPointerId='';state.catalogDbDirId='';state.nativeCatalogGrant=null;state.catalogGeneration='';state.catalogCache.clear();
   state.libraryRootId='';state.libraryRootCanShare=false;state.libraryRootOwnedByMe=false;state.libraryRootOwnerEmail='';state.availableLibraries=[];
   if(ui.librarySelect)ui.librarySelect.replaceChildren();
   if(ui.librarySwitcher)ui.librarySwitcher.hidden=true;
@@ -5623,8 +5640,12 @@ window.XStageSelectNativeLibrary=async(raw,expectedSub)=>{
   if(!window.XStageRetryNativeCatalog())throw Error('ไม่สามารถเริ่มตรวจคลังได้');
   return String(root.name||id);
 };
-window.XStageRetryNativeCatalog=()=>{
+window.XStageRetryNativeCatalog=(fileId='')=>{
   if(!androidTvNativeBridgeReady()||!state.accountSub||state.nativeVerifiedAccountSub!==state.accountSub||androidTvLoginInProgress)return false;
+  if(fileId){
+    if(!/^[A-Za-z0-9_-]{5,256}$/.test(String(fileId))||!state.libraryRootId||!state.catalogDbDirId)return false;
+    state.nativeCatalogGrant={id:String(fileId),sub:state.accountSub,root:state.libraryRootId,db:state.catalogDbDirId};
+  }
   androidTvCatalogRetryPending=true;
   if(state.token&&state.tokenExpiresAt>Date.now()+90000){
     void window.XStageReceiveAndroidToken(state.token,Math.floor((state.tokenExpiresAt-Date.now())/1000));
