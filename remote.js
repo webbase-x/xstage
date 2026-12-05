@@ -102,11 +102,13 @@
 
   // Keep Drive setup inside this paired remote. Only a verified file ID is
   // sent to the TV; never forward the Picker access token.
-  let grantPickerReady=false,grantBusy=false,grantRequest=0,grantPending=false,grantFileId='';
+  let grantPickerReady=false,grantBusy=false,grantRequest=0,grantPending=false,grantAccepted=false,grantAttempts=0,grantFileId='';
   let catalogDbFolder='',catalogOwnerEmail='',catalogPlatform='';
   const grantStatus=(message)=>{const el=$('owner-grant-status');if(el){el.hidden=!message;el.textContent=message;}};
   const grantButton=$('owner-grant-db');
   function setGrantBusy(value){grantBusy=value;if(grantButton)grantButton.disabled=value;}
+  function clearGrant(){grantRequest++;grantPending=false;grantAccepted=false;grantAttempts=0;grantFileId='';setGrantBusy(false);grantStatus('');}
+  function requestGrantedCatalog(){grantPending=true;grantAccepted=false;grantAttempts++;admin('retry-catalog',grantFileId);send({type:'refresh'});}
   function initGrantPicker(){
     if(!window.gapi?.load)return;
     gapi.load('picker',{callback:()=>{grantPickerReady=!!window.google?.picker;},onerror:()=>grantStatus('โหลด Google Picker ไม่สำเร็จ · รีเฟรชรีโมทแล้วลองใหม่')});
@@ -117,7 +119,7 @@
     const cfg=window.XSTAGE_CONFIG||{};
     if(!cfg.googleClientId||!cfg.googleAppId||!cfg.googlePickerApiKey){grantStatus('ยังไม่ได้ตั้งค่า Google Picker ของ X-Stage');return;}
     const run=++grantRequest,active=conn,expectedEmail=String(catalogOwnerEmail||rememberedOwner?.email||'').trim().toLowerCase(),dbFolder=catalogDbFolder;
-    const current=()=>run===grantRequest&&conn===active&&active?.open&&role==='owner'&&approved;
+    const current=()=>run===grantRequest&&conn===active&&active?.open&&role==='owner'&&approved&&(!dbFolder||catalogDbFolder===dbFolder);
     if(!expectedEmail){grantStatus('ยังไม่ได้รับบัญชี Owner จากทีวี · กดตรวจสถานะใหม่');return;}
     setGrantBusy(true);
     grantStatus('ยืนยันบัญชี Google เดียวกับทีวี…');
@@ -153,9 +155,9 @@
                 if(!current())throw Error('การเชื่อมต่อทีวีเปลี่ยน');
                 if(file.id!==id||file.name!=='songs.sqlite3'||file.trashed||file.mimeType==='application/vnd.google-apps.folder'||file.capabilities?.canDownload===false||Number(file.size)<=0)throw Error('กรุณาเลือกไฟล์ songs.sqlite3 ที่มีข้อมูล');
                 if(dbFolder&&!file.parents?.includes(dbFolder))throw Error('ไฟล์ไม่อยู่ใน DB ของคลังที่ทีวีเลือก');
-                grantPending=true;grantFileId=id;
+                grantFileId=id;grantAttempts=0;
                 finish('อนุญาตไฟล์แล้ว · กำลังให้ทีวีตรวจสิทธิ์และเปิดฐานจริง…');
-                admin('retry-catalog',id);send({type:'refresh'});
+                requestGrantedCatalog();
               }catch(error){finish(String(error.message||error));}
               finally{token='';}
             }).build();
@@ -197,6 +199,7 @@
     }
   }
   function setRole(next,email=''){
+    if(next!=='owner')clearGrant();
     role=next==='owner'?'owner':'guest';
     document.body.dataset.remoteRole=role;
     ownerGate.hidden=role==='owner';
@@ -458,8 +461,13 @@
     if(data.type==='admin-result'){
       const message=String(data.message||'ดำเนินการแล้ว');
       if(data.action==='retry-catalog'&&grantPending){
-        grantStatus(data.ok===false?'ทีวียังไม่รับคำสั่ง: '+message+' · กดตรวจฐานอีกครั้ง':'ทีวีรับคำสั่งแล้ว · กำลังเปิดฐานเพลง…');
-        if(data.ok===false)grantPending=false;
+        if(data.ok===false){
+          grantStatus('ทีวียังไม่รับคำสั่ง: '+message);
+          if(grantAttempts<3&&grantFileId&&message.includes('กำลังตรวจคลัง')){
+            const id=grantFileId,channel=conn;
+            setTimeout(()=>{if(grantPending&&grantFileId===id&&conn===channel&&role==='owner'&&approved)requestGrantedCatalog();},4000);
+          }else{grantPending=false;grantStatus('ทีวียังไม่รับคำสั่ง: '+message+' · กดตรวจฐานอีกครั้ง');}
+        }else{grantAccepted=true;grantStatus('ทีวีรับคำสั่งแล้ว · กำลังเปิดฐานเพลง…');send({type:'refresh'});}
       }
       if(data.action==='export-queue'&&Array.isArray(data.data))downloadQueue(data.data);
       if(data.action==='share-library')$('owner-share-status').textContent=message;
@@ -484,12 +492,15 @@
       lastStatusAt=Date.now();
       const wasReady=ready;
       ready=!!data.ready;
-      catalogDbFolder=String(data.catalogDbFolder||'');
+      const nextDbFolder=String(data.catalogDbFolder||'');
+      if(catalogDbFolder&&nextDbFolder&&catalogDbFolder!==nextDbFolder)clearGrant();
+      catalogDbFolder=nextDbFolder;
       catalogOwnerEmail=String(data.ownerEmail||'');
       catalogPlatform=String(data.platform||'');
       const webTools=$('owner-web-tools');if(webTools)webTools.hidden=catalogPlatform!=='web';
-      if(grantPending&&data.ready&&Number(data.catalogCount)>0){
-        grantPending=false;grantFileId='';grantStatus('ทีวีเปิดฐานสำเร็จ · '+String(data.catalogCount)+' เพลง');setTab('search');
+      if(grantButton)grantButton.hidden=catalogPlatform!=='android-tv'||ready;
+      if(grantPending&&grantAccepted&&data.ready&&Number(data.catalogCount)>0){
+        grantPending=false;grantAccepted=false;grantFileId='';grantStatus('ทีวีเปิดฐานสำเร็จ · '+String(data.catalogCount)+' เพลง');setTab('search');
       }else if(grantPending&&data.catalogSetupRequired&&data.catalogMessage){
         grantStatus('กำลังตรวจจากทีวี: '+String(data.catalogMessage));
       }
@@ -606,7 +617,7 @@
     $(id).addEventListener('click',()=>control(action));
 
   document.querySelectorAll('[data-admin]').forEach(button=>button.addEventListener('click',()=>{
-    if(button.dataset.admin==='retry-catalog'&&grantFileId){grantPending=true;grantStatus('กำลังตรวจไฟล์ที่เลือกบนทีวี…');admin('retry-catalog',grantFileId);return;}
+    if(button.dataset.admin==='retry-catalog'&&grantFileId){grantAttempts=0;grantStatus('กำลังตรวจไฟล์ที่เลือกบนทีวี…');requestGrantedCatalog();return;}
     admin(button.dataset.admin);
   }));
   $('owner-select-library')?.addEventListener('click',()=>{const value=String($('owner-library-root')?.value||'').trim();if(!value){report('ระบุลิงก์หรือ Folder ID ของคลังหลัก','error');return;}admin('select-library',value);});
