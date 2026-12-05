@@ -436,3 +436,17 @@ console.log('PASS: QR countdown, expiry, cleanup and native recovery contracts')
   assert.ok(page.includes('href="https://www.google.com/device" target="_blank" rel="noopener noreferrer"'));
   assert.ok(page.includes("location.hash!=='#setup'"));
 }
+
+// Bounded background catalog retries must not produce another login or overlap.
+{
+  const now=Date.now(),state={token:'mock',accountSub:'verified',tokenExpiresAt:now+600000,
+    androidTvConsentRetryAt:now-1,androidTvConsentRetryUntil:now+10000};
+  let calls=0;
+  const guard=new Function('state','window','androidTvNativeBridgeReady','androidTvBootAuthStarted',
+    'androidTvLoginCancelled','androidTvLoginInProgress','androidTvRefreshingSession',
+    'androidTvVerifiedConnectionSub','androidTvCatalogRetryPending',guardSrc+'return guardAndroidTvSession;')(
+      state,{XStageReceiveAndroidToken:()=>{calls++;}},()=>true,true,false,false,false,'',true);
+  guard();guard();assert.equal(calls,1);
+  state.androidTvConsentRetryAt=now-1;state.androidTvConsentRetryUntil=now-1;
+  guard();assert.equal(calls,1,'no background retry after the deadline');
+}
