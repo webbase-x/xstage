@@ -154,6 +154,7 @@ def build(home, source, *, progress=None, cancel=None, rejected=None):
     source_key = hashlib.blake2s(os.path.normcase(str(source)).encode()).hexdigest()
     cached = {}
     ids = {}
+    prior_snapshot = None
     # A verified old snapshot can retain its IDs on the same paths; only
     # a matching path-size source key can reuse unverified metadata.
     for prior in (active, target):
@@ -166,6 +167,8 @@ def build(home, source, *, progress=None, cancel=None, rejected=None):
                     continue
                 if meta.get("sourceKey") not in (None, source_key):
                     continue
+                if meta.get("identityMode") == MODE and meta.get("sourceKey") == source_key and meta.get("generation"):
+                    prior_snapshot = (prior, meta["generation"])
                 for rel, ident, payload in db.execute("SELECT original_relative_path,web_song_id,payload FROM songs"):
                     ids[rel.casefold()] = ident
                     if meta.get("sourceKey") == source_key:
@@ -183,6 +186,7 @@ def build(home, source, *, progress=None, cancel=None, rejected=None):
     rejected.clear()
     used, paths, codes = set(), set(), set()
     accepted = reused = 0
+    added = changed = 0
     start = time.monotonic()
     from .ingest import Inspector
     inspector = Inspector()
@@ -210,6 +214,10 @@ def build(home, source, *, progress=None, cancel=None, rejected=None):
                         reused += 1
                     else:
                         row = _record(rel, file, companions)
+                        if prior:
+                            changed += 1
+                        else:
+                            added += 1
                         if _stamp(file, companions) != stamp:
                             raise OSError("ไฟล์เปลี่ยนระหว่างสร้างฐาน: " + rel)
                     row["localStamp"] = stamp
@@ -241,10 +249,26 @@ def build(home, source, *, progress=None, cancel=None, rejected=None):
         if stage.stat().st_size > shared.MAX_SQLITE_BYTES:
             raise ValueError("ฐาน SQLite ใหญ่เกิน 192 MiB")
         shared._stop(cancel)
+        unchanged = False
+        if prior_snapshot and reused == accepted and not rejected:
+            prior_path, prior_generation = prior_snapshot
+            with closing(sqlite3.connect(stage, uri=True)) as db:
+                db.execute("ATTACH DATABASE ? AS old", (prior_path.resolve().as_uri()+"?mode=ro",))
+                different = db.execute(
+                    "SELECT EXISTS(SELECT * FROM main.songs EXCEPT SELECT * FROM old.songs) "
+                    "OR EXISTS(SELECT * FROM old.songs EXCEPT SELECT * FROM main.songs) "
+                    "OR EXISTS(SELECT 1 FROM old.removed_songs)").fetchone()[0]
+                if not different:
+                    generation = prior_generation
+                    db.execute("UPDATE main.catalog_meta SET value=? WHERE key='generation'", (generation,))
+                    db.commit()
+                    unchanged = True
+        shared._stop(cancel)
         _prepare_replacement(target)
         _safe(target)
         os.replace(stage,target)
         return dict(database=str(target),root=str(home),generation=generation,accepted=accepted,
-                    reused=reused,duplicates=0,rejected=len(rejected),pending_drive_ids=accepted)
+                    reused=reused,duplicates=0,rejected=len(rejected),pending_drive_ids=accepted,
+                    added=added,changed=changed,unchanged_files=reused,unchanged=unchanged)
     finally:
         stage.unlink(missing_ok=True)
