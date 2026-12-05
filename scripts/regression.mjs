@@ -554,7 +554,10 @@ assert.ok(css.includes('left:clamp(18px,2vw,30px)!important')&&css.includes('rig
 assert.ok(css.includes('body.xstage-native-tv.xstage-ui-v2 .stage .transport-panel')&&css.includes('bottom:clamp(14px,2vh,24px)!important'),'TV song/progress strip must stay anchored at the bottom');
 assert.ok(index.includes('id="tv-song-key"'),'TV song strip must expose a dedicated musical-key field');
 assert.ok(app.includes("song.key||song.musicKey||song.originalKey||song.keySignature"),'TV musical key must use real key metadata when available');
-assert.ok(host.includes("if(nativeTvMode)setTimeout(()=>showQR(true),0)"),'TV must show the mobile remote QR automatically');
+assert.ok(host.includes("if(nativeTvMode&&state.token&&state.accountSub)setTimeout(()=>showQR(true),0)")&&
+  host.includes("if(nativeTvMode&&open&&(!state.token||!state.accountSub))return;")&&
+  host.includes("window.addEventListener('xstage:auth-ready',()=>{if(nativeTvMode)showQR(true);});"),
+  'TV must automatically show remote QR only after Google sign-in');
 
 assert.ok(app.includes("event.key==='Enter'||event.key==='Accept'"),'hosted UI must handle TV Enter/Accept as a fallback for older APKs');
 assert.ok(app.includes('window.XStageAndroidUpdateAvailable'),'hosted UI must receive Android TV update notifications');

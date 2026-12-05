@@ -478,3 +478,15 @@ console.log('PASS: QR countdown, expiry, cleanup and native recovery contracts')
   assert.equal(open('different'),false);assert.equal(calls.length,0);
   assert.equal(open('verified'),true);assert.deepEqual(calls,[[true],'hide']);assert.equal(state.nativeVerifiedAccountSub,'verified');
 }
+
+// TV login and owner remote setup are separate; no catalog modal on authenticated stage.
+{
+ const source=segment(app,'function showNativeCatalogSetup(','function notifyAndroidTvLoginReady(');
+ const notice={},detail={};
+ const show=new Function('$','isNativeAndroidTvMode',source+'\nreturn showNativeCatalogSetup;')(id=>id==='native-catalog-setup'?notice:detail,()=>true);
+ show('missing SQLite');assert.equal(notice.hidden,true);assert.equal(detail.textContent,'missing SQLite');
+ const page=read('tv-drive-consent.html');assert.ok(page.includes("$('file-consent').hidden=loginOnly"));
+ assert.ok(host.includes("if(nativeTvMode&&open&&(!state.token||!state.accountSub))return;"));
+ assert.ok(host.includes("if(action==='select-library')"));
+ assert.ok(read('remote.html').includes('id="owner-select-library"'));
+}

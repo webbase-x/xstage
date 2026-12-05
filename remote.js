@@ -410,7 +410,8 @@
       const wasReady=ready;
       ready=!!data.ready;
       const catalogSetup=$('owner-drive-setup-status');
-      if(catalogSetup)catalogSetup.textContent=ready?'คลังเพลงพร้อมใช้งาน':data.catalogSetupRequired?'ยังไม่ได้รับสิทธิ์หรือไม่พบฐานเพลง · อนุญาตไฟล์เดิม แล้วกดตรวจคลังใหม่':'กำลังตรวจคลังเพลงบนจอหลัก';
+      if(catalogSetup)catalogSetup.textContent=ready?'คลังเพลงพร้อมใช้งาน · '+String(data.catalogCount||0)+' เพลง':data.catalogSetupRequired?(String(data.catalogMessage||'ยังไม่ได้รับสิทธิ์หรือไม่พบฐานเพลง')+' · อนุญาตไฟล์เดิม แล้วกดตรวจคลังใหม่'):'กำลังตรวจคลังเพลงบนจอหลัก';
+      const rootInput=$('owner-library-root');if(rootInput&&data.libraryRoot&&!rootInput.value&&document.activeElement!==rootInput)rootInput.value=data.libraryRoot;
       if(!ready&&data.catalogSetupRequired&&!setupPromptShown){setupPromptShown=true;setTab('owner');}
       const catalogChanged=lastCatalogEpoch!==data.catalogEpoch||lastCatalogCount!==data.catalogCount;
       lastCatalogEpoch=data.catalogEpoch;lastCatalogCount=data.catalogCount;
@@ -521,6 +522,7 @@
     $(id).addEventListener('click',()=>control(action));
 
   document.querySelectorAll('[data-admin]').forEach(button=>button.addEventListener('click',()=>admin(button.dataset.admin)));
+  $('owner-select-library')?.addEventListener('click',()=>{const value=String($('owner-library-root')?.value||'').trim();if(!value){report('ระบุลิงก์หรือ Folder ID ของคลังหลัก','error');return;}admin('select-library',value);});
   $('owner-soundfont')?.addEventListener('change',()=>admin('soundfont-select',$('owner-soundfont').value));
   for(const [id,action] of [['owner-seek','seek-position'],['owner-volume','volume-set']]){
     const el=$(id);if(!el)continue;

@@ -153,9 +153,9 @@
   async function ensureRemoteLibraries(){
     if(typeof Peer==='function'&&typeof QRCode!=='undefined')return;
     remoteLibrariesPromise ||= (async()=>{
-      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1236','xstage-peerjs',()=>typeof Peer==='function');
+      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1237','xstage-peerjs',()=>typeof Peer==='function');
       if(typeof window.XStageEnsureQrLibrary==='function')await window.XStageEnsureQrLibrary();
-      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1236','xstage-qrcode',()=>typeof QRCode!=='undefined');
+      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1237','xstage-qrcode',()=>typeof QRCode!=='undefined');
     })();
     try{await remoteLibrariesPromise;}
     catch(error){remoteLibrariesPromise=null;throw error;}
@@ -258,6 +258,8 @@
     return {type:'status',...remoteCatalogStatus(),role:entry?.role==='owner'?'owner':'guest',
       ownerEmail:entry?.role==='owner'?String(ui.account?.textContent||''):'',
       catalogSetupRequired:!!state.nativeCatalogSetupRequired,
+      catalogMessage:entry?.role==='owner'?String(ui.libraryState?.textContent||'').slice(0,500):'',
+      libraryRoot:entry?.role==='owner'?String(state.libraryRootId||''):'',
       platform:nativeTvMode?'android-tv':'web',
       playing:!!ui.player.src&&!ui.player.paused,now:songSummary(state.current),
       queue:state.queue.slice(0,150).map(songSummary),queueCount:state.queue.length,
@@ -406,6 +408,12 @@
     if(entry.role!=='owner'){adminResult(entry,String(msg.action||''),false,'คำสั่งนี้ต้องยืนยันบัญชี Owner');return;}
     const action=String(msg.action||''),value=msg.value;
     try{
+      if(action==='select-library'){
+        if(!nativeTvMode||!state.accountSub||entry.ownerSub!==String(state.accountSub)||!state.token||state.tokenExpiresAt<=Date.now())throw Error('ต้องยืนยันบัญชี Owner เดิมอีกครั้ง');
+        if(typeof window.XStageSelectNativeLibrary!=='function')throw Error('จอหลักยังไม่รองรับการเลือกคลัง');
+        const name=await window.XStageSelectNativeLibrary(value,entry.ownerSub);
+        adminResult(entry,action,true,'เลือกคลัง '+name+' แล้ว · กำลังตรวจฐานเพลง');return;
+      }
       if(action==='retry-catalog'){
         if(!state.accountSub||entry.ownerSub!==String(state.accountSub)||!state.token||state.tokenExpiresAt<=Date.now())throw Error('ต้องยืนยันบัญชี Owner เดิมอีกครั้ง');
         if(!window.XStageRetryNativeCatalog?.())throw Error('จอหลักกำลังตรวจคลัง หรือยังไม่พร้อม');
@@ -571,6 +579,7 @@
   });
 
   async function createSession(){
+    if(nativeTvMode&&(!state.token||!state.accountSub))return;
     clearPeerSession();const generation=sessionGeneration;
     pairingPaused=false;qrPanel.classList.remove('pairing-paused');status('กำลังเตรียมระบบรีโมท…');
     try{await ensureRemoteLibraries();}catch(error){if(generation===sessionGeneration)status(error?.message||'โหลดระบบรีโมทไม่ได้ กรุณาตรวจอินเทอร์เน็ต');return;}
@@ -669,6 +678,7 @@
   qrReject.addEventListener('click',()=>{const entry=session?.pending;if(entry){session.pending=null;entry.conn.close();}qrApprove.hidden=true;qrReject.hidden=true;status('ปฏิเสธการเชื่อมต่อมือถือ');});
   qrEnd.addEventListener('click',createSession);
   function showQR(open){
+    if(nativeTvMode&&open&&(!state.token||!state.accountSub))return;
     qrPanel.hidden=!open;stage.classList.toggle('remote-visible',open);qrToggle.setAttribute('aria-expanded',String(open));qrToggle.classList.toggle('active',open);
     if(open&&!session)void createSession();
   }
@@ -677,6 +687,7 @@
   window.XStageRemoteQr={show:showQR,retry:createSession,pause:pausePairing,resume:resumePairing,status:()=>({paused:pairingPaused,connected:session?.connections?.size||0,hasQr:!!session?.peerId})};
   window.dispatchEvent(new CustomEvent('xstage:remote-ready'));
   window.addEventListener('xstage:auth-ready',()=>{if(nativeTvMode)showQR(true);});
+  window.addEventListener('xstage:auth-cleared',()=>{if(nativeTvMode){clearPeerSession();showQR(false);}});
   window.addEventListener('xstage:native-update',broadcastStatus);
   window.addEventListener('xstage:web-update',broadcastStatus);
   window.addEventListener('xstage:native-update-status',broadcastStatus);
@@ -692,5 +703,5 @@
   setInterval(broadcastStatus,1200);
   window.addEventListener('beforeunload',clearPeerSession);
   ui.logout.addEventListener('click',clearPeerSession);
-  if(nativeTvMode)setTimeout(()=>showQR(true),0);
+  if(nativeTvMode&&state.token&&state.accountSub)setTimeout(()=>showQR(true),0);
 })();
