@@ -263,26 +263,50 @@ def _safe_source_relative(file, relative, companion):
     return Path(*parts).as_posix()
 
 
-def _files(root, cancel, source_songs=None):
+def _files(root, cancel, source_songs=None, *, progress=None):
     songs = Path(source_songs).resolve(strict=True) if source_songs is not None else root / "SONGS"
     if not songs.is_dir():
         raise ValueError("ไม่พบโฟลเดอร์ต้นทางเพลง")
     files = []
-    for directory, folders, names in os.walk(songs, followlinks=False):
+    formats = {}
+    directories = 0
+    last_report = time.monotonic()
+    def report():
+        if progress:
+            progress(dict(phase="inventory", scanned=len(files), total=None,
+                          formats=dict(formats), directories=directories),
+                     "กำลังนับไฟล์เพลงในทุกโฟลเดอร์")
+    def failed_walk(error):
+        # An inaccessible cloud directory is not proof its songs were deleted.
+        # Never replace the catalog with a silently incomplete inventory.
+        raise error
+    report()
+    for directory, folders, names in os.walk(songs, followlinks=False, onerror=failed_walk):
         _stop(cancel)
+        directories += 1
         folders[:] = sorted(d for d in folders
                             if not (Path(directory) / d).is_symlink()
                             and not d.startswith("."))
         for name in sorted(names):
+            _stop(cancel)
             file = Path(directory) / name
-            if file.is_symlink() or file.suffix.lower() not in ({".xmid", ".xsk", ".kar", ".mid", ".midi"} | PORTABLE_MEDIA):
-                continue
-            relative = file.relative_to(songs).as_posix()
-            if any(c in (".", "..", "") or ":" in c or chr(92) in c or chr(0) in c for c in relative.split("/")):
-                raise ValueError("พาธเพลงไม่ปลอดภัย: " + relative)
-            files.append((relative, file))
-            if len(files) > MAX_PACKAGES:
-                raise ValueError("มีไฟล์เกิน 300,000 รายการ")
+            ext = file.suffix.lower()
+            if ext in ({".xmid", ".xsk", ".kar", ".mid", ".midi"} | PORTABLE_MEDIA) and not file.is_symlink():
+                relative = file.relative_to(songs).as_posix()
+                if any(c in (".", "..", "") or ":" in c or chr(92) in c or chr(0) in c for c in relative.split("/")):
+                    raise ValueError("พาธเพลงไม่ปลอดภัย: " + relative)
+                files.append((relative, file))
+                formats[ext[1:].upper()] = formats.get(ext[1:].upper(), 0) + 1
+                if len(files) > MAX_PACKAGES:
+                    raise ValueError("มีไฟล์เกิน 300,000 รายการ")
+            if progress and time.monotonic() - last_report >= 0.25:
+                report()
+                last_report = time.monotonic()
+        if progress and time.monotonic() - last_report >= 0.25:
+            report()
+            last_report = time.monotonic()
+    _stop(cancel)
+    report()
     return sorted(files, key=lambda entry: entry[0].casefold())
 
 
@@ -894,9 +918,6 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
         with probe.open("xb"):
             pass
         probe.unlink()
-    songs = _files(root, cancel, source_songs)
-    if not songs:
-        raise ValueError("ไม่มี XMID/XSK/KAR/MIDI/NCN หรือเพลงเสียง/วิดีโอที่พร้อมสร้างฐานใน SONGS")
     old_file = root / ("DB/.online-pending.sqlite3" if local_only else "DB/songs.sqlite3")
     if old_file.is_symlink() or (old_file.exists() and not old_file.is_file()):
         raise ValueError("DB/songs.sqlite3 ไม่ใช่ไฟล์ SQLite ปกติ หยุดเพื่อไม่เขียนนอกคลัง")
@@ -910,6 +931,9 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
             raise ValueError("ฐานหลัก PC ต้องเป็นไฟล์ในเครื่องที่แยกจาก Drive")
         local_signature = _paired_signature(local)
         original_signature = _paired_signature(old_file)
+    songs = _files(root, cancel, source_songs, progress=progress)
+    if not songs:
+        raise ValueError("ไม่มี XMID/XSK/KAR/MIDI/NCN หรือเพลงเสียง/วิดีโอที่พร้อมสร้างฐานใน SONGS")
     references = {} if local_only else _old_refs(old_file)
     old_ids = _old_ids(old_file)
     if local_only:
@@ -919,6 +943,10 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
         previous = {**_old_assets(root / "DB/songs.sqlite3"), **previous}
     verified = []
     cached_count = 0
+    started = time.monotonic()
+    if progress:
+        progress(dict(phase="verify", scanned=0, total=len(songs), reused=0, accepted=0, rejected=0),
+                 "กำลังตรวจไฟล์เพลงและไฟล์ประกอบ")
     for index, entry in enumerate(_verified_rows(
             songs, Path(source_songs).resolve() if source_songs is not None else root,
             references, cache_dir, cancel, full_verify, deduplicate, rejected=rejected), 1):
@@ -927,8 +955,10 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
             verified.append(entry)
             cached_count += int(entry[2])
         if progress and (index % 25 == 0 or index == len(songs) or entry[1] is None):
-            progress(dict(scanned=index, total=len(songs), reused=cached_count,
-                          accepted=len(verified), rejected=len(rejected or [])),
+            elapsed = max(0.001, time.monotonic() - started)
+            progress(dict(phase="verify", scanned=index, total=len(songs), reused=cached_count,
+                          accepted=len(verified), rejected=len(rejected or []),
+                          rate=index / elapsed, eta_seconds=(len(songs) - index) * elapsed / index),
                      "ตรวจไฟล์เพลงใหม่และไฟล์ประกอบที่เปลี่ยนแปลง")
     rejected_count = len(rejected or [])
     if publish and rejected_count and not allow_rejected:
@@ -1006,8 +1036,8 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
         ids.add(number)
         rows.append((number, row))
         if progress and (index % 25 == 0 or index == len(songs)):
-            progress(dict(scanned=index, total=len(songs), accepted=len(rows),
-                          duplicates=duplicates, reused=reused), "ตรวจไฟล์เพลงและไฟล์ประกอบ")
+            progress(dict(phase="prepare", scanned=index, total=len(verified), accepted=len(rows),
+                          duplicates=duplicates, reused=reused, rejected=rejected_count), "กำลังจัดรายการสำหรับ SQLite")
     _stop(cancel)
     if not rows:
         raise ValueError("ไม่พบเพลงที่อ่านได้และไม่ซ้ำกัน")

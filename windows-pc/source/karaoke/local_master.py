@@ -125,6 +125,23 @@ def activate(home, data, settings, *, installed=False):
     pending = settings.get("pending_online_master")
     pc_only = settings.get("pending_pc_only") is True
     local = home / "DB" / "songs.sqlite3"
+    if settings.get("fast_local_index") and not pending and not pc_only:
+        from .fast_local_catalog import NAME, PENDING
+        from .shared_song_library import validate_shared
+        fast = settings["fast_local_index"]
+        if not isinstance(fast, dict) or not isinstance(fast.get("source"), str) or not fast["source"]:
+            raise ValueError("ดัชนีเร็วไม่มีต้นทางที่อนุญาต")
+        target = home / "DB" / NAME
+        if fast.get("pendingGeneration"):
+            staged = home / "DB" / PENDING
+            validate_shared(home, staged, fast_source=fast["source"])
+            with closing(sqlite3.connect(staged.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+                generation = db.execute("SELECT value FROM catalog_meta WHERE key='generation'").fetchone()
+            if not generation or generation[0] != fast["pendingGeneration"]:
+                raise ValueError("ดัชนีเร็วรอเปิดไม่ตรงรุ่น")
+            snapshot(staged, target)
+            settings["fast_local_index"] = {"source": fast["source"]}
+        return target
     if pending or pc_only or settings.get("shared_local_master") or settings.get("catalog_local_master"):
         target = local
     else:
@@ -158,6 +175,7 @@ def activate(home, data, settings, *, installed=False):
         settings["shared_source_songs"] = pending.get("source_songs") or str(Path(pending["root"]) / "SONGS")
         settings.pop("pending_online_master", None)
         settings.pop("pending_pc_only", None)
+        settings.pop("fast_local_index", None)
     elif pc_only:
         legacy = data / "songs.sqlite3"
         name = settings.get("pc_only_backup", "")
@@ -182,6 +200,7 @@ def activate(home, data, settings, *, installed=False):
         settings["catalog_local_master"] = True
         settings.pop("shared_local_master", None)
         settings.pop("pending_pc_only", None)
+        settings.pop("fast_local_index", None)
     elif target != data / "songs.sqlite3" and (
             settings.get("library_mode") != "google-drive" or
             (target == local and not settings.get("shared_local_master")

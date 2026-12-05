@@ -155,24 +155,32 @@ class KaraokeApp(tk.Tk):
         if self.settings != before_activation:
             self._settings_revision = write_json(self.settings_path, self.settings,
                                                 expected_revision=self._settings_revision)
-        self.shared_drive_mode = self.settings.get("library_mode") == "google-drive"
+        self.fast_local_mode = bool(self.settings.get("fast_local_index"))
+        self.shared_drive_mode = self.fast_local_mode or self.settings.get("library_mode") == "google-drive"
         self.shared_drive_error = ""
         if self.shared_drive_mode:
             from .shared_song_library import SharedSongLibrary, UnavailableSharedSongLibrary
-            root = str(self.home if self.settings.get("shared_local_master") else self.settings.get("shared_drive_root", ""))
+            root = str(self.home if self.fast_local_mode or self.settings.get("shared_local_master") else self.settings.get("shared_drive_root", ""))
             try:
-                self.library = SharedSongLibrary(root,self.settings,self.save_settings,
-                    database=(self.home / "DB" / "songs.sqlite3" if self.settings.get("shared_local_master") else None))
+                if self.fast_local_mode:
+                    fast = self.settings["fast_local_index"]
+                    if not isinstance(fast, dict) or not isinstance(fast.get("source"), str) or not fast["source"]:
+                        raise ValueError("ดัชนีเร็วไม่มีต้นทางที่อนุญาต")
+                    self.library = SharedSongLibrary(root, self.settings, self.save_settings,
+                                                     database=local_catalog, fast_source=fast["source"])
+                else:
+                    self.library = SharedSongLibrary(root,self.settings,self.save_settings,
+                        database=(self.home / "DB" / "songs.sqlite3" if self.settings.get("shared_local_master") else None))
             except (OSError,ValueError,sqlite3.DatabaseError) as error:
                 self.shared_drive_error = str(error)
                 self.library = UnavailableSharedSongLibrary(root,error)
         else:
             self.library = SongLibrary(local_catalog)
         # Separate queues preserve identifiers from the native and portable schemas.
-        self.song_queue = SongQueue(self.data_dir / ("drive-queue.json" if self.shared_drive_mode else "queue.json"))
+        self.song_queue = SongQueue(self.data_dir / ("fast-queue.json" if self.fast_local_mode else "drive-queue.json" if self.shared_drive_mode else "queue.json"))
         self.queue_warmup = QueueWarmup()
         self.streamed_song_cache = None
-        if self.shared_drive_mode:
+        if self.shared_drive_mode and not self.fast_local_mode:
             from .streamed_song_cache import StreamedSongCache
             self.streamed_song_cache = StreamedSongCache(self.data_dir / "CACHE" / "streamed-songs")
             self.library.streamed_song_cache = self.streamed_song_cache
@@ -201,7 +209,9 @@ class KaraokeApp(tk.Tk):
         if not self.shared_drive_mode and not self.library.has_songs():
             self.library.add_files(sorted((home / "samples").glob("*")))
         self.refresh_library()
-        if self.shared_drive_mode:
+        if self.fast_local_mode:
+            self.status_var.set("ดัชนีเร็ว PC · ตรวจไฟล์เมื่อเล่น · ไม่ใช่ฐานส่ง WEB/APK" if not self.shared_drive_error else "ดัชนีเร็ว PC · " + self.shared_drive_error)
+        elif self.shared_drive_mode:
             self.status_var.set(("Google Drive · ยังอ่านฐานร่วมไม่ได้: "+self.shared_drive_error)
                 if self.shared_drive_error else
                 "Google Drive · ใช้ DB/songs.sqlite3 ร่วมกับ Karaoke Online · เลือกเพลงจากแถบค้นหาได้ทันที")

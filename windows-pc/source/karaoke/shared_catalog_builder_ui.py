@@ -29,7 +29,7 @@ def open_builder(app, initial_root=None, *, parent=None):
               style="Catalog.Muted.TLabel", wraplength=610).pack(anchor="w", pady=(6, 10))
     step1 = ttk.LabelFrame(frame, style="Catalog.TLabelframe", text="1. เลือกคลังเพลง", padding=10)
     step1.pack(fill="x", pady=(0, 8))
-    step2 = ttk.LabelFrame(frame, style="Catalog.TLabelframe", text="2. สร้างฐานร่วม", padding=10)
+    step2 = ttk.LabelFrame(frame, style="Catalog.TLabelframe", text="2. สร้างฐานเพลง", padding=10)
     step2.pack(fill="x", pady=(0, 8))
     step3 = ttk.LabelFrame(frame, style="Catalog.TLabelframe", text="3. ใช้ร่วมกับ WEB / APK (ถ้าต้องการ)", padding=10)
     step3.pack(fill="x", pady=(0, 8))
@@ -78,7 +78,9 @@ def open_builder(app, initial_root=None, *, parent=None):
         status_label.configure(style="Catalog." + (style + "." if style else "") + "TLabel")
     status.trace_add("write", update_status_color)
     progress = ttk.Progressbar(step2, mode="determinate", maximum=100, style="Catalog.Horizontal.TProgressbar")
-    progress.pack(fill="x", pady=(7, 16))
+    progress.pack(fill="x", pady=(7, 4))
+    format_status = tk.StringVar(value="")
+    ttk.Label(step2, textvariable=format_status, wraplength=570, style="Catalog.Muted.TLabel").pack(fill="x", pady=(0, 12))
     state = {"busy": False, "approved": None, "closed": False}
     stop = threading.Event()
     buttons = ttk.Frame(step2, style="Catalog.TFrame")
@@ -115,18 +117,35 @@ def open_builder(app, initial_root=None, *, parent=None):
         def paint():
             if state["closed"]:
                 return
+            phase = info.get("phase")
+            scanned = info.get("scanned", 0)
             total = info.get("total") or 0
+            if phase == "inventory":
+                if str(progress.cget("mode")) != "indeterminate":
+                    progress.configure(mode="indeterminate")
+                    progress.start(15)
+                status.set(f"{message} · พบ {scanned:,} ไฟล์เพลงหลัก · {info.get('directories', 0):,} โฟลเดอร์")
+                formats = info.get("formats", {})
+                format_status.set(" · ".join(f"{ext} {count:,}" for ext, count in sorted(formats.items())))
+                return
             if total:
-                progress.configure(value=min(100, info.get("scanned", 0) * 100 / total))
-            status.set(message + " · " + str(info.get("scanned", 0)) + " / " +
-                       str(total) + " · พร้อม " + str(info.get("accepted", 0)) +
-                       " · MIDI ซ้ำ " + str(info.get("duplicates", 0)) + " · ใช้ผลเดิม " + str(info.get("reused", 0)) + " · XMID ไม่ผ่าน " + str(info.get("rejected", 0)))
+                if str(progress.cget("mode")) != "determinate":
+                    progress.stop()
+                    progress.configure(mode="determinate")
+                progress.configure(value=min(100, scanned * 100 / total))
+            detail = (f"{message} · {scanned:,} / {total:,} · พร้อม {info.get('accepted', 0):,}"
+                      f" · MIDI ซ้ำ {info.get('duplicates', 0):,} · ใช้ผลเดิม {info.get('reused', 0):,}"
+                      f" · XMID ไม่ผ่าน {info.get('rejected', 0):,}")
+            if phase == "verify" and info.get("rate", 0) > 0:
+                seconds = max(0, int(info.get("eta_seconds", 0)))
+                detail += f" · {info['rate']:.1f} เพลง/วินาที · เหลือประมาณ {seconds // 3600:02d}:{seconds // 60 % 60:02d}:{seconds % 60:02d}"
+            status.set(detail)
         try:
             app.after(0, paint)
         except RuntimeError:
             pass
 
-    def submit(publish):
+    def submit(publish, fast=False):
         if state["busy"] or getattr(app, "_shared_build_busy", False) or getattr(app, "scanning", False) or getattr(getattr(app, "duplicate_review_window", None), "busy", False):
             return
         requested = folder.get().strip()
@@ -139,9 +158,21 @@ def open_builder(app, initial_root=None, *, parent=None):
         except (ValueError, OSError) as exc:
             status.set(str(exc))
             return
+        if fast and app.settings.get("pending_online_master"):
+            status.set("เปิดโปรแกรมใหม่เพื่อใช้ฐานที่รอเปิดก่อนสร้างดัชนีเร็ว")
+            return
+        if fast and not messagebox.askyesno(
+                "สร้างดัชนีเร็วสำหรับ PC",
+                "อ่านข้อมูลค้นหา XMID โดยไม่อ่าน MIDI หรือคำนวณ MD5/SHA-256\n"
+                "สกุลอื่นยังใช้การตรวจตามรูปแบบเดิม\n"
+                "ไฟล์ดัชนีแยกจากฐานร่วม · ตรวจไฟล์เมื่อเปิดเล่น\n"
+                "รายการที่อ่าน metadata ไม่ได้จะแสดงในรายงาน ไม่ลบไฟล์\n"
+                "เปิดโปรแกรมใหม่เพื่อใช้ดัชนีเร็ว · ส่งไป WEB/APK ไม่ได้จนกว่าจะสร้างฐานร่วม",
+                parent=panel, default="no"):
+            return
         # The primary confirmation explicitly authorizes a partial local snapshot.
         permit_partial = bool(publish)
-        if publish and not messagebox.askyesno(
+        if publish and not fast and not messagebox.askyesno(
                 "สร้างฐาน SQLite สำหรับ PC / Web / APK",
                 "สร้าง SQLite มาตรฐานร่วม PC / WEB / APK จากไฟล์เพลงโดยตรง\n"
                 "ต้นทาง: " + str(source) + "\n"
@@ -155,10 +186,13 @@ def open_builder(app, initial_root=None, *, parent=None):
         state["busy"] = True
         app._shared_build_busy = True
         stop.clear()
-        for button in (inspect, confirm, export_button, sync_button, import_button):
+        for button in (fast_button, inspect, confirm, export_button, sync_button, import_button):
             button.configure(state="disabled")
         cancel.configure(state="normal")
-        status.set("กำลังตรวจ XMID/XSK2/KAR/MIDI+JSON ใน SONGS…")
+        format_status.set("")
+        progress.configure(mode="indeterminate", value=0)
+        progress.start(15)
+        status.set("กำลังนับไฟล์เพลงหลักทุกสกุลที่รองรับในทุกโฟลเดอร์…")
         report_path.set("")
         report_button.pack_forget()
         def work():
@@ -167,11 +201,16 @@ def open_builder(app, initial_root=None, *, parent=None):
             report = ""
             report_error = ""
             try:
-                result = builder.build_pc(selected_library, selected_source,
-                                          progress=update, cancel=stop, publish=publish,
-                                          cache_dir=Path(app.data_dir) / "index-cache",
-                                          full_verify=verify_all, deduplicate=not publish,
-                                          rejected=rejected, allow_rejected=permit_partial)
+                if fast:
+                    from .fast_local_catalog import build_fast
+                    result = build_fast(selected_library, selected_source, progress=update, cancel=stop)
+                    rejected.extend(result["rejected"])
+                else:
+                    result = builder.build_pc(selected_library, selected_source,
+                                              progress=update, cancel=stop, publish=publish,
+                                              cache_dir=Path(app.data_dir) / "index-cache",
+                                              full_verify=verify_all, deduplicate=not publish,
+                                              rejected=rejected, allow_rejected=permit_partial)
                 result["root"] = str(selected_library)
             except Exception as exc:
                 result, error = None, str(exc)
@@ -189,7 +228,9 @@ def open_builder(app, initial_root=None, *, parent=None):
                 if state["closed"]:
                     return
                 state["busy"] = False
-                for button in (inspect, confirm, export_button, sync_button, import_button):
+                progress.stop()
+                progress.configure(mode="determinate", value=0 if error else 100)
+                for button in (fast_button, inspect, confirm, export_button, sync_button, import_button):
                     button.configure(state="normal")
                 cancel.configure(state="disabled")
                 report_path.set(report)
@@ -203,6 +244,17 @@ def open_builder(app, initial_root=None, *, parent=None):
                     status.set("ไม่สำเร็จ · "+error+rejected_note+" · เก็บต้นฉบับและงานที่บันทึกแล้วไว้")
                     messagebox.showwarning("สร้างฐาน SQLite ไม่สำเร็จ", str(error) +
                         ("\nXMID ไม่ผ่าน " + str(len(rejected)) + " รายการ\n" + (report or report_error) if rejected else ""), parent=panel)
+                    return
+                if fast:
+                    app.settings["fast_local_index"] = {"source": result["source"], "pendingGeneration": result["generation"]}
+                    app.settings["catalog_source"] = requested
+                    app.save_settings()
+                    status.set(f"ดัชนีเร็วพร้อม {result['accepted']:,} เพลง · ใช้ผลเดิม {result['reused']:,} · ไม่ผ่าน {len(rejected):,} · เปิดโปรแกรมใหม่")
+                    messagebox.showinfo("ดัชนีเร็ว PC พร้อมใช้งาน",
+                        "สร้างดัชนีแยกสำเร็จ · ฐานร่วมเดิมไม่เปลี่ยน\n"
+                        "เปิดโปรแกรมใหม่เพื่อใช้ดัชนีเร็ว\n"
+                        "ก่อนส่ง WEB/APK ให้กดสร้าง / อัปเดตฐานร่วม",
+                        parent=panel)
                     return
                 summary = (" · ใหม่ " + str(result.get("added", 0)) +
                            " · เปลี่ยน " + str(result.get("changed", 0)) +
@@ -246,7 +298,10 @@ def open_builder(app, initial_root=None, *, parent=None):
 
     inspect = ttk.Button(extra_actions, style="Catalog.TButton", text="ตรวจสอบคลัง / เพลงซ้ำ", command=lambda: submit(False))
     inspect.pack(anchor="w", pady=3)
-    confirm = ttk.Button(buttons, text="สร้าง / อัปเดตฐานร่วม", style="Catalog.Accent.TButton",
+    fast_button = ttk.Button(buttons, text="สร้างดัชนีเร็ว PC (ไม่ตรวจ Hash XMID)", style="Catalog.Accent.TButton",
+                             command=lambda: submit(True, fast=True))
+    fast_button.pack(anchor="w", pady=3)
+    confirm = ttk.Button(buttons, text="สร้าง / อัปเดตฐานร่วม", style="Catalog.TButton",
                          command=lambda: submit(True))
     confirm.pack(anchor="w", pady=3)
     cancel = ttk.Button(buttons, style="Catalog.Cancel.TButton", text="หยุดอย่างปลอดภัย",
@@ -254,6 +309,9 @@ def open_builder(app, initial_root=None, *, parent=None):
     cancel.pack(anchor="w", pady=3)
     def export_database():
         if state["busy"] or getattr(app, "_shared_build_busy", False) or getattr(app, "scanning", False):
+            return
+        if app.settings.get("fast_local_index"):
+            status.set("ดัชนีเร็ว PC ส่งออนไลน์ไม่ได้ · สร้างฐานร่วมและเปิดโปรแกรมใหม่ก่อน")
             return
         if app.settings.get("pending_online_master"):
             status.set("เปิดโปรแกรมใหม่เพื่อใช้ฐานที่เพิ่งสร้างก่อนคัดลอก")
@@ -310,6 +368,9 @@ def open_builder(app, initial_root=None, *, parent=None):
     def sync_songs():
         if state["busy"] or getattr(app, "_shared_build_busy", False) or getattr(app, "scanning", False):
             return
+        if app.settings.get("fast_local_index"):
+            status.set("ดัชนีเร็ว PC ซิงก์ไม่ได้ · สร้างฐานร่วมและเปิดโปรแกรมใหม่ก่อน")
+            return
         if app.settings.get("pending_online_master"):
             status.set("เปิดโปรแกรมใหม่เพื่อใช้ฐานที่เพิ่งสร้างก่อน Sync")
             return
@@ -334,7 +395,7 @@ def open_builder(app, initial_root=None, *, parent=None):
         state["busy"] = True
         app._shared_build_busy = True
         stop.clear()
-        for button in (inspect, confirm, export_button, sync_button, import_button):
+        for button in (fast_button, inspect, confirm, export_button, sync_button, import_button):
             button.configure(state="disabled")
         cancel.configure(state="normal")
         status.set("กำลังตรวจและส่งเพลงตามพาธในฐาน PC…")
@@ -353,7 +414,7 @@ def open_builder(app, initial_root=None, *, parent=None):
                 app._shared_build_busy = False
                 state["busy"] = False
                 if not state["closed"]:
-                    for button in (inspect, confirm, export_button, sync_button, import_button):
+                    for button in (fast_button, inspect, confirm, export_button, sync_button, import_button):
                         button.configure(state="normal")
                     cancel.configure(state="disabled")
                     status.set(message)
@@ -392,7 +453,7 @@ def open_builder(app, initial_root=None, *, parent=None):
         state["busy"] = True
         app._shared_build_busy = True
         stop.clear()
-        for button in (inspect, confirm, export_button, sync_button, import_button):
+        for button in (fast_button, inspect, confirm, export_button, sync_button, import_button):
             button.configure(state="disabled")
         cancel.configure(state="normal")
         status.set("กำลังตรวจฐาน Online กับคลังเพลง PC…")
@@ -411,7 +472,7 @@ def open_builder(app, initial_root=None, *, parent=None):
                     app.settings.pop("pending_pc_only", None)
                     app.save_settings()
                 if not state["closed"]:
-                    for button in (inspect, confirm, export_button, sync_button, import_button):
+                    for button in (fast_button, inspect, confirm, export_button, sync_button, import_button):
                         button.configure(state="normal")
                     cancel.configure(state="disabled")
                     status.set("ไม่สำเร็จ · " + error if error else

@@ -60,6 +60,51 @@ class SharedPcBuilderTests(unittest.TestCase):
         (self.songs/"10001.xmid").write_bytes(
             _xmid("10001","เพลงทดสอบ","ศิลปิน",self.midi))
 
+    def test_inventory_counts_primary_files_and_reports_before_validation(self):
+        from karaoke.shared_catalog_builder import _files
+        nested = self.songs / "more"
+        nested.mkdir()
+        for filename in ("A.MID", "A.LYR", "A.CUR", "B.MP3", "B.JSON",
+                         "C.WEBM", "D.XSK", "E.KAR", "notes.txt"):
+            (nested / filename).write_bytes(b"fixture")
+        events = []
+        result = _files(self.root, None, progress=lambda info, message: events.append(info))
+        self.assertEqual(len(result), 6)
+        self.assertEqual(events[0]["phase"], "inventory")
+        self.assertEqual(events[0]["scanned"], 0)
+        self.assertIsNone(events[0]["total"])
+        self.assertEqual(events[-1]["scanned"], 6)
+        self.assertEqual(events[-1]["formats"],
+                         {"XMID": 1, "MID": 1, "MP3": 1, "WEBM": 1, "XSK": 1, "KAR": 1})
+        self.assertEqual([rel for rel, _ in result],
+                         sorted((rel for rel, _ in result), key=str.casefold))
+
+    def test_inventory_error_does_not_replace_old_catalog(self):
+        from unittest.mock import patch
+        from karaoke import shared_catalog_builder as builder
+        build(self.root)
+        old = self.root / "DB" / "songs.sqlite3"
+        before = old.read_bytes()
+        def unavailable(*args, **kwargs):
+            kwargs["onerror"](PermissionError("Drive folder unavailable"))
+            yield from ()
+        with patch.object(builder.os, "walk", side_effect=unavailable):
+            with self.assertRaisesRegex(PermissionError, "Drive folder unavailable"):
+                build(self.root)
+        self.assertEqual(old.read_bytes(), before)
+
+    def test_inventory_and_verification_progress_have_distinct_phases(self):
+        events = []
+        result = build(self.root, progress=lambda info, message: events.append(info))
+        self.assertEqual(result["accepted"], 1)
+        self.assertEqual(events[0]["phase"], "inventory")
+        checks = [e for e in events if e.get("phase") == "verify"]
+        self.assertEqual(checks[0]["scanned"], 0)
+        self.assertEqual(checks[-1]["scanned"], 1)
+        self.assertEqual(checks[-1]["total"], 1)
+        self.assertGreater(checks[-1]["rate"], 0)
+        self.assertEqual(checks[-1]["eta_seconds"], 0)
+
     def test_xmid_catalog_reads_package_only_once_with_same_identity(self):
         from unittest.mock import patch
         from karaoke.shared_catalog_builder import _record
