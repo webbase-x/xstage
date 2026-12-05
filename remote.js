@@ -173,7 +173,7 @@
               }catch(error){finish(String(error.message||error));}
               finally{token='';}
             }).build();
-            watchdog=setTimeout(()=>{token='';finish('Google Picker ไม่ตอบกลับ · ตรวจ API Key หรือสิทธิ์ Google Cloud แล้วลองใหม่');},120000);
+            clearTimeout(watchdog);watchdog=setTimeout(()=>{token='';finish('Google Picker ไม่ตอบกลับ · ตรวจ API Key หรือสิทธิ์ Google Cloud แล้วลองใหม่');},120000);
             dialog.setVisible(true);
           }catch(error){token='';finish(String(error.message||error));}
         },
