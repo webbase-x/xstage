@@ -304,7 +304,7 @@ def _reject_cloud_only_songs(stage, target, cancel=None, *, allow_catalog_remova
             )
 
 
-def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchanged=None, expected_revision=None, allow_catalog_removals=False):
+def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchanged=None, expected_revision=None, allow_catalog_removals=False, progress=None):
     """Publish a completed PC snapshot independently of catalog scanning.
 
     The destination must be the selected library root. Do not modify songs
@@ -312,6 +312,10 @@ def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchan
     """
     from .shared_song_library import validate_shared
     from .shared_drive_layout import inspect
+    def report(phase, done=0, total=0):
+        if progress:
+            progress({"phase": phase, "done": done, "total": total})
+    report("prepare")
     home = Path(home).resolve(strict=True)
     source = home / "DB" / "songs.sqlite3"
     root = Path(inspect(drive_root)["root"])
@@ -358,11 +362,44 @@ def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchan
         # the complete group from the selected cloud root before playback.
         from .portable_catalog_sync import _rows, _file, _digest, _asset_refs
         songs_root = (root / "SONGS").resolve(strict=True)
-        for asset, parts, expected in _rows(stage, allow_path_size=True):
+        # Fast path-size catalogs can validate a whole folder using one
+        # enumeration instead of multiple remote stat/resolve calls per song.
+        # Legacy content-verified rows keep their existing full check.
+        from .shared_drive_sync import _safe_path
+        refs = list(_rows(stage, allow_path_size=True))
+        folders = {}
+        report("assets", 0, len(refs))
+        for index, (asset, parts, expected) in enumerate(refs, 1):
             stopped()
-            media = _file(songs_root, parts)
-            if not media.is_file() or (media.stat().st_size != expected[0] if expected[1] is None else _digest(media, cancel) != expected):
+            if expected[1] is None:
+                key = tuple(parts[:-1])
+                if key not in folders:
+                    parent = songs_root.joinpath(*key)
+                    _safe_path(songs_root, parent)
+                    cursor = parent
+                    while cursor != songs_root:
+                        if getattr(cursor, "is_junction", lambda: False)():
+                            raise ValueError("โฟลเดอร์เพลงเป็นลิงก์: " + str(cursor))
+                        cursor = cursor.parent
+                    if parent.resolve(strict=True) != parent or not parent.is_dir():
+                        raise ValueError("โฟลเดอร์เพลงไม่ปลอดภัย: " + str(parent))
+                    with os.scandir(parent) as entries:
+                        available = {}
+                        for entry in entries:
+                            stopped()
+                            if (not entry.is_symlink() and not getattr(entry, "is_junction", lambda: False)()
+                                    and entry.is_file(follow_symlinks=False)):
+                                available[entry.name] = entry.stat(follow_symlinks=False).st_size
+                        folders[key] = available
+                matches = folders[key].get(parts[-1]) == expected[0]
+            else:
+                media = _file(songs_root, parts)
+                matches = media.is_file() and _digest(media, cancel) == expected
+            if not matches:
                 raise ValueError("ขนาด/MD5 ไฟล์บน Drive ไม่ตรงกับฐาน PC: " + asset)
+            if index % 100 == 0 or index == len(refs):
+                report("assets", index, len(refs))
+        report("prepare_copy")
         with closing(sqlite3.connect(stage)) as db:
             for ident, payload in db.execute("SELECT id,payload FROM songs"):
                 stopped()
@@ -394,6 +431,9 @@ def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchan
         # Keep the final atomic rename on that volume; a local staging file
         # must never be renamed directly across filesystems.
         upload = target.with_name(".export-" + secrets.token_hex(16) + ".sqlite3")
+        total_bytes = stage.stat().st_size
+        copied = 0
+        report("copy", 0, total_bytes)
         with stage.open("rb") as incoming, upload.open("xb") as outgoing:
             while True:
                 stopped()
@@ -401,8 +441,11 @@ def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchan
                 if not chunk:
                     break
                 outgoing.write(chunk)
+                copied += len(chunk)
+                report("copy", copied, total_bytes)
             outgoing.flush()
             os.fsync(outgoing.fileno())
+        report("verify")
         if _catalog_fingerprint(upload, cancel) != staged_fingerprint:
             raise ValueError("ไฟล์ฐานปลายทางไม่ตรงกับสำเนาที่ตรวจแล้ว")
         stopped()
@@ -413,6 +456,7 @@ def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchan
             raise ValueError("ฐาน Cloud เปลี่ยนก่อนแทนที่ · ไม่เขียนทับ")
         stopped()
         os.replace(upload, target)
+        report("done", total_bytes, total_bytes)
         return target
     finally:
         stage.unlink(missing_ok=True)
