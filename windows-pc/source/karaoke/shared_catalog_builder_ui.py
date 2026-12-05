@@ -383,11 +383,13 @@ def open_builder(app, initial_root=None, *, parent=None):
             source = Path(app.settings.get("shared_source_songs") or (Path(app.home) / "SONGS"))
             if not source.is_dir():
                 raise ValueError("ไม่พบต้นทางเพลงของฐาน PC ที่เปิดใช้งาน")
-            if not messagebox.askyesno("Sync เพลงตามฐาน PC",
-                    "คัดลอกเฉพาะไฟล์ที่ขาดตามพาธในฐาน PC ไปยังคลังที่เลือก\\n"
+            both = messagebox.askyesnocancel("Sync เพลง PC ↔ Drive",
+                    "ใช่: ซิงก์ไฟล์ที่ขาดทั้งสองทิศทางตามฐาน PC และ Drive\\n"
+                    "ไม่: ส่งไฟล์ที่ขาดจาก PC ไป Drive เท่านั้น\\n"
                     "ไม่จัดโฟลเดอร์ใหม่ ไม่เขียนทับไฟล์เดิม ไม่ลบไฟล์\\n"
                     "หลังส่งเพลงให้ตรวจ Google Drive ซิงก์เสร็จก่อนส่ง DB",
-                    parent=panel, default="no"):
+                    parent=panel, default="cancel")
+            if both is None:
                 return
         except (ValueError, OSError) as exc:
             status.set(str(exc))
@@ -398,16 +400,20 @@ def open_builder(app, initial_root=None, *, parent=None):
         for button in (fast_button, inspect, confirm, export_button, sync_button, import_button):
             button.configure(state="disabled")
         cancel.configure(state="normal")
-        status.set("กำลังตรวจและส่งเพลงตามพาธในฐาน PC…")
+        status.set("กำลังตรวจเพลง PC ↔ Drive…" if both else "กำลังตรวจและส่งเพลงตามพาธในฐาน PC…")
         def worker():
-            from .portable_catalog_sync import sync_catalog
+            from .portable_catalog_sync import sync_catalog, sync_bidirectional
             try:
-                result = sync_catalog(app.home, source, root, copy=True, cancel=stop)
+                operation = sync_bidirectional if both else sync_catalog
+                result = operation(app.home, source, root, copy=True, cancel=stop)
                 message = ("ตรวจ " + str(result["total"]) + " · ตรงกัน " +
-                           str(result["identical"]) + " · ส่งใหม่ " + str(result["copied"]) +
+                           str(result["identical"]) + " · ส่งใหม่ " + str(result.get("pushed", result["copied"])) +
+                           " · รับใหม่ " + str(result.get("pulled", 0)) +
                            " · ขัดแย้ง " + str(result["conflict"]))
-                message += (" · ไม่ส่งไฟล์เมื่อพบข้อขัดแย้ง" if result["conflict"] else
-                            " · รอ Google Drive ซิงก์ขึ้น Cloud ก่อนคัดลอก DB")
+                message += (" · ไม่คัดลอกเมื่อพบข้อขัดแย้ง" if result["conflict"] else
+                            " · ไฟล์พร้อมแล้ว · ยังไม่รวมฐาน PC/Drive")
+                if result.get("conflicts"):
+                    message += " · " + result["conflicts"][0]
             except Exception as exc:
                 message = "ไม่สำเร็จ · " + str(exc)
             def done():
@@ -486,7 +492,7 @@ def open_builder(app, initial_root=None, *, parent=None):
     import_button = ttk.Button(extra_actions, style="Catalog.TButton", text="นำฐาน Online มาใช้บน PC", command=import_database)
     import_button.pack(anchor="w", pady=3)
 
-    sync_button = ttk.Button(online_actions, style="Catalog.TButton", text="ส่งเพลงที่ขาด (ถ้ามี)", command=sync_songs)
+    sync_button = ttk.Button(online_actions, style="Catalog.TButton", text="ซิงก์ไฟล์เพลง PC ↔ Drive", command=sync_songs)
     sync_button.pack(anchor="w", pady=3)
 
     export_button = ttk.Button(online_actions, style="Catalog.TButton", text="ส่งฐานร่วมไป Drive", command=export_database)
