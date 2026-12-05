@@ -5368,7 +5368,7 @@ function ensureAndroidTvQrLibrary(){
     if(stale)stale.remove();
     const script=document.createElement('script');
     script.id='xstage-qrcode';
-    script.src='./assets/vendor/qrcode.min.js?v=1233';
+    script.src='./assets/vendor/qrcode.min.js?v=1234';
     script.async=true;
     let done=false;
     const finish=error=>{
@@ -5439,13 +5439,15 @@ window.XStageAndroidDeviceCode=payload=>{
   const panel=androidTvAuthPanel();
   panel.hidden=false;
   const verificationUrl=String(data.verification_url||'https://www.google.com/device');
-  $('android-tv-auth-url').textContent=verificationUrl;
+  const setupUrl='https://webbase-x.github.io/xstage/tv-drive-consent.html#setup';
+  $('android-tv-auth-url').textContent=setupUrl;
   $('android-tv-auth-code').textContent=String(data.user_code||'----');
-  $('android-tv-auth-status').textContent='สแกน QR และอนุญาตบนมือถือ…';
+  $('android-tv-auth-status').textContent='สแกน QR ครั้งเดียว · เปิด Google Device Login จากหน้าตั้งค่าบนมือถือ แล้วกลับมาหน้าเดิมหากต้องอนุญาตไฟล์คลัง';
   $('android-tv-auth-retry').hidden=false;
   $('android-tv-auth-retry').textContent='สร้าง QR ใหม่';
   startAndroidTvAuthClock(Math.max(1,Math.min(86400,Number(data.expires_in)||1800)));
-  void renderAndroidTvLoginQr(verificationUrl);
+  // Never put a device code or token in a URL. The mobile setup page links to Google.
+  void renderAndroidTvLoginQr(setupUrl,'เปิด '+setupUrl+' บนมือถือ หรือ '+verificationUrl+' แล้วกรอกรหัสบนทีวี');
 };
 window.XStageAndroidAuthStatus=message=>{
   if(androidTvLoginCancelled)return;
@@ -5513,6 +5515,7 @@ window.XStageReceiveAndroidToken=async(token,expiresIn=3600)=>{
     await openDrive(token,authId,expiresAt,existingSub);
     if(authId===state.authId&&state.token){
       androidTvCatalogRetryPending=false;
+      state.androidTvConsentRetryUntil=0;state.androidTvConsentRetryAt=0;
       if(!document.documentElement.classList.contains('xstage-native-auth-pending'))hideAndroidTvAuthPanel();
       androidTvRefreshingSession=false;
     }
@@ -5532,14 +5535,18 @@ window.XStageReceiveAndroidToken=async(token,expiresIn=3600)=>{
         $('android-tv-auth-url').textContent='ไม่ต้องสแกน QR ใหม่';
         $('android-tv-auth-code').textContent='SQLite';
         $('android-tv-auth-status').textContent='เชื่อมต่อ Google สำเร็จ · '+String(error.message||'เปิดฐานเพลงไม่สำเร็จ');
-        // Missing Drive files may require a per-file grant on the user's phone, not another TV login.
+        // A missing file is not proof of missing OAuth consent. Keep the verified
+        // account, never replace the login QR with another mandatory QR, and
+        // let the original mobile setup page grant existing files if needed.
         if(error?.needsDriveConsent){
-          const consentUrl='https://webbase-x.github.io/xstage/tv-drive-consent.html';
-          $('android-tv-auth-title').textContent='อนุญาตไฟล์คลังเพลง Google Drive';
-          $('android-tv-auth-url').textContent='สแกน QR เพื่ออนุญาตไฟล์เดิม';
-          $('android-tv-auth-code').textContent='Drive';
-          $('android-tv-auth-status').textContent='Google เชื่อมต่อแล้ว · เปิด '+consentUrl+' บนมือถือ เลือกคลัง / DB / songs.sqlite3 แล้วกดลองโหลดฐานใหม่';
-          void renderAndroidTvLoginQr(consentUrl,'เปิด '+consentUrl+' บนมือถือ');
+          $('android-tv-auth-title').textContent='เชื่อม Google แล้ว · กำลังตรวจคลังเพลง';
+          $('android-tv-auth-url').textContent='ไม่ต้องสแกน QR ใหม่';
+          $('android-tv-auth-code').textContent='SQLite';
+          $('android-tv-auth-status').textContent='Google เชื่อมต่อแล้ว · '+String(error.message||'ไม่พบฐานเพลง')+' · หากไฟล์ยังไม่ได้รับสิทธิ์ ให้กลับไปหน้าตั้งค่าเดิมบนมือถือ หรือเปิด webbase-x.github.io/xstage/tv-drive-consent.html แล้วเลือกไฟล์ที่มีอยู่จริง';
+          if(!state.androidTvConsentRetryUntil){
+            state.androidTvConsentRetryUntil=Date.now()+5*60_000;
+            state.androidTvConsentRetryAt=Date.now()+30_000;
+          }
         }
         const retry=$('android-tv-auth-retry');retry.hidden=false;retry.textContent='ลองโหลดฐานเพลงใหม่';
         const library=$('android-tv-auth-library');if(library)library.hidden=false;
@@ -5572,6 +5579,7 @@ window.XStageAndroidSignedOut=()=>{
   clearAndroidTvLoginWatchdog();
   androidTvVerifiedConnectionSub='';
   androidTvCatalogRetryPending=false;
+  state.androidTvConsentRetryUntil=0;state.androidTvConsentRetryAt=0;
   setAndroidTvStageAccess(false);
   if(state.token)resetPrivate({keepAuth:false});
   if(androidTvNativeBridgeReady())startAndroidTvDeviceLogin(true);
@@ -5754,7 +5762,17 @@ function guardAndroidTvSession(){
     (state.tokenExpiresAt>0&&state.tokenExpiresAt<=Date.now())))setAndroidTvStageAccess(false);
   if(androidTvLoginInProgress)return;
   const expired=!state.token||!state.tokenExpiresAt||state.tokenExpiresAt<=Date.now()+90_000;
-  if(!expired){androidTvRefreshingSession=false;return;}
+  if(!expired){
+    androidTvRefreshingSession=false;
+    // Bounded retry after a missing catalog, including delayed Drive sync or
+    // a file grant on the same mobile setup page. Never start a new QR login.
+    const now=Date.now();
+    if(state.androidTvConsentRetryAt&&now>=state.androidTvConsentRetryAt&&now<state.androidTvConsentRetryUntil&&androidTvCatalogRetryPending&&state.accountSub){
+      state.androidTvConsentRetryAt=now+30_000;
+      void window.XStageReceiveAndroidToken(state.token,Math.floor((state.tokenExpiresAt-now)/1000));
+    }
+    return;
+  }
   if(androidTvRefreshingSession)return;
   androidTvRefreshingSession=true;
   if(androidTvHasStoredGoogleSession()){

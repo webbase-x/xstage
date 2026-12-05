@@ -364,7 +364,7 @@ assert.ok(nativeMeter.includes("document.getElementById('stage-viz-right')")&&
     ${source}
     return {receive:window.XStageReceiveAndroidToken,pending:()=>androidTvCatalogRetryPending,busy:()=>androidTvLoginInProgress};
   `);
-  for(const status of [503,401]){
+  for(const status of [503,401,404]){
     const ids=new Map(),el=id=>{if(!ids.has(id))ids.set(id,{});return ids.get(id);};
     const state={authId:0,token:'',accountSub:'',libraryRootId:'',tokenExpiresAt:0};
     const ui={login:{},gateLogin:{}};
@@ -372,16 +372,22 @@ assert.ok(nativeMeter.includes("document.getElementById('stage-viz-right')")&&
     let attempt=0;
     const f=make(state,ui,el,win,async(token)=>{
       state.token=token;state.accountSub='verified';state.tokenExpiresAt=Date.now()+600000;
-      if(++attempt===1)throw Object.assign(Error('Drive listing unavailable'),{driveStatus:status});
+      if(++attempt===1)throw Object.assign(Error('Drive listing unavailable'),{driveStatus:status,needsDriveConsent:status===404});
     },{documentElement:{classList:{contains:()=>false}}});
     await f.receive('access-token');
     assert.equal(state.accountSub,'verified');assert.equal(f.pending(),true);assert.equal(f.busy(),false);
     assert.equal(el('android-tv-auth-retry').hidden,false);
     assert.match(el('android-tv-auth-status').textContent,/Drive listing unavailable/);
     if(status===401)assert.equal(state.tokenExpiresAt,0);
+    if(status===404){
+      assert.equal(el('android-tv-auth-qr').hidden,true,'missing catalog must not generate a second QR');
+      assert.match(el('android-tv-auth-url').textContent,/ไม่ต้องสแกน/);
+      assert.ok(state.androidTvConsentRetryUntil>Date.now());
+    }
     await f.receive('access-token');
     assert.equal(f.pending(),false);assert.equal(f.busy(),false);
     assert.equal(el('android-tv-auth-panel').hidden,true);
+    assert.equal(state.androidTvConsentRetryAt,0);
   }
 }
 console.log('PASS: native login shows SQLite progress, retains verified account on catalog/listing failure and retries');
@@ -415,3 +421,32 @@ assert.match(auth,/catch \(IOException transientError\)/,'network recovery keeps
 assert.match(auth,/interval \+= 5L/,'honor Google slow_down');
 assert.match(auth,/synchronized \(this\) \{ if \(!isCurrent\(run\)\) return; if \(!refreshToken\.isEmpty\(\)\) tokenStore\.write\(refreshToken\); \}/,'cancelled worker cannot store credentials');
 console.log('PASS: QR countdown, expiry, cleanup and native recovery contracts');
+
+// First-login QR must use the original mobile setup page; never transmit a user code in its URL.
+{
+  const source=segment(app,'window.XStageAndroidDeviceCode=','window.XStageAndroidAuthStatus=');
+  const nodes=new Map(), el=id=>{if(!nodes.has(id))nodes.set(id,{});return nodes.get(id);};
+  let url='';const win={};
+  new Function('window','$','androidTvAuthPanel','androidTvLoginCancelled','clearAndroidTvLoginWatchdog','startAndroidTvAuthClock','renderAndroidTvLoginQr',source)(win,el,()=>el('panel'),false,()=>{},()=>{},value=>{url=value;});
+  win.XStageAndroidDeviceCode({user_code:'TEST-CODE',verification_url:'https://www.google.com/device'});
+  assert.equal(url,'https://webbase-x.github.io/xstage/tv-drive-consent.html#setup');
+  assert.equal(el('android-tv-auth-code').textContent,'TEST-CODE');
+  assert.ok(!url.includes('TEST-CODE'));
+  const page=read('tv-drive-consent.html');
+  assert.ok(page.includes('href="https://www.google.com/device" target="_blank" rel="noopener noreferrer"'));
+  assert.ok(page.includes("location.hash!=='#setup'"));
+}
+
+// Bounded background catalog retries must not produce another login or overlap.
+{
+  const now=Date.now(),state={token:'mock',accountSub:'verified',tokenExpiresAt:now+600000,
+    androidTvConsentRetryAt:now-1,androidTvConsentRetryUntil:now+10000};
+  let calls=0;
+  const guard=new Function('state','window','androidTvNativeBridgeReady','androidTvBootAuthStarted',
+    'androidTvLoginCancelled','androidTvLoginInProgress','androidTvRefreshingSession',
+    'androidTvVerifiedConnectionSub','androidTvCatalogRetryPending',guardSrc+'return guardAndroidTvSession;')(
+      state,{XStageReceiveAndroidToken:()=>{calls++;}},()=>true,true,false,false,false,'',true);
+  guard();guard();assert.equal(calls,1);
+  state.androidTvConsentRetryAt=now-1;state.androidTvConsentRetryUntil=now-1;
+  guard();assert.equal(calls,1,'no background retry after the deadline');
+}
