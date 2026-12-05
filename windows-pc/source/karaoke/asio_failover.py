@@ -52,7 +52,8 @@ class FailoverMidiOutput:
             raise error
         # Do not create BASS while an ASIO driver still owns the output.
         # If ASIO cannot free its callback, stop rather than risk a use-after-free.
-        self.primary.close()
+        shutdown = getattr(self.primary, 'shutdown_for_failover', self.primary.close)
+        shutdown()
         replacement = self.fallback_factory()
         try:
             for message in self._state.values():

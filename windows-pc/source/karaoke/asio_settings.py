@@ -19,6 +19,7 @@ def edit_asio_output(parent, settings, save, *, discover=discover_asio):
     channel = tk.StringVar(value=str(current.get('channel', 0)))
     limiter = tk.BooleanVar(value=current.get('limiter') is True)
     dynamics = tk.BooleanVar(value=current.get('live_dynamics') is True)
+    seamless = tk.BooleanVar(value=current.get('seamless_medley') is True)
     status = tk.StringVar(value='ยังไม่ได้ตรวจสอบไดรเวอร์')
     ttk.Checkbutton(frame, text='เปิด ASIO สำหรับเพลงถัดไป (ทดลองใช้)',
                     variable=enabled).grid(row=0, column=0, columnspan=2, sticky='w')
@@ -32,6 +33,8 @@ def edit_asio_output(parent, settings, save, *, discover=discover_asio):
                     variable=limiter).grid(row=3, column=0, columnspan=2, sticky='w', pady=(10, 0))
     ttk.Checkbutton(frame, text='ปรับระดับ LUFS / จำกัดพีคระหว่าง sample (ทดลองใช้)',
                     variable=dynamics).grid(row=8, column=0, columnspan=2, sticky='w', pady=(8, 0))
+    ttk.Checkbutton(frame, text='ASIO ต่อเพลง MIDI สอง Deck (ทดลองใช้)',
+                    variable=seamless).grid(row=9, column=0, columnspan=2, sticky='w', pady=(8, 0))
     ttk.Label(frame, textvariable=status, wraplength=380).grid(
         row=4, column=0, columnspan=2, sticky='w', pady=(10, 0))
     ttk.Label(frame, text='หากเริ่ม ASIO ไม่สำเร็จ จะใช้ BASS แทน\n'
@@ -77,7 +80,8 @@ def edit_asio_output(parent, settings, save, *, discover=discover_asio):
             settings['asio_output'] = {'enabled': enabled.get(),
                                        'device': selected_device, 'channel': selected_channel,
                                        'limiter': limiter.get(),
-                                       'live_dynamics': dynamics.get()}
+                                       'live_dynamics': dynamics.get(),
+                                       'seamless_medley': seamless.get()}
             try:
                 save()
             except Exception:
