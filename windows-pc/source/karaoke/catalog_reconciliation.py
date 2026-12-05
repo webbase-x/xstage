@@ -95,7 +95,9 @@ def _same(a, b):
 
 def _choose(a, b, base, *, allow_removals):
     if _same(a, b):
-        if a is ABSENT and base is not ABSENT and base != REMOVED:
+        if a is ABSENT and base == REMOVED:
+            return REMOVED  # Retain a known tombstone even after both rebuilds.
+        if a is ABSENT and base is not ABSENT:
             return None
         if base == REMOVED and a is not ABSENT and a != REMOVED:
             return None

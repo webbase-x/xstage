@@ -157,6 +157,9 @@ def activate(home, data, settings, *, installed=False):
             generation = db.execute("SELECT value FROM catalog_meta WHERE key='generation'").fetchone()
         if not generation or generation[0] != pending.get("generation"):
             raise ValueError("ฐานรอเปิดไม่ตรงรุ่นที่สร้าง")
+        if pending.get("reconcile_ticket"):
+            from .reconciliation_checkpoint import verify_activation
+            verify_activation(home, settings, pending)
         current = kind(local)
         unchanged = (pending.get("local_only") and current == "online" and
                      _same_activated_snapshot(staged, local))
@@ -173,6 +176,10 @@ def activate(home, data, settings, *, installed=False):
             settings["shared_drive_root"] = pending["root"]
         settings.update(library_mode="google-drive", shared_local_master=True)
         settings["shared_source_songs"] = pending.get("source_songs") or str(Path(pending["root"]) / "SONGS")
+        if pending.get("reconcile_ticket"):
+            settings["reconcile_export_guard"] = pending["reconcile_ticket"]
+        else:
+            settings.pop("reconcile_export_guard", None)
         settings.pop("pending_online_master", None)
         settings.pop("pending_pc_only", None)
         settings.pop("fast_local_index", None)
@@ -295,7 +302,7 @@ def _reject_cloud_only_songs(stage, target, cancel=None):
             )
 
 
-def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchanged=None):
+def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchanged=None, expected_revision=None):
     """Publish a completed PC snapshot independently of catalog scanning.
 
     The destination must be the selected library root. Do not modify songs
@@ -328,6 +335,8 @@ def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchan
         if any(target.with_name(target.name + suffix).exists() for suffix in ("-wal", "-shm", "-journal")):
             raise ValueError("ฐานปลายทางมี journal ค้าง · ไม่ซิงก์จนกว่าจะปิดฐานอย่างปลอดภัย")
     original = _catalog_fingerprint(target, cancel)
+    if expected_revision is not None and list(original or ()) != list(expected_revision):
+        raise ValueError("ฐาน Drive เปลี่ยนหลังรวมฐาน · ตรวจและรวมใหม่ก่อนส่ง")
     cache = home / "CACHE"
     _safe(cache)
     cache.mkdir(parents=True, exist_ok=True)

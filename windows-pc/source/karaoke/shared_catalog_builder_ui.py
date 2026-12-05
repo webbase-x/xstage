@@ -323,6 +323,10 @@ def open_builder(app, initial_root=None, *, parent=None):
         try:
             _, root = drive_library(target.get(), explicit=True, remembered=target.get())
             destination = root / "DB" / "songs.sqlite3"
+            guard = app.settings.get("reconcile_export_guard")
+            if guard and guard.get("drive") != str(root):
+                raise ValueError("ฐานผลรวมผูกกับคลังเดิม · ตรวจและรวมใหม่ก่อนส่ง")
+            expected_revision = guard["revisions"][1] if guard else None
             overwrite = destination.exists()
             if not messagebox.askyesno("คัดลอกฐาน PC ไป Online",
                     "ตรวจสอบเพลงใน SONGS แล้วคัดลอกฐาน PC ไปยังคลังที่เลือก\n"
@@ -345,14 +349,20 @@ def open_builder(app, initial_root=None, *, parent=None):
             try:
                 unchanged = []
                 result = export_portable(app.home, root, overwrite=overwrite, cancel=stop,
-                                         on_unchanged=lambda: unchanged.append(True))
+                                         on_unchanged=lambda: unchanged.append(True),
+                                         expected_revision=expected_revision)
+                exported = True
                 message = ("ฐาน SQLite เหมือนเดิม · ไม่ส่งซ้ำ: " if unchanged else
                            "คัดลอกฐานสำเร็จ · รอ Google Drive ซิงก์: ") + str(result)
             except Exception as exc:
+                exported = False
                 message = "ไม่สำเร็จ · " + str(exc)
             def done():
                 app._shared_build_busy = False
                 state["busy"] = False
+                if exported and guard and app.settings.get("reconcile_export_guard") == guard:
+                    app.settings.pop("reconcile_export_guard", None)
+                    app.save_settings()
                 if not state["closed"]:
                     inspect.configure(state="normal")
                     confirm.configure(state="normal")
@@ -395,6 +405,11 @@ def open_builder(app, initial_root=None, *, parent=None):
                 "หลังซิงก์ไฟล์ ให้ตรวจและรวมรายการเพลงที่ไม่ขัดแย้งเป็นสำเนา SQLite ใหม่ใน App/DB?\\n"
                 "ไม่เขียนทับ ไม่เปิดใช้ ไม่ส่งฐานอัตโนมัติ · รายการขัดแย้งต้องตรวจเอง",
                 parent=panel, default="no")
+            activate_candidate = merge_candidate and messagebox.askyesno(
+                "ยืนยันเปิดใช้ฐานผลรวมหลังเริ่มโปรแกรมใหม่",
+                "หากตรวจแล้วไม่พบข้อขัดแย้ง ให้สำรองฐาน PC และเปิดใช้ผลรวมเมื่อเริ่มโปรแกรมใหม่?\\n"
+                "ไม่เขียนทับ Drive · ตรวจฐานและคลังที่เลือกอีกครั้งก่อนเปิดใช้",
+                parent=panel, default="no")
         except (ValueError, OSError) as exc:
             status.set(str(exc))
             return
@@ -407,6 +422,7 @@ def open_builder(app, initial_root=None, *, parent=None):
         status.set("กำลังตรวจเพลง PC ↔ Drive…" if both else "กำลังตรวจและส่งเพลงตามพาธในฐาน PC…")
         def worker():
             from .portable_catalog_sync import sync_catalog, sync_bidirectional
+            pending_merge = None
             try:
                 operation = sync_bidirectional if both else sync_catalog
                 result = operation(app.home, source, root, copy=True, cancel=stop)
@@ -419,19 +435,29 @@ def open_builder(app, initial_root=None, *, parent=None):
                 if result.get("conflicts"):
                     message += " · " + result["conflicts"][0]
                 if merge_candidate and not result["conflict"]:
-                    from .catalog_reconciliation import reconcile
-                    merged = reconcile(app.home, source, root, stage=True, cancel=stop)
+                    from .reconciliation_checkpoint import prepare, queue_activation
+                    merged = prepare(app.home, source, root, cancel=stop)
                     if merged["conflict_count"]:
                         message += " · ฐานขัดแย้ง " + str(merged["conflict_count"]) + " รายการ"
                         message += " · " + str(merged["conflicts"][0][0])
+                    elif merged.get("unchanged"):
+                        message += " · ฐานตรงกัน · บันทึกฐานอ้างอิงแล้ว ไม่สร้าง SQLite ซ้ำ"
                     else:
                         message += " · สำเนาผลรวม " + str(merged["songs"]) + " เพลง: " + merged["candidate"]
-                        message += " · ยังไม่เปิดใช้หรือส่ง Cloud"
+                        if activate_candidate:
+                            pending_merge = queue_activation(app.home, source, root, merged["ticket"], cancel=stop)
+                            message += " · เริ่มโปรแกรมใหม่เพื่อเปิดใช้ · ยังไม่ส่ง Cloud"
+                        else:
+                            message += " · ยังไม่เปิดใช้หรือส่ง Cloud"
             except Exception as exc:
                 message = "ไม่สำเร็จ · " + str(exc)
             def done():
                 app._shared_build_busy = False
                 state["busy"] = False
+                if pending_merge is not None:
+                    app.settings["pending_online_master"] = pending_merge
+                    app.settings.pop("pending_pc_only", None)
+                    app.save_settings()
                 if not state["closed"]:
                     for button in (fast_button, inspect, confirm, export_button, sync_button, import_button):
                         button.configure(state="normal")
