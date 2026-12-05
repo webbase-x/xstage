@@ -153,9 +153,9 @@
   async function ensureRemoteLibraries(){
     if(typeof Peer==='function'&&typeof QRCode!=='undefined')return;
     remoteLibrariesPromise ||= (async()=>{
-      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1239','xstage-peerjs',()=>typeof Peer==='function');
+      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1240','xstage-peerjs',()=>typeof Peer==='function');
       if(typeof window.XStageEnsureQrLibrary==='function')await window.XStageEnsureQrLibrary();
-      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1239','xstage-qrcode',()=>typeof QRCode!=='undefined');
+      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1240','xstage-qrcode',()=>typeof QRCode!=='undefined');
     })();
     try{await remoteLibrariesPromise;}
     catch(error){remoteLibrariesPromise=null;throw error;}
@@ -278,7 +278,10 @@
   }
   function broadcastStatus(){
     if(!session)return;
-    for(const entry of session.connections.values())if(entry.approved)send(entry.conn,snapshot(entry));
+    for(const entry of session.connections.values()){
+      if(entry.setupWaiting&&!entry.approved&&setupAuthenticated())approveEntry(entry);
+      else if(entry.approved)send(entry.conn,snapshot(entry));
+    }
   }
   function hideFullscreenConfirm(){fullscreenPending=false;}
   document.addEventListener('fullscreenchange',broadcastStatus);
@@ -541,9 +544,24 @@
     status('เชื่อมต่อมือถือ Guest แล้ว · Owner ต้องยืนยัน Google บนมือถือ');
   }
 
+  function setupAuthenticated(){
+    return !!(state.token&&state.accountSub&&state.nativeVerifiedAccountSub===state.accountSub&&state.tokenExpiresAt>Date.now());
+  }
+  function sessionRemoteUrl(active,setup=false){
+    const url=new URL('remote.html',location.href);
+    url.search='';url.searchParams.set('v',String(window.XSTAGE_RELEASE?.build||0));
+    url.hash='p='+encodeURIComponent(active.peerId)+'&k='+encodeURIComponent(active.secret)+(setup?'&setup=1':'');
+    return url.href;
+  }
+  function prepareLoginRemote(callback){
+    if(!nativeTvMode)return callback('');
+    if(session?.setup&&session.peerId&&!session.peer?.destroyed)return callback(sessionRemoteUrl(session,true));
+    if(session?.setup&&!session.peerId){session.loginCallback=callback;return;}
+    void createSession(true,callback);
+  }
   async function renderSessionQr(active){
     if(!active||session!==active||pairingPaused||!active.peerId)return;
-    const url=new URL('remote.html',location.href);url.search='';url.searchParams.set('v',String(window.XSTAGE_RELEASE?.build||0));url.hash='p='+encodeURIComponent(active.peerId)+'&k='+encodeURIComponent(active.secret);
+    const url=new URL(sessionRemoteUrl(active));
     qrLink.textContent='เปิดรีโมท X-Stage บนมือถือ';qrLink.href=url.href;
     try{
       qrCanvas.width=232;qrCanvas.height=232;
@@ -581,15 +599,16 @@
     if(session?.peer?.disconnected){session.reconnectAttempts=0;scheduleHostReconnect(session);}
   });
 
-  async function createSession(){
-    if(nativeTvMode&&(!state.token||!state.accountSub))return;
+  async function createSession(preauth=false,loginCallback=null){
+    const setup=preauth===true&&nativeTvMode;
+    if(nativeTvMode&&!setup&&(!state.token||!state.accountSub))return;
     clearPeerSession();const generation=sessionGeneration;
     pairingPaused=false;qrPanel.classList.remove('pairing-paused');status('กำลังเตรียมระบบรีโมท…');
     try{await ensureRemoteLibraries();}catch(error){if(generation===sessionGeneration)status(error?.message||'โหลดระบบรีโมทไม่ได้ กรุณาตรวจอินเทอร์เน็ต');return;}
     if(generation!==sessionGeneration)return;
     if(typeof Peer!=='function'||typeof QRCode==='undefined'){status('ระบบรีโมทยังไม่พร้อม กรุณาตรวจอินเทอร์เน็ต');return;}
     if(!window.crypto?.getRandomValues){status('เบราว์เซอร์ไม่รองรับการเชื่อมต่ออย่างปลอดภัย');return;}
-    const active={peer:null,peerId:'',secret:randomSecret(),connections:new Map(),pending:null};
+    const active={peer:null,peerId:'',secret:randomSecret(),connections:new Map(),pending:null,setup,loginCallback};
     session=active;qrEnd.textContent='เปลี่ยน QR';status('กำลังติดต่อเซิร์ฟเวอร์รีโมท…');
     const peer=new Peer();active.peer=peer;
     active.reconnectAttempts=0;active.reconnectTimer=0;
@@ -597,7 +616,7 @@
       if(session!==active)return;status(nativeTvMode?'สร้าง QR นานเกินไป · กด MENU > สร้าง QR ใหม่':'สร้าง QR นานเกินไป · กดลองใหม่');
       try{peer.destroy();}catch{}session=null;qrEnd.textContent='ลองใหม่';
     },12000);
-    peer.on('open',async id=>{clearTimeout(peerOpenTimer);if(session!==active)return;clearTimeout(active.reconnectTimer);active.reconnectTimer=0;active.reconnectAttempts=0;active.peerId=id;await renderSessionQr(active);});
+    peer.on('open',async id=>{clearTimeout(peerOpenTimer);if(session!==active)return;clearTimeout(active.reconnectTimer);active.reconnectTimer=0;active.reconnectAttempts=0;active.peerId=id;if(active.loginCallback){const cb=active.loginCallback;active.loginCallback=null;cb(sessionRemoteUrl(active,true));}await renderSessionQr(active);});
     peer.on('connection',conn=>{
       if(session!==active||pairingPaused){conn.close();return;}
       if(active.connections.size>=12){conn.close();return;}
@@ -607,7 +626,15 @@
         if(session!==active||!msg||typeof msg!=='object')return;
         if(!entry.approved){
           if(msg.type!=='hello'||msg.key!==active.secret||pairingPaused){conn.close();return;}
-          if(nativeTvMode){approveEntry(entry);return;}
+          if(nativeTvMode){
+            if(active.setup&&!setupAuthenticated()){
+              entry.setupWaiting=true;
+              send(conn,{type:'setup-pending'});
+              return;
+            }
+            if(!state.token||!state.accountSub){conn.close();return;}
+            approveEntry(entry);return;
+          }
           if(active.pending&&active.pending!==entry){send(conn,{type:'error',message:'จอหลักกำลังอนุมัติมือถืออีกเครื่อง'});conn.close();return;}
           active.pending=entry;qrPanel.hidden=false;stage.classList.add('remote-visible');
           qrToggle.setAttribute('aria-expanded','true');qrApprove.hidden=false;qrReject.hidden=false;
@@ -687,7 +714,7 @@
   }
   qrToggle.addEventListener('click',()=>showQR(qrPanel.hidden));
   qrClose.addEventListener('click',()=>{if(!nativeTvMode)showQR(false);});
-  window.XStageRemoteQr={show:showQR,retry:createSession,pause:pausePairing,resume:resumePairing,status:()=>({paused:pairingPaused,connected:session?.connections?.size||0,hasQr:!!session?.peerId})};
+  window.XStageRemoteQr={prepareLogin:prepareLoginRemote,show:showQR,retry:createSession,pause:pausePairing,resume:resumePairing,status:()=>({paused:pairingPaused,connected:session?.connections?.size||0,hasQr:!!session?.peerId})};
   window.dispatchEvent(new CustomEvent('xstage:remote-ready'));
   window.addEventListener('xstage:auth-ready',()=>{if(nativeTvMode)showQR(true);});
   window.addEventListener('xstage:auth-cleared',()=>{if(nativeTvMode){clearPeerSession();showQR(false);}});

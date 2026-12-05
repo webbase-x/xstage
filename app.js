@@ -5348,7 +5348,7 @@ function androidTvAuthPanel(){
     '<img class="android-tv-auth-brand" src="assets/xstage-stage-logo.png?v=1124" width="2048" height="682" alt="X-Stage Karaoke Online">'+
     '<span class="android-tv-auth-kicker">X-STAGE ANDROID · <b id="android-tv-auth-version">กำลังอ่านรุ่น…</b></span>'+
     '<h2 id="android-tv-auth-title">เข้าสู่ระบบ Google ผ่านมือถือ</h2>'+
-    '<p class="android-tv-auth-copy">สแกน QR ด้วยมือถือหรืออุปกรณ์อื่น แล้วกรอกรหัสที่แสดง</p>'+
+    '<p class="android-tv-auth-copy">สแกน QR ครั้งเดียว เปิด Google จากรีโมท แล้วกรอกรหัสที่แสดง</p>'+
     '<div class="android-tv-auth-grid">'+
       '<div class="android-tv-auth-qr-wrap"><canvas id="android-tv-auth-qr" width="248" height="248" hidden aria-label="QR สำหรับเปิดหน้า Google Device Login"></canvas><div id="android-tv-auth-qr-wait">กำลังสร้าง QR…</div></div>'+
       '<div class="android-tv-auth-details">'+
@@ -5496,12 +5496,28 @@ window.XStageAndroidDeviceCode=payload=>{
   const setupUrl='https://webbase-x.github.io/xstage/tv-drive-consent.html#setup';
   $('android-tv-auth-url').textContent=setupUrl;
   $('android-tv-auth-code').textContent=String(data.user_code||'----');
-  $('android-tv-auth-status').textContent='สแกน QR เพื่อเข้าสู่ระบบ Google เท่านั้น · เมื่อสำเร็จ สแกน QR รีโมทจากหน้าเวที';
+  $('android-tv-auth-status').textContent='กำลังเตรียม QR เข้าสู่ระบบและรีโมทในครั้งเดียว…';
   $('android-tv-auth-retry').hidden=false;
   $('android-tv-auth-retry').textContent='สร้าง QR ใหม่';
   startAndroidTvAuthClock(Math.max(1,Math.min(86400,Number(data.expires_in)||1800)));
-  // Never put a device code or token in a URL. The mobile setup page links to Google.
-  void renderAndroidTvLoginQr(setupUrl,'เปิด '+setupUrl+' บนมือถือ หรือ '+verificationUrl+' แล้วกรอกรหัสบนทีวี');
+  // Pairing secrets stay in the URL fragment; never include Google device codes or tokens.
+  const code=String(data.user_code||'----');
+  const renderFallback=()=>{
+    $('android-tv-auth-status').textContent='ระบบรีโมทยังไม่พร้อม · เข้าสู่ระบบ Google แล้วเปิดรีโมทจากหน้าเวที';
+    void renderAndroidTvLoginQr(setupUrl,'เปิด '+setupUrl+' บนมือถือ หรือ '+verificationUrl+' แล้วกรอกรหัสบนทีวี');
+  };
+  if(typeof window.XStageRemoteQr?.prepareLogin!=='function'){renderFallback();return;}
+  let finished=false;
+  const current=()=>!panel.hidden&&$('android-tv-auth-code').textContent===code&&!androidTvLoginCancelled;
+  const timer=setTimeout(()=>{if(!finished&&current()){finished=true;renderFallback();}},15000);
+  window.XStageRemoteQr.prepareLogin(url=>{
+    if(finished||!current())return;
+    finished=true;clearTimeout(timer);
+    if(!url){renderFallback();return;}
+    $('android-tv-auth-url').textContent='X-Stage Remote · Google Login';
+    $('android-tv-auth-status').textContent='สแกน QR ครั้งเดียว · เปิด Google บนมือถือ แล้วกลับแท็บรีโมทเดิม';
+    void renderAndroidTvLoginQr(url,'สร้าง QR ไม่สำเร็จ · กดสร้าง QR ใหม่');
+  });
 };
 window.XStageAndroidAuthStatus=message=>{
   if(androidTvLoginCancelled)return;
