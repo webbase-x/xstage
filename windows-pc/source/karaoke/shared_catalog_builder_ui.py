@@ -193,7 +193,8 @@ def open_builder(app, initial_root=None, *, parent=None):
             try:
                 if publish and not verify_all:
                     from .portable_fast_catalog import build
-                    result = build(selected_library, selected_source, progress=update, cancel=stop, rejected=rejected)
+                    result = build(selected_library, selected_source, progress=update, cancel=stop, rejected=rejected,
+                                   cache_dir=Path(app.data_dir) / "index-cache")
                 else:
                     result = builder.build_pc(selected_library, selected_source,
                                               progress=update, cancel=stop, publish=publish,

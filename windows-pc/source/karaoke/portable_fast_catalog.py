@@ -70,11 +70,12 @@ def _stamp(file, companions):
     return hashlib.blake2s(shared._record_stamp(file, companions).encode()).hexdigest()
 
 
-def _record(rel, file, companions):
+def _record(rel, file, companions, *, primary_stat=None):
     ext = file.suffix.lower()
+    primary_stat = primary_stat if primary_stat is not None else file.stat()
     def asset(p):
         relative = rel if p == file else shared._safe_source_relative(file, rel, p)
-        size = p.stat().st_size
+        size = primary_stat.st_size if p == file else p.stat().st_size
         if size <= 0:
             raise ValueError("ไฟล์ว่าง: " + relative)
         return {"path": "SONGS/" + relative, "size": size, "fileId": ""}
@@ -84,7 +85,7 @@ def _record(rel, file, companions):
                rhythm="", keySignature="", bpm="", midiSize=None,
                sourceFormat=ext[1:].upper(), originalFilename=file.name,
                originalRelativePath=rel, originalFileSize=primary["size"],
-               modifiedTimeNs=file.stat().st_mtime_ns)
+               modifiedTimeNs=primary_stat.st_mtime_ns)
     doc = {}
     if ext == ".xmid":
         doc = read_xmid_index(file, file_size=primary["size"])
@@ -139,7 +140,7 @@ def _record(rel, file, companions):
     return row
 
 
-def build(home, source, *, progress=None, cancel=None, rejected=None):
+def build(home, source, *, progress=None, cancel=None, rejected=None, cache_dir=None):
     home = shared._root(home, local_only=True)
     source = shared.pc_song_root(source)
     directory = home / "DB"
@@ -190,7 +191,23 @@ def build(home, source, *, progress=None, cancel=None, rejected=None):
     start = time.monotonic()
     from .ingest import Inspector
     inspector = Inspector()
+    cache_dir = Path(cache_dir) if cache_dir is not None else directory
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    checkpoint = cache_dir / ("portable-fast-v1-" + source_key + ".sqlite3")
+    _safe(checkpoint)
+    cache = sqlite3.connect(checkpoint, timeout=15)
+    old_caches = []
     try:
+        cache.execute("CREATE TABLE IF NOT EXISTS checked (path TEXT PRIMARY KEY, stamp TEXT NOT NULL, payload TEXT NOT NULL)")
+        cache.commit()
+        old_key = hashlib.sha256(os.path.normcase(str(source)).encode("utf-8")).hexdigest()
+        for prefix in ("shared-index-fast-v2-", "shared-index-v2-"):
+            old_path = cache_dir / (prefix + old_key + ".sqlite3")
+            if old_path.is_file() and not old_path.is_symlink():
+                try:
+                    old_caches.append(sqlite3.connect(old_path.resolve().as_uri()+"?mode=ro", uri=True, timeout=.2))
+                except sqlite3.Error:
+                    pass
         with closing(sqlite3.connect(stage)) as db:
             db.executescript(shared.SCHEMA)
             db.executemany("INSERT INTO catalog_meta VALUES (?,?)",
@@ -207,19 +224,63 @@ def build(home, source, *, progress=None, cancel=None, rejected=None):
                     ext = file.suffix.lower()
                     companions = (shared._media_sources(file, inspector) if ext in shared.PORTABLE_MEDIA else
                                   shared._midi_sources(file, inspector) if ext in (".mid",".midi") else ())
-                    stamp = _stamp(file, companions)
+                    single = ext in (".xmid", ".xsk")
+                    primary_stat = file.stat() if single else None
+                    raw_stamp = (json.dumps([primary_stat.st_size, primary_stat.st_mtime_ns,
+                        primary_stat.st_ctime_ns, primary_stat.st_ino, primary_stat.st_dev],
+                        separators=(",", ":")) if single else shared._record_stamp(file, companions))
+                    stamp = hashlib.blake2s(raw_stamp.encode()).hexdigest()
                     prior = cached.get(rel)
+                    hit = cache.execute("SELECT payload FROM checked WHERE path=? AND stamp=?", (rel, stamp)).fetchone()
+                    row = None
                     if prior and prior.get("localStamp") == stamp:
                         row = dict(prior)
+                    elif hit:
+                        row = json.loads(hit[0])
+                    elif single:
+                        # Migrate only exact-stamp matches from previously verified
+                        # caches, never infer a match from size or filename alone.
+                        for old in old_caches:
+                            try:
+                                saved = old.execute("SELECT payload FROM checked WHERE path=? AND stamp=?", (rel, raw_stamp)).fetchone()
+                                if saved:
+                                    candidate = json.loads(saved[0])
+                                    # The legacy cache replaces missing metadata with
+                                    # display defaults. Re-read those packages to keep
+                                    # exact raw playback identity.
+                                    media = candidate.get(ext[1:])
+                                    if (candidate.get("metadataComplete") is True and isinstance(media, dict)
+                                            and media.get("path") == "SONGS/" + rel
+                                            and media.get("size") == primary_stat.st_size
+                                            and candidate.get("sourceFormat") == ext[1:].upper()
+                                            and candidate.get("title") and candidate.get("artist")
+                                            and candidate.get("sourceCode")):
+                                        row = dict(candidate)
+                                        row["identityMode"] = MODE
+                                        row["pendingDriveLink"] = True
+                                        row["packageMetadata"] = {"code": candidate["sourceCode"],
+                                            "title": candidate["title"], "artist": candidate["artist"]}
+                                        row[ext[1:]] = {"path": media["path"], "size": media["size"], "fileId": ""}
+                                        row.pop("midiHash", None)
+                                        row["modifiedTimeNs"] = primary_stat.st_mtime_ns
+                                        break
+                            except (sqlite3.Error, ValueError, TypeError, KeyError):
+                                continue
+                    if row is not None:
                         reused += 1
                     else:
-                        row = _record(rel, file, companions)
+                        row = _record(rel, file, companions, primary_stat=primary_stat)
                         if prior:
                             changed += 1
                         else:
                             added += 1
                         if _stamp(file, companions) != stamp:
                             raise OSError("ไฟล์เปลี่ยนระหว่างสร้างฐาน: " + rel)
+                    # Preserve already indexed rows across cancel or process restart.
+                    cache.execute("INSERT OR REPLACE INTO checked VALUES (?,?,?)",
+                                  (rel, stamp, json.dumps(row, ensure_ascii=False)))
+                    if i % 100 == 0:
+                        cache.commit()
                     row["localStamp"] = stamp
                     row["webSongId"] = ids.get(key) or "browser/path/" + hashlib.blake2s(key.encode()).hexdigest()
                     ident = shared._pc_id(row["webSongId"])
@@ -271,4 +332,10 @@ def build(home, source, *, progress=None, cancel=None, rejected=None):
                     reused=reused,duplicates=0,rejected=len(rejected),pending_drive_ids=accepted,
                     added=added,changed=changed,unchanged_files=reused,unchanged=unchanged)
     finally:
-        stage.unlink(missing_ok=True)
+        try:
+            cache.commit()
+        finally:
+            cache.close()
+            for old in old_caches:
+                old.close()
+            stage.unlink(missing_ok=True)
