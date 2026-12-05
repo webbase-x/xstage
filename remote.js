@@ -115,23 +115,24 @@
   }
   function openCatalogGrant(){
     if(grantBusy||role!=='owner'||!approved||!conn?.open)return;
-    if(!grantPickerReady||!window.google?.accounts?.oauth2){initGrantPicker();grantStatus('กำลังเตรียม Google Picker · แตะปุ่มอีกครั้ง');return;}
+    if(!window.google?.accounts?.oauth2){initGrantPicker();grantStatus('กำลังเตรียม Google OAuth · แตะปุ่มอีกครั้ง');return;}
     const cfg=window.XSTAGE_CONFIG||{};
-    if(!cfg.googleClientId||!cfg.googleAppId||!cfg.googlePickerApiKey){grantStatus('ยังไม่ได้ตั้งค่า Google Picker ของ X-Stage');return;}
+    if(!cfg.googleClientId){grantStatus('ยังไม่ได้ตั้งค่า Google OAuth ของ X-Stage');return;}
     const run=++grantRequest,active=conn,expectedEmail=String(catalogOwnerEmail||rememberedOwner?.email||'').trim().toLowerCase(),dbFolder=catalogDbFolder;
     const current=()=>run===grantRequest&&conn===active&&active?.open&&role==='owner'&&approved&&(!dbFolder||catalogDbFolder===dbFolder);
     if(!expectedEmail){grantStatus('ยังไม่ได้รับบัญชี Owner จากทีวี · กดตรวจสถานะใหม่');return;}
     setGrantBusy(true);
     grantStatus('ยืนยันบัญชี Google เดียวกับทีวี…');
-    const finish=message=>{if(run!==grantRequest)return;setGrantBusy(false);grantStatus(message);};
-    const watchdog=setTimeout(()=>finish('Google ยังไม่ตอบกลับ · ลองกดเลือกไฟล์อีกครั้ง'),45000);
+    let watchdog,dialog;
+    const finish=message=>{if(run!==grantRequest)return;clearTimeout(watchdog);grantRequest++;try{dialog?.setVisible(false);}catch{}setGrantBusy(false);grantStatus(message);};
+    watchdog=setTimeout(()=>finish('Google ยังไม่ตอบกลับ · ลองกดเลือกไฟล์อีกครั้ง'),45000);
     const scope='https://www.googleapis.com/auth/drive.file';
     const read=async(url,token)=>{const response=await fetch(url,{headers:{Authorization:'Bearer '+token},cache:'no-store'});if(!response.ok)throw Error('Google HTTP '+response.status);return response.json();};
     try{
       const client=google.accounts.oauth2.initTokenClient({
         client_id:cfg.googleClientId,scope:'openid email '+scope,include_granted_scopes:false,hint:expectedEmail,
         callback:async result=>{
-          clearTimeout(watchdog);
+          clearTimeout(watchdog);watchdog=setTimeout(()=>finish('ตรวจสิทธิ์ Google ไม่สำเร็จ · ลองอีกครั้ง'),30000);
           if(!current()){finish('การเชื่อมต่อทีวีเปลี่ยน · ลองใหม่');return;}
           let token=String(result?.access_token||'');
           if(result?.error||!token||!google.accounts.oauth2.hasGrantedAllScopes(result,scope)){finish('ยังไม่ได้รับสิทธิ์เลือกไฟล์ · ลองใหม่');return;}
@@ -139,28 +140,40 @@
             const user=await read('https://openidconnect.googleapis.com/v1/userinfo',token);
             if(!current())throw Error('การเชื่อมต่อทีวีเปลี่ยน');
             if(!user.email_verified||String(user.email||'').trim().toLowerCase()!==expectedEmail)throw Error('บัญชี Google ไม่ตรงกับ Owner บนทีวี');
+            const fields='id,name,mimeType,trashed,parents,size,capabilities(canDownload)';
+            const valid=file=>/^[A-Za-z0-9_-]{5,256}$/.test(String(file?.id||''))&&file.name==='songs.sqlite3'&&!file.trashed&&file.mimeType!=='application/vnd.google-apps.folder'&&file.capabilities?.canDownload!==false&&Number(file.size)>0&&(!dbFolder||file.parents?.includes(dbFolder));
+            const accept=file=>{grantFileId=file.id;grantAttempts=0;finish('ตรวจสิทธิ์ไฟล์แล้ว · กำลังให้ทีวีตรวจสิทธิ์และเปิดฐานจริง…');requestGrantedCatalog();};
+            // Reuse existing drive.file grants without Google Picker or its API key.
+            if(/^[A-Za-z0-9_-]{5,256}$/.test(dbFolder)){
+              const q="'"+dbFolder+"' in parents and name = 'songs.sqlite3' and trashed = false";
+              let found;try{found=await read('https://www.googleapis.com/drive/v3/files?'+new URLSearchParams({q,fields:'nextPageToken,files('+fields+')',pageSize:'100',supportsAllDrives:'true',includeItemsFromAllDrives:'true'}),token);}catch{}
+              if(!current())throw Error('การเชื่อมต่อทีวีเปลี่ยน');
+              if(!found?.nextPageToken&&found?.files?.length===1&&valid(found.files[0])){token='';accept(found.files[0]);return;}
+            }
+            if(!grantPickerReady||!cfg.googleAppId||!cfg.googlePickerApiKey){initGrantPicker();throw Error('ยังไม่มีสิทธิ์ไฟล์เดิมและ Google Picker ไม่พร้อม · ตรวจการตั้งค่า Google Cloud');}
             const picker=google.picker;
             const view=new picker.DocsView(picker.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(false).setMode(picker.DocsViewMode.LIST);
             if(/^[A-Za-z0-9_-]{5,256}$/.test(dbFolder)&&typeof view.setParent==='function')view.setParent(dbFolder);
             grantStatus('เลือกไฟล์ songs.sqlite3 ภายในโฟลเดอร์ DB');
-            const dialog=new picker.PickerBuilder().setAppId(String(cfg.googleAppId)).setDeveloperKey(cfg.googlePickerApiKey).setOAuthToken(token).setOrigin(location.origin).addView(view).setTitle('เลือก DB/songs.sqlite3').setCallback(async data=>{
+            dialog=new picker.PickerBuilder().setAppId(String(cfg.googleAppId)).setDeveloperKey(cfg.googlePickerApiKey).setOAuthToken(token).setOrigin(location.origin).addView(view).setTitle('เลือก DB/songs.sqlite3').setCallback(async data=>{
+              if(!current())return;
               if(data.action===picker.Action.CANCEL){token='';finish('ยกเลิกการเลือกไฟล์');return;}
+              if(data.action==='error'||(picker.Action.ERROR&&data.action===picker.Action.ERROR)){token='';finish('Google Picker ผิดพลาด · ตรวจ API Key และสิทธิ์ Google Cloud แล้วลองใหม่');return;}
               if(data.action!==picker.Action.PICKED)return;
+              clearTimeout(watchdog);watchdog=setTimeout(()=>{token='';finish('ตรวจไฟล์ไม่สำเร็จ · ลองอีกครั้ง');},30000);
               try{
                 if(!current())throw Error('การเชื่อมต่อทีวีเปลี่ยน');
                 const id=String(data.docs?.[0]?.id||'');
                 if(!/^[A-Za-z0-9_-]{5,256}$/.test(id))throw Error('ไม่พบ File ID');
-                const fields='id,name,mimeType,trashed,parents,size,capabilities(canDownload)';
                 const file=await read('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?supportsAllDrives=true&fields='+encodeURIComponent(fields),token);
                 if(!current())throw Error('การเชื่อมต่อทีวีเปลี่ยน');
                 if(file.id!==id||file.name!=='songs.sqlite3'||file.trashed||file.mimeType==='application/vnd.google-apps.folder'||file.capabilities?.canDownload===false||Number(file.size)<=0)throw Error('กรุณาเลือกไฟล์ songs.sqlite3 ที่มีข้อมูล');
                 if(dbFolder&&!file.parents?.includes(dbFolder))throw Error('ไฟล์ไม่อยู่ใน DB ของคลังที่ทีวีเลือก');
-                grantFileId=id;grantAttempts=0;
-                finish('อนุญาตไฟล์แล้ว · กำลังให้ทีวีตรวจสิทธิ์และเปิดฐานจริง…');
-                requestGrantedCatalog();
+                accept(file);
               }catch(error){finish(String(error.message||error));}
               finally{token='';}
             }).build();
+            watchdog=setTimeout(()=>{token='';finish('Google Picker ไม่ตอบกลับ · ตรวจ API Key หรือสิทธิ์ Google Cloud แล้วลองใหม่');},120000);
             dialog.setVisible(true);
           }catch(error){token='';finish(String(error.message||error));}
         },
