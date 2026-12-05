@@ -478,3 +478,30 @@ console.log('PASS: QR countdown, expiry, cleanup and native recovery contracts')
   assert.equal(open('different'),false);assert.equal(calls.length,0);
   assert.equal(open('verified'),true);assert.deepEqual(calls,[[true],'hide']);assert.equal(state.nativeVerifiedAccountSub,'verified');
 }
+
+ // Recovery for existing PC-created SQLite must open file consent, not another login.
+{
+  const html=read('karaoke.html');
+  for(const id of ['native-catalog-consent-help','native-catalog-consent-qr'])
+    assert.ok(html.includes('id="'+id+'"'));
+  const nodes=new Map();
+  const $=id=>{if(!nodes.has(id))nodes.set(id,{hidden:true,textContent:''});return nodes.get(id);};
+  const calls=[];
+  const source=segment(app,'const TV_DRIVE_CONSENT_URL=','function notifyAndroidTvLoginReady(');
+  const make=new Function('$','ensureAndroidTvQrLibrary','QRCode',source+
+    '\nreturn {showNativeCatalogSetup,showNativeDriveConsentQr};');
+  const recovery=make($,async()=>{}, {toCanvas:async(canvas,url)=>calls.push(url)});
+  recovery.showNativeCatalogSetup('missing DB');
+  await recovery.showNativeDriveConsentQr();
+  assert.deepEqual(calls,['https://webbase-x.github.io/xstage/tv-drive-consent.html']);
+  assert.equal($('native-catalog-consent-help').hidden,false);
+  assert.equal($('native-catalog-consent-qr').hidden,false);
+  recovery.showNativeCatalogSetup();
+  assert.equal($('native-catalog-consent-help').hidden,true);
+  assert.equal($('native-catalog-consent-qr').hidden,true);
+  const noQr=make($,async()=>{throw Error('offline');}, {});
+  noQr.showNativeCatalogSetup('missing DB');
+  await noQr.showNativeDriveConsentQr();
+  assert.equal($('native-catalog-consent-help').hidden,false,'manual URL survives QR failure');
+  assert.equal($('native-catalog-consent-qr').hidden,true);
+}
