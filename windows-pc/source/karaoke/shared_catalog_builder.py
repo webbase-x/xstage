@@ -114,9 +114,15 @@ def _read_xsk(path):
     if path.stat().st_size > MAX_XSK_BYTES:
         raise ValueError("XSK ใหญ่เกินขอบเขต")
     with path.open("rb") as stream:
-        if stream.read(4) != b"XSK2":
+        magic = stream.read(4)
+        if magic != b"XSK2":
             raise ValueError("รองรับเฉพาะ XSK2 ที่ไม่เข้ารหัส")
-        packed = stream.read(MAX_XSK_BYTES + 1)
+        packed = stream.read(MAX_XSK_BYTES - len(magic) + 1)
+    if len(packed) + len(magic) > MAX_XSK_BYTES:
+        raise ValueError("XSK ใหญ่เกินขอบเขต")
+    # Hash the exact bytes that are validated below, without reopening Drive media.
+    digest = hashlib.md5(magic)
+    digest.update(packed)
     with zipfile.ZipFile(io.BytesIO(packed)) as z:
         entries = z.infolist()
         if len(entries) != 2 or len({x.filename for x in entries}) != 2:
@@ -146,7 +152,7 @@ def _read_xsk(path):
         return raw, {"code": doc.get("songCode"), "title": doc.get("title"),
                      "artist": doc.get("artist"), "lines": doc.get("lines"),
                       "rhythm": doc.get("rhythm"), "keySignature": doc.get("keySignature"),
-                      "bpm": doc.get("bpm")}
+                      "bpm": doc.get("bpm")}, digest.hexdigest()
 
 
 def _old_refs(path):
@@ -609,8 +615,7 @@ def _record(relative, file, old, *, fingerprint=True, companions=None):
     if ext == ".xmid":
         midi, doc, packed_hash = read_xmid_with_checksum(file)
     else:
-        midi, doc = _read_xsk(file)
-        packed_hash = None
+        midi, doc, packed_hash = _read_xsk(file)
     code = str(doc.get("code") or "").strip()
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", code):
         raise ValueError("รหัสเพลงในแพ็กเกจไม่รองรับ: " + str(file))
@@ -624,8 +629,6 @@ def _record(relative, file, old, *, fingerprint=True, companions=None):
     elif not metadata_complete:
         raise ValueError("ไฟล์ไม่มีชื่อเพลงหรือศิลปิน: " + str(file))
     midi_hash = hashlib.md5(midi).hexdigest() if fingerprint else None
-    if packed_hash is None:
-        packed_hash = _hash(file)
     kind = ext[1:]
     ident = "browser/" + kind + "/" + packed_hash
     media_path = "SONGS/" + relative
