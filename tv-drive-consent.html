@@ -2,13 +2,14 @@
 <html lang="th">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin"><title>X-Stage · อนุญาตคลังเพลงสำหรับ Android TV</title>
 <style>body{font:16px/1.65 system-ui,sans-serif;margin:0;background:#071a35;color:#eef6ff}main{max-width:720px;margin:auto;padding:24px}h1{line-height:1.3}button{font:inherit;font-weight:700;padding:12px 18px;border-radius:8px;border:1px solid #55bdf3;background:#124e78;color:white;margin:6px 0;cursor:pointer}button:disabled{opacity:.5;cursor:default}#status{padding:12px;background:#102d4e;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere}li{margin:8px 0}a{color:#8ee4ff}small{color:#c0d4e9}</style></head>
-<body><main><h1>อนุญาตคลังเพลงสำหรับ X-Stage Android TV</h1><p>ใช้กับกรณี Google เชื่อมต่อแล้ว แต่ APK ไม่พบ DB/songs.sqlite3 ที่สร้างจาก PC หรืออัปโหลดด้วย Google Drive for desktop</p>
-<ol><li>เข้าสู่ระบบด้วยบัญชี Google เดียวกับ APK</li><li>เลือกโฟลเดอร์คลังหลัก โฟลเดอร์ DB และไฟล์ <b>songs.sqlite3</b> ที่มีอยู่จริงด้วย Google Picker (เลือกซ้ำได้หลายรอบ)</li><li>หากเพลงเปิดไม่ได้ ให้เลือกไฟล์เพลงที่ต้องการอนุญาตด้วย การเลือกโฟลเดอร์ไม่รับประกันสิทธิ์ไฟล์ลูกทุกไฟล์</li><li>กลับไปที่ APK แล้วกด “ลองโหลดฐานเพลงใหม่” ไม่ต้องออกจากระบบ</li></ol>
+<body><main><h1>ตั้งค่า X-Stage Android TV</h1><section id="device-setup" hidden><h2>1. เชื่อมต่อทีวีครั้งแรก</h2><p>เปิดหน้า Google ในแท็บใหม่ แล้วกรอกรหัสที่แสดงบนทีวี เลือกบัญชีที่เก็บคลังเพลงและอนุญาตตามที่ Google แสดง จากนั้นกลับมายังแท็บนี้ ไม่ต้องสแกน QR อีก</p><p><a href="https://www.google.com/device" target="_blank" rel="noopener noreferrer">เปิด Google Device Login</a></p><p>ถ้าทีวีเปิดคลังเพลงได้แล้ว จบการตั้งค่าได้เลย ไม่จำเป็นต้องทำขั้นตอนถัดไป</p></section><h2>2. อนุญาตไฟล์เดิม (เฉพาะเมื่อทีวีไม่พบคลัง)</h2><p>ใช้กับกรณี Google เชื่อมต่อแล้ว แต่ APK ไม่พบ DB/songs.sqlite3 ที่สร้างจาก PC หรืออัปโหลดด้วย Google Drive for desktop</p>
+<ol><li>เข้าสู่ระบบด้วยบัญชี Google เดียวกับ APK</li><li>เลือกโฟลเดอร์คลังหลัก โฟลเดอร์ DB และไฟล์ <b>songs.sqlite3</b> ที่มีอยู่จริงด้วย Google Picker (เลือกซ้ำได้หลายรอบ)</li><li>หากเพลงเปิดไม่ได้ ให้เลือกไฟล์เพลงที่ต้องการอนุญาตด้วย การเลือกโฟลเดอร์ไม่รับประกันสิทธิ์ไฟล์ลูกทุกไฟล์</li><li>APK ตรวจซ้ำอัตโนมัติภายในช่วงตั้งค่า หรือกด “ลองโหลดฐานเพลงใหม่” ไม่ต้องออกจากระบบหรือสแกนอีก</li></ol>
 <button id="connect" disabled>1. เชื่อมต่อ Google</button> <button id="pick" disabled>2. เลือกไฟล์หรือโฟลเดอร์ใน Google Drive</button><p id="status" role="status" aria-live="polite">กำลังโหลดบริการ Google…</p><ul id="granted"></ul><p><small>หน้านี้ขอเฉพาะสิทธิ์ drive.file และอ่าน metadata เพื่อยืนยันไฟล์ที่เลือก ไม่อัปโหลด ไม่แก้ไข ไม่ลบไฟล์ ไม่เก็บ access token และไม่เปลี่ยนสิทธิ์แชร์สาธารณะ ผลยืนยันเป็นของ Web OAuth client; APK จะเข้าถึงได้เมื่อใช้ Google Cloud project และบัญชีเดียวกันและได้รับสิทธิ์ไฟล์นั้นจริง</small></p><p><a href="./">กลับไป X-Stage Karaoke Online</a></p></main>
 <script src="./config.js"></script><script src="https://accounts.google.com/gsi/client" async defer id="gis"></script><script src="https://apis.google.com/js/api.js" async defer id="gapi"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), scope='https://www.googleapis.com/auth/drive.file', cfg=window.XSTAGE_CONFIG||{};
+$('device-setup').hidden=location.hash!=='#setup';
 let token='',expires=0,ready=false,client=null,busy=false,requesting=false,pickerOpen=false,epoch=0,account='';
 const status=t=>{$('status').textContent=t;};
 const usable=()=>!!token&&Date.now()<expires-30000;
@@ -35,7 +36,7 @@ function init(){
  },onerror:()=>status('โหลด Google Picker ไม่สำเร็จ กรุณารีเฟรช')});
 }
 $('gis').addEventListener('load',init);$('gapi').addEventListener('load',init);window.addEventListener('load',()=>{init();if(!ready&&!window.gapi)status('โหลดบริการ Google ไม่สำเร็จ กรุณารีเฟรช');});
-$('connect').addEventListener('click',()=>{if(!client||busy||requesting||pickerOpen)return;token='';account='';expires=0;++epoch;$('granted').replaceChildren();requesting=true;controls();try{client.requestAccessToken({prompt:'select_account'});}catch(e){failed('เปิด Google ไม่สำเร็จ: '+e.message);}});
+$('connect').addEventListener('click',()=>{if(!client||busy||requesting||pickerOpen)return;token='';account='';expires=0;++epoch;$('granted').replaceChildren();requesting=true;controls();try{client.requestAccessToken({prompt:''});}catch(e){failed('เปิด Google ไม่สำเร็จ: '+e.message);}});
 $('pick').addEventListener('click',()=>{
  if(!usable()||busy||pickerOpen)return;
  const active=token,run=epoch;pickerOpen=true;controls();
@@ -63,7 +64,7 @@ $('pick').addEventListener('click',()=>{
      $('granted').append(li);
    }
    if(run!==epoch)return;
-   busy=false;controls();status('บัญชี '+account+' · ตรวจสอบผ่าน '+count+'/'+docs.length+' รายการ'+(db?' · พบ songs.sqlite3 ที่อนุญาตแล้ว':'')+'\nเลือกไฟล์เพิ่มเติมได้ แล้วกลับไปกดลองโหลดฐานเพลงใหม่บน APK');
+   busy=false;controls();status('บัญชี '+account+' · ตรวจสอบผ่าน '+count+'/'+docs.length+' รายการ'+(db?' · พบ songs.sqlite3 ที่อนุญาตแล้ว':'')+'\nเลือกไฟล์เพิ่มเติมได้ · ตรวจว่าเป็นบัญชีเดียวกับทีวี แล้วรอ APK ตรวจซ้ำ หรือกดลองโหลดฐานเพลงใหม่');
  }).build();
  p.setVisible(true);
  }catch(e){pickerOpen=false;controls();status('เปิด Google Picker ไม่สำเร็จ: '+e.message);}
