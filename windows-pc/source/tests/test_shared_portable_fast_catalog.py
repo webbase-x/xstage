@@ -110,5 +110,45 @@ class PortableFastCatalogTests(unittest.TestCase):
             self.assertEqual(reads.call_count, 1)
 
 
+    def test_parallel_reads_preserve_order_and_limit_workers(self):
+        import threading
+        import time
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            home, source, cache = root / "PC", root / "Music", root / "Cache"
+            for directory in (home, source, cache):
+                directory.mkdir()
+            midi = b"MThd"+b"\x00\x00\x00\x06"+b"\x00\x00\x00\x01\x00\x60"+b"MTrk"+b"\x00\x00\x00\x04\x00\xff\x2f\x00"
+            for i in reversed(range(24)):
+                code = f"{i:05d}"
+                (source / (code+".xmid")).write_bytes(_xmid(code, "Title "+code, "Artist", midi))
+            lock = threading.Lock()
+            active = peak = 0
+            original = fast._record
+            def delayed(*args, **kwargs):
+                nonlocal active, peak
+                with lock:
+                    active += 1
+                    peak = max(peak, active)
+                try:
+                    time.sleep(.02)
+                    return original(*args, **kwargs)
+                finally:
+                    with lock:
+                        active -= 1
+            with patch.object(fast, "_record", side_effect=delayed):
+                result = fast.build(home, source, cache_dir=cache, workers=4)
+            self.assertGreater(peak, 1)
+            self.assertLessEqual(peak, 4)
+            self.assertEqual(result["accepted"], 24)
+            with closing(sqlite3.connect(result["database"])) as db:
+                self.assertEqual([code for (code,) in db.execute("SELECT code FROM songs ORDER BY ordinal")],
+                                 [f"{i:05d}" for i in range(24)])
+                self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+            with patch.object(fast, "_record", side_effect=AssertionError("warm read")):
+                result = fast.build(home, source, cache_dir=cache, workers=4)
+            self.assertEqual(result["reused"], 24)
+            self.assertTrue(result["unchanged"])
+
 if __name__ == "__main__":
     unittest.main()
