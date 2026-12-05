@@ -2520,7 +2520,7 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
 
   // A new short-lived token for the SAME account must not reset the player,
   // downloaded audio, search results or queue. Only the credential changes.
-  if (androidTvCatalogRetryPending) reuseExistingSession=false;
+  if (androidTvCatalogRetryPending||state.nativeCatalogSetupRequired) reuseExistingSession=false;
   if (reuseExistingSession && state.token && state.accountSub===account.sub && state.libraryRootId && !isRetiredDriveRoot(state.libraryRootId)) {
     if(fullReadGranted){fullDriveReadToken=token;rememberFullDriveRead(account.sub);}
     state.token=token;
@@ -2533,7 +2533,7 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
       .catch(error=>console.warn('SoundFont auth refresh:',error.message));
     window.dispatchEvent(new CustomEvent('xstage:auth-refreshed',{detail:{sub:String(account.sub)}}));
     // An already verified same-account Drive session can reopen after renewal.
-    if(androidTvVerifiedConnectionSub===account.sub)setAndroidTvStageAccess(true);
+    if(androidTvVerifiedConnectionSub===account.sub||state.nativeVerifiedAccountSub===account.sub)setAndroidTvStageAccess(true);
     return;
   }
   // Switch account only after Google confirms the new immutable account ID.
@@ -2553,6 +2553,7 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
   ui.logout.hidden=false;
   ui.login.hidden=true;
   ui.gate.hidden=true;
+  openNativeAuthenticatedStage(account.sub);
   setSearchAvailability(false,{busy:true});
   ui.libraryState.textContent='เข้าสู่ระบบแล้ว · กำลังเปิดฐานเพลงในเครื่อง';
   ui.songTotal.textContent='กำลังโหลด…';
@@ -3055,6 +3056,8 @@ function resetPrivate({revoke = false, keepAuth = false} = {}) {
   resetSongVideo();
   if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
   state.objectUrl = ''; state.token = '';fullDriveReadToken='';state.tokenExpiresAt=0; state.accountSub = ''; state.manifest = null;
+  state.nativeVerifiedAccountSub='';state.nativeCatalogSetupRequired=false;
+  showNativeCatalogSetup();
   queueDiskOwner='';
   state.songs = [];state.shown = [];state.queue = [];state.history = [];
   state.catalogPointerId='';state.catalogDbDirId='';state.catalogGeneration='';state.catalogCache.clear();
@@ -5229,6 +5232,18 @@ function setAndroidTvStageAccess(granted,accountSub=''){
     document.body.classList.add('xstage-native-auth-pending');
   }
 }
+function openNativeAuthenticatedStage(sub){
+  if(!androidTvNativeBridgeReady()||!sub||state.accountSub!==sub||!state.token)return false;
+  state.nativeVerifiedAccountSub=sub;
+  setAndroidTvStageAccess(true); // Do not mark the catalog as verified.
+  hideAndroidTvAuthPanel();
+  return true;
+}
+function showNativeCatalogSetup(message=''){
+  const notice=$('native-catalog-setup');if(!notice)return;
+  notice.hidden=!message;
+  const detail=$('native-catalog-setup-status');if(detail)detail.textContent=message;
+}
 function notifyAndroidTvLoginReady(){
   try{window.XStageAndroid?.onLoginScreenReady?.();}catch{}
 }
@@ -5493,7 +5508,7 @@ window.XStageReceiveAndroidToken=async(token,expiresIn=3600)=>{
   androidTvLoginInProgress=true;
   const existingSub=state.token&&state.accountSub?state.accountSub:'';
   // Silent background refresh must never place a full-screen dialog on lyrics.
-  if(!androidTvVerifiedConnectionSub||androidTvCatalogRetryPending){
+  if(!state.nativeVerifiedAccountSub){
     ++androidTvQrRenderSequence;
     androidTvAuthPanel().hidden=false;
     $('android-tv-auth-title').textContent='กำลังเปิดคลังเพลง Google Drive';
@@ -5516,6 +5531,7 @@ window.XStageReceiveAndroidToken=async(token,expiresIn=3600)=>{
     if(authId===state.authId&&state.token){
       androidTvCatalogRetryPending=false;
       state.androidTvConsentRetryUntil=0;state.androidTvConsentRetryAt=0;
+      state.nativeCatalogSetupRequired=false;showNativeCatalogSetup();
       if(!document.documentElement.classList.contains('xstage-native-auth-pending'))hideAndroidTvAuthPanel();
       androidTvRefreshingSession=false;
     }
@@ -5523,34 +5539,26 @@ window.XStageReceiveAndroidToken=async(token,expiresIn=3600)=>{
     if(authId===state.authId){
       // Once the current token's account is verified, a listing/network/DB
       // failure is not a failed Google login. Keep that account and retry.
-      if(state.token===token&&state.accountSub&&(!androidTvVerifiedConnectionSub||
-        ['CATALOG_TOO_LARGE','CATALOG_LOAD_FAILED'].includes(error?.code))){
+      if(state.token===token&&state.accountSub&&state.nativeVerifiedAccountSub===state.accountSub){
         if(error?.driveStatus===401)state.tokenExpiresAt=0;
         androidTvCatalogRetryPending=true;
         androidTvRefreshingSession=false;
-        clearPendingAuth();
-        const panel=androidTvAuthPanel();panel.hidden=false;
-        const qr=$('android-tv-auth-qr');if(qr)qr.hidden=true;
-        const wait=$('android-tv-auth-qr-wait');if(wait){wait.hidden=false;wait.textContent='Google เชื่อมต่อแล้ว';}
-        $('android-tv-auth-url').textContent='ไม่ต้องสแกน QR ใหม่';
-        $('android-tv-auth-code').textContent='SQLite';
-        $('android-tv-auth-status').textContent='เชื่อมต่อ Google สำเร็จ · '+String(error.message||'เปิดฐานเพลงไม่สำเร็จ');
-        // A missing file is not proof of missing OAuth consent. Keep the verified
-        // account, never replace the login QR with another mandatory QR, and
-        // let the original mobile setup page grant existing files if needed.
-        if(error?.needsDriveConsent){
-          $('android-tv-auth-title').textContent='เชื่อม Google แล้ว · กำลังตรวจคลังเพลง';
-          $('android-tv-auth-url').textContent='ไม่ต้องสแกน QR ใหม่';
-          $('android-tv-auth-code').textContent='SQLite';
-          $('android-tv-auth-status').textContent='Google เชื่อมต่อแล้ว · '+String(error.message||'ไม่พบฐานเพลง')+' · หากไฟล์ยังไม่ได้รับสิทธิ์ ให้กลับไปหน้าตั้งค่าเดิมบนมือถือ หรือเปิด webbase-x.github.io/xstage/tv-drive-consent.html แล้วเลือกไฟล์ที่มีอยู่จริง';
-          if(!state.androidTvConsentRetryUntil){
-            state.androidTvConsentRetryUntil=Date.now()+5*60_000;
-            state.androidTvConsentRetryAt=Date.now()+30_000;
-          }
+        clearPendingAuth();hideCatalogLoading();hideAndroidTvAuthPanel();
+        state.nativeCatalogSetupRequired=true;
+        const message=String(error.message||'เปิดฐานเพลงไม่สำเร็จ');
+        const hasCatalog=!!(state.nativeCatalog?.count||state.songs?.length);
+        if(!hasCatalog){
+          setSearchAvailability(false);
+          ui.songTotal.textContent='0 เพลง';
+          ui.resultCount.textContent='ยังไม่พร้อม · ตั้งค่าคลังเพลง';
         }
-        const retry=$('android-tv-auth-retry');retry.hidden=false;retry.textContent='ลองโหลดฐานเพลงใหม่';
-        const library=$('android-tv-auth-library');if(library)library.hidden=false;
-        setStatus('เชื่อมต่อ Google สำเร็จ · '+String(error.message||'เปิดฐานเพลงไม่สำเร็จ'),'error');
+        ui.libraryState.textContent=message;
+        showNativeCatalogSetup(hasCatalog?'':message);
+        if(error?.needsDriveConsent&&!state.androidTvConsentRetryUntil){
+          state.androidTvConsentRetryUntil=Date.now()+5*60_000;
+          state.androidTvConsentRetryAt=Date.now()+30_000;
+        }
+        setStatus('เชื่อมต่อ Google สำเร็จ · '+message,'error');
         return;
       }
       if(existingSub&&state.token){
@@ -5575,9 +5583,23 @@ window.XStageReceiveAndroidToken=async(token,expiresIn=3600)=>{
     }
   }
 };
+window.XStageRetryNativeCatalog=()=>{
+  if(!androidTvNativeBridgeReady()||!state.accountSub||state.nativeVerifiedAccountSub!==state.accountSub||androidTvLoginInProgress)return false;
+  androidTvCatalogRetryPending=true;
+  if(state.token&&state.tokenExpiresAt>Date.now()+90000){
+    void window.XStageReceiveAndroidToken(state.token,Math.floor((state.tokenExpiresAt-Date.now())/1000));
+  }else restoreAndroidTvGoogleSession();
+  return true;
+};
+$('native-catalog-retry')?.addEventListener('click',()=>window.XStageRetryNativeCatalog());
+$('native-catalog-configure')?.addEventListener('click',()=>{
+  if(isNativeAndroidTvMode())window.XStageRemoteQr?.show(true);
+  else window.XStageAndroid?.openDriveSetup?.();
+});
 window.XStageAndroidSignedOut=()=>{
   clearAndroidTvLoginWatchdog();
   androidTvVerifiedConnectionSub='';
+  state.nativeVerifiedAccountSub='';state.nativeCatalogSetupRequired=false;showNativeCatalogSetup();
   androidTvCatalogRetryPending=false;
   state.androidTvConsentRetryUntil=0;state.androidTvConsentRetryAt=0;
   setAndroidTvStageAccess(false);
@@ -5763,7 +5785,7 @@ function bootAndroidTvAuthentication(){
 let androidTvRefreshingSession=false;
 function guardAndroidTvSession(){
   if(!androidTvNativeBridgeReady()||!androidTvBootAuthStarted||androidTvLoginCancelled)return;
-  if(androidTvVerifiedConnectionSub&&(!state.token||
+  if((androidTvVerifiedConnectionSub||state.nativeVerifiedAccountSub)&&(!state.token||
     (state.tokenExpiresAt>0&&state.tokenExpiresAt<=Date.now())))setAndroidTvStageAccess(false);
   if(androidTvLoginInProgress)return;
   const expired=!state.token||!state.tokenExpiresAt||state.tokenExpiresAt<=Date.now()+90_000;

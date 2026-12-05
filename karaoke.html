@@ -387,7 +387,13 @@
             <small>การแชร์นี้ให้สิทธิ์ Google Drive แก่อีเมลที่ระบุโดยตรง · ผู้รับต้องใช้บัญชี Google เดียวกัน และการเปิดคลังใน X-Stage ต้องเป็นไฟล์/โฟลเดอร์ที่ผู้รับอนุญาตให้ X-Stage เข้าถึงตามนโยบาย drive.file</small>
           </dialog>
           <div id="gate" class="login-gate" role="dialog" aria-modal="false" aria-labelledby="gate-title"><div class="gate-panel"><button id="gate-close" class="gate-close" type="button" aria-label="ปิดหน้าต่างเข้าสู่ระบบและชมหน้าเวที" title="ชมหน้าเวทีก่อน">×</button><span class="gate-glow">✦ PRIVATE STAGE</span><h1 id="gate-title">เวทีส่วนตัวของคุณ<br><span>เริ่มร้องได้ในหน้าเดียว</span></h1><p id="gate-copy">เข้าสู่ระบบด้วย Google เพื่อค้นหา จัดคิว และเล่นเพลงที่คุณซิงก์ไว้ใน Drive ของบัญชีนี้</p><button id="gate-login" class="button button-primary" type="button"><span class="google-white-g" aria-hidden="true">G</span> เข้าสู่ระบบ Google</button><button id="gate-switch-google" class="button button-ghost" type="button" hidden title="เลือกบัญชี Google ใหม่แทนบัญชีที่จำไว้">ใช้บัญชีอื่น</button><button id="gate-shared-library" class="button button-primary gate-shared-library" type="button" hidden>ใช้คลังเพลงจากผู้แชร์</button><button id="cloud-import-open-gate" class="button button-primary" type="button" hidden>☁ นำเข้าเพลงจากเครื่อง</button><div id="gate-auth-status" class="gate-auth-status" role="status" aria-live="polite">พร้อมเชื่อมต่อ Google</div><small id="gate-footnote">ไฟล์เพลงอยู่ใน Google Drive ส่วนตัวของคุณเท่านั้น</small><small class="gate-preview-note">กด × เพื่อชมหน้าเวทีและเมนูก่อนได้ · การค้นหาและเล่นเพลงต้องเชื่อมต่อ Google Drive</small></div></div>
-          <div id="catalog-loading" class="catalog-loading" hidden role="status" aria-live="polite">
+          <div id="native-catalog-setup" hidden role="status" style="position:absolute;z-index:59;left:50%;top:45%;transform:translate(-50%,-50%);width:min(85%,520px);padding:12px;border:1px solid #4c778d;border-radius:12px;background:#0b2238;color:#eef6ff;text-align:center;box-sizing:border-box">
+      <strong>Google เชื่อมต่อแล้ว · ตั้งค่าคลังเพลง</strong>
+      <p id="native-catalog-setup-status" style="overflow-wrap:anywhere;font-size:clamp(12px,2vw,18px)"></p>
+      <button id="native-catalog-configure" type="button">ตั้งค่าคลังเพลง</button>
+      <button id="native-catalog-retry" type="button">ตรวจคลังใหม่</button>
+    </div>
+    <div id="catalog-loading" class="catalog-loading" hidden role="status" aria-live="polite">
             <span class="catalog-spinner" aria-hidden="true"></span>
             <div class="catalog-loading-copy">
               <strong id="catalog-loading-title">เข้าสู่ระบบสำเร็จ</strong>
@@ -619,10 +625,10 @@ document.addEventListener('DOMContentLoaded',function(){
   <script src="cloud-import.js?v=1236-fixed-layout" defer></script>
   <script src="cloud-drive-folders.js?v=1236-recursive-songs" defer></script>
   <script src="tv-refresh.js?v=1236-auto-status" defer></script>
-  <script src="app.js?v=1236-auto-status" defer></script><script src="pc-extensions.js?v=1236-scoped-fx-mirror" defer></script>
+  <script src="app.js?v=1236-gate-split" defer></script><script src="pc-extensions.js?v=1236-scoped-fx-mirror" defer></script>
   <script src="midi-keyboard-ui.js?v=1215-mobile-manual" defer></script>
   <script src="native-audio-meter.js?v=1236" defer></script>
-  <script src="stage-controls.js?v=1236-owner-settings" defer></script>
+  <script src="stage-controls.js?v=1236-owner-drive" defer></script>
   <script src="mobile-layout.js?v=1202-menu" defer></script>
   <script src="android-apk-download.js?v=1236" defer></script>
 

@@ -842,6 +842,12 @@ public final class MainActivity extends Activity {
         public boolean isMobileEdition() { return BuildConfig.XSTAGE_MOBILE; }
 
         @JavascriptInterface
+        public void openDriveSetup() {
+            if (!BuildConfig.XSTAGE_MOBILE || !hostedAuthContractReady) return;
+            runOnUiThread(() -> openExternal(Uri.parse("https://webbase-x.github.io/xstage/tv-drive-consent.html")));
+        }
+
+        @JavascriptInterface
         public boolean isAndroidTvApp() {
             return isTelevisionDevice();
         }

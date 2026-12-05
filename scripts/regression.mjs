@@ -513,12 +513,12 @@ assert.ok(androidGradle.includes('inputs.file(launcherBannerSource)')&&
   !androidGradle.includes('b.fillRect(0,0,320,180)'),
   'Android TV must package the dedicated dark launcher banner without replacing the splash');
 assert.ok(androidGradle.includes('drawable-nodpi/xstage_tv_banner.png'),'TV launcher banner must use nodpi without Android density rescaling');
-assert.ok(androidGradle.includes('def label = "KARAOKE TV"')&&androidGradle.includes('g.fillPolygon([222,222,306]')&&!androidGradle.includes('g.drawImage(sourceLogo,iconLeft,iconTop,iconW,iconH,null)'),'Android launcher must render its own TV/play/remote icon, not the Web or stage-banner art');
+assert.ok(androidGradle.includes('mobileEdition ? "KARAOKE MOBILE" : "KARAOKE TV"')&&androidGradle.includes('g.fillPolygon([222,222,306]')&&!androidGradle.includes('g.drawImage(sourceLogo,iconLeft,iconTop,iconW,iconH,null)'),'Android launcher must render its own TV/play/remote icon, not the Web or stage-banner art');
 assert.ok(!androidGradle.includes('g.drawRoundRect(218,160,76,140')&&!androidGradle.includes('g.drawLine(205,398,307,398)'),'obsolete synthetic microphone launcher icon must not be regenerated');
 assert.ok(androidManifest.includes('android:roundIcon="@drawable/xstage_app_icon"')&&androidManifest.includes('android:logo="@drawable/xstage_app_icon"'),'app-grid launcher icon fallbacks must all use the new logo');
 assert.ok(androidManifest.match(/android:banner="@drawable\/xstage_tv_banner"/g)?.length===2,'activity and application must use the same official banner');
 
-assert.ok(androidManifest.includes('android.intent.category.LEANBACK_LAUNCHER')&&
+assert.ok(androidManifest.includes('${xstageTvLauncher}')&&androidGradle.includes('android.intent.category.LEANBACK_LAUNCHER')&&
           androidManifest.includes('android.intent.category.LAUNCHER'),
           'Karaoke TV must be discoverable and addable in TV Launcher app rows');
 const homeShortcut=read('android-tv/app/src/main/java/com/webbasex/xstage/TvHomeShortcut.java');

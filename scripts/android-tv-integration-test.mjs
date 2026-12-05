@@ -292,7 +292,7 @@ assert.ok(tvSearchCss.includes('.xstage-tv-search-panel[hidden]')&&
 console.log('Android TV integration: update detection, nonintrusive toast, login refresh, remote & native safety passed');
 
 assert.ok(app.includes("function setAndroidTvStageAccess(granted,accountSub='')"),'native stage access gate must exist');
-assert.ok(app.includes("if(androidTvVerifiedConnectionSub&&(!state.token||"),'native stage must relock when token expires');
+assert.ok(app.includes("if((androidTvVerifiedConnectionSub||state.nativeVerifiedAccountSub)&&(!state.token||"),'native stage must relock when token expires');
 assert.ok(app.includes("if(androidTvNativeBridgeReady()&&!androidTvVerifiedConnectionSub)throw error;"),'offline cache cannot unlock a first-time TV login');
 assert.ok(main.includes('onLoginScreenReady')&&main.includes('startupBanner.setVisibility(View.GONE)'),'native login-ready bridge must dismiss splash');
 
@@ -361,6 +361,7 @@ assert.ok(nativeMeter.includes("document.getElementById('stage-viz-right')")&&
     const clearAndroidTvLoginWatchdog=()=>{},androidTvAuthPanel=()=>$('android-tv-auth-panel'),
       setStatus=()=>{},savePendingAuth=()=>{},clearPendingAuth=()=>{},
       hideAndroidTvAuthPanel=()=>{$('android-tv-auth-panel').hidden=true;},
+      hideCatalogLoading=()=>{},setSearchAvailability=()=>{},showNativeCatalogSetup=message=>{$('native-catalog-setup-status').textContent=message;},
       setAndroidTvStageAccess=()=>{},clearActiveAuth=()=>{throw Error('must not clear verified account');},
       resetPrivate=()=>{throw Error('must not reset verified account');};
     ${source}
@@ -369,27 +370,28 @@ assert.ok(nativeMeter.includes("document.getElementById('stage-viz-right')")&&
   for(const status of [503,401,404]){
     const ids=new Map(),el=id=>{if(!ids.has(id))ids.set(id,{});return ids.get(id);};
     const state={authId:0,token:'',accountSub:'',libraryRootId:'',tokenExpiresAt:0};
-    const ui={login:{},gateLogin:{}};
+    const ui={login:{},gateLogin:{},songTotal:{},resultCount:{},libraryState:{}};
     const win={XStageAndroidAuthError:()=>{throw Error('catalog error must not become login error');}};
     let attempt=0;
     const f=make(state,ui,el,win,async(token)=>{
-      state.token=token;state.accountSub='verified';state.tokenExpiresAt=Date.now()+600000;
+      state.token=token;state.accountSub='verified';state.nativeVerifiedAccountSub='verified';state.tokenExpiresAt=Date.now()+600000;
       if(++attempt===1)throw Object.assign(Error('Drive listing unavailable'),{driveStatus:status,needsDriveConsent:status===404});
     },{documentElement:{classList:{contains:()=>false}}});
     await f.receive('access-token');
     assert.equal(state.accountSub,'verified');assert.equal(f.pending(),true);assert.equal(f.busy(),false);
-    assert.equal(el('android-tv-auth-retry').hidden,false);
-    assert.match(el('android-tv-auth-status').textContent,/Drive listing unavailable/);
+    assert.equal(el('android-tv-auth-panel').hidden,true);
+    assert.equal(state.nativeCatalogSetupRequired,true);
+    assert.match(el('native-catalog-setup-status').textContent,/Drive listing unavailable/);
     if(status===401)assert.equal(state.tokenExpiresAt,0);
     if(status===404){
-      assert.equal(el('android-tv-auth-qr').hidden,true,'missing catalog must not generate a second QR');
-      assert.match(el('android-tv-auth-url').textContent,/ไม่ต้องสแกน/);
+      assert.equal(el('android-tv-auth-panel').hidden,true,'missing catalog must not generate a second QR');
       assert.ok(state.androidTvConsentRetryUntil>Date.now());
     }
     await f.receive('access-token');
     assert.equal(f.pending(),false);assert.equal(f.busy(),false);
     assert.equal(el('android-tv-auth-panel').hidden,true);
     assert.equal(state.androidTvConsentRetryAt,0);
+    assert.equal(state.nativeCatalogSetupRequired,false);
   }
 }
 console.log('PASS: native login shows SQLite progress, retains verified account on catalog/listing failure and retries');
@@ -467,4 +469,12 @@ console.log('PASS: QR countdown, expiry, cleanup and native recovery contracts')
   assert.ok(main.includes('hostedBuild >= BuildConfig.VERSION_CODE'));
   assert.ok(main.includes('hostedAuthContractReady = false;'));
   assert.ok(main.includes('if (!hostedAuthContractReady)'));
+}
+
+{
+  const source=segment(app,'function openNativeAuthenticatedStage(sub){','function showNativeCatalogSetup(');
+  const state={token:'mock',accountSub:'verified'};const calls=[];
+  const open=new Function('state','androidTvNativeBridgeReady','setAndroidTvStageAccess','hideAndroidTvAuthPanel',source+'return openNativeAuthenticatedStage;')(state,()=>true,(...args)=>calls.push(args),()=>calls.push('hide'));
+  assert.equal(open('different'),false);assert.equal(calls.length,0);
+  assert.equal(open('verified'),true);assert.deepEqual(calls,[[true],'hide']);assert.equal(state.nativeVerifiedAccountSub,'verified');
 }

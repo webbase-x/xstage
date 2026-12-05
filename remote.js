@@ -409,6 +409,8 @@
       lastStatusAt=Date.now();
       const wasReady=ready;
       ready=!!data.ready;
+      const catalogSetup=$('owner-drive-setup-status');
+      if(catalogSetup)catalogSetup.textContent=ready?'คลังเพลงพร้อมใช้งาน':data.catalogSetupRequired?'ยังไม่ได้รับสิทธิ์หรือไม่พบฐานเพลง · อนุญาตไฟล์เดิม แล้วกดตรวจคลังใหม่':'กำลังตรวจคลังเพลงบนจอหลัก';
       const catalogChanged=lastCatalogEpoch!==data.catalogEpoch||lastCatalogCount!==data.catalogCount;
       lastCatalogEpoch=data.catalogEpoch;lastCatalogCount=data.catalogCount;
       if(search.value.trim()&&ready&&(!wasReady||catalogChanged))search.dispatchEvent(new Event('input'));
