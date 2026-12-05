@@ -9,7 +9,12 @@ assert.doesNotMatch(switcher,/store\.clear\(/,'do not delete existing bank befor
 assert.match(font,/if\(removeLocal\)try\{await fontDisk/,'automatic recovery preserves bank');
 assert.match(app,/code:'CATALOG_TOO_LARGE'/);
 assert.match(app,/if\(androidTvCatalogRetryPending && state\.token && state\.accountSub\)/);
-assert.match(app,/if \(androidTvCatalogRetryPending\) reuseExistingSession=false;/);
+const retryPolicy=app.match(/if \(androidTvCatalogRetryPending\|\|state\.nativeCatalogSetupRequired\) reuseExistingSession=false;/);
+assert.ok(retryPolicy,'catalog retry must bypass stale reuse for both native retry and setup required');
+const reusePolicy=new Function('androidTvCatalogRetryPending','state','reuseExistingSession',retryPolicy[0]+'return reuseExistingSession;');
+for(const [retry,setup,reuse,expected] of [[true,false,true,false],[false,true,true,false],[true,true,true,false],[false,false,true,true],[false,false,false,false]]){
+  assert.equal(reusePolicy(retry,{nativeCatalogSetupRequired:setup},reuse),expected);
+}
 console.log('One-bank persistence and catalog retry source contracts passed');
 
 assert.match(app,/function savePersistentQueue\(\)/);
