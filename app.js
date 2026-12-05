@@ -1537,7 +1537,7 @@ function getFileId(data) {
 // PC-created catalogs preserve the same IDs/paths but Google Drive for
 // desktop cannot expose API file IDs. Bind on *first playback* by walking the
 // selected XStageKaraoke root and verifying exact path, bytes and package MD5.
-async function verifyPortableMedia(media,root,token,signal){
+async function verifyPortableMedia(media,root,token,signal,pathOnly=false){
   const raw=String(media.path||'');
   const parts=raw.split('/');
   if(parts[0]!=='SONGS'||parts.length<2||parts.length>20||
@@ -1545,7 +1545,7 @@ async function verifyPortableMedia(media,root,token,signal){
     throw Error('ตำแหน่งเพลงจากฐาน PC ไม่ปลอดภัย: '+raw);
   const expected=String(media.md5Checksum||'').toLowerCase();
   const expectedSize=Number(media.size);
-  if(!/^[0-9a-f]{32}$/.test(expected)||!Number.isSafeInteger(expectedSize)||expectedSize<1)
+  if((!pathOnly&&!/^[0-9a-f]{32}$/.test(expected))||!Number.isSafeInteger(expectedSize)||expectedSize<1)
     throw Error('ฐาน PC ไม่มี MD5 และขนาดไฟล์ต้นฉบับสำหรับยืนยัน');
   const queryName=name=>name.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
   const folderMime='application/vnd.google-apps.folder';
@@ -1566,7 +1566,7 @@ async function verifyPortableMedia(media,root,token,signal){
     const selected=matches[0];
     if(isFile){
       if(Number(selected.size)!==expectedSize||
-        String(selected.md5Checksum||'').toLowerCase()!==expected)
+        (!pathOnly&&String(selected.md5Checksum||'').toLowerCase()!==expected))
         throw Error('ไฟล์บน Google Drive ไม่ตรงกับเพลงในฐาน PC (ขนาด/MD5): '+raw);
       if(!/^[A-Za-z0-9_-]{5,256}$/.test(String(selected.id||'')))
         throw Error('Google Drive File ID ของเพลงไม่ถูกต้อง');
@@ -1593,7 +1593,7 @@ async function resolvePcDriveLink(song,token,signal){
   if(!parts.length)throw Error('ฐานเพลงไม่มีไฟล์ที่ตรวจสอบได้');
   const verified=[];
   // Validate ALL assets in the selected root before mutating any reference.
-  for(const media of parts)verified.push([media,await verifyPortableMedia(media,root,token,signal)]);
+  for(const media of parts)verified.push([media,await verifyPortableMedia(media,root,token,signal,song.identityMode==='path-size-v1')]);
   if(signal?.aborted||token!==state.token||root!==state.libraryRootId)
     throw new DOMException('คลังหรือบัญชีเปลี่ยน','AbortError');
   for(const [media,id] of verified)media.fileId=id;
@@ -3754,11 +3754,12 @@ async function prepareXskPlayback(song,token,signal,onStatus=()=>{},prefetch=fal
   // Do not duplicate a large SF2/SF3 bank during speculative prefetch.
   const fontTask=prefetch?Promise.resolve({bytes:null,pending:null}):
     getStartupSoundFont(token,signal);
-  const response=typeof privateMediaFile==='function'
+  const response=song.identityMode!=='path-size-v1'&&typeof privateMediaFile==='function'
     ?await privateMediaFile(isXmid?song.xmid:song.xsk,token,{signal})
     :await privateFile(fileId,token,{signal});
   const {bytes:fontBytes,pending:lateFont}=await fontTask;
   const packed=await response.blob();
+  if(song.identityMode==='path-size-v1'&&packed.size!==Number((isXmid?song.xmid:song.xsk).size))throw Error('ขนาดแพ็กเกจไม่ตรงฐาน');
   if(signal?.aborted)throw new DOMException('ยกเลิก','AbortError');
   onStatus('กำลังตรวจและแยก XMID/XSK2 ในหน่วยความจำ…');
   const unpacked=await (isXmid?window.XStageXmid:window.XStageXsk).openPackage(packed);
@@ -3767,9 +3768,14 @@ async function prepareXskPlayback(song,token,signal,onStatus=()=>{},prefetch=fal
   // A distinct MIDI may share an embedded code with another export. The
   // catalog keeps a unique alias in song.code and the original package code
   // in sourceCode; validate against the latter without weakening title checks.
-  if(String(song.sourceCode||song.code||'')!==unpacked.code ||
-     String(song.title||'')!==String(unpacked.document.title||'') ||
-     String(song.artist||'')!==String(unpacked.document.artist||''))
+  const expectedMeta=song.identityMode==='path-size-v1'?song.packageMetadata:null;
+  if(expectedMeta ?
+     (String(expectedMeta.code||'').trim()!==String(unpacked.code||'').trim() ||
+      String(expectedMeta.title||'').trim()!==String(unpacked.document.title||'').trim() ||
+      String(expectedMeta.artist||'').trim()!==String(unpacked.document.artist||'').trim()) :
+     (String(song.sourceCode||song.code||'')!==unpacked.code ||
+      String(song.title||'')!==String(unpacked.document.title||'') ||
+      String(song.artist||'')!==String(unpacked.document.artist||'')))
     throw Error('XMID/XSK2 ภายในไฟล์ไม่ตรงกับข้อมูลเพลงใน DB · กรุณานำเข้าอีกครั้ง');
   const midiBytes=new Uint8Array(await unpacked.midi.arrayBuffer());
   if(prefetch&&!window.XStageBrowserMidi?.supportsRealtime?.()){
@@ -3900,11 +3906,12 @@ async function loadOriginalMidiLyrics(song,parsed,token,signal){
   const fetchVerified=async(media,limit)=>{
     const size=Number(media?.size),expected=String(media?.md5Checksum||'').toLowerCase();
     if(!getFileId(media)||!Number.isSafeInteger(size)||size<1||size>limit||
-        !/^[a-f0-9]{32}$/.test(expected))throw Error('NCN ไม่มีไฟล์ประกอบที่ตรวจสอบได้');
+        (song.identityMode!=='path-size-v1'&&!/^[a-f0-9]{32}$/.test(expected)))throw Error('NCN ไม่มีไฟล์ประกอบที่ตรวจสอบได้');
     if(signal?.aborted)throw new DOMException('ยกเลิก','AbortError');
     const blob=await fastPrivateBlob(media.fileId,token,{signal,size,md5Checksum:expected});
     if(blob.size!==size)throw Error('NCN ขนาดไฟล์ประกอบไม่ตรงฐาน');
     const bytes=new Uint8Array(await blob.arrayBuffer());
+    if(song.identityMode==='path-size-v1')return bytes;
     const MD5=window.XStageImportCore?.MD5;
     if(!MD5)throw Error('ไม่พบตัวตรวจ MD5 ของ NCN');
     const hash=new MD5();hash.append(bytes);
