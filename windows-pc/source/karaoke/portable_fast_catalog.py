@@ -14,6 +14,8 @@ import sqlite3
 import time
 import zipfile
 from contextlib import closing
+from concurrent.futures import ThreadPoolExecutor
+from collections import deque
 from pathlib import Path
 from . import shared_catalog_builder as shared
 from .xmid_reader import read_xmid_index
@@ -140,7 +142,38 @@ def _record(rel, file, companions, *, primary_stat=None):
     return row
 
 
-def build(home, source, *, progress=None, cancel=None, rejected=None, cache_dir=None):
+def _prepare_file(entry, inspector, cancel):
+    """Collect only required file properties, once before any metadata read."""
+    shared._stop(cancel)
+    rel, file = entry
+    ext = file.suffix.lower()
+    companions = (shared._media_sources(file, inspector) if ext in shared.PORTABLE_MEDIA else
+                  shared._midi_sources(file, inspector) if ext in (".mid",".midi") else ())
+    single = ext in (".xmid", ".xsk")
+    primary_stat = file.stat() if single else None
+    raw_stamp = (json.dumps([primary_stat.st_size, primary_stat.st_mtime_ns,
+        primary_stat.st_ctime_ns, primary_stat.st_ino, primary_stat.st_dev],
+        separators=(",", ":")) if single else shared._record_stamp(file, companions))
+    return companions, single, primary_stat, raw_stamp, hashlib.blake2s(raw_stamp.encode()).hexdigest()
+
+
+def _read_changed(rel, file, companions, primary_stat, stamp, cancel):
+    shared._stop(cancel)
+    row = _record(rel, file, companions, primary_stat=primary_stat)
+    if _stamp(file, companions) != stamp:
+        raise OSError("ไฟล์เปลี่ยนระหว่างสร้างฐาน: " + rel)
+    return row
+
+
+def _ready(value):
+    # Uniform result interface for cache hits; no worker job or file open.
+    from concurrent.futures import Future
+    future = Future()
+    future.set_result(value)
+    return future
+
+
+def build(home, source, *, progress=None, cancel=None, rejected=None, cache_dir=None, workers=8):
     home = shared._root(home, local_only=True)
     source = shared.pc_song_root(source)
     directory = home / "DB"
@@ -190,7 +223,6 @@ def build(home, source, *, progress=None, cancel=None, rejected=None, cache_dir=
     added = changed = 0
     start = time.monotonic()
     from .ingest import Inspector
-    inspector = Inspector()
     cache_dir = Path(cache_dir) if cache_dir is not None else directory
     cache_dir.mkdir(parents=True, exist_ok=True)
     checkpoint = cache_dir / ("portable-fast-v1-" + source_key + ".sqlite3")
@@ -214,93 +246,131 @@ def build(home, source, *, progress=None, cancel=None, rejected=None, cache_dir=
                 [("format","xstage-sqlite3-v1"),("schemaVersion","1"),
                  ("kind","snapshot"),("generation",generation),("pcSchema","shared-v1"),
                  ("pathBase","SONGS"),("sourceKey",source_key),("identityMode",MODE)])
-            for i, (rel, file) in enumerate(files, 1):
-                shared._stop(cancel)
-                key = rel.casefold()
-                if key in paths:
-                    raise ValueError("พาธเพลงซ้ำ: " + rel)
-                paths.add(key)
-                try:
-                    ext = file.suffix.lower()
-                    companions = (shared._media_sources(file, inspector) if ext in shared.PORTABLE_MEDIA else
-                                  shared._midi_sources(file, inspector) if ext in (".mid",".midi") else ())
-                    single = ext in (".xmid", ".xsk")
-                    primary_stat = file.stat() if single else None
-                    raw_stamp = (json.dumps([primary_stat.st_size, primary_stat.st_mtime_ns,
-                        primary_stat.st_ctime_ns, primary_stat.st_ino, primary_stat.st_dev],
-                        separators=(",", ":")) if single else shared._record_stamp(file, companions))
-                    stamp = hashlib.blake2s(raw_stamp.encode()).hexdigest()
-                    prior = cached.get(rel)
-                    hit = cache.execute("SELECT payload FROM checked WHERE path=? AND stamp=?", (rel, stamp)).fetchone()
-                    row = None
-                    if prior and prior.get("localStamp") == stamp:
-                        row = dict(prior)
-                    elif hit:
-                        row = json.loads(hit[0])
-                    elif single:
-                        # Migrate only exact-stamp matches from previously verified
-                        # caches, never infer a match from size or filename alone.
-                        for old in old_caches:
-                            try:
-                                saved = old.execute("SELECT payload FROM checked WHERE path=? AND stamp=?", (rel, raw_stamp)).fetchone()
-                                if saved:
-                                    candidate = json.loads(saved[0])
-                                    # The legacy cache replaces missing metadata with
-                                    # display defaults. Re-read those packages to keep
-                                    # exact raw playback identity.
-                                    media = candidate.get(ext[1:])
-                                    if (candidate.get("metadataComplete") is True and isinstance(media, dict)
-                                            and media.get("path") == "SONGS/" + rel
-                                            and media.get("size") == primary_stat.st_size
-                                            and candidate.get("sourceFormat") == ext[1:].upper()
-                                            and candidate.get("title") and candidate.get("artist")
-                                            and candidate.get("sourceCode")):
-                                        row = dict(candidate)
-                                        row["identityMode"] = MODE
-                                        row["pendingDriveLink"] = True
-                                        row["packageMetadata"] = {"code": candidate["sourceCode"],
-                                            "title": candidate["title"], "artist": candidate["artist"]}
-                                        row[ext[1:]] = {"path": media["path"], "size": media["size"], "fileId": ""}
-                                        row.pop("midiHash", None)
-                                        row["modifiedTimeNs"] = primary_stat.st_mtime_ns
-                                        break
-                            except (sqlite3.Error, ValueError, TypeError, KeyError):
-                                continue
-                    if row is not None:
-                        reused += 1
-                    else:
-                        row = _record(rel, file, companions, primary_stat=primary_stat)
-                        if prior:
-                            changed += 1
-                        else:
-                            added += 1
-                        if _stamp(file, companions) != stamp:
-                            raise OSError("ไฟล์เปลี่ยนระหว่างสร้างฐาน: " + rel)
-                    # Preserve already indexed rows across cancel or process restart.
-                    cache.execute("INSERT OR REPLACE INTO checked VALUES (?,?,?)",
-                                  (rel, stamp, json.dumps(row, ensure_ascii=False)))
-                    if i % 100 == 0:
-                        cache.commit()
-                    row["localStamp"] = stamp
-                    row["webSongId"] = ids.get(key) or "browser/path/" + hashlib.blake2s(key.encode()).hexdigest()
-                    ident = shared._pc_id(row["webSongId"])
-                    if ident in used:
-                        raise RuntimeError("รหัสเพลงชนกัน: " + rel)
-                    used.add(ident)
-                    code = row["sourceCode"] or file.stem
-                    if code.casefold() in codes:
-                        code += "-" + hashlib.blake2s(key.encode()).hexdigest()[:12]
-                    codes.add(code.casefold())
-                    row["code"] = code
-                    db.execute(shared.INSERT, shared._insert_values(ident, accepted, row))
-                    accepted += 1
-                except (ValueError, zipfile.BadZipFile) as error:
-                    rejected.append({"path": rel, "reason": str(error)})
-                if progress and (i % 25 == 0 or i == len(files)):
-                    elapsed = max(.001,time.monotonic()-start)
-                    progress(dict(phase="verify",scanned=i,total=len(files),accepted=accepted,
-                        reused=reused,rejected=len(rejected),rate=i/elapsed,
-                        eta_seconds=(len(files)-i)*elapsed/i),"สร้างฐานร่วมแบบรวดเร็ว")
+            # Only the coordinator touches SQLite and assigns IDs. File I/O
+            # workers cannot reorder the catalog or create duplicate IDs.
+            # Bound both queues so slow Drive reads never enqueue 50k tasks.
+            workers = max(1, min(8, int(workers)))
+            batch_size = max(1, workers * 4)
+            recent = deque(maxlen=8)
+            write_batch = []
+            def flush():
+                if write_batch:
+                    db.executemany(shared.INSERT, write_batch)
+                    write_batch.clear()
+
+            def lookup(rel, file, prepared):
+                companions, single, primary_stat, raw_stamp, stamp = prepared
+                ext = file.suffix.lower()
+                prior = cached.get(rel)
+                hit = cache.execute("SELECT payload FROM checked WHERE path=? AND stamp=?", (rel, stamp)).fetchone()
+                row = None
+                if prior and prior.get("localStamp") == stamp:
+                    row = dict(prior)
+                elif hit:
+                    row = json.loads(hit[0])
+                elif single:
+                    # Migrate only exact-stamp matches from previously verified
+                    # caches, never infer a match from size or filename alone.
+                    for old in old_caches:
+                        try:
+                            saved = old.execute("SELECT payload FROM checked WHERE path=? AND stamp=?", (rel, raw_stamp)).fetchone()
+                            if saved:
+                                candidate = json.loads(saved[0])
+                                # The legacy cache replaces missing metadata with
+                                # display defaults. Re-read those packages to keep
+                                # exact raw playback identity.
+                                media = candidate.get(ext[1:])
+                                if (candidate.get("metadataComplete") is True and isinstance(media, dict)
+                                        and media.get("path") == "SONGS/" + rel
+                                        and media.get("size") == primary_stat.st_size
+                                        and candidate.get("sourceFormat") == ext[1:].upper()
+                                        and candidate.get("title") and candidate.get("artist")
+                                        and candidate.get("sourceCode")):
+                                    row = dict(candidate)
+                                    row["identityMode"] = MODE
+                                    row["pendingDriveLink"] = True
+                                    row["packageMetadata"] = {"code": candidate["sourceCode"],
+                                        "title": candidate["title"], "artist": candidate["artist"]}
+                                    row[ext[1:]] = {"path": media["path"], "size": media["size"], "fileId": ""}
+                                    row.pop("midiHash", None)
+                                    row["modifiedTimeNs"] = primary_stat.st_mtime_ns
+                                    break
+                        except (sqlite3.Error, ValueError, TypeError, KeyError):
+                            continue
+                return row, prior
+
+            with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="xstage-index") as pool:
+                for offset in range(0, len(files), batch_size):
+                    shared._stop(cancel)
+                    batch = files[offset:offset + batch_size]
+                    # A separate Inspector per job prevents concurrent access
+                    # to the legacy sibling lookup caches for companion files.
+                    preparations = [pool.submit(_prepare_file, item, Inspector(), cancel) for item in batch]
+                    pending = []
+                    for (rel, file), preparation in zip(batch, preparations):
+                        shared._stop(cancel)
+                        key = rel.casefold()
+                        if key in paths:
+                            raise ValueError("พาธเพลงซ้ำ: " + rel)
+                        paths.add(key)
+                        try:
+                            prepared = preparation.result()
+                            companions, single, primary_stat, raw_stamp, stamp = prepared
+                            row, prior = lookup(rel, file, prepared)
+                            hit = row is not None
+                            future = (_ready(row) if hit else pool.submit(
+                                _read_changed, rel, file, companions, primary_stat, stamp, cancel))
+                            pending.append((rel, file, stamp, prior, hit, future))
+                        except (ValueError, zipfile.BadZipFile) as error:
+                            future = _ready(error)
+                            pending.append((rel, file, None, None, False, future))
+                    for index, (rel, file, stamp, prior, hit, future) in enumerate(pending, offset + 1):
+                        shared._stop(cancel)
+                        try:
+                            row = future.result()
+                            if isinstance(row, Exception):
+                                raise row
+                            if hit:
+                                reused += 1
+                            elif prior:
+                                changed += 1
+                            else:
+                                added += 1
+                            # A completed cache hit need not rewrite the cache.
+                            # INSERT OR IGNORE also preserves the exact stamp
+                            # entry across repeated no-op runs.
+                            cache.execute("INSERT INTO checked VALUES (?,?,?) ON CONFLICT(path) DO UPDATE SET stamp=excluded.stamp,payload=excluded.payload WHERE checked.stamp<>excluded.stamp",
+                                          (rel, stamp, json.dumps(row, ensure_ascii=False)))
+                            row["localStamp"] = stamp
+                            key = rel.casefold()
+                            row["webSongId"] = ids.get(key) or "browser/path/" + hashlib.blake2s(key.encode()).hexdigest()
+                            ident = shared._pc_id(row["webSongId"])
+                            if ident in used:
+                                raise RuntimeError("รหัสเพลงชนกัน: " + rel)
+                            used.add(ident)
+                            code = row["sourceCode"] or file.stem
+                            if code.casefold() in codes:
+                                code += "-" + hashlib.blake2s(key.encode()).hexdigest()[:12]
+                            codes.add(code.casefold())
+                            row["code"] = code
+                            write_batch.append(shared._insert_values(ident, accepted, row))
+                            accepted += 1
+                            if len(write_batch) >= 1000:
+                                flush()
+                        except (ValueError, zipfile.BadZipFile) as error:
+                            rejected.append({"path": rel, "reason": str(error)})
+                        if index % 100 == 0:
+                            cache.commit()
+                        if progress and (index % 25 == 0 or index == len(files)):
+                            now = time.monotonic()
+                            recent.append((index, now))
+                            first_index, first_time = recent[0] if len(recent)>1 else (0, start)
+                            rate = (index-first_index)/max(.001,now-first_time)
+                            progress(dict(phase="verify",scanned=index,total=len(files),accepted=accepted,
+                                reused=reused,rejected=len(rejected),rate=rate,
+                                eta_seconds=(len(files)-index)/max(.001,rate)),
+                                "สร้างฐานร่วมแบบรวดเร็ว")
+            flush()
             shared._stop(cancel)
             if not accepted:
                 raise ValueError("ไม่มีเพลงที่อ่านข้อมูลได้")
