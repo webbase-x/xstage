@@ -450,3 +450,19 @@ console.log('PASS: QR countdown, expiry, cleanup and native recovery contracts')
   state.androidTvConsentRetryAt=now-1;state.androidTvConsentRetryUntil=now-1;
   guard();assert.equal(calls,1,'no background retry after the deadline');
 }
+
+// A fresh native APK must reject stale hosted authentication code before requesting a token.
+{
+  const code=segment(app,'function bootAndroidTvAuthentication(){','// Re-check the native Drive session');
+  for(const accepted of [false,true]){
+    let calls=0,handshakes=0;
+    const win={XSTAGE_RELEASE:{build:1235},XStageAndroid:{acceptHostedAuthContract:(build,contract)=>{handshakes++;assert.equal(build,1235);assert.equal(contract,'single-scan-drive-v1');return accepted;}}};
+    const boot=new Function('window','state','androidTvNativeBridgeReady','androidTvHasStoredGoogleSession','startAndroidTvDeviceLogin','let androidTvBootAuthStarted=false;\n'+code+'\nreturn bootAndroidTvAuthentication;')(win,{token:''},()=>true,()=>false,()=>{calls++;});
+    boot();assert.equal(handshakes,1);assert.equal(calls,accepted?1:0);
+  }
+  assert.ok(main.includes('settings.setCacheMode(WebSettings.LOAD_NO_CACHE)'));
+  assert.ok(main.includes('"&startup_nonce=" + System.currentTimeMillis()'));
+  assert.ok(main.includes('hostedBuild >= BuildConfig.VERSION_CODE'));
+  assert.ok(main.includes('hostedAuthContractReady = false;'));
+  assert.ok(main.includes('if (!hostedAuthContractReady)'));
+}
