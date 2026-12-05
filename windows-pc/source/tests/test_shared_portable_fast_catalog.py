@@ -70,5 +70,45 @@ class PortableFastCatalogTests(unittest.TestCase):
                 self.assertEqual(sql.execute("SELECT title FROM songs WHERE code='10001'").fetchone()[0], "เพลงแก้ไข")
 
 
+    def test_reuse_legacy_cache_and_resume_after_cancel(self):
+        import threading
+        from karaoke import shared_catalog_builder as shared
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            home, source, cache = root / "PC", root / "Music", root / "Cache"
+            for directory in (home, source, cache):
+                directory.mkdir()
+            midi = b"MThd"+b"\x00\x00\x00\x06"+b"\x00\x00\x00\x01\x00\x60"+b"MTrk"+b"\x00\x00\x00\x04\x00\xff\x2f\x00"
+            for i in range(30):
+                code = f"{i:05d}"
+                (source / (code+".xmid")).write_bytes(_xmid(code, "Title "+code, "Artist", midi))
+            files = shared._files(home, None, source)
+            list(shared._verified_rows(files[:5], source, {}, cache, None, False, False))
+            stop = threading.Event()
+            def cancel_after_batch(info, message):
+                if info.get("phase") == "verify" and info["scanned"] >= 25:
+                    stop.set()
+            with self.assertRaises(InterruptedError):
+                fast.build(home, source, progress=cancel_after_batch, cancel=stop, cache_dir=cache)
+            self.assertFalse((home / "DB" / ".online-pending.sqlite3").exists())
+            stop.clear()
+            with patch.object(fast, "_record", wraps=fast._record) as reads:
+                result = fast.build(home, source, cache_dir=cache, cancel=stop)
+            self.assertEqual(result["reused"], 25)
+            self.assertEqual(reads.call_count, 5)
+            self.assertEqual(result["accepted"], 30)
+            with closing(sqlite3.connect(result["database"])) as db:
+                for (payload,) in db.execute("SELECT payload FROM songs"):
+                    row = json.loads(payload)
+                    self.assertEqual(row["identityMode"], "path-size-v1")
+                    self.assertNotIn("md5Checksum", row["xmid"])
+            # An old cache hit must not be reused after source metadata changes.
+            (source / "00000.xmid").write_bytes(_xmid("00000", "Changed title", "Artist", midi))
+            with patch.object(fast, "_record", wraps=fast._record) as reads:
+                result = fast.build(home, source, cache_dir=cache)
+            self.assertEqual(result["reused"], 29)
+            self.assertEqual(reads.call_count, 1)
+
+
 if __name__ == "__main__":
     unittest.main()
