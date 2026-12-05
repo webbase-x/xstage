@@ -5,6 +5,7 @@ import vm from 'node:vm';
 const core=readFileSync(new URL('../cloud-import-core.js',import.meta.url),'utf8');
 const src=readFileSync(new URL('../web-catalog-disk.js',import.meta.url),'utf8');
 const folders=new Map(),files=new Map();
+let afterClose=()=>{},wrapFile=file=>file;
 function dir(path){
   return {
     async getDirectoryHandle(name){const key=path+'/'+name;if(!folders.has(key))folders.set(key,dir(key));return folders.get(key);},
@@ -12,9 +13,9 @@ function dir(path){
       const key=path+'/'+name;
       if(!files.has(key)&&!opts.create)throw new DOMException('Missing','NotFoundError');
       if(!files.has(key))files.set(key,new Blob());
-      return {getFile:async()=>files.get(key),async createWritable(){
+      return {getFile:async()=>wrapFile(files.get(key)),async createWritable(){
         const parts=[];
-        return {write:async v=>parts.push(v.slice()),close:async()=>files.set(key,new Blob(parts)),abort:async()=>{}};
+        return {write:async v=>parts.push(v.slice()),close:async()=>{files.set(key,new Blob(parts));afterClose();},abort:async()=>{}};
       }};
     }
   };
@@ -42,6 +43,37 @@ assert.equal(got.fromDisk,false);
 got=await api.getOrFetch({owner:'another-account:root',pointer,fetcher});
 assert.equal(got.fromDisk,false,'never expose other account bytes');
 console.log('PASS: simulated OPFS streaming persistence, revision reuse, checksum and account scope');
+
+// Owner changes at asynchronous boundaries must not return obsolete bytes.
+let currentOwner=true;
+afterClose=()=>{currentOwner=false;};
+await assert.rejects(api.getOrFetch({owner:'race:root',pointer,fetcher,current:()=>currentOwner}),{name:'AbortError'});
+afterClose=()=>{};
+currentOwner=true;
+let beforeRace=requests;
+got=await api.getOrFetch({owner:'race:root',pointer,fetcher,current:()=>currentOwner});
+assert.equal(got.fromDisk,true);
+assert.equal(requests,beforeRace,'verified bytes may be reused only by the current owner');
+wrapFile=file=>({size:file.size,stream(){
+  const reader=file.stream().getReader();
+  return {getReader:()=>({
+    async read(){const part=await reader.read();if(part.done)currentOwner=false;return part;},
+    cancel:()=>reader.cancel(),releaseLock:()=>reader.releaseLock()
+  })};
+}});
+await assert.rejects(api.getOrFetch({owner:'race:root',pointer,fetcher,current:()=>currentOwner}),{name:'AbortError'});
+wrapFile=file=>file;
+assert.equal(requests,beforeRace,'owner change while verifying disk must not trigger network fetch');
+
+// An unresponsive response-header request must abort the uncommitted write.
+const originalSetTimeout=env.setTimeout;
+env.setTimeout=(callback,_delay)=>originalSetTimeout(callback,0);
+try{
+  await assert.rejects(api.getOrFetch({owner:'timeout:root',pointer,fetcher:()=>new Promise(()=>{})}),/หยุดตอบสนอง/);
+}finally{env.setTimeout=originalSetTimeout;}
+got=await api.getOrFetch({owner:'timeout:root',pointer,fetcher});
+assert.equal(got.fromDisk,false,'timeout must not publish an incomplete catalog');
+console.log('PASS: SQLite owner race, response timeout and safe retry');
 
 
 // Exercise the actual app fallback when OPFS is not available (e.g. private
