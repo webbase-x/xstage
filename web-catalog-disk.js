@@ -32,6 +32,7 @@ async function verified(file,id,current,signal){
     while(true){
       check(current,signal);
       const part=await reader.read();
+      check(current,signal);
       if(part.done)break;
       hash.append(part.value);
     }
@@ -53,7 +54,10 @@ async function getOrFetch({owner,pointer,fetcher,current=()=>true,signal}){
     try{
       handle=await dir.getFileHandle(id.name);
       const existing=await handle.getFile();
-      if(await verified(existing,id,current,signal))return {file:existing,fromDisk:true};
+      if(await verified(existing,id,current,signal)){
+        check(current,signal);
+        return {file:existing,fromDisk:true};
+      }
     }catch(error){if(error?.name==='AbortError')throw error;if(error?.name!=='NotFoundError')throw error;}
     const estimate=await scope.navigator.storage.estimate?.();
     if(estimate&&Number.isFinite(estimate.quota)&&Number.isFinite(estimate.usage)&&estimate.quota-estimate.usage<id.size+RESERVE)
@@ -66,7 +70,7 @@ async function getOrFetch({owner,pointer,fetcher,current=()=>true,signal}){
     let reader,committed=false,timer;
     const bounded=task=>Promise.race([task,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('ดาวน์โหลดฐานเพลงหยุดตอบสนอง')),30000);})]).finally(()=>clearTimeout(timer));
     try{
-      const response=await fetcher();
+      const response=await bounded(Promise.resolve().then(fetcher));
       check(current,signal);
       if(!response?.ok||!response.body?.getReader)throw Error('เบราว์เซอร์ไม่รองรับการเขียนฐานแบบสตรีม');
       const advertised=Number(response.headers?.get('Content-Length')||0);
@@ -86,7 +90,12 @@ async function getOrFetch({owner,pointer,fetcher,current=()=>true,signal}){
       check(current,signal);
       if(received!==id.size||hash.end()!==id.md5)throw Error('MD5 หรือขนาดฐานเพลงไม่ตรง Cloud');
       await out.close();committed=true;
-      return {file:await handle.getFile(),fromDisk:false};
+      // A verified revision may remain on disk, but never deliver it to a
+      // caller whose authorized library changed during the asynchronous close.
+      check(current,signal);
+      const file=await handle.getFile();
+      check(current,signal);
+      return {file,fromDisk:false};
     }finally{
       if(!committed)try{await out.abort();}catch{}
       if(reader){try{void reader.cancel().catch(()=>{});}catch{}try{reader.releaseLock();}catch{}}
