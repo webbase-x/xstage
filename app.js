@@ -2638,7 +2638,7 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
     const preferred=preferredRootId&&roots.find(item=>String(item.id)===preferredRootId);
     const root=preferred||(!preferredRootId&&roots.length===1?roots[0]:null);
     if(!root){
-      if(nativeCatalogBridgeAvailable())throw Object.assign(Error('พบหลายคลังเพลงหรือคลังเดิมเข้าไม่ได้ · กรุณากดเลือกคลังเพลงเพื่อระบุโฟลเดอร์หลัก'),{code:'CATALOG_LOAD_FAILED'});
+      if(nativeCatalogBridgeAvailable())throw Object.assign(Error('พบหลายคลังเพลงหรือคลังเดิมเข้าไม่ได้ · ระบุโฟลเดอร์หลักในรีโมท Owner'),{code:'CATALOG_LOAD_FAILED'});
       resetNativeCatalogClient();
       state.libraryRootId='';state.manifest=null;state.songs=[];state.shown=[];state.queue=[];
       releaseQueuePreload();renderSongs();renderQueue();hideCatalogLoading();
@@ -5239,32 +5239,11 @@ function openNativeAuthenticatedStage(sub){
   hideAndroidTvAuthPanel();
   return true;
 }
-const TV_DRIVE_CONSENT_URL='https://webbase-x.github.io/xstage/tv-drive-consent.html';
-let nativeDriveConsentQrSequence=0;
 function showNativeCatalogSetup(message=''){
   const notice=$('native-catalog-setup');if(!notice)return;
-  notice.hidden=!message;
+  // TV is a display-only stage after login; catalog recovery belongs to Owner remote.
+  notice.hidden=isNativeAndroidTvMode()||!message;
   const detail=$('native-catalog-setup-status');if(detail)detail.textContent=message;
-  if(!message){
-    ++nativeDriveConsentQrSequence;
-    const help=$('native-catalog-consent-help');if(help)help.hidden=true;
-    const qr=$('native-catalog-consent-qr');if(qr)qr.hidden=true;
-  }
-}
-async function showNativeDriveConsentQr(){
-  const help=$('native-catalog-consent-help'),canvas=$('native-catalog-consent-qr');
-  if(!help||!canvas)return;
-  help.hidden=false;canvas.hidden=true;
-  const sequence=++nativeDriveConsentQrSequence;
-  try{
-    await ensureAndroidTvQrLibrary();
-    if(sequence!==nativeDriveConsentQrSequence)return;
-    await QRCode.toCanvas(canvas,TV_DRIVE_CONSENT_URL,{
-      width:176,margin:2,errorCorrectionLevel:'M',
-      color:{dark:'#07131f',light:'#ffffff'}
-    });
-    if(sequence===nativeDriveConsentQrSequence)canvas.hidden=false;
-  }catch{ /* The visible URL remains usable without a QR library. */ }
 }
 function notifyAndroidTvLoginReady(){
   try{window.XStageAndroid?.onLoginScreenReady?.();}catch{}
@@ -5479,7 +5458,7 @@ window.XStageAndroidDeviceCode=payload=>{
   const setupUrl='https://webbase-x.github.io/xstage/tv-drive-consent.html#setup';
   $('android-tv-auth-url').textContent=setupUrl;
   $('android-tv-auth-code').textContent=String(data.user_code||'----');
-  $('android-tv-auth-status').textContent='สแกน QR ครั้งเดียว · เปิด Google Device Login จากหน้าตั้งค่าบนมือถือ แล้วกลับมาหน้าเดิมหากต้องอนุญาตไฟล์คลัง';
+  $('android-tv-auth-status').textContent='สแกน QR เพื่อเข้าสู่ระบบ Google เท่านั้น · เมื่อสำเร็จ สแกน QR รีโมทจากหน้าเวที';
   $('android-tv-auth-retry').hidden=false;
   $('android-tv-auth-retry').textContent='สร้าง QR ใหม่';
   startAndroidTvAuthClock(Math.max(1,Math.min(86400,Number(data.expires_in)||1800)));
@@ -5533,14 +5512,14 @@ window.XStageReceiveAndroidToken=async(token,expiresIn=3600)=>{
   if(!state.nativeVerifiedAccountSub){
     ++androidTvQrRenderSequence;
     androidTvAuthPanel().hidden=false;
-    $('android-tv-auth-title').textContent='กำลังเปิดคลังเพลง Google Drive';
+    $('android-tv-auth-title').textContent='กำลังยืนยันบัญชี Google';
     $('android-tv-auth-url').textContent='ไม่ต้องสแกน QR ใหม่';
-    $('android-tv-auth-code').textContent='SQLite';
+    $('android-tv-auth-code').textContent='Google';
     const qr=$('android-tv-auth-qr');if(qr)qr.hidden=true;
     const wait=$('android-tv-auth-qr-wait');
-    if(wait){wait.hidden=false;wait.textContent='กำลังตรวจสอบบัญชีและเตรียมฐานเพลง…';}
+    if(wait){wait.hidden=false;wait.textContent='กำลังยืนยันการเข้าสู่ระบบ…';}
     $('android-tv-auth-retry').hidden=true;
-    $('android-tv-auth-status').textContent='กำลังตรวจสอบบัญชีและสิทธิ์ Google Drive…';
+    $('android-tv-auth-status').textContent='กำลังตรวจสอบบัญชี Google…';
   }
   ui.login.disabled=ui.gateLogin.disabled=true;
   setStatus('มือถืออนุญาตแล้ว · กำลังเปิด Google Drive…','success');
@@ -5580,7 +5559,7 @@ window.XStageReceiveAndroidToken=async(token,expiresIn=3600)=>{
           state.androidTvConsentRetryUntil=Date.now()+5*60_000;
           state.androidTvConsentRetryAt=Date.now()+30_000;
         }
-        setStatus('เชื่อมต่อ Google สำเร็จ · '+message,'error');
+        setStatus('เชื่อมต่อ Google สำเร็จ · จัดการคลังเพลงจากรีโมทมือถือ');
         return;
       }
       if(existingSub&&state.token){
@@ -5605,6 +5584,24 @@ window.XStageReceiveAndroidToken=async(token,expiresIn=3600)=>{
     }
   }
 };
+// Owner-only transport verifies the account before calling this native setup action.
+window.XStageSelectNativeLibrary=async(raw,expectedSub)=>{
+  if(!androidTvNativeBridgeReady()||!state.token||!state.accountSub||
+     expectedSub!==state.accountSub||state.nativeVerifiedAccountSub!==state.accountSub||
+     androidTvLoginInProgress)throw Error('จอหลักกำลังตรวจคลัง หรือยังไม่พร้อม');
+  const text=String(raw||'').trim(),id=text.match(/\/folders\/([A-Za-z0-9_-]{5,256})/)?.[1]||text;
+  const token=state.token,authId=state.authId;
+  const root=await selectedDriveRootById(id,token);
+  if(state.authId!==authId||state.token!==token||state.accountSub!==expectedSub||androidTvLoginInProgress)
+    throw Error('บัญชีหรือสถานะคลังเปลี่ยน กรุณาลองใหม่');
+  if(['SONGS','DB','SOUNDFONT','FX','BACKUP','CACHE','LOGS'].includes(String(root.name).toUpperCase()))
+    throw Error('เลือกโฟลเดอร์หลัก ไม่ใช่โฟลเดอร์ DB หรือ SONGS');
+  if(state.libraryRootId&&state.libraryRootId!==id&&(state.nativeCatalog?.count||state.songs?.length))
+    throw Error('คลังเดิมกำลังเปิดใช้งาน · เปลี่ยนคลังจากหน้าจัดการคลังบน Web ก่อน');
+  savePreferredLibraryRoot(expectedSub,id);
+  if(!window.XStageRetryNativeCatalog())throw Error('ไม่สามารถเริ่มตรวจคลังได้');
+  return String(root.name||id);
+};
 window.XStageRetryNativeCatalog=()=>{
   if(!androidTvNativeBridgeReady()||!state.accountSub||state.nativeVerifiedAccountSub!==state.accountSub||androidTvLoginInProgress)return false;
   androidTvCatalogRetryPending=true;
@@ -5615,7 +5612,7 @@ window.XStageRetryNativeCatalog=()=>{
 };
 $('native-catalog-retry')?.addEventListener('click',()=>window.XStageRetryNativeCatalog());
 $('native-catalog-configure')?.addEventListener('click',()=>{
-  if(isNativeAndroidTvMode())void showNativeDriveConsentQr();
+  if(isNativeAndroidTvMode())window.XStageRemoteQr?.show(true);
   else window.XStageAndroid?.openDriveSetup?.();
 });
 window.XStageAndroidSignedOut=()=>{
