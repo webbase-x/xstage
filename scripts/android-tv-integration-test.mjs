@@ -426,7 +426,24 @@ assert.match(auth,/interval \+= 5L/,'honor Google slow_down');
 assert.match(auth,/synchronized \(this\) \{ if \(!isCurrent\(run\)\) return; if \(!refreshToken\.isEmpty\(\)\) tokenStore\.write\(refreshToken\); \}/,'cancelled worker cannot store credentials');
 console.log('PASS: QR countdown, expiry, cleanup and native recovery contracts');
 
-// First-login QR must use the original mobile setup page; never transmit a user code in its URL.
+// Redirect OAuth is capability/health gated and never sends Google tokens in QR.
+{
+ const callback=read('tv-oauth-callback.html'),backend=read('supabase/functions/xstage-tv-oauth/index.ts');
+ assert.ok(callback.includes("query.get('state')!==record.state"));
+ assert.ok(callback.includes("history.replaceState(null,'',location.pathname)"));
+ assert.ok(remote.includes("code_challenge_method:'S256'"));
+ assert.ok(host.includes("msg.claim!==entry.loginClaim")&&host.includes("state.nativeVerifiedAccountSub===state.accountSub"));
+ assert.ok(auth.includes("exchangeWebCode")&&auth.includes("tokenStore.write(session)"));
+ assert.ok(backend.includes("AES-GCM")&&backend.includes("code_verifier:verifier"));
+ assert.ok(app.includes("info.clientId!==window.XSTAGE_CONFIG?.googleClientId"));
+ assert.ok(read('remote.html').includes('content="strict-origin-when-cross-origin"'));
+ const check=segment(host,'function redirectAccountReady(){','function promoteRedirectOwner(');
+ const factory=new Function('state',check+'return redirectAccountReady;');
+ const valid={token:'mock',accountSub:'verified',nativeVerifiedAccountSub:'verified',tokenExpiresAt:Date.now()+60000};
+ assert.equal(factory(valid)(),true);assert.equal(factory({...valid,nativeVerifiedAccountSub:'different'})(),false);
+ assert.equal(factory({...valid,tokenExpiresAt:0})(),false);
+}
+// First-login QR fallback must use the original mobile setup page; never transmit a user code in its URL.
 {
   const source=segment(app,'window.XStageAndroidDeviceCode=','window.XStageAndroidAuthStatus=');
   const nodes=new Map(), el=id=>{if(!nodes.has(id))nodes.set(id,{});return nodes.get(id);};
