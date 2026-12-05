@@ -2,6 +2,7 @@
 // Only one selected module, one stereo output, zero/one stereo input bus.
 // No GUI, preset persistence, latency compensation or automatic plugin scan.
 #include <windows.h>
+#include <objbase.h>
 #include <wincrypt.h>
 #include <nlohmann/json.hpp>
 #include "public.sdk/source/vst/hosting/module.h"
