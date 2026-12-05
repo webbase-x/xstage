@@ -847,7 +847,7 @@ for(const asset of ['app.js','browser-midi.js','midi-pro-engine.js','ios-midi-au
 // Shared update contract: unavailable is not the same as latest, and APK installs require integrity metadata.
 assert.ok(app.includes("else setStatus('ตรวจสอบเวอร์ชันไม่สำเร็จ"),'web update must report offline or metadata failures');
 assert.ok(androidUpdate.includes('sha256.matches("[0-9a-f]{64}")'),'native APK updates must require SHA-256');
-assert.ok(androidUpdate.includes('file.matches("X-Stage-Karaoke-Android-v'),'native APK update filenames must be constrained');
+assert.ok(androidUpdate.includes('file.equals(prefix + version + "-build" + build + ".apk")')&&androidUpdate.includes('X-Stage-Karaoke-Android-Mobile-v')&&androidUpdate.includes('X-Stage-Karaoke-Android-v'),'both native APK update filenames must be constrained');
 assert.ok(androidMain.includes('uri.getPath().equals(XSTAGE_PATH_PREFIX)'),'native JavaScript bridge must limit WebView navigation to the app path');
 assert.ok(androidManifest.includes('android:screenOrientation="unspecified"'),'tablet must be allowed to rotate');
 const androidPlayMeta=JSON.parse(read('downloads/android-play-latest.json'));

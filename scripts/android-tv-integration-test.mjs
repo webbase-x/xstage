@@ -354,7 +354,7 @@ assert.ok(nativeMeter.includes("document.getElementById('stage-viz-right')")&&
   assert.equal(el('android-tv-auth-status').textContent,'ดาวน์โหลดฐานเพลง · 10 / 20 · 50%');
 }
 {
-  const source=segment(app,'window.XStageReceiveAndroidToken=async','window.XStageAndroidSignedOut=');
+  const source=segment(app,'window.XStageReceiveAndroidToken=async','window.XStageRetryNativeCatalog=');
   const make=new Function('state','ui','$','window','openDrive','document',`
     let androidTvLoginCancelled=false,androidTvLoginInProgress=false,androidTvRefreshingSession=false,
         androidTvVerifiedConnectionSub='',androidTvCatalogRetryPending=false,androidTvQrRenderSequence=0;

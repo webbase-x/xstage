@@ -512,7 +512,7 @@
       // Owner logout invalidates an in-flight Google verification response.
       if(!entry.approved||!entry.conn?.open||session!==activeSession||
          entry.ownerAuthGeneration!==authGeneration)return;
-      if(!profile?.sub||String(profile.sub)!==String(state.accountSub)){
+      if(!profile?.sub||profile.email_verified!==true||String(profile.sub)!==String(state.accountSub)){
         entry.role='guest';send(entry.conn,{type:'role',role:'guest',message:'บัญชี Google นี้ไม่ตรงกับบัญชีบนจอ TV'});send(entry.conn,snapshot(entry));return;
       }
       entry.ownerSub=String(profile.sub);
