@@ -99,9 +99,13 @@ def activate_live(app, pending, done, *, timeout=12):
                         app.refresh_library()
                 app.after(100, resume)
         if not getattr(app, "closing", False):
-            if worker is None or not worker.is_alive():
-                app.refresh_library()
-            app.refresh_queue()
+            try:
+                if worker is None or not worker.is_alive():
+                    app.refresh_library()
+                app.refresh_queue()
+            except Exception as refresh_error:
+                if error is None:
+                    error = refresh_error
             done(path, error)
 
     def poll():
