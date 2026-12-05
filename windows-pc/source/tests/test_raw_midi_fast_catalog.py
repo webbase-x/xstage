@@ -26,6 +26,27 @@ class RawFastTests(unittest.TestCase):
         self.songs.mkdir()
         self.cache = self.root / "CACHE"
 
+    def test_companion_containment_keeps_lexical_root_but_checks_resolved_root(self):
+        song = self.songs / "10001.mid"
+        song.write_bytes(midi(NOTES))
+        companion = song.with_suffix(".lyr")
+        companion.write_bytes(b"lyrics")
+        canonical_root = self.root / "canonical-songs"
+        original = Path.resolve
+        def resolve(path, *args, **kwargs):
+            if path == self.songs:
+                return canonical_root
+            if path == companion:
+                return canonical_root / companion.name
+            return original(path, *args, **kwargs)
+        with patch.object(Path, "resolve", resolve):
+            self.assertEqual(builder._safe_source_relative(song, song.name, companion),
+                             companion.name)
+        outside = self.root / "outside.lyr"
+        outside.write_bytes(b"outside")
+        with self.assertRaises(ValueError):
+            builder._safe_source_relative(song, song.name, outside)
+
     def test_timed_midi_parses_once_and_retains_identity(self):
         song = self.songs / "10001.mid"
         song.write_bytes(midi(NOTES))
