@@ -15,8 +15,12 @@ def create_midi_output(native, settings, *, notify=None,
     if not isinstance(config, dict) or config.get('enabled') is not True:
         return bass_factory(native, settings=settings)
     if asio_factory is None:
-        from .asio_midi_output import AsioMidiOutput
-        asio_factory = AsioMidiOutput
+        if config.get('seamless_medley') is True:
+            from .asio_shared_decks import create_shared_asio
+            asio_factory = create_shared_asio
+        else:
+            from .asio_midi_output import AsioMidiOutput
+            asio_factory = AsioMidiOutput
     try:
         device = config.get('device')
         channel = config.get('channel', 0)
