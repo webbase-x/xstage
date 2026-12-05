@@ -327,6 +327,7 @@ def open_builder(app, initial_root=None, *, parent=None):
             if guard and guard.get("drive") != str(root):
                 raise ValueError("ฐานผลรวมผูกกับคลังเดิม · ตรวจและรวมใหม่ก่อนส่ง")
             expected_revision = guard["revisions"][1] if guard else None
+            allow_catalog_removals = bool(guard and guard.get("allow_removals"))
             overwrite = destination.exists()
             if not messagebox.askyesno("คัดลอกฐาน PC ไป Online",
                     "ตรวจสอบเพลงใน SONGS แล้วคัดลอกฐาน PC ไปยังคลังที่เลือก\n"
@@ -350,7 +351,8 @@ def open_builder(app, initial_root=None, *, parent=None):
                 unchanged = []
                 result = export_portable(app.home, root, overwrite=overwrite, cancel=stop,
                                          on_unchanged=lambda: unchanged.append(True),
-                                         expected_revision=expected_revision)
+                                         expected_revision=expected_revision,
+                                         allow_catalog_removals=allow_catalog_removals)
                 exported = True
                 message = ("ฐาน SQLite เหมือนเดิม · ไม่ส่งซ้ำ: " if unchanged else
                            "คัดลอกฐานสำเร็จ · รอ Google Drive ซิงก์: ") + str(result)
@@ -405,6 +407,11 @@ def open_builder(app, initial_root=None, *, parent=None):
                 "หลังซิงก์ไฟล์ ให้ตรวจและรวมรายการเพลงที่ไม่ขัดแย้งเป็นสำเนา SQLite ใหม่ใน App/DB?\\n"
                 "ไม่เขียนทับ ไม่เปิดใช้ ไม่ส่งฐานอัตโนมัติ · รายการขัดแย้งต้องตรวจเอง",
                 parent=panel, default="no")
+            use_incremental = merge_candidate and messagebox.askyesno(
+                "ตรวจการแก้ไขสองทิศทาง",
+                "ใช้ฐานอ้างอิงเพื่อตรวจเพลงที่แก้ไขและสถานะลบหรือไม่?\n"
+                "ระบบจะแสดงจำนวนรายการและขออนุญาตอีกครั้งก่อนแทนที่ไฟล์",
+                parent=panel, default="no")
             activate_candidate = merge_candidate and messagebox.askyesno(
                 "ยืนยันเปิดใช้ฐานผลรวมหลังเริ่มโปรแกรมใหม่",
                 "หากตรวจแล้วไม่พบข้อขัดแย้ง ให้สำรองฐาน PC และเปิดใช้ผลรวมเมื่อเริ่มโปรแกรมใหม่?\\n"
@@ -424,8 +431,46 @@ def open_builder(app, initial_root=None, *, parent=None):
             from .portable_catalog_sync import sync_catalog, sync_bidirectional
             pending_merge = None
             try:
-                operation = sync_bidirectional if both else sync_catalog
-                result = operation(app.home, source, root, copy=True, cancel=stop)
+                allow_removals = False
+                if use_incremental:
+                    from .incremental_edit_plan import inspect_incremental, apply_incremental
+                    plan = inspect_incremental(app.home, source, root, cancel=stop,
+                                               allow_removals=True)
+                    if plan["conflict"] or plan["catalog_conflicts"]:
+                        raise ValueError("พบรายการขัดแย้ง " + str(plan["conflict"]) +
+                                         " / ฐาน " + str(plan["catalog_conflicts"]) + " · ไม่แก้ไฟล์")
+                    approval = []
+                    confirmed = threading.Event()
+                    def ask_plan():
+                        try:
+                            if not state["closed"] and not stop.is_set():
+                                approval.append(messagebox.askyesno(
+                                    "ยืนยันแผน Incremental Sync",
+                                    "ส่ง " + str(plan["push"]) + " · รับ " + str(plan["pull"]) +
+                                    " · แทนที่พร้อมสำรอง " + str(plan["replacement"]) +
+                                    " · สถานะลบ " + str(plan["catalog_removals"]) +
+                                    "\nไม่ลบไฟล์เพลงจริง · ฐานเดิมยังคงอยู่\n" +
+                                    "\n".join(item["path"] for item in plan["items"][:8]),
+                                    parent=panel, default="no"))
+                        finally:
+                            confirmed.set()
+                    app.after(0, ask_plan)
+                    while not confirmed.wait(0.1):
+                        if stop.is_set() or state["closed"]:
+                            raise InterruptedError("ยกเลิกก่อนซิงก์")
+                    if approval != [True] or stop.is_set():
+                        raise InterruptedError("ไม่ได้ยืนยันแผนซิงก์")
+                    allow_removals = True
+                    applied = apply_incremental(app.home, source, root, plan,
+                                                allow_removals=True, allow_replacements=True,
+                                                cancel=stop)
+                    result = dict(total=plan["unchanged"] + len(plan["items"]),
+                                  identical=plan["unchanged"], pushed=applied["pushed"],
+                                  pulled=applied["pulled"], copied=applied["pushed"] + applied["pulled"],
+                                  conflict=0)
+                else:
+                    operation = sync_bidirectional if both else sync_catalog
+                    result = operation(app.home, source, root, copy=True, cancel=stop)
                 message = ("ตรวจ " + str(result["total"]) + " · ตรงกัน " +
                            str(result["identical"]) + " · ส่งใหม่ " + str(result.get("pushed", result["copied"])) +
                            " · รับใหม่ " + str(result.get("pulled", 0)) +
@@ -436,7 +481,8 @@ def open_builder(app, initial_root=None, *, parent=None):
                     message += " · " + result["conflicts"][0]
                 if merge_candidate and not result["conflict"]:
                     from .reconciliation_checkpoint import prepare, queue_activation
-                    merged = prepare(app.home, source, root, cancel=stop)
+                    merged = prepare(app.home, source, root, cancel=stop,
+                                     allow_removals=allow_removals)
                     if merged["conflict_count"]:
                         message += " · ฐานขัดแย้ง " + str(merged["conflict_count"]) + " รายการ"
                         message += " · " + str(merged["conflicts"][0][0])
