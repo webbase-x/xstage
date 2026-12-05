@@ -2354,6 +2354,7 @@ function activateNativeCatalog(data,pointer,sub,root,dbId){
   state.nativeCatalog={capability:data.capability,revision:data.revision,count:data.count,sub:String(sub),root:String(root)};
   state.nativeCatalogDeferred=null;
   state.catalogGeneration=String(pointer.generation||'');state.catalogDbDirId=dbId;
+  state.nativeCatalogGrant=null;
   state.manifest=null;state.songs=[];state.catalogCache.clear();state.medleyPoolSource=null;
   state.medleyUpcoming=null;
   ui.songTotal.textContent=num(data.count)+' เพลง';
