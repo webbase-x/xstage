@@ -139,6 +139,10 @@ def open_builder(app, initial_root=None, *, parent=None):
             if phase == "verify" and info.get("rate", 0) > 0:
                 seconds = max(0, int(info.get("eta_seconds", 0)))
                 detail += f" · {info['rate']:.1f} เพลง/วินาที · เหลือประมาณ {seconds // 3600:02d}:{seconds // 60 % 60:02d}:{seconds % 60:02d}"
+            if "inventory_seconds" in info:
+                format_status.set(
+                    f"สำรวจ {info['inventory_seconds']:.0f} วิ · เตรียม/แคช {info['prepare_seconds']:.0f} วิ "
+                    f"· รออ่านไฟล์ {info['read_wait_seconds']:.0f} วิ · บันทึกฐาน {info['write_seconds']:.0f} วิ")
             status.set(detail)
         try:
             app.after(0, paint)
