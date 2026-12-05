@@ -490,3 +490,42 @@ console.log('PASS: QR countdown, expiry, cleanup and native recovery contracts')
  assert.ok(host.includes("if(action==='select-library')"));
  assert.ok(read('remote.html').includes('id="owner-select-library"'));
 }
+
+
+// Inline mobile Drive grant stays in the paired remote; file ID is only a
+// hint. The TV must independently verify the canonical file and parents.
+{
+ const source=segment(remote,'  // Keep Drive setup inside this paired remote.','  let ownerFontSignature=');
+ const make=new Function('window','google','gapi','location','fetch','$','admin','send','setTimeout','clearTimeout', source.replace('  grantButton?.addEventListener', '  grantButton?.addEventListener')+'\nreturn {openCatalogGrant};');
+ // The real closure's pairing variables are provided via a lexical wrapper.
+ const calls=[],nodes=new Map(),el=id=>{if(!nodes.has(id))nodes.set(id,{addEventListener(){}});return nodes.get(id);};
+ let oauth,picked,parent;
+ const picker={ViewId:{DOCS:'docs'},DocsViewMode:{LIST:'list'},Action:{CANCEL:'cancel',PICKED:'picked'},
+  DocsView:class{setIncludeFolders(){return this;}setSelectFolderEnabled(){return this;}setMode(){return this;}setParent(id){parent=id;return this;}},
+  PickerBuilder:class{setAppId(){return this;}setDeveloperKey(){return this;}setOAuthToken(){return this;}setOrigin(){return this;}addView(){return this;}setTitle(){return this;}setCallback(fn){picked=fn;return this;}build(){return {setVisible(){}};}}};
+ const google={picker,accounts:{oauth2:{initTokenClient(opts){oauth=opts;return{requestAccessToken(){}};},hasGrantedAllScopes(){return true;}}}};
+ const gapi={load(_,opts){opts.callback();}};
+ let identity='owner@example.com',file={id:'file123',name:'songs.sqlite3',parents:['folder123'],size:'100'};
+ const fetch=async url=>({ok:true,json:async()=>url.includes('userinfo')?{email:identity,email_verified:true}:file});
+ const win={google,gapi,XSTAGE_CONFIG:{googleClientId:'client',googleAppId:'123',googlePickerApiKey:'key'}};
+ const create=new Function('window','google','gapi','location','fetch','$','admin','send','setTimeout','clearTimeout',
+  "let role='owner',approved=true,conn={open:true},rememberedOwner={email:'owner@example.com'};\n"+source+"\ncatalogDbFolder='folder123';catalogOwnerEmail='owner@example.com';return {openCatalogGrant};");
+ const flow=create(win,google,gapi,{origin:'https://example.com'},fetch,el,(...v)=>calls.push(v),()=>{},()=>0,()=>{});
+ flow.openCatalogGrant();await oauth.callback({access_token:'private-token'});assert.equal(parent,'folder123');
+ await picked({action:'picked',docs:[{id:'file123'}]});
+ assert.deepEqual(calls,[['retry-catalog','file123']]);
+ flow.openCatalogGrant();await oauth.callback({access_token:'private-token'});file={...file,parents:['wrongfolder']};
+ await picked({action:'picked',docs:[{id:'file123'}]});assert.equal(calls.length,1);
+ flow.openCatalogGrant();identity='other@example.com';await oauth.callback({access_token:'private-token'});assert.equal(calls.length,1);
+ const native=segment(app,'    const grant=state.nativeCatalogGrant;','    if(authId!==state.authId)return;');
+ const verify=new Function('state','account','root','dbId','canonical','nativeCatalogBridgeAvailable','googleFetch','requestHeaders','driveError','token',
+   'return (async()=>{\n'+native+'\nreturn canonical;})()');
+ const state={nativeCatalogGrant:{id:'file123',sub:'owner',root:'root123',db:'folder123'}};
+ const valid={id:'file123',name:'songs.sqlite3',parents:['folder123'],size:'100'};
+ const args=[state,{sub:'owner'},{id:'root123'},'folder123',[],()=>true];
+ const run=(file,ok=true)=>verify(...args,async()=>({ok,status:404,json:async()=>file}),()=>({}),()=>Error('TV HTTP 404'),'tv-token');
+ assert.deepEqual(await run(valid),[valid]);await assert.rejects(run({...valid,parents:['wrongfolder']}));await assert.rejects(run(valid,false),/TV HTTP 404/);
+ assert.ok(read('remote.html').includes('id="owner-grant-db"'));
+ assert.ok(host.includes('window.XStageRetryNativeCatalog?.(fileId)'));
+}
+console.log('PASS: inline owner Picker, exact file ID, TV permission and parent validation');
