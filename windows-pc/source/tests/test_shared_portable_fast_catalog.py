@@ -150,5 +150,53 @@ class PortableFastCatalogTests(unittest.TestCase):
             self.assertEqual(result["reused"], 24)
             self.assertTrue(result["unchanged"])
 
+    def test_directory_revision_reuses_1101_checkpoint_without_extra_stat_or_read(self):
+        from types import SimpleNamespace
+        import hashlib
+        import os
+        import threading
+        from karaoke import shared_catalog_builder as shared
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            home, source, cache = root / "PC", root / "Music", root / "Cache"
+            for directory in (home, source, cache):
+                directory.mkdir()
+            midi = b"MThd"+b"\x00\x00\x00\x06"+b"\x00\x00\x00\x01\x00\x60"+b"MTrk"+b"\x00\x00\x00\x04\x00\xff\x2f\x00"
+            file = source / "10001.xmid"
+            file.write_bytes(_xmid("10001", "Title", "Artist", midi))
+            st = file.stat()
+            row = fast._record(file.name, file, (), primary_stat=st)
+            old_stamp = hashlib.blake2s(shared._record_stamp(file).encode()).hexdigest()
+            key = hashlib.blake2s(os.path.normcase(str(source.resolve())).encode()).hexdigest()
+            checkpoint = cache / ("portable-fast-v1-" + key + ".sqlite3")
+            with closing(sqlite3.connect(checkpoint)) as db:
+                db.execute("CREATE TABLE checked (path TEXT PRIMARY KEY, stamp TEXT NOT NULL, payload TEXT NOT NULL)")
+                db.execute("INSERT INTO checked VALUES (?,?,?)", (file.name, old_stamp, json.dumps(row)))
+                db.commit()
+            # Simulate Google Drive/Windows enumeration with missing inode/dev.
+            enumerated = SimpleNamespace(st_size=st.st_size, st_mtime_ns=st.st_mtime_ns,
+                                         st_ctime_ns=0, st_ino=0, st_dev=0)
+            original_stat = Path.stat
+            def no_song_stat(path, *args, **kwargs):
+                if path == file:
+                    raise AssertionError("extra per-song Path.stat")
+                return original_stat(path, *args, **kwargs)
+            events = []
+            with patch.object(fast, "_inventory", return_value=[(file.name, file, enumerated)]), \
+                 patch.object(Path, "stat", no_song_stat), \
+                 patch.object(fast, "_record", side_effect=AssertionError("reopened song")):
+                result = fast.build(home, source, cache_dir=cache, workers=1,
+                                    progress=lambda info, message: events.append(info))
+            self.assertEqual(result["reused"], 1)
+            self.assertEqual(result["accepted"], 1)
+            self.assertIn("read_wait_seconds", events[-1])
+            with closing(sqlite3.connect(checkpoint)) as db:
+                self.assertTrue(db.execute("SELECT stamp FROM checked").fetchone()[0].startswith(fast.PACKAGE_STAMP))
+            file.write_bytes(_xmid("10001", "New title", "Artist", midi))
+            changed = fast.build(home, source, cache_dir=cache, workers=1)
+            self.assertEqual(changed["reused"], 0)
+            with closing(sqlite3.connect(changed["database"])) as db:
+                self.assertEqual(db.execute("SELECT title FROM songs").fetchone()[0], "New title")
+
 if __name__ == "__main__":
     unittest.main()
