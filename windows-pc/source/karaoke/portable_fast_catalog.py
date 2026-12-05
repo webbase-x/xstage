@@ -21,6 +21,7 @@ from . import shared_catalog_builder as shared
 from .xmid_reader import read_xmid_index
 
 MODE = "path-size-v1"
+PACKAGE_STAMP = "package-size-mtime-v2:"
 
 
 def _json(file):
@@ -180,12 +181,11 @@ def _inventory(source, cancel, progress):
                 rel = file.relative_to(source).as_posix()
                 if any(p in ("", ".", "..") or ":" in p or chr(92) in p or chr(0) in p for p in rel.split("/")):
                     raise ValueError("พาธเพลงไม่ปลอดภัย: " + rel)
-                # On Windows DirEntry.stat may not expose a real inode/dev.
-                # Keep a fresh Path.stat for the five-field cache contract
-                # when those fields are missing. Do not invent identities.
+                # Windows supplies size and last-write time in directory
+                # enumeration. Inode/dev can be zero on virtual drives.
+                # The fast search index intentionally uses path/size/mtime,
+                # not a claim of verified content identity.
                 st = entry.stat(follow_symlinks=False) if ext in (".xmid", ".xsk") else None
-                if st is not None and (not st.st_ino or not st.st_dev):
-                    st = None
                 result.append((rel, file, st))
                 formats[ext[1:].upper()] = formats.get(ext[1:].upper(), 0) + 1
                 if len(result) > shared.MAX_PACKAGES:
@@ -200,6 +200,25 @@ def _inventory(source, cancel, progress):
     return sorted(result, key=lambda row: row[0].casefold())
 
 
+def _package_stamp(stat):
+    return PACKAGE_STAMP + str(stat.st_size) + ":" + str(stat.st_mtime_ns)
+
+
+def _package_cache_match(row, relative, ext, stat):
+    if not isinstance(row, dict) or row.get("identityMode") != MODE:
+        return False
+    media = row.get(ext[1:])
+    metadata = row.get("packageMetadata")
+    return (isinstance(media, dict) and isinstance(metadata, dict)
+            and row.get("originalRelativePath") == relative
+            and row.get("sourceFormat") == ext[1:].upper()
+            and media.get("path") == "SONGS/" + relative
+            and media.get("size") == stat.st_size
+            and row.get("modifiedTimeNs") == stat.st_mtime_ns
+            and row.get("originalFileSize") == stat.st_size
+            and "md5Checksum" not in media)
+
+
 def _prepare_file(entry, inspector, cancel):
     """Collect only required file properties, once before any metadata read."""
     shared._stop(cancel)
@@ -212,13 +231,15 @@ def _prepare_file(entry, inspector, cancel):
     raw_stamp = (json.dumps([primary_stat.st_size, primary_stat.st_mtime_ns,
         primary_stat.st_ctime_ns, primary_stat.st_ino, primary_stat.st_dev],
         separators=(",", ":")) if single else shared._record_stamp(file, companions))
-    return companions, single, primary_stat, raw_stamp, hashlib.blake2s(raw_stamp.encode()).hexdigest()
+    stamp = _package_stamp(primary_stat) if single else hashlib.blake2s(raw_stamp.encode()).hexdigest()
+    return companions, single, primary_stat, raw_stamp, stamp
 
 
 def _read_changed(rel, file, companions, primary_stat, stamp, cancel):
     shared._stop(cancel)
     row = _record(rel, file, companions, primary_stat=primary_stat)
-    if _stamp(file, companions) != stamp:
+    current = (_package_stamp(file.stat()) if stamp.startswith(PACKAGE_STAMP) else _stamp(file, companions))
+    if current != stamp:
         raise OSError("ไฟล์เปลี่ยนระหว่างสร้างฐาน: " + rel)
     return row
 
@@ -269,7 +290,9 @@ def build(home, source, *, progress=None, cancel=None, rejected=None, cache_dir=
                             cached[rel] = row
         except sqlite3.Error:
             continue
+    inventory_start = time.monotonic()
     files = _inventory(source, cancel, progress)
+    inventory_seconds = time.monotonic() - inventory_start
     if not files:
         raise ValueError("ไม่พบไฟล์เพลงที่รองรับ")
     generation = secrets.token_hex(12)
@@ -320,13 +343,20 @@ def build(home, source, *, progress=None, cancel=None, rejected=None, cache_dir=
                 companions, single, primary_stat, raw_stamp, stamp = prepared
                 ext = file.suffix.lower()
                 prior = cached.get(rel)
-                hit = cache.execute("SELECT payload FROM checked WHERE path=? AND stamp=?", (rel, stamp)).fetchone()
                 row = None
-                if prior and prior.get("localStamp") == stamp:
+                if prior and (prior.get("localStamp") == stamp or
+                              (single and _package_cache_match(prior, rel, ext, primary_stat))):
                     row = dict(prior)
-                elif hit:
-                    row = json.loads(hit[0])
-                elif single:
+                else:
+                    # Read one local row by primary key. Migrate Build 1101
+                    # checkpoint entries using their stored size/mtime and
+                    # complete path/format identity; no Drive open on hits.
+                    hit = cache.execute("SELECT stamp,payload FROM checked WHERE path=?", (rel,)).fetchone()
+                    if hit:
+                        candidate = json.loads(hit[1])
+                        if hit[0] == stamp or (single and _package_cache_match(candidate, rel, ext, primary_stat)):
+                            row = candidate
+                if row is None and single:
                     # Migrate only exact-stamp matches from previously verified
                     # caches, never infer a match from size or filename alone.
                     for old in old_caches:
@@ -357,12 +387,14 @@ def build(home, source, *, progress=None, cancel=None, rejected=None, cache_dir=
                             continue
                 return row, prior
 
+            prepare_seconds = read_seconds = write_seconds = 0.0
             with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="xstage-index") as pool:
                 for offset in range(0, len(files), batch_size):
                     shared._stop(cancel)
                     batch = files[offset:offset + batch_size]
                     # A separate Inspector per job prevents concurrent access
                     # to the legacy sibling lookup caches for companion files.
+                    prepare_start = time.monotonic()
                     preparations = [pool.submit(_prepare_file, item, Inspector(), cancel) for item in batch]
                     pending = []
                     for (rel, file, _), preparation in zip(batch, preparations):
@@ -382,10 +414,13 @@ def build(home, source, *, progress=None, cancel=None, rejected=None, cache_dir=
                         except (ValueError, zipfile.BadZipFile) as error:
                             future = _ready(error)
                             pending.append((rel, file, None, None, False, future))
+                    prepare_seconds += time.monotonic() - prepare_start
                     for index, (rel, file, stamp, prior, hit, future) in enumerate(pending, offset + 1):
                         shared._stop(cancel)
                         try:
+                            read_start = time.monotonic()
                             row = future.result()
+                            read_seconds += time.monotonic() - read_start
                             if isinstance(row, Exception):
                                 raise row
                             if hit:
@@ -397,6 +432,7 @@ def build(home, source, *, progress=None, cancel=None, rejected=None, cache_dir=
                             # A completed cache hit need not rewrite the cache.
                             # INSERT OR IGNORE also preserves the exact stamp
                             # entry across repeated no-op runs.
+                            write_start = time.monotonic()
                             cache.execute("INSERT INTO checked VALUES (?,?,?) ON CONFLICT(path) DO UPDATE SET stamp=excluded.stamp,payload=excluded.payload WHERE checked.stamp<>excluded.stamp",
                                           (rel, stamp, json.dumps(row, ensure_ascii=False)))
                             row["localStamp"] = stamp
@@ -415,6 +451,7 @@ def build(home, source, *, progress=None, cancel=None, rejected=None, cache_dir=
                             accepted += 1
                             if len(write_batch) >= 1000:
                                 flush()
+                            write_seconds += time.monotonic() - write_start
                         except (ValueError, zipfile.BadZipFile) as error:
                             rejected.append({"path": rel, "reason": str(error)})
                         if index % 100 == 0:
@@ -426,7 +463,9 @@ def build(home, source, *, progress=None, cancel=None, rejected=None, cache_dir=
                             rate = (index-first_index)/max(.001,now-first_time)
                             progress(dict(phase="verify",scanned=index,total=len(files),accepted=accepted,
                                 reused=reused,rejected=len(rejected),rate=rate,
-                                eta_seconds=(len(files)-index)/max(.001,rate)),
+                                eta_seconds=(len(files)-index)/max(.001,rate),
+                                inventory_seconds=inventory_seconds, prepare_seconds=prepare_seconds,
+                                read_wait_seconds=read_seconds, write_seconds=write_seconds),
                                 "สร้างฐานร่วมแบบรวดเร็ว")
             flush()
             shared._stop(cancel)
