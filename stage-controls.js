@@ -260,6 +260,7 @@
       catalogSetupRequired:!!state.nativeCatalogSetupRequired,
       catalogMessage:entry?.role==='owner'?String(ui.libraryState?.textContent||'').slice(0,500):'',
       libraryRoot:entry?.role==='owner'?String(state.libraryRootId||''):'',
+      catalogDbFolder:entry?.role==='owner'?String(state.catalogDbDirId||''):'',
       platform:nativeTvMode?'android-tv':'web',
       playing:!!ui.player.src&&!ui.player.paused,now:songSummary(state.current),
       queue:state.queue.slice(0,150).map(songSummary),queueCount:state.queue.length,
@@ -416,7 +417,9 @@
       }
       if(action==='retry-catalog'){
         if(!state.accountSub||entry.ownerSub!==String(state.accountSub)||!state.token||state.tokenExpiresAt<=Date.now())throw Error('ต้องยืนยันบัญชี Owner เดิมอีกครั้ง');
-        if(!window.XStageRetryNativeCatalog?.())throw Error('จอหลักกำลังตรวจคลัง หรือยังไม่พร้อม');
+        const fileId=typeof value==='string'?value:'';
+        if(fileId&&!/^[A-Za-z0-9_-]{5,256}$/.test(fileId))throw Error('รหัสไฟล์ DB ไม่ถูกต้อง');
+        if(!window.XStageRetryNativeCatalog?.(fileId))throw Error('จอหลักกำลังตรวจคลัง หรือยังไม่พร้อม');
         adminResult(entry,action,true,'กำลังตรวจคลังเพลงบนจอหลัก');return;
       }
       if(action==='previous')clickHost('previous');
