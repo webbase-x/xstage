@@ -142,15 +142,73 @@ def _record(rel, file, companions, *, primary_stat=None):
     return row
 
 
+def _inventory(source, cancel, progress):
+    """One scandir pass; keep DirEntry stat information for package files.
+
+    For Windows directory entries the stat data is commonly supplied by the
+    directory enumeration. Recheck fresh packages after reading metadata.
+    Never follow symbolic links or junctions, or suppress enumeration errors.
+    """
+    result, formats = [], {}
+    directories = 0
+    last = time.monotonic()
+    def report():
+        if progress:
+            progress(dict(phase="inventory", scanned=len(result), total=None,
+                          formats=dict(formats), directories=directories),
+                     "กำลังสำรวจไฟล์เพลง")
+    report()
+    todo = [source]
+    allowed = {".xmid", ".xsk", ".kar", ".mid", ".midi"} | shared.PORTABLE_MEDIA
+    while todo:
+        shared._stop(cancel)
+        folder = todo.pop()
+        directories += 1
+        with os.scandir(folder) as entries:
+            for entry in entries:
+                shared._stop(cancel)
+                if entry.is_symlink() or getattr(entry, "is_junction", lambda: False)():
+                    continue
+                if entry.is_dir(follow_symlinks=False):
+                    if not entry.name.startswith("."):
+                        todo.append(Path(entry.path))
+                    continue
+                file = Path(entry.path)
+                ext = file.suffix.lower()
+                if ext not in allowed or not entry.is_file(follow_symlinks=False):
+                    continue
+                rel = file.relative_to(source).as_posix()
+                if any(p in ("", ".", "..") or ":" in p or chr(92) in p or chr(0) in p for p in rel.split("/")):
+                    raise ValueError("พาธเพลงไม่ปลอดภัย: " + rel)
+                # On Windows DirEntry.stat may not expose a real inode/dev.
+                # Keep a fresh Path.stat for the five-field cache contract
+                # when those fields are missing. Do not invent identities.
+                st = entry.stat(follow_symlinks=False) if ext in (".xmid", ".xsk") else None
+                if st is not None and (not st.st_ino or not st.st_dev):
+                    st = None
+                result.append((rel, file, st))
+                formats[ext[1:].upper()] = formats.get(ext[1:].upper(), 0) + 1
+                if len(result) > shared.MAX_PACKAGES:
+                    raise ValueError("มีไฟล์เกิน 300,000 รายการ")
+                if progress and time.monotonic() - last >= .25:
+                    report()
+                    last = time.monotonic()
+        if progress and time.monotonic() - last >= .25:
+            report()
+            last = time.monotonic()
+    report()
+    return sorted(result, key=lambda row: row[0].casefold())
+
+
 def _prepare_file(entry, inspector, cancel):
     """Collect only required file properties, once before any metadata read."""
     shared._stop(cancel)
-    rel, file = entry
+    rel, file, discovered_stat = entry
     ext = file.suffix.lower()
     companions = (shared._media_sources(file, inspector) if ext in shared.PORTABLE_MEDIA else
                   shared._midi_sources(file, inspector) if ext in (".mid",".midi") else ())
     single = ext in (".xmid", ".xsk")
-    primary_stat = file.stat() if single else None
+    primary_stat = (discovered_stat or file.stat()) if single else None
     raw_stamp = (json.dumps([primary_stat.st_size, primary_stat.st_mtime_ns,
         primary_stat.st_ctime_ns, primary_stat.st_ino, primary_stat.st_dev],
         separators=(",", ":")) if single else shared._record_stamp(file, companions))
@@ -211,7 +269,7 @@ def build(home, source, *, progress=None, cancel=None, rejected=None, cache_dir=
                             cached[rel] = row
         except sqlite3.Error:
             continue
-    files = shared._files(home, cancel, source, progress=progress)
+    files = _inventory(source, cancel, progress)
     if not files:
         raise ValueError("ไม่พบไฟล์เพลงที่รองรับ")
     generation = secrets.token_hex(12)
@@ -307,7 +365,7 @@ def build(home, source, *, progress=None, cancel=None, rejected=None, cache_dir=
                     # to the legacy sibling lookup caches for companion files.
                     preparations = [pool.submit(_prepare_file, item, Inspector(), cancel) for item in batch]
                     pending = []
-                    for (rel, file), preparation in zip(batch, preparations):
+                    for (rel, file, _), preparation in zip(batch, preparations):
                         shared._stop(cancel)
                         key = rel.casefold()
                         if key in paths:
