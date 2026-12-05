@@ -1,0 +1,11 @@
+{
+  "name": "X-Stage Karaoke Mobile Test APK",
+  "version": "1.0.236",
+  "build": 1236,
+  "file": "X-Stage-Karaoke-Android-Mobile-v1.0.236-build1236.apk",
+  "package": "com.webbasex.xstage.mobile.debug",
+  "sha256": "3e38828881b71588e70c9101793d8a744e6f3e130867572fdbd0dfb0890a5932",
+  "signer_sha256": "41d6b32475cc9097300320f21ff16e8a2c2c713b40cac773ad6f2b1a6498a9bb",
+  "source_commit": "0845ee251434919597e6a4a8b8fd10795e7df888",
+  "note": "Separate Mobile sideload edition; shared responsive Web UI. Not Google Play production signing."
+}
