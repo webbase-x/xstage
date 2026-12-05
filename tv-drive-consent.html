@@ -4,7 +4,7 @@
 <style>body{font:16px/1.65 system-ui,sans-serif;margin:0;background:#071a35;color:#eef6ff}main{max-width:720px;margin:auto;padding:24px}h1{line-height:1.3}button{font:inherit;font-weight:700;padding:12px 18px;border-radius:8px;border:1px solid #55bdf3;background:#124e78;color:white;margin:6px 0;cursor:pointer}button:disabled{opacity:.5;cursor:default}#status{padding:12px;background:#102d4e;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere}li{margin:8px 0}a{color:#8ee4ff}small{color:#c0d4e9}</style></head>
 <body><main><h1 id="page-title">ตั้งค่า X-Stage Android TV</h1><section id="device-setup" hidden><h2>1. เชื่อมต่อทีวีครั้งแรก</h2><p>เปิดหน้า Google ในแท็บใหม่ แล้วกรอกรหัสที่แสดงบนทีวี เลือกบัญชีที่เก็บคลังเพลงและอนุญาตตามที่ Google แสดง จากนั้นกลับไปที่จอทีวี</p><p><a href="https://www.google.com/device" target="_blank" rel="noopener noreferrer">เปิด Google Device Login</a></p><p>เมื่อทีวียืนยันบัญชีแล้ว ให้กลับไปที่จอทีวีและสแกน QR รีโมทจากหน้าเวทีเพื่อจัดการคลังเพลงและฐานข้อมูล</p></section><section id="file-consent"><h2>อนุญาตไฟล์เดิม (เฉพาะเมื่อทีวีไม่พบคลัง)</h2><p>ใช้กับกรณี Google เชื่อมต่อแล้ว แต่ APK ไม่พบ DB/songs.sqlite3 ที่สร้างจาก PC หรืออัปโหลดด้วย Google Drive for desktop</p>
 <ol><li>เข้าสู่ระบบด้วยบัญชี Google เดียวกับ APK</li><li>เลือกโฟลเดอร์คลังหลัก โฟลเดอร์ DB และไฟล์ <b>songs.sqlite3</b> ที่มีอยู่จริงด้วย Google Picker (เลือกซ้ำได้หลายรอบ)</li><li>หากเพลงเปิดไม่ได้ ให้เลือกไฟล์เพลงที่ต้องการอนุญาตด้วย การเลือกโฟลเดอร์ไม่รับประกันสิทธิ์ไฟล์ลูกทุกไฟล์</li><li>APK ตรวจซ้ำอัตโนมัติภายในช่วงตั้งค่า หรือกด “ลองโหลดฐานเพลงใหม่” ไม่ต้องออกจากระบบหรือสแกนอีก</li></ol>
-<button id="connect" disabled>1. เชื่อมต่อ Google</button> <button id="pick" disabled>2. เลือกไฟล์หรือโฟลเดอร์ใน Google Drive</button><p id="status" role="status" aria-live="polite">กำลังโหลดบริการ Google…</p><ul id="granted"></ul><p><small>หน้านี้ขอเฉพาะสิทธิ์ drive.file และอ่าน metadata เพื่อยืนยันไฟล์ที่เลือก ไม่อัปโหลด ไม่แก้ไข ไม่ลบไฟล์ ไม่เก็บ access token และไม่เปลี่ยนสิทธิ์แชร์สาธารณะ ผลยืนยันเป็นของ Web OAuth client; APK จะเข้าถึงได้เมื่อใช้ Google Cloud project และบัญชีเดียวกันและได้รับสิทธิ์ไฟล์นั้นจริง</small></p><p><a href="./">กลับไป X-Stage Karaoke Online</a></p></section></main>
+<label for="target-files">ลิงก์หรือ File ID ของคลังหลัก / DB / songs.sqlite3 (ไม่บังคับ ใส่หลายรายการแยกด้วยช่องว่างหรือบรรทัดใหม่)</label><textarea id="target-files" rows="3" style="display:block;width:100%;box-sizing:border-box;font:inherit;margin:8px 0;padding:8px;border-radius:8px" placeholder="วางลิงก์ Google Drive หรือ File ID"></textarea><button id="connect" disabled>1. เชื่อมต่อ Google</button> <button id="pick" disabled>2. เลือกไฟล์หรือโฟลเดอร์ใน Google Drive</button><p id="status" role="status" aria-live="polite">กำลังโหลดบริการ Google…</p><ul id="granted"></ul><p><small>หน้านี้ขอเฉพาะสิทธิ์ drive.file และอ่าน metadata เพื่อยืนยันไฟล์ที่เลือก ไม่อัปโหลด ไม่แก้ไข ไม่ลบไฟล์ ไม่เก็บ access token และไม่เปลี่ยนสิทธิ์แชร์สาธารณะ ผลยืนยันเป็นของ Web OAuth client; APK จะเข้าถึงได้เมื่อใช้ Google Cloud project และบัญชีเดียวกันและได้รับสิทธิ์ไฟล์นั้นจริง</small></p><p><a href="./">กลับไป X-Stage Karaoke Online</a></p></section></main>
 <script src="./config.js"></script><script src="https://accounts.google.com/gsi/client" async defer id="gis"></script><script src="https://apis.google.com/js/api.js" async defer id="gapi"></script>
 <script>
 'use strict';
@@ -16,6 +16,16 @@ if(loginOnly)$('page-title').textContent='เข้าสู่ระบบ X-St
 let token='',expires=0,ready=false,client=null,busy=false,requesting=false,pickerOpen=false,epoch=0,account='';
 const status=t=>{$('status').textContent=t;};
 const usable=()=>!!token&&Date.now()<expires-30000;
+function parseTargetIds(raw){
+ const ids=String(raw||'').trim().split(/[\s,]+/).filter(Boolean).map(value=>{
+  if(/^[A-Za-z0-9_-]{5,256}$/.test(value))return value;
+  const path=value.match(/^https:\/\/drive\.google\.com\/(?:drive\/(?:u\/\d+\/)?folders|file\/d)\/([A-Za-z0-9_-]{5,256})(?:[/?#]|$)/);
+  const query=value.match(/^https:\/\/drive\.google\.com\/(?:open|uc)\?(?:[^#]*&)?id=([A-Za-z0-9_-]{5,256})(?:[&#]|$)/);
+  return path?.[1]||query?.[1]||'';
+ });
+ if(ids.includes(''))throw Error('ลิงก์หรือ File ID ไม่ถูกต้อง');
+ return [...new Set(ids)];
+}
 function controls(){ $('connect').disabled=!ready||busy||requesting||pickerOpen; $('pick').disabled=!ready||busy||requesting||pickerOpen||!usable(); }
 function failed(t){requesting=false;busy=false;controls();status(t);}
 async function getJSON(url,t){const r=await fetch(url,{headers:{Authorization:'Bearer '+t},cache:'no-store'});if(!r.ok)throw Error('Google HTTP '+r.status);return r.json();}
@@ -45,7 +55,9 @@ $('pick').addEventListener('click',()=>{
  const active=token,run=epoch;pickerOpen=true;controls();
  try{
  const picker=google.picker;
- const view=new picker.DocsView(picker.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(true);
+ const ids=parseTargetIds($('target-files').value);
+ const view=new picker.DocsView(picker.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(true).setMode(picker.DocsViewMode.LIST);
+ if(ids.length){if(typeof view.setFileIds!=='function')throw Error('Google Picker รุ่นนี้ไม่รองรับการระบุ File ID · ล้างช่องลิงก์แล้วเลือกไฟล์ด้วยตนเอง');view.setFileIds(ids.join(','));}
  const p=new picker.PickerBuilder().setAppId(String(cfg.googleAppId)).setDeveloperKey(cfg.googlePickerApiKey).setOAuthToken(active).setOrigin(location.origin).addView(view).enableFeature(picker.Feature.MULTISELECT_ENABLED).setTitle('เลือกคลังหลัก / DB / songs.sqlite3 / ไฟล์เพลง').setCallback(async data=>{
    if(run!==epoch)return;
    if(data.action===picker.Action.CANCEL){pickerOpen=false;controls();return;}
@@ -57,17 +69,18 @@ $('pick').addEventListener('click',()=>{
      if(run!==epoch)return;
      const li=document.createElement('li');
      try{
-       const m=await getJSON('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(doc.id)+'?supportsAllDrives=true&fields=id,name,mimeType,trashed,capabilities(canDownload)',active);
+       const m=await getJSON('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(doc.id)+'?supportsAllDrives=true&fields=id,name,mimeType,trashed,parents,size,capabilities(canDownload)',active);
        if(m.id!==doc.id||m.trashed)throw Error('ไฟล์ไม่ตรงกับรายการหรืออยู่ในถังขยะ');
        const folder=m.mimeType==='application/vnd.google-apps.folder';
        if(!folder&&m.capabilities?.canDownload===false)throw Error('บัญชีไม่มีสิทธิ์ดาวน์โหลด');
        count++;if(m.name==='songs.sqlite3'&&!folder)db=true;
-       li.textContent='ตรวจสอบสิทธิ์ Web แล้ว: '+m.name+(folder?' (โฟลเดอร์)':'');
+       li.textContent='ตรวจสอบสิทธิ์ Web แล้ว: '+m.name+(folder?' (โฟลเดอร์)':' · '+(Number(m.size)||0).toLocaleString('th-TH')+' ไบต์');
+       if(folder&&m.name!=='DB'&&m.name!=='SONGS')li.textContent+=' · Folder ID: '+m.id;
      }catch(e){li.textContent='ตรวจสอบไม่ผ่าน: '+String(doc.name||'ไฟล์ที่เลือก')+' · '+e.message;}
      $('granted').append(li);
    }
    if(run!==epoch)return;
-   busy=false;controls();status('บัญชี '+account+' · ตรวจสอบผ่าน '+count+'/'+docs.length+' รายการ'+(db?' · พบ songs.sqlite3 ที่อนุญาตแล้ว':'')+'\nเลือกไฟล์เพิ่มเติมได้ · ตรวจว่าเป็นบัญชีเดียวกับทีวี แล้วรอ APK ตรวจซ้ำ หรือกดลองโหลดฐานเพลงใหม่');
+   busy=false;controls();status('บัญชี '+account+' · ตรวจสอบผ่าน '+count+'/'+docs.length+' รายการ'+(db?' · พบ songs.sqlite3 ที่อนุญาตแล้วบน Web':' · ยังไม่ได้ยืนยันไฟล์ songs.sqlite3 ในรอบนี้')+'\nเลือกไฟล์เพิ่มเติมได้ · ตรวจว่าเป็นบัญชีเดียวกับทีวี แล้วรอ APK ตรวจซ้ำ หรือกดลองโหลดฐานเพลงใหม่');
  }).build();
  p.setVisible(true);
  }catch(e){pickerOpen=false;controls();status('เปิด Google Picker ไม่สำเร็จ: '+e.message);}
