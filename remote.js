@@ -31,6 +31,8 @@
   let rememberedOwner=rememberRead(OWNER_PREF_KEY);
   const params=new URLSearchParams(location.hash.replace(/^#/,''));
   let hostId=params.get('p'),secret=params.get('k');
+  const setupRequested=params.get('setup')==='1';
+  let setupPending=false;
   function validPair(p,k){return /^[a-z0-9_-]+$/i.test(String(p||''))&&/^[a-f0-9]{48}$/i.test(String(k||''));}
   // Reopen the bookmarked remote on the same phone without re-scanning QR
   // while the TV's ephemeral pairing key remains valid.
@@ -66,6 +68,12 @@
   scanLink.href='#scan-qr';scanLink.textContent='📷 สแกน QR ใหม่';
   scanLink.hidden=true;reconnectButton.after(scanLink);
 
+  const setupBox=document.createElement('section');
+  setupBox.hidden=true;setupBox.className='remote-card';
+  const setupTitle=document.createElement('strong');setupTitle.textContent='เชื่อมต่อ Google บนทีวี';
+  const setupHelp=document.createElement('p');setupHelp.textContent='เปิด Google ในแท็บใหม่ กรอกรหัสบนทีวี และอนุญาตบัญชี จากนั้นกลับแท็บ X-Stage Remote นี้ ระบบจะเข้าสู่รีโมทเอง ไม่ต้องสแกน QR อีกครั้ง';
+  const setupLink=document.createElement('a');setupLink.href='https://www.google.com/device';setupLink.target='_blank';setupLink.rel='noopener noreferrer';setupLink.textContent='เปิด Google เพื่อเข้าสู่ระบบ';
+  setupBox.append(setupTitle,setupHelp,setupLink);scanLink.after(setupBox);
   function clearConnectWatchdog(){if(connectWatchdog){clearTimeout(connectWatchdog);connectWatchdog=0;}}
   function armConnectWatchdog(delay=30000){
     clearConnectWatchdog();
@@ -253,7 +261,7 @@
 
   function disconnected(message){
     clearConnectWatchdog();resetButtons();
-    connecting=false;connected=false;ready=false;approved=false;lastCatalogEpoch=null;lastCatalogCount=null;setupPromptShown=false;controls.hidden=true;setRole('guest');
+    connecting=false;connected=false;ready=false;approved=false;setupPending=false;lastCatalogEpoch=null;lastCatalogCount=null;setupPromptShown=false;controls.hidden=true;setRole('guest');
     ownerAuthRequest++;ownerLoginBusy=false;ownerAutoAttempted=false;discardOwnerToken();
     reconnectButton.hidden=!hostId||!secret;scanLink.hidden=false;report(message,'disconnected');
     scheduleReconnect();
@@ -438,13 +446,15 @@
 
   function handleMessage(data){
     if(!data||typeof data!=='object')return;
+    if(data.type==='setup-pending'&&setupRequested){setupPending=true;setupBox.hidden=false;armConnectWatchdog(30*60*1000);report('รอทีวียืนยันบัญชี Google · กลับแท็บนี้เมื่ออนุญาตสำเร็จ','pending');return;}
     if(data.type==='pending'){armConnectWatchdog(45000);report('กำลังรอจอหลักอนุมัติการเชื่อมต่อครั้งแรก…','pending');return;}
     if(data.type==='ready'){
-      clearConnectWatchdog();connecting=false;reconnectAttempts=0;
+      clearConnectWatchdog();connecting=false;reconnectAttempts=0;setupPending=false;setupBox.hidden=true;
       connected=true;approved=true;lastStatusAt=Date.now();controls.hidden=false;reconnectButton.hidden=true;scanLink.hidden=true;setRole('guest');
       report('เชื่อมต่อแล้ว · Guest ใช้คำสั่งพื้นฐานได้ทันที','connected');
       if(search.value.trim())search.dispatchEvent(new Event('input'));else drawResults([]);
       send({type:'refresh'});
+      if(setupRequested&&!rememberedOwner)setTab('owner');
       restoreOwnerLogin();
       return;
     }
@@ -711,7 +721,7 @@
   function connect(force=false){
     if(navigator.onLine===false){disconnected('เครือข่ายขาด · จะเชื่อมต่อใหม่เมื่อออนไลน์');return;}
     if(connecting&&!force)return;
-    connecting=true;connected=false;ready=false;approved=false;
+    connecting=true;connected=false;ready=false;approved=false;setupPending=false;
     clearConnectWatchdog();
     if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=0;}
     setRole('guest');
@@ -755,7 +765,7 @@
   });
   window.addEventListener('online',()=>{reconnectAttempts=0;if(approved&&conn?.open){lastStatusAt=Date.now();send({type:'refresh'});}else if(!connecting){try{connect();}catch{disconnected('เชื่อมต่อใหม่ไม่สำเร็จ');}}});
   document.addEventListener('visibilitychange',()=>{
-    if(!document.hidden){reconnectAttempts=0;if(approved&&conn?.open){lastStatusAt=Date.now();send({type:'refresh'});}else if(!connecting){try{connect();}catch{disconnected('เชื่อมต่อใหม่ไม่สำเร็จ');}}}
+    if(!document.hidden){reconnectAttempts=0;if(approved&&conn?.open){lastStatusAt=Date.now();send({type:'refresh'});}else if(setupPending&&conn?.open){armConnectWatchdog(30000);send({type:'hello',key:secret});}else if(!connecting||setupRequested){try{connect(true);}catch{disconnected('เชื่อมต่อใหม่ไม่สำเร็จ');}}}
   });
   statusTimer=setInterval(autoStatus,5000);
   try{connect();}catch{disconnected('เริ่มระบบรีโมทไม่สำเร็จ');}

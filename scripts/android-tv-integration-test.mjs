@@ -436,7 +436,23 @@ console.log('PASS: QR countdown, expiry, cleanup and native recovery contracts')
   assert.equal(url,'https://webbase-x.github.io/xstage/tv-drive-consent.html#setup');
   assert.equal(el('android-tv-auth-code').textContent,'TEST-CODE');
   assert.ok(!url.includes('TEST-CODE'));
-  const page=read('tv-drive-consent.html');
+  // A paired remote is preferred when the host can prepare it; never embed Google codes.
+   const paired='https://webbase-x.github.io/xstage/remote.html#p=peer&k='+'a'.repeat(48)+'&setup=1';
+   win.XStageRemoteQr={prepareLogin:cb=>cb(paired)};
+   win.XStageAndroidDeviceCode({user_code:'TEST-CODE',verification_url:'https://www.google.com/device'});
+   assert.equal(url,paired);assert.ok(!url.includes('TEST-CODE'));
+   const authCheck=segment(host,'function setupAuthenticated(){','function sessionRemoteUrl(');
+   const check=new Function('state',authCheck+'return setupAuthenticated;');
+   const valid={token:'mock',accountSub:'verified',nativeVerifiedAccountSub:'verified',tokenExpiresAt:Date.now()+60000};
+   assert.equal(check(valid)(),true);
+   assert.equal(check({...valid,nativeVerifiedAccountSub:''})(),false);
+   assert.equal(check({...valid,tokenExpiresAt:0})(),false);
+   assert.equal(check({...valid,token:''})(),false);
+   assert.ok(host.includes("entry.setupWaiting&&!entry.approved&&setupAuthenticated()"));
+   assert.ok(host.includes("send(conn,{type:'setup-pending'})"));
+   assert.ok(remote.includes("data.type==='setup-pending'&&setupRequested"));
+   assert.ok(read('remote.html').includes('content="strict-origin-when-cross-origin"'));
+   const page=read('tv-drive-consent.html');
   assert.ok(page.includes('href="https://www.google.com/device" target="_blank" rel="noopener noreferrer"'));
   assert.ok(page.includes("location.hash!=='#setup'"));
 }
