@@ -3,11 +3,11 @@
   "available": true,
   "name": "X-Stage Karaoke PC Windows PREVIEW",
   "platform": "windows-x64",
-  "version": "1.1.1",
-  "build": 1101,
+  "version": "1.1.2",
+  "build": 1102,
   "installer_file": "X-StageKaraoke.exe",
-  "sha256": "5d755cccf1148aeac2e1c554025d8354009cf9bb843ebe8f42600458f4af025c",
+  "sha256": "28b63ea35103a9e8c9be3580f569e1228fb8c781b4d506c67d3aef9370850916",
   "download_url": "https://webbase-x.github.io/xstage/downloads/X-StageKaraoke.exe",
-  "source_commit": "477f7d69ba2c1c6422a698aa9e5b4de2a1eb3a4e",
+  "source_commit": "224e07f91282d7abba8fcad16ed3d77dd990715a",
   "note": "Unsigned public binary preview with verified Windows CI provenance. Not an official signed updater; SmartScreen may warn."
 }
