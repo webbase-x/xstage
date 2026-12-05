@@ -182,6 +182,18 @@
       client.requestAccessToken({prompt:''});
     }catch(error){clearTimeout(watchdog);finish(String(error.message||error));}
   }
+  function openDirectCatalog(){
+    if(grantBusy||role!=='owner'||!approved||!conn?.open)return;
+    const raw=String($('owner-db-file-id')?.value||'').trim();
+    const id=/^[A-Za-z0-9_-]{5,256}$/.test(raw)?raw:
+      raw.match(/^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{5,256})(?:[/?#]|$)/)?.[1]||
+      raw.match(/^https:\/\/drive\.google\.com\/(?:open|uc)\?(?:[^#]*&)?id=([A-Za-z0-9_-]{5,256})(?:[&#]|$)/)?.[1]||'';
+    if(!id){grantStatus('วางลิงก์แชร์ของไฟล์ songs.sqlite3 หรือ File ID ที่ถูกต้อง');return;}
+    grantRequest++;grantFileId=id;grantAttempts=0;
+    grantStatus('กำลังให้ทีวีตรวจสิทธิ์และตำแหน่งไฟล์โดยตรง · ไม่ใช้ Google Picker');
+    requestGrantedCatalog();
+  }
+  $('owner-db-direct')?.addEventListener('click',openDirectCatalog);
   grantButton?.addEventListener('click',openCatalogGrant);
   initGrantPicker();
 
@@ -512,10 +524,11 @@
       catalogPlatform=String(data.platform||'');
       const webTools=$('owner-web-tools');if(webTools)webTools.hidden=catalogPlatform!=='web';
       if(grantButton)grantButton.hidden=catalogPlatform!=='android-tv'||ready;
+      const direct=$('owner-db-direct-options');if(direct)direct.hidden=catalogPlatform!=='android-tv'||ready;
       if(grantPending&&grantAccepted&&data.ready&&Number(data.catalogCount)>0){
         grantPending=false;grantAccepted=false;grantFileId='';grantStatus('ทีวีเปิดฐานสำเร็จ · '+String(data.catalogCount)+' เพลง');setTab('search');
       }else if(grantPending&&data.catalogSetupRequired&&data.catalogMessage){
-        grantStatus('กำลังตรวจจากทีวี: '+String(data.catalogMessage));
+        grantStatus('ผลตรวจจากทีวี: '+String(data.catalogMessage)+' · หากไม่มีสิทธิ์ ต้องอนุญาตไฟล์กับ Google ก่อน');
       }
       const catalogSetup=$('owner-drive-setup-status');
       if(catalogSetup)catalogSetup.textContent=ready?'คลังเพลงพร้อมใช้งาน · '+String(data.catalogCount||0)+' เพลง':data.catalogSetupRequired?(String(data.catalogMessage||'ยังไม่ได้รับสิทธิ์หรือไม่พบฐานเพลง')+' · อนุญาตไฟล์เดิม แล้วกดตรวจคลังใหม่'):'กำลังตรวจคลังเพลงบนจอหลัก';

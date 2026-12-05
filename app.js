@@ -2435,7 +2435,7 @@ async function pollPublishedCatalog(){
     const dbDirs=await driveList(`'${rootId}' in parents and name='DB' and mimeType='application/vnd.google-apps.folder' and trashed=false`,token);
     if(!sameLibrary())return;
     if(dbDirs.length>1)throw Error('พบ DB ซ้ำในคลังที่เลือก');
-    const dbId=dbDirs[0]?.id||'';
+    let dbId=dbDirs[0]?.id||'';
     if(!dbId)return; // A temporarily unavailable/syncing DB must not erase the active queue.
     const published=await activeDriveCatalog(dbId,token);
     if(!sameLibrary())return;
@@ -2711,7 +2711,7 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
     // A Picker grant can precede Drive list indexing. Verify the exact selected
     // file using the TV's own token; never trust a mobile grant as TV access.
     const grant=state.nativeCatalogGrant;
-    const selectedGrant=nativeCatalogBridgeAvailable()&&dbId&&grant?.sub===account.sub&&grant.root===root.id&&grant.db===dbId;
+    const selectedGrant=nativeCatalogBridgeAvailable()&&grant?.sub===account.sub&&grant.root===root.id&&(!grant.db||!dbId||grant.db===dbId);
     if(selectedGrant&&canonical.length===1&&canonical[0].id!==grant.id)throw Error('ไฟล์ที่เลือกไม่ตรงกับ songs.sqlite3 ปัจจุบันของคลังนี้');
     if(!canonical.length&&selectedGrant){
       const fields='id,name,mimeType,trashed,parents,modifiedTime,md5Checksum,size,capabilities(canDownload)';
@@ -2719,10 +2719,24 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
         {headers:requestHeaders(token),cache:'no-store'},'ฐานเพลงที่เลือก');
       if(!result.ok)throw Object.assign(driveError(result.status,'songs.sqlite3 ที่เลือกบนมือถือ'),{code:'CATALOG_LOAD_FAILED',needsDriveConsent:result.status===403||result.status===404});
       const file=await result.json();
-      if(file.id!==grant.id||file.name!=='songs.sqlite3'||file.trashed||!file.parents?.includes(dbId)||file.mimeType==='application/vnd.google-apps.folder'||file.capabilities?.canDownload===false)throw Error('ไฟล์ที่เลือกไม่ใช่ DB/songs.sqlite3 ของคลังนี้');
+      if(file.id!==grant.id||file.name!=='songs.sqlite3'||file.trashed||file.mimeType==='application/vnd.google-apps.folder'||file.capabilities?.canDownload===false||!(Number(file.size)>0))throw Error('ไฟล์ที่เลือกไม่ใช่ songs.sqlite3 ที่ดาวน์โหลดได้');
+      if(!dbId){
+        // Direct file ID can work even before the DB folder appears in Drive list.
+        // Verify the parent itself using the TV token; never accept an arbitrary file.
+        const parent=Array.isArray(file.parents)&&file.parents.length===1?file.parents[0]:'';
+        if(!/^[A-Za-z0-9_-]{5,256}$/.test(parent)||(grant.db&&grant.db!==parent))throw Error('ไม่พบโฟลเดอร์ DB ที่ตรงกับไฟล์');
+        const folderResult=await googleFetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(parent)+'?supportsAllDrives=true&fields=id,name,mimeType,trashed,parents',
+          {headers:requestHeaders(token),cache:'no-store'},'โฟลเดอร์ DB ที่เลือก');
+        if(!folderResult.ok)throw Object.assign(driveError(folderResult.status,'โฟลเดอร์ DB ที่เลือก'),{code:'CATALOG_LOAD_FAILED',needsDriveConsent:folderResult.status===403||folderResult.status===404});
+        const folder=await folderResult.json();
+        if(folder.id!==parent||folder.name!=='DB'||folder.trashed||folder.mimeType!=='application/vnd.google-apps.folder'||!folder.parents?.includes(root.id))throw Error('DB ไม่อยู่ภายในคลังหลักที่เลือก');
+        dbId=parent;
+      }
+      if(!file.parents?.includes(dbId))throw Error('ไฟล์ที่เลือกไม่อยู่ใน DB ของคลังนี้');
       canonical=[file];
     }
     if(authId!==state.authId)return;
+    if(nativeCatalogBridgeAvailable())state.catalogDbDirId=dbId;
     if(canonical.length>1)throw Error('พบ songs.sqlite3 ซ้ำใน DB');
     if(!instant)showCatalogLoading('กำลังเปิดคลังเพลง','กำลังตรวจรุ่นฐาน SQLite3…',34);
     if(!canonical.length){
@@ -5643,7 +5657,7 @@ window.XStageSelectNativeLibrary=async(raw,expectedSub)=>{
 window.XStageRetryNativeCatalog=(fileId='')=>{
   if(!androidTvNativeBridgeReady()||!state.accountSub||state.nativeVerifiedAccountSub!==state.accountSub||androidTvLoginInProgress)return false;
   if(fileId){
-    if(!/^[A-Za-z0-9_-]{5,256}$/.test(String(fileId))||!state.libraryRootId||!state.catalogDbDirId)return false;
+    if(!/^[A-Za-z0-9_-]{5,256}$/.test(String(fileId))||!state.libraryRootId)return false;
     state.nativeCatalogGrant={id:String(fileId),sub:state.accountSub,root:state.libraryRootId,db:state.catalogDbDirId};
   }
   androidTvCatalogRetryPending=true;
