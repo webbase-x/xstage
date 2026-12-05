@@ -4,7 +4,7 @@ Never overwrite or delete files here. A changed file can be propagated only
 after a verified old revision and a separate explicit replacement operation.
 A missing path alone is not a deletion. Tombstones affect catalogs only.
 """
-from pathlib import Path
+import json
 import os
 import secrets
 
@@ -18,27 +18,6 @@ from .shared_song_library import SharedSongLibrary
 def _assets(path):
     return {name.casefold(): (name, tuple(parts), expected)
             for name, parts, expected in _rows(path)}
-
-
-def _decide(left, right, old):
-    """Return desired asset or conflict, without inferring a deletion."""
-    if left == right:
-        if left is None and old is not None:
-            return "removed", None
-        return "same", left
-    if old is None:
-        if left is None:
-            return "pull", right
-        if right is None:
-            return "push", left
-        return "conflict", None
-    if left is None or right is None:
-        return "conflict", None
-    if left == old:
-        return "pull", right
-    if right == old:
-        return "push", left
-    return "conflict", None
 
 
 def inspect_incremental(home, source, drive, *, cancel=None, allow_removals=False):
@@ -65,7 +44,6 @@ def inspect_incremental(home, source, drive, *, cancel=None, allow_removals=Fals
     desired_assets = {}
     # Determine desired media from the actual chosen rows. A sidecar shared
     # by two selected rows must have the same checksum and exact path.
-    import json
     from .portable_catalog_sync import _asset_refs
     for ident in sorted(set().union(*(entry.keys() for entry in records))):
         _stop(cancel)
@@ -154,9 +132,21 @@ def apply_incremental(home, source, drive, plan, *, allow_removals=False,
     home, source, root, scope = _scope(home, source, drive)
     pc, cloud = _dbs(home, root)
     paths = (pc, cloud, _checkpoint(home, scope))
-    def verify_revisions():
-        if [list(_fingerprint(p, cancel)) for p in paths] != plan["revisions"]:
+    def file_stamp(path):
+        _stop(cancel)
+        _safe_path(home if path != cloud else root, path)
+        if any(path.with_name(path.name + suffix).exists() or
+               path.with_name(path.name + suffix).is_symlink()
+               for suffix in ("-wal", "-shm", "-journal")):
+            raise ValueError("ฐานมี journal ค้าง · หยุดซิงก์")
+        stat = path.stat()
+        return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+    stamps = tuple(file_stamp(p) for p in paths)
+    def verify_revisions(*, full=False):
+        if (tuple(file_stamp(p) for p in paths) != stamps or
+                (full and [list(_fingerprint(p, cancel)) for p in paths] != plan["revisions"])):
             raise ValueError("ฐานเปลี่ยนระหว่างซิงก์ · เก็บไฟล์ที่สำรองไว้")
+    verify_revisions(full=True)
     stats = dict(pushed=0, pulled=0, replaced=0, backups=[], cloud_verified=False)
     for item in fresh["items"]:
         _stop(cancel)
@@ -177,12 +167,17 @@ def apply_incremental(home, source, drive, plan, *, allow_removals=False,
             if not dst.is_file() or _digest(dst, cancel) != old:
                 raise ValueError("ปลายทางเปลี่ยนระหว่างซิงก์")
             nonce = secrets.token_hex(16)
-            backup = home / "DB" / ("media-backup-" + nonce + "-" + dst.name + ".bak")
+            backup = home / "DB" / ("media-backup-" + nonce + ".bak")
             stage = dst.with_name(".xstage-replace-" + nonce + ".part")
             _safe_path(home, backup)
             _safe_path(to_root, stage)
             try:
                 _copy_asset(dst, backup, home, old, cancel)
+                with backup.with_suffix(".json").open("x", encoding="utf8") as manifest:
+                    json.dump(dict(path=item["path"], destination=str(dst), size=old[0],
+                                   md5=old[1], scope=scope), manifest, ensure_ascii=False)
+                    manifest.flush()
+                    os.fsync(manifest.fileno())
                 stats["backups"].append(str(backup))
                 _copy_asset(src, stage, to_root, expected, cancel)
                 verify_revisions()
@@ -197,5 +192,5 @@ def apply_incremental(home, source, drive, plan, *, allow_removals=False,
         stats["pushed" if direction == "push" else "pulled"] += 1
         if progress:
             progress(dict(stats))
-    verify_revisions()
+    verify_revisions(full=True)
     return stats
