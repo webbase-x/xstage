@@ -153,9 +153,9 @@
   async function ensureRemoteLibraries(){
     if(typeof Peer==='function'&&typeof QRCode!=='undefined')return;
     remoteLibrariesPromise ||= (async()=>{
-      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1240','xstage-peerjs',()=>typeof Peer==='function');
+      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1241','xstage-peerjs',()=>typeof Peer==='function');
       if(typeof window.XStageEnsureQrLibrary==='function')await window.XStageEnsureQrLibrary();
-      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1240','xstage-qrcode',()=>typeof QRCode!=='undefined');
+      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1241','xstage-qrcode',()=>typeof QRCode!=='undefined');
     })();
     try{await remoteLibrariesPromise;}
     catch(error){remoteLibrariesPromise=null;throw error;}
@@ -278,7 +278,12 @@
   }
   function broadcastStatus(){
     if(!session)return;
-    for(const entry of session.connections.values())if(entry.approved)send(entry.conn,snapshot(entry));
+    for(const entry of session.connections.values()){
+      if(!entry.approved&&entry.setupHello&&session.webLogin&&redirectAccountReady()){
+        approveEntry(entry);
+        promoteRedirectOwner(entry,entry.loginClaim);
+      }else if(entry.approved)send(entry.conn,snapshot(entry));
+    }
   }
   function hideFullscreenConfirm(){fullscreenPending=false;}
   document.addEventListener('fullscreenchange',broadcastStatus);
@@ -541,6 +546,23 @@
     status('เชื่อมต่อมือถือ Guest แล้ว · Owner ต้องยืนยัน Google บนมือถือ');
   }
 
+  function redirectAccountReady(){
+    return !!(state.token&&state.accountSub&&state.nativeVerifiedAccountSub===state.accountSub&&state.tokenExpiresAt>Date.now());
+  }
+  function promoteRedirectOwner(entry,claim){
+    if(!session?.webLogin||!session.loginClaim||Date.now()>session.loginExpires||
+       claim!==session.loginClaim||!redirectAccountReady())return;
+    // Consume the one-time proof; subsequent connections use ordinary Owner OAuth.
+    session.loginClaim='';
+    entry.ownerSub=String(state.accountSub);entry.role='owner';
+    send(entry.conn,{type:'role',role:'owner',email:String(ui.account?.textContent||'')});
+    send(entry.conn,snapshot(entry));
+  }
+  function prepareRedirectLogin(callback){
+    if(!nativeTvMode||state.token)return callback('');
+    void createSession(true,callback);
+  }
+  function cancelRedirectLogin(){if(session?.webLogin&&!redirectAccountReady())clearPeerSession();}
   async function renderSessionQr(active){
     if(!active||session!==active||pairingPaused||!active.peerId)return;
     const url=new URL('remote.html',location.href);url.search='';url.searchParams.set('v',String(window.XSTAGE_RELEASE?.build||0));url.hash='p='+encodeURIComponent(active.peerId)+'&k='+encodeURIComponent(active.secret);
@@ -581,15 +603,16 @@
     if(session?.peer?.disconnected){session.reconnectAttempts=0;scheduleHostReconnect(session);}
   });
 
-  async function createSession(){
-    if(nativeTvMode&&(!state.token||!state.accountSub))return;
+  async function createSession(preauth=false,loginCallback=null){
+    const webLogin=preauth===true&&nativeTvMode&&!state.token;
+    if(nativeTvMode&&!webLogin&&(!state.token||!state.accountSub))return;
     clearPeerSession();const generation=sessionGeneration;
     pairingPaused=false;qrPanel.classList.remove('pairing-paused');status('กำลังเตรียมระบบรีโมท…');
     try{await ensureRemoteLibraries();}catch(error){if(generation===sessionGeneration)status(error?.message||'โหลดระบบรีโมทไม่ได้ กรุณาตรวจอินเทอร์เน็ต');return;}
     if(generation!==sessionGeneration)return;
     if(typeof Peer!=='function'||typeof QRCode==='undefined'){status('ระบบรีโมทยังไม่พร้อม กรุณาตรวจอินเทอร์เน็ต');return;}
     if(!window.crypto?.getRandomValues){status('เบราว์เซอร์ไม่รองรับการเชื่อมต่ออย่างปลอดภัย');return;}
-    const active={peer:null,peerId:'',secret:randomSecret(),connections:new Map(),pending:null};
+    const active={peer:null,peerId:'',secret:randomSecret(),connections:new Map(),pending:null,webLogin,loginClaim:'',loginStarted:false,loginExpires:Date.now()+300000};
     session=active;qrEnd.textContent='เปลี่ยน QR';status('กำลังติดต่อเซิร์ฟเวอร์รีโมท…');
     const peer=new Peer();active.peer=peer;
     active.reconnectAttempts=0;active.reconnectTimer=0;
@@ -597,7 +620,7 @@
       if(session!==active)return;status(nativeTvMode?'สร้าง QR นานเกินไป · กด MENU > สร้าง QR ใหม่':'สร้าง QR นานเกินไป · กดลองใหม่');
       try{peer.destroy();}catch{}session=null;qrEnd.textContent='ลองใหม่';
     },12000);
-    peer.on('open',async id=>{clearTimeout(peerOpenTimer);if(session!==active)return;clearTimeout(active.reconnectTimer);active.reconnectTimer=0;active.reconnectAttempts=0;active.peerId=id;await renderSessionQr(active);});
+    peer.on('open',async id=>{clearTimeout(peerOpenTimer);if(session!==active)return;clearTimeout(active.reconnectTimer);active.reconnectTimer=0;active.reconnectAttempts=0;active.peerId=id;if(webLogin&&loginCallback){const url=new URL('remote.html',location.href);url.search='';url.searchParams.set('v',String(window.XSTAGE_RELEASE?.build||0));url.hash=new URLSearchParams({p:id,k:active.secret,setup:'web'}).toString();loginCallback(url.href);}await renderSessionQr(active);});
     peer.on('connection',conn=>{
       if(session!==active||pairingPaused){conn.close();return;}
       if(active.connections.size>=12){conn.close();return;}
@@ -606,8 +629,19 @@
       conn.on('data',msg=>{
         if(session!==active||!msg||typeof msg!=='object')return;
         if(!entry.approved){
+          if(active.webLogin&&entry.setupHello&&msg.type==='web-auth-code'){
+            if(state.token||active.loginStarted||Date.now()>active.loginExpires||msg.claim!==entry.loginClaim||!/^[a-f0-9]{64}$/.test(String(msg.claim||''))||!/^[A-Za-z0-9._~/-]{10,2048}$/.test(String(msg.code||''))||!/^[a-f0-9]{64}$/.test(String(msg.verifier||''))){send(conn,{type:'setup-error',message:'รหัสเข้าสู่ระบบหมดอายุหรือใช้แล้ว · สร้าง QR ใหม่ที่ทีวี'});return;}
+            active.loginClaim=entry.loginClaim;active.loginStarted=true;
+            try{window.XStageAndroid.exchangeWebOAuthCode(String(msg.code),String(msg.verifier));send(conn,{type:'setup-verifying'});}catch{active.loginClaim='';send(conn,{type:'setup-error',message:'APK ไม่รองรับระบบเข้าสู่ระบบนี้'});}
+            return;
+          }
           if(msg.type!=='hello'||msg.key!==active.secret||pairingPaused){conn.close();return;}
-          if(nativeTvMode){approveEntry(entry);return;}
+          if(nativeTvMode&&active.webLogin&&!redirectAccountReady()){
+            if(Date.now()>active.loginExpires||!/^[a-f0-9]{64}$/.test(String(msg.claim||''))){conn.close();return;}
+            entry.setupHello=true;entry.loginClaim=String(msg.claim);
+            send(conn,{type:'setup-oauth',accepted:active.loginClaim===entry.loginClaim});return;
+          }
+          if(nativeTvMode){approveEntry(entry);promoteRedirectOwner(entry,msg.claim);return;}
           if(active.pending&&active.pending!==entry){send(conn,{type:'error',message:'จอหลักกำลังอนุมัติมือถืออีกเครื่อง'});conn.close();return;}
           active.pending=entry;qrPanel.hidden=false;stage.classList.add('remote-visible');
           qrToggle.setAttribute('aria-expanded','true');qrApprove.hidden=false;qrReject.hidden=false;
@@ -687,7 +721,7 @@
   }
   qrToggle.addEventListener('click',()=>showQR(qrPanel.hidden));
   qrClose.addEventListener('click',()=>{if(!nativeTvMode)showQR(false);});
-  window.XStageRemoteQr={show:showQR,retry:createSession,pause:pausePairing,resume:resumePairing,status:()=>({paused:pairingPaused,connected:session?.connections?.size||0,hasQr:!!session?.peerId})};
+  window.XStageRemoteQr={prepareRedirectLogin,cancelRedirectLogin,show:showQR,retry:createSession,pause:pausePairing,resume:resumePairing,status:()=>({paused:pairingPaused,connected:session?.connections?.size||0,hasQr:!!session?.peerId})};
   window.dispatchEvent(new CustomEvent('xstage:remote-ready'));
   window.addEventListener('xstage:auth-ready',()=>{if(nativeTvMode)showQR(true);});
   window.addEventListener('xstage:auth-cleared',()=>{if(nativeTvMode){clearPeerSession();showQR(false);}});
