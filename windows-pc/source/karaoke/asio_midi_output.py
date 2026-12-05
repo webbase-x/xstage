@@ -27,7 +27,11 @@ class AsioMidiOutput:
         self._target = target_frames
         config = (settings or {}).get('asio_output')
         config = config if isinstance(config, dict) else {}
-        if config.get('limiter') is True:
+        self._live_dynamics = config.get('live_dynamics') is True
+        if self._live_dynamics:
+            from .live_dynamics import LiveDynamics
+            self._limiter = LiveDynamics()
+        elif config.get('limiter') is True:
             from .pcm_dynamics import StereoPeakLimiter
             self._limiter = StereoPeakLimiter()
         else:
@@ -119,6 +123,9 @@ class AsioMidiOutput:
             'worker_error': str(self._error) if self._error else '',
             **counters,
             'limiter_enabled': self._limiter is not None,
+            'live_dynamics_experimental': self._live_dynamics,
+            'short_term_lufs': getattr(self._limiter, 'short_term_lufs', None),
+            'reconstruction_ceiling': getattr(self._limiter, 'ceiling', None) if self._live_dynamics else None,
             'limiter_input_peak': self._limiter.input_peak if self._limiter else 0,
             'limiter_output_peak': self._limiter.output_peak if self._limiter else 0,
         }
