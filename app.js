@@ -2710,7 +2710,9 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
     // A Picker grant can precede Drive list indexing. Verify the exact selected
     // file using the TV's own token; never trust a mobile grant as TV access.
     const grant=state.nativeCatalogGrant;
-    if(!canonical.length&&nativeCatalogBridgeAvailable()&&dbId&&grant?.sub===account.sub&&grant.root===root.id&&grant.db===dbId){
+    const selectedGrant=nativeCatalogBridgeAvailable()&&dbId&&grant?.sub===account.sub&&grant.root===root.id&&grant.db===dbId;
+    if(selectedGrant&&canonical.length===1&&canonical[0].id!==grant.id)throw Error('ไฟล์ที่เลือกไม่ตรงกับ songs.sqlite3 ปัจจุบันของคลังนี้');
+    if(!canonical.length&&selectedGrant){
       const fields='id,name,mimeType,trashed,parents,modifiedTime,md5Checksum,size,capabilities(canDownload)';
       const result=await googleFetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(grant.id)+'?supportsAllDrives=true&fields='+encodeURIComponent(fields),
         {headers:requestHeaders(token),cache:'no-store'},'ฐานเพลงที่เลือก');
