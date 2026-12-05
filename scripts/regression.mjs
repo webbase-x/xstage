@@ -437,7 +437,7 @@ assert.ok(host.includes("type:'playback-status'")&&remote.includes("data.type===
 assert.ok(app.includes('function armAndroidTvLoginWatchdog(){')&&app.includes('function clearAndroidTvLoginWatchdog(){'),'Google QR login watchdog MUST be implemented, not just called');
 assert.ok(app.includes('androidTvLoginInProgress')&&app.includes('androidTvLoginCancelled'),'Google login cancellation and restoration must not race into duplicate QR requests');
 assert.ok(app.includes("#xstage-tv-quick-login"),'TV quick menu must allow re-login after cancellation');
-assert.ok(app.includes('void renderAndroidTvLoginQr(setupUrl,')&&app.includes('tv-drive-consent.html#setup'),'first QR must open the single mobile setup page');
+assert.ok(app.includes('window.XStageRemoteQr.prepareLogin(url=>')&&app.includes('void renderAndroidTvLoginQr(url,')&&app.includes('tv-drive-consent.html#setup'),'first QR must prefer the paired mobile remote, with a device-login fallback');
 assert.ok(app.includes('androidTvHasStoredGoogleSession()'),'Android TV must restore an existing Google session before requesting a new QR');
 assert.ok(androidAuth.includes('boolean hasStoredSession()'),'native Google auth must expose whether a refresh token is stored');
 assert.ok(androidMain.includes('public boolean hasStoredGoogleSession()'),'Android JS bridge must expose the stored-session check');

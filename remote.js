@@ -765,7 +765,7 @@
   });
   window.addEventListener('online',()=>{reconnectAttempts=0;if(approved&&conn?.open){lastStatusAt=Date.now();send({type:'refresh'});}else if(!connecting){try{connect();}catch{disconnected('เชื่อมต่อใหม่ไม่สำเร็จ');}}});
   document.addEventListener('visibilitychange',()=>{
-    if(!document.hidden){reconnectAttempts=0;if(approved&&conn?.open){lastStatusAt=Date.now();send({type:'refresh'});}else if(setupPending&&conn?.open){send({type:'hello',key:secret});}else if(!connecting||setupRequested){try{connect(true);}catch{disconnected('เชื่อมต่อใหม่ไม่สำเร็จ');}}}
+    if(!document.hidden){reconnectAttempts=0;if(approved&&conn?.open){lastStatusAt=Date.now();send({type:'refresh'});}else if(setupPending&&conn?.open){armConnectWatchdog(30000);send({type:'hello',key:secret});}else if(!connecting||setupRequested){try{connect(true);}catch{disconnected('เชื่อมต่อใหม่ไม่สำเร็จ');}}}
   });
   statusTimer=setInterval(autoStatus,5000);
   try{connect();}catch{disconnected('เริ่มระบบรีโมทไม่สำเร็จ');}
