@@ -31,6 +31,29 @@
   let rememberedOwner=rememberRead(OWNER_PREF_KEY);
   const params=new URLSearchParams(location.hash.replace(/^#/,''));
   let hostId=params.get('p'),secret=params.get('k');
+  const redirectSetup=params.get('setup')==='web',oauthStore='xstage-tv-oauth-v1';
+  const randomHex=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
+  let oauth=null,oauthRedirecting=false,oauthSubmitted=false;
+  if(redirectSetup){
+    try{
+      const saved=JSON.parse(sessionStorage.getItem(oauthStore)||'null');
+      oauth=saved?.p===hostId&&saved?.k===secret&&Date.now()-saved.at<300000?saved:{p:hostId,k:secret,claim:randomHex(),at:Date.now()};
+      sessionStorage.setItem(oauthStore,JSON.stringify(oauth));
+    }catch{}
+  }
+  async function beginRedirectOAuth(){
+    if(oauthRedirecting)return;
+    if(!oauth||!window.XSTAGE_CONFIG?.googleClientId)throw Error('ไม่พบการตั้งค่า OAuth');
+    oauthRedirecting=true;
+    try{
+      oauth.state=randomHex();oauth.verifier=randomHex();delete oauth.code;
+      sessionStorage.setItem(oauthStore,JSON.stringify(oauth));
+      const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(oauth.verifier)));
+      const challenge=btoa(String.fromCharCode(...digest)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+      const query=new URLSearchParams({client_id:window.XSTAGE_CONFIG.googleClientId,redirect_uri:'https://webbase-x.github.io/xstage/tv-oauth-callback.html',response_type:'code',scope:'openid email https://www.googleapis.com/auth/drive.file',access_type:'offline',prompt:'consent select_account',state:oauth.state,code_challenge:challenge,code_challenge_method:'S256'});
+      location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+query);
+    }catch(error){oauthRedirecting=false;throw error;}
+  }
   function validPair(p,k){return /^[a-z0-9_-]+$/i.test(String(p||''))&&/^[a-f0-9]{48}$/i.test(String(k||''));}
   // Reopen the bookmarked remote on the same phone without re-scanning QR
   // while the TV's ephemeral pairing key remains valid.
@@ -66,6 +89,11 @@
   scanLink.href='#scan-qr';scanLink.textContent='📷 สแกน QR ใหม่';
   scanLink.hidden=true;reconnectButton.after(scanLink);
 
+  const oauthButton=document.createElement('button');
+  oauthButton.hidden=true;oauthButton.type='button';oauthButton.textContent='เข้าสู่ระบบ Google และเปิดรีโมท';
+  scanLink.after(oauthButton);
+  const launchOAuth=()=>{oauthButton.disabled=true;beginRedirectOAuth().catch(()=>{oauthButton.disabled=false;report('ไม่สามารถเปิด Google · ลองใหม่','error');});};
+  oauthButton.addEventListener('click',launchOAuth);
   function clearConnectWatchdog(){if(connectWatchdog){clearTimeout(connectWatchdog);connectWatchdog=0;}}
   function armConnectWatchdog(delay=30000){
     clearConnectWatchdog();
@@ -450,6 +478,21 @@
 
   function handleMessage(data){
     if(!data||typeof data!=='object')return;
+    if(data.type==='setup-oauth'&&redirectSetup&&oauth){
+      armConnectWatchdog(300000);
+      if(data.accepted||oauthSubmitted){oauthButton.hidden=true;report('กำลังรอทีวียืนยันบัญชี Google…','pending');return;}
+      if(oauth.code){
+        const code=oauth.code;delete oauth.code;sessionStorage.setItem(oauthStore,JSON.stringify(oauth));
+        oauthSubmitted=true;send({type:'web-auth-code',code,verifier:oauth.verifier,claim:oauth.claim});
+        report('Google อนุญาตแล้ว · กำลังเชื่อมต่อรีโมท','pending');
+      }else{
+        oauthButton.hidden=false;report('เข้าสู่ระบบ Google เพื่อเปิดรีโมทอัตโนมัติ','pending');
+        if(!oauth.state)launchOAuth();
+      }
+      return;
+    }
+    if(data.type==='setup-verifying'){oauthButton.hidden=true;armConnectWatchdog(300000);return;}
+    if(data.type==='setup-error'){oauthButton.hidden=true;report(String(data.message||'เข้าสู่ระบบไม่สำเร็จ'),'error');return;}
     if(data.type==='pending'){armConnectWatchdog(45000);report('กำลังรอจอหลักอนุมัติการเชื่อมต่อครั้งแรก…','pending');return;}
     if(data.type==='ready'){
       clearConnectWatchdog();connecting=false;reconnectAttempts=0;
@@ -457,7 +500,7 @@
       report('เชื่อมต่อแล้ว · Guest ใช้คำสั่งพื้นฐานได้ทันที','connected');
       if(search.value.trim())search.dispatchEvent(new Event('input'));else drawResults([]);
       send({type:'refresh'});
-      restoreOwnerLogin();
+      oauthButton.hidden=true;if(!redirectSetup||!oauth)restoreOwnerLogin();
       return;
     }
     if(data.type==='role'){
@@ -470,6 +513,7 @@
         rememberWrite(OWNER_PREF_KEY,{email:String(data.email||'')});
         if(validPair(hostId,secret))rememberWrite(OWNER_PAIR_KEY,{hostId,secret});
         setRole('owner',String(data.email||''));
+        if(redirectSetup){try{sessionStorage.removeItem(oauthStore);}catch{}oauth=null;window.history.replaceState(null,'',location.pathname+location.search+'#'+new URLSearchParams({p:hostId,k:secret}));}
         report('Owner ยืนยันแล้ว · จำบัญชีบนมือถือเครื่องนี้ · ออกจากระบบได้','connected');
         send({type:'refresh'});
       }else{
@@ -745,7 +789,7 @@
         // "ready" message. A WebRTC connection can open but never be approved.
         armConnectWatchdog(30000);
         connected=true;report('กำลังยืนยัน QR กับจอหลัก…','pending');
-        channel.send({type:'hello',key:secret});
+        channel.send({type:'hello',key:secret,...(redirectSetup&&oauth?{claim:oauth.claim}:{})});
       });
       channel.on('data',message=>{
         if(peer===current&&conn===channel)handleMessage(message);
