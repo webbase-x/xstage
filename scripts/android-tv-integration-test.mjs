@@ -509,7 +509,7 @@ console.log('PASS: QR countdown, expiry, cleanup and native recovery contracts')
  const fetch=async url=>({ok:true,json:async()=>url.includes('userinfo')?{email:identity,email_verified:true}:url.includes('/files?')?{files:existing}:file});
  const win={google,gapi,XSTAGE_CONFIG:{googleClientId:'client',googleAppId:'123',googlePickerApiKey:'key'}};
  const create=new Function('window','google','gapi','location','fetch','$','admin','send','setTimeout','clearTimeout',
-  "let role='owner',approved=true,conn={open:true},rememberedOwner={email:'owner@example.com'};\n"+source+"\ncatalogDbFolder='folder123';catalogOwnerEmail='owner@example.com';return {openCatalogGrant};");
+  "let role='owner',approved=true,conn={open:true},rememberedOwner={email:'owner@example.com'};\n"+source+"\ncatalogDbFolder='folder123';catalogOwnerEmail='owner@example.com';return {openCatalogGrant,openDirectCatalog};");
  const flow=create(win,google,gapi,{origin:'https://example.com'},fetch,el,(...v)=>calls.push(v),()=>{},(fn)=>{watchdogs.set(++timerId,fn);return timerId;},id=>watchdogs.delete(id));
  flow.openCatalogGrant();await oauth.callback({access_token:'private-token'});assert.equal(parent,'folder123');
  await picked({action:'picked',docs:[{id:'file123'}]});
@@ -523,6 +523,7 @@ console.log('PASS: QR countdown, expiry, cleanup and native recovery contracts')
  await picked({action:'error'});assert.equal(visible,false);assert.equal(nodes.get('owner-grant-db').disabled,false);assert.equal(calls.length,2);
  flow.openCatalogGrant();await oauth.callback({access_token:'private-token'});assert.equal(visible,true);for(const fn of [...watchdogs.values()])fn();assert.equal(visible,false);assert.equal(nodes.get('owner-grant-db').disabled,false);
  await picked({action:'picked',docs:[{id:'file123'}]});assert.equal(calls.length,2,'expired Picker callback must not grant');
+ nodes.get('owner-db-file-id')||el('owner-db-file-id');el('owner-db-file-id').value='https://drive.google.com/file/d/file123/view';flow.openDirectCatalog();assert.deepEqual(calls.at(-1),['retry-catalog','file123']);assert.equal(calls.length,3);el('owner-db-file-id').value='https://example.com/file/d/file123';flow.openDirectCatalog();assert.equal(calls.length,3);
  const native=segment(app,'    const grant=state.nativeCatalogGrant;','    if(authId!==state.authId)return;');
  const verify=new Function('state','account','root','dbId','canonical','nativeCatalogBridgeAvailable','googleFetch','requestHeaders','driveError','token',
    'return (async()=>{\n'+native+'\nreturn canonical;})()');
@@ -531,6 +532,11 @@ console.log('PASS: QR countdown, expiry, cleanup and native recovery contracts')
  const args=[state,{sub:'owner'},{id:'root123'},'folder123',[],()=>true];
  const run=(file,ok=true)=>verify(...args,async()=>({ok,status:404,json:async()=>file}),()=>({}),()=>Error('TV HTTP 404'),'tv-token');
  assert.deepEqual(await run(valid),[valid]);await assert.rejects(run({...valid,parents:['wrongfolder']}));await assert.rejects(run(valid,false),/TV HTTP 404/);
+ const missingFolderState={nativeCatalogGrant:{id:'file123',sub:'owner',root:'root123',db:''}};
+ const folder={id:'folder123',name:'DB',mimeType:'application/vnd.google-apps.folder',parents:['root123']};
+ const runMissing=folderMeta=>verify(missingFolderState,{sub:'owner'},{id:'root123'},'',[],()=>true,async url=>({ok:true,json:async()=>url.includes('/folder123?')?folderMeta:valid}),()=>({}),()=>Error('TV HTTP 404'),'tv-token');
+ assert.deepEqual(await runMissing(folder),[valid]);await assert.rejects(runMissing({...folder,parents:['wrongroot']}));
+ assert.ok(read('remote.html').includes('id="owner-db-direct"'));
  assert.ok(read('remote.html').includes('id="owner-grant-db"'));
  assert.ok(host.includes('window.XStageRetryNativeCatalog?.(fileId)'));
 }
