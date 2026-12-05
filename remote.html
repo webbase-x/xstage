@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#061321">
   <meta name="robots" content="noindex,nofollow">
-  <meta name="referrer" content="no-referrer">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>X-Stage Remote | ขอเพลงและควบคุม</title>
   <link rel="icon" href="assets/xstage-app-icon.svg" type="image/svg+xml">
   <style>
@@ -212,8 +212,9 @@
       <section class="admin-section">
        <h3>จัดการคลังเพลง / ฐานข้อมูล DB</h3>
        <p id="owner-drive-setup-status" class="remote-state">ตรวจสถานะคลังเพลงจากจอหลัก</p>
-       <p>ตรวจสิทธิ์ songs.sqlite3 เดิมก่อน หากยังไม่ได้อนุญาตจึงเปิด Google Picker แล้วให้ทีวีตรวจสิทธิ์จริง</p>
+       <p>เลือกฐานเพลงและคลังจาก Google Drive โดยตรงแบบ Web · ไม่ใช้ Google Picker หรือ API Key</p>
        <button id="owner-grant-db" type="button" style="width:100%;min-height:48px;background:#17638a;color:white;font-weight:700">เลือกไฟล์ฐานเพลงจาก Google Drive</button>
+       <div id="owner-db-choices" class="admin-grid" hidden></div>
        <details id="owner-db-direct-options"><summary>เปิดฐานโดยลิงก์ไฟล์ (ไม่ใช้ Picker)</summary><label>ลิงก์ Google Drive ของ songs.sqlite3 หรือ File ID <input id="owner-db-file-id" type="text" autocomplete="off" placeholder="https://drive.google.com/file/d/…"></label><button id="owner-db-direct" type="button">ตรวจสิทธิ์และเปิดฐานโดยตรง</button><p>ใช้ได้เมื่อ TV มีสิทธิ์อ่านไฟล์และโฟลเดอร์ DB แล้ว ไม่ได้เป็นการขอสิทธิ์ใหม่</p></details>
        <p id="owner-grant-status" class="remote-state" role="status" aria-live="polite" hidden></p>
        <button data-admin="retry-catalog" type="button">ตรวจฐานเพลงบนทีวีอีกครั้ง</button>
@@ -337,10 +338,9 @@
   </section>
   <footer>Guest ไม่ต้องล็อกอิน Google และเข้าถึงได้เฉพาะคำสั่งพื้นฐาน · Owner ต้องใช้บัญชี Google เดียวกับจอ TV</footer>
  </main>
- <script src="config.js?v=1240"></script>
+ <script src="config.js?v=1241"></script>
  <script src="https://accounts.google.com/gsi/client" defer></script>
- <script src="assets/vendor/peerjs.min.js?v=1240" defer></script>
- <script src="https://apis.google.com/js/api.js" defer></script>
- <script src="remote.js?v=1240-direct-db-1" defer></script>
+ <script src="assets/vendor/peerjs.min.js?v=1241" defer></script>
+ <script src="remote.js?v=1241-rest-catalog-1-direct-db-1" defer></script>
 </body>
 </html>

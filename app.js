@@ -5436,7 +5436,7 @@ function ensureAndroidTvQrLibrary(){
     if(stale)stale.remove();
     const script=document.createElement('script');
     script.id='xstage-qrcode';
-    script.src='./assets/vendor/qrcode.min.js?v=1240';
+    script.src='./assets/vendor/qrcode.min.js?v=1241';
     script.async=true;
     let done=false;
     const finish=error=>{
@@ -5636,6 +5636,32 @@ window.XStageReceiveAndroidToken=async(token,expiresIn=3600)=>{
     }
   }
 };
+// Both Web and native TV use the same paginated Drive REST list function.
+window.XStageBrowseNativeCatalog=async(expectedSub)=>{
+  if(!androidTvNativeBridgeReady()||!state.token||!state.accountSub||
+     expectedSub!==state.accountSub||state.nativeVerifiedAccountSub!==state.accountSub||
+     state.tokenExpiresAt<=Date.now())throw Error('ต้องเข้าสู่ระบบ Google บนทีวีก่อน');
+  const token=state.token,authId=state.authId,root=state.libraryRootId||readPreferredLibraryRoot(expectedSub)||'';
+  const check=()=>{if(state.authId!==authId||state.token!==token||state.accountSub!==expectedSub)throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');};
+  const clean=(files,kind)=>files.filter(file=>/^[A-Za-z0-9_-]{5,256}$/.test(String(file.id||''))&&!isRetiredDriveRoot(file.id)&&
+    (kind==='root'?file.mimeType==='application/vnd.google-apps.folder':file.name==='songs.sqlite3'&&file.mimeType!=='application/vnd.google-apps.folder'&&Number(file.size)>0))
+    .slice(0,50).map(file=>({id:file.id,name:file.name,size:file.size||''}));
+  if(!root){
+    const roots=await driveList("name='XStageKaraoke' and mimeType='application/vnd.google-apps.folder' and trashed=false",token);check();
+    const items=clean(roots,'root');
+    return {kind:'root',items,message:items.length?'เลือกคลังหลัก':'ไม่พบคลัง XStageKaraoke · วางลิงก์คลังหลักหรือเข้าสู่ระบบ Web ใหม่เพื่อขอสิทธิ์อ่าน'};
+  }
+  if(!/^[A-Za-z0-9_-]{5,256}$/.test(root)||isRetiredDriveRoot(root))throw Error('คลังหลักไม่ถูกต้อง');
+  await selectedDriveRootById(root,token);check();
+  const folders=await driveList("'"+root+"' in parents and name='DB' and mimeType='application/vnd.google-apps.folder' and trashed=false",token);check();
+  if(folders.length>1)throw Error('พบโฟลเดอร์ DB ซ้ำในคลังหลัก');
+  if(!folders.length)return {kind:'db',items:[],message:'ไม่พบ DB ที่ทีวีอ่านได้ · หาก Web อ่านได้ ให้เข้าสู่ระบบ Web ใหม่ผ่าน QR เพื่อขอสิทธิ์อ่านไฟล์เดิม'};
+  const db=String(folders[0].id||'');if(!/^[A-Za-z0-9_-]{5,256}$/.test(db))throw Error('DB ไม่ถูกต้อง');
+  const files=await driveList("'"+db+"' in parents and name='songs.sqlite3' and trashed=false",token);check();
+  if(files.length>1)throw Error('พบ songs.sqlite3 ซ้ำใน DB · ตรวจคลังบน Google Drive ก่อน');
+  const items=clean(files.filter(file=>file.parents?.includes(db)),'db');
+  return {kind:'db',items,message:items.length?'เลือกฐานเพลง':'ไม่พบ songs.sqlite3 ที่ทีวีอ่านได้ · ตรวจสิทธิ์บัญชี Google'};
+};
 // Owner-only transport verifies the account before calling this native setup action.
 window.XStageSelectNativeLibrary=async(raw,expectedSub)=>{
   if(!androidTvNativeBridgeReady()||!state.token||!state.accountSub||
@@ -5821,6 +5847,7 @@ function restoreAndroidTvGoogleSession(){
   try{window.XStageAndroid.restoreGoogleSession?.();armAndroidTvLoginWatchdog();}
   catch(error){androidTvLoginInProgress=false;window.XStageAndroidAuthError?.(error?.message||'คืนค่า Google Session ไม่สำเร็จ');}
 }
+let androidTvRedirectAttempt=0,androidTvTriedRedirect=false;
 function startAndroidTvDeviceLogin(automatic=false){
   if(!androidTvNativeBridgeReady())return;
   androidTvLoginCancelled=false;
@@ -5828,12 +5855,33 @@ function startAndroidTvDeviceLogin(automatic=false){
   ui.login.disabled=ui.gateLogin.disabled=true;
   showAndroidTvAuthPanel();
   setStatus(automatic?'กำลังเตรียม QR Login ในแอป Android…':'กำลังสร้างรหัสเข้าสู่ระบบสำหรับมือถือ…');
-  try{window.XStageAndroid.requestGoogleLogin();armAndroidTvLoginWatchdog();}
-  catch(error){
-    androidTvLoginInProgress=false;
-    ui.login.disabled=ui.gateLogin.disabled=false;
-    window.XStageAndroidAuthError(error?.message||'เรียก Android Login ไม่สำเร็จ');
+  const attempt=++androidTvRedirectAttempt;
+  const legacy=()=>{if(attempt!==androidTvRedirectAttempt||androidTvLoginCancelled||state.token)return;window.XStageRemoteQr?.cancelRedirectLogin?.();try{window.XStageAndroid.requestGoogleLogin();armAndroidTvLoginWatchdog();}catch(error){window.XStageAndroidAuthError(error?.message||'เปิด Google Login ไม่สำเร็จ');}};
+  if(!androidTvTriedRedirect&&typeof window.XStageAndroid.exchangeWebOAuthCode==='function'&&typeof window.XStageRemoteQr?.prepareRedirectLogin==='function'){
+    androidTvTriedRedirect=true;
+    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),4000);
+    fetch('https://xnpzkhjodokvcgzovlxx.supabase.co/functions/v1/xstage-tv-oauth',{cache:'no-store',signal:controller.signal}).then(r=>r.ok?r.json():null).then(info=>{
+      if(attempt!==androidTvRedirectAttempt||androidTvLoginCancelled||state.token)return;
+      if(!info?.ready||info.clientId!==window.XSTAGE_CONFIG?.googleClientId||info.redirectUri!=='https://webbase-x.github.io/xstage/tv-oauth-callback.html'){legacy();return;}
+      let finished=false;
+      const fallback=setTimeout(()=>{if(!finished){finished=true;legacy();}},15000);
+      window.XStageRemoteQr.prepareRedirectLogin(url=>{
+        if(finished||attempt!==androidTvRedirectAttempt||androidTvLoginCancelled||state.token)return;
+        finished=true;clearTimeout(fallback);
+        if(!url){legacy();return;}
+        $('android-tv-auth-code').textContent='QR';
+        $('android-tv-auth-url').textContent='X-Stage Remote · Google OAuth';
+        $('android-tv-auth-status').textContent='สแกน QR แล้วอนุญาต Google · รีโมทจะเปิดเองทันที';
+        $('android-tv-auth-retry').hidden=false;
+        $('android-tv-auth-retry').textContent='ใช้รหัส Google แบบเดิม';
+        startAndroidTvAuthClock(300);
+        void renderAndroidTvLoginQr(url,'เปิดระบบรีโมทไม่ได้ · ใช้รหัส Google แบบเดิม');
+      });
+    }).catch(legacy).finally(()=>clearTimeout(timeout));
+    return;
   }
+  legacy();
+
 }
 function bootAndroidTvAuthentication(){
   if(androidTvBootAuthStarted||!androidTvNativeBridgeReady()||state.token)return;
