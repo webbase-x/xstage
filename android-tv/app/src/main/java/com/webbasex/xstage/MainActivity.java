@@ -783,6 +783,11 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void exchangeWebOAuthCode(String code, String verifier) {
+            runOnUiThread(() -> { if (hostedAuthContractReady) googleAuth.exchangeWebCode(code, verifier); });
+        }
+
+        @JavascriptInterface
         public void cancelGoogleLogin() {
             googleAuth.cancel();
         }
