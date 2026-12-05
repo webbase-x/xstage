@@ -33,7 +33,7 @@ class IsolatedPluginBridge:
         self._lock = threading.RLock()
         self._worker = None
 
-    def _exchange(self, request):
+    def _exchange(self, request, *, deadline=None):
         process = self.process
         if process is None or process.poll() is not None:
             raise OSError("plugin host unavailable")
@@ -47,7 +47,12 @@ class IsolatedPluginBridge:
         done = queue.Queue(maxsize=1)
         def work():
             try:
-                process.stdin.write(payload)
+                view = memoryview(payload)
+                while view:
+                    written = process.stdin.write(view)
+                    if not written:
+                        raise OSError("plugin pipe closed")
+                    view = view[written:]
                 process.stdin.flush()
                 raw = process.stdout.readline(MAX_MESSAGE+1)
                 if not raw.endswith(b"\n") or len(raw) > MAX_MESSAGE:
@@ -62,7 +67,7 @@ class IsolatedPluginBridge:
         self._worker = worker
         worker.start()
         try:
-            ok, reply = done.get(timeout=self.timeout)
+            ok, reply = done.get(timeout=self.timeout if deadline is None else deadline)
         except queue.Empty as error:
             raise TimeoutError("plugin host deadline exceeded") from error
         worker.join(timeout=self.timeout)
@@ -84,7 +89,7 @@ class IsolatedPluginBridge:
                     stderr=subprocess.DEVNULL, shell=False, bufsize=0,
                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
                 reply = self._exchange(dict(op="open", plugin=str(plugin), sample_rate=sample_rate,
-                                            block_frames=block_frames, channels=2))
+                                            block_frames=block_frames, channels=2), deadline=5)
                 if reply.get("channels") != 2 or reply.get("sample_rate") != sample_rate:
                     raise OSError("plugin host PCM format mismatch")
             except Exception as error:
@@ -118,7 +123,10 @@ class IsolatedPluginBridge:
                 return wet
             except Exception as error:
                 self.failure = str(error)
-                self.close()
+                try:
+                    self.close()
+                except OSError as cleanup_error:
+                    self.failure += '; cleanup: ' + str(cleanup_error)
                 return pcm
 
     def close(self):
