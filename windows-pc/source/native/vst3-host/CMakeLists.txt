@@ -27,3 +27,15 @@ target_compile_definitions(xstage_vst3_host PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN
 if(MSVC)
     target_compile_options(xstage_vst3_host PRIVATE /utf-8)
 endif()
+
+option(XSTAGE_BUILD_TEST_PLUGIN "Build a synthetic MIDI instrument for CI only" OFF)
+if(XSTAGE_BUILD_TEST_PLUGIN)
+    set(SMTG_RUN_VST_VALIDATOR OFF CACHE BOOL "" FORCE)
+    set(SMTG_CREATE_MODULE_INFO OFF CACHE BOOL "" FORCE)
+    # SDK's packaging helper uses these root variables in caller scope.
+    set(SDK_ROOT "${VST3_SDK}")
+    set(public_sdk_SOURCE_DIR "${VST3_SDK}/public.sdk")
+    smtg_add_vst3plugin(xstage_vst3_fixture fixture.cpp)
+    target_link_libraries(xstage_vst3_fixture PRIVATE sdk)
+    target_compile_features(xstage_vst3_fixture PRIVATE cxx_std_17)
+endif()
