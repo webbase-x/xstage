@@ -479,29 +479,14 @@ console.log('PASS: QR countdown, expiry, cleanup and native recovery contracts')
   assert.equal(open('verified'),true);assert.deepEqual(calls,[[true],'hide']);assert.equal(state.nativeVerifiedAccountSub,'verified');
 }
 
- // Recovery for existing PC-created SQLite must open file consent, not another login.
+// TV login and owner remote setup are separate; no catalog modal on authenticated stage.
 {
-  const html=read('karaoke.html');
-  for(const id of ['native-catalog-consent-help','native-catalog-consent-qr'])
-    assert.ok(html.includes('id="'+id+'"'));
-  const nodes=new Map();
-  const $=id=>{if(!nodes.has(id))nodes.set(id,{hidden:true,textContent:''});return nodes.get(id);};
-  const calls=[];
-  const source=segment(app,'const TV_DRIVE_CONSENT_URL=','function notifyAndroidTvLoginReady(');
-  const make=new Function('$','ensureAndroidTvQrLibrary','QRCode',source+
-    '\nreturn {showNativeCatalogSetup,showNativeDriveConsentQr};');
-  const recovery=make($,async()=>{}, {toCanvas:async(canvas,url)=>calls.push(url)});
-  recovery.showNativeCatalogSetup('missing DB');
-  await recovery.showNativeDriveConsentQr();
-  assert.deepEqual(calls,['https://webbase-x.github.io/xstage/tv-drive-consent.html']);
-  assert.equal($('native-catalog-consent-help').hidden,false);
-  assert.equal($('native-catalog-consent-qr').hidden,false);
-  recovery.showNativeCatalogSetup();
-  assert.equal($('native-catalog-consent-help').hidden,true);
-  assert.equal($('native-catalog-consent-qr').hidden,true);
-  const noQr=make($,async()=>{throw Error('offline');}, {});
-  noQr.showNativeCatalogSetup('missing DB');
-  await noQr.showNativeDriveConsentQr();
-  assert.equal($('native-catalog-consent-help').hidden,false,'manual URL survives QR failure');
-  assert.equal($('native-catalog-consent-qr').hidden,true);
+ const source=segment(app,'function showNativeCatalogSetup(','function notifyAndroidTvLoginReady(');
+ const notice={},detail={};
+ const show=new Function('$','isNativeAndroidTvMode',source+'\nreturn showNativeCatalogSetup;')(id=>id==='native-catalog-setup'?notice:detail,()=>true);
+ show('missing SQLite');assert.equal(notice.hidden,true);assert.equal(detail.textContent,'missing SQLite');
+ const page=read('tv-drive-consent.html');assert.ok(page.includes("$('file-consent').hidden=loginOnly"));
+ assert.ok(host.includes("if(nativeTvMode&&open&&(!state.token||!state.accountSub))return;"));
+ assert.ok(host.includes("if(action==='select-library')"));
+ assert.ok(read('remote.html').includes('id="owner-select-library"'));
 }
