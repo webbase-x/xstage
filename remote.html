@@ -212,7 +212,7 @@
       <section class="admin-section">
        <h3>จัดการคลังเพลง / ฐานข้อมูล DB</h3>
        <p id="owner-drive-setup-status" class="remote-state">ตรวจสถานะคลังเพลงจากจอหลัก</p>
-       <p>เลือกไฟล์ songs.sqlite3 ครั้งเดียว แล้วรีโมทจะสั่งทีวีเปิดฐานเพลงให้อัตโนมัติ</p>
+       <p>ตรวจสิทธิ์ songs.sqlite3 เดิมก่อน หากยังไม่ได้อนุญาตจึงเปิด Google Picker แล้วให้ทีวีตรวจสิทธิ์จริง</p>
        <button id="owner-grant-db" type="button" style="width:100%;min-height:48px;background:#17638a;color:white;font-weight:700">เลือกไฟล์ฐานเพลงจาก Google Drive</button>
        <p id="owner-grant-status" class="remote-state" role="status" aria-live="polite" hidden></p>
        <button data-admin="retry-catalog" type="button">ตรวจฐานเพลงบนทีวีอีกครั้ง</button>
@@ -340,6 +340,6 @@
  <script src="https://accounts.google.com/gsi/client" defer></script>
  <script src="assets/vendor/peerjs.min.js?v=1238" defer></script>
  <script src="https://apis.google.com/js/api.js" defer></script>
- <script src="remote.js?v=1238-inline-catalog-setup-1" defer></script>
+ <script src="remote.js?v=1238-picker-recovery-2" defer></script>
 </body>
 </html>
