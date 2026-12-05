@@ -68,13 +68,16 @@ class ClassicApp(KaraokeApp):
     def _watch_shared_drive_catalog(self):
         if getattr(self, "closing", False) or not self.shared_drive_mode:
             return
+        if getattr(self, "_catalog_switching", False):
+            self.after(12000, self._watch_shared_drive_catalog)
+            return
         try:
             from .shared_song_library import validate_shared
             if getattr(self, "fast_local_mode", False):
                 validate_shared(self.home, self.home / "DB" / "songs-fast.sqlite3",
                                 fast_source=self.settings["fast_local_index"]["source"])
             else:
-                validate_shared(self.settings.get("shared_drive_root", ""),
+                validate_shared(self.home if self.settings.get("shared_local_master") else self.settings.get("shared_drive_root", ""),
                     self.library.path if self.settings.get("shared_local_master") else None)
             signature = self.library.file_signature()
             if signature != self._shared_db_last_signature:
