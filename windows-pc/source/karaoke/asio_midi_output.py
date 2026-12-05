@@ -45,6 +45,9 @@ class AsioMidiOutput:
                 pass
             raise
 
+    def _render_pcm(self, frames):
+        return self.synth.render(frames)
+
     def _produce(self):
         pending = b''
         try:
@@ -57,7 +60,7 @@ class AsioMidiOutput:
                     self._stop.wait(.002)
                     continue
                 if not pending:
-                    pcm = self.synth.render(min(self._chunk, self._target - buffered))
+                    pcm = self._render_pcm(min(self._chunk, self._target - buffered))
                     if self._limiter is not None:
                         pcm = self._limiter.process(pcm)
                     if len(pcm) % 8:
