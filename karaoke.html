@@ -30,7 +30,8 @@
   logo.onload=function(){document.documentElement.classList.add('xstage-uploaded-logo-ready')};
   logo.onerror=function(){document.documentElement.classList.remove('xstage-uploaded-logo-ready')};
   logo.src='assets/xstage-stage-logo.png';
-})();</script></head>
+})();</script><style>body.xstage-native-tv:not(.xstage-native-auth-pending) #catalog-loading,body.xstage-native-tv #native-catalog-setup{display:none!important}</style>
+</head>
 <body class="xstage-ui-v2">
   <div class="app-shell">
     <header class="topbar">
@@ -390,13 +391,8 @@
           <div id="native-catalog-setup" hidden role="status" style="position:absolute;z-index:59;left:50%;top:45%;transform:translate(-50%,-50%);width:min(85%,520px);padding:12px;border:1px solid #4c778d;border-radius:12px;background:#0b2238;color:#eef6ff;text-align:center;box-sizing:border-box">
       <strong>Google เชื่อมต่อแล้ว · ตั้งค่าคลังเพลง</strong>
       <p id="native-catalog-setup-status" style="overflow-wrap:anywhere;font-size:clamp(12px,2vw,18px)"></p>
-      <button id="native-catalog-configure" type="button">อนุญาตไฟล์ Google Drive</button>
+      <button id="native-catalog-configure" type="button">ตั้งค่าคลังเพลง</button>
       <button id="native-catalog-retry" type="button">ตรวจคลังใหม่</button>
-      <div id="native-catalog-consent-help" hidden style="margin-top:8px;font-size:clamp(12px,1.5vw,16px);overflow-wrap:anywhere">
-        <canvas id="native-catalog-consent-qr" width="176" height="176" hidden aria-label="QR อนุญาตไฟล์คลังเพลงเดิม" style="max-width:100%;height:auto"></canvas>
-        <div>เปิดบนมือถือ: webbase-x.github.io/xstage/tv-drive-consent.html</div>
-        <div>ใช้บัญชีเดียวกับทีวี เลือกโฟลเดอร์หลัก, DB และ songs.sqlite3 แล้วกดตรวจคลังใหม่ ไม่ต้องออกจากระบบ</div>
-      </div>
     </div>
     <div id="catalog-loading" class="catalog-loading" hidden role="status" aria-live="polite">
             <span class="catalog-spinner" aria-hidden="true"></span>
