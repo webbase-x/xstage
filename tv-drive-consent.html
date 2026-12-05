@@ -53,16 +53,18 @@ $('connect').addEventListener('click',()=>{if(!client||busy||requesting||pickerO
 $('pick').addEventListener('click',()=>{
  if(!usable()||busy||pickerOpen)return;
  const active=token,run=epoch;pickerOpen=true;controls();
+ let p,watchdog,closed=false;const closePicker=()=>{if(closed)return;closed=true;clearTimeout(watchdog);pickerOpen=false;try{p?.setVisible(false);}catch{}controls();};
  try{
  const picker=google.picker;
  const ids=parseTargetIds($('target-files').value);
  const view=new picker.DocsView(picker.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(true).setMode(picker.DocsViewMode.LIST);
  if(ids.length){if(typeof view.setFileIds!=='function')throw Error('Google Picker รุ่นนี้ไม่รองรับการระบุ File ID · ล้างช่องลิงก์แล้วเลือกไฟล์ด้วยตนเอง');view.setFileIds(ids.join(','));}
- const p=new picker.PickerBuilder().setAppId(String(cfg.googleAppId)).setDeveloperKey(cfg.googlePickerApiKey).setOAuthToken(active).setOrigin(location.origin).addView(view).enableFeature(picker.Feature.MULTISELECT_ENABLED).setTitle('เลือกคลังหลัก / DB / songs.sqlite3 / ไฟล์เพลง').setCallback(async data=>{
-   if(run!==epoch)return;
-   if(data.action===picker.Action.CANCEL){pickerOpen=false;controls();return;}
+ p=new picker.PickerBuilder().setAppId(String(cfg.googleAppId)).setDeveloperKey(cfg.googlePickerApiKey).setOAuthToken(active).setOrigin(location.origin).addView(view).enableFeature(picker.Feature.MULTISELECT_ENABLED).setTitle('เลือกคลังหลัก / DB / songs.sqlite3 / ไฟล์เพลง').setCallback(async data=>{
+   if(run!==epoch||closed||!pickerOpen)return;
+   if(data.action===picker.Action.CANCEL){closePicker();return;}
+   if(data.action==='error'||(picker.Action.ERROR&&data.action===picker.Action.ERROR)){closePicker();status('Google Picker ผิดพลาด · ตรวจ API Key และสิทธิ์ Google Cloud');return;}
    if(data.action!==picker.Action.PICKED)return;
-   pickerOpen=false;busy=true;controls();
+   busy=true;closePicker();
    let count=0,db=false;
    const docs=Array.isArray(data.docs)?data.docs:[];
    for(const doc of docs){
@@ -82,7 +84,8 @@ $('pick').addEventListener('click',()=>{
    if(run!==epoch)return;
    busy=false;controls();status('บัญชี '+account+' · ตรวจสอบผ่าน '+count+'/'+docs.length+' รายการ'+(db?' · พบ songs.sqlite3 ที่อนุญาตแล้วบน Web':' · ยังไม่ได้ยืนยันไฟล์ songs.sqlite3 ในรอบนี้')+'\nเลือกไฟล์เพิ่มเติมได้ · ตรวจว่าเป็นบัญชีเดียวกับทีวี แล้วรอ APK ตรวจซ้ำ หรือกดลองโหลดฐานเพลงใหม่');
  }).build();
+ watchdog=setTimeout(()=>{if(run!==epoch||closed||!pickerOpen)return;closePicker();status('Google Picker ไม่ตอบกลับ · ตรวจ API Key และสิทธิ์ Google Cloud แล้วลองใหม่');},120000);
  p.setVisible(true);
- }catch(e){pickerOpen=false;controls();status('เปิด Google Picker ไม่สำเร็จ: '+e.message);}
+ }catch(e){closePicker();status('เปิด Google Picker ไม่สำเร็จ: '+e.message);}
 });
 </script></body></html>
