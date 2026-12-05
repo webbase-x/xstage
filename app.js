@@ -5239,10 +5239,32 @@ function openNativeAuthenticatedStage(sub){
   hideAndroidTvAuthPanel();
   return true;
 }
+const TV_DRIVE_CONSENT_URL='https://webbase-x.github.io/xstage/tv-drive-consent.html';
+let nativeDriveConsentQrSequence=0;
 function showNativeCatalogSetup(message=''){
   const notice=$('native-catalog-setup');if(!notice)return;
   notice.hidden=!message;
   const detail=$('native-catalog-setup-status');if(detail)detail.textContent=message;
+  if(!message){
+    ++nativeDriveConsentQrSequence;
+    const help=$('native-catalog-consent-help');if(help)help.hidden=true;
+    const qr=$('native-catalog-consent-qr');if(qr)qr.hidden=true;
+  }
+}
+async function showNativeDriveConsentQr(){
+  const help=$('native-catalog-consent-help'),canvas=$('native-catalog-consent-qr');
+  if(!help||!canvas)return;
+  help.hidden=false;canvas.hidden=true;
+  const sequence=++nativeDriveConsentQrSequence;
+  try{
+    await ensureAndroidTvQrLibrary();
+    if(sequence!==nativeDriveConsentQrSequence)return;
+    await QRCode.toCanvas(canvas,TV_DRIVE_CONSENT_URL,{
+      width:176,margin:2,errorCorrectionLevel:'M',
+      color:{dark:'#07131f',light:'#ffffff'}
+    });
+    if(sequence===nativeDriveConsentQrSequence)canvas.hidden=false;
+  }catch{ /* The visible URL remains usable without a QR library. */ }
 }
 function notifyAndroidTvLoginReady(){
   try{window.XStageAndroid?.onLoginScreenReady?.();}catch{}
@@ -5593,7 +5615,7 @@ window.XStageRetryNativeCatalog=()=>{
 };
 $('native-catalog-retry')?.addEventListener('click',()=>window.XStageRetryNativeCatalog());
 $('native-catalog-configure')?.addEventListener('click',()=>{
-  if(isNativeAndroidTvMode())window.XStageRemoteQr?.show(true);
+  if(isNativeAndroidTvMode())void showNativeDriveConsentQr();
   else window.XStageAndroid?.openDriveSetup?.();
 });
 window.XStageAndroidSignedOut=()=>{
