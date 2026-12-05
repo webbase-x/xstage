@@ -119,8 +119,8 @@
       fallback:"Pro Preview · ตรวจไฟล์ EXE ใน GitHub Actions"
     },
     "karaoke-android":{
-      title:"X-Stage Karaoke Android",category:"ANDROID TV · TABLET",
-      subtitle:"คาราโอเกะสำหรับจอทีวีและแท็บเล็ต Android",
+      title:"X-Stage Karaoke Android",category:"ANDROID TV · MOBILE",
+      subtitle:"เลือก APK สำหรับทีวี หรือโทรศัพท์และแท็บเล็ต Android",
       description:"แอปคาราโอเกะ Android สำหรับ Android TV และแท็บเล็ต เข้าสู่เวที X-Stage ผ่านตัวแอป รองรับฟังก์ชันของเวอร์ชันเว็บที่เชื่อมกับแอป และตรวจสอบอัปเดตได้ตามช่องทางของรุ่น",
       features:["ออกแบบสำหรับ Android TV และแท็บเล็ต","เข้าถึงเครื่องเล่นคาราโอเกะในแอป","เชื่อมคลังเพลงส่วนตัวตามขั้นตอนของระบบ","มีช่องทางอัปเดต APK รุ่นทดสอบเมื่อเผยแพร่"],
       hero:"เวทีขนาดใหญ่ในห้องนั่งเล่น",blurb:"ย้ายความสนุกจากเว็บไปสู่ทีวี",preview:"ANDROID TV · TABLET",
@@ -483,7 +483,7 @@
         id==="studio-pro"?"ดาวน์โหลดตัวติดตั้ง Song Studio Pro ↗":
         (id==="mirror-pc"||id==="mirror-ios-pc"||id==="mirror-android-pc")?"ดาวน์โหลด Setup EXE พร้อมใช้ ↗":
         id==="karaoke-pc"?"ดาวน์โหลดตัวติดตั้ง Windows EXE ↗":
-        id==="karaoke-android"||id==="file-share"?"ดาวน์โหลด APK รุ่นทดสอบ ↗":"ดาวน์โหลด APK ↗";
+        id==="karaoke-android"?"ดาวน์โหลด TV APK รุ่นทดสอบ ↗":id==="file-share"?"ดาวน์โหลด APK รุ่นทดสอบ ↗":"ดาวน์โหลด APK ↗";
       const support=suitability(id);
       const adjusted=support.level==="other"?"ไฟล์สำหรับอุปกรณ์ที่รองรับ ↗":label;
       container.appendChild(createAction(adjusted,state.url,"primary",!state.url.startsWith("./"),id));
@@ -497,6 +497,15 @@
       if(info.candidate?.url.startsWith("?app=")){
         container.appendChild(createAction(info.candidate.label+" ↗",info.candidate.url,"secondary",false));
       }
+    }
+    if(DOWNLOADS_ENABLED&&id==="karaoke-android"){
+      const mobile=document.createElement("span");mobile.className="detail-action disabled";mobile.textContent="ตรวจรุ่น Mobile APK…";container.appendChild(mobile);
+      fetch("./downloads/android-mobile-latest.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Mobile APK pending");return r.json();}).then(meta=>{
+        if(!mobile.isConnected||!DOWNLOADS_ENABLED)return;
+        const version=String(meta.version||""),build=Number(meta.build),name="X-Stage-Karaoke-Android-Mobile-v"+version+"-build"+build+".apk";
+        const url=meta.file===name&&/^\d+\.\d+\.\d+$/.test(version)&&Number.isSafeInteger(build)&&build>0&&SHA256.test(meta.sha256||"")&&meta.package==="com.webbasex.xstage.mobile.debug"?sameOriginFile(name,"downloads",/^X-Stage-Karaoke-Android-Mobile-v\d+\.\d+\.\d+-build\d+\.apk$/):"";
+        if(!url)throw Error("Mobile APK invalid");mobile.replaceWith(createAction("ดาวน์โหลด Mobile APK v"+version+" · Build "+build+" ↗",url,"secondary",false));
+      }).catch(()=>{if(mobile.isConnected)mobile.textContent="Mobile APK ยังไม่เผยแพร่";});
     }
     if(DOWNLOADS_ENABLED&&id==="mirror-tv"&&state.test){
       if(state.direct&&state.releaseUrl){

@@ -153,9 +153,9 @@
   async function ensureRemoteLibraries(){
     if(typeof Peer==='function'&&typeof QRCode!=='undefined')return;
     remoteLibrariesPromise ||= (async()=>{
-      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1235','xstage-peerjs',()=>typeof Peer==='function');
+      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1236','xstage-peerjs',()=>typeof Peer==='function');
       if(typeof window.XStageEnsureQrLibrary==='function')await window.XStageEnsureQrLibrary();
-      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1235','xstage-qrcode',()=>typeof QRCode!=='undefined');
+      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1236','xstage-qrcode',()=>typeof QRCode!=='undefined');
     })();
     try{await remoteLibrariesPromise;}
     catch(error){remoteLibrariesPromise=null;throw error;}
@@ -172,8 +172,10 @@
   const requestToggle=byId('remote-request-toggle');
   const requestClose=byId('remote-request-close');
   const nativeTvMode=(()=>{
-    try{return new URLSearchParams(location.search).get('source')==='android-tv'||
-      !!(window.XStageAndroid&&typeof window.XStageAndroid.requestGoogleLogin==='function');}
+    try{
+      if(window.XStageAndroid&&typeof window.XStageAndroid.requestGoogleLogin==='function')return window.XStageAndroid.isMobileEdition?.()!==true;
+      return new URLSearchParams(location.search).get('source')==='android-tv';
+    }
     catch{return false;}
   })();
   const guestPermissions={search:true,request:true,playpause:true,'volume-up':true,'volume-down':true,mute:true};
@@ -255,6 +257,7 @@
     const eq=byId('xstage-eq-preset');
     return {type:'status',...remoteCatalogStatus(),role:entry?.role==='owner'?'owner':'guest',
       ownerEmail:entry?.role==='owner'?String(ui.account?.textContent||''):'',
+      catalogSetupRequired:!!state.nativeCatalogSetupRequired,
       platform:nativeTvMode?'android-tv':'web',
       playing:!!ui.player.src&&!ui.player.paused,now:songSummary(state.current),
       queue:state.queue.slice(0,150).map(songSummary),queueCount:state.queue.length,
@@ -403,6 +406,11 @@
     if(entry.role!=='owner'){adminResult(entry,String(msg.action||''),false,'คำสั่งนี้ต้องยืนยันบัญชี Owner');return;}
     const action=String(msg.action||''),value=msg.value;
     try{
+      if(action==='retry-catalog'){
+        if(!state.accountSub||entry.ownerSub!==String(state.accountSub)||!state.token||state.tokenExpiresAt<=Date.now())throw Error('ต้องยืนยันบัญชี Owner เดิมอีกครั้ง');
+        if(!window.XStageRetryNativeCatalog?.())throw Error('จอหลักกำลังตรวจคลัง หรือยังไม่พร้อม');
+        adminResult(entry,action,true,'กำลังตรวจคลังเพลงบนจอหลัก');return;
+      }
       if(action==='previous')clickHost('previous');
       else if(action==='restart')clickHost('restart-current');
       else if(action==='next')clickHost('next');
@@ -504,9 +512,10 @@
       // Owner logout invalidates an in-flight Google verification response.
       if(!entry.approved||!entry.conn?.open||session!==activeSession||
          entry.ownerAuthGeneration!==authGeneration)return;
-      if(!profile?.sub||String(profile.sub)!==String(state.accountSub)){
+      if(!profile?.sub||profile.email_verified!==true||String(profile.sub)!==String(state.accountSub)){
         entry.role='guest';send(entry.conn,{type:'role',role:'guest',message:'บัญชี Google นี้ไม่ตรงกับบัญชีบนจอ TV'});send(entry.conn,snapshot(entry));return;
       }
+      entry.ownerSub=String(profile.sub);
       entry.role='owner';
       send(entry.conn,{type:'role',role:'owner',email:String(profile.email||ui.account?.textContent||'')});
       send(entry.conn,snapshot(entry));status('Owner ยืนยันบัญชีเดียวกับจอแล้ว');

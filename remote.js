@@ -51,7 +51,7 @@
   let nextRequestId=0;
   let reconnectTimer=0,reconnectAttempts=0;
   let lastQueueRendering='';
-  let approved=false,lastStatusAt=0,statusTimer=0,lastCatalogEpoch=null,lastCatalogCount=null;
+  let approved=false,lastStatusAt=0,statusTimer=0,lastCatalogEpoch=null,lastCatalogCount=null,setupPromptShown=false;
   function autoStatus(){
     if(document.hidden||navigator.onLine===false||connecting)return;
     if(!approved||!conn?.open){if(!reconnectTimer)scheduleReconnect();return;}
@@ -166,7 +166,7 @@
 
   function disconnected(message){
     clearConnectWatchdog();resetButtons();
-    connecting=false;connected=false;ready=false;approved=false;lastCatalogEpoch=null;lastCatalogCount=null;controls.hidden=true;setRole('guest');
+    connecting=false;connected=false;ready=false;approved=false;lastCatalogEpoch=null;lastCatalogCount=null;setupPromptShown=false;controls.hidden=true;setRole('guest');
     ownerAuthRequest++;ownerLoginBusy=false;ownerAutoAttempted=false;discardOwnerToken();
     reconnectButton.hidden=!hostId||!secret;scanLink.hidden=false;report(message,'disconnected');
     scheduleReconnect();
@@ -409,6 +409,9 @@
       lastStatusAt=Date.now();
       const wasReady=ready;
       ready=!!data.ready;
+      const catalogSetup=$('owner-drive-setup-status');
+      if(catalogSetup)catalogSetup.textContent=ready?'คลังเพลงพร้อมใช้งาน':data.catalogSetupRequired?'ยังไม่ได้รับสิทธิ์หรือไม่พบฐานเพลง · อนุญาตไฟล์เดิม แล้วกดตรวจคลังใหม่':'กำลังตรวจคลังเพลงบนจอหลัก';
+      if(!ready&&data.catalogSetupRequired&&!setupPromptShown){setupPromptShown=true;setTab('owner');}
       const catalogChanged=lastCatalogEpoch!==data.catalogEpoch||lastCatalogCount!==data.catalogCount;
       lastCatalogEpoch=data.catalogEpoch;lastCatalogCount=data.catalogCount;
       if(search.value.trim()&&ready&&(!wasReady||catalogChanged))search.dispatchEvent(new Event('input'));

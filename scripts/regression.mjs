@@ -445,13 +445,13 @@ assert.ok(app.includes('window.XStageReceiveAndroidToken'),'web app must accept 
 assert.ok(androidGradle.includes("applicationId 'com.webbasex.xstage'"),'Android TV package id must stay stable for Google Play');
 assert.ok(androidGradle.includes('minSdk 23'),'Android TV app must remain compatible with Android 10 and older supported TVs');
 assert.ok(androidGradle.includes('targetSdk 34'),'Android TV app must meet the current Google Play TV target requirement');
-assert.ok(androidManifest.includes('android.intent.category.LEANBACK_LAUNCHER'),'Android TV launcher category must be declared');
+assert.ok(androidManifest.includes('${xstageTvLauncher}')&&androidGradle.includes('android.intent.category.LEANBACK_LAUNCHER'),'TV launcher only in TV edition');
 assert.ok(androidManifest.includes('android.software.leanback')&&androidManifest.includes('android:required="false"'),'leanback must be optional so the same APK installs on tablets');
 assert.ok(androidManifest.includes('android.intent.category.LAUNCHER'),'tablet launcher category must be declared');
 assert.ok(androidManifest.includes('android.hardware.touchscreen')&&androidManifest.includes('android:required="false"'),'Android TV app must not require touchscreen hardware');
 assert.ok(androidMain.includes('addJavascriptInterface(new AndroidBridge(), "XStageAndroid")'),'native Android bridge must be exposed only inside the trusted X-Stage WebView');
 assert.ok(androidMain.includes('"android-tv" : "android-tablet"'),'Android app must identify TV versus tablet to the hosted X-Stage web runtime');
-assert.ok(androidMain.includes('Configuration.UI_MODE_TYPE_TELEVISION'),'native app must detect television mode instead of assuming every Android device is a TV');
+assert.ok(androidMain.includes('return !BuildConfig.XSTAGE_MOBILE;')&&androidGradle.includes("applicationId 'com.webbasex.xstage.mobile'"),'edition and package must be explicit');
 assert.ok(androidAuth.includes('https://oauth2.googleapis.com/device/code'),'Android TV login must use Google device authorization');
 assert.ok(androidAuth.includes('https://oauth2.googleapis.com/token'),'Android TV login must poll the Google token endpoint');
 assert.ok(androidAuth.includes('https://www.googleapis.com/auth/drive.file'),'Android TV login must keep the existing private Drive scope');
@@ -513,12 +513,12 @@ assert.ok(androidGradle.includes('inputs.file(launcherBannerSource)')&&
   !androidGradle.includes('b.fillRect(0,0,320,180)'),
   'Android TV must package the dedicated dark launcher banner without replacing the splash');
 assert.ok(androidGradle.includes('drawable-nodpi/xstage_tv_banner.png'),'TV launcher banner must use nodpi without Android density rescaling');
-assert.ok(androidGradle.includes('def label = "KARAOKE TV"')&&androidGradle.includes('g.fillPolygon([222,222,306]')&&!androidGradle.includes('g.drawImage(sourceLogo,iconLeft,iconTop,iconW,iconH,null)'),'Android launcher must render its own TV/play/remote icon, not the Web or stage-banner art');
+assert.ok(androidGradle.includes('mobileEdition ? "KARAOKE MOBILE" : "KARAOKE TV"')&&androidGradle.includes('g.fillPolygon([222,222,306]')&&!androidGradle.includes('g.drawImage(sourceLogo,iconLeft,iconTop,iconW,iconH,null)'),'Android launcher must render its own TV/play/remote icon, not the Web or stage-banner art');
 assert.ok(!androidGradle.includes('g.drawRoundRect(218,160,76,140')&&!androidGradle.includes('g.drawLine(205,398,307,398)'),'obsolete synthetic microphone launcher icon must not be regenerated');
 assert.ok(androidManifest.includes('android:roundIcon="@drawable/xstage_app_icon"')&&androidManifest.includes('android:logo="@drawable/xstage_app_icon"'),'app-grid launcher icon fallbacks must all use the new logo');
 assert.ok(androidManifest.match(/android:banner="@drawable\/xstage_tv_banner"/g)?.length===2,'activity and application must use the same official banner');
 
-assert.ok(androidManifest.includes('android.intent.category.LEANBACK_LAUNCHER')&&
+assert.ok(androidManifest.includes('${xstageTvLauncher}')&&androidGradle.includes('android.intent.category.LEANBACK_LAUNCHER')&&
           androidManifest.includes('android.intent.category.LAUNCHER'),
           'Karaoke TV must be discoverable and addable in TV Launcher app rows');
 const homeShortcut=read('android-tv/app/src/main/java/com/webbasex/xstage/TvHomeShortcut.java');
@@ -847,7 +847,7 @@ for(const asset of ['app.js','browser-midi.js','midi-pro-engine.js','ios-midi-au
 // Shared update contract: unavailable is not the same as latest, and APK installs require integrity metadata.
 assert.ok(app.includes("else setStatus('ตรวจสอบเวอร์ชันไม่สำเร็จ"),'web update must report offline or metadata failures');
 assert.ok(androidUpdate.includes('sha256.matches("[0-9a-f]{64}")'),'native APK updates must require SHA-256');
-assert.ok(androidUpdate.includes('file.matches("X-Stage-Karaoke-Android-v'),'native APK update filenames must be constrained');
+assert.ok(androidUpdate.includes('file.equals(prefix + version + "-build" + build + ".apk")')&&androidUpdate.includes('X-Stage-Karaoke-Android-Mobile-v')&&androidUpdate.includes('X-Stage-Karaoke-Android-v'),'both native APK update filenames must be constrained');
 assert.ok(androidMain.includes('uri.getPath().equals(XSTAGE_PATH_PREFIX)'),'native JavaScript bridge must limit WebView navigation to the app path');
 assert.ok(androidManifest.includes('android:screenOrientation="unspecified"'),'tablet must be allowed to rotate');
 const androidPlayMeta=JSON.parse(read('downloads/android-play-latest.json'));

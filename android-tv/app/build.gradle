@@ -2,6 +2,9 @@ plugins {
     id 'com.android.application'
 }
 
+// Two independently installable editions, with separate build output directories.
+def mobileEdition = (project.findProperty('xstageMobile') ?: 'false').toString().toBoolean()
+if (mobileEdition) layout.buildDirectory.set(layout.projectDirectory.dir('build-mobile'))
 def releaseMeta = new groovy.json.JsonSlurper().parse(rootProject.file("../version.json"))
 def tvClientId = (project.findProperty("XSTAGE_TV_OAUTH_CLIENT_ID") ?: System.getenv("XSTAGE_TV_OAUTH_CLIENT_ID") ?: "").toString()
 def tvClientSecret = (project.findProperty("XSTAGE_TV_OAUTH_CLIENT_SECRET") ?: System.getenv("XSTAGE_TV_OAUTH_CLIENT_SECRET") ?: "").toString()
@@ -19,6 +22,10 @@ android {
 
     defaultConfig {
         applicationId 'com.webbasex.xstage'
+        if (mobileEdition) applicationId 'com.webbasex.xstage.mobile'
+        manifestPlaceholders = [xstageAppLabel: mobileEdition ? 'X-Stage Karaoke Mobile' : 'X-Stage Karaoke TV',
+            xstageTvLauncher: mobileEdition ? 'android.intent.category.DEFAULT' : 'android.intent.category.LEANBACK_LAUNCHER']
+        buildConfigField 'boolean', 'XSTAGE_MOBILE', mobileEdition.toString()
         minSdk 23
         targetSdk 34
         versionCode (releaseMeta.build as Integer)
@@ -90,6 +97,7 @@ tasks.register("generateXStageTvAssets") {
     def launcherBannerSource = rootProject.file("store-assets/xstage-tv-launcher-neon.jpg")
     inputs.file(launcherBannerSource)
     inputs.file(file("build.gradle"))
+    inputs.property('mobileEdition', mobileEdition)
 
     doLast {
         // Previous builds generated an xhdpi banner. Never package both
@@ -148,7 +156,7 @@ tasks.register("generateXStageTvAssets") {
         g.drawLine(354,339,377,339)
         g.setFont(new java.awt.Font("SansSerif",java.awt.Font.BOLD,29))
         g.setColor(java.awt.Color.WHITE)
-        def label = "KARAOKE TV"
+        def label = mobileEdition ? "KARAOKE MOBILE" : "KARAOKE TV"
         def metrics = g.getFontMetrics()
         g.drawString(label, (512-metrics.stringWidth(label)).intdiv(2),456)
         g.dispose()

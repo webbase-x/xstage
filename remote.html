@@ -210,6 +210,13 @@
       <button id="owner-logout-mobile" class="admin-danger" type="button">ออกจากระบบผู้ดูแลบนมือถือ (กลับเป็น Guest)</button>
 
       <section class="admin-section">
+       <h3>ตั้งค่า Google Drive</h3>
+       <p id="owner-drive-setup-status" class="remote-state">ตรวจสถานะคลังเพลงจากจอหลัก</p>
+       <p>ใช้บัญชี Google เดียวกับจอหลัก เลือกโฟลเดอร์และไฟล์เดิมที่ต้องการอนุญาต ไม่ต้องสแกน QR เพิ่ม</p>
+       <a href="./tv-drive-consent.html" target="_blank" rel="noopener noreferrer">เปิดหน้าตั้งค่าสิทธิ์ Google Drive ↗</a>
+       <button data-admin="retry-catalog" type="button">ตรวจคลัง / โหลดฐานเพลงใหม่บนจอหลัก</button>
+      </section>
+      <section class="admin-section">
        <h3>การเล่นขั้นสูง</h3>
        <label>ตำแหน่งเล่นเพลง <input id="owner-seek" type="range" min="0" max="1000" value="0" disabled></label>
        <label>ระดับเสียง <input id="owner-volume" type="range" min="0" max="100" value="80" disabled></label>
@@ -323,9 +330,9 @@
   </section>
   <footer>Guest ไม่ต้องล็อกอิน Google และเข้าถึงได้เฉพาะคำสั่งพื้นฐาน · Owner ต้องใช้บัญชี Google เดียวกับจอ TV</footer>
  </main>
- <script src="config.js?v=1235"></script>
+ <script src="config.js?v=1236"></script>
  <script src="https://accounts.google.com/gsi/client" defer></script>
- <script src="assets/vendor/peerjs.min.js?v=1235" defer></script>
- <script src="remote.js?v=1235-owner-settings" defer></script>
+ <script src="assets/vendor/peerjs.min.js?v=1236" defer></script>
+ <script src="remote.js?v=1236-owner-drive-setup" defer></script>
 </body>
 </html>

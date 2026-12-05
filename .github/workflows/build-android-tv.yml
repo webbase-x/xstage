@@ -46,10 +46,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node.js 20
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: "20"
 
@@ -161,6 +161,7 @@ jobs:
         shell: bash
         run: |
           gradle -p android-tv clean assembleDebug assembleRelease bundleRelease --stacktrace
+          gradle -p android-tv -PxstageMobile=true clean assembleDebug assembleRelease bundleRelease --stacktrace
 
       - name: Verify APK test update identity against published build
         shell: bash
@@ -171,6 +172,9 @@ jobs:
           CERT="$(python android-tv/tools/verify_test_update.py "$TOOLS/aapt" "$TOOLS/apksigner" android-tv/app/build/outputs/apk/debug/app-debug.apk)"
           [[ "$CERT" =~ ^[a-f0-9]{64}$ ]]
           echo "APK_SIGNER_SHA256=$CERT" >> "$GITHUB_ENV"
+          MOBILE_CERT="$(python android-tv/tools/verify_mobile_update.py "$TOOLS/aapt" "$TOOLS/apksigner" android-tv/app/build-mobile/outputs/apk/debug/app-debug.apk "$CERT")"
+          [[ "$MOBILE_CERT" =~ ^[a-f0-9]{64}$ ]]
+          echo "MOBILE_SIGNER_SHA256=$MOBILE_CERT" >> "$GITHUB_ENV"
           echo "Sideload APK package, versionCode, signature and previous update identity verified."
 
       - name: Verify launcher banner, icon and splash inside built APK
@@ -200,7 +204,11 @@ jobs:
           assert (folder/'xstage_tv_splash.png').read_bytes()==source.read_bytes(),'Native splash must be exact source PNG'
           debug_apks=list(Path('android-tv/app/build/outputs/apk/debug').glob('*.apk'))
           release_apks=list(Path('android-tv/app/build/outputs/apk/release').glob('*.apk'))
-          assert debug_apks and release_apks,'Both debug and release APKs must be built'
+          mobile_debug=list(Path('android-tv/app/build-mobile/outputs/apk/debug').glob('*.apk'))
+          mobile_release=list(Path('android-tv/app/build-mobile/outputs/apk/release').glob('*.apk'))
+          assert debug_apks and release_apks and mobile_debug and mobile_release,'Both editions must build debug and release APKs'
+          debug_apks+=mobile_debug
+          release_apks+=mobile_release
           for apk in debug_apks+release_apks:
               with ZipFile(apk) as z:
                   names=z.namelist()
@@ -234,6 +242,9 @@ jobs:
             android-tv/app/build/outputs/apk/debug/*.apk
             android-tv/app/build/outputs/apk/release/*.apk
             android-tv/app/build/outputs/bundle/release/*.aab
+            android-tv/app/build-mobile/outputs/apk/debug/*.apk
+            android-tv/app/build-mobile/outputs/apk/release/*.apk
+            android-tv/app/build-mobile/outputs/bundle/release/*.aab
             android-tv/store-assets/*.png
 
       - name: Publish browser-downloadable Android test APK
@@ -245,6 +256,7 @@ jobs:
           VERSION="$(python -c "import json; print(json.load(open('version.json', encoding='utf-8'))['version'])")"
           BUILD="$(python -c "import json; print(json.load(open('version.json', encoding='utf-8'))['build'])")"
           APK_NAME="X-Stage-Karaoke-Android-v${VERSION}-build${BUILD}.apk"
+          MOBILE_APK_NAME="X-Stage-Karaoke-Android-Mobile-v${VERSION}-build${BUILD}.apk"
           # A build number identifies immutable APK bytes. Do not silently replace
           # an installed build, even when an unrelated web change triggers CI.
           if [ -f downloads/android-tv-latest.json ]; then
@@ -267,6 +279,7 @@ jobs:
               assert json.loads((pathlib.Path(folder)/'android-tv-latest.json').read_text(encoding='utf-8'))==meta, 'Legacy update feed mismatch'
           print('Existing build verified; bump version/build for new APK publication.')
           PY
+              python android-tv/tools/publish_mobile_apk.py --verify-existing
               exit 0
             fi
           fi
@@ -278,17 +291,18 @@ jobs:
           apk_name=f"X-Stage-Karaoke-Android-v{meta['version']}-build{meta['build']}.apk"
           apk=pathlib.Path('downloads')/apk_name
           info={
-            'name':'X-Stage Karaoke Android Test APK (TV + Tablet)',
+            'name':'X-Stage Karaoke TV Test APK',
             'version':meta['version'],
             'build':meta['build'],
             'file':apk.name,
             'sha256':hashlib.sha256(apk.read_bytes()).hexdigest(),
             'signer_sha256':os.environ['APK_SIGNER_SHA256'],
             'source_commit':'${{ github.sha }}',
-            'note':'Android TV/tablet test APK signed with the stable public X-Stage test key for in-place sideload updates; production Google Play signing is separate.'
+            'note':'Android TV test APK signed with the stable public X-Stage test key for in-place sideload updates; production Google Play signing is separate.'
           }
           pathlib.Path('downloads/android-tv-latest.json').write_text(json.dumps(info,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
           PY
+          python android-tv/tools/publish_mobile_apk.py
           # Compatibility for already-installed APKs that concatenated karaoke.html + downloads/.
           # Publish the exact same verified bytes and feed; never a different APK with the same build.
           mkdir -p karaoke.htmldownloads
@@ -297,6 +311,7 @@ jobs:
           cmp downloads/android-tv-latest.json karaoke.htmldownloads/android-tv-latest.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "downloads/${MOBILE_APK_NAME}" "downloads/${MOBILE_APK_NAME}.sha256" downloads/android-mobile-latest.json
           git add "downloads/${APK_NAME}" "downloads/${APK_NAME}.sha256" downloads/android-tv-latest.json "karaoke.htmldownloads/${APK_NAME}" "karaoke.htmldownloads/${APK_NAME}.sha256" karaoke.htmldownloads/android-tv-latest.json
           if git diff --cached --quiet; then
             echo "Published APK is unchanged"
@@ -314,7 +329,7 @@ jobs:
                 exit 1
               fi
               touched="$(git diff --name-only "$GITHUB_SHA" origin/main)"
-              if printf '%s\n' "$touched" | grep -Eq '^(android-tv/|version\.json$|package\.json$|[^/]+\.(js|css|html)$|assets/|scripts/|\.github/workflows/build-android-tv\.yml$|downloads/android-tv-latest\.json$|downloads/X-Stage-Karaoke-Android-|karaoke\.htmldownloads/)'; then
+              if printf '%s\n' "$touched" | grep -Eq '^(android-tv/|version\.json$|package\.json$|[^/]+\.(js|css|html)$|assets/|scripts/|\.github/workflows/build-android-tv\.yml$|downloads/android-(tv|mobile)-latest\.json$|downloads/X-Stage-Karaoke-Android-|karaoke\.htmldownloads/)'; then
                 echo "::error::Android or shared web sources changed while APK was building; rebuild from latest main"
                 exit 1
               fi

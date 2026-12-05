@@ -27,13 +27,13 @@ const first=host.indexOf('  async function verifyOwner(entry,accessToken){');
 const last=host.indexOf('\n  function approveEntry(entry){',first);
 assert.ok(first>=0&&last>first,'owner verifier must exist');
 const impl=host.slice(first,last);
-function harness({account='google-user-1',token='test',responseOk=true,remoteSub='google-user-1',pause=false}={}){
+function harness({account='google-user-1',token='test',responseOk=true,remoteSub='google-user-1',emailVerified=true,pause=false}={}){
   const messages=[],stages=[],stageSession={};
   const entry={approved:true,conn:{open:true},role:'guest',ownerAuthGeneration:0};
   let resolveFetch;
   const fetch=()=>pause
     ? new Promise(resolve=>{resolveFetch=resolve;})
-    : Promise.resolve({ok:responseOk,json:async()=>({sub:remoteSub,email:'owner@example.com'})});
+    : Promise.resolve({ok:responseOk,json:async()=>({sub:remoteSub,email:'owner@example.com',email_verified:emailVerified})});
   const verify=new Function('state','ui','send','snapshot','status','fetch','session',
     impl+'\nreturn verifyOwner;')(
       {accountSub:account},{account:{textContent:'owner@example.com'}},
@@ -41,7 +41,7 @@ function harness({account='google-user-1',token='test',responseOk=true,remoteSub
       text=>stages.push(text),fetch,stageSession);
   return {verify:()=>verify(entry,token),entry,messages,stages,
     signOut:()=>{entry.ownerAuthGeneration++;entry.role='guest';},
-    resolve:()=>resolveFetch?.({ok:true,json:async()=>({sub:remoteSub,email:'owner@example.com'})})};
+    resolve:()=>resolveFetch?.({ok:true,json:async()=>({sub:remoteSub,email:'owner@example.com',email_verified:emailVerified})})};
 }
 {
   const x=harness();
@@ -54,6 +54,11 @@ function harness({account='google-user-1',token='test',responseOk=true,remoteSub
   await x.verify();
   assert.equal(x.entry.role,'guest','wrong Google account must remain Guest');
   assert.equal(x.messages[0].role,'guest');
+}
+{
+  const x=harness({emailVerified:false});
+  await x.verify();
+  assert.equal(x.entry.role,'guest','unverified Google email must remain Guest');
 }
 {
   const x=harness({responseOk:false});
