@@ -270,7 +270,7 @@ class Decks:
                     record(app, 'medley_auxiliary_failed', deck=name)
                 except Exception:
                     pass
-        if self.shared_overlap:
+        if getattr(self, 'shared_overlap', False):
             from .asio_shared_decks import owner
             current = owner(active)
             if current is None or current.active.core.complete(current.active):
