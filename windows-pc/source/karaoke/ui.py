@@ -1232,6 +1232,8 @@ class KaraokeApp(tk.Tk):
         widget.pack(fill="x", before=self.lyric_controls)
 
     def play_pause(self):
+        from .media_resume import invalidate
+        invalidate(self)
         from .medley import toggle_random_fill
         if toggle_random_fill(self):
             return
@@ -1252,6 +1254,8 @@ class KaraokeApp(tk.Tk):
             self.show_error(error)
 
     def stop(self):
+        from .media_resume import invalidate
+        invalidate(self)
         from .medley import cancel_random_fill
         from .queue_countdown import cancel_countdown
         cancel_random_fill(self)
@@ -1267,6 +1271,8 @@ class KaraokeApp(tk.Tk):
         self.status_var.set("หยุดเพลง • กดเล่นเพื่อเริ่มเพลงเดิมอีกครั้ง")
 
     def seek_release(self, _=None):
+        from .media_resume import invalidate
+        invalidate(self)
         from .medley import cancel_random_fill
         cancel_random_fill(self)
         self.dragging = False
@@ -1607,8 +1613,11 @@ class KaraokeApp(tk.Tk):
             except Exception:logging.exception('UI_ERROR_REPORT_FAILED')
         try:
             if self.engine:
+                from .media_resume import before_pump, observe
+                before_pump(self)
                 self.engine.pump()
                 position = self.engine.position
+                observe(self, position)
                 self.time_var.set(f"{timestamp(position)} / {timestamp(self.engine.duration)}")
                 if not self.dragging:
                     self.seek_var.set(position)

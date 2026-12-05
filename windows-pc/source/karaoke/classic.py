@@ -536,9 +536,12 @@ class ClassicApp(KaraokeApp):
             self.last_snapshot = time.monotonic()
         try:
             if self.engine:
+                from .media_resume import before_pump, observe
+                before_pump(self)
                 if not isinstance(self.engine, MidiPlayer) or not self.engine._scheduler:
                     self.engine.pump()
                 position = self.engine.position
+                observe(self, position)
                 self.time_var.set(f'{timestamp(position)} / {timestamp(self.engine.duration)}')
                 if not self.dragging:
                     self.seek_var.set(position)
