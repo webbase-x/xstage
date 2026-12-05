@@ -499,24 +499,30 @@ console.log('PASS: QR countdown, expiry, cleanup and native recovery contracts')
  const make=new Function('window','google','gapi','location','fetch','$','admin','send','setTimeout','clearTimeout', source.replace('  grantButton?.addEventListener', '  grantButton?.addEventListener')+'\nreturn {openCatalogGrant};');
  // The real closure's pairing variables are provided via a lexical wrapper.
  const calls=[],nodes=new Map(),el=id=>{if(!nodes.has(id))nodes.set(id,{addEventListener(){}});return nodes.get(id);};
- let oauth,picked,parent;
- const picker={ViewId:{DOCS:'docs'},DocsViewMode:{LIST:'list'},Action:{CANCEL:'cancel',PICKED:'picked'},
+ let oauth,picked,parent,visible=false,existing=[],watchdogs=new Map(),timerId=0;
+ const picker={ViewId:{DOCS:'docs'},DocsViewMode:{LIST:'list'},Action:{CANCEL:'cancel',PICKED:'picked',ERROR:'error'},
   DocsView:class{setIncludeFolders(){return this;}setSelectFolderEnabled(){return this;}setMode(){return this;}setParent(id){parent=id;return this;}},
-  PickerBuilder:class{setAppId(){return this;}setDeveloperKey(){return this;}setOAuthToken(){return this;}setOrigin(){return this;}addView(){return this;}setTitle(){return this;}setCallback(fn){picked=fn;return this;}build(){return {setVisible(){}};}}};
+  PickerBuilder:class{setAppId(){return this;}setDeveloperKey(){return this;}setOAuthToken(){return this;}setOrigin(){return this;}addView(){return this;}setTitle(){return this;}setCallback(fn){picked=fn;return this;}build(){return {setVisible(value){visible=value;}};}}};
  const google={picker,accounts:{oauth2:{initTokenClient(opts){oauth=opts;return{requestAccessToken(){}};},hasGrantedAllScopes(){return true;}}}};
  const gapi={load(_,opts){opts.callback();}};
  let identity='owner@example.com',file={id:'file123',name:'songs.sqlite3',parents:['folder123'],size:'100'};
- const fetch=async url=>({ok:true,json:async()=>url.includes('userinfo')?{email:identity,email_verified:true}:file});
+ const fetch=async url=>({ok:true,json:async()=>url.includes('userinfo')?{email:identity,email_verified:true}:url.includes('/files?')?{files:existing}:file});
  const win={google,gapi,XSTAGE_CONFIG:{googleClientId:'client',googleAppId:'123',googlePickerApiKey:'key'}};
  const create=new Function('window','google','gapi','location','fetch','$','admin','send','setTimeout','clearTimeout',
   "let role='owner',approved=true,conn={open:true},rememberedOwner={email:'owner@example.com'};\n"+source+"\ncatalogDbFolder='folder123';catalogOwnerEmail='owner@example.com';return {openCatalogGrant};");
- const flow=create(win,google,gapi,{origin:'https://example.com'},fetch,el,(...v)=>calls.push(v),()=>{},()=>0,()=>{});
+ const flow=create(win,google,gapi,{origin:'https://example.com'},fetch,el,(...v)=>calls.push(v),()=>{},(fn)=>{watchdogs.set(++timerId,fn);return timerId;},id=>watchdogs.delete(id));
  flow.openCatalogGrant();await oauth.callback({access_token:'private-token'});assert.equal(parent,'folder123');
  await picked({action:'picked',docs:[{id:'file123'}]});
  assert.deepEqual(calls,[['retry-catalog','file123']]);
  flow.openCatalogGrant();await oauth.callback({access_token:'private-token'});file={...file,parents:['wrongfolder']};
  await picked({action:'picked',docs:[{id:'file123'}]});assert.equal(calls.length,1);
  flow.openCatalogGrant();identity='other@example.com';await oauth.callback({access_token:'private-token'});assert.equal(calls.length,1);
+ identity='owner@example.com';file={...file,parents:['folder123']};existing=[file];win.XSTAGE_CONFIG.googlePickerApiKey='';
+ flow.openCatalogGrant();await oauth.callback({access_token:'private-token'});assert.equal(calls.length,2,'existing grant works without Picker key');assert.equal(visible,false);
+ existing=[];win.XSTAGE_CONFIG.googlePickerApiKey='key';flow.openCatalogGrant();await oauth.callback({access_token:'private-token'});assert.equal(visible,true);
+ await picked({action:'error'});assert.equal(visible,false);assert.equal(nodes.get('owner-grant-db').disabled,false);assert.equal(calls.length,2);
+ flow.openCatalogGrant();await oauth.callback({access_token:'private-token'});assert.equal(visible,true);for(const fn of [...watchdogs.values()])fn();assert.equal(visible,false);assert.equal(nodes.get('owner-grant-db').disabled,false);
+ await picked({action:'picked',docs:[{id:'file123'}]});assert.equal(calls.length,2,'expired Picker callback must not grant');
  const native=segment(app,'    const grant=state.nativeCatalogGrant;','    if(authId!==state.authId)return;');
  const verify=new Function('state','account','root','dbId','canonical','nativeCatalogBridgeAvailable','googleFetch','requestHeaders','driveError','token',
    'return (async()=>{\n'+native+'\nreturn canonical;})()');
