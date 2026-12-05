@@ -35,6 +35,8 @@ final class GoogleDeviceAuth {
     private static final String DEVICE_ENDPOINT = "https://oauth2.googleapis.com/device/code";
     private static final String TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
     private static final String REVOKE_ENDPOINT = "https://oauth2.googleapis.com/revoke";
+    private static final String WEB_ENDPOINT = "https://xnpzkhjodokvcgzovlxx.supabase.co/functions/v1/xstage-tv-oauth";
+    private static final String WEB_PREFIX = "web1.";
     private static final String SCOPE = "openid email https://www.googleapis.com/auth/drive.file";
 
     private final GoogleTokenStore tokenStore;
@@ -107,6 +109,26 @@ final class GoogleDeviceAuth {
         });
     }
 
+    synchronized void exchangeWebCode(String code, String verifier) {
+        final int run = generation.incrementAndGet();
+        cancelActiveJob();
+        if (code == null || !code.matches("[A-Za-z0-9._~/-]{10,2048}") || verifier == null || !verifier.matches("[a-f0-9]{64}")) {
+            error(run, "รหัส OAuth ไม่ถูกต้อง"); return;
+        }
+        activeAuthJob = executor.submit(() -> {
+            try {
+                if (!registerWorker(run)) return;
+                JSONObject token = postForm(WEB_ENDPOINT, mapOf("action","exchange","code",code,"verifier",verifier));
+                String access = token.optString("access_token"), session = token.optString("session");
+                if (access.isEmpty() || !session.startsWith(WEB_PREFIX)) throw new IllegalStateException(readError(token,"Google OAuth exchange failed"));
+                synchronized(this){if(!isCurrent(run))return;tokenStore.write(session);}
+                long expiry = token.optLong("expires_in",3600L);
+                main.post(()->{if(isCurrent(run))listener.onToken(access,expiry);});
+            } catch(Exception e){if(isCurrent(run))error(run,readable(e));}
+            finally { synchronized(this){if(activeWorker==Thread.currentThread())activeWorker=null;} }
+        });
+    }
+
     synchronized void restoreSession() {
         final int run = generation.incrementAndGet();
         cancelActiveJob();
@@ -115,7 +137,7 @@ final class GoogleDeviceAuth {
             error(run, "ไม่มีเซสชัน Google ที่บันทึกไว้ · กรุณาเข้าสู่ระบบผ่าน QR ใหม่");
             return;
         }
-        if (!configured()) {
+        if (!refreshToken.startsWith(WEB_PREFIX) && !configured()) {
             error(run, "ยังไม่ได้ตั้งค่า Google OAuth สำหรับ Android build · โปรดตรวจสอบ APK และการตั้งค่าผู้ดูแล");
             return;
         }
@@ -123,7 +145,9 @@ final class GoogleDeviceAuth {
         activeAuthJob = executor.submit(() -> {
             try {
                 if (!registerWorker(run)) return;
-                JSONObject token = postWithRetry(run, TOKEN_ENDPOINT, mapOf(
+                JSONObject token = refreshToken.startsWith(WEB_PREFIX)
+                        ? postWithRetry(run, WEB_ENDPOINT, mapOf("action","refresh","session",refreshToken))
+                        : postWithRetry(run, TOKEN_ENDPOINT, mapOf(
                         "client_id", BuildConfig.XSTAGE_TV_OAUTH_CLIENT_ID,
                         "client_secret", BuildConfig.XSTAGE_TV_OAUTH_CLIENT_SECRET,
                         "refresh_token", refreshToken,
@@ -136,7 +160,7 @@ final class GoogleDeviceAuth {
                     synchronized (this) { if (isCurrent(run) && "invalid_grant".equals(code)) tokenStore.clear(); }
                     throw new IllegalStateException(readError(token, "กู้คืน Google Login ไม่สำเร็จ"));
                 }
-                String rotated = token.optString("refresh_token");
+                String rotated = refreshToken.startsWith(WEB_PREFIX) ? token.optString("session") : token.optString("refresh_token");
                 synchronized (this) { if (!isCurrent(run)) return; if (!rotated.isEmpty()) tokenStore.write(rotated); }
                 long expiresIn = token.optLong("expires_in", 3600L);
                 main.post(() -> { if (isCurrent(run)) listener.onToken(accessToken, expiresIn); });
@@ -157,7 +181,8 @@ final class GoogleDeviceAuth {
         }
         executor.execute(() -> {
             try {
-                postForm(REVOKE_ENDPOINT, mapOf("token", refreshToken));
+                if(refreshToken.startsWith(WEB_PREFIX))postForm(WEB_ENDPOINT,mapOf("action","revoke","session",refreshToken));
+                else postForm(REVOKE_ENDPOINT, mapOf("token", refreshToken));
             } catch (Exception ignored) {
                 // Local sign-out still completes even if Google is temporarily unreachable.
             }
