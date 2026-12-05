@@ -1010,6 +1010,8 @@ class PlaybackApp(PerformanceFeatures,ClassicApp):
 
     def refresh_library(self):
         self.search_after = None
+        if getattr(self, "_catalog_switching", False) or self._search_stopping:
+            return
         self.search_revision += 1
         self.search_pending = True
         self._search_paging.reset(self.search_revision)

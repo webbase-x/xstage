@@ -65,7 +65,7 @@ def open_builder(app, initial_root=None, *, parent=None):
     ttk.Label(step2, text="ฐานหลัก PC: " + str(Path(getattr(app, "home", app.data_dir)) / "DB" / "songs.sqlite3"), style="Catalog.Muted.TLabel", wraplength=540).pack(anchor="w", pady=5)
     full_verify = tk.BooleanVar(value=False)
     report_path = tk.StringVar(value="")
-    ttk.Label(step2, text="สร้างจากไฟล์เพลงโดยตรง · เปิดโปรแกรมใหม่เมื่อสร้างเสร็จ",
+    ttk.Label(step2, text="สร้างจากไฟล์เพลงโดยตรง · ใช้ฐานใหม่ทันทีเมื่อสร้างเสร็จ",
               style="Catalog.Muted.TLabel", wraplength=540).pack(anchor="w")
     status = tk.StringVar(value="เลือกต้นทางเพลง แล้วสร้างฐาน PC · คัดลอกฐานไป Drive ได้ภายหลัง")
     status_label = ttk.Label(step2, textvariable=status, style="Catalog.TLabel", wraplength=540, font=("Leelawadee UI", 11, "bold"))
@@ -87,6 +87,10 @@ def open_builder(app, initial_root=None, *, parent=None):
     buttons.pack(fill="x")
     online_actions = ttk.Frame(step3, style="Catalog.TFrame")
     online_actions.pack(fill="x", pady=4)
+    drive_status = tk.StringVar(value="ยังไม่ได้ส่งฐานไป Drive")
+    ttk.Label(step3, textvariable=drive_status, style="Catalog.Muted.TLabel", wraplength=540).pack(fill="x", pady=(4, 2))
+    drive_progress = ttk.Progressbar(step3, mode="determinate", maximum=100, style="Catalog.Horizontal.TProgressbar")
+    drive_progress.pack(fill="x", pady=(2, 4))
     advanced = ttk.Frame(frame, padding=8, style="Catalog.TFrame")
     def toggle_advanced():
         if advanced.winfo_manager():
@@ -170,7 +174,7 @@ def open_builder(app, initial_root=None, *, parent=None):
                 "ไม่คำนวณ MD5 ของเพลงในโหมดปกติ · ตรวจรายละเอียดเมื่อเปิดเล่น\n"
                 "ไฟล์ที่เปลี่ยนเนื้อหาแต่ขนาดเท่าเดิมอาจตรวจไม่พบระหว่างส่งออนไลน์\n"
                 "ต้นทาง: " + str(source) + "\n"
-                "ไม่คัดลอกเพลงหรือเชื่อม Google Drive\nเปิดโปรแกรมใหม่เพื่อใช้ฐานที่สร้าง" +
+                "ไม่คัดลอกเพลงหรือเชื่อม Google Drive\nเปิดใช้ฐานใหม่ทันทีเมื่อสร้างเสร็จ" +
                 "\nหาก XMID อ่านไม่ได้ ให้สร้างจากเพลงที่ผ่านและแสดงรายงาน\nเพลงเดิมที่อ่านไม่ได้อาจไม่อยู่ในฐานใหม่ แต่ไม่ลบไฟล์ต้นฉบับ\nกด Yes เพื่อยืนยันเงื่อนไขนี้",
                 parent=panel, default="no"):
             return
@@ -252,26 +256,16 @@ def open_builder(app, initial_root=None, *, parent=None):
                         str(result["pending_drive_ids"])+" รายการ"+summary+" · กดยืนยันสร้างฐาน")
                 else:
                     state["approved"] = None
-                    app.settings["pending_online_master"] = {
+                    pending = {
                         "root": result["root"], "generation": result["generation"],
                         "source_songs": str(selected_source), "local_only": True}
+                    app.settings["pending_online_master"] = pending
                     app.settings.pop("pending_pc_only", None)
-                    app.save_settings()
                     app.settings["catalog_source"] = requested
                     app.save_settings()
-                    messagebox.showinfo("สร้างฐานเพลงแล้ว" if rejected else "สร้างฐานเพลงสำเร็จ",
-                        ("ฐานไม่ครบ · ข้าม XMID " + str(len(rejected)) + " รายการ\n" + (report or report_error) if rejected else "สร้างฐาน SQLite ร่วมสำเร็จ") + " · ไม่ได้ส่งไป Drive" +
-                        "\nเปิดโปรแกรมใหม่เพื่อใช้งานฐานหลักใน DB/songs.sqlite3",
-                        parent=panel)
-                    status.set(("ฐาน SQLite ไม่เปลี่ยนแปลง " if result.get("unchanged") else "อัปเดต SQLite สำเร็จ ")+str(result["accepted"]) +
-                               " เพลง" + summary +
-                               " · เปิดโปรแกรมใหม่เพื่อใช้ฐาน PC")
-                    if getattr(app, "shared_drive_mode", False):
-                        try:
-                            app.refresh_library()
-                            app.refresh_queue()
-                        except (OSError, ValueError):
-                            pass
+                    status.set("บันทึกฐานสำเร็จ · กำลังเปิดใช้ฐานใหม่…")
+                    drive_status.set("รอเปิดใช้ฐาน PC ก่อนส่ง")
+                    open_pending(pending, f"อัปเดต SQLite สำเร็จ · พร้อมเล่น {result['accepted']:,} เพลง" + summary)
             try:
                 app.after(0, finish)
             except RuntimeError:
@@ -287,6 +281,47 @@ def open_builder(app, initial_root=None, *, parent=None):
     cancel = ttk.Button(buttons, style="Catalog.Cancel.TButton", text="หยุดอย่างปลอดภัย",
                         command=stop.set, state="disabled")
     cancel.pack(anchor="w", pady=3)
+    def open_pending(pending, success_message):
+        state["busy"] = True
+        app._shared_build_busy = True
+        for button in (inspect, confirm, export_button, sync_button, import_button):
+            button.configure(state="disabled")
+        from .live_catalog_activation import activate_live
+        def completed(path, error):
+            state["busy"] = False
+            app._shared_build_busy = False
+            if state["closed"]:
+                return
+            for button in (inspect, confirm, export_button, sync_button, import_button):
+                button.configure(state="normal")
+            if error:
+                status.set("บันทึกฐานแล้ว · เปิดใช้ยังไม่สำเร็จ: " + str(error))
+                drive_status.set("ยังไม่ส่งฐานเดิม · กดเปิดฐานที่บันทึกไว้")
+                retry_activation.pack(anchor="w", pady=3)
+            else:
+                retry_activation.pack_forget()
+                status.set(success_message)
+                drive_status.set("ฐาน PC พร้อม · กดส่งฐานร่วมไป Drive ได้ทันที")
+                drive_progress.configure(value=0)
+        activate_live(app, pending, completed)
+
+    def retry_pending_activation():
+        if state["busy"] or getattr(app, "_shared_build_busy", False):
+            return
+        pending = app.settings.get("pending_online_master")
+        if not pending:
+            retry_activation.pack_forget()
+            return
+        if not pending.get("local_only") or pending.get("reconcile_ticket"):
+            status.set("ฐานรอเปิดชนิดนี้ต้องเปิดโปรแกรมใหม่ตามขั้นตอนเดิม")
+            return
+        status.set("กำลังเปิดใช้ฐานที่บันทึกไว้…")
+        open_pending(pending, "อัปเดต SQLite สำเร็จ · พร้อมค้นหาและเล่นเพลง")
+
+    retry_activation = ttk.Button(buttons, text="เปิดฐานที่บันทึกไว้", command=retry_pending_activation, style="Catalog.Accent.TButton")
+    if app.settings.get("pending_online_master"):
+        retry_activation.pack(anchor="w", pady=3)
+
     def export_database():
         if state["busy"] or getattr(app, "_shared_build_busy", False) or getattr(app, "scanning", False):
             return
@@ -294,7 +329,7 @@ def open_builder(app, initial_root=None, *, parent=None):
             status.set("ดัชนีเร็ว PC ส่งออนไลน์ไม่ได้ · สร้างฐานร่วมและเปิดโปรแกรมใหม่ก่อน")
             return
         if app.settings.get("pending_online_master"):
-            status.set("เปิดโปรแกรมใหม่เพื่อใช้ฐานที่เพิ่งสร้างก่อนคัดลอก")
+            retry_pending_activation()
             return
         if not target.get():
             change_target()
@@ -324,7 +359,29 @@ def open_builder(app, initial_root=None, *, parent=None):
         confirm.configure(state="disabled")
         export_button.configure(state="disabled")
         cancel.configure(state="normal")
-        status.set("กำลังตรวจและคัดลอกฐาน SQLite ไป Google Drive…")
+        drive_progress.configure(mode="determinate", value=0)
+        drive_status.set("กำลังเตรียมฐาน SQLite เพื่อส่งไป Drive…")
+        def export_progress(info):
+            def paint():
+                if state["closed"]:
+                    return
+                phase, amount, total = info["phase"], info["done"], info["total"]
+                if phase == "assets":
+                    drive_status.set(f"ตรวจตำแหน่งเพลงใน Drive · {amount:,} / {total:,} ไฟล์")
+                elif phase == "copy":
+                    drive_status.set(f"คัดลอกฐาน · {amount/1048576:.1f} / {total/1048576:.1f} MiB")
+                elif phase == "verify":
+                    drive_status.set("คัดลอกแล้ว · กำลังตรวจสำเนาและเผยแพร่ไฟล์")
+                elif phase == "prepare_copy":
+                    drive_status.set("ตรวจตำแหน่งเพลงเสร็จ · กำลังเตรียมสำเนาฐาน")
+                elif phase == "prepare":
+                    drive_status.set("กำลังเตรียมฐาน SQLite…")
+                if total:
+                    drive_progress.configure(value=min(100, amount*100/total))
+            try:
+                app.after(0, paint)
+            except RuntimeError:
+                pass
         def worker():
             from .local_master import export_portable
             try:
@@ -332,7 +389,7 @@ def open_builder(app, initial_root=None, *, parent=None):
                 result = export_portable(app.home, root, overwrite=overwrite, cancel=stop,
                                          on_unchanged=lambda: unchanged.append(True),
                                          expected_revision=expected_revision,
-                                         allow_catalog_removals=allow_catalog_removals)
+                                         allow_catalog_removals=allow_catalog_removals, progress=export_progress)
                 exported = True
                 message = ("ฐาน SQLite เหมือนเดิม · ไม่ส่งซ้ำ: " if unchanged else
                            "คัดลอกฐานสำเร็จ · รอ Google Drive ซิงก์: ") + str(result)
@@ -350,7 +407,8 @@ def open_builder(app, initial_root=None, *, parent=None):
                     confirm.configure(state="normal")
                     export_button.configure(state="normal")
                     cancel.configure(state="disabled")
-                    status.set(message)
+                    drive_progress.configure(value=100 if exported else 0)
+                    drive_status.set(message)
             try:
                 app.after(0, done)
             except RuntimeError:
