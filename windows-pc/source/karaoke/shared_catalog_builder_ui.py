@@ -391,6 +391,10 @@ def open_builder(app, initial_root=None, *, parent=None):
                     parent=panel, default="cancel")
             if both is None:
                 return
+            merge_candidate = both and messagebox.askyesno("สร้างสำเนาฐานผลรวม",
+                "หลังซิงก์ไฟล์ ให้ตรวจและรวมรายการเพลงที่ไม่ขัดแย้งเป็นสำเนา SQLite ใหม่ใน App/DB?\\n"
+                "ไม่เขียนทับ ไม่เปิดใช้ ไม่ส่งฐานอัตโนมัติ · รายการขัดแย้งต้องตรวจเอง",
+                parent=panel, default="no")
         except (ValueError, OSError) as exc:
             status.set(str(exc))
             return
@@ -414,6 +418,15 @@ def open_builder(app, initial_root=None, *, parent=None):
                             " · ไฟล์พร้อมแล้ว · ยังไม่รวมฐาน PC/Drive")
                 if result.get("conflicts"):
                     message += " · " + result["conflicts"][0]
+                if merge_candidate and not result["conflict"]:
+                    from .catalog_reconciliation import reconcile
+                    merged = reconcile(app.home, source, root, stage=True, cancel=stop)
+                    if merged["conflict_count"]:
+                        message += " · ฐานขัดแย้ง " + str(merged["conflict_count"]) + " รายการ"
+                        message += " · " + str(merged["conflicts"][0][0])
+                    else:
+                        message += " · สำเนาผลรวม " + str(merged["songs"]) + " เพลง: " + merged["candidate"]
+                        message += " · ยังไม่เปิดใช้หรือส่ง Cloud"
             except Exception as exc:
                 message = "ไม่สำเร็จ · " + str(exc)
             def done():
