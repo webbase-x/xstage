@@ -62,7 +62,7 @@ def _asset_refs(row):
             yield native[key]
 
 
-def _rows(dbfile):
+def _rows(dbfile, *, allow_path_size=False):
     """Yield each verified physical asset once, including Online media pairs.
 
     The primary reference must match the indexed path. Every additional
@@ -72,6 +72,9 @@ def _rows(dbfile):
     with closing(sqlite3.connect(dbfile.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
         for path, payload in db.execute("SELECT path,payload FROM songs ORDER BY ordinal"):
             row = json.loads(payload)
+            path_only = row.get('identityMode') == 'path-size-v1'
+            if path_only and not allow_path_size:
+                raise ValueError('ฐานแบบพาธและขนาดไม่รองรับการซิงก์แก้ไข/ลบที่ต้องยืนยันเนื้อหา')
             primary = next((row.get(key) for key in ("xmid", "xsk", "midi", "audio", "video")
                             if isinstance(row.get(key), dict) and row[key].get("path")), None)
             if primary is None or primary.get("path") != path:
@@ -87,9 +90,9 @@ def _rows(dbfile):
                 if isinstance(size, str) and size.isascii() and size.isdecimal():
                     size = int(size)
                 digest = str(media.get("md5Checksum", "")).lower()
-                if type(size) is not int or size < 1 or len(digest) != 32 or any(c not in "0123456789abcdef" for c in digest):
+                if type(size) is not int or size < 1 or (not path_only and (len(digest) != 32 or any(c not in "0123456789abcdef" for c in digest))):
                     raise ValueError("ข้อมูลตรวจสอบไฟล์ไม่ครบ: " + asset)
-                expected = (size, digest)
+                expected = (size, None if path_only else digest)
                 folded = asset.casefold()
                 previous = seen.get(folded)
                 if previous is not None:

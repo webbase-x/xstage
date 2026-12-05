@@ -274,5 +274,15 @@ await assert.rejects(codec.create('snapshot',[{...pcPending,ncnSource:{
 }}],[],'bad'),/NCN ไม่ครบ MID\/LYR\/CUR/,
   'Reject an incomplete native NCN trio before publication');
 
+
+const quickRecord={...pcPending,identityMode:'path-size-v1',midiHash:null,
+  xmid:{fileId:'',path:pcPending.xmid.path,size:1024}};
+const quickBytes=await codec.create('snapshot',[quickRecord],[],'path-size');
+const quickCatalog=await codec.read(quickBytes);
+assert.equal(quickCatalog.songs[0].identityMode,'path-size-v1');
+assert.equal(quickCatalog.songs[0].xmid.md5Checksum,undefined);
+await assert.rejects(codec.create('snapshot',[{...quickRecord,xmid:{...quickRecord.xmid,size:0}}]),/ขนาด/);
+await assert.rejects(codec.create('snapshot',[{...quickRecord,identityMode:undefined}]),/MD5/);
+
 await assert.rejects(codec.read(new Uint8Array(400)),/ไม่ใช่ฐานข้อมูล SQLite3/);
 console.log('PASS: real SQLite3 binary (SQLite format 3), schema, single canonical snapshot, legacy delta reader, Thai titles, integrity and corruption guard');

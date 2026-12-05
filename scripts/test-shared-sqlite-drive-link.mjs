@@ -78,6 +78,18 @@ await assert.rejects(resolver(corrupt,token),/MD5/);
 assert.equal(corrupt.pendingDriveLink,true);
 assert.equal(corrupt.midi.fileId,'staleId123');
 assert.equal(corrupt.ncnSource.lyr.fileId,'staleId123');
+
+// Explicit path-size catalog does not require a content hash.
+// Old records without this flag must still reject a missing MD5.
+const quick=song();quick.identityMode='path-size-v1';delete quick.xmid.md5Checksum;
+await resolver(quick,token);
+assert.equal(quick.xmid.fileId,'actualDriveSong100');
+const wrongQuick=song();wrongQuick.identityMode='path-size-v1';delete wrongQuick.xmid.md5Checksum;
+wrongQuick.xmid.size=299;
+await assert.rejects(resolver(wrongQuick,token),/ขนาด/);
+const legacyWithoutHash=song();delete legacyWithoutHash.xmid.md5Checksum;
+await assert.rejects(resolver(legacyWithoutHash,token),/MD5/);
+
 const duplicate=song();
 files.push({...files.find(x=>x.id==='actualDriveSong100'),id:'otherDriveSong101'});
 await assert.rejects(resolver(duplicate,token),/ซ้ำ\/ไม่พบ/);

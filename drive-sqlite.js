@@ -158,6 +158,7 @@ async function create(kind,songs,removes=[],generation=''){
         // freshly copied package has no Drive API file ID yet: the web player
         // must bind it by verified canonical path, size and package MD5.
         const pending=row.pendingDriveLink===true;
+        const pathOnly=row.identityMode==='path-size-v1';
         if(pending){
           const refs=['xmid','xsk','midi','audio','video','lyrics','originalVideo','cursor']
             .map(key=>row[key]).filter(asset=>asset!=null);
@@ -171,7 +172,7 @@ async function create(kind,songs,removes=[],generation=''){
           for(const asset of refs){
             if(typeof asset!=='object'||typeof asset.path!=='string'||
                !asset.path.startsWith('SONGS/')||!safeRelativePath(asset.path.slice(6))||
-               !/^[a-f0-9]{32}$/i.test(String(asset.md5Checksum||''))||
+               (!pathOnly&&!/^[a-f0-9]{32}$/i.test(String(asset.md5Checksum||'')))||
                !Number.isSafeInteger(Number(asset.size))||Number(asset.size)<1)
               fail('ไฟล์ประกอบเพลงจาก PC ไม่มีพาธ/MD5/ขนาดที่ตรวจสอบได้: '+row.webSongId);
           }
@@ -180,7 +181,7 @@ async function create(kind,songs,removes=[],generation=''){
           .find(item=>item?.path&&(item?.fileId||pending));
         if(!sourceMedia||(!sourceMedia.fileId&&!pending))
           fail('เพลงไม่มี Drive File ID และตำแหน่งไฟล์ที่ตรวจสอบได้: '+row.webSongId);
-        if(pending&&(!/^[a-f0-9]{32}$/i.test(String(sourceMedia.md5Checksum||''))||
+        if(pending&&((!pathOnly&&!/^[a-f0-9]{32}$/i.test(String(sourceMedia.md5Checksum||'')))||
           !Number.isSafeInteger(Number(sourceMedia.size))||Number(sourceMedia.size)<1))
           fail('เพลงที่สร้างจาก PC ไม่มี MD5/ขนาดไฟล์ที่ยืนยันได้: '+row.webSongId);
         const mediaPath=sourceMedia.path;
