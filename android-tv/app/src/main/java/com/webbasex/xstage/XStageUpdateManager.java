@@ -243,7 +243,9 @@ final class XStageUpdateManager {
     }
 
     private LatestUpdate fetchLatest() throws Exception {
-        URL endpoint = updateUrl("downloads/android-tv-latest.json?t=" + System.currentTimeMillis());
+        URL endpoint = BuildConfig.XSTAGE_MOBILE
+                ? updateUrl("downloads/android-mobile-latest.json?t=" + System.currentTimeMillis())
+                : updateUrl("downloads/android-tv-latest.json?t=" + System.currentTimeMillis());
         HttpURLConnection connection = (HttpURLConnection) endpoint.openConnection();
         connection.setRequestMethod("GET");
         connection.setConnectTimeout(12000);
@@ -274,9 +276,12 @@ final class XStageUpdateManager {
         if (build <= 0 || !version.matches("[0-9]+[.][0-9]+[.][0-9]+")) {
             throw new IllegalStateException("ข้อมูลเวอร์ชัน APK ไม่สมบูรณ์");
         }
-        if (!file.matches("X-Stage-Karaoke-Android-v[0-9A-Za-z._-]+-build[0-9]+\\.apk")
-                || !file.equals("X-Stage-Karaoke-Android-v" + version + "-build" + build + ".apk")) {
-            throw new IllegalStateException("ชื่อไฟล์ APK ไม่ถูกต้อง");
+        String prefix = BuildConfig.XSTAGE_MOBILE ? "X-Stage-Karaoke-Android-Mobile-v" : "X-Stage-Karaoke-Android-v";
+        if (!file.equals(prefix + version + "-build" + build + ".apk")) {
+            throw new IllegalStateException("ชื่อไฟล์ APK ไม่ตรงกับรุ่นที่ติดตั้ง");
+        }
+        if (BuildConfig.XSTAGE_MOBILE && !activity.getPackageName().equals(json.optString("package"))) {
+            throw new IllegalStateException("ข้อมูล APK Mobile package ไม่ตรงกับแอป");
         }
         if (!sha256.matches("[0-9a-f]{64}")) {
             throw new IllegalStateException("ไม่มี SHA-256 สำหรับตรวจสอบ APK อัปเดต");
@@ -293,7 +298,7 @@ final class XStageUpdateManager {
             if (!directory.exists() && !directory.mkdirs()) {
                 throw new IllegalStateException("สร้างโฟลเดอร์อัปเดตไม่สำเร็จ");
             }
-            File target = new File(directory, "X-Stage-Karaoke-Android-TV-" + update.version + ".apk");
+            File target = new File(directory, update.fileName);
             if (target.exists() && !target.delete()) {
                 throw new IllegalStateException("ลบไฟล์อัปเดตเก่าไม่สำเร็จ");
             }
@@ -367,6 +372,10 @@ final class XStageUpdateManager {
                         file.delete();
                         throw new IllegalStateException("ไฟล์อัปเดตไม่ผ่านการตรวจสอบ SHA-256");
                     }
+                }
+                android.content.pm.PackageInfo candidate = activity.getPackageManager().getPackageArchiveInfo(file.getAbsolutePath(), 0);
+                if (candidate == null || !activity.getPackageName().equals(candidate.packageName)) {
+                    throw new IllegalStateException("APK ไม่ตรงกับรุ่นที่ติดตั้ง");
                 }
                 Uri uri = manager.getUriForDownloadedFile(id);
                 if (uri == null) throw new IllegalStateException("Android ไม่คืน URI ของไฟล์อัปเดต");

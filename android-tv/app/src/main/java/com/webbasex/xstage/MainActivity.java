@@ -374,12 +374,8 @@ public final class MainActivity extends Activity {
     }
 
     private boolean isTelevisionDevice() {
-        UiModeManager uiModeManager = (UiModeManager) getSystemService(UI_MODE_SERVICE);
-        if (uiModeManager != null
-                && uiModeManager.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION) {
-            return true;
-        }
-        return getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+        // Edition is fixed by the installed APK, never inferred from screen or emulator hardware.
+        return !BuildConfig.XSTAGE_MOBILE;
     }
 
     private String buildAppUrl() {
@@ -841,6 +837,9 @@ public final class MainActivity extends Activity {
             // UI-thread handoff from the signed, trusted Karaoke WebView.
             runOnUiThread(() -> TvHomeShortcut.request(MainActivity.this));
         }
+
+        @JavascriptInterface
+        public boolean isMobileEdition() { return BuildConfig.XSTAGE_MOBILE; }
 
         @JavascriptInterface
         public boolean isAndroidTvApp() {

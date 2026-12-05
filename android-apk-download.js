@@ -6,6 +6,7 @@
   const apkMenuLink=$('android-tv-apk-download'),dialog=$('xstage-apk-dialog');
   const content=$('xstage-apk-content'),closeButton=$('xstage-apk-close'),title=$('xstage-apk-title');
   const ANDROID_TV_LATEST_URL='./downloads/android-tv-latest.json';
+  const ANDROID_MOBILE_LATEST_URL='./downloads/android-mobile-latest.json';
   const ANDROID_APK_NEVER_ASK_KEY='xstage-android-apk-never-ask-v1';
   const ANDROID_APK_OFFERED_KEY='xstage-android-apk-offered-build-v1';
   let verifiedAndroidApk=null,apkRefreshInFlight=null;
@@ -42,7 +43,8 @@
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),APK_METADATA_TIMEOUT_MS);
     try{
-      const metaUrl=new URL(ANDROID_TV_LATEST_URL,location.href);
+      const mobile=Number(navigator.maxTouchPoints||0)>0;
+      const metaUrl=new URL(mobile?ANDROID_MOBILE_LATEST_URL:ANDROID_TV_LATEST_URL,location.href);
       metaUrl.searchParams.set('_',String(Date.now()));
       const response=await fetch(metaUrl,{cache:'no-store',signal:controller.signal});
       if(!response.ok)throw Error('HTTP '+response.status);
@@ -51,16 +53,16 @@
       const version=String(meta?.version||'').trim();
       const build=Number(meta?.build);
       const hash=String(meta?.sha256||'').trim();
-      if(!/^X-Stage-Karaoke-Android(?:-TV)?-v[0-9A-Za-z._-]+-build[0-9]+\.apk$/.test(file)||
+      if(!/^X-Stage-Karaoke-Android(?:-TV|-Mobile)?-v[0-9A-Za-z._-]+-build[0-9]+\.apk$/.test(file)||
         !/^\d+\.\d+\.\d+$/.test(version)||!Number.isSafeInteger(build)||build<1||
-        !new Set(['X-Stage-Karaoke-Android-v'+version+'-build'+build+'.apk',
-          'X-Stage-Karaoke-Android-TV-v'+version+'-build'+build+'.apk']).has(file)||
+        !(mobile?file==='X-Stage-Karaoke-Android-Mobile-v'+version+'-build'+build+'.apk':new Set(['X-Stage-Karaoke-Android-v'+version+'-build'+build+'.apk',
+          'X-Stage-Karaoke-Android-TV-v'+version+'-build'+build+'.apk']).has(file))||
         !/^[a-fA-F0-9]{64}$/.test(hash))throw Error('ข้อมูล APK ไม่ผ่านการตรวจสอบ');
       verifiedAndroidApk={url:new URL('./downloads/'+file,location.href).href,file,version,build};
       if(apkMenuLink){
         apkMenuLink.href=verifiedAndroidApk.url;
         apkMenuLink.download=file;
-        apkMenuLink.textContent='ดาวน์โหลด Android APK v'+version+' (Build '+build+')';
+        apkMenuLink.textContent='ดาวน์โหลด Android '+(mobile?'Mobile':'TV')+' APK v'+version+' (Build '+build+')';
         apkMenuLink.hidden=!isAndroidBrowser();
       }
       return verifiedAndroidApk;

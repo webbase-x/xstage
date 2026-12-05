@@ -314,7 +314,9 @@ const nativeMeter=read('native-audio-meter.js');
 {
   const detect=segment(app,'function isNativeAndroidTvMode(){','function setupNativeAndroidTvUi(){');
   const mode=new Function('androidTvNativeBridgeReady','window','location',detect+'return isNativeAndroidTvMode();');
-  assert.equal(mode(()=>true,{XStageAndroid:{isAndroidTvApp:()=>false}},{search:'?source=android-tablet'}),true,'emulator APK uses TV display');
+  assert.equal(mode(()=>true,{XStageAndroid:{isAndroidTvApp:()=>false}},{search:'?source=android-tablet'}),true,'legacy APK uses TV display');
+  assert.equal(mode(()=>true,{XStageAndroid:{isMobileEdition:()=>true}},{search:'?source=android-tv'}),false,'Mobile edition overrides device/source hints');
+  assert.equal(mode(()=>true,{XStageAndroid:{isMobileEdition:()=>false}},{search:'?source=android-tablet'}),true,'TV edition overrides device/source hints');
   assert.equal(mode(()=>true,{XStageAndroid:{isAndroidTvApp:()=>true}},{search:'?source=android-tv'}),true);
   assert.equal(mode(()=>false,{}, {search:''}),false,'normal web is unchanged');
 }
@@ -456,7 +458,7 @@ console.log('PASS: QR countdown, expiry, cleanup and native recovery contracts')
   const code=segment(app,'function bootAndroidTvAuthentication(){','// Re-check the native Drive session');
   for(const accepted of [false,true]){
     let calls=0,handshakes=0;
-    const win={XSTAGE_RELEASE:{build:1235},XStageAndroid:{acceptHostedAuthContract:(build,contract)=>{handshakes++;assert.equal(build,1235);assert.equal(contract,'single-scan-drive-v1');return accepted;}}};
+    const win={XSTAGE_RELEASE:{build:1236},XStageAndroid:{acceptHostedAuthContract:(build,contract)=>{handshakes++;assert.equal(build,1236);assert.equal(contract,'single-scan-drive-v1');return accepted;}}};
     const boot=new Function('window','state','androidTvNativeBridgeReady','androidTvHasStoredGoogleSession','startAndroidTvDeviceLogin','let androidTvBootAuthStarted=false;\n'+code+'\nreturn bootAndroidTvAuthentication;')(win,{token:''},()=>true,()=>false,()=>{calls++;});
     boot();assert.equal(handshakes,1);assert.equal(calls,accepted?1:0);
   }

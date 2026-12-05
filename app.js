@@ -5184,8 +5184,8 @@ function androidTvNativeBridgeReady(){
 }
 function isNativeAndroidTvMode(){
   try{
-    // The APK always uses its dedicated TV display, even on emulators/tablets.
-    if(androidTvNativeBridgeReady())return true;
+    // Legacy APKs retain TV mode; new Mobile APK uses the responsive Web controls.
+    if(androidTvNativeBridgeReady())return window.XStageAndroid.isMobileEdition?.()!==true;
   }catch{}
   try{return new URLSearchParams(location.search).get('source')==='android-tv';}
   catch{return false;}
@@ -5315,7 +5315,7 @@ function androidTvAuthPanel(){
     const rawVersion=String(window.XStageAndroid?.getAppVersion?.()||window.XSTAGE_RELEASE?.version||'').replace(/-debug$/,'');
     const build=Number(window.XStageAndroid?.getAppBuild?.()||window.XSTAGE_RELEASE?.build||0);
     const versionText=$('android-tv-auth-version');
-    if(versionText)versionText.textContent=(rawVersion?'v'+rawVersion:'ไม่ทราบรุ่น')+(build?' · Build '+build:'')+' | Web '+String(window.XSTAGE_RELEASE?.build||'?')+' · Single QR';
+    if(versionText)versionText.textContent=(rawVersion?'v'+rawVersion:'ไม่ทราบรุ่น')+(build?' · Build '+build:'')+' | Web '+String(window.XSTAGE_RELEASE?.build||'?')+' · '+(window.XStageAndroid?.isMobileEdition?.()?'Mobile':'TV')+' · Single QR';
   }catch{
     const versionText=$('android-tv-auth-version');
     if(versionText)versionText.textContent='v'+String(window.XSTAGE_RELEASE?.version||'');
@@ -5368,7 +5368,7 @@ function ensureAndroidTvQrLibrary(){
     if(stale)stale.remove();
     const script=document.createElement('script');
     script.id='xstage-qrcode';
-    script.src='./assets/vendor/qrcode.min.js?v=1235';
+    script.src='./assets/vendor/qrcode.min.js?v=1236';
     script.async=true;
     let done=false;
     const finish=error=>{

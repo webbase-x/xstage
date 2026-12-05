@@ -153,9 +153,9 @@
   async function ensureRemoteLibraries(){
     if(typeof Peer==='function'&&typeof QRCode!=='undefined')return;
     remoteLibrariesPromise ||= (async()=>{
-      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1235','xstage-peerjs',()=>typeof Peer==='function');
+      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1236','xstage-peerjs',()=>typeof Peer==='function');
       if(typeof window.XStageEnsureQrLibrary==='function')await window.XStageEnsureQrLibrary();
-      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1235','xstage-qrcode',()=>typeof QRCode!=='undefined');
+      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1236','xstage-qrcode',()=>typeof QRCode!=='undefined');
     })();
     try{await remoteLibrariesPromise;}
     catch(error){remoteLibrariesPromise=null;throw error;}
@@ -172,8 +172,10 @@
   const requestToggle=byId('remote-request-toggle');
   const requestClose=byId('remote-request-close');
   const nativeTvMode=(()=>{
-    try{return new URLSearchParams(location.search).get('source')==='android-tv'||
-      !!(window.XStageAndroid&&typeof window.XStageAndroid.requestGoogleLogin==='function');}
+    try{
+      if(window.XStageAndroid&&typeof window.XStageAndroid.requestGoogleLogin==='function')return window.XStageAndroid.isMobileEdition?.()!==true;
+      return new URLSearchParams(location.search).get('source')==='android-tv';
+    }
     catch{return false;}
   })();
   const guestPermissions={search:true,request:true,playpause:true,'volume-up':true,'volume-down':true,mute:true};

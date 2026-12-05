@@ -445,13 +445,13 @@ assert.ok(app.includes('window.XStageReceiveAndroidToken'),'web app must accept 
 assert.ok(androidGradle.includes("applicationId 'com.webbasex.xstage'"),'Android TV package id must stay stable for Google Play');
 assert.ok(androidGradle.includes('minSdk 23'),'Android TV app must remain compatible with Android 10 and older supported TVs');
 assert.ok(androidGradle.includes('targetSdk 34'),'Android TV app must meet the current Google Play TV target requirement');
-assert.ok(androidManifest.includes('android.intent.category.LEANBACK_LAUNCHER'),'Android TV launcher category must be declared');
+assert.ok(androidManifest.includes('${xstageTvLauncher}')&&androidGradle.includes('android.intent.category.LEANBACK_LAUNCHER'),'TV launcher only in TV edition');
 assert.ok(androidManifest.includes('android.software.leanback')&&androidManifest.includes('android:required="false"'),'leanback must be optional so the same APK installs on tablets');
 assert.ok(androidManifest.includes('android.intent.category.LAUNCHER'),'tablet launcher category must be declared');
 assert.ok(androidManifest.includes('android.hardware.touchscreen')&&androidManifest.includes('android:required="false"'),'Android TV app must not require touchscreen hardware');
 assert.ok(androidMain.includes('addJavascriptInterface(new AndroidBridge(), "XStageAndroid")'),'native Android bridge must be exposed only inside the trusted X-Stage WebView');
 assert.ok(androidMain.includes('"android-tv" : "android-tablet"'),'Android app must identify TV versus tablet to the hosted X-Stage web runtime');
-assert.ok(androidMain.includes('Configuration.UI_MODE_TYPE_TELEVISION'),'native app must detect television mode instead of assuming every Android device is a TV');
+assert.ok(androidMain.includes('return !BuildConfig.XSTAGE_MOBILE;')&&androidGradle.includes("applicationId 'com.webbasex.xstage.mobile'"),'edition and package must be explicit');
 assert.ok(androidAuth.includes('https://oauth2.googleapis.com/device/code'),'Android TV login must use Google device authorization');
 assert.ok(androidAuth.includes('https://oauth2.googleapis.com/token'),'Android TV login must poll the Google token endpoint');
 assert.ok(androidAuth.includes('https://www.googleapis.com/auth/drive.file'),'Android TV login must keep the existing private Drive scope');
