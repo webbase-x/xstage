@@ -251,16 +251,19 @@ def _midi_sources(file, inspector):
 
 
 def _safe_source_relative(file, relative, companion):
-    root = file.parents[len(Path(relative).parts) - 1].resolve(strict=True)
+    # Keep the lexical root for relative paths and link checks. Windows
+    # resolve() expands 8.3 aliases (RUNNER~1), unlike absolute().
+    lexical_root = file.absolute().parents[len(Path(relative).parts) - 1]
+    root = lexical_root.resolve(strict=True)
     absolute = companion.absolute()
     try:
-        parts = absolute.relative_to(root).parts
+        parts = absolute.relative_to(lexical_root).parts
         if not absolute.resolve(strict=True).is_relative_to(root):
             raise ValueError("outside root")
     except (ValueError, OSError) as error:
         raise ValueError("ไฟล์ประกอบอยู่นอก SONGS: " + str(companion)) from error
     cursor = absolute
-    while cursor != root:
+    while cursor != lexical_root:
         if cursor.is_symlink() or getattr(cursor, "is_junction", lambda: False)():
             raise ValueError("ไฟล์ประกอบเป็นลิงก์: " + str(companion))
         cursor = cursor.parent
@@ -316,7 +319,7 @@ def _files(root, cancel, source_songs=None, *, progress=None):
     return sorted(files, key=lambda entry: entry[0].casefold())
 
 
-def _catalog_metadata(doc, midi):
+def _catalog_metadata(doc, midi, *, parsed_song=None):
     """Only searchable text and musical metadata, never embedded media."""
     lines = doc.get("lines") or []
     lyric = " ".join(str(line.get("text") or "").strip()
@@ -325,7 +328,7 @@ def _catalog_metadata(doc, midi):
     key = str(doc.get("keySignature") or doc.get("key_signature") or "").strip()[:40]
     bpm = str(doc.get("bpm") or "").strip()[:32]
     try:
-        song = parse_structure(midi, legacy=True)
+        song = parsed_song if parsed_song is not None else parse_structure(midi, legacy=True)
         if not lyric:
             lyric = " ".join(line.text for line in song.lyrics.lines[:8])[:512].strip()
         key = key or song.key_signature
@@ -438,7 +441,7 @@ def _midi_json_record(relative, file, old, companion=None):
            "metadataComplete": bool(title and artist), "sourceFormat": "SMF",
            "originalFilename": file.name, "originalRelativePath": relative,
            "originalFileSize": len(midi), "midiHash": digest, "midiSize": len(midi),
-           "lyricsMode": "timed", **_catalog_metadata(doc, midi),
+           "lyricsMode": "timed", **_catalog_metadata(doc, midi, parsed_song=song),
            "midi": media, "lyrics": lyric}
     if not media["fileId"] or not lyric["fileId"]:
         row["pendingDriveLink"] = True
@@ -446,7 +449,7 @@ def _midi_json_record(relative, file, old, companion=None):
 
 
 def _raw_midi_record(relative, file, old, companions):
-    from .legacy import parse_ncn_lyrics, ncn_body
+    from .legacy import ncn_body
     from .ncn_structure import validate_ncn
     from .lyrics import ncn_text_bytes
     if not 14 <= file.stat().st_size <= MAX_XSK_MEDIA:
@@ -462,12 +465,12 @@ def _raw_midi_record(relative, file, old, companions):
     code = file.stem
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", code):
         code = "MIDI-" + digest[:16]
-    def asset(rel, raw):
-        checksum = hashlib.md5(raw).hexdigest()
+    def asset(rel, raw, checksum=None):
+        checksum = checksum or hashlib.md5(raw).hexdigest()
         path = "SONGS/" + rel
         return {"path": path, "size": len(raw), "md5Checksum": checksum,
                 "fileId": old.get((path.casefold(), checksum), "")}
-    media = asset(relative, midi)
+    media = asset(relative, midi, digest)
     title, artist = song.title.strip(), song.artist.strip()
     lyrics = song.lyrics
     native = None
@@ -479,13 +482,14 @@ def _raw_midi_record(relative, file, old, companions):
             raw = stream.read(1024 * 1024 + 1)
         with cur.open("rb") as stream:
             cues = stream.read(2 * 1024 * 1024 + 1)
-        validate_ncn(raw, cues, song)
+        # The catalog only needs line text, not per-character paint objects.
+        # validate_ncn already checks PPQ, cue completeness and song duration.
+        lyrics = validate_ncn(raw, cues, song)
         body, _ = ncn_body(raw)
-        values = list(struct.iter_unpack("<H", cues[:len(cues) - len(cues) % 2]))
+        values = struct.iter_unpack("<H", memoryview(cues)[:len(cues) - len(cues) % 2])
         if any(value[0] == 65535 and byte not in (10, 13)
                for byte, value in zip(body, values)):
             raise ValueError("NCN มีอักษรที่ไม่มีเวลา CUR: " + relative)
-        lyrics = parse_ncn_lyrics(raw, cues, song)
         if not lyrics.lines or lyrics.warnings:
             raise ValueError("NCN LYR/CUR ไม่สมบูรณ์: " + relative)
         headers = ncn_text_bytes(raw).splitlines()[:4]
@@ -1005,6 +1009,7 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
     rows, midi_hashes, paths, codes, ids = [], set(), set(), set(), set()
     duplicates = reused = 0
     media_pairs = {}
+    raw_midi_pairs = {}
     for index, (relative, row, cached) in enumerate(verified, 1):
         reused += int(cached)
         _stop(cancel)
@@ -1024,6 +1029,12 @@ def build(root_value, progress=None, cancel=None, publish=True, *, cache_dir=Non
                 continue
             media_pairs[primary] = pair
         elif deduplicate or row["sourceFormat"] in ("KAR", "SMF", "NCN"):
+            if row["sourceFormat"] in ("KAR", "SMF", "NCN"):
+                primary = row["midiHash"]
+                pair = _row_digest(row)
+                if primary in raw_midi_pairs and raw_midi_pairs[primary] != pair:
+                    raise ValueError("MIDI ซ้ำแต่ไฟล์เนื้อร้องประกอบต่างกัน: " + relative)
+                raw_midi_pairs[primary] = pair
             # A raw KAR is a MIDI asset, so its canonical MIDI fingerprint
             # must remain unique even in the fast, package-preserving mode.
             if row["midiHash"] in midi_hashes:
