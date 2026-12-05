@@ -97,6 +97,10 @@ def _choose(a, b, base, *, allow_removals):
     if _same(a, b):
         if a is ABSENT and base is not ABSENT and base != REMOVED:
             return None
+        if base == REMOVED and a is not ABSENT and a != REMOVED:
+            return None
+        if a == REMOVED and base is not ABSENT and base != REMOVED and not allow_removals:
+            return None
         return a
     if base is ABSENT:
         # First contact: additive union only. No preference for either author.
@@ -197,6 +201,10 @@ def reconcile(home, source_songs, drive_root, *, baseline=None, stage=False,
         row["payload"] = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
         row["ordinal"] = len(live)
         live.append(row)
+    live_ids = {row["id"] for row in live}
+    for row in live:
+        if row["duplicate_of"] and row["duplicate_of"] not in live_ids:
+            conflicts.append((row["web_song_id"], "duplicate keeper missing"))
     report = dict(stats, songs=len(live), removed=len(removed),
                   conflict_count=len(conflicts), conflicts=conflicts[:50],
                   candidate=None, cloud_verified=False)
