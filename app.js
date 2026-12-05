@@ -1597,7 +1597,9 @@ async function resolvePcDriveLink(song,token,signal){
   if(signal?.aborted||token!==state.token||root!==state.libraryRootId)
     throw new DOMException('คลังหรือบัญชีเปลี่ยน','AbortError');
   for(const [media,id] of verified)media.fileId=id;
-  song.pendingDriveLink=false;
+  // A path-only row must resolve again before playback rather than reuse
+  // a stale cloud binding after a same-path replacement.
+  song.pendingDriveLink=song.identityMode==='path-size-v1';
 }
 function playable(song) {
   const present=media=>song?.pendingDriveLink===true?!!media?.path:!!getFileId(media);
@@ -1761,7 +1763,11 @@ async function fastPrivateBlob(id,token,opts={}){
     return (await privateMediaFile({fileId:id,size:opts.size,md5Checksum:opts.md5Checksum},token,opts)).blob();
   const size=Number(opts.size);
   const parts=fastDownloadParts(size);
-  if(parts===1)return (await privateFile(id,token,opts)).blob();
+  if(parts===1){
+    const blob=await (await privateFile(id,token,opts)).blob();
+    if(Number.isSafeInteger(size)&&size>0&&blob.size!==size)throw Error('ขนาดไฟล์บน Drive ไม่ตรงฐาน');
+    return blob;
+  }
   const url='https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?alt=media';
   const controller=new AbortController();
   const abort=()=>controller.abort();
@@ -1816,7 +1822,15 @@ async function fastPrivateBlob(id,token,opts={}){
 async function privateJson(id, token, opts) {
   const response = opts?.media&&typeof privateMediaFile==='function'
     ?await privateMediaFile(opts.media,token,opts):await privateFile(id,token,opts);
-  try { return await response.json(); }
+  try {
+    const size=Number(opts?.media?.size);
+    if(opts?.media&&!opts.media.md5Checksum&&Number.isSafeInteger(size)&&size>0){
+      const blob=await response.blob();
+      if(blob.size!==size)throw Error('size mismatch');
+      return JSON.parse(await blob.text());
+    }
+    return await response.json();
+  }
   catch { throw Error('ไฟล์ JSON บน Drive ไม่ถูกต้อง'); }
 }
 
