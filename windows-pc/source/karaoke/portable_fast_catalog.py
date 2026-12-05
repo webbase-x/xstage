@@ -357,13 +357,18 @@ def build(home, source, *, progress=None, cancel=None, rejected=None, cache_dir=
                         if hit[0] == stamp or (single and _package_cache_match(candidate, rel, ext, primary_stat)):
                             row = candidate
                 if row is None and single:
-                    # Migrate only exact-stamp matches from previously verified
-                    # caches, never infer a match from size or filename alone.
+                    # Reuse scoped legacy metadata only when relative path, size,
+                    # last-write time and package metadata agree. This is
+                    # an index revision, not proof of identical bytes.
                     for old in old_caches:
                         try:
-                            saved = old.execute("SELECT payload FROM checked WHERE path=? AND stamp=?", (rel, raw_stamp)).fetchone()
+                            saved = old.execute("SELECT stamp,payload FROM checked WHERE path=?", (rel,)).fetchone()
                             if saved:
-                                candidate = json.loads(saved[0])
+                                legacy_stamp = json.loads(saved[0])
+                                if (not isinstance(legacy_stamp, list) or len(legacy_stamp) != 5
+                                        or legacy_stamp[:2] != [primary_stat.st_size, primary_stat.st_mtime_ns]):
+                                    continue
+                                candidate = json.loads(saved[1])
                                 # The legacy cache replaces missing metadata with
                                 # display defaults. Re-read those packages to keep
                                 # exact raw playback identity.
