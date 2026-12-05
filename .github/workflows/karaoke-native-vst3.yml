@@ -1,0 +1,67 @@
+name: Karaoke PC native VST3 host candidate
+on:
+  pull_request:
+    paths:
+      - 'windows-pc/source/native/vst3-host/**'
+      - 'windows-pc/source/karaoke/isolated_plugin_bridge.py'
+      - 'windows-pc/source/tools/smoke_native_vst3.py'
+      - '.github/workflows/karaoke-native-vst3.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'windows-pc/source/native/vst3-host/**'
+      - 'windows-pc/source/karaoke/isolated_plugin_bridge.py'
+      - 'windows-pc/source/tools/smoke_native_vst3.py'
+      - '.github/workflows/karaoke-native-vst3.yml'
+permissions:
+  contents: read
+jobs:
+  native-host:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: steinbergmedia/vst3sdk
+          ref: 3cdf9ca5d1f5b1b21e0a86832aa4abe55607bd96
+          submodules: recursive
+          path: _vst3-sdk
+      - uses: actions/checkout@v4
+        with:
+          repository: nlohmann/json
+          ref: 55f93686c01528224f448c19128836e7df245f72
+          path: _json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build isolated Windows host and synthetic VST3 module
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cmake -S windows-pc/source/native/vst3-host -B "$env:RUNNER_TEMP/vst3-build" -A x64 "-DVST3_SDK=$pwd/_vst3-sdk" "-DJSON_SOURCE=$pwd/_json" -DXSTAGE_BUILD_TEST_PLUGIN=ON
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build "$env:RUNNER_TEMP/vst3-build" --config Release --target xstage_vst3_host xstage_vst3_fixture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Native MIDI instrument smoke and subprocess recovery tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = "$env:RUNNER_TEMP/vst3-build"
+          $hostExe = Get-ChildItem $root -Recurse -File -Filter xstage_vst3_host.exe | Select-Object -First 1
+          $fixture = Get-ChildItem $root -Recurse -Directory -Filter xstage_vst3_fixture.vst3 | Select-Object -First 1
+          if (!$fixture) { $fixture = Get-ChildItem $root -Recurse -File -Filter xstage_vst3_fixture.vst3 | Select-Object -First 1 }
+          if (!$hostExe -or !$fixture) { throw 'Native host or test module missing' }
+          Push-Location windows-pc/source
+          $env:PYTHONPATH = (Get-Location).Path
+          python tools/smoke_native_vst3.py $hostExe.FullName $fixture.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_isolated_plugin_bridge.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+      - name: Upload candidate host only (not a production release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: karaoke-native-vst3-host-candidate
+          path: ${{ runner.temp }}/vst3-build/**/xstage_vst3_host.exe
+          if-no-files-found: error
