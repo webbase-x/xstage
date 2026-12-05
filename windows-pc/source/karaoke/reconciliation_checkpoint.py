@@ -122,7 +122,7 @@ def remember_if_equal(home, source, drive, *, cancel=None):
         temp.unlink(missing_ok=True)
 
 
-def prepare(home, source, drive, *, cancel=None):
+def prepare(home, source, drive, *, cancel=None, allow_removals=False):
     """Use only a checkpoint belonging to the currently selected library."""
     home, source, root, key = _scope(home, source, drive)
     pc, cloud = _dbs(home, root)
@@ -139,13 +139,15 @@ def prepare(home, source, drive, *, cancel=None):
             raise ValueError("ฐานอ้างอิงไม่ตรงคลัง")
     else:
         baseline = None
-    report = reconcile(home, source, root, baseline=baseline, stage=True, cancel=cancel)
+    report = reconcile(home, source, root, baseline=baseline, stage=True,
+                       allow_removals=allow_removals, cancel=cancel)
     if tuple(_fingerprint(p, cancel) for p in (pc, cloud)) != before:
         raise ValueError("ฐานเปลี่ยนระหว่างเตรียมผลรวม · ตรวจใหม่")
     if report["candidate"]:
         candidate = Path(report["candidate"])
         report["ticket"] = dict(scope=key, drive=str(root), source=str(source),
                                 candidate=candidate.name,
+                                allow_removals=bool(allow_removals),
                                 revisions=[list(item) for item in before],
                                 candidate_revision=list(_fingerprint(candidate, cancel)))
     return report
