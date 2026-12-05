@@ -87,11 +87,20 @@ class MidiPlayer:
     """
     kind = "MIDI"
 
-    def __init__(self, output=None, clock=time.perf_counter, device=-1):
+    def __init__(self, output=None, clock=time.perf_counter, device=-1, *, resume_gap=None, wall_clock=None):
         self.output = output if output is not None else WinMidi(device)
         from .midi_keyboard import NoteMonitor
         self.note_monitor = NoteMonitor()
         self.clock = clock
+        # Production clock protection is enabled by default. Injected test
+        # clocks keep deterministic legacy behavior unless explicitly opted in.
+        self._resume_gap = (5.0 if clock is time.perf_counter else None) if resume_gap is None else float(resume_gap)
+        if self._resume_gap is not None and not 0.5 <= self._resume_gap <= 120:
+            raise ValueError("resume gap outside supported range")
+        self._wall_clock = wall_clock or time.monotonic
+        self._pump_stamp = None
+        self._resume_position = 0.0
+        self.resume_count = 0
         self.song: MidiSong | None = None
         self.duration = 0.0
         self._position = 0.0
@@ -231,6 +240,8 @@ class MidiPlayer:
             self.seek(0)
         if not self.playing:
             self.anchor = self.clock()
+            self._pump_stamp = (self.anchor, self._wall_clock())
+            self._resume_position = self._position
             self.playing = True
             self.ended = False
 
@@ -252,6 +263,8 @@ class MidiPlayer:
     def seek(self, seconds):
         self._position = max(0.0, min(float(seconds), self.duration))
         self.anchor = self.clock()
+        self._pump_stamp = (self.anchor, self._wall_clock())
+        self._resume_position = self._position
         self.ended = False
         self.cursor = bisect.bisect_left(self.times, self._position)
         self._reset_state()
@@ -264,6 +277,8 @@ class MidiPlayer:
     def set_speed(self, value):
         self._position = self.position
         self.anchor = self.clock()
+        self._pump_stamp = (self.anchor, self._wall_clock())
+        self._resume_position = self._position
         self.speed = max(0.5, min(1.5, float(value)))
 
     def set_key(self, value):
@@ -350,6 +365,22 @@ class MidiPlayer:
 
     def pump(self):
         if self.playing and self.song:
+            now = self.clock(), self._wall_clock()
+            previous = self._pump_stamp
+            # Never send a burst of historical MIDI events or advance the
+            # queue after a suspend/hibernate or unusually long scheduler gap.
+            if (self._resume_gap is not None and previous is not None and
+                    max(now[0] - previous[0], now[1] - previous[1]) >= self._resume_gap):
+                position = self._resume_position
+                self.playing = False
+                poll = getattr(self.output, 'poll', None)
+                if poll is not None:
+                    poll()
+                self.seek(position)
+                self.play()
+                self.resume_count += 1
+                return
+            self._pump_stamp = now
             poll = getattr(self.output, 'poll', None)
             if poll is not None:
                 poll()
@@ -362,6 +393,7 @@ class MidiPlayer:
         while self.cursor < len(self.song.events) and self.song.events[self.cursor].at <= position:
             self._send(self.song.events[self.cursor].data)
             self.cursor += 1
+        self._resume_position = position
         if position >= self.duration:
             self._position = self.duration
             self.playing = False
