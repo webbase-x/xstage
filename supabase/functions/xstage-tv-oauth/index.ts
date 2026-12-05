@@ -40,7 +40,7 @@ Deno.serve(async req=>{
    const code=p.get("code")||"",verifier=p.get("verifier")||"";
    if(!/^[A-Za-z0-9._~/-]{10,2048}$/.test(code)||!/^[a-f0-9]{64}$/.test(verifier))return json({error:"invalid_grant"},400);
    const t=await tokenRequest({...base,code,code_verifier:verifier,redirect_uri:redirect,grant_type:"authorization_code"});
-   if(!t.access_token||!t.refresh_token||!String(t.scope||"").split(" ").includes("https://www.googleapis.com/auth/drive.file"))throw Error("oauth_failed");
+   if(!t.access_token||!t.refresh_token||!["https://www.googleapis.com/auth/drive.file","https://www.googleapis.com/auth/drive.readonly"].every(scope=>String(t.scope||"").split(" ").includes(scope)))throw Error("oauth_failed");
    const r=await fetch("https://openidconnect.googleapis.com/v1/userinfo",{headers:{Authorization:"Bearer "+t.access_token},signal:AbortSignal.timeout(10000)});
    if(!r.ok)throw Error("oauth_failed");const u=await r.json();if(!u.sub||u.email_verified!==true)throw Error("oauth_failed");
    return json({access_token:t.access_token,expires_in:t.expires_in,session:await seal(t.refresh_token,k)});

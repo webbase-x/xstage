@@ -414,6 +414,19 @@
     if(entry.role!=='owner'){adminResult(entry,String(msg.action||''),false,'คำสั่งนี้ต้องยืนยันบัญชี Owner');return;}
     const action=String(msg.action||''),value=msg.value;
     try{
+      if(action==='browse-catalog'){
+        const request=Number(value?.request);
+        if(!Number.isSafeInteger(request)||request<1)return;
+        const account=String(state.accountSub||'');
+        try{
+          if(!nativeTvMode||!account||entry.ownerSub!==account||!state.token||state.tokenExpiresAt<=Date.now())throw Error('ต้องยืนยันบัญชี Owner เดิมอีกครั้ง');
+          if(typeof window.XStageBrowseNativeCatalog!=='function')throw Error('จอหลักยังไม่รองรับการอ่านคลังโดยตรง');
+          const result=await window.XStageBrowseNativeCatalog(account);
+          if(entry.role!=='owner'||entry.ownerSub!==account||state.accountSub!==account||!entry.conn?.open)return;
+          adminResult(entry,action,true,result.message,{...result,request});
+        }catch(error){if(entry.role==='owner'&&entry.ownerSub===account&&state.accountSub===account&&entry.conn?.open)adminResult(entry,action,false,String(error.message||'อ่านคลังไม่สำเร็จ'),{request});}
+        return;
+      }
       if(action==='select-library'){
         if(!nativeTvMode||!state.accountSub||entry.ownerSub!==String(state.accountSub)||!state.token||state.tokenExpiresAt<=Date.now())throw Error('ต้องยืนยันบัญชี Owner เดิมอีกครั้ง');
         if(typeof window.XStageSelectNativeLibrary!=='function')throw Error('จอหลักยังไม่รองรับการเลือกคลัง');
