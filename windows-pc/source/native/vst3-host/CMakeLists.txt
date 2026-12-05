@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(XStageVst3Host LANGUAGES CXX)
+project(XStageVst3Host VERSION 1.0.0 LANGUAGES CXX)
 if(NOT WIN32)
     message(FATAL_ERROR "This native host candidate targets Windows x64")
 endif()
