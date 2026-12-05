@@ -358,15 +358,16 @@ def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchan
         # the complete group from the selected cloud root before playback.
         from .portable_catalog_sync import _rows, _file, _digest, _asset_refs
         songs_root = (root / "SONGS").resolve(strict=True)
-        for asset, parts, expected in _rows(stage):
+        for asset, parts, expected in _rows(stage, allow_path_size=True):
             stopped()
             media = _file(songs_root, parts)
-            if not media.is_file() or _digest(media, cancel) != expected:
+            if not media.is_file() or (media.stat().st_size != expected[0] if expected[1] is None else _digest(media, cancel) != expected):
                 raise ValueError("ขนาด/MD5 ไฟล์บน Drive ไม่ตรงกับฐาน PC: " + asset)
         with closing(sqlite3.connect(stage)) as db:
             for ident, payload in db.execute("SELECT id,payload FROM songs"):
                 stopped()
                 row = json.loads(payload)
+                row.pop('localStamp', None)
                 for asset in _asset_refs(row):
                     asset["fileId"] = ""
                 row["pendingDriveLink"] = True
