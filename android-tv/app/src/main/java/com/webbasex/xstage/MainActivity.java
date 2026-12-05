@@ -61,6 +61,7 @@ public final class MainActivity extends Activity {
     private XStageUpdateManager updateManager;
     private boolean webAppReady;
     private boolean loginScreenReady;
+    private volatile boolean hostedAuthContractReady;
     private LinearLayout startupRecovery;
     private TextView startupStatus;
     private Button startupRetry;
@@ -167,7 +168,9 @@ public final class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setSupportMultipleWindows(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
-        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        // Force revalidation at startup, including the first launch after an APK update.
+        // Do not erase cookies, DOM storage, SQLite, or the encrypted Google refresh token.
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         settings.setUserAgentString(settings.getUserAgentString() + " XStageAndroidTV/" + BuildConfig.VERSION_NAME);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -246,6 +249,13 @@ public final class MainActivity extends Activity {
         webView.addJavascriptInterface(new AndroidBridge(), "XStageAndroid");
         webView.setWebChromeClient(new WebChromeClient());
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                super.onPageStarted(view, url, favicon);
+                hostedAuthContractReady = false;
+                loginScreenReady = false;
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -377,7 +387,8 @@ public final class MainActivity extends Activity {
         String source = isTelevisionDevice() ? "android-tv" : "android-tablet";
         return BuildConfig.XSTAGE_WEB_URL + separator +
                 "source=" + source + "&native_version=" +
-                Uri.encode(BuildConfig.VERSION_NAME);
+                Uri.encode(BuildConfig.VERSION_NAME) + "&native_build=" + BuildConfig.VERSION_CODE +
+                "&startup_nonce=" + System.currentTimeMillis();
     }
 
     private boolean isTrustedXStageUrl(Uri uri) {
@@ -744,9 +755,20 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean acceptHostedAuthContract(int hostedBuild, String contract) {
+            hostedAuthContractReady = hostedBuild >= BuildConfig.VERSION_CODE && "single-scan-drive-v1".equals(contract);
+            if (!hostedAuthContractReady) runOnUiThread(() -> showStartupRecovery("หน้าเว็บยังเป็นรุ่นเก่า · กรุณาลองเปิดใหม่โดยไม่ต้องสแกน QR"));
+            return hostedAuthContractReady;
+        }
+
+        @JavascriptInterface
         public void onLoginScreenReady() {
             runOnUiThread(() -> {
                 if (webView == null || !isTrustedXStageUrl(Uri.parse(webView.getUrl() == null ? "" : webView.getUrl()))) return;
+                if (!hostedAuthContractReady) {
+                    showStartupRecovery("หน้าเว็บยังเป็นรุ่นเก่า · กรุณาลองเปิดใหม่โดยไม่ต้องสแกน QR");
+                    return;
+                }
                 loginScreenReady = true;
                 startupHandler.removeCallbacks(startupTimeout);
                 if (startupBanner != null) startupBanner.setVisibility(View.GONE);
@@ -758,7 +780,10 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface
         public void requestGoogleLogin() {
-            runOnUiThread(() -> googleAuth.startDeviceLogin());
+            runOnUiThread(() -> {
+                if (!hostedAuthContractReady) { showStartupRecovery("หน้าเว็บยังเป็นรุ่นเก่า · ลองเปิดใหม่"); return; }
+                googleAuth.startDeviceLogin();
+            });
         }
 
         @JavascriptInterface
@@ -768,7 +793,10 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface
         public void restoreGoogleSession() {
-            googleAuth.restoreSession();
+            runOnUiThread(() -> {
+                if (!hostedAuthContractReady) { showStartupRecovery("หน้าเว็บยังเป็นรุ่นเก่า · ลองเปิดใหม่"); return; }
+                googleAuth.restoreSession();
+            });
         }
 
         @JavascriptInterface
