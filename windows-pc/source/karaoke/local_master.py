@@ -260,7 +260,7 @@ def _catalog_fingerprint(path, cancel=None):
     return before.st_size, digest.hexdigest()
 
 
-def _reject_cloud_only_songs(stage, target, cancel=None):
+def _reject_cloud_only_songs(stage, target, cancel=None, *, allow_catalog_removals=False):
     """Never erase Cloud-only IDs with a stale PC snapshot.
 
     An explicit overwrite permits replacement of a compatible snapshot, not
@@ -285,7 +285,9 @@ def _reject_cloud_only_songs(stage, target, cancel=None):
             missing = db.execute(
                 "SELECT count(*) FROM main.songs AS cloud "
                 "WHERE NOT EXISTS (SELECT 1 FROM proposed.songs AS pc "
-                "WHERE pc.web_song_id=cloud.web_song_id)"
+                "WHERE pc.web_song_id=cloud.web_song_id)" +
+                (" AND NOT EXISTS (SELECT 1 FROM proposed.removed_songs AS removed "
+                 "WHERE removed.web_song_id=cloud.web_song_id)" if allow_catalog_removals else "")
             ).fetchone()[0]
         except sqlite3.OperationalError:
             if cancel is not None and cancel.is_set():
@@ -302,7 +304,7 @@ def _reject_cloud_only_songs(stage, target, cancel=None):
             )
 
 
-def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchanged=None, expected_revision=None):
+def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchanged=None, expected_revision=None, allow_catalog_removals=False):
     """Publish a completed PC snapshot independently of catalog scanning.
 
     The destination must be the selected library root. Do not modify songs
@@ -335,6 +337,8 @@ def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchan
         if any(target.with_name(target.name + suffix).exists() for suffix in ("-wal", "-shm", "-journal")):
             raise ValueError("ฐานปลายทางมี journal ค้าง · ไม่ซิงก์จนกว่าจะปิดฐานอย่างปลอดภัย")
     original = _catalog_fingerprint(target, cancel)
+    if allow_catalog_removals and (not overwrite or expected_revision is None):
+        raise ValueError("การซิงก์สถานะลบต้องยืนยัน Revision ของฐานปลายทาง")
     if expected_revision is not None and list(original or ()) != list(expected_revision):
         raise ValueError("ฐาน Drive เปลี่ยนหลังรวมฐาน · ตรวจและรวมใหม่ก่อนส่ง")
     cache = home / "CACHE"
@@ -346,7 +350,8 @@ def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchan
         snapshot(source, stage)
         validate_shared(root, stage)
         if overwrite:
-            _reject_cloud_only_songs(stage, target, cancel)
+            _reject_cloud_only_songs(stage, target, cancel,
+                                     allow_catalog_removals=allow_catalog_removals)
         import json
         # Validate all physical assets before publishing. Drive IDs are
         # specific to the source library; clear every ID and let Online bind
