@@ -4068,6 +4068,12 @@ async function prepareQueuedSong(song,token,signal){
 }
 function scheduleQueuePreload(){
   clearTimeout(state.queuePreloadTimer);
+  if(deferNativeBackgroundPreparation()){
+    if(state.queuePreload){state.queuePreloadVersion++;state.queuePreload.controller.abort();state.queuePreload=null;}
+    state.medleyPrefetch?.controller?.abort();state.medleyPrefetch=null;
+    if(typeof scheduleDiskQueuePreload==='function')scheduleDiskQueuePreload();
+    return;
+  }
   trimQueueCache();
   if(typeof scheduleDiskQueuePreload==='function')scheduleDiskQueuePreload();
   if(!state.token)return;
@@ -4111,8 +4117,18 @@ function resetDiskQueuePreload(){
   state.diskQueueTask?.controller.abort();state.diskQueueTask=null;
   state.diskQueueReady?.clear();state.diskQueueFailed?.clear();
 }
+// Android TV prioritizes uninterrupted live playback over speculative
+// Drive reads, decompression and MIDI parsing of subsequent tracks.
+function deferNativeBackgroundPreparation(){
+  return !!(typeof window!=='undefined'&&window.XStageNativeAudioBypass?.()&&
+    (state.loading||(state.current&&!state.userStopped&&!player.paused&&!player.ended)));
+}
 function scheduleDiskQueuePreload(){
   clearTimeout(state.diskQueueTimer);
+  if(deferNativeBackgroundPreparation()){
+    state.diskQueueTask?.controller.abort();state.diskQueueTask=null;
+    return;
+  }
   if(!state.diskQueueReady||!state.diskQueueFailed)return;
   if(!state.token||!window.XStagePrivateMediaCache?.available()||!diskPreloadCount()){
     resetDiskQueuePreload();return;
@@ -4282,6 +4298,7 @@ async function preloadFirstQueueSong(song,token){
 // preloader. No MIDI/XSK/XMID formats are silently skipped, no second
 // SoundFont download is started, and a queue request always wins.
 function prefetchMedleyNext(){
+  if(deferNativeBackgroundPreparation())return;
   if(!state.medley||!state.token||state.queue.length||state.loading||
      !state.current||player.paused||state.userStopped||state.userPaused)return;
   const song=nextMedleyCandidate(),token=state.token;
