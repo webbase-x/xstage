@@ -553,3 +553,37 @@ console.log('PASS: QR countdown, expiry, cleanup and native recovery contracts')
  assert.ok(host.includes('window.XStageRetryNativeCatalog?.(fileId)'));
 }
 console.log('PASS: owner REST catalog browser, exact file ID, TV permission and parent validation');
+
+
+// Build 1242: new native APK never downgrades when health/pairing fails;
+// each explicit retry starts a new Web OAuth pairing, not a device grant.
+{
+  const source=segment(app,'let androidTvRedirectAttempt=0;','function bootAndroidTvAuthentication(){');
+  const url='https://webbase-x.github.io/xstage/tv-oauth-callback.html';
+  const events=[],nodes=new Map(),timers=new Map();
+  let info={ready:false},pairUrl='',nextTimer=0;
+  const win={XSTAGE_CONFIG:{googleClientId:'test'},XStageAndroid:{
+    exchangeWebOAuthCode(){},requestGoogleLogin(){events.push('legacy');}
+  },XStageRemoteQr:{cancelRedirectLogin(){},prepareRedirectLogin(cb){events.push('pair');cb(pairUrl);}},
+    XStageAndroidAuthError(message){events.push('error:'+message);}};
+  const el=id=>{if(!nodes.has(id))nodes.set(id,{});return nodes.get(id);};
+  const make=new Function('window','state','ui','$','androidTvNativeBridgeReady','showAndroidTvAuthPanel','setStatus','fetch','AbortController','setTimeout','clearTimeout','startAndroidTvAuthClock','renderAndroidTvLoginQr','armAndroidTvLoginWatchdog',
+    'let androidTvLoginCancelled=false,androidTvLoginInProgress=false;\n'+source+'\nreturn startAndroidTvDeviceLogin;');
+  const start=make(win,{token:''},{login:{},gateLogin:{}},el,()=>true,()=>{},()=>{},
+    async()=>({ok:true,json:async()=>info}),AbortController,
+    cb=>{const n=++nextTimer;timers.set(n,cb);return n;},n=>timers.delete(n),()=>{},v=>events.push(v),()=>{});
+  const flush=()=>new Promise(resolve=>setImmediate(resolve));
+  start();await flush();
+  assert.ok(events.some(e=>e.startsWith('error:')));assert.ok(!events.includes('legacy'));
+  info={ready:true,clientId:'test',redirectUri:url};
+  start();await flush();
+  assert.ok(events.includes('pair'));assert.ok(!events.includes('legacy'));
+  pairUrl='https://webbase-x.github.io/xstage/remote.html#setup=web';
+  start();await flush();
+  assert.ok(events.includes(pairUrl));assert.ok(!events.includes('legacy'));
+  assert.equal(el('android-tv-auth-retry').textContent,'สร้าง QR ใหม่');
+  assert.ok(auth.includes('return refreshToken != null && refreshToken.startsWith(WEB_PREFIX);'),
+    'only encrypted full-read Web OAuth sessions may be restored by current Android builds');
+  assert.ok(auth.includes('if (!refreshToken.startsWith(WEB_PREFIX))'));
+}
+console.log('PASS: modern APK retries single-scan OAuth without limited device-token fallback');

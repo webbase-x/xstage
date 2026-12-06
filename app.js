@@ -5329,7 +5329,7 @@ function startAndroidTvAuthClock(expiresIn=0){
       const qr=$('android-tv-auth-qr');if(qr)qr.hidden=true;
       $('android-tv-auth-code').textContent='หมดอายุ';
       const retry=$('android-tv-auth-retry');retry.hidden=false;retry.textContent='สร้าง QR ใหม่';
-      clock.textContent='รหัสหมดอายุ · กำลังขอรหัสใหม่';
+      clock.textContent='รหัสหมดอายุ · กดสร้าง QR ใหม่';
       clearInterval(androidTvAuthClock);androidTvAuthClock=0;
     }
   };
@@ -5362,9 +5362,9 @@ function androidTvAuthPanel(){
     '<img class="android-tv-auth-brand" src="assets/xstage-stage-logo.png?v=1124" width="2048" height="682" alt="X-Stage Karaoke Online">'+
     '<span class="android-tv-auth-kicker">X-STAGE ANDROID · <b id="android-tv-auth-version">กำลังอ่านรุ่น…</b></span>'+
     '<h2 id="android-tv-auth-title">เข้าสู่ระบบ Google ผ่านมือถือ</h2>'+
-    '<p class="android-tv-auth-copy">สแกน QR ด้วยมือถือหรืออุปกรณ์อื่น แล้วกรอกรหัสที่แสดง</p>'+
+    '<p class="android-tv-auth-copy">สแกน QR ด้วยมือถือแล้วอนุญาต Google เพื่อเปิดรีโมทอัตโนมัติ</p>'+
     '<div class="android-tv-auth-grid">'+
-      '<div class="android-tv-auth-qr-wrap"><canvas id="android-tv-auth-qr" width="248" height="248" hidden aria-label="QR สำหรับเปิดหน้า Google Device Login"></canvas><div id="android-tv-auth-qr-wait">กำลังสร้าง QR…</div></div>'+
+      '<div class="android-tv-auth-qr-wrap"><canvas id="android-tv-auth-qr" width="248" height="248" hidden aria-label="QR สำหรับเข้าสู่ระบบและเปิด X-Stage Remote"></canvas><div id="android-tv-auth-qr-wait">กำลังสร้าง QR…</div></div>'+
       '<div class="android-tv-auth-details">'+
         '<div id="android-tv-auth-url" class="android-tv-auth-url">https://www.google.com/device</div>'+
         '<div class="android-tv-auth-code-label">รหัสเข้าสู่ระบบ</div>'+
@@ -5436,7 +5436,7 @@ function ensureAndroidTvQrLibrary(){
     if(stale)stale.remove();
     const script=document.createElement('script');
     script.id='xstage-qrcode';
-    script.src='./assets/vendor/qrcode.min.js?v=1241';
+    script.src='./assets/vendor/qrcode.min.js?v=1242';
     script.async=true;
     let done=false;
     const finish=error=>{
@@ -5482,7 +5482,7 @@ function showAndroidTvAuthPanel(){
   notifyAndroidTvLoginReady();
   ++androidTvQrRenderSequence;
   $('android-tv-auth-title').textContent='เข้าสู่ระบบ Google ผ่านมือถือ';
-  $('android-tv-auth-url').textContent='https://www.google.com/device';
+  $('android-tv-auth-url').textContent='X-Stage Remote · Google OAuth';
   $('android-tv-auth-code').textContent='----';
   $('android-tv-auth-status').textContent='กำลังเตรียมรหัส…';
   $('android-tv-auth-retry').hidden=false;
@@ -5847,7 +5847,7 @@ function restoreAndroidTvGoogleSession(){
   try{window.XStageAndroid.restoreGoogleSession?.();armAndroidTvLoginWatchdog();}
   catch(error){androidTvLoginInProgress=false;window.XStageAndroidAuthError?.(error?.message||'คืนค่า Google Session ไม่สำเร็จ');}
 }
-let androidTvRedirectAttempt=0,androidTvTriedRedirect=false;
+let androidTvRedirectAttempt=0;
 function startAndroidTvDeviceLogin(automatic=false){
   if(!androidTvNativeBridgeReady())return;
   androidTvLoginCancelled=false;
@@ -5856,28 +5856,31 @@ function startAndroidTvDeviceLogin(automatic=false){
   showAndroidTvAuthPanel();
   setStatus(automatic?'กำลังเตรียม QR Login ในแอป Android…':'กำลังสร้างรหัสเข้าสู่ระบบสำหรับมือถือ…');
   const attempt=++androidTvRedirectAttempt;
+  window.XStageRemoteQr?.cancelRedirectLogin?.();
   const legacy=()=>{if(attempt!==androidTvRedirectAttempt||androidTvLoginCancelled||state.token)return;window.XStageRemoteQr?.cancelRedirectLogin?.();try{window.XStageAndroid.requestGoogleLogin();armAndroidTvLoginWatchdog();}catch(error){window.XStageAndroidAuthError(error?.message||'เปิด Google Login ไม่สำเร็จ');}};
-  if(!androidTvTriedRedirect&&typeof window.XStageAndroid.exchangeWebOAuthCode==='function'&&typeof window.XStageRemoteQr?.prepareRedirectLogin==='function'){
-    androidTvTriedRedirect=true;
-    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),4000);
+  if(typeof window.XStageAndroid.exchangeWebOAuthCode==='function'){
+    // A current APK must not silently downgrade to device OAuth (drive.file only).
+    const fail=message=>{if(attempt!==androidTvRedirectAttempt||androidTvLoginCancelled||state.token)return;window.XStageRemoteQr?.cancelRedirectLogin?.();window.XStageAndroidAuthError(message+' · กดสร้าง QR ใหม่');};
+    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
     fetch('https://xnpzkhjodokvcgzovlxx.supabase.co/functions/v1/xstage-tv-oauth',{cache:'no-store',signal:controller.signal}).then(r=>r.ok?r.json():null).then(info=>{
       if(attempt!==androidTvRedirectAttempt||androidTvLoginCancelled||state.token)return;
-      if(!info?.ready||info.clientId!==window.XSTAGE_CONFIG?.googleClientId||info.redirectUri!=='https://webbase-x.github.io/xstage/tv-oauth-callback.html'){legacy();return;}
+      if(!info?.ready||info.clientId!==window.XSTAGE_CONFIG?.googleClientId||info.redirectUri!=='https://webbase-x.github.io/xstage/tv-oauth-callback.html'){fail('ระบบ Web OAuth ยังไม่พร้อม');return;}
+      if(typeof window.XStageRemoteQr?.prepareRedirectLogin!=='function'){fail('ระบบรีโมทยังไม่พร้อม');return;}
       let finished=false;
-      const fallback=setTimeout(()=>{if(!finished){finished=true;legacy();}},15000);
+      const fallback=setTimeout(()=>{if(!finished){finished=true;fail('เชื่อมต่อเซิร์ฟเวอร์รีโมทไม่สำเร็จ');}},20000);
       window.XStageRemoteQr.prepareRedirectLogin(url=>{
         if(finished||attempt!==androidTvRedirectAttempt||androidTvLoginCancelled||state.token)return;
         finished=true;clearTimeout(fallback);
-        if(!url){legacy();return;}
+        if(!url){fail('สร้าง QR สำหรับรีโมทไม่สำเร็จ');return;}
         $('android-tv-auth-code').textContent='QR';
         $('android-tv-auth-url').textContent='X-Stage Remote · Google OAuth';
         $('android-tv-auth-status').textContent='สแกน QR แล้วอนุญาต Google · รีโมทจะเปิดเองทันที';
         $('android-tv-auth-retry').hidden=false;
-        $('android-tv-auth-retry').textContent='ใช้รหัส Google แบบเดิม';
+        $('android-tv-auth-retry').textContent='สร้าง QR ใหม่';
         startAndroidTvAuthClock(300);
-        void renderAndroidTvLoginQr(url,'เปิดระบบรีโมทไม่ได้ · ใช้รหัส Google แบบเดิม');
+        void renderAndroidTvLoginQr(url,'เปิดระบบรีโมทไม่ได้ · กดสร้าง QR ใหม่');
       });
-    }).catch(legacy).finally(()=>clearTimeout(timeout));
+    }).catch(()=>fail('ติดต่อระบบ Web OAuth ไม่สำเร็จ')).finally(()=>clearTimeout(timeout));
     return;
   }
   legacy();

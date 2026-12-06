@@ -71,7 +71,9 @@ final class GoogleDeviceAuth {
 
     synchronized boolean hasStoredSession() {
         String refreshToken = tokenStore.read();
-        return refreshToken != null && !refreshToken.isEmpty();
+        // A legacy device grant lacks drive.readonly. Keep it until a successful
+        // Web OAuth exchange replaces it, but never restore it as a full Drive session.
+        return refreshToken != null && refreshToken.startsWith(WEB_PREFIX);
     }
 
     synchronized void startDeviceLogin() {
@@ -137,8 +139,8 @@ final class GoogleDeviceAuth {
             error(run, "ไม่มีเซสชัน Google ที่บันทึกไว้ · กรุณาเข้าสู่ระบบผ่าน QR ใหม่");
             return;
         }
-        if (!refreshToken.startsWith(WEB_PREFIX) && !configured()) {
-            error(run, "ยังไม่ได้ตั้งค่า Google OAuth สำหรับ Android build · โปรดตรวจสอบ APK และการตั้งค่าผู้ดูแล");
+        if (!refreshToken.startsWith(WEB_PREFIX)) {
+            error(run, "เซสชัน Google เดิมมีสิทธิ์อ่านไม่ครบ · กรุณาสแกน QR Web OAuth ใหม่");
             return;
         }
         status(run, "กำลังกู้คืนการเชื่อมต่อ Google Drive…");
