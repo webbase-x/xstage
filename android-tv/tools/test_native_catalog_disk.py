@@ -58,8 +58,9 @@ class NativeCatalogDiskContract(unittest.TestCase):
         import unicodedata
         source = SOURCE.read_text(encoding="utf-8")
         self.assertIn('normalize(c.getString(2))', source)
-        self.assertIn('".search-v4.db"', source)
-        self.assertIn("replace(lower(coalesce(", source)
+        self.assertIn('".search-v5.db"', source)
+        self.assertIn("return scanSearch(term, offset)", source)
+        self.assertNotIn("compactField(", source)
         db = sqlite3.connect(":memory:")
         try:
             db.execute("CREATE TABLE songs(id INTEGER PRIMARY KEY, code TEXT, title TEXT, artist TEXT, playable INTEGER)")
@@ -86,7 +87,7 @@ class NativeCatalogDiskContract(unittest.TestCase):
         import unicodedata
         source = SOURCE.read_text(encoding="utf-8")
         self.assertIn('compact(title)', source)
-        self.assertIn("new int[]{8203,8204,8205,65279}", source)
+        self.assertIn("INVISIBLE.matcher", source)
         db = sqlite3.connect(":memory:")
         try:
             db.execute("CREATE TABLE songs(id INTEGER PRIMARY KEY, code TEXT, title TEXT, artist TEXT, playable INTEGER)")
@@ -126,6 +127,22 @@ class NativeCatalogDiskContract(unittest.TestCase):
                 rows=[r[0] for r in db.execute("SELECT id FROM songs WHERE "+where+" ORDER BY "+order,words+[pattern])]
                 self.assertEqual(sorted(rows),expected)
                 if query=="น้ำตา ราห์": self.assertEqual(rows,[1,2,5])
+        finally:
+            db.close()
+
+    def test_short_query_index_and_startup_contract(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertIn("folded_title TEXT", source)
+        self.assertIn("new long[PAGE_SIZE]", source)
+        self.assertIn("Executors.newFixedThreadPool(4)", source)
+        self.assertIn("checks.shutdownNow()", source)
+        db = sqlite3.connect(":memory:")
+        try:
+            db.execute("CREATE TABLE meta(id INTEGER PRIMARY KEY, title TEXT, folded_title TEXT, combined TEXT)")
+            db.executemany("INSERT INTO meta VALUES(?,?,?,?)", [(i,"รัก "+str(i),"รัก"+str(i),"รัก"+str(i)) for i in range(1,50969)])
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM meta WHERE instr(combined,?)>0",("ร",)).fetchone()[0],50968)
+            for offset in (0,5,50965):
+                self.assertEqual([r[0] for r in db.execute("SELECT id FROM meta WHERE instr(combined,?)>0 ORDER BY CASE WHEN instr(title,?)=1 THEN 0 WHEN folded_title LIKE ? ESCAPE '!' THEN 1 ELSE 2 END,id LIMIT 5 OFFSET ?",("ร","ร","%ร%",offset))],list(range(offset+1,min(offset+6,50969))))
         finally:
             db.close()
 
