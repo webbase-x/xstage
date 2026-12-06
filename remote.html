@@ -66,6 +66,7 @@
     .admin-section{display:grid;gap:10px;padding:13px;border:1px solid #316d86;border-radius:14px;background:#0f2940}
     .admin-section h3{margin:0;color:#d8f4ff;font-size:.92rem}
     .admin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .admin-grid button[aria-pressed="true"]{background:#127b64;border-color:#6bffe0}
     .admin-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
     .admin-grid button{min-width:0;padding:9px 5px;font-size:.78rem}
     .admin-inline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
@@ -289,7 +290,8 @@
        </label>
        <label>สีเนื้อร้อง <input id="owner-lyric-color" type="color" value="#ecf7ff"></label>
        <div class="admin-grid">
-        <button data-admin="keyboard" type="button">แป้นพิมพ์บนจอ</button>
+        <button id="owner-stage-keyboard" type="button" aria-pressed="false" disabled>แสดงแป้นพิมพ์ค้นหาบนเวที</button>
+        <button id="owner-midi-keyboard" type="button" aria-pressed="false" disabled>แสดงคีย์บอร์ด MIDI บนเวที</button>
         <button id="owner-stage-pop" data-admin="stage-pop" type="button">จอร้องแยก</button>
         <button data-admin="fullscreen-toggle" type="button">เต็มจอ / กลับ</button>
         <button id="owner-update" data-admin="update" type="button">อัปเดต X-Stage</button>
@@ -341,6 +343,6 @@
  <script src="config.js?v=1243"></script>
  <script src="https://accounts.google.com/gsi/client" defer></script>
  <script src="assets/vendor/peerjs.min.js?v=1243" defer></script>
- <script src="remote.js?v=1243-rest-catalog-1-direct-db-1" defer></script>
+ <script src="remote.js?v=1243-remote-resume-keyboard-2" defer></script>
 </body>
 </html>
