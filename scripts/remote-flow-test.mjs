@@ -9,17 +9,17 @@ const last=source.indexOf('\n  function handleControl(',first);
 assert.ok(first>=0&&last>first,'host request handler must exist');
 const implementation=source.slice(first,last);
 
-function harness({active=false,token=true,queueSize=0,playableSong=true,native=false}={}){
+function harness({active=false,token=true,queueSize=0,playableSong=true,native=false,paused=false,missingSource=false,loading=false,preparing=false,ended=false,stopped=false}={}){
   const messages=[],activity=[],limits=[];
   const state={
     token:token?'test-token':null,
     songs:[{code:'001',title:'ทดสอบคำขอเพลง',artist:'ทดสอบ'}],
     queue:Array.from({length:queueSize},()=>({title:'queued'})),
     nativeCatalog:native?{capability:'native-active'}:null,
-    loading:false,
+    loading,preparingSong:preparing?{}:null,userStopped:stopped,
     current:active?{title:'currently playing'}:null
   };
-  const ui={player:{src:active?'blob:active':'',ended:false,paused:!active,currentTime:0}};
+  const ui={player:{src:active&&!missingSource?'blob:active':'',ended,paused:!active||paused,currentTime:0}};
   let playCount=0,queueAdds=0;
   const accept=new Function('state','ui','send','playable','addToQueue','playNext','activity','redrawActivity','broadcastStatus','catalogSongById',
     'let sequence=0;'+implementation+';return acceptRequest')(
@@ -92,6 +92,16 @@ function harness({active=false,token=true,queueSize=0,playableSong=true,native=f
   test.request();
   assert.equal(test.playCount,0,'incoming request must never interrupt a playing song');
   assert.equal(test.queueAdds,1);
+}
+for(const options of [{active:true,paused:true},{active:true,missingSource:true},{loading:true},{preparing:true}]){
+  const t=harness(options);t.request();t.request({requestId:43});
+  assert.equal(t.playCount,0,'remote request must not preempt paused/buffering/preparing song');
+  assert.equal(t.queueAdds,2);
+  assert.ok(t.messages.every(m=>m.result==='queued'));
+}
+for(const options of [{active:true,ended:true},{active:true,stopped:true}]){
+  const t=harness(options);t.request();
+  assert.equal(t.playCount,1,'finished or explicitly stopped stage may start a song');
 }
 const player=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const remote=fs.readFileSync(new URL('../remote.js',import.meta.url),'utf8');
