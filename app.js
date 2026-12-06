@@ -5709,6 +5709,8 @@ window.XStageAndroidSignedOut=()=>{
   state.androidTvConsentRetryUntil=0;state.androidTvConsentRetryAt=0;
   setAndroidTvStageAccess(false);
   if(state.token)resetPrivate({keepAuth:false});
+  // Native sign-out can originate outside the hosted logout button.
+  window.dispatchEvent(new Event('xstage:auth-cleared'));
   if(androidTvNativeBridgeReady())startAndroidTvDeviceLogin(true);
   setStatus('ออกจากระบบ Google ในแอป Android แล้ว');
 };
