@@ -639,6 +639,9 @@
         $('owner-repeat').textContent=data.repeat?'⇄ ปิดวนเพลง':'⇄ เปิดวนเพลง';
         if(data.speed)$('owner-speed').value=String(data.speed);
         if(data.eqPreset&&[...$('owner-eq-preset').options].some(o=>o.value===data.eqPreset))$('owner-eq-preset').value=data.eqPreset;
+        const perf=data.tvPerformance,perfSelect=$('owner-tv-performance'),perfStatus=$('owner-tv-performance-state');
+        if(perfSelect){perfSelect.disabled=!perf;if(perf&&['auto','audio'].includes(perf.mode))perfSelect.value=perf.mode;}
+        if(perfStatus)perfStatus.textContent=perf?`${perf.audioPriority?'เน้นเสียง · พักกราฟิก':'กราฟิกตามปกติ'} · รอข้อมูล ${Number(perf.bufferEvents)||0} ครั้ง / ${((Number(perf.bufferMs)||0)/1000).toFixed(1)} วินาที`:'ใช้ได้เฉพาะ TV รุ่นที่รองรับ';
         const direct=!!data.nativeAudioDirect;
         const eqSelect=$('owner-eq-preset');
         eqSelect.disabled=direct||!data.eqActive;
@@ -758,6 +761,7 @@
     el.addEventListener('blur',()=>ownerSettingsDragging.delete(id));
     el.addEventListener('change',()=>{ownerSettingsDragging.delete(id);admin(action,Number(el.value));});
   }
+  $('owner-tv-performance')?.addEventListener('change',()=>admin('tv-performance',$('owner-tv-performance').value));
   $('owner-speed').addEventListener('change',()=>admin('speed',$('owner-speed').value));
   $('owner-eq-preset').addEventListener('change',()=>admin('eq-preset',$('owner-eq-preset').value));
   $('owner-background').addEventListener('change',()=>admin('visual-background',$('owner-background').value));
