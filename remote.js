@@ -120,7 +120,7 @@
     if(!entry)return;
     clearTimeout(entry.timer);
     entry.button.disabled=false;
-    entry.button.textContent='ส่งเพลงขึ้นเวที';
+    entry.button.textContent='เพิ่มเข้าคิวเพลง';
     pendingRequests.delete(id);
   }
   function resetButtons(){for(const id of [...pendingRequests.keys()])releaseRequest(id);}
@@ -343,9 +343,20 @@
       queueList.append(row);
     });
   }
-  function receipt(value){
-    const item=document.createElement('p');item.className='request-receipt';item.textContent=value;history.prepend(item);
+  function receipt(value,id=null){
+    const item=document.createElement('p');item.className='request-receipt';item.textContent=value;
+    if(Number.isSafeInteger(id))item.dataset.receiptId=String(id);
+    history.prepend(item);
     while(history.children.length>12)history.lastElementChild.remove();report(value);
+  }
+  function updatePlaybackReceipt(data){
+    if(!Number.isSafeInteger(data.receiptId))return;
+    const item=Array.from(history.children).find(row=>row.dataset.receiptId===String(data.receiptId));
+    if(!item||['completed','skipped','cancelled','error'].includes(item.dataset.playbackState))return;
+    const labels={loading:'กำลังเตรียมเพลง',playing:'กำลังเล่น',completed:'เล่นจบแล้ว',skipped:'ข้ามเพลงแล้ว',cancelled:'ยกเลิกแล้ว',blocked:'รอเริ่มเล่น',error:'เล่นไม่สำเร็จ'};
+    if(!labels[data.state])return;
+    item.dataset.playbackState=data.state;
+    item.textContent=String(data.title||'เพลงที่ขอ')+' · '+labels[data.state]+(data.state==='error'&&data.message?' · '+String(data.message):'');
   }
   function discardOwnerToken(){
     // An already validated ephemeral Google token is immediately removed
@@ -671,12 +682,15 @@
       // A delayed receipt must not erase the next song the user is typing.
       if(pending?.querySequence===querySequence){clearTimeout(searchTimer);clearTimeout(searchReplyTimer);querySequence++;resetSearchPaging();search.value='';results.replaceChildren();}
       const outcome=data.result==='starting'||data.result==='playing'?'กำลังเตรียมเปิดบนเวที (รอผลเล่นจริง)':'เพิ่มท้ายคิวแล้ว';
-      receipt('รับคำขอเพลง '+String(data.title||'')+' แล้ว · '+outcome);send({type:'refresh'});
+      receipt('รับคำขอเพลง '+String(data.title||'')+' แล้ว · '+outcome,data.id);send({type:'refresh'});
     }else if(data.type==='playback-status'){
+      updatePlaybackReceipt(data);
       const title=String(data.title||'เพลงที่เลือก');
       const message=String(data.message||'');
       if(data.state==='loading')report('จอ TV กำลังโหลดเพลง '+title+' จาก Drive…','connected');
       else if(data.state==='playing')report('▶ เริ่มเล่นบนเวทีแล้ว · '+title,'connected');
+      else if(data.state==='completed')report('เล่นจบแล้ว · '+title,'connected');
+      else if(data.state==='skipped'||data.state==='cancelled')report((data.state==='skipped'?'ข้ามเพลง · ':'ยกเลิกเพลง · ')+title,'connected');
       else if(data.state==='blocked'||data.state==='error'){
         receipt('เล่นเพลง '+title+' ไม่สำเร็จบนจอ TV · '+(message||'โปรดตรวจสอบระบบเสียงและสิทธิ์ไฟล์'));
         report('ไม่สามารถเล่นเพลงบนจอ TV · '+(message||'กรุณาตรวจสอบระบบเสียง'),'error');
