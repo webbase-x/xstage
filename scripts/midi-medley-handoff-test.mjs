@@ -16,12 +16,12 @@ class Node{
 }
 class AudioContext{
   constructor(){
-    this.state='running';this.destination=new Node();
+    AudioContext.latest=this;this.state='running';this.destination=new Node();
     this.audioWorklet={addModule:async()=>{}};
   }
   createGain(){const n=new Node();AudioContext.gains.push(n);return n;}
   createDynamicsCompressor(){return new Node();}
-  resume(){return Promise.resolve();}
+  resume(){this.resumeCalls=(this.resumeCalls||0)+1;this.state='running';return Promise.resolve();}
   close(){return Promise.resolve();}
 }
 AudioContext.gains=[];
@@ -53,7 +53,7 @@ class Sequencer{
         if(name.startsWith('songChange:'))callback({midiData:{duration:20}});
     });
   }
-  play(){this.paused=false;}
+  play(){this.playCalls=(this.playCalls||0)+1;this.paused=false;}
   pause(){this.paused=true;}
 }
 const scope={
@@ -63,11 +63,15 @@ const scope={
   XStageBrowserMidi:{parseMidi:()=>({duration:20,tempoMap:[],
     notes:[{start:0,end:18,channel:0,key:60,bank:0,program:0,velocity:100}]})}
 };
+let fakeNow=null,clockTick=null;
+const clockDate={now:()=>fakeNow===null?Date.now():fakeNow};
+const clockInterval=(fn,ms)=>fakeNow===null?setInterval(fn,ms):(clockTick=fn,123);
+const clearClockInterval=id=>{if(id===123)clockTick=null;else clearInterval(id);};
 vm.runInNewContext(source,{
   window:scope,contextModule:{WorkletSynthesizer:Synth,Sequencer},
   fetch:async()=>({ok:true,headers:{get:()=>null},
     arrayBuffer:async()=>new Uint8Array(1024).buffer}),
-  setTimeout,clearTimeout,setInterval,clearInterval,
+  setTimeout,clearTimeout,setInterval:clockInterval,clearInterval:clearClockInterval,Date:clockDate,
   queueMicrotask,Uint8Array,ArrayBuffer,DOMException,Promise,console,Number,Math
 },{filename:'midi-pro-engine.js'});
 const midi=n=>Uint8Array.from([77,84,104,100,n,0,0,0]);
@@ -139,3 +143,27 @@ assert.equal(alignedNext,aligned);assert.equal(synths,previousSynths);
 const alignedSecond=alignedNext.attach(player,{});alignedFill.stop();alignedSecond.dispose();
 assert.equal(listeners.size,0);
 console.log('PASS: bounded TV count-in and live MIDI master gain');
+
+// Reproduce an Android TV overnight clock stall with no real-time waiting.
+scope.XStageNativeAudioBypass=()=>true;
+fakeNow=100000;
+const overnight=await scope.XStageProMidi.prepare(midi(9),bank);
+const overnightPlayback=overnight.attach(player,{});
+const seq=Sequencer.latest,ctx=AudioContext.latest;
+seq.currentTime=4;clockTick();
+const beforeRecovery=seq.playCalls;
+ctx.state='suspended';
+fakeNow+=5100;clockTick();
+for(let i=0;i<12;i++)await Promise.resolve();
+assert.equal(ctx.state,'running','A suspended TV context must resume');
+assert.equal(seq.playCalls,beforeRecovery+1,'Stalled sequencer is retried once');
+assert.equal(seq.currentTime,4,'Recovery keeps the last audio position');
+fakeNow+=5100;clockTick();
+assert.equal(seq.playCalls,beforeRecovery+1,'A persistent stall cannot trigger a recovery loop');
+const unhealthyFill=overnightPlayback.beginTransitionFill({rhythm:false});
+assert.equal(await unhealthyFill.prepareNextMidi(midi(10),bank),null,
+  'A persistently stalled synth cannot be recycled into the next song');
+unhealthyFill.stop();
+assert.equal(listeners.size,0);
+fakeNow=null;
+console.log('PASS: Android TV stalled audio clock, bounded recovery, unhealthy handoff rejection');
