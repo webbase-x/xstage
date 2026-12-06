@@ -17,7 +17,7 @@
   // Google OAuth access tokens and Owner permissions are NEVER persisted.
   const OWNER_PREF_KEY='xstage-remote-owner-preference-v1';
   const OWNER_PAIR_KEY='xstage-remote-owner-pair-v1';
-  const OWNER_REMEMBER_MS=7*24*60*60*1000;
+  const OWNER_REMEMBER_MS=30*24*60*60*1000;
   function rememberRead(key){
     try {
       const value=JSON.parse(localStorage.getItem(key)||'null');
@@ -29,6 +29,8 @@
   function rememberWrite(key,value){try{localStorage.setItem(key,JSON.stringify({...value,at:Date.now()}));}catch{}}
   function rememberClear(key){try{localStorage.removeItem(key);}catch{}}
   let rememberedOwner=rememberRead(OWNER_PREF_KEY);
+  const OWNER_RESUME_KEY='xstage-remote-owner-resume-v1';
+  function savedOwnerResume(){const p=rememberRead(OWNER_RESUME_KEY);return p?.hostId===hostId&&p.secret===secret&&/^[a-f0-9]{96}$/.test(p.key)?p.key:'';}
   const params=new URLSearchParams(location.hash.replace(/^#/,''));
   let hostId=params.get('p'),secret=params.get('k');
   const redirectSetup=params.get('setup')==='web',oauthStore='xstage-tv-oauth-v1';
@@ -340,7 +342,7 @@
   function clearRememberedOwner(){
     rememberedOwner=null;
     rememberClear(OWNER_PREF_KEY);
-    rememberClear(OWNER_PAIR_KEY);
+    rememberClear(OWNER_PAIR_KEY);rememberClear(OWNER_RESUME_KEY);
   }
   function ownerLogoutMobile(){
     // Logging out the mobile owner does NOT sign out the karaoke TV/Drive.
@@ -465,7 +467,8 @@
       report('เชื่อมต่อแล้ว · Guest ใช้คำสั่งพื้นฐานได้ทันที','connected');
       if(search.value.trim())search.dispatchEvent(new Event('input'));else drawResults([]);
       send({type:'refresh'});
-      oauthButton.hidden=true;if(!redirectSetup||!oauth)restoreOwnerLogin();
+      oauthButton.hidden=true;
+      if(!redirectSetup||!oauth){const channel=conn;if(savedOwnerResume())setTimeout(()=>{if(conn===channel&&approved&&role!=='owner')restoreOwnerLogin();},2500);else restoreOwnerLogin();}
       return;
     }
     if(data.type==='role'){
@@ -476,7 +479,10 @@
         // never an OAuth token or unverified Owner privilege.
         rememberedOwner={email:String(data.email||''),at:Date.now()};
         rememberWrite(OWNER_PREF_KEY,{email:String(data.email||'')});
-        if(validPair(hostId,secret))rememberWrite(OWNER_PAIR_KEY,{hostId,secret});
+        if(validPair(hostId,secret)){
+          rememberWrite(OWNER_PAIR_KEY,{hostId,secret});
+          if(/^[a-f0-9]{96}$/.test(String(data.resumeKey||'')))rememberWrite(OWNER_RESUME_KEY,{hostId,secret,key:data.resumeKey});
+        }
         setRole('owner',String(data.email||''));
         if(redirectSetup){try{sessionStorage.removeItem(oauthStore);}catch{}oauth=null;window.history.replaceState(null,'',location.pathname+location.search+'#'+new URLSearchParams({p:hostId,k:secret}));}
         report('Owner ยืนยันแล้ว · จำบัญชีบนมือถือเครื่องนี้ · ออกจากระบบได้','connected');
@@ -550,6 +556,12 @@
       if(!ready&&search.value.trim())results.textContent='รอจอหลักเปิดคลังเพลงก่อนค้นหา';
       if(data.role==='owner'&&role!=='owner')setRole('owner',String(data.ownerEmail||''));
       if(data.role!=='owner'&&role==='owner')setRole('guest');
+      for(const [id,visible,available] of [['owner-stage-keyboard',data.keyboardVisible,true],['owner-midi-keyboard',data.midiKeyboardVisible,data.midiKeyboardAvailable]]){
+        const b=$(id);if(!b)continue;
+        b.disabled=role!=='owner'||!available;
+        b.setAttribute('aria-pressed',String(!!visible));
+        b.textContent=(visible?'ซ่อน':'แสดง')+(id==='owner-stage-keyboard'?'แป้นพิมพ์ค้นหาบนเวที':'คีย์บอร์ด MIDI บนเวที');
+      }
       const stagePop=$('owner-stage-pop');
       if(stagePop){
         const androidTv=data.platform==='android-tv';
@@ -667,6 +679,9 @@
   for(const [id,action] of [['remote-playpause','playpause'],['remote-vol-down','volume-down'],['remote-vol-up','volume-up'],['remote-mute','mute']])
     $(id).addEventListener('click',()=>control(action));
 
+  for(const [id,action] of [['owner-stage-keyboard','keyboard'],['owner-midi-keyboard','midi-keyboard-visible']]){
+    $(id)?.addEventListener('click',()=>{const b=$(id);admin(action,b.getAttribute('aria-pressed')!=='true');});
+  }
   document.querySelectorAll('[data-admin]').forEach(button=>button.addEventListener('click',()=>{
     if(button.dataset.admin==='retry-catalog'&&grantFileId){grantAttempts=0;grantStatus('กำลังตรวจไฟล์ที่เลือกบนทีวี…');requestGrantedCatalog();return;}
     admin(button.dataset.admin);
@@ -770,7 +785,7 @@
         // "ready" message. A WebRTC connection can open but never be approved.
         armConnectWatchdog(30000);
         connected=true;report('กำลังยืนยัน QR กับจอหลัก…','pending');
-        channel.send({type:'hello',key:secret,...(redirectSetup&&oauth?{claim:oauth.claim}:{})});
+        channel.send({type:'hello',key:secret,...(redirectSetup&&oauth?{claim:oauth.claim}:{}),...(savedOwnerResume()?{resumeKey:savedOwnerResume()}:{})});
       });
       channel.on('data',message=>{
         if(peer===current&&conn===channel)handleMessage(message);
