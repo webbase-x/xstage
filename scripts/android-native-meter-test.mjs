@@ -130,6 +130,14 @@ function fakeEnvironment({native=true,captureSupported=true}={}){
   assert.equal(t.window.XStageTvPerformance.setMode('auto'),true);
   assert.equal(t.contexts(),2);
   assert.equal(t.window.XStageTvPerformance.setMode('invalid'),false);
+  assert.equal(t.window.XStageTvPerformance.setMemoryPressure(true),true);
+  assert.equal(t.window.XStageNativeMeterStatus().active,false);
+  assert.equal(t.window.XStageTvPerformance.status().memoryPressure,true);
+  t.window.XStageTvPerformance.setMode('auto');
+  assert.equal(t.window.XStageNativeMeterStatus().active,false,'Auto selection cannot override low-memory protection');
+  t.window.XStageTvPerformance.setMemoryPressure(false);
+  assert.equal(t.window.XStageNativeMeterStatus().active,true);
+
 }
 {
   const t=fakeEnvironment();
