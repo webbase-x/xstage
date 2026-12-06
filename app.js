@@ -4021,6 +4021,7 @@ async function prepareQueuedSong(song,token,signal){
   }
   if(getFileId(song.midi)){
     const isLive=!!window.XStageBrowserMidi?.supportsRealtime?.();
+    if(window.XStageNativeAudioBypass?.()&&state.current&&!player.paused&&!player.ended&&!isLive)return null;
     const sourceSize=Number(song.midi.size);
     if(!sourceSize||sourceSize>12*monitor.MiB||
        !monitor.canHold(sourceSize*2,memoryResources()))return null;
@@ -4122,6 +4123,7 @@ function scheduleQueuePreload(){
   const monitor=window.XStageMemory;
   if(!monitor)return;
   const pressure=monitor.plan(memoryResources());
+  window.XStageTvPerformance?.setMemoryPressure?.(pressure.heapPressure||pressure.nativePressure||pressure.level==='high');
   if(pressure.heapPressure||pressure.nativePressure)return;
   const quota=monitor.plan(memoryResources()).queueLimit;
   const windowSongs=state.queue.slice(0,quota);
@@ -4146,12 +4148,20 @@ function resetDiskQueuePreload(){
 // Android TV prioritizes uninterrupted live playback over speculative
 // Drive reads, decompression and MIDI parsing of subsequent tracks.
 function deferNativeBackgroundPreparation(){
-  return !!(typeof window!=='undefined'&&window.XStageNativeAudioBypass?.()&&
-    (state.loading||(state.current&&!state.userStopped&&!player.paused&&!player.ended)));
+  if(typeof window==='undefined'||!window.XStageNativeAudioBypass?.())return false;
+  if(state.loading)return true;
+  if(!state.current||state.userStopped||player.paused||player.ended)return false;
+  // Requested FIFO successor takes precedence over optional effects.
+  // Do not resume speculative random medley or unsafe RAM preparation.
+  if(!state.queue?.length)return true;
+  const p=window.XStageMemory?.plan(memoryResources());
+  return !p||p.heapPressure||p.nativePressure;
 }
 function scheduleDiskQueuePreload(){
   clearTimeout(state.diskQueueTimer);
-  if(deferNativeBackgroundPreparation()){
+  const native=!!window.XStageNativeAudioBypass?.();
+  if(deferNativeBackgroundPreparation()&&(!native||state.loading||!state.queue.length||
+      window.XStageMemory?.plan(memoryResources()).heapPressure)){
     state.diskQueueTask?.controller.abort();state.diskQueueTask=null;
     return;
   }
@@ -4159,7 +4169,7 @@ function scheduleDiskQueuePreload(){
   if(!state.token||!window.XStagePrivateMediaCache?.available()||!diskPreloadCount()){
     resetDiskQueuePreload();return;
   }
-  const windowSongs=state.queue.slice(0,diskPreloadCount());
+  const windowSongs=state.queue.slice(0,native?Math.min(1,diskPreloadCount()):diskPreloadCount());
   for(const song of state.diskQueueReady)if(!windowSongs.includes(song))state.diskQueueReady.delete(song);
   for(const song of state.diskQueueFailed)if(!windowSongs.includes(song))state.diskQueueFailed.delete(song);
   const next=windowSongs.find(song=>!state.diskQueueReady.has(song)&&!state.diskQueueFailed.has(song));
@@ -4171,7 +4181,8 @@ function scheduleDiskQueuePreload(){
   // Let the existing RAM preloader prepare the immediate song first; the
   // disk queue runs serially after it and never raises its RAM allowance.
   state.diskQueueTimer=setTimeout(()=>{
-    if(!state.queue.includes(next)||state.loading||state.queuePreload){
+    if(!state.queue.includes(next)||state.loading||state.queuePreload||
+       (native&&!state.queuePreloadSkipped.has(next)&&!state.queuePreparedCache.has(next)&&!deferNativeBackgroundPreparation())){
       if(state.queue.includes(next))scheduleDiskQueuePreload();
       return;
     }
@@ -4282,6 +4293,21 @@ window.addEventListener('xstage:font-memory',()=>{
 // Periodic passive pressure check: no network activity and no forced GC.
 // Eviction releases references; the browser/OS manages actual RAM reclaim.
 window.setInterval(()=>{
+  if(window.XStageNativeAudioBypass?.()){
+    const pressure=window.XStageMemory?.plan(memoryResources());
+    if(pressure){
+      const low=pressure.heapPressure||pressure.nativePressure;
+      window.XStageTvPerformance?.setMemoryPressure?.(low||pressure.level==='high');
+      if(low&&state.queuePreload){state.queuePreloadVersion++;state.queuePreload.controller.abort();state.queuePreload=null;}
+      if(!low&&state.queue.length&&!state.loading&&!state.queuePreload&&!state.queuePreparedCache.has(state.queue[0])){
+        // Allow a previously skipped head to be retried at most once per
+        // memory recovery, rather than on every rendering tick.
+        if(state.tvQueueWasLow)state.queuePreloadSkipped.delete(state.queue[0]);
+        scheduleQueuePreload();
+      }
+      state.tvQueueWasLow=low;
+    }
+  }
   if(state.queuePreparedCache.size){
     const before=state.queuePreparedCache.size;
     trimQueueCache();
@@ -4294,7 +4320,8 @@ window.addEventListener('xstage:font-memory-error',event=>{
 });
 async function preloadFirstQueueSong(song,token){
   if(!state.queue.includes(song)||state.token!==token||
-     state.loading||state.queuePreparedCache.has(song))return;
+     state.loading||state.queuePreparedCache.has(song)||state.queuePreload||
+     deferNativeBackgroundPreparation())return;
   const controller=new AbortController(),version=++state.queuePreloadVersion;
   const task={song,token,controller,promise:null};state.queuePreload=task;
   // Preserve the same Promise if this queued song reaches playback before
