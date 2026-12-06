@@ -144,3 +144,19 @@ console.log('PASS: menu MIDI keyboard, no stage toolbar button, PC instrument pa
   assert.equal(fit(350,320,100,180,76).font,0);
   assert.ok(ui.includes('scope.XStageRefreshLyricsLayout?.()'));
 }
+
+// The TV paint budget must leave transport time and forced layout updates intact.
+{
+  const start=app.indexOf('let lyricsFrame=0,lastLyricPaint=0;');
+  const end=app.indexOf("for(const name of ['play','playing','pause','ended'",start);
+  assert.ok(start>=0&&end>start);
+  const frames=[],player={paused:false,ended:false};
+  let paints=0;
+  const window={XStageTvPerformance:{audioPriority:()=>true}};
+  const schedule=new Function('window','player','isNativeAndroidTvMode','requestAnimationFrame','drawLyrics',app.slice(start,end)+'return scheduleLyricsDraw;')(window,player,()=>true,fn=>{frames.push(fn);return frames.length;},()=>{paints++;});
+  schedule();frames.shift()(100);assert.equal(paints,1);
+  schedule();frames.shift()(116);assert.equal(paints,1);
+  frames.shift()(144);assert.equal(paints,2);
+  window.XStageRefreshLyricsLayout();frames.shift()(150);assert.equal(paints,3,'Keyboard layout forces a new paint');
+  player.paused=true;schedule();frames.shift()(155);assert.equal(paints,4,'Pause and seek remain immediately visible');
+}
