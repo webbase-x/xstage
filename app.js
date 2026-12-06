@@ -5219,6 +5219,12 @@ function fitLyricsBelowMidiPiano(top,bottom,current,next,font){
   const second=Math.min(lastMax,Math.max(next,firstMin+size*1.45));
   return {current:Math.max(firstMin,Math.min(current,second-size*1.45)),next:second,font:size};
 }
+// TV lyric pair: lower by one line-height, keeping both baselines
+// together and inside the actual visible transport boundary.
+function lowerTvLyricPair(current,next,font,bottom){
+  const shift=Math.max(0,Math.min(font*1.45,bottom-font*.85-next));
+  return {current:current+shift,next:next+shift};
+}
 function drawLyrics(){
   try {
     const {w,h}=resizeCanvas();
@@ -5286,6 +5292,12 @@ function drawLyrics(){
               currentY=Math.min(currentY,nextY-lyricFont*1.28);
             }
           }
+        }
+        if(isNativeAndroidTvMode()){
+          const boundary=Math.min(usableBottom,transportTop-12*density);
+          const lowered=lowerTvLyricPair(currentY,nextY,lyricFont,boundary);
+          currentY=lowered.current;nextY=lowered.next;
+          lyricCenter=w/2;lyricWidth=w*.91;
         }
         const qrPanel=ui.stage.querySelector('#remote-pair-panel');
         if(qrPanel&&!qrPanel.hidden){
