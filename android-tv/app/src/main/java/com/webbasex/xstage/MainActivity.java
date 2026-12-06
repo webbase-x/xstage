@@ -470,6 +470,9 @@ public final class MainActivity extends Activity {
         // Repeat arrows for navigation but never auto-repeat transport actions.
         if (event != null && event.getRepeatCount() > 0) {
             switch (keyCode) {
+                case KeyEvent.KEYCODE_MEDIA_PLAY:
+                case KeyEvent.KEYCODE_MEDIA_PAUSE:
+                case KeyEvent.KEYCODE_MEDIA_STOP:
                 case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
                 case KeyEvent.KEYCODE_HEADSETHOOK:
                 case KeyEvent.KEYCODE_MEDIA_NEXT:
@@ -482,6 +485,15 @@ public final class MainActivity extends Activity {
             }
         }
         switch (keyCode) {
+            case KeyEvent.KEYCODE_MEDIA_PLAY:
+                callJavascript("window.XStageHardwareTransport&&window.XStageHardwareTransport('play');");
+                return true;
+            case KeyEvent.KEYCODE_MEDIA_PAUSE:
+                callJavascript("window.XStageHardwareTransport&&window.XStageHardwareTransport('pause');");
+                return true;
+            case KeyEvent.KEYCODE_MEDIA_STOP:
+                callJavascript("window.XStageHardwareTransport&&window.XStageHardwareTransport('stop');");
+                return true;
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
             case KeyEvent.KEYCODE_HEADSETHOOK:
                 clickWebControl("play-pause");
@@ -532,7 +544,10 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         enterImmersiveMode();
-        if (webView != null) webView.onResume();
+        if (webView != null) {
+            webView.onResume();
+            if (webAppReady) callJavascript("window.dispatchEvent(new Event('xstage:native-resume'));");
+        }
         if (updateManager != null && (webAppReady || isStartupRecoveryVisible())) {
             updateManager.onResume();
             if (webAppReady) updateManager.startMonitoring();
