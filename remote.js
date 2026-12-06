@@ -726,9 +726,12 @@
     const cached=recentSearchCache.get(term.slice(0,70));
     if(cached)drawResults(cached,false,true);else results.textContent='กำลังค้นหาเพลง…';
     const n=++querySequence;
+    let deadline=0,deadlinePage=-1;
     const submit=(attempt=0)=>{
       if(n!==querySequence||!ready||!approved)return;
       if(document.hidden){results.textContent='พักการค้นหาชั่วคราว · จะค้นหาใหม่เมื่อกลับมา';return;}
+      if(deadlinePage!==searchPage){deadlinePage=searchPage;deadline=Date.now()+18000;}
+      if(Date.now()>=deadline){searchPending=false;moreSongs.disabled=false;report('จอหลักยังค้นหาไม่เสร็จ · ลองค้นหาใหม่','error');if(searchPage===0)results.textContent='ค้นหาไม่สำเร็จชั่วคราว · ลองใหม่';return;}
       searchPending=true;moreSongs.disabled=true;
       if(!send({type:'search',query:term.slice(0,70),querySequence:n,page:searchPage})){
         disconnected('การเชื่อมต่อสะดุด · จะค้นหาคำเดิมเมื่อเชื่อมต่อใหม่');return;
@@ -740,7 +743,7 @@
       },6000);
     };
     submitSearchPage=submit;
-    searchTimer=setTimeout(()=>submit(),250);
+    searchTimer=setTimeout(()=>submit(),180);
   });
   search.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();search.dispatchEvent(new Event('input'));}});
   for(const [id,action] of [['remote-playpause','playpause'],['remote-vol-down','volume-down'],['remote-vol-up','volume-up'],['remote-mute','mute']])
