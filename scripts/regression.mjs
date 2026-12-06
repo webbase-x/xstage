@@ -556,7 +556,7 @@ assert.ok(index.includes('id="tv-song-key"'),'TV song strip must expose a dedica
 assert.ok(app.includes("song.key||song.musicKey||song.originalKey||song.keySignature"),'TV musical key must use real key metadata when available');
 assert.ok(host.includes("if(nativeTvMode&&state.token&&state.accountSub)setTimeout(()=>showQR(true),0)")&&
   host.includes("if(nativeTvMode&&open&&(!state.token||!state.accountSub))return;")&&
-  host.includes("window.addEventListener('xstage:auth-ready',()=>{if(nativeTvMode)showQR(true);});"),
+  /window\.addEventListener\('xstage:auth-ready',\(\)=>\{if\(nativeTvMode\)\{[^\n]*showQR\(true\);persistTvPair\(\);\}\}\);/.test(host),
   'TV must automatically show remote QR only after Google sign-in');
 
 assert.ok(app.includes("event.key==='Enter'||event.key==='Accept'"),'hosted UI must handle TV Enter/Accept as a fallback for older APKs');
