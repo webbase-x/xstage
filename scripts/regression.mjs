@@ -1007,5 +1007,7 @@ assert.ok(apkStage.includes('.stage.tv-display-only')&&apkStage.includes('transf
 assert.ok(apkStage.includes('.stage-search-slot')&&apkStage.includes('.transport-main')&&apkStage.includes('display:none!important'),'APK hides web chrome');
 assert.ok(apkStage.includes('#stage-clock')&&apkStage.includes('#remote-pair-panel:not([hidden])'),'APK clock and QR remain visible');
 assert.ok(apkStage.includes('.stage.tv-display-only #lyrics{z-index:109!important;pointer-events:none!important}'),'TV lyrics above visual elements but below controls');
-assert.ok(apkStage.includes(':is(#music-loader,#xstage-midi-engine-status){display:none!important;visibility:hidden!important;animation:none!important}'),'TV preloader and engine diagnostics never cover lyrics');
+assert.ok(apkStage.includes('.stage.queue-preloading #music-loader')&&apkStage.includes('top:clamp(48px,12vh,96px)!important'),'TV retains the preload graphic in its own band');
+assert.ok(apkStage.includes('#music-loader *{animation:none!important;box-shadow:none!important;filter:none!important}'),'TV loading graphic has no animated descendants or shadows');
+assert.ok(apkStage.includes('#xstage-midi-engine-status{display:none!important;visibility:hidden!important}'),'Hide only engine status below transport');
 

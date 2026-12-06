@@ -5623,10 +5623,31 @@ html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .transport-song-i
 html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .tv-song-meta{display:flex!important;grid-area:key!important}
 html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .timeline{display:grid!important;grid-area:timeline!important}
 html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only #lyrics{z-index:109!important;pointer-events:none!important}
-/* Keep the TV lyric canvas free from the centre-stage preloader and engine messages.
-   Queue / Owner Remote still report preload progress. Settings and update dialogs remain above lyrics. */
-html body.xstage-native-tv.xstage-ui-v2 .stage :is(#music-loader,#xstage-midi-engine-status){display:none!important;visibility:hidden!important;animation:none!important}
-html body.xstage-native-tv.xstage-ui-v2 .stage #music-loader *{animation:none!important}
+/* TV: retain the preload graphic in a dedicated upper-centre band.
+   Static music bars; no animated blur, shadows, layout-changing heights or timers. */
+html body.xstage-native-tv.xstage-ui-v2 .stage #xstage-midi-engine-status{display:none!important;visibility:hidden!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage #music-loader{
+  top:clamp(48px,12vh,96px)!important;left:50%!important;bottom:auto!important;
+  width:48px!important;height:36px!important;transform:translateX(-50%)!important;
+  border:1px solid #477b91;border-radius:10px;background:#0b2032!important;
+  filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  box-shadow:none!important;transition:none!important;animation:none!important;
+  opacity:0!important;visibility:hidden!important;z-index:108!important;
+}
+html body.xstage-native-tv.xstage-ui-v2 .stage.loading #music-loader,
+html body.xstage-native-tv.xstage-ui-v2 .stage.queue-preloading #music-loader{
+  opacity:1!important;visibility:visible!important;
+}
+html body.xstage-native-tv.xstage-ui-v2 .stage #music-loader *{animation:none!important;box-shadow:none!important;filter:none!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage #music-loader .music-loader-ring{display:none!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage #music-loader .music-loader-bars{height:26px!important;gap:3px!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage #music-loader .music-loader-bars i{width:3px!important;background:#72d4e3!important;height:12px!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage #music-loader .music-loader-bars i:nth-child(2),
+html body.xstage-native-tv.xstage-ui-v2 .stage #music-loader .music-loader-bars i:nth-child(4){height:18px!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage #music-loader .music-loader-bars i:nth-child(3){height:24px!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage:has(#midi-keyboard-panel:not([hidden])) #music-loader{
+  top:calc(var(--xs-top) + min(30dvh,215px) + 12px)!important;
+}
 
 html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .transport-song-detail{grid-area:title!important;min-width:0!important;width:100%!important}
 html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .transport-song-copy{display:block!important;min-width:0!important}

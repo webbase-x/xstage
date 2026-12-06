@@ -157,3 +157,19 @@ assert.equal(nativeCtx.XStageMemory.canHold(1024,{}),false,
 assert.equal(nativeBudget.level,'high');
 assert.ok(app.includes('releaseFinishedMedia()'),'Player releases already-played media');
 console.log('PASS: all media types, bounded multi-song RAM, UI level, SoundFont change, eviction and in-flight promotion');
+
+// Portable PC database rows have paths and sizes but no Drive file IDs until verified.
+{
+ const portable={code:'P001',title:'Portable',pendingDriveLink:true,identityMode:'path-size-v1',xmid:{path:'SONGS/P/P001.xmid',size:1024}};
+ let resolved=0,prepared=0;
+ sandbox.resolvePcDriveLink=async(song,token,signal)=>{assert.equal(song,portable);assert.equal(token,'t');assert.equal(signal.aborted,false);resolved++;song.xmid.fileId='portable-xmid';};
+ const original=sandbox.prepareXskPlayback;
+ sandbox.prepareXskPlayback=async(song,token,signal,status,prefetch,linkResolved)=>{
+   assert.equal(song.xmid.fileId,'portable-xmid');assert.equal(prefetch,true);assert.equal(linkResolved,true);prepared++;
+   return {song,token,blob:null,lyrics,liveMidi:Uint8Array.of(1,2,3),bytes:3};
+ };
+ const next=await sandbox.prepareQueuedSong(portable,'t',new AbortController().signal);
+ assert.equal(resolved,1);assert.equal(prepared,1);assert.equal(next.liveMidi.byteLength,3);
+ sandbox.prepareXskPlayback=original;
+ console.log('PASS: path-only PC queue head resolves and prepares before playback, without requiring catalog MD5');
+}

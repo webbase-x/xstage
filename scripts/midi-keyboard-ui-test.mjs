@@ -189,3 +189,18 @@ console.log('PASS: menu MIDI keyboard, no stage toolbar button, PC instrument pa
  assert.equal(fit(1280,400,390,300,380,76).font,0);
  console.log('PASS: centered TV lyrics and QR/transport collision geometry');
 }
+
+// The lightweight TV indicator remains visible for actual queued preparation.
+{
+ const a=app.indexOf('function syncPreloadIndicator(){'),b=app.indexOf('window.XStageSyncPreloadIndicator=',a);
+ const flags=new Map(),attrs=new Map();
+ const model={loading:false,queuePreload:null,diskQueueTask:null,medleyPrefetch:null};
+ const loader={getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v)};
+ const sync=new Function('state','document','ui','isNativeAndroidTvMode',app.slice(a,b)+'return syncPreloadIndicator;')(model,{getElementById:()=>loader},{stage:{classList:{toggle:(k,v)=>flags.set(k,v)}}},()=>true);
+ sync();assert.equal(attrs.get('aria-hidden'),'true');
+ model.queuePreload={};sync();assert.equal(flags.get('queue-preloading'),true);assert.equal(attrs.get('aria-hidden'),'false');
+ model.queuePreload=null;model.diskQueueTask={};sync();assert.equal(attrs.get('aria-hidden'),'false');
+ model.diskQueueTask=null;sync();assert.equal(attrs.get('aria-hidden'),'true');
+ model.loading=true;sync();assert.equal(attrs.get('aria-hidden'),'false');
+ console.log('PASS: preload graphic follows foreground and background tasks');
+}

@@ -3853,8 +3853,8 @@ async function prepareFirstMidiSynth(source,bank,options){
     return outcome.engine||null;
   }finally{clearTimeout(timeout);}
 }
-async function prepareXskPlayback(song,token,signal,onStatus=()=>{},prefetch=false){
-  if(song?.pendingDriveLink===true)await resolvePcDriveLink(song,token,signal);
+async function prepareXskPlayback(song,token,signal,onStatus=()=>{},prefetch=false,linkResolved=false){
+  if(song?.pendingDriveLink===true&&!linkResolved)await resolvePcDriveLink(song,token,signal);
   const soundFontGeneration=state.xskSoundFontGeneration||0;
   const isXmid=!!getFileId(song?.xmid);
   const fileId=getFileId(isXmid?song?.xmid:song?.xsk);
@@ -4045,13 +4045,18 @@ async function prepareQueuedSong(song,token,signal){
   if(!monitor)return null;
   const pressure=monitor.plan(memoryResources());
   if(pressure.heapPressure||pressure.nativePressure)return null;
+  // PC path-only rows intentionally have no Drive File ID until resolved.
+  // Resolve the requested head before format dispatch; retain path/size validation.
+  const linkResolved=song?.pendingDriveLink===true;
+  if(linkResolved)await resolvePcDriveLink(song,token,signal);
+  if(signal?.aborted)throw new DOMException('Aborted','AbortError');
   if(getFileId(song.xsk)||getFileId(song.xmid)){
     if(window.XStageNativeAudioBypass?.()&&state.current&&!player.paused&&!player.ended&&
        !window.XStageBrowserMidi?.supportsRealtime?.())return null;
     // The pack and the uncompressed bytes count against available space.
     const maxPacked=Math.max(0,monitor.plan(memoryResources()).remaining*.45);
     if(!Number((song.xmid||song.xsk).size)||Number((song.xmid||song.xsk).size)>maxPacked)return null;
-    const result=await prepareXskPlayback(song,token,signal,()=>{},true);
+    const result=await prepareXskPlayback(song,token,signal,()=>{},true,linkResolved);
     const size=Number(result?.bytes||result?.blob?.size||0);
     if(!size||!monitor.canHold(size,memoryResources()))return null;
     return {...result,bytes:size};
@@ -4243,6 +4248,7 @@ async function preloadQueueFilesToDisk(song,token){
   if(state.diskQueueTask||!token||state.token!==token||state.queue[0]!==song)return;
   const controller=new AbortController(),task={song,token,controller};
   state.diskQueueTask=task;
+  window.XStageSyncPreloadIndicator?.();
   try{
     if(song.pendingDriveLink===true)await resolvePcDriveLink(song,token,controller.signal);
     const parts=queuedMediaParts(song);
@@ -4262,6 +4268,7 @@ async function preloadQueueFilesToDisk(song,token){
   }finally{
     if(state.diskQueueTask===task){
       state.diskQueueTask=null;
+      window.XStageSyncPreloadIndicator?.();
       if(state.token===token)renderQueue();
     }
   }
@@ -4374,6 +4381,7 @@ async function preloadFirstQueueSong(song,token){
      deferNativeBackgroundPreparation())return;
   const controller=new AbortController(),version=++state.queuePreloadVersion;
   const task={song,token,controller,promise:null};state.queuePreload=task;
+  window.XStageSyncPreloadIndicator?.();
   // Preserve the same Promise if this queued song reaches playback before
   // pre-render finishes; avoids a redundant Drive fetch and MIDI render.
   task.promise=prepareQueuedSong(song,token,controller.signal);
@@ -4393,6 +4401,7 @@ async function preloadFirstQueueSong(song,token){
     }
   }finally{
     if(state.queuePreload===task)state.queuePreload=null;
+    window.XStageSyncPreloadIndicator?.();
     if(state.token===token&&!state.loading)
       state.queuePreloadTimer=setTimeout(scheduleQueuePreload,500);
   }
@@ -4417,6 +4426,7 @@ function prefetchMedleyNext(){
   const controller=new AbortController();
   const task={song,token,controller,promise:null};
   state.medleyPrefetch=task;
+  window.XStageSyncPreloadIndicator?.();
   task.promise=prepareQueuedSong(song,token,controller.signal);
   void task.promise.then(result=>{
     if(controller.signal.aborted||state.medleyPrefetch!==task||
@@ -4439,6 +4449,7 @@ function prefetchMedleyNext(){
     }
   }).finally(()=>{
     if(state.medleyPrefetch===task)state.medleyPrefetch=null;
+    window.XStageSyncPreloadIndicator?.();
   });
 }
 function medleyTick(){
@@ -4459,6 +4470,7 @@ function addToQueue(song) {
 function renderQueue() {
   savePersistentQueue();
   scheduleQueuePreload();
+  window.XStageSyncPreloadIndicator?.();
   ui.queue.replaceChildren();ui.queueCount.textContent=String(state.queue.length);
   ui.clearQueue.disabled=!state.queue.length;
   ui.next.disabled=!state.queue.length;
@@ -4909,8 +4921,8 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
     const metadataKey=song.key||song.musicKey||song.originalKey||song.keySignature||'';
     // A MIDI file may specify its musical key even when the song catalog
     // does not. Use its actual FF 59 signature, never guess from audio notes.
-    const midiSignature=!metadataKey&&liveMidiBytes
-      ?window.XStageBrowserMidi?.parseMidi(liveMidiBytes)?.keySignature||'':'';
+    const parsedLiveMidi=liveMidiBytes?window.XStageBrowserMidi.parseMidi(liveMidiBytes):null;
+    const midiSignature=!metadataKey&&parsedLiveMidi?parsedLiveMidi.keySignature||'':'';
     const musicalKey=String(metadataKey||midiSignature).trim();
     ui.stageCode.textContent=song.code||'—';
     setSongKeyDisplay(musicalKey);
@@ -4971,7 +4983,6 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
         return;
       }
       state.liveMidiSource=liveMidiBytes;
-      const parsedLiveMidi=window.XStageBrowserMidi.parseMidi(liveMidiBytes);
       window.XStageStageLighting?.setMidiNotes?.(parsedLiveMidi.notes,parsedLiveMidi.duration);
       midiTransport.begin(parsedLiveMidi.duration,midiTailHandoffCue(parsedLiveMidi,lyrics));
       try{
@@ -5075,10 +5086,19 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
     }
   }
 }
+function syncPreloadIndicator(){
+  const musicLoader=document.getElementById('music-loader');
+  if(!musicLoader)return;
+  const tv=isNativeAndroidTvMode();
+  const background=tv&&!!(state.queuePreload||state.diskQueueTask||state.medleyPrefetch);
+  ui.stage.classList.toggle('queue-preloading',background);
+  const hidden=String(!state.loading&&!background);
+  if(musicLoader.getAttribute('aria-hidden')!==hidden)musicLoader.setAttribute('aria-hidden',hidden);
+}
+window.XStageSyncPreloadIndicator=syncPreloadIndicator;
 function updateTransport(){
   ui.stage.classList.toggle('loading',!!state.loading);
-  const musicLoader=document.getElementById('music-loader');
-  if(musicLoader)musicLoader.setAttribute('aria-hidden',String(!state.loading));
+  syncPreloadIndicator();
   ui.playPause.disabled=state.loading||(!state.current&&!state.queue.length&&!state.shown.length);
   ui.playPause.textContent=player.src&&!player.paused&&!wakeNeedsGesture?'Ⅱ':'▶';
   const searchReady=!player.src&&!state.current&&!!state.shown.length;
@@ -5166,25 +5186,26 @@ function lineProgress(line,when){
   const fallback=clamp((when-start)/Math.max(.01,end-start));
   const units=Array.isArray(line.syllables)?line.syllables:[];
   if(!units.length)return fallback;
-  const pieces=units.map(u=>String(u.text||''));
   const text=String(line.text||'');
+  // Only retain the currently painted line. Avoid measuring Thai prefixes at every frame.
+  const memo=lineProgress.memo;
+  const same=memo?.line===line&&memo.font===pen.font&&memo.units===units&&memo.text===text;
+  const pieces=same?memo.pieces:units.map(u=>String(u.text||''));
   if(pieces.join('')!==text)return fallback;
-  const times=units.map(u=>Number(u.start));
+  const times=same?memo.times:units.map(u=>Number(u.start));
   if(times.some((value,i)=>!Number.isFinite(value)||value<0||
       (i&&value<times[i-1]-.001)))return fallback;
   // If a cursor marks an entire line at one instant, the recording contains
   // no usable intra-line timing. Sweep that line evenly rather than jumping.
   if(times.length===1||times.every(t=>Math.abs(t-times[0])<.001))
     return fallback;
-  const totalWidth=pen.measureText(text).width;
-  if(!totalWidth)return fallback;
-  // Measure each prefix, not glyph count: Thai vowels and tone marks are not
-  // equally wide, and some occupy no horizontal advance.
-  const widths=[0];let prefix='';
-  for(const part of pieces){
-    prefix+=part;
-    widths.push(Math.max(widths[widths.length-1],
-      pen.measureText(prefix).width));
+  // Measure each prefix only when the line or its font changes.
+  let widths=same?memo.widths:null;
+  if(!widths){
+    if(!pen.measureText(text).width)return fallback;
+    widths=[0];let prefix='';
+    for(const part of pieces){prefix+=part;widths.push(Math.max(widths[widths.length-1],pen.measureText(prefix).width));}
+    lineProgress.memo={line,font:pen.font,units,text,pieces,times,widths};
   }
   const measured=widths[widths.length-1];
   if(!measured)return fallback;
@@ -5254,8 +5275,10 @@ function drawLyrics(){
       if(visibleSong){
         const when=Math.max(0,player.currentTime+(Number(state.lyrics?.audioOffsetMs)||0)/1000);
         const lines=state.loading?[]:(Array.isArray(state.lyrics?.lines)?state.lyrics.lines:[]);
-        let idx=-1;
-        for(let i=0;i<lines.length;i++){if(Number(lines[i].startTime)<=when)idx=i;else break;}
+        // Timed lyric lines are ordered by startTime; seek and playback use the same lookup.
+        let lo=0,hi=lines.length;
+        while(lo<hi){const mid=(lo+hi)>>>1;if(Number(lines[mid].startTime)<=when)lo=mid+1;else hi=mid;}
+        const idx=lo-1;
         const fontSize=Math.min(76,w*.062,h*.14);
         // Keep both lyric lines above the integrated transport/virtual keyboard.
         const density=Math.min(window.devicePixelRatio||1,isNativeAndroidTvMode()?1:2);
@@ -5358,6 +5381,16 @@ function drawLyrics(){
             const safeTop=Math.max(0,(pianoBox.bottom-canvasBox.top)*canvasScale)+8*canvasScale;
             const fitted=fitLyricsBelowMidiPiano(safeTop,Math.min(h,usableBottom,isNativeAndroidTvMode()?transportTop-12*density:h),currentY,nextY,lyricFont);
             currentY=fitted.current;nextY=fitted.next;lyricFont=fitted.font;
+            if(lyricFont<=0){if(!player.paused&&!player.ended)scheduleLyricsDraw();return;}
+          }
+        }
+        if(isNativeAndroidTvMode()){
+          const loaderBox=$('music-loader')?.getBoundingClientRect();
+          if(loaderBox?.height>0){
+            const safeTop=Math.max(0,(loaderBox.bottom-canvasBox.top)*canvasScale)+8*canvasScale;
+            const fitted=fitCenteredTvLyrics(w,safeTop,Math.min(usableBottom,transportTop-12*density),currentY,nextY,lyricFont);
+            currentY=fitted.current;nextY=fitted.next;lyricFont=fitted.font;
+            lyricCenter=fitted.center;lyricWidth=fitted.width;
             if(lyricFont<=0){if(!player.paused&&!player.ended)scheduleLyricsDraw();return;}
           }
         }
