@@ -431,7 +431,9 @@
     const noteText=String(msg.note||'').trim().slice(0,90);
     const queued={...song,queueSinger:singerName};
     const wasEmpty=state.queue.length===0;
-    const inactive=!state.loading&&(!state.current||!ui.player.src||ui.player.ended||(ui.player.paused&&ui.player.currentTime<.5));
+    // A stalled, paused or temporarily source-less track still owns the stage.
+    // Only a truly idle/finished or explicitly stopped transport may auto-start.
+    const inactive=!state.loading&&!state.preparingSong&&(!state.current||ui.player.ended||state.userStopped===true);
     addToQueue(queued);const playImmediately=wasEmpty&&inactive;
     activity.push({title:song.title||song.code,singer:singerName,note:noteText,result:playImmediately?'กำลังเริ่มเล่น':'เพิ่มเข้าคิว'});
     if(activity.length>30)activity.shift();redrawActivity();
