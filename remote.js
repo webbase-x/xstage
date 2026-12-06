@@ -17,6 +17,7 @@
   // Google OAuth access tokens and Owner permissions are NEVER persisted.
   const OWNER_PREF_KEY='xstage-remote-owner-preference-v1';
   const OWNER_PAIR_KEY='xstage-remote-owner-pair-v1';
+  const GUEST_PAIR_KEY='xstage-remote-guest-pair-v1';
   const OWNER_REMEMBER_MS=30*24*60*60*1000;
   function rememberRead(key){
     try {
@@ -59,8 +60,10 @@
   function validPair(p,k){return /^[a-z0-9_-]+$/i.test(String(p||''))&&/^[a-f0-9]{48}$/i.test(String(k||''));}
   // Reopen the bookmarked remote on the same phone without re-scanning QR
   // while the TV's ephemeral pairing key remains valid.
-  if(!validPair(hostId,secret)&&rememberedOwner){
-    const pair=rememberRead(OWNER_PAIR_KEY);
+  if(!validPair(hostId,secret)){
+    // A QR-approved Guest can reopen the remote without a Google account.
+    // The TV still validates the ephemeral pairing secret on every connection.
+    const pair=rememberRead(GUEST_PAIR_KEY)||(rememberedOwner?rememberRead(OWNER_PAIR_KEY):null);
     if(pair&&validPair(pair.hostId,pair.secret)){
       hostId=pair.hostId;secret=pair.secret;
       const savedFragment=new URLSearchParams({p:hostId,k:secret});
@@ -462,13 +465,18 @@
     if(data.type==='setup-error'){oauthButton.hidden=true;report(String(data.message||'เข้าสู่ระบบไม่สำเร็จ'),'error');return;}
     if(data.type==='pending'){armConnectWatchdog(45000);report('กำลังรอจอหลักอนุมัติการเชื่อมต่อครั้งแรก…','pending');return;}
     if(data.type==='ready'){
+      if(approved)return; // Duplicate ready must not demote an established Owner.
       clearConnectWatchdog();connecting=false;reconnectAttempts=0;
       connected=true;approved=true;lastStatusAt=Date.now();controls.hidden=false;reconnectButton.hidden=true;scanLink.hidden=true;setRole('guest');
-      report('เชื่อมต่อแล้ว · Guest ใช้คำสั่งพื้นฐานได้ทันที','connected');
+      if(validPair(hostId,secret))rememberWrite(GUEST_PAIR_KEY,{hostId,secret});
+      report('เชื่อมต่อแล้ว · ค้นหาเพลงและควบคุมได้ทันที','connected');
       if(search.value.trim())search.dispatchEvent(new Event('input'));else drawResults([]);
       send({type:'refresh'});
       oauthButton.hidden=true;
-      if(!redirectSetup||!oauth){const channel=conn;if(savedOwnerResume())setTimeout(()=>{if(conn===channel&&approved&&role!=='owner')restoreOwnerLogin();},2500);else restoreOwnerLogin();}
+      // The TV can restore an account-bound Owner capability from hello.
+      // Never start Google OAuth merely because the remote reconnected.
+      // Owner can explicitly sign in if privileged controls are needed.
+      if(rememberedOwner)ownerStatus.textContent='ใช้รีโมทได้ทันที · ยืนยัน Google เฉพาะเมื่อต้องการสิทธิ์ผู้ดูแล';
       return;
     }
     if(data.type==='role'){
