@@ -76,16 +76,16 @@ class TvBrandArtwork {
         mic.setClip(savedClip);glow(mic,grille,CYAN,4);
         mic.setPaint(new GradientPaint(0,3,Color.WHITE,0,48,new Color(43,126,184)));mic.fillRoundRect(-92,2,184,36,16,16);mic.dispose();
         // A bold brand with one readable product line: no micro text.
-        Shape x=letters(g,"X",325,265,340,340);
+        Shape x=letters(g,"X",380,188,285,375);
         metal(g,x,true);
-        Shape stageName=letters(g,"-Stage",265,575,377,1070);
+        Shape stageName=letters(g,"-Stage",315,x.getBounds2D().getMaxX()+16,330,1120);
         metal(g,stageName,false);
-        Shape karaoke=letters(g,"KARAOKE",170,250,640,1050);metal(g,karaoke,false);
-        Rectangle2D k=karaoke.getBounds2D();double tvX=k.getMaxX()+50;
-        RoundRectangle2D tv=new RoundRectangle2D.Double(tvX,625,340,165,46,46);
-        g.setPaint(new GradientPaint(0,625,new Color(255,213,57),0,790,new Color(240,72,8)));g.fill(tv);
+        Shape karaoke=letters(g,"KARAOKE",218,188,604,1130);metal(g,karaoke,false);
+        Rectangle2D k=karaoke.getBounds2D();double tvX=k.getMaxX()+42;
+        RoundRectangle2D tv=new RoundRectangle2D.Double(tvX,589,365,200,46,46);
+        g.setPaint(new GradientPaint(0,589,new Color(255,213,57),0,789,new Color(240,72,8)));g.fill(tv);
         glow(g,tv,new Color(255,187,38),4);
-        Shape tvText=letters(g,"TV",145,tvX+48,652,244);g.setColor(Color.WHITE);g.fill(tvText);
+        Shape tvText=letters(g,"TV",180,tvX+42,616,280);g.setColor(Color.WHITE);g.fill(tvText);
         g.dispose();return im;
     }
     public static void main(String[] args) throws Exception {
