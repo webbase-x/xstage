@@ -175,3 +175,24 @@ console.log('PASS: menu MIDI keyboard, no stage toolbar button, PC instrument pa
   }
   assert.ok(app.includes('lyricCenter=w/2;lyricWidth=w*.91'));
 }
+
+// The owner can set the switch while idle; the next MIDI track follows it.
+{
+ const piano=browser.XStageMIDIPiano;
+ piano.setSong({bytes:null});assert.equal(piano.isEnabled(),false);
+ assert.equal(piano.setVisible(true),true);assert.equal(piano.isEnabled(),true);
+ assert.equal(elements['midi-keyboard-panel'].hidden,true);
+ piano.setSong({bytes:Uint8Array.of(1),parsedMidi:{notes:[]}});
+ assert.equal(elements['midi-keyboard-panel'].hidden,false);
+ piano.setVisible(false);assert.equal(piano.isEnabled(),false);
+ assert.equal(elements['midi-piano-keys'].children.length,0);
+ piano.setSong({bytes:Uint8Array.of(2)});assert.equal(elements['midi-keyboard-panel'].hidden,true);
+}
+// Binary lookup includes duplicate timestamps and backward seeks.
+{
+ const a=app.indexOf('function findTimedLyricIndex('),b=app.indexOf('// Fit a centered pair',a);
+ const find=new Function(app.slice(a,b)+'return findTimedLyricIndex;')();
+ const lines=[0,1,1,4,8].map(startTime=>({startTime}));
+ assert.equal(find(lines,-1),-1);assert.equal(find(lines,1),2);assert.equal(find(lines,10),4);assert.equal(find(lines,.5),0);assert.equal(find([],3),-1);
+ const css=read('xstage-ux.css');assert.ok(css.includes('z-index:110!important'));assert.ok(css.includes('.transport-panel #xstage-midi-engine-status'));
+}

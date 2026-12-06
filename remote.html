@@ -169,6 +169,9 @@
     html.remote-search-focus .remote-song{padding:6px 8px;flex-shrink:0}
     html.remote-search-focus .remote-request-button{min-height:42px}
     html.remote-search-focus #remote-panel-search>button{flex:none;min-height:40px}
+      #owner-midi-keyboard[role="switch"]{position:relative;text-align:left;padding-right:52px}
+    #owner-midi-keyboard[role="switch"]::after{content:"";position:absolute;right:12px;top:50%;transform:translateY(-50%);width:32px;height:18px;border-radius:12px;background:radial-gradient(circle at 9px 9px,#fff 0 6px,transparent 7px),#718090}
+    #owner-midi-keyboard[aria-checked="true"]::after{background:radial-gradient(circle at 23px 9px,#fff 0 6px,transparent 7px),#127b64}
   </style>
 </head>
 <body>
@@ -312,7 +315,7 @@
        <label>สีเนื้อร้อง <input id="owner-lyric-color" type="color" value="#ecf7ff"></label>
        <div class="admin-grid">
         <button id="owner-stage-keyboard" type="button" aria-pressed="false" disabled>แสดงแป้นพิมพ์ค้นหาบนเวที</button>
-        <button id="owner-midi-keyboard" type="button" aria-pressed="false" disabled>แสดงคีย์บอร์ด MIDI บนเวที</button>
+        <button id="owner-midi-keyboard" type="button" role="switch" aria-label="MIDI Keyboard บนเวที" aria-checked="false" aria-pressed="false" disabled>MIDI Keyboard · OFF</button>
         <button id="owner-stage-pop" data-admin="stage-pop" type="button">จอร้องแยก</button>
         <button data-admin="fullscreen-toggle" type="button">เต็มจอ / กลับ</button>
         <button id="owner-update" data-admin="update" type="button">อัปเดต X-Stage</button>
@@ -329,7 +332,6 @@
        <div class="admin-grid">
         <button data-admin="open-library" data-owner-menu type="button" disabled>เปิดจัดการคลัง Google Drive</button>
         <button data-admin="open-favorites" data-owner-menu type="button" disabled>เปิดรายการเพลงโปรด</button>
-        <button data-admin="open-midi-keyboard" data-owner-menu type="button" disabled>เปิดคีย์บอร์ด MIDI</button>
         <button data-admin="open-tools" data-owner-menu type="button" disabled>เปิดเครื่องมือขั้นสูง</button>
        </div>
        <p class="remote-state">เมนูที่ต้องเลือกไฟล์หรือยืนยันสิทธิ์จะแสดงบนจอ TV</p>
@@ -363,9 +365,9 @@
   </section>
   <footer>Guest ไม่ต้องล็อกอิน Google และเข้าถึงได้เฉพาะคำสั่งพื้นฐาน · Owner ต้องใช้บัญชี Google เดียวกับจอ TV</footer>
  </main>
- <script src="config.js?v=1246"></script>
+ <script src="config.js?v=1247"></script>
  <script src="https://accounts.google.com/gsi/client" defer></script>
- <script src="assets/vendor/peerjs.min.js?v=1246" defer></script>
- <script src="remote.js?v=1246-remote-resume-keyboard-2" defer></script>
+ <script src="assets/vendor/peerjs.min.js?v=1247" defer></script>
+ <script src="remote.js?v=1247-remote-resume-keyboard-2" defer></script>
 </body>
 </html>

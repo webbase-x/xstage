@@ -16,7 +16,7 @@ const notes=$('midi-keyboard-notes'),info=$('midi-piano-info');
 const black=new Set([1,3,6,8,10]),names=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const pianoLetters='awsedftgyhujkolp'; // Same C4–D#5 hotkeys as X-Stage PC.
 const noteName=n=>names[n%12]+Math.floor(n/12-1);
-let source=null,parsed=null,getTime=()=>0,getPlaying=()=>false,preview=()=>false;
+let source=null,parsed=null,parsedHint=null,getTime=()=>0,getPlaying=()=>false,preview=()=>false;
 let events=[],position=0,lastTime=-1,active=new Map(),rendered=new Map();
 let start=36,raf=0,previousFrame=0,heldPointers=new Map(),heldKeyboard=new Map();
 let resizeObserver=null,manualOpen=false;
@@ -46,16 +46,16 @@ function toggle(open,{focus=false}={}){
   if(open){
     ensureEvents();redraw();
     if(focus)panel.focus({preventScroll:true});
-    updateNotes();frame();
+    updateNotes();if(!raf)frame();
   }else{
     if(raf){cancelAnimationFrame(raf);raf=0;}
-    releaseAll();
+    releaseAll();events=[];parsed=null;position=0;lastTime=-1;active.clear();rendered.clear();keys.replaceChildren();
   }
 }
 function ensureEvents(){
   if(parsed||!source)return;
   try{
-    parsed=scope.XStageBrowserMidi?.parseMidi?.(source)||null;
+    parsed=parsedHint||scope.XStageBrowserMidi?.parseMidi?.(source)||null;
     if(!parsed)throw Error('ไม่พบตัวอ่าน MIDI');
     events=parsed.notes.flatMap(note=>[
       {time:note.start,key:note.channel*128+note.key,delta:1},
@@ -214,8 +214,8 @@ if(typeof ResizeObserver==='function'){
   resizeObserver.observe(scroll);
   resizeObserver.observe(panel);
 }
-function setSong({bytes=null,getCurrentTime=null,isPlaying=null,previewNote=null}={}){
-  releaseAll();parsed=null;source=bytes;events=[];position=0;lastTime=-1;
+function setSong({bytes=null,parsedMidi=null,getCurrentTime=null,isPlaying=null,previewNote=null}={}){
+  releaseAll();parsed=null;parsedHint=bytes?parsedMidi:null;source=bytes;events=[];position=0;lastTime=-1;
   active.clear();
   getTime=typeof getCurrentTime==='function'?getCurrentTime:()=>0;
   getPlaying=typeof isPlaying==='function'?isPlaying:()=>false;
@@ -231,8 +231,8 @@ function setSong({bytes=null,getCurrentTime=null,isPlaying=null,previewNote=null
   toggle(manualOpen);
 }
 function setVisible(open){
-  if(typeof open!=='boolean'||(open&&!source))return false;
-  manualOpen=open;toggle(open);return panel.hidden===!open;
+  if(typeof open!=='boolean')return false;
+  manualOpen=open;toggle(open&&!!source);return true;
 }
-scope.XStageMIDIPiano={setSong,setVisible,close:()=>setVisible(false)};
+scope.XStageMIDIPiano={setSong,setVisible,isEnabled:()=>manualOpen,close:()=>setVisible(false)};
 })(typeof window!=='undefined'?window:globalThis);

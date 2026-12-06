@@ -4045,6 +4045,7 @@ async function prepareQueuedSong(song,token,signal){
   if(!monitor)return null;
   const pressure=monitor.plan(memoryResources());
   if(pressure.heapPressure||pressure.nativePressure)return null;
+  if(song.pendingDriveLink===true){await resolvePcDriveLink(song,token,signal);if(signal.aborted)return null;}
   if(getFileId(song.xsk)||getFileId(song.xmid)){
     if(window.XStageNativeAudioBypass?.()&&state.current&&!player.paused&&!player.ended&&
        !window.XStageBrowserMidi?.supportsRealtime?.())return null;
@@ -4203,7 +4204,7 @@ function deferNativeBackgroundPreparation(){
   if(!state.current||state.userStopped||player.paused||player.ended)return false;
   // Requested FIFO successor takes precedence over optional effects.
   // Do not resume speculative random medley or unsafe RAM preparation.
-  if(!state.queue?.length)return true;
+  if(!state.queue?.length&&!state.medley)return true;
   const p=window.XStageMemory?.plan(memoryResources());
   return !p||p.heapPressure||p.nativePressure;
 }
@@ -4262,7 +4263,7 @@ async function preloadQueueFilesToDisk(song,token){
   }finally{
     if(state.diskQueueTask===task){
       state.diskQueueTask=null;
-      if(state.token===token)renderQueue();
+      if(state.token===token)renderQueue({background:true});
     }
   }
 }
@@ -4349,6 +4350,7 @@ window.setInterval(()=>{
       const low=pressure.heapPressure||pressure.nativePressure;
       window.XStageTvPerformance?.setMemoryPressure?.(low||pressure.level==='high');
       if(low&&state.queuePreload){state.queuePreloadVersion++;state.queuePreload.controller.abort();state.queuePreload=null;}
+      if(low&&state.diskQueueTask){state.diskQueueTask.controller.abort();state.diskQueueTask=null;}
       if(!low&&state.queue.length&&!state.loading&&!state.queuePreload&&!state.queuePreparedCache.has(state.queue[0])){
         // Allow a previously skipped head to be retried at most once per
         // memory recovery, rather than on every rendering tick.
@@ -4361,7 +4363,7 @@ window.setInterval(()=>{
   if(state.queuePreparedCache.size){
     const before=state.queuePreparedCache.size;
     trimQueueCache();
-    if(state.queuePreparedCache.size<before)renderQueue();
+    if(state.queuePreparedCache.size<before)renderQueue({background:true});
   }else updateMemoryIndicators();
 },10000);
 window.addEventListener('xstage:font-memory-error',event=>{
@@ -4384,8 +4386,8 @@ async function preloadFirstQueueSong(song,token){
     if(result)state.queuePreparedCache.set(song,result);
     else state.queuePreloadSkipped.add(song);
     trimQueueCache();
-    // Avoid repainting the whole queue on every byte read.
-    renderQueue();
+    // Update status only; scheduling belongs to the task finalizer.
+    renderQueue({background:true});
   }catch(error){
     if(error.name!=='AbortError'){
       state.queuePreloadSkipped.add(song);
@@ -4393,8 +4395,10 @@ async function preloadFirstQueueSong(song,token){
     }
   }finally{
     if(state.queuePreload===task)state.queuePreload=null;
-    if(state.token===token&&!state.loading)
+    if(state.token===token&&!state.loading){
+      renderQueue({background:true});
       state.queuePreloadTimer=setTimeout(scheduleQueuePreload,500);
+    }
   }
 }
 // Medley and manually queued songs share the SAME verified one-song
@@ -4453,12 +4457,15 @@ function addToQueue(song) {
   state.medleyPrefetch?.controller?.abort();
   state.medleyPrefetch=null;state.medleyCache=null;state.medleyUpcoming=null;
   state.medleyPreloadFailedSong=null;state.medleyPreloadRetryAt=0;
-  state.queue.push(song);renderQueue();scheduleQueuePreload();
+  state.queue.push(song);renderQueue();
   setPlayStatus(`เพิ่มเข้าคิว: ${song.title||song.code}`);
 }
-function renderQueue() {
-  savePersistentQueue();
-  scheduleQueuePreload();
+let lastQueueUiSignature='';
+function renderQueue({background=false}={}) {
+  if(!background){savePersistentQueue();scheduleQueuePreload();}
+  const signature=JSON.stringify([state.history.length,state.queue.map(song=>[song.webSongId||song.code||'',song.title||'',song.artist||'',song.queueSinger||'',state.queuePreload?.song===song,state.queuePreparedCache.has(song),!!state.diskQueueReady?.has(song),state.diskQueueTask?.song===song,state.queuePreloadSkipped.has(song)])]);
+  if(signature===lastQueueUiSignature&&ui.queue.childElementCount>0)return;
+  lastQueueUiSignature=signature;
   ui.queue.replaceChildren();ui.queueCount.textContent=String(state.queue.length);
   ui.clearQueue.disabled=!state.queue.length;
   ui.next.disabled=!state.queue.length;
@@ -4823,7 +4830,7 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
       }
     }
     const readyPrepared=prepared||pendingPrepared;
-    let embeddedKaraokeLyrics=null,liveMidiBytes=null,liveFontBytes=null,lateFontPromise=null;
+    let embeddedKaraokeLyrics=null,liveMidiBytes=null,liveFontBytes=null,lateFontPromise=null,parsedLiveMidi=null;
     const loadMedia=async()=>{
       if(!getFileId(song.midi))return fastPrivateBlob(song.audio.fileId,token,
         {signal:controller.signal,size:Number(song.audio.size)||0,md5Checksum:song.audio.md5Checksum});
@@ -4837,11 +4844,11 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
       if(controller.signal.aborted)throw new DOMException('ยกเลิก','AbortError');
       const midiBytes=new Uint8Array(await midiBlob.arrayBuffer());
       if(!getFileId(song.lyrics)){
-        const parsed=window.XStageBrowserMidi.parseMidi(midiBytes);
-        embeddedKaraokeLyrics=await loadOriginalMidiLyrics(song,parsed,token,controller.signal);
+        parsedLiveMidi=window.XStageBrowserMidi.parseMidi(midiBytes);
+        embeddedKaraokeLyrics=await loadOriginalMidiLyrics(song,parsedLiveMidi,token,controller.signal);
       }
       if(window.XStageBrowserMidi.supportsRealtime?.()){
-        const parsed=window.XStageBrowserMidi.parseMidi(midiBytes);
+        parsedLiveMidi=parsedLiveMidi||window.XStageBrowserMidi.parseMidi(midiBytes);
         liveMidiBytes=midiBytes;liveFontBytes=fontBytes;
         return null;
       }
@@ -4909,8 +4916,8 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
     const metadataKey=song.key||song.musicKey||song.originalKey||song.keySignature||'';
     // A MIDI file may specify its musical key even when the song catalog
     // does not. Use its actual FF 59 signature, never guess from audio notes.
-    const midiSignature=!metadataKey&&liveMidiBytes
-      ?window.XStageBrowserMidi?.parseMidi(liveMidiBytes)?.keySignature||'':'';
+    if(liveMidiBytes)parsedLiveMidi=parsedLiveMidi||window.XStageBrowserMidi.parseMidi(liveMidiBytes);
+    const midiSignature=!metadataKey&&parsedLiveMidi?parsedLiveMidi.keySignature||'':'';
     const musicalKey=String(metadataKey||midiSignature).trim();
     ui.stageCode.textContent=song.code||'—';
     setSongKeyDisplay(musicalKey);
@@ -4971,7 +4978,6 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
         return;
       }
       state.liveMidiSource=liveMidiBytes;
-      const parsedLiveMidi=window.XStageBrowserMidi.parseMidi(liveMidiBytes);
       window.XStageStageLighting?.setMidiNotes?.(parsedLiveMidi.notes,parsedLiveMidi.duration);
       midiTransport.begin(parsedLiveMidi.duration,midiTailHandoffCue(parsedLiveMidi,lyrics));
       try{
@@ -4993,7 +4999,7 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
       }
       window.XStageBrowserMidi.finishFontTrial?.(liveFontBytes);
       window.XStageMIDIPiano?.setSong({
-        bytes:liveMidiBytes,
+        bytes:liveMidiBytes,parsedMidi:parsedLiveMidi,
         getCurrentTime:()=>Number(player.currentTime)||0,
         isPlaying:()=>!player.paused&&!player.ended,
         previewNote:(note,on)=>!!state.liveMidiPlayback?.previewNote?.(
@@ -5025,7 +5031,7 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
       if(player.readyState>=1)applyResumePosition();
       else player.addEventListener('loadedmetadata',applyResumePosition,{once:true});
     }
-    state.loading=false;renderQueue();updateTransport();
+    state.loading=false;renderQueue({background:true});updateTransport();
     state.userPaused=!autoplay;state.resumeAfterInterruption=false;
     if(!autoplay)stopSoundFontFill();
     if(autoplay){
@@ -5036,6 +5042,7 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
         if(request===state.requestId){
           setPlayStatus('กำลังเล่น · '+(song.title||song.code));
           publishPlaybackStatus('playing',song,'เริ่มเล่นเพลงบนจอแล้ว');
+          scheduleQueuePreload();
         }
       }catch(error){
         if(request===state.requestId){
@@ -5051,6 +5058,7 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
       }
     }else{
       player.pause();
+      scheduleQueuePreload();
       setPlayStatus('เพลงพร้อมเล่นต่อจากตำแหน่งเดิม');
       updateTransport();
     }
@@ -5240,6 +5248,38 @@ function lowerTvLyricPair(current,next,font,bottom){
   const shift=Math.max(0,Math.min(font*1.45,bottom-font*.85-next));
   return {current:current+shift,next:next+shift};
 }
+function findTimedLyricIndex(lines,when){
+  let lo=0,hi=lines.length;
+  while(lo<hi){const mid=lo+Math.floor((hi-lo)/2);
+    if(Number(lines[mid].startTime)<=when)lo=mid+1;else hi=mid;
+  }
+  return lo-1;
+}
+// Fit a centered pair between the QR/piano and the compact transport.
+function fitTvLyricBand(top,bottom,current,next,font){
+  return fitLyricsBelowMidiPiano(Math.max(0,top),bottom,current,next,font);
+}
+let cachedTvLyricGeometry=null;
+function tvLyricGeometry(w,h,now){
+  const scale=Number(state.visualScale)||1;
+  const cache=cachedTvLyricGeometry;
+  if(cache&&cache.w===w&&cache.h===h&&cache.scale===scale&&now-cache.at<250)return cache;
+  const canvas=ui.lyrics.getBoundingClientRect(),factor=h/Math.max(1,canvas.height);
+  const rect=selector=>{const el=ui.stage.querySelector(selector);
+    if(!el||el.hidden)return null;
+    const r=el.getBoundingClientRect();
+    return r.width>0&&r.height>0?r:null;
+  };
+  const transport=rect('.transport-panel'),qr=rect('#remote-pair-panel'),piano=rect('#midi-keyboard-panel'),keyboard=rect('#virtual-keyboard');
+  const gap=12*factor;
+  const bottom=Math.min(h-gap,transport?(transport.top-canvas.top)*factor-gap:h-gap,
+    keyboard?(keyboard.top-canvas.top)*factor-gap:h-gap);
+  const top=Math.max(gap,qr?(qr.bottom-canvas.top)*factor+gap:gap,piano?(piano.bottom-canvas.top)*factor+gap:gap);
+  const font=Math.min(76,w*.062,h*.14)*scale;
+  const next=Math.min(h*.78,bottom-font*.85),current=next-font*1.45;
+  const fit=fitTvLyricBand(top,bottom,current,next,font);
+  return cachedTvLyricGeometry={...fit,w,h,scale,at:now,center:w/2,width:w*.91};
+}
 function drawLyrics(){
   try {
     const {w,h}=resizeCanvas();
@@ -5248,8 +5288,14 @@ function drawLyrics(){
       if(visibleSong){
         const when=Math.max(0,player.currentTime+(Number(state.lyrics?.audioOffsetMs)||0)/1000);
         const lines=state.loading?[]:(Array.isArray(state.lyrics?.lines)?state.lyrics.lines:[]);
-        let idx=-1;
-        for(let i=0;i<lines.length;i++){if(Number(lines[i].startTime)<=when)idx=i;else break;}
+        const idx=findTimedLyricIndex(lines,when);
+        let currentY,nextY,lyricCenter,lyricWidth,lyricFont;
+        if(isNativeAndroidTvMode()){
+          const g=tvLyricGeometry(w,h,performance.now());
+          currentY=g.current;nextY=g.next;lyricFont=g.font;
+          lyricCenter=w/2;lyricWidth=w*.91;
+          if(lyricFont<=0){if(!player.paused&&!player.ended)scheduleLyricsDraw();return;}
+        }else{
         const fontSize=Math.min(76,w*.062,h*.14);
         // Keep both lyric lines above the integrated transport/virtual keyboard.
         const density=Math.min(window.devicePixelRatio||1,isNativeAndroidTvMode()?1:2);
@@ -5268,15 +5314,15 @@ function drawLyrics(){
           ?Math.min(h-(keyboardHeight+12)*density,transportTop-16*density)
           :h-(transportHeight+keyboardHeight+12)*density;
         const lyricLift=fontSize*(mobileBottomSearch?1.8:1.45);
-        let nextY=Math.max(h*.22,Math.min(h*.83,usableBottom-fontSize*.8)-lyricLift);
-        let currentY=Math.max(h*.10,Math.min(h*.66,nextY-fontSize*1.45));
+        nextY=Math.max(h*.22,Math.min(h*.83,usableBottom-fontSize*.8)-lyricLift);
+        currentY=Math.max(h*.10,Math.min(h*.66,nextY-fontSize*1.45));
         if(mobileBottomSearch){
           nextY=Math.min(nextY,usableBottom-fontSize*.9);
           currentY=Math.min(currentY,nextY-fontSize*1.45);
         }
         // WEB lyrics overlay the banner instead of shrinking to avoid it.
         // Retain transport and QR collision handling on both platforms.
-        let lyricCenter=w/2,lyricWidth=w*.93,lyricFont=fontSize*state.visualScale;
+        lyricCenter=w/2;lyricWidth=w*.93;lyricFont=fontSize*state.visualScale;
 
         // Keep the stage identity stationary while lyrics paint above its dimmed sign.
         // Only reserve logo space if lyrics are being drawn without an active song stage.
@@ -5307,12 +5353,6 @@ function drawLyrics(){
               currentY=Math.min(currentY,nextY-lyricFont*1.28);
             }
           }
-        }
-        if(isNativeAndroidTvMode()){
-          const boundary=Math.min(usableBottom,transportTop-12*density);
-          const lowered=lowerTvLyricPair(currentY,nextY,lyricFont,boundary);
-          currentY=lowered.current;nextY=lowered.next;
-          lyricCenter=w/2;lyricWidth=w*.91;
         }
         const qrPanel=ui.stage.querySelector('#remote-pair-panel');
         if(qrPanel&&!qrPanel.hidden){
@@ -5347,6 +5387,7 @@ function drawLyrics(){
             if(lyricFont<=0){if(!player.paused&&!player.ended)scheduleLyricsDraw();return;}
           }
         }
+        } // Non-TV geometry
         if(idx<0){
           // Intro/selection card replaces premature first-line lyrics. It
           // clears as soon as the first real timed lyric begins; no overlap
@@ -5376,14 +5417,14 @@ function drawLyrics(){
   if(!player.paused&&!player.ended)scheduleLyricsDraw();
 }
 let lyricsFrame=0,lastLyricPaint=0;
-window.XStageRefreshLyricsLayout=()=>{lastLyricPaint=0;scheduleLyricsDraw();};
+window.XStageRefreshLyricsLayout=()=>{if(typeof cachedTvLyricGeometry!=='undefined')cachedTvLyricGeometry=null;lastLyricPaint=0;scheduleLyricsDraw();};
 function scheduleLyricsDraw(){
   if(lyricsFrame)return;
   lyricsFrame=requestAnimationFrame(timestamp=>{
     lyricsFrame=0;
     // TV lyrics retain the actual audio clock and wipe position, while
     // reducing full-screen canvas paints to 25 fps during audio priority.
-    const limited=isNativeAndroidTvMode()&&window.XStageTvPerformance?.audioPriority?.()&&!player.paused&&!player.ended;
+    const limited=isNativeAndroidTvMode()&&!player.paused&&!player.ended;
     if(limited&&lastLyricPaint&&timestamp-lastLyricPaint<40){scheduleLyricsDraw();return;}
     lastLyricPaint=timestamp;drawLyrics();
   });
@@ -5624,7 +5665,7 @@ function ensureAndroidTvQrLibrary(){
     if(stale)stale.remove();
     const script=document.createElement('script');
     script.id='xstage-qrcode';
-    script.src='./assets/vendor/qrcode.min.js?v=1246';
+    script.src='./assets/vendor/qrcode.min.js?v=1247';
     script.async=true;
     let done=false;
     const finish=error=>{

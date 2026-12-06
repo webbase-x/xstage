@@ -318,7 +318,7 @@
     clearTimeout(searchTimer);clearTimeout(searchReplyTimer);querySequence++;resetSearchPaging();
     const retiredPeer=peer;peer=null;conn=null;
     try{retiredPeer?.destroy();}catch{}
-    hasActiveSnapshot=false;lastActiveRequests='';
+    hasActiveSnapshot=false;lastActiveRequests='';lastQueueRendering='';
     connecting=false;connected=false;ready=false;approved=false;lastCatalogEpoch=null;lastCatalogCount=null;recentSearchCache.clear();setupPromptShown=false;controls.hidden=true;setRole('guest');
     ownerAuthRequest++;ownerLoginBusy=false;ownerAutoAttempted=false;discardOwnerToken();
     reconnectButton.hidden=!hostId||!secret;scanLink.hidden=false;report(message,'disconnected');
@@ -665,11 +665,12 @@
       if(!ready&&search.value.trim())results.textContent='รอจอหลักเปิดคลังเพลงก่อนค้นหา';
       if(data.role==='owner'&&role!=='owner')setRole('owner',String(data.ownerEmail||''));
       if(data.role!=='owner'&&role==='owner')setRole('guest');
-      for(const [id,visible,available] of [['owner-stage-keyboard',data.keyboardVisible,true],['owner-midi-keyboard',data.midiKeyboardVisible,data.midiKeyboardAvailable]]){
+      for(const [id,visible,available] of [['owner-stage-keyboard',data.keyboardVisible,true],['owner-midi-keyboard',data.midiKeyboardEnabled??data.midiKeyboardVisible,data.midiKeyboardAvailable]]){
         const b=$(id);if(!b)continue;
         b.disabled=role!=='owner'||!available;
         b.setAttribute('aria-pressed',String(!!visible));
-        b.textContent=(visible?'ซ่อน':'แสดง')+(id==='owner-stage-keyboard'?'แป้นพิมพ์ค้นหาบนเวที':'คีย์บอร์ด MIDI บนเวที');
+        if(id==='owner-midi-keyboard'){b.setAttribute('aria-checked',String(!!visible));b.textContent='MIDI Keyboard · '+(visible?'ON':'OFF');}
+        else b.textContent=(visible?'ซ่อน':'แสดง')+'แป้นพิมพ์ค้นหาบนเวที';
       }
       const stagePop=$('owner-stage-pop');
       if(stagePop){
@@ -687,7 +688,7 @@
       nowTitle.textContent=String(data.now?.title||'ยังไม่ได้เลือกเพลง');
       nowArtist.textContent=String(data.now?.artist||'X-Stage Karaoke');
       nowTime.textContent=timeLabel(data.currentTime)+' / '+timeLabel(data.duration);
-      drawQueue(data.queue,data.queueCount);
+      if(Array.isArray(data.queue))drawQueue(data.queue,data.queueCount);
       $('remote-playpause').textContent=data.playing?'⏸ พัก':'▶ เล่น';
       const volumeText=String(Math.round(Number(data.volume)||0))+'%';
       $('remote-volume-label').textContent=data.muted?'ปิดเสียง · '+volumeText:volumeText;
@@ -918,7 +919,7 @@
         // "ready" message. A WebRTC connection can open but never be approved.
         armConnectWatchdog(30000);
         connected=true;report('กำลังยืนยัน QR กับจอหลัก…','pending');
-        channel.send({type:'hello',key:secret,...(redirectSetup&&oauth?{claim:oauth.claim}:{}),...(savedOwnerResume()?{resumeKey:savedOwnerResume()}:{})});
+        channel.send({type:'hello',key:secret,compactStatus:true,...(redirectSetup&&oauth?{claim:oauth.claim}:{}),...(savedOwnerResume()?{resumeKey:savedOwnerResume()}:{})});
       });
       channel.on('data',message=>{
         if(peer===current&&conn===channel)handleMessage(message);
