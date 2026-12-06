@@ -4533,8 +4533,8 @@ function syncMediaSessionPosition(){
   try{navigator.mediaSession.setPositionState({duration,playbackRate:player.playbackRate||1,position});}catch{}
 }
 function clearIdleStage(message){
-  if(!player.ended&&(state.preparingSong||state.current))publishPlaybackStatus('cancelled',state.preparingSong||state.current,message);
   resetSongVideo();
+  if(!player.ended&&(state.preparingSong||state.current))publishPlaybackStatus('cancelled',state.preparingSong||state.current,message);
   stopSoundFontFill();
   state.userStopped=true;
   state.requestId++;
