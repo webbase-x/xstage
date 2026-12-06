@@ -5658,3 +5658,28 @@ html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .stage-brand-lock
 .tv-stage-wordmark strong{font-size:clamp(24px,4.4vw,68px);font-weight:900;white-space:nowrap;letter-spacing:-.055em}
 .tv-stage-wordmark strong span{color:#33e5ff}.tv-stage-wordmark b{font-size:clamp(12px,1.8vw,28px);letter-spacing:.07em;white-space:nowrap}
 .tv-stage-wordmark em{font-style:normal;color:#fff;background:#db7512;border-radius:4px;padding:0 .22em}
+
+/* Dedicated TV stage: solid backdrop, one brand, lyrics, time, QR, transport.
+   Do not recreate hidden decorative layers through earlier high-specificity rules. */
+html body.xstage-native-tv.xstage-tv-essential.xstage-ui-v2 .stage.tv-display-only{
+  background:#071426!important;background-image:none!important;
+  box-shadow:none!important;animation:none!important;
+}
+html body.xstage-native-tv.xstage-tv-essential.xstage-ui-v2 .stage.tv-display-only::before,
+html body.xstage-native-tv.xstage-tv-essential.xstage-ui-v2 .stage.tv-display-only::after{
+  content:none!important;display:none!important;animation:none!important;
+}
+html body.xstage-native-tv.xstage-tv-essential.xstage-ui-v2 .stage.tv-display-only .stage-hero :is(#stage-viz-left,#stage-viz-right,#stage-viz-wave,.xstage-native-meter-label),
+html body.xstage-native-tv.xstage-tv-essential.xstage-ui-v2 .stage.tv-display-only :is(.xstage-stage-lights,#xstage-eq-rta){
+  display:none!important;visibility:hidden!important;animation:none!important;
+}
+html body.xstage-native-tv.xstage-tv-essential.xstage-ui-v2 .stage.tv-display-only .stage-hero .stage-brand-scene{
+  display:block!important;gap:0!important;
+}
+html body.xstage-native-tv.xstage-tv-essential.xstage-ui-v2 .stage.tv-display-only .stage-brand-lockup{
+  aspect-ratio:auto!important;min-height:0!important;filter:none!important;
+}
+html body.xstage-native-tv.xstage-tv-essential.xstage-ui-v2 .stage.tv-display-only .transport-panel{
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;
+  background:#0b2032!important;
+}
