@@ -40,7 +40,7 @@ final class NativeCatalogStore implements AutoCloseable {
     private boolean warmCache;
     private SQLiteDatabase searchIndex;
     private volatile Thread indexBuilder;
-    private static final String INDEX_SUFFIX = ".search-v4.db";
+    private static final String INDEX_SUFFIX = ".search-v5.db";
     interface Progress {
         void update(long received, long total);
     }
@@ -395,24 +395,11 @@ final class NativeCatalogStore implements AutoCloseable {
                 .replaceAll("[\\s\\p{Z}]+", " ").trim();
     }
 
-    // Normalize Thai SARA AM in SQLite fallback. NULL metadata must not hide other fields.
-    private static String searchField(String field) {
-        String value = "replace(lower(coalesce(" + field + ",'')),'ำ','ํา')";
-        for (int ch : new int[]{8203,8204,8205,65279}) value = "replace(" + value + ",char(" + ch + "),'')";
-        for (int ch : new int[]{9,10,13,160,8239,12288}) value = "replace(" + value + ",char(" + ch + "),' ')";
-        return value;
-    }
-
     // Shared tolerant alias: ignore Thai tone marks and common separators,
     // but preserve vowels and the original display metadata.
     private static final int[] SEARCH_IGNORED = {32,3656,3657,3658,3659,46,44,95,45,8211,8212,40,41,91,93,123,125,39,8217};
     private static String compact(String value) {
         for (int ch : SEARCH_IGNORED) value = value.replace(String.valueOf((char) ch), "");
-        return value;
-    }
-    private static String compactField(String field) {
-        String value = field;
-        for (int ch : SEARCH_IGNORED) value = "replace(" + value + ",char(" + ch + "),'')";
         return value;
     }
     private static String[] searchWords(String term) {
@@ -435,7 +422,7 @@ final class NativeCatalogStore implements AutoCloseable {
                 "WHEN instr(" + title + ",?)=1 THEN 20 WHEN instr(" + code + ",?)=1 THEN 30 " +
                 "WHEN " + artist + "=? THEN 40 WHEN instr(" + artist + ",?)=1 THEN 50 " +
                 "WHEN instr(" + title + ",?)>0 THEN 60 WHEN instr(" + artist + ",?)>0 THEN 70 " +
-                "WHEN instr(" + code + ",?)>0 THEN 80 WHEN " + compactField(title) +
+                "WHEN instr(" + code + ",?)>0 THEN 80 WHEN " + "folded_title" +
                 " LIKE ? ESCAPE '!' THEN 90 ELSE 100 END";
     }
     private static void appendSearchOrderArgs(ArrayList<String> args, String term) {
@@ -453,37 +440,66 @@ final class NativeCatalogStore implements AutoCloseable {
         if (term.isEmpty()) return result.put("total", 0).put("songs", songs);
         JSONObject indexed = indexedSearch(term, offset);
         if (indexed != null) return indexed;
-        ArrayList<String> args = new ArrayList<>();
-        StringBuilder where = new StringBuilder("playable=1");
-        String code = searchField("code"), title = searchField("title"), artist = searchField("artist");
-        // Keep both original normalized metadata and space-free per-field aliases.
-        // This accepts น้ำตาโนราห์ and น้ำตา โนราห์ without joining across fields.
-        String combined = "(" + code + "||' '||" + title + "||' '||" + artist
-                + "||' '||" + compactField(code) + "||' '||" + compactField(title) + "||' '||" + compactField(artist) + ")";
-        for (String word : searchWords(term)) {
-            where.append(" AND instr(").append(combined).append(",?)>0");
-            args.add(word);
+        // SQLite on older TVs can reject deeply nested replace() expressions.
+        // Read only metadata, never every payload. Scan with a fixed-size
+        // rank histogram and retain at most five song IDs, even for one letter.
+        return scanSearch(term, offset);
+    }
+
+    private static int metadataRank(String code, String title, String artist, String term, String[] words) {
+        String foldedTitle = compact(title);
+        String combined = code + " " + title + " " + artist + " "
+                + compact(code) + " " + foldedTitle + " " + compact(artist);
+        for (String word : words) if (!combined.contains(word)) return -1;
+        if (code.equals(term)) return 0;
+        if (title.equals(term)) return 1;
+        if (title.startsWith(term)) return 2;
+        if (code.startsWith(term)) return 3;
+        if (artist.equals(term)) return 4;
+        if (artist.startsWith(term)) return 5;
+        if (title.contains(term)) return 6;
+        if (artist.contains(term)) return 7;
+        if (code.contains(term)) return 8;
+        int at=0;
+        for (String word : words) {
+            int pos=foldedTitle.indexOf(word,at);
+            if(pos<0)return 10;
+            at=pos+word.length();
         }
-        String[] countArgs = args.toArray(new String[0]);
-        long total;
-        if (term.equals(countedTerm)) total = countedTotal;
-        else {
-            total = Long.parseLong(scalar(database, "SELECT COUNT(*) FROM songs WHERE " + where, countArgs));
-            countedTerm = term;
-            countedTotal = total;
-        }
-        String order = searchOrder(code, title, artist);
-        appendSearchOrderArgs(args, term);
-        args.add(Long.toString(offset));
-        try (Cursor c = database.rawQuery("SELECT web_song_id,payload FROM songs WHERE " + where +
-                " ORDER BY " + order + ",ordinal,id LIMIT " + PAGE_SIZE + " OFFSET ?", args.toArray(new String[0]))) {
-            while (c.moveToNext()) {
-                JSONObject song = new JSONObject(c.getString(1));
-                require(c.getString(0).equals(song.optString("webSongId")), "Catalog song identity mismatch");
-                songs.put(song);
+        return 9;
+    }
+
+    private JSONObject scanSearch(String term, long offset) throws Exception {
+        String[] words=searchWords(term);
+        String sql="SELECT id,code,title,artist FROM songs WHERE playable=1 ORDER BY ordinal,id";
+        long[] counts=new long[11], bases=new long[11], seen=new long[11];
+        long total=0;
+        try (Cursor cursor=database.rawQuery(sql,null)) {
+            while(cursor.moveToNext()){
+                int rank=metadataRank(normalize(cursor.getString(1)),normalize(cursor.getString(2)),normalize(cursor.getString(3)),term,words);
+                if(rank>=0){counts[rank]++;total++;}
             }
         }
-        return result.put("total", total).put("songs", songs);
+        JSONArray songs=new JSONArray();
+        if(offset>=total)return new JSONObject().put("total",total).put("songs",songs);
+        long base=0;
+        for(int rank=0;rank<counts.length;rank++){bases[rank]=base;base+=counts[rank];}
+        long[] ids=new long[PAGE_SIZE]; boolean[] present=new boolean[PAGE_SIZE];int filled=0;
+        try (Cursor cursor=database.rawQuery(sql,null)) {
+            while(filled<PAGE_SIZE&&cursor.moveToNext()){
+                int rank=metadataRank(normalize(cursor.getString(1)),normalize(cursor.getString(2)),normalize(cursor.getString(3)),term,words);
+                if(rank<0)continue;
+                long position=bases[rank]+seen[rank]++;
+                if(position>=offset&&position-offset<PAGE_SIZE){
+                    int slot=(int)(position-offset);ids[slot]=cursor.getLong(0);present[slot]=true;filled++;
+                }
+            }
+        }
+        for(int k=0;k<PAGE_SIZE;k++)if(present[k]){
+            JSONObject song=firstSong("id=?",new String[]{Long.toString(ids[k])});
+            require(song!=null,"Catalog song missing");songs.put(song);
+        }
+        return new JSONObject().put("total",total).put("songs",songs);
     }
 
     // FTS4 uses ASCII-encoded Unicode trigrams, avoiding reliance on the device's
@@ -545,11 +561,11 @@ final class NativeCatalogStore implements AutoCloseable {
             try (SQLiteDatabase input = openVerified(source, false)) {
                 out = SQLiteDatabase.openOrCreateDatabase(temp, null);
                 out.execSQL("CREATE TABLE source_stamp(stamp TEXT NOT NULL)");
-                out.execSQL("CREATE TABLE meta (rowid INTEGER PRIMARY KEY, songid TEXT NOT NULL, code TEXT, title TEXT, artist TEXT, ordinal INTEGER, id INTEGER, combined TEXT)");
+                out.execSQL("CREATE TABLE meta (rowid INTEGER PRIMARY KEY, songid TEXT NOT NULL, code TEXT, title TEXT, artist TEXT, ordinal INTEGER, id INTEGER, combined TEXT, folded_title TEXT)");
                 out.execSQL("CREATE VIRTUAL TABLE gram USING fts4(tokens)");
                 out.beginTransaction();
                 try (Cursor c = input.rawQuery("SELECT web_song_id,lower(code),lower(title),lower(artist),ordinal,id FROM songs WHERE playable=1", null)) {
-                    try (android.database.sqlite.SQLiteStatement m = out.compileStatement("INSERT INTO meta(songid,code,title,artist,ordinal,id,combined) VALUES(?,?,?,?,?,?,?)");
+                    try (android.database.sqlite.SQLiteStatement m = out.compileStatement("INSERT INTO meta(songid,code,title,artist,ordinal,id,combined,folded_title) VALUES(?,?,?,?,?,?,?,?)");
                          android.database.sqlite.SQLiteStatement g = out.compileStatement("INSERT INTO gram(docid,tokens) VALUES(?,?)")) {
                         while (c.moveToNext()) {
                             if (Thread.currentThread().isInterrupted()) throw new IOException("Index cancelled");
@@ -560,7 +576,7 @@ final class NativeCatalogStore implements AutoCloseable {
                             m.clearBindings(); m.bindString(1,c.getString(0));
                             if(code!=null)m.bindString(2,code); if(title!=null)m.bindString(3,title); if(artist!=null)m.bindString(4,artist);
                             if(!c.isNull(4))m.bindLong(5,c.getLong(4)); if(!c.isNull(5))m.bindLong(6,c.getLong(5));
-                            m.bindString(7,combined);
+                            m.bindString(7,combined);m.bindString(8,compact(title));
                             long row = m.executeInsert();
                             g.clearBindings(); g.bindLong(1,row); g.bindString(2,grams(combined)); g.executeInsert();
                         }
