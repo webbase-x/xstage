@@ -411,7 +411,7 @@
       const item=document.createElement('p');item.className='request-receipt';
       if(Number.isSafeInteger(song.receiptId))item.dataset.receiptId=String(song.receiptId);
       const labels={ready:'โหลดเสร็จ · พร้อมเล่น',loading:'กำลังโหลด','disk-ready':'โหลดไฟล์แล้ว · รอเตรียมเล่น',waiting:'รอโหลดถัดไป'};
-      const label=song.state==='playing'?'กำลังเล่น':song.state==='paused'?'พักเพลง':song.state==='loading'?'กำลังโหลดเพลง':labels[song.preparation]||'รอโหลดถัดไป';
+      const label=song.state==='playing'?'กำลังเล่น':song.state==='paused'?'พักเพลง':song.state==='buffering'?'รอข้อมูลเสียง · ไม่ได้กดพัก':song.state==='loading'?'กำลังโหลดเพลง':labels[song.preparation]||'รอโหลดถัดไป';
       item.textContent=String(song.title||song.code||'เพลง')+' · '+label;
       history.append(item);
     }
