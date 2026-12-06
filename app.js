@@ -3406,6 +3406,16 @@ function normalizeSearchText(value){
     .replace(/\s+/g,' ')
     .trim();
 }
+// Search aliases never modify the original song title. Thai tone marks and
+// common separators are optional for matching, while vowels remain significant.
+function compactSearchText(value){
+  return String(value||'').replace(/[\s\u0E48-\u0E4B.,_\-–—()[\]{}'’]/g,'');
+}
+function orderedSearchWords(value,words){
+  let at=0;
+  for(const word of words){const hit=value.indexOf(word,at);if(hit<0)return false;at=hit+word.length;}
+  return !!words.length;
+}
 let searchIndexSource=null;
 let searchIndex=[];
 function indexedSongs(songs){
@@ -3416,7 +3426,7 @@ function indexedSongs(songs){
     const title=normalizeSearchText(song?.title);
     const artist=normalizeSearchText(song?.artist);
     return {song,index,code,title,artist,combined:[code,title,artist].filter(Boolean).join(' '),
-      compact:[code,title,artist].map(v=>v.replace(/ /g,'')).join(' ')};
+      compact:[code,title,artist].map(compactSearchText).join(' '),foldedTitle:compactSearchText(title)};
   });
   return searchIndex;
 }
@@ -3428,14 +3438,19 @@ function searchScore(entry,term,words){
   if(entry.code.startsWith(term))return 30;
   if(entry.artist===term)return 40;
   if(entry.artist.startsWith(term))return 50;
-  if(words.length>1&&words.every(word=>entry.combined.includes(word)))return 55;
+  if(words.length>1&&orderedSearchWords(entry.title,words))return 55;
   if(entry.title.includes(term))return 60;
   if(entry.artist.includes(term))return 70;
   if(entry.code.includes(term))return 80;
   if(entry.combined.includes(term))return 90;
-  const compact=term.replace(/ /g,'');
-  if(compact&&String(entry.compact||'').includes(compact))return 90;
-  if(words.length>1&&words.every(word=>entry.combined.includes(word)||String(entry.compact||'').includes(word)))return 90;
+  if(words.length>1&&words.every(word=>entry.combined.includes(word)))return 90;
+  const fragments=words.map(compactSearchText).filter(Boolean);
+  const compact=compactSearchText(term);
+  // Exact/prefix/ordinary substring matches always outrank relaxed aliases.
+  if(compact&&String(entry.foldedTitle||'').includes(compact))return 100;
+  if(fragments.length>1&&orderedSearchWords(String(entry.foldedTitle||''),fragments))return 110;
+  if(compact&&String(entry.compact||'').includes(compact))return 120;
+  if(fragments.length>1&&fragments.every(word=>String(entry.compact||'').includes(word)))return 130;
   return Number.POSITIVE_INFINITY;
 }
 function rankedSearchEntries(songs,rawTerm,maxResults=5){
@@ -3479,8 +3494,8 @@ const SEARCH_PAGE_SIZE=5;
 function createSearchPager(songs,rawTerm){
   if(typeof state!=='undefined'&&state.nativeCatalog&&songs===state.songs)return nativeCatalogPager(rawTerm);
   const term=normalizeSearchText(rawTerm),words=term.split(' ').filter(Boolean);
-  const index=indexedSongs(songs),buckets=Array.from({length:11},()=>[]);
-  const scoreSlots=[0,10,20,30,40,50,55,60,70,80,90];
+  const index=indexedSongs(songs),buckets=Array.from({length:15},()=>[]);
+  const scoreSlots=[0,10,20,30,40,50,55,60,70,80,90,100,110,120,130];
   let total=0,loaded=0,bucket=0,offset=0;
   if(term)for(const entry of index){
     const score=searchScore(entry,term,words);
