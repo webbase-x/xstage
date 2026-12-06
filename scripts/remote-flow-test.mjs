@@ -292,3 +292,17 @@ console.log('PASS: bounded active-query retry and explicit throttling response')
  await admin({role:'owner'},{action:'keyboard',value:true});await admin({role:'owner'},{action:'keyboard',value:true});assert.equal(opens,1);assert.equal(keyboard.hidden,false);
  await admin({role:'owner'},{action:'keyboard',value:false});assert.equal(closes,1);assert.equal(keyboard.hidden,true);
 }
+
+// Delayed acknowledgement belongs to the query that originally sent the request.
+{
+ const start=remote.indexOf("    }else if(data.type==='request-received'){"),end=remote.indexOf("    }else if(data.type==='playback-status'){",start);
+ assert.ok(start>=0&&end>start);
+ const code=remote.slice(start,end).replace("    }else if(data.type==='request-received'){","    if(data.type==='request-received'){")+'\n}';
+ const search={value:'เพลงใหม่'},results={replaceChildren(){search.cleared=true;}},pendingRequests=new Map([[7,{querySequence:1}]]);
+ const run=new Function('data','pendingRequests','releaseRequest','resetButtons','search','results','querySequence','searchTimer','searchReplyTimer','clearTimeout','receipt','send',code);
+ run({type:'request-received',requestId:7},pendingRequests,id=>pendingRequests.delete(id),()=>{},search,results,2,0,0,()=>{},()=>{},()=>{});
+ assert.equal(search.value,'เพลงใหม่');assert.ok(!search.cleared);
+ pendingRequests.set(8,{querySequence:2});
+ run({type:'request-received',requestId:8},pendingRequests,id=>pendingRequests.delete(id),()=>{},search,results,2,0,0,()=>{},()=>{},()=>{});
+ assert.equal(search.value,'');assert.equal(search.cleared,true);
+}
