@@ -1734,10 +1734,9 @@ function queuedMediaParts(song){
 }
 function diskPreloadCount(){
   try{
-    const value=localStorage.getItem('xstage-disk-preload-count')||'3';
-    if(value==='all')return Infinity;
-    return [0,1,3,5].includes(Number(value))?Number(value):3;
-  }catch{return 3;}
+    // Migrate old 3/5/all preferences without changing an explicit opt-out.
+    return localStorage.getItem('xstage-disk-preload-count')==='0'?0:1;
+  }catch{return 1;}
 }
 function privateMediaFile(media,token,opts={}){
   const id=getFileId(media),cache=window.XStagePrivateMediaCache;
@@ -4133,6 +4132,14 @@ async function prepareQueuedSong(song,token,signal){
 }
 function scheduleQueuePreload(){
   clearTimeout(state.queuePreloadTimer);
+  // Cancel a removed/reordered successor before any pressure or loading guard
+  // returns. The current song's promoted task is no longer in queuePreload.
+  if(state.queuePreload&&(state.queuePreload.song!==state.queue[0]||state.queuePreload.token!==state.token)){
+    state.queuePreloadVersion++;state.queuePreload.controller.abort();state.queuePreload=null;
+  }
+  if(state.diskQueueTask&&(state.diskQueueTask.song!==state.queue[0]||state.diskQueueTask.token!==state.token)){
+    state.diskQueueTask.controller.abort();state.diskQueueTask=null;
+  }
   if(deferNativeBackgroundPreparation()){
     if(state.queuePreload){state.queuePreloadVersion++;state.queuePreload.controller.abort();state.queuePreload=null;}
     state.medleyPrefetch?.controller?.abort();state.medleyPrefetch=null;
@@ -4162,7 +4169,10 @@ function scheduleQueuePreload(){
   if(!monitor)return;
   const pressure=monitor.plan(memoryResources());
   window.XStageTvPerformance?.setMemoryPressure?.(pressure.heapPressure||pressure.nativePressure||pressure.level==='high');
-  if(pressure.heapPressure||pressure.nativePressure)return;
+  if(pressure.heapPressure||pressure.nativePressure){
+    if(state.queuePreload){state.queuePreloadVersion++;state.queuePreload.controller.abort();state.queuePreload=null;}
+    return;
+  }
   const quota=Math.min(1,pressure.queueLimit);
   const windowSongs=state.queue.slice(0,quota);
   const next=windowSongs.find(song=>!state.queuePreparedCache.has(song)&&
@@ -6182,14 +6192,16 @@ ui.search.addEventListener('blur',restoreViewportAfterKeyboard);
 {
   const select=$('xstage-disk-preload-count');
   if(select){
-    const n=diskPreloadCount();select.value=n===Infinity?'all':String(n);
+    select.value=String(diskPreloadCount());
+    // Retire legacy choices even if an older cached HTML shell is active.
+    for(const option of Array.from(select.options))if(!['0','1'].includes(option.value))option.remove();
     select.addEventListener('change',()=>{
       try{localStorage.setItem('xstage-disk-preload-count',select.value);}catch{}
       state.diskQueueFailed.clear();scheduleDiskQueuePreload();renderQueue();
     });
   }
 }
-ui.clearQueue.addEventListener('click',()=>{state.queue.length=0;renderQueue();setPlayStatus('ล้างคิวแล้ว');});
+ui.clearQueue.addEventListener('click',()=>{state.queue.length=0;scheduleQueuePreload();renderQueue();setPlayStatus('ล้างคิวแล้ว');});
 ui.playPause.addEventListener('click',togglePlayback);
 ui.cancelCurrent.addEventListener('click',cancelCurrentSong);
 ui.restartCurrent.addEventListener('click',restartCurrentSong);
