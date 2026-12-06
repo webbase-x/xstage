@@ -213,3 +213,23 @@ console.log('PASS: menu MIDI keyboard, no stage toolbar button, PC instrument pa
  const refreshCount=layoutRefreshes;sync();assert.equal(layoutRefreshes,refreshCount,'unchanged indicator must not repaint lyrics');
  console.log('PASS: preload graphic follows foreground and background tasks');
 }
+
+// Production TV keyboard geometry, including QR on/off and short screens.
+{
+ const start=ui.indexOf('function fitTvPiano('),end=ui.indexOf('function layoutTvPiano()',start);
+ const fit=new Function(ui.slice(start,end)+'return fitTvPiano;')();
+ const rect=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height});
+ const overlaps=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+ for(const [w,h] of [[3840,2160],[1920,1080],[1280,720],[960,540],[640,360]]){
+  const stage=rect(10,20,w,h),logo=rect(26,36,Math.min(w*.34,390),Math.min(h*.16,110));
+  const qr=rect(10+w-Math.min(w*.24,245)-14,20+Math.min(h*.11,82),Math.min(w*.24,245),Math.min(h*.32,270));
+  const clock=rect(qr.left,32,qr.width,32),transport=rect(24,20+h-76,w-28,60);
+  for(const right of [[clock,qr],[clock],[]]){
+   const result=fit(stage,logo,right,transport);assert.ok(result,'safe band on '+w+'×'+h);
+   const piano=rect(stage.left+result.left,stage.top+result.top,result.width,result.height);
+   for(const obstacle of [logo,...right,transport])assert.equal(overlaps(piano,obstacle),false,'no overlap '+w+'×'+h);
+   assert.ok(piano.bottom<=transport.top-Math.max(72,Math.min(210,h*.31)),'reserve lyrics');
+  }
+ }
+ assert.equal(fit(rect(0,0,100,100),null,[],rect(0,60,100,40)),null);
+}

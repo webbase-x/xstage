@@ -5749,3 +5749,19 @@ html body.xstage-native-tv.xstage-ui-v2 .stage.queue-preloading #music-loader{di
 html body.xstage-native-tv #android-tv-update-panel .android-tv-update-box,
 html body.xstage-native-tv #android-tv-update-panel button{pointer-events:auto!important}
 html body.xstage-native-tv #android-tv-update-panel button:focus{outline:3px solid #fff!important;outline-offset:3px!important;box-shadow:0 0 0 6px #1b91cc!important}
+
+/* TV piano: measured free band; resize keys to fit rather than cover the logo/QR. */
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only #midi-keyboard-panel{
+ left:var(--midi-tv-left,35%)!important;right:auto!important;top:var(--midi-tv-top,12px)!important;transform:none!important;
+ width:var(--midi-tv-width,calc(42% - 24px))!important;height:var(--midi-tv-height,116px)!important;max-height:var(--midi-tv-height,116px)!important;
+ min-height:0!important;box-sizing:border-box!important;padding:5px!important;gap:3px!important;overflow:auto!important;background:#102338!important;box-shadow:none!important;backdrop-filter:none!important;
+}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only #midi-keyboard-panel.midi-tv-no-space{visibility:hidden!important;pointer-events:none!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only #midi-keyboard-panel .midi-piano-toolbar{flex:0 0 auto;gap:3px!important;min-height:0!important;flex-wrap:wrap!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only #midi-keyboard-panel .midi-piano-toolbar :is(select,button){min-height:24px!important;padding:2px 4px!important;max-width:112px!important;font-size:.65rem!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only #midi-keyboard-panel .midi-piano-title{font-size:.72rem!important;width:auto!important;margin:0!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only #midi-keyboard-panel .midi-piano-info{display:none!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only #midi-keyboard-panel .midi-piano-scroll{flex:1 0 42px!important;height:auto!important;min-height:42px!important;max-height:104px!important;box-sizing:border-box!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only #midi-keyboard-panel .midi-piano-keys{height:100%!important;min-height:0!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only #midi-keyboard-panel .midi-piano-key.is-white{height:100%!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only #midi-keyboard-panel .midi-piano-key.is-black{height:63%!important;box-shadow:none!important}

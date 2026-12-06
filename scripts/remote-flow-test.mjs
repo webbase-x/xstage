@@ -455,3 +455,12 @@ console.log('PASS: accelerated 8-hour remote channel soak and idempotent Android
  document.activeElement=search;layout.enterSearchFocus();listeners['done-click']();
  assert.equal(classes.has('remote-search-focus'),false);
 }
+
+// Minimal remote keeps all authenticated actions, but collapses secondary settings.
+{
+ const html=fs.readFileSync(new URL('../remote.html',import.meta.url),'utf8');
+ assert.ok(html.includes('id="owner-library-details"'));
+ assert.ok(html.includes('owner-essentials'));
+ assert.ok(html.includes('.remote-internal,#remote-role-note{display:none!important}'));
+ for(const id of ['remote-search','remote-playpause','remote-mute','owner-midi-keyboard','owner-update','owner-volume','owner-logout-mobile'])assert.ok(html.includes('id="'+id+'"'));
+}

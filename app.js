@@ -5346,11 +5346,11 @@ function tvLyricGeometry(w,h,now){
     const r=el.getBoundingClientRect();
     return r.width>0&&r.height>0?r:null;
   };
-  const transport=rect('.transport-panel'),qr=rect('#remote-pair-panel'),piano=rect('#midi-keyboard-panel'),keyboard=rect('#virtual-keyboard');
+  const transport=rect('.transport-panel'),qr=rect('#remote-pair-panel'),logo=rect('.stage-hero'),piano=rect('#midi-keyboard-panel:not(.midi-tv-no-space)'),keyboard=rect('#virtual-keyboard');
   const gap=12*factor;
   const bottom=Math.min(h-gap,transport?(transport.top-canvas.top)*factor-gap:h-gap,
     keyboard?(keyboard.top-canvas.top)*factor-gap:h-gap);
-  const top=Math.max(gap,qr?(qr.bottom-canvas.top)*factor+gap:gap,piano?(piano.bottom-canvas.top)*factor+gap:gap);
+  const top=Math.max(gap,qr?(qr.bottom-canvas.top)*factor+gap:gap,logo?(logo.bottom-canvas.top)*factor+gap:gap,piano?(piano.bottom-canvas.top)*factor+gap:gap);
   const font=Math.min(76,w*.062,h*.14)*scale;
   const next=Math.min(h*.78,bottom-font*.85),current=next-font*1.45;
   const fit=fitTvLyricBand(top,bottom,current,next,font);

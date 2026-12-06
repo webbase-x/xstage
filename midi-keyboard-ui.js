@@ -19,7 +19,8 @@ const noteName=n=>names[n%12]+Math.floor(n/12-1);
 let source=null,parsed=null,parsedHint=null,getTime=()=>0,getPlaying=()=>false,preview=()=>false;
 let events=[],position=0,lastTime=-1,active=new Map(),rendered=new Map();
 let start=36,raf=0,previousFrame=0,heldPointers=new Map(),heldKeyboard=new Map();
-let resizeObserver=null,manualOpen=false;
+let resizeObserver=null,manualOpen=false,layoutFrame=0,lastLayout='',lastDrawWidth=0;
+const tvMode=()=>!!document.body?.classList?.contains('xstage-native-tv');
 const compact=scope.matchMedia?.('(max-width: 820px), (max-height: 540px) and (pointer: coarse), (pointer: coarse) and (hover: none)');
 const manualOnly=()=>true; // All karaoke displays start with the optional MIDI piano closed.
 compact?.addEventListener?.('change',()=>{
@@ -39,16 +40,70 @@ function releaseAll(){
   for(const value of heldKeyboard.values())release(value);
   heldPointers.clear();heldKeyboard.clear();
 }
+function fitTvPiano(stage,logo,rightPanels,transport){
+  const w=stage.width,h=stage.height,gap=Math.max(6,Math.min(14,w*.012));
+  const reserve=Math.max(72,Math.min(210,h*.31));
+  const bottom=Math.min(h-gap,transport?transport.top-stage.top-gap:h-gap)-reserve;
+  if(!(w>0&&h>0&&bottom>gap))return null;
+  const obstacles=[logo,...rightPanels].filter(Boolean);
+  const left=Math.max(gap,logo?logo.right-stage.left+gap:gap);
+  const right=Math.min(w-gap,...rightPanels.map(r=>r.left-stage.left-gap));
+  const below=Math.max(gap,...obstacles.map(r=>r.bottom-stage.top+gap));
+  const candidate=(l,r,y)=>{
+    const available=r-l,height=Math.floor(Math.min(188,h*.30,bottom-y));
+    if(available<120||height<56)return null;
+    const width=Math.floor(Math.min(1020,available));
+    return {left:Math.round(l+(available-width)/2),top:Math.ceil(y),width,height};
+  };
+  const center=candidate(left,right,gap),lower=candidate(gap,w-gap,below);
+  if(center&&center.width>=Math.min(440,w*.43)&&center.height>=100)return center;
+  if(lower&&lower.height>=96)return lower;
+  return center||lower;
+}
+function layoutTvPiano(){
+  if(!tvMode()||panel.hidden)return false;
+  const stage=panel.closest?.('.stage');
+  if(!stage)return false;
+  const rect=el=>{
+    if(!el||el.hidden)return null;
+    const style=scope.getComputedStyle?.(el);
+    if(style&&(style.display==='none'||style.visibility==='hidden'||Number(style.opacity)===0))return null;
+    const r=el.getBoundingClientRect?.();
+    return r&&r.width>0&&r.height>0?r:null;
+  };
+  const stageRect=rect(stage);
+  if(!stageRect)return false;
+  const layout=fitTvPiano(stageRect,rect(stage.querySelector('.stage-hero')),
+    [rect(stage.querySelector('.stage-metrics')),rect(stage.querySelector('#remote-pair-panel'))].filter(Boolean),
+    rect(stage.querySelector('.transport-panel')));
+  const signature=JSON.stringify(layout);
+  if(signature===lastLayout)return false;
+  lastLayout=signature;
+  panel.classList.toggle('midi-tv-no-space',!layout);
+  if(layout)for(const [key,value] of Object.entries(layout))panel.style.setProperty('--midi-tv-'+key,value+'px');
+  scope.XStageRefreshLyricsLayout?.();
+  return true;
+}
+function scheduleTvLayout(){
+  if(!tvMode()||panel.hidden||layoutFrame)return;
+  layoutFrame=requestAnimationFrame(()=>{
+    layoutFrame=0;
+    const changed=layoutTvPiano();
+    if(changed||scroll.clientWidth!==lastDrawWidth)redraw();
+  });
+}
 function toggle(open,{focus=false}={}){
   if(!source&&open)return;
   panel.hidden=!open;trigger.setAttribute('aria-expanded',String(open));
   scope.XStageRefreshLyricsLayout?.();
   if(open){
-    ensureEvents();redraw();
+    lastLayout='';layoutTvPiano();ensureEvents();redraw();
     if(focus)panel.focus({preventScroll:true});
     updateNotes();if(!raf)frame();
   }else{
     if(raf){cancelAnimationFrame(raf);raf=0;}
+    if(layoutFrame){cancelAnimationFrame(layoutFrame);layoutFrame=0;}
+    lastLayout='';lastDrawWidth=0;
     releaseAll();events=[];parsed=null;position=0;lastTime=-1;active.clear();rendered.clear();keys.replaceChildren();
   }
 }
@@ -77,9 +132,10 @@ function drawKeys(){
   const total=count(),first=total===128?0:start;
   const whiteCount=Array.from({length:total},(_,i)=>first+i)
     .filter(note=>!black.has(note%12)).length;
-  const cell=Math.max(total===128?13:24,Math.min(37,scroll.clientWidth/whiteCount));
+  lastDrawWidth=scroll.clientWidth;
+  const cell=Math.max(tvMode()?(total===128?6:9):(total===128?13:24),Math.min(37,scroll.clientWidth/whiteCount));
   const width=whiteCount*cell;
-  keys.style.width=width+'px';keys.style.height='128px';
+  keys.style.width=width+'px';keys.style.height=tvMode()?'100%':'128px';
   const fragment=document.createDocumentFragment();
   let whites=0;
   const create=(n,left,isBlack)=>{
@@ -144,6 +200,7 @@ function updateNotes(){
 }
 function frame(){
   if(panel.hidden){raf=0;return;}
+  if(panel.classList.contains('midi-tv-no-space')){raf=requestAnimationFrame(frame);return;}
   const now=performance.now();
   if(now-previousFrame>=50){previousFrame=now;updateNotes();}
   raf=requestAnimationFrame(frame);
@@ -210,10 +267,19 @@ panel.addEventListener('focusout',event=>{
 });
 scope.addEventListener('blur',releaseAll);
 if(typeof ResizeObserver==='function'){
-  resizeObserver=new ResizeObserver(()=>{if(!panel.hidden)redraw();scope.XStageRefreshLyricsLayout?.();});
+  resizeObserver=new ResizeObserver(()=>{
+    if(tvMode()){scheduleTvLayout();return;}
+    if(!panel.hidden&&lastDrawWidth!==scroll.clientWidth)redraw();
+    scope.XStageRefreshLyricsLayout?.();
+  });
   resizeObserver.observe(scroll);
   resizeObserver.observe(panel);
+  const stage=panel.closest?.('.stage');
+  if(stage){resizeObserver.observe(stage);for(const selector of ['.stage-hero','.stage-metrics','#remote-pair-panel','.transport-panel']){const el=stage.querySelector(selector);if(el)resizeObserver.observe(el);}}
 }
+scope.addEventListener('resize',scheduleTvLayout);
+scope.addEventListener('orientationchange',scheduleTvLayout);
+if(typeof MutationObserver==='function'){const qr=$('remote-pair-panel');if(qr)new MutationObserver(scheduleTvLayout).observe(qr,{attributes:true,attributeFilter:['hidden','class','style']});}
 function setSong({bytes=null,parsedMidi=null,getCurrentTime=null,isPlaying=null,previewNote=null}={}){
   releaseAll();parsed=null;parsedHint=bytes?parsedMidi:null;source=bytes;events=[];position=0;lastTime=-1;
   active.clear();
