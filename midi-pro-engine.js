@@ -47,7 +47,7 @@ async function preload({onStatus=()=>{}}={}){
   })().catch(error=>{preloadPromise=null;throw error;});
   return preloadPromise;
 }
-async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
+async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=null}={}){
   if(!available())throw Error('เบราว์เซอร์ไม่รองรับ AudioWorklet');
   if(!fontBytes?.byteLength)throw Error('ต้องเลือก SoundFont ก่อนใช้งานตัวเล่นคุณภาพสูง');
   if(signal?.aborted)throw new DOMException('ยกเลิก','AbortError');
@@ -57,7 +57,7 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
   await preload({onStatus});
   if(signal?.aborted)throw new DOMException('ยกเลิก','AbortError');
   let [{WorkletSynthesizer,Sequencer},parsed]=await Promise.all([
-    load(),Promise.resolve(scope.XStageBrowserMidi.parseMidi(source))
+    load(),Promise.resolve(parsedMidi||scope.XStageBrowserMidi.parseMidi(source))
   ]);
   if(typeof WorkletSynthesizer!=='function')throw Error('ไฟล์ SpessaSynth ไม่สมบูรณ์');
   const Ctor=scope.AudioContext||scope.webkitAudioContext;
@@ -306,9 +306,14 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
         try{sequencer.eventHandler?.addEvent?.('songEnded',finishListenerId,naturalEnd);}
         catch(error){console.warn('MIDI end-of-song callback unavailable:',error);}
 
-        const updateVolume=()=>{
-          master.gain.value=(player.muted?0:clamp(Number(player.volume)||0,0,1))*.92;
+        const setOutputVolume=(volume,muted)=>{
+          const gain=(muted?0:clamp(Number(volume)||0,0,1))*.92;
+          if(typeof master.gain.setTargetAtTime==='function'&&Number.isFinite(ctx.currentTime)){
+            master.gain.cancelScheduledValues?.(ctx.currentTime);
+            master.gain.setTargetAtTime(gain,ctx.currentTime,.012);
+          }else master.gain.value=gain;
         };
+        const updateVolume=()=>setOutputVolume(player.volume,player.muted);
         const applyKey=()=>{
           const shift=clamp(Math.trunc(Number(getTranspose())||0),-12,12);
           if(shift===shiftApplied)return;
@@ -413,6 +418,8 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
             void mediaOutput?.resume?.();
           }catch{}
           let last=-1;
+          let bridgeMuted=!!player.muted;
+          const bridgeVolume=(volume,muted)=>{bridgeMuted=!!muted;setOutputVolume(volume,muted);};
           let period=bridgeBeat/Math.max(.25,Number(player.playbackRate)||1);
           let start=Date.now();
           const tick=()=>{
@@ -421,7 +428,7 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
             const index=Math.floor(elapsed/period);
             if(index!==last){
               last=index;
-              beat(index);
+              if(!bridgeMuted)beat(index);
             }
           };
           // A failed/no-network next song must never leave SoundFont
@@ -432,7 +439,7 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
           // the worklet lifetime to avoid an endless unattended drum loop.
           bridgeDeadline=setTimeout(releaseEngine,rhythm?60000:15000);
           if(rhythm)tick();
-          const prepareNextMidi=async(nextSource,bank,{signal:nextSignal=null}={})=>{
+          const prepareNextMidi=async(nextSource,bank,{signal:nextSignal=null,parsedMidi=null}={})=>{
             if(fullyReleased||disposed||transferred)
               throw Error('ตัวสังเคราะห์เสียงสำหรับส่งต่อเพลงไม่พร้อม');
             if(!nextSource?.byteLength||!bank?.byteLength)
@@ -448,7 +455,7 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
             const midi=nextSource instanceof Uint8Array?nextSource:
               new Uint8Array(nextSource);
             if(String.fromCharCode(...midi.subarray(0,4))!=='MThd')return null;
-            const newParsed=scope.XStageBrowserMidi.parseMidi(midi);
+            const newParsed=parsedMidi||scope.XStageBrowserMidi.parseMidi(midi);
             const binary=midi.buffer.slice(midi.byteOffset,
               midi.byteOffset+midi.byteLength);
             // Transition drums use the already-running synth while the
@@ -489,6 +496,7 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
           };
           return {
             prepareNextMidi,
+            setVolume:bridgeVolume,
             stop(){
               if(!transferred){releaseEngine();return;}
               // Transferred synth now belongs to the new song. Stop only
