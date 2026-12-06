@@ -282,3 +282,13 @@ console.log('X-Stage mobile remote request and reconnect contract passed');
  assert.equal(sent.at(-1).query,'รัก');assert.equal(sent.at(-1).querySequence,2);
 }
 console.log('PASS: bounded active-query retry and explicit throttling response');
+
+// Owner visibility commands are explicit and idempotent; Guest cannot open the stage keyboard.
+{
+ const start=source.indexOf('  async function handleAdmin(entry,msg){'),end=source.indexOf('\n  async function verifyOwner',start);
+ const keyboard={hidden:true},messages=[];let opens=0,closes=0;
+ const admin=new Function('keyboard','showKeyboard','hideKeyboard','adminResult','broadcastStatus',source.slice(start,end)+'return handleAdmin;')(keyboard,()=>{keyboard.hidden=false;opens++;},()=>{keyboard.hidden=true;closes++;},(_e,_a,ok)=>messages.push(ok),()=>{});
+ await admin({role:'guest'},{action:'keyboard',value:true});assert.equal(messages.at(-1),false);assert.equal(keyboard.hidden,true);
+ await admin({role:'owner'},{action:'keyboard',value:true});await admin({role:'owner'},{action:'keyboard',value:true});assert.equal(opens,1);assert.equal(keyboard.hidden,false);
+ await admin({role:'owner'},{action:'keyboard',value:false});assert.equal(closes,1);assert.equal(keyboard.hidden,true);
+}
