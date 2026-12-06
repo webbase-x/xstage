@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import threading
+import time
 import json
 import os
 import re
@@ -361,6 +362,7 @@ def open_builder(app, initial_root=None, *, parent=None):
         cancel.configure(state="normal")
         drive_progress.configure(mode="determinate", value=0)
         drive_status.set("กำลังเตรียมฐาน SQLite เพื่อส่งไป Drive…")
+        copy_started = [None]
         def export_progress(info):
             def paint():
                 if state["closed"]:
@@ -369,7 +371,12 @@ def open_builder(app, initial_root=None, *, parent=None):
                 if phase == "assets":
                     drive_status.set(f"ตรวจตำแหน่งเพลงใน Drive · {amount:,} / {total:,} ไฟล์")
                 elif phase == "copy":
-                    drive_status.set(f"คัดลอกฐาน · {amount/1048576:.1f} / {total/1048576:.1f} MiB")
+                    if copy_started[0] is None or amount == 0:
+                        copy_started[0] = time.monotonic()
+                    elapsed = max(0.001, time.monotonic() - copy_started[0])
+                    percent = 100 * amount / total if total else 0
+                    eta = f" · เหลือประมาณ {max(0, int(elapsed*(total-amount)/amount))} วินาที" if amount else ""
+                    drive_status.set(f"คัดลอกฐาน · {percent:.0f}% · {amount/1048576:.1f} / {total/1048576:.1f} MiB" + eta)
                 elif phase == "verify":
                     drive_status.set("คัดลอกแล้ว · กำลังตรวจสำเนาและเผยแพร่ไฟล์")
                 elif phase == "prepare_copy":
