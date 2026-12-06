@@ -146,6 +146,41 @@ class NativeCatalogDiskContract(unittest.TestCase):
         finally:
             db.close()
 
+    def test_actual_index_order_and_full_library_short_queries(self):
+        import re, json, unicodedata, time
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertNotIn("CREATE VIRTUAL TABLE gram", source)
+        # Assemble the actual Java SQL expression rather than inventing a
+        # second approximation. Java's quoted fragments are JSON-compatible.
+        method = source.split("private static String searchOrder(",1)[1].split("private static void appendSearchOrderArgs",1)[0]
+        expr = method.split("return ",1)[1].split(";",1)[0]
+        parts = re.split(r'\s*\+\s*',expr.strip())
+        order = ''.join(json.loads(p) if p.startswith('"') else p.strip() for p in parts)
+        self.assertEqual(order.count("?"),10)
+        ignored = {32,3656,3657,3658,3659,46,44,95,45,8211,8212,40,41,91,93,123,125,39,8217}
+        def normal(v): return unicodedata.normalize("NFKC",v or "").lower()
+        def compact(v): return ''.join(ch for ch in v if ord(ch) not in ignored)
+        db=sqlite3.connect(":memory:")
+        try:
+            db.execute("CREATE TABLE meta(id INTEGER PRIMARY KEY, ordinal INTEGER, code TEXT, title TEXT, artist TEXT, combined TEXT, folded_title TEXT)")
+            def row(i,title):
+                code,title,artist=str(i),normal(title),""
+                return i,i,code,title,artist," ".join((code,title,artist,compact(code),compact(title),compact(artist))),compact(title)
+            db.executemany("INSERT INTO meta VALUES(?,?,?,?,?,?,?)",(row(i,"รัก "+str(i) if i>5 else ["น้ำตาโนราห์","เพลงน้ำตา โนราห์","โนราห์กับน้ำตา","รัก","รักเธอ"][i-1]) for i in range(1,50969)))
+            for query,expected in [("ร",50968),("โนรา",3),("น้ำตา ราห์",3),("ตาโนรา",2)]:
+                term=normal(query);words=[compact(w) for w in term.split()]
+                where=" AND ".join("instr(combined,?)>0" for w in words)
+                count=db.execute("SELECT COUNT(*) FROM meta WHERE "+where,words).fetchone()[0]
+                self.assertEqual(count,expected)
+                params=words+[term]*9+["%"+"%".join(words)+"%"]
+                first=[r[0] for r in db.execute("SELECT id FROM meta WHERE "+where+" ORDER BY "+order+",ordinal,id LIMIT 5 OFFSET ?",params+[0])]
+                self.assertTrue(first)
+                if query=="น้ำตา ราห์": self.assertEqual(first,[1,2,3])
+                if query=="ร":
+                    last=[r[0] for r in db.execute("SELECT id FROM meta WHERE "+where+" ORDER BY "+order+",ordinal,id LIMIT 5 OFFSET ?",params+[count-3])]
+                    self.assertEqual(len(last),3);self.assertFalse(set(first)&set(last))
+        finally: db.close()
+
     def test_large_disk_database_and_page_queries(self):
         # Host SQLite simulation, not Android instrumentation.
         # Run one file at a time; bounded 64 MiB rows keep even the 2 GiB case
