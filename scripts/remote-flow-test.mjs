@@ -306,3 +306,28 @@ console.log('PASS: bounded active-query retry and explicit throttling response')
  run({type:'request-received',requestId:8},pendingRequests,id=>pendingRequests.delete(id),()=>{},search,results,2,0,0,()=>{},()=>{},()=>{});
  assert.equal(search.value,'');assert.equal(search.cleared,true);
 }
+
+// Accelerated multi-hour reconnect soak: abandoned channels are reaped and
+// healthy channels survive while setup OAuth receives its full five minutes.
+{
+ const a=source.indexOf('  function pruneRemoteConnections(active,now=Date.now()){'),b=source.indexOf('  function broadcastStatus(){',a);
+ assert.ok(a>=0&&b>a);
+ const prune=new Function(source.slice(a,b)+'return pruneRemoteConnections;')();
+ const active={connections:new Map()};let closed=0;
+ const add=(time,extra={})=>{const conn={close(){closed++;}};active.connections.set(conn,{lastSeenAt:time,approved:true,...extra});return active.connections.get(conn);};
+ const live=add(0);
+ for(let now=0;now<8*3600000;now+=5000){live.lastSeenAt=now;if(now%30000===0)add(now);prune(active,now);assert.ok(active.connections.size<=6);assert.ok([...active.connections.values()].includes(live));}
+ assert.ok(closed>900);
+ const pending=add(0,{approved:false,setupHello:true});prune(active,299000);assert.ok([...active.connections.values()].includes(pending));prune(active,301000);assert.ok(![...active.connections.values()].includes(pending));
+}
+{
+ const app=read('app.js'),java=read('android-tv/app/src/main/java/com/webbasex/xstage/MainActivity.java');
+ assert.ok(java.includes('KEYCODE_MEDIA_PLAY:')&&java.includes('KEYCODE_MEDIA_PAUSE:')&&java.includes('KEYCODE_MEDIA_STOP:'));
+ assert.ok(java.includes("xstage:native-resume"));
+ const a=app.indexOf('window.XStageHardwareTransport=action=>{'),b=app.indexOf('function togglePlayback(){',a);
+ const state={token:'test',loading:false},player={src:'song',paused:false,pause(){this.paused=true;}};let resumed=0,stopped=0;const win={};
+ new Function('window','state','player','resumePlaybackFromSystem','stopSong','let wakeNeedsGesture=false,screenSleepIntent=null;'+app.slice(a,b))(win,state,player,()=>{resumed++;player.paused=false;},()=>stopped++);
+ win.XStageHardwareTransport('play');assert.equal(resumed,0);win.XStageHardwareTransport('pause');win.XStageHardwareTransport('pause');assert.ok(player.paused);win.XStageHardwareTransport('play');assert.equal(resumed,1);win.XStageHardwareTransport('stop');assert.equal(stopped,1);
+ state.token='';assert.equal(win.XStageHardwareTransport('play'),false);
+}
+console.log('PASS: accelerated 8-hour remote channel soak and idempotent Android media actions');
