@@ -105,6 +105,23 @@ for(const options of [{active:true,ended:true},{active:true,stopped:true}]){
 }
 const player=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const remote=fs.readFileSync(new URL('../remote.js',import.meta.url),'utf8');
+{
+  const start=remote.indexOf('  function updatePlaybackReceipt(data){');
+  const end=remote.indexOf('  function discardOwnerToken()',start);
+  assert.ok(start>=0&&end>start);
+  const rows=[1,2].map(id=>({dataset:{receiptId:String(id)},textContent:'เพลงเดียวกัน · กำลังเตรียมเพลง'}));
+  const update=new Function('history',remote.slice(start,end)+'return updatePlaybackReceipt;')({children:rows});
+  update({receiptId:1,title:'เพลงเดียวกัน',state:'playing'});
+  assert.equal(rows[0].textContent,'เพลงเดียวกัน · กำลังเล่น');
+  assert.equal(rows[1].textContent,'เพลงเดียวกัน · กำลังเตรียมเพลง');
+  update({receiptId:1,title:'เพลงเดียวกัน',state:'completed'});
+  update({receiptId:1,title:'เพลงเดียวกัน',state:'loading'});
+  assert.equal(rows[0].textContent,'เพลงเดียวกัน · เล่นจบแล้ว');
+  update({receiptId:2,title:'เพลงเดียวกัน',state:'skipped'});
+  assert.equal(rows[1].textContent,'เพลงเดียวกัน · ข้ามเพลงแล้ว');
+  assert.ok(player.includes("publishPlaybackStatus('completed'"));
+}
+
 assert.ok(player.includes('publishPlaybackStatus(\'loading\'')&&player.includes('publishPlaybackStatus(\'playing\'')&&player.includes('publishPlaybackStatus(\'error\''),
   'host playback must report loading, actual playing, and Drive/media failures');
 assert.ok(source.includes("type:'playback-status'")&&remote.includes("data.type==='playback-status'"),
