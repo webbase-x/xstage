@@ -15,7 +15,8 @@
   const qrToggle = byId('toggle-remote');
   const qrPanel = byId('remote-pair-panel');
   const qrClose = byId('remote-pair-close');
-  const qrCanvas = byId('remote-qr');
+  let qrCanvas = byId('remote-qr');
+  let qrPaintGeneration=0;
   const qrStatus = byId('remote-pair-status');
   const qrLink = byId('remote-link');
   const qrApprove = byId('remote-approve');
@@ -235,7 +236,10 @@
     entry.resumeKey='';persistTvPair();
   }
   function songSummary(song){
-    return {title:String(song?.title||''),artist:String(song?.artist||''),code:String(song?.code||''),singer:String(song?.queueSinger||'')};
+    const preparation=state.queuePreparedCache?.has(song)?'ready':
+      state.queuePreload?.song===song||state.diskQueueTask?.song===song?'loading':
+      state.diskQueueReady?.has(song)?'disk-ready':'waiting';
+    return {title:String(song?.title||''),artist:String(song?.artist||''),code:String(song?.code||''),singer:String(song?.queueSinger||''),receiptId:Number.isSafeInteger(song?.remoteReceiptId)?song.remoteReceiptId:null,preparation};
   }
   function entryPermissions(entry){return entry?.role==='owner'?ownerPermissions:guestPermissions;}
   // Google authorization is not equivalent to a loaded song catalog.
@@ -307,6 +311,9 @@
       libraryRoot:entry?.role==='owner'?String(state.libraryRootId||''):'',
       catalogDbFolder:entry?.role==='owner'?String(state.catalogDbDirId||''):'',
       requestStatuses:activity.slice(-30).map(item=>({receiptId:item.receiptId,title:item.title,state:item.playbackState})),
+      activeRequests:[...(state.loading&&state.preparingSong?[{...songSummary(state.preparingSong),state:'loading'}]:
+        state.current&&!ui.player.ended&&!state.userStopped?[{...songSummary(state.current),state:ui.player.paused?'paused':'playing'}]:[]),
+        ...state.queue.slice(0,150).map(song=>({...songSummary(song),state:'queued'}))],
       catalogIdentity:entry?.role==='owner'&&remoteCatalogReady()?{generation:String(state.catalogGeneration||''),revision:String(state.nativeCatalog?.revision||''),disk:!!state.nativeCatalog}:null,
       platform:nativeTvMode?'android-tv':'web',
       playing:!!ui.player.src&&!ui.player.paused,now:songSummary(state.current),
@@ -661,9 +668,26 @@
     const url=new URL('remote.html',location.href);url.search='';url.searchParams.set('v',String(window.XSTAGE_RELEASE?.build||0));url.hash='p='+encodeURIComponent(active.peerId)+'&k='+encodeURIComponent(active.secret);
     qrLink.textContent='เปิดรีโมท X-Stage บนมือถือ';qrLink.href=url.href;
     try{
-      qrCanvas.width=232;qrCanvas.height=232;
-      await QRCode.toCanvas(qrCanvas,url.href,{width:232,margin:2,errorCorrectionLevel:'M'});
-      if(session!==active||pairingPaused)return;
+      const paint=++qrPaintGeneration;
+      if(nativeTvMode){
+        // Render off-screen; a lost WebView canvas backing surface must
+        // not erase the QR. Keep the previous image until the new one exists.
+        const target=document.createElement('canvas');
+        target.width=232;target.height=232;
+        await QRCode.toCanvas(target,url.href,{width:232,margin:2,errorCorrectionLevel:'M'});
+        if(session!==active||pairingPaused||paint!==qrPaintGeneration)return;
+        const data=target.toDataURL('image/png');
+        if(qrCanvas.tagName!=='IMG'){
+          const image=document.createElement('img');
+          image.id='remote-qr';image.alt='QR สำหรับเชื่อมต่อรีโมทมือถือ';
+          image.width=232;image.height=232;image.src=data;
+          qrCanvas.replaceWith(image);qrCanvas=image;
+        }else if(qrCanvas.src!==data)qrCanvas.src=data;
+      }else{
+        qrCanvas.width=232;qrCanvas.height=232;
+        await QRCode.toCanvas(qrCanvas,url.href,{width:232,margin:2,errorCorrectionLevel:'M'});
+      }
+      if(session!==active||pairingPaused||paint!==qrPaintGeneration)return;
       qrCanvas.hidden=false;status(nativeTvMode?'รีโมทมือถือ':'สแกน QR แล้วรออนุมัติบนจอ');
     }catch{status('สร้าง QR ไม่สำเร็จ ใช้ลิงก์รีโมทแทน');}
   }
@@ -885,6 +909,7 @@
     if(nativeTvMode&&open&&(!state.token||!state.accountSub))return;
     qrPanel.hidden=!open;stage.classList.toggle('remote-visible',open);qrToggle.setAttribute('aria-expanded',String(open));qrToggle.classList.toggle('active',open);
     if(open&&!session)void createSession(false,null,true);
+    else if(open&&nativeTvMode&&session?.peerId&&!pairingPaused)void renderSessionQr(session);
   }
   qrToggle.addEventListener('click',()=>showQR(qrPanel.hidden));
   qrClose.addEventListener('click',()=>{if(!nativeTvMode)showQR(false);});
@@ -911,7 +936,16 @@
       if(entry.approved)send(entry.conn,payload);
   });
   setInterval(broadcastStatus,1200);
-  window.addEventListener('xstage:native-resume',()=>{if(!nativeTvMode||!state.token||!state.accountSub)return;if(!session)showQR(true);else if(session.peer?.disconnected)scheduleHostReconnect(session);else broadcastStatus();});
+  function recoverTvQr(){
+    if(!nativeTvMode||!state.token||!state.accountSub)return;
+    if(!session){showQR(true);return;}
+    if(session.peer?.disconnected)scheduleHostReconnect(session);
+    if(!pairingPaused&&!qrPanel.hidden)void renderSessionQr(session);
+    broadcastStatus();
+  }
+  window.addEventListener('xstage:native-resume',recoverTvQr);
+  window.addEventListener('pageshow',recoverTvQr);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)recoverTvQr();});
   window.addEventListener('beforeunload',clearPeerSession);
   ui.logout.addEventListener('click',()=>{forgetTvPair();clearPeerSession();});
   if(nativeTvMode&&state.token&&state.accountSub)setTimeout(()=>showQR(true),0);
