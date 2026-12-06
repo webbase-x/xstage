@@ -755,7 +755,7 @@ assert.ok(singerStage.includes("window.addEventListener('orientationchange',()=>
 assert.ok(css.includes('.stage-column.mobile-tools-expanded .transport-panel .pc-tools{\n  display:none!important;'),'duplicate legacy tools flyout must stay hidden');
 assert.ok(index.includes('id="mobile-speed-select"'),'playback speed must remain available after consolidating utilities');
 assert.ok(stageUi.includes("const mobileSpeed=$('mobile-speed-select')"),'canonical menu speed selector must stay synchronized');
-assert.ok(host.includes("window.XStageRankSearch(state.songs,term,200)"),'remote search must reuse ranked catalog search');
+assert.ok(host.includes("createSearchPager(state.songs,term)")&&host.includes("while(items.length<5)")&&!host.includes("window.XStageRankSearch(state.songs,term,200)"),'remote search must page the complete ranked catalog rather than cap results');
 assert.ok(host.includes('currentTime:Number.isFinite(ui.player.currentTime)?ui.player.currentTime:0'),'remote status must include playback position');
 assert.ok(host.includes('duration:Number.isFinite(duration)?duration:0'),'remote status must include track duration');
 assert.ok(remoteHtml.includes('id="remote-now-time"'),'remote queue view must show synchronized track time');
