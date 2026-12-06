@@ -184,7 +184,7 @@
   const guestPermissions={search:true,request:true,playpause:true,'volume-up':true,'volume-down':true,mute:true};
   const ownerPermissions={...guestPermissions,next:true,'cancel-current':true,'fullscreen-on':true,'fullscreen-off':true,medley:true};
   const activity=[];
-  let session=null,sequence=0,pairingPaused=false,fullscreenPending=false,sessionGeneration=0;
+  let session=null,sequence=Date.now()*1000,pairingPaused=false,fullscreenPending=false,sessionGeneration=0;
 
   function status(value){if(qrStatus)qrStatus.textContent=value;}
   function send(conn,data){if(conn?.open)try{conn.send(data);}catch{}}
@@ -306,6 +306,7 @@
       catalogMessage:entry?.role==='owner'?String(ui.libraryState?.textContent||'').slice(0,500):'',
       libraryRoot:entry?.role==='owner'?String(state.libraryRootId||''):'',
       catalogDbFolder:entry?.role==='owner'?String(state.catalogDbDirId||''):'',
+      requestStatuses:activity.slice(-30).map(item=>({receiptId:item.receiptId,title:item.title,state:item.playbackState})),
       catalogIdentity:entry?.role==='owner'&&remoteCatalogReady()?{generation:String(state.catalogGeneration||''),revision:String(state.nativeCatalog?.revision||''),disk:!!state.nativeCatalog}:null,
       platform:nativeTvMode?'android-tv':'web',
       playing:!!ui.player.src&&!ui.player.paused,now:songSummary(state.current),
@@ -531,7 +532,7 @@
         if(typeof value!=='boolean')throw Error('สถานะ MIDI ไม่ถูกต้อง');
         const panel=byId('midi-keyboard-panel'),trigger=byId('midi-keyboard-toggle');
         if(!panel||!trigger||value&&trigger.hidden)throw Error('ยังไม่มีเพลง MIDI พร้อมใช้งาน');
-        if(value===panel.hidden){if(value)trigger.click();else window.XStageMIDIPiano?.close();}
+        if(value===panel.hidden){if(typeof window.XStageMIDIPiano?.setVisible==='function')window.XStageMIDIPiano.setVisible(value);else if(value)trigger.click();else window.XStageMIDIPiano?.close();}
         if(value===panel.hidden)throw Error('ไม่สามารถเปลี่ยนสถานะคีย์บอร์ด MIDI');
         adminResult(entry,action,true,value?'แสดงคีย์บอร์ด MIDI แล้ว':'ซ่อนคีย์บอร์ด MIDI แล้ว');broadcastStatus();return;
       }
