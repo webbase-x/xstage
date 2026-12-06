@@ -314,6 +314,7 @@
       volume:Math.round(Number(ui.volume.value)||0),muted:ui.player.muted,medley:!!state.medley,
       midiKey:String(ui.songKey?.textContent||"คีย์ —"),midiKeyEnabled:entry?.role==="owner"&&!!byId("midi-key-up")&&!byId("midi-key-up").disabled,
       repeat:!!ui.repeat?.checked,speed:Number(ui.speed?.value)||1,eqPreset:String(eq?.value||'auto'),eqActive:!!window.XStageEqIsActive?.(),
+      tvPerformance:entry?.role==='owner'?window.XStageTvPerformance?.status?.()||null:null,
       nativeAudioDirect:!!window.XStageNativeAudioBypass?.(),nativeMeterStatus:window.XStageNativeMeterStatus?.()?.status||'',
       ownerSettings:entry?.role==='owner'?ownerSettingsState():null,
       visualSettings:entry?.role==='owner'&&typeof window.XStageRemoteVisualSettings==='function'?window.XStageRemoteVisualSettings('state'):null,
@@ -528,6 +529,9 @@
         const open=typeof value==='boolean'?value:keyboard.hidden;
         if(open===keyboard.hidden){if(open)showKeyboard();else hideKeyboard();}
         adminResult(entry,action,true,open?'แสดงแป้นพิมพ์บนเวทีแล้ว':'ซ่อนแป้นพิมพ์บนเวทีแล้ว');broadcastStatus();return;
+      }else if(action==='tv-performance'){
+        if(!['auto','audio'].includes(value)||!window.XStageTvPerformance?.setMode?.(value))throw Error('โหมดประสิทธิภาพ TV ไม่พร้อม');
+        adminResult(entry,action,true,value==='audio'?'เน้นเสียง · ปิดกราฟิกเสริม':'ปรับประสิทธิภาพอัตโนมัติ');broadcastStatus();return;
       }else if(action==='midi-keyboard-visible'){
         if(typeof value!=='boolean')throw Error('สถานะ MIDI ไม่ถูกต้อง');
         const panel=byId('midi-keyboard-panel'),trigger=byId('midi-keyboard-toggle');
