@@ -92,7 +92,11 @@ tasks.register("generateXStageTvAssets") {
     def splashFile = file("src/main/res/drawable-nodpi/xstage_tv_splash.png")
     def storeIcon = rootProject.file("store-assets/xstage-play-icon-512.png")
     def storeBanner = rootProject.file("store-assets/xstage-tv-banner-320x180.png")
-    outputs.files(iconFile, bannerFile, splashFile, storeIcon, storeBanner)
+    def tvWelcomePreview = rootProject.file("store-assets/xstage-tv-welcome-1920x1080.png")
+    def tvArtworkRenderer = rootProject.file("tools/TvBrandArtwork.java")
+    outputs.files(iconFile, bannerFile, splashFile, storeIcon)
+    if (!mobileEdition) outputs.files(storeBanner, tvWelcomePreview)
+    inputs.file(tvArtworkRenderer)
     inputs.file(rootProject.file("../assets/xstage-stage-logo.png"))
     def launcherBannerSource = rootProject.file("store-assets/xstage-tv-launcher-neon.jpg")
     inputs.file(launcherBannerSource)
@@ -107,16 +111,16 @@ tasks.register("generateXStageTvAssets") {
             throw new GradleException("Cannot remove stale xhdpi Android TV banner")
         [iconFile.parentFile, bannerFile.parentFile, splashFile.parentFile, storeIcon.parentFile, storeBanner.parentFile].each { it.mkdirs() }
 
-        // Preserve the original stage artwork for the native startup splash.
+        // Preserve the original stage artwork for the Mobile edition only.
         def logoSource = rootProject.file("../assets/xstage-stage-logo.png")
         if (!logoSource.isFile()) throw new GradleException("Missing official X-Stage stage logo: " + logoSource)
         def sourceLogo = javax.imageio.ImageIO.read(logoSource)
         if (sourceLogo == null || sourceLogo.getWidth() < 1 || sourceLogo.getHeight() < 1)
             throw new GradleException("Could not decode official stage logo PNG")
-        splashFile.bytes = logoSource.bytes
+        if (mobileEdition) splashFile.bytes = logoSource.bytes
 
-        // Dedicated Karaoke Android launcher artwork. Keep the original stage
-        // banner/splash untouched, but do not reuse it as the app-grid icon.
+        // Dedicated Karaoke Android launcher icon remains independent of
+        // the TV banner and matching welcome artwork.
         // Draw at build time with Java2D: independent of external downloads.
         def icon = new java.awt.image.BufferedImage(512, 512, java.awt.image.BufferedImage.TYPE_INT_ARGB)
         def g = icon.createGraphics()
@@ -163,13 +167,23 @@ tasks.register("generateXStageTvAssets") {
         javax.imageio.ImageIO.write(icon, "png", iconFile)
         javax.imageio.ImageIO.write(icon, "png", storeIcon)
 
-        // Approved dark artwork for the Android TV / TrueID Apps & Games tile.
-        // Use the exact dedicated 320x180 asset; do not regenerate white tiles.
-        def banner = javax.imageio.ImageIO.read(launcherBannerSource)
-        if (banner == null || banner.getWidth() != 320 || banner.getHeight() != 180)
-            throw new GradleException("Invalid dedicated Android TV launcher artwork")
-        javax.imageio.ImageIO.write(banner, "png", bannerFile)
-        javax.imageio.ImageIO.write(banner, "png", storeBanner)
+        if (mobileEdition) {
+            // Keep the separate Mobile package's prior artwork.
+            def banner = javax.imageio.ImageIO.read(launcherBannerSource)
+            if (banner == null || banner.getWidth() != 320 || banner.getHeight() != 180)
+                throw new GradleException("Invalid dedicated Android Mobile artwork")
+            javax.imageio.ImageIO.write(banner, "png", bannerFile)
+        } else {
+            // Same master composition for the 320x180 Apps & Games tile and
+            // 1920x1080 welcome screen, no fine print and no runtime drawing.
+            def javaExe = new File(System.getProperty("java.home"), "bin/java" + (System.getProperty("os.name").toLowerCase().contains("win") ? ".exe" : ""))
+            project.exec {
+                commandLine javaExe.absolutePath, "-Djava.awt.headless=true",
+                    tvArtworkRenderer.absolutePath, storeBanner.absolutePath, tvWelcomePreview.absolutePath
+            }
+            bannerFile.bytes = storeBanner.bytes
+            splashFile.bytes = tvWelcomePreview.bytes
+        }
     }
 }
 
