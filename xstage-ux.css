@@ -5647,3 +5647,14 @@ body.xstage-native-tv.xstage-ui-v2 .stage #midi-keyboard-panel{
 body.xstage-native-tv.xstage-ui-v2 .stage #midi-keyboard-panel .midi-piano-scroll{
   min-height:70px!important;height:clamp(70px,12dvh,112px)!important;
 }
+
+/* TV-only compact wordmark; retain the uploaded Web logo unchanged. */
+.tv-stage-wordmark{display:none!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .stage-brand-lockup>img.stage-official-banner{display:none!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .stage-brand-lockup>.tv-stage-wordmark{
+ display:flex!important;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;line-height:1.04;
+ width:100%!important;max-width:100%;font-family:Arial,sans-serif;font-style:italic;color:#eaf9ff;text-shadow:0 2px 8px #00182f;
+}
+.tv-stage-wordmark strong{font-size:clamp(24px,4.4vw,68px);font-weight:900;white-space:nowrap;letter-spacing:-.055em}
+.tv-stage-wordmark strong span{color:#33e5ff}.tv-stage-wordmark b{font-size:clamp(12px,1.8vw,28px);letter-spacing:.07em;white-space:nowrap}
+.tv-stage-wordmark em{font-style:normal;color:#fff;background:#db7512;border-radius:4px;padding:0 .22em}
