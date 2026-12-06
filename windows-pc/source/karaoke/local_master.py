@@ -5,6 +5,7 @@ import os
 import hashlib
 import secrets
 import sqlite3
+import tempfile
 from .restore import copy_database, validate_sqlite_sidecars
 
 def _safe(path):
@@ -345,9 +346,12 @@ def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchan
         raise ValueError("การซิงก์สถานะลบต้องยืนยัน Revision ของฐานปลายทาง")
     if expected_revision is not None and list(original or ()) != list(expected_revision):
         raise ValueError("ฐาน Drive เปลี่ยนหลังรวมฐาน · ตรวจและรวมใหม่ก่อนส่ง")
-    cache = home / "CACHE"
-    _safe(cache)
-    cache.mkdir(parents=True, exist_ok=True)
+    # Installed Program Files is read-only for ordinary Windows users.
+    # Keep the export snapshot separate from the authoritative PC database.
+    cache = Path(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()) / "X-Stage" / "Karaoke" / "CACHE"
+    for folder in (cache.parent.parent, cache.parent, cache):
+        _safe(folder)
+        folder.mkdir(parents=True, exist_ok=True)
     stage = cache / (".export-" + secrets.token_hex(16) + ".sqlite3")
     upload = None
     try:
