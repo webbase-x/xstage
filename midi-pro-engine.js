@@ -471,18 +471,25 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=
                 if(Number(point.seconds)>0)break;
                 if(Number(point.tempo)>=10000&&Number(point.tempo)<=10000000)initialTempo=Number(point.tempo);
               }
-              period=clamp(initialTempo/1000000,.28,1.15)/Math.max(.25,Number(player.playbackRate)||1);
-              period=Math.min(period,1.15);
-              start=Date.now();last=-1;
-              tick();
-              await new Promise((resolve,reject)=>{
+              const incomingPeriod=Math.min(1.15,clamp(initialTempo/1000000,.28,1.15)/Math.max(.25,Number(player.playbackRate)||1));
+              const middlePeriod=(Math.min(period,1.15)+incomingPeriod)/2;
+              if(bridgeTimer!==null){clearInterval(bridgeTimer);bridgeTimer=null;}
+              const waitBeat=seconds=>new Promise((resolve,reject)=>{
                 let timer;
                 const cleanup=()=>{clearTimeout(timer);nextSignal?.removeEventListener?.('abort',abort);};
                 const abort=()=>{cleanup();reject(new DOMException('Aborted','AbortError'));};
                 if(nextSignal?.aborted){abort();return;}
                 nextSignal?.addEventListener?.('abort',abort,{once:true});
-                timer=setTimeout(()=>{cleanup();resolve();},Math.round(period*1000));
+                timer=setTimeout(()=>{cleanup();resolve();},Math.round(seconds*1000));
               });
+              const waitRemaining=Math.min(Math.max(0,period-(Date.now()-start)/1000+Math.floor((Date.now()-start)/1000/period)*period),1.15);
+              if(waitRemaining>0.02)await waitBeat(waitRemaining);
+              if(nextSignal?.aborted||fullyReleased||disposed)throw new DOMException('Aborted','AbortError');
+              if(!bridgeMuted)beat(2);
+              await waitBeat(middlePeriod);
+              if(nextSignal?.aborted||fullyReleased||disposed)throw new DOMException('Aborted','AbortError');
+              if(!bridgeMuted)beat(0);
+              await waitBeat(incomingPeriod);
               if(nextSignal?.aborted||fullyReleased||disposed)throw new DOMException('Aborted','AbortError');
               stopBridgeTimer();
               for(const timer of noteOffTimers)clearTimeout(timer);

@@ -3927,12 +3927,12 @@ async function prepareXskPlayback(song,token,signal,onStatus=()=>{},prefetch=fal
       return null; // The song remains playable on demand when its turn arrives.
   }
   if(window.XStageBrowserMidi?.supportsRealtime?.()){
-    window.XStageBrowserMidi.parseMidi(midiBytes);
+    const parsedMidi=window.XStageBrowserMidi.parseMidi(midiBytes);
     onStatus(prefetch?'เพลง MIDI ถัดไปเตรียมข้อมูลพร้อมแล้ว':
       'MIDI/SoundFont พร้อมเล่นแบบเรียลไทม์');
     return {song,token,blob:null,lyrics:unpacked.document,
       liveMidi:midiBytes,liveFont:fontBytes,lateFont,
-      bytes:prefetch?midiBytes.byteLength:0};
+      parsedMidi:prefetch?null:parsedMidi,bytes:prefetch?midiBytes.byteLength:0};
   }
   onStatus('กำลังสังเคราะห์ MIDI ของ XSK2 ด้วย SoundFont…');
   const verifiedBank=await ensureMidiInstrumentBank(fontBytes,lateFont,token,
@@ -4913,6 +4913,7 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
       audio=ready.blob;lyrics=ready.lyrics;liveMidiBytes=ready.liveMidi||null;
       liveFontBytes=ready.liveFont||null;
       lateFontPromise=ready.lateFont||null;
+      parsedLiveMidi=ready.parsedMidi||null;
     }else{
       [audio,lyrics]=await boundedPlaybackTask(Promise.all([
         loadMedia(),
@@ -5728,7 +5729,7 @@ function ensureAndroidTvQrLibrary(){
     if(stale)stale.remove();
     const script=document.createElement('script');
     script.id='xstage-qrcode';
-    script.src='./assets/vendor/qrcode.min.js?v=1247';
+    script.src='./assets/vendor/qrcode.min.js?v=1248';
     script.async=true;
     let done=false;
     const finish=error=>{
