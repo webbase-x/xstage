@@ -42,6 +42,7 @@ function releaseAll(){
 function toggle(open,{focus=false}={}){
   if(!source&&open)return;
   panel.hidden=!open;trigger.setAttribute('aria-expanded',String(open));
+  scope.XStageRefreshLyricsLayout?.();
   if(open){
     ensureEvents();redraw();
     if(focus)panel.focus({preventScroll:true});
@@ -209,8 +210,9 @@ panel.addEventListener('focusout',event=>{
 });
 scope.addEventListener('blur',releaseAll);
 if(typeof ResizeObserver==='function'){
-  resizeObserver=new ResizeObserver(()=>{if(!panel.hidden)redraw();});
+  resizeObserver=new ResizeObserver(()=>{if(!panel.hidden)redraw();scope.XStageRefreshLyricsLayout?.();});
   resizeObserver.observe(scroll);
+  resizeObserver.observe(panel);
 }
 function setSong({bytes=null,getCurrentTime=null,isPlaying=null,previewNote=null}={}){
   releaseAll();parsed=null;source=bytes;events=[];position=0;lastTime=-1;
