@@ -35,7 +35,11 @@ const sandbox={
   scheduleQueuePreload:()=>{},
   setPlayStatus:msg=>{latestMessage=msg;}
 };
-vm.runInNewContext(app.slice(begin,end),sandbox,{filename:'medley-prefetch.js'});
+const guardStart=app.indexOf('function deferNativeBackgroundPreparation(){');
+const guardEnd=app.indexOf('function scheduleDiskQueuePreload(){',guardStart);
+assert.ok(guardStart>=0&&guardEnd>guardStart);
+sandbox.window={XStageNativeAudioBypass:()=>false};
+vm.runInNewContext(app.slice(guardStart,guardEnd)+app.slice(begin,end),sandbox,{filename:'medley-prefetch.js'});
 sandbox.prefetchMedleyNext();
 sandbox.prefetchMedleyNext();
 assert.equal(downloads,1,'Only one next song should be fetched, never two');
@@ -81,4 +85,11 @@ assert.ok(app.includes('pending:pendingQueued||pendingMedley'),
   'An in-flight medley download is promoted when its song is selected');
 assert.ok(app.includes('handoff.prepareNextMidi('),
   'Next MIDI hands off through the already-loaded GM synthesizer');
+state.medleyPreloadRetryAt=0;state.medleyPreloadFailedSong=null;
+sandbox.window.XStageNativeAudioBypass=()=>true;
+assert.equal(sandbox.deferNativeBackgroundPreparation(),true);
+sandbox.prefetchMedleyNext();assert.equal(downloads,failedDownloads,'TV does not pre-render during active playback');
+player.paused=true;assert.equal(sandbox.deferNativeBackgroundPreparation(),false);
+state.loading=true;assert.equal(sandbox.deferNativeBackgroundPreparation(),true);
+state.loading=false;player.paused=false;player.ended=true;assert.equal(sandbox.deferNativeBackgroundPreparation(),false);
 console.log('PASS: early one-song medley MIDI prefetch, cache promotion, abort, queue priority and SoundFont reuse');
