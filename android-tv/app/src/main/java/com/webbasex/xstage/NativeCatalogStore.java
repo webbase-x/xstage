@@ -518,29 +518,6 @@ final class NativeCatalogStore implements AutoCloseable {
         return new JSONObject().put("total",total).put("songs",songs);
     }
 
-    // FTS4 uses ASCII-encoded Unicode trigrams, avoiding reliance on the device's
-    // FTS5/trigram support or Thai word segmentation. The shared DB stays read-only.
-    private static String grams(String text) {
-        int[] cps = new int[text.codePointCount(0, text.length())];
-        for (int at = 0, i = 0; at < text.length(); i++) {
-            cps[i] = text.codePointAt(at); at += Character.charCount(cps[i]);
-        }
-        java.util.LinkedHashSet<String> tokens = new java.util.LinkedHashSet<>();
-        for (int i = 0; i + 2 < cps.length; i++)
-            tokens.add("g" + Integer.toHexString(cps[i]) + "x" +
-                    Integer.toHexString(cps[i+1]) + "x" + Integer.toHexString(cps[i+2]));
-        return android.text.TextUtils.join(" ", tokens);
-    }
-
-    private static String matchExpression(String term) {
-        java.util.LinkedHashSet<String> tokens = new java.util.LinkedHashSet<>();
-        for (String word : searchWords(term)) {
-            String encoded = grams(word);
-            if (!encoded.isEmpty()) java.util.Collections.addAll(tokens, encoded.split(" "));
-        }
-        return android.text.TextUtils.join(" AND ", tokens);
-    }
-
     private File indexFile(File source) {
         return new File(source.getParentFile(), source.getName() + INDEX_SUFFIX);
     }
@@ -578,11 +555,9 @@ final class NativeCatalogStore implements AutoCloseable {
                 out = SQLiteDatabase.openOrCreateDatabase(temp, null);
                 out.execSQL("CREATE TABLE source_stamp(stamp TEXT NOT NULL)");
                 out.execSQL("CREATE TABLE meta (rowid INTEGER PRIMARY KEY, songid TEXT NOT NULL, code TEXT, title TEXT, artist TEXT, ordinal INTEGER, id INTEGER, combined TEXT, folded_title TEXT)");
-                out.execSQL("CREATE VIRTUAL TABLE gram USING fts4(tokens)");
                 out.beginTransaction();
                 try (Cursor c = input.rawQuery("SELECT web_song_id,lower(code),lower(title),lower(artist),ordinal,id FROM songs WHERE playable=1", null)) {
-                    try (android.database.sqlite.SQLiteStatement m = out.compileStatement("INSERT INTO meta(songid,code,title,artist,ordinal,id,combined,folded_title) VALUES(?,?,?,?,?,?,?,?)");
-                         android.database.sqlite.SQLiteStatement g = out.compileStatement("INSERT INTO gram(docid,tokens) VALUES(?,?)")) {
+                    try (android.database.sqlite.SQLiteStatement m = out.compileStatement("INSERT INTO meta(songid,code,title,artist,ordinal,id,combined,folded_title) VALUES(?,?,?,?,?,?,?,?)")) {
                         while (c.moveToNext()) {
                             if (Thread.currentThread().isInterrupted()) throw new IOException("Index cancelled");
                             // Normalize stored metadata exactly like the search term.
@@ -593,8 +568,7 @@ final class NativeCatalogStore implements AutoCloseable {
                             if(code!=null)m.bindString(2,code); if(title!=null)m.bindString(3,title); if(artist!=null)m.bindString(4,artist);
                             if(!c.isNull(4))m.bindLong(5,c.getLong(4)); if(!c.isNull(5))m.bindLong(6,c.getLong(5));
                             m.bindString(7,combined);m.bindString(8,compact(title));
-                            long row = m.executeInsert();
-                            g.clearBindings(); g.bindLong(1,row); g.bindString(2,grams(combined)); g.executeInsert();
+                            m.executeInsert();
                         }
                     }
                     out.execSQL("INSERT INTO source_stamp VALUES(?)", new Object[]{fileStamp(source)});
@@ -609,7 +583,7 @@ final class NativeCatalogStore implements AutoCloseable {
                 countedTerm = "";
             }
         } catch (Exception ignored) {
-            // Unsupported FTS, low storage, or an interrupted index never blocks search.
+            // Low storage or an interrupted index never blocks the read-only scan fallback.
         } finally {
             if (out != null) out.close();
             temp.delete();
@@ -619,32 +593,18 @@ final class NativeCatalogStore implements AutoCloseable {
 
     private JSONObject indexedSearch(String term, long offset) throws Exception {
         if (searchIndex == null) return null;
-        String match = matchExpression(term);
-        // Short queries use the normalized metadata table without FTS.
+        // The small normalized metadata table is authoritative for search.
+        // No FTS extension, tokenization or deep SQL expression is required.
         try {
             ArrayList<String> args = new ArrayList<>();
             String from = "meta";
             String where = "1=1";
-            if (!match.isEmpty()) {
-                args.add(match);
-                from = "gram JOIN meta ON meta.rowid=gram.docid";
-                where = "gram MATCH ?";
-            }
             for (String word : searchWords(term)) { where += " AND instr(combined,?)>0"; args.add(word); }
             long total;
             if (term.equals(countedTerm)) total = countedTotal;
             else {
                 total = Long.parseLong(scalar(searchIndex, "SELECT COUNT(*) FROM " + from + " WHERE " + where, args.toArray(new String[0])));
-                // If the acceleration index reports no rows, check the exact
-                // normalized metadata before reporting no match.
-                if(total==0&&!match.isEmpty()){
-                    from="meta";where="1=1";args.clear();
-                    for(String word:searchWords(term)){where+=" AND instr(combined,?)>0";args.add(word);}
-                    total=Long.parseLong(scalar(searchIndex,"SELECT COUNT(*) FROM "+from+" WHERE "+where,args.toArray(new String[0])));
-                }
-                // When using exact metadata rather than the FTS acceleration
-                // index, recount on the next page to preserve the same query.
-                countedTerm = from.equals("meta")&&!match.isEmpty() ? "" : term;
+                countedTerm = term;
                 countedTotal = total;
             }
             String order = searchOrder("code", "title", "artist");
