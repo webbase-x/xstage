@@ -84,6 +84,45 @@
   const moreSongs=document.createElement('button');
   moreSongs.type='button';moreSongs.textContent='ดูเพลงเพิ่มเติม';moreSongs.hidden=true;
   results.after(moreSongs);
+  // Keep the focused search mounted and track Safari's actual usable viewport.
+  // Never force focus again on network recovery or when the user closes it.
+  const searchDone=$('remote-search-done'),focusRoot=document.documentElement;
+  let searchFocus=false,focusFrame=0,focusScrollY=0,largestViewport=0,keyboardSeen=false;
+  function syncSearchViewport(){
+    focusFrame=0;if(!searchFocus)return;
+    const vv=window.visualViewport,height=vv?.height||window.innerHeight;
+    largestViewport=Math.max(largestViewport,height);
+    if(largestViewport-height>110)keyboardSeen=true;
+    if(keyboardSeen&&largestViewport-height<55&&height>window.innerHeight*.7){
+      leaveSearchFocus();return;
+    }
+    focusRoot.style.setProperty('--remote-vv-top',Math.max(0,vv?.offsetTop||0)+'px');
+    focusRoot.style.setProperty('--remote-vv-left',Math.max(0,vv?.offsetLeft||0)+'px');
+    focusRoot.style.setProperty('--remote-vv-width',Math.max(1,vv?.width||window.innerWidth)+'px');
+    focusRoot.style.setProperty('--remote-vv-height',Math.max(1,height)+'px');
+  }
+  function queueSearchViewport(){if(searchFocus&&!focusFrame)focusFrame=requestAnimationFrame(syncSearchViewport);}
+  function enterSearchFocus(){
+    if(searchFocus||!matchMedia('(max-width:900px) and (pointer:coarse)').matches)return;
+    searchFocus=true;focusScrollY=window.scrollY;keyboardSeen=false;
+    largestViewport=Math.max(window.innerHeight,window.visualViewport?.height||0);
+    focusRoot.classList.add('remote-search-focus');searchDone.hidden=false;
+    syncSearchViewport();queueSearchViewport();
+  }
+  function leaveSearchFocus(){
+    if(!searchFocus)return;
+    searchFocus=false;keyboardSeen=false;
+    if(focusFrame)cancelAnimationFrame(focusFrame);focusFrame=0;
+    if(document.activeElement===search)search.blur();
+    focusRoot.classList.remove('remote-search-focus');searchDone.hidden=true;
+    requestAnimationFrame(()=>{if(!searchFocus)window.scrollTo(0,focusScrollY);});
+  }
+  search.addEventListener('focus',enterSearchFocus);
+  searchDone.addEventListener('click',leaveSearchFocus);
+  window.visualViewport?.addEventListener('resize',queueSearchViewport);
+  window.visualViewport?.addEventListener('scroll',queueSearchViewport);
+  window.addEventListener('resize',queueSearchViewport);
+  search.addEventListener('keydown',event=>{if(event.key==='Escape')leaveSearchFocus();});
   function resetSearchPaging(){searchPage=0;searchMore=false;searchPending=false;submitSearchPage=null;moreSongs.hidden=true;}
   function loadMoreSongs(){if(searchMore&&!searchPending&&submitSearchPage){submitSearchPage(0);}}
   moreSongs.addEventListener('click',loadMoreSongs);
@@ -250,6 +289,7 @@
     }
   }
   function setTab(tab){
+    if(tab!=='search')leaveSearchFocus();
     activeTab=tab;
     for(const id of ['search','queue','control','owner']){
       const visible=id===tab;
@@ -274,7 +314,7 @@
   controls.hidden=true;setTab('search');setRole('guest');
 
   function disconnected(message){
-    clearConnectWatchdog();clearTimeout(resumeWatchdog);resumeWatchdog=0;resetButtons();
+    leaveSearchFocus();clearConnectWatchdog();clearTimeout(resumeWatchdog);resumeWatchdog=0;resetButtons();
     clearTimeout(searchTimer);clearTimeout(searchReplyTimer);querySequence++;resetSearchPaging();
     const retiredPeer=peer;peer=null;conn=null;
     try{retiredPeer?.destroy();}catch{}
@@ -300,6 +340,7 @@
       const artist=document.createElement('small');artist.textContent=String(item.artist||'');
       const btn=document.createElement('button');btn.type='button';btn.className='remote-request-button';btn.textContent=preview?'กำลังตรวจสอบ…':'เพิ่มเข้าคิวเพลง';
       if(preview){btn.disabled=true;btn.dataset.preview='true';}
+      btn.addEventListener('pointerdown',event=>{if(searchFocus&&document.activeElement===search)event.preventDefault();});
       btn.addEventListener('click',()=>{
         if(preview)return;
         if(!ready){report('จอ TV ยังไม่พร้อม กรุณารอให้เปิดคลังเพลง');return;}
@@ -715,7 +756,7 @@
       if(Number.isSafeInteger(data.requestId))releaseRequest(data.requestId);
       else resetButtons();
       // A delayed receipt must not erase the next song the user is typing.
-      if(pending?.querySequence===querySequence){clearTimeout(searchTimer);clearTimeout(searchReplyTimer);querySequence++;resetSearchPaging();search.value='';results.replaceChildren();}
+      if(pending?.querySequence===querySequence){clearTimeout(searchTimer);clearTimeout(searchReplyTimer);querySequence++;resetSearchPaging();search.value='';results.replaceChildren();if(typeof leaveSearchFocus==='function')leaveSearchFocus();}
       const outcome=data.result==='starting'||data.result==='playing'?'กำลังเตรียมเปิดบนเวที (รอผลเล่นจริง)':'เพิ่มท้ายคิวแล้ว';
       if(hasActiveSnapshot)report('รับคำขอเพลง '+String(data.title||'')+' แล้ว · '+outcome,'connected');
       else receipt('รับคำขอเพลง '+String(data.title||'')+' แล้ว · '+outcome,data.id);send({type:'refresh'});
