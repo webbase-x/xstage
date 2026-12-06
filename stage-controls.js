@@ -815,7 +815,7 @@
                   if(!Array.isArray(result?.songs)||!Number.isSafeInteger(Number(result.total))||Number(result.total)<0)throw Error('Invalid catalog search response');
                   const rows=result.songs;
                   search.total=Number(result.total);
-                  if(!rows.length){search.offset=search.total;break;}
+                  if(!rows.length){if(search.offset<search.total)throw Error('Incomplete catalog page');search.offset=search.total;break;}
                   // Native bridge returns no more than five rows. Consume
                   // only rows actually emitted/inspected, preserving paging.
                   for(const song of rows){
