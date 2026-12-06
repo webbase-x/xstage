@@ -92,7 +92,7 @@
   let ownerAuthRequest=0,ownerLoginBusy=false,ownerAutoAttempted=false;
   const pendingRequests=new Map();
   let nextRequestId=0;
-  let reconnectTimer=0,reconnectAttempts=0;
+  let reconnectTimer=0,reconnectAttempts=0,resumeWatchdog=0,refreshSearchAfterResume=false;
   let lastQueueRendering='';
   let approved=false,lastStatusAt=0,statusTimer=0,lastCatalogEpoch=null,lastCatalogCount=null,setupPromptShown=false;
   function autoStatus(){
@@ -274,7 +274,7 @@
   controls.hidden=true;setTab('search');setRole('guest');
 
   function disconnected(message){
-    clearConnectWatchdog();resetButtons();
+    clearConnectWatchdog();clearTimeout(resumeWatchdog);resumeWatchdog=0;resetButtons();
     clearTimeout(searchTimer);clearTimeout(searchReplyTimer);querySequence++;resetSearchPaging();
     const retiredPeer=peer;peer=null;conn=null;
     try{retiredPeer?.destroy();}catch{}
@@ -568,6 +568,7 @@
     if(data.type==='status'){
       if(!approved)return;
       lastStatusAt=Date.now();
+      clearTimeout(resumeWatchdog);resumeWatchdog=0;
       const wasReady=ready;
       ready=!!data.ready;
       const nextDbFolder=String(data.catalogDbFolder||'');
@@ -596,9 +597,10 @@
       if(!ready&&data.catalogSetupRequired&&!setupPromptShown){setupPromptShown=true;setTab('owner');}
       const catalogChanged=lastCatalogEpoch!==data.catalogEpoch||lastCatalogCount!==data.catalogCount;
       if(catalogChanged||!ready)recentSearchCache.clear();
+      const resumeSearch=refreshSearchAfterResume;refreshSearchAfterResume=false;
       lastCatalogEpoch=data.catalogEpoch;lastCatalogCount=data.catalogCount;
       if(Array.isArray(data.requestStatuses))for(const item of data.requestStatuses)updatePlaybackReceipt(item);
-      if(search.value.trim()&&ready&&(!wasReady||catalogChanged))search.dispatchEvent(new Event('input'));
+      if(search.value.trim()&&ready&&(!wasReady||catalogChanged||resumeSearch))search.dispatchEvent(new Event('input'));
       if(!ready&&search.value.trim())results.textContent='รอจอหลักเปิดคลังเพลงก่อนค้นหา';
       if(data.role==='owner'&&role!=='owner')setRole('owner',String(data.ownerEmail||''));
       if(data.role!=='owner'&&role==='owner')setRole('guest');
@@ -875,14 +877,32 @@
     try{connect(true);reconnectButton.hidden=true;report('กำลังเชื่อมต่ออีกครั้ง…','reconnecting');}
     catch{disconnected('เชื่อมต่อไม่สำเร็จ');}
   });
-  window.addEventListener('online',()=>{reconnectAttempts=0;if(approved&&conn?.open){lastStatusAt=Date.now();if(!send({type:'refresh'}))disconnected('กำลังเชื่อมต่อใหม่หลังเครือข่ายกลับมา');}else if(!connecting){try{connect();}catch{disconnected('เชื่อมต่อใหม่ไม่สำเร็จ');}}});
-  document.addEventListener('visibilitychange',()=>{
-    if(!document.hidden){reconnectAttempts=0;if(approved&&conn?.open){lastStatusAt=Date.now();if(!send({type:'refresh'})){disconnected('กำลังเชื่อมต่อใหม่หลังเปิดหน้าจอ');return;}if(search.value.trim())search.dispatchEvent(new Event('input'));}else if(!connecting){try{connect();}catch{disconnected('เชื่อมต่อใหม่ไม่สำเร็จ');}}}
-  });
+  // A suspended Safari data channel may report open even when it cannot
+  // receive data. Only a real status reply proves the existing link is alive.
+  function resumeRemote(){
+    if(document.hidden||navigator.onLine===false)return;
+    reconnectAttempts=0;
+    if(approved&&conn?.open){
+      if(resumeWatchdog)return;
+      refreshSearchAfterResume=!!search.value.trim();
+      const channel=conn;
+      if(!send({type:'refresh'})){disconnected('กำลังคืนการเชื่อมต่อเดิม');return;}
+      resumeWatchdog=setTimeout(()=>{
+        resumeWatchdog=0;
+        if(conn===channel)disconnected('กำลังคืนการเชื่อมต่อเดิมอัตโนมัติ');
+      },4500);
+    }else if(!connecting){
+      try{connect();}catch{disconnected('เชื่อมต่อใหม่ไม่สำเร็จ');}
+    }
+  }
+  window.addEventListener('online',resumeRemote);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeRemote();});
+  window.addEventListener('pageshow',event=>{if(event.persisted)resumeRemote();});
+  window.addEventListener('focus',resumeRemote);
   statusTimer=setInterval(autoStatus,5000);
   try{connect();}catch{disconnected('เริ่มระบบรีโมทไม่สำเร็จ');}
   window.addEventListener('beforeunload',()=>{
-    clearInterval(statusTimer);clearConnectWatchdog();clearTimeout(searchTimer);clearTimeout(searchReplyTimer);resetButtons();
+    clearInterval(statusTimer);clearTimeout(resumeWatchdog);clearConnectWatchdog();clearTimeout(searchTimer);clearTimeout(searchReplyTimer);resetButtons();
     if(reconnectTimer)clearTimeout(reconnectTimer);
     discardOwnerToken();try{conn?.close();peer?.destroy();}catch{}
   });
