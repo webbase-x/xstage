@@ -17,18 +17,21 @@
   if(!native||!player||!stage||!canvas)return;
   document.body.classList.add('xstage-native-audio-direct');
 
-  const surface=canvas.getContext('2d');
-  const rightSurface=rightCanvas?.getContext('2d');
-  if(!surface)return;
+  // TV is a dedicated lyric display, not a visualizer. Do not allocate
+  // canvas contexts or a second audio graph even if an old preference says auto.
+  const tv=bridge?.isMobileEdition?.()!==true&&!/source=android-tablet/.test(location.search||'');
+  const surface=tv?null:canvas.getContext('2d');
+  const rightSurface=tv?null:rightCanvas?.getContext('2d');
+  if(!tv&&!surface)return;
   // Android's silent capture feeds both EQ-style side meters, exactly like
   // the Web stage. The second canvas does not create a second audio source.
-  const views=[{canvas,ctx:surface,mirror:false}];
+  const views=surface?[{canvas,ctx:surface,mirror:false}]:[];
   if(rightSurface)views.push({canvas:rightCanvas,ctx:rightSurface,mirror:true});
   const label=document.createElement('div');
   label.className='xstage-native-meter-label';
   label.setAttribute('role','status');
   label.setAttribute('aria-live','polite');
-  stage.querySelector('.stage-hero')?.append(label);
+  if(!tv)stage.querySelector('.stage-hero')?.append(label);
   const LEVELS=28,SMOOTH=Array(LEVELS).fill(0);
   let stageLiveSpectrum={bands:[0,0,0],active:false,updatedAt:0};
   window.XStageStageLiveSpectrum=()=>stageLiveSpectrum;
@@ -37,7 +40,6 @@
   let status='',buffering=false;
   // Adaptive TV visual budget. Buffering events are diagnostics, not a
   // measurement of hardware audio underruns. Never alter audible gain.
-  const tv=bridge?.isMobileEdition?.()!==true&&!/source=android-tablet/.test(location.search||'');
   let performanceMode=tv?'audio':'auto',played=false,seeking=false,stallAt=0,stallCount=0,stallMs=0,recentStalls=[],quietUntil=0;
   if(tv)try{const saved=localStorage.getItem('xstage-tv-performance');if(['auto','audio'].includes(saved))performanceMode=saved;}catch{}
   let memoryPressure=false;
@@ -54,7 +56,7 @@
     return true;
   }
   function performanceStatus(){
-    return {mode:performanceMode,audioPriority:audioPriority(),memoryPressure,bufferEvents:stallCount,
+    return {mode:performanceMode,audioPriority:audioPriority(),visualsDisabled:tv,memoryPressure,bufferEvents:stallCount,
       bufferMs:Math.round(stallMs+(stallAt?Math.max(0,Date.now()-stallAt):0))};
   }
   function closeStall(){
@@ -194,7 +196,7 @@
   }
   function start(){
     if(buffering||document.hidden||!player.src||player.paused||player.ended)return;
-    if(audioPriority()){if(analyser||frame)dispose();statusText('priority');return;}
+    if(tv||audioPriority()){if(analyser||frame)dispose();statusText('priority');return;}
     if(analyser){
       if(context?.state==='suspended')try{void context.resume().catch(()=>{});}catch{}
       if(!frame&&!player.paused&&!player.ended)frame=requestAnimationFrame(render);
@@ -239,7 +241,7 @@
   player.addEventListener('loadstart',()=>{closeStall();played=false;seeking=false;buffering=false;dispose();statusText('waiting');});
   for(const name of ['play','loadeddata','canplay'])player.addEventListener(name,start);
   player.addEventListener('playing',()=>{closeStall();played=true;seeking=false;buffering=false;start();});
-  player.addEventListener('timeupdate',()=>{if(tv&&status==='priority'&&!audioPriority())start();});
+  player.addEventListener('timeupdate',()=>{if(!tv&&status==='priority'&&!audioPriority())start();});
   // Capture is optional. Release it (including its independent audio graph)
   // when the native player is starved, paused or seeking. Resume only when
   // the actual media is playing again.
