@@ -58,7 +58,7 @@ class NativeCatalogDiskContract(unittest.TestCase):
         import unicodedata
         source = SOURCE.read_text(encoding="utf-8")
         self.assertIn('normalize(c.getString(2))', source)
-        self.assertIn('".search-v3.db"', source)
+        self.assertIn('".search-v4.db"', source)
         self.assertIn("replace(lower(coalesce(", source)
         db = sqlite3.connect(":memory:")
         try:
@@ -85,7 +85,7 @@ class NativeCatalogDiskContract(unittest.TestCase):
     def test_thai_title_spacing_and_invisible_characters(self):
         import unicodedata
         source = SOURCE.read_text(encoding="utf-8")
-        self.assertIn('title.replace(" ", "")', source)
+        self.assertIn('compact(title)', source)
         self.assertIn("new int[]{8203,8204,8205,65279}", source)
         db = sqlite3.connect(":memory:")
         try:
@@ -101,6 +101,31 @@ class NativeCatalogDiskContract(unittest.TestCase):
             combined="("+"||' '||".join(fields+["replace("+v+",' ','')" for v in fields])+")"
             q=unicodedata.normalize("NFKC","น้ำตาโนราห์")
             self.assertEqual(db.execute("SELECT id FROM songs WHERE playable=1 AND instr("+combined+",?)>0 ORDER BY id",(q,)).fetchall(),[(i,) for i in range(1,6)])
+        finally:
+            db.close()
+
+    def test_ordered_partial_thai_search(self):
+        import unicodedata
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertIn('searchWords(term)', source)
+        self.assertIn("orderedPattern(term)", source)
+        db = sqlite3.connect(":memory:")
+        try:
+            db.execute("CREATE TABLE songs(id INTEGER PRIMARY KEY,title TEXT,alias TEXT)")
+            def normalize(v):
+                return unicodedata.normalize("NFKC",v).lower()
+            def compact(v):
+                return ''.join(ch for ch in normalize(v) if ord(ch) not in (32,3656,3657,3658,3659,46,44,95,45,8211,8212,40,41,91,93,123,125,39,8217))
+            titles=["น้ำตาโนราห์","เพลงน้ำตา โนราห์ จากแดนใต้","โนราห์รำกลางสายฝน","น้ำตาเทียน","โนราห์กับน้ำตา"]
+            db.executemany("INSERT INTO songs VALUES(?,?,?)",[(i,normalize(title),compact(title)) for i,title in enumerate(titles,1)])
+            for query,expected in [("โนราห์",[1,2,3,5]),("ตาโนรา",[1,2]),("น้ำตา ราห์",[1,2,5]),("นําตา โนรา",[1,2,5])]:
+                words=[compact(word) for word in query.split()]
+                where=" AND ".join("instr(alias,?)>0" for word in words)
+                order="CASE WHEN alias LIKE ? ESCAPE '!' THEN 0 ELSE 1 END,id"
+                pattern="%"+ "%".join(words)+"%"
+                rows=[r[0] for r in db.execute("SELECT id FROM songs WHERE "+where+" ORDER BY "+order,words+[pattern])]
+                self.assertEqual(sorted(rows),expected)
+                if query=="น้ำตา ราห์": self.assertEqual(rows,[1,2,5])
         finally:
             db.close()
 
