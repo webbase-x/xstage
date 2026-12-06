@@ -32,7 +32,7 @@ assert.ok(meter.includes('view.mirror?LEVELS-1-index:index'),
 
 function fakeEnvironment({native=true,captureSupported=true}={}){
   const listeners=new Map(),events=new Map(),edges=[],frames=[],changes=[];
-  let stopCount=0,contexts=0,mediaElementGraph=0;
+  let stopCount=0,contexts=0,mediaElementGraph=0,closed=0;
   const player={
     src:'blob:example',paused:false,ended:false,muted:false,volume:1,
     addEventListener:(event,fn)=>listeners.set(event,fn),
@@ -68,7 +68,7 @@ function fakeEnvironment({native=true,captureSupported=true}={}){
     disconnect(){}
   }
   class FakeAudioContext{
-    constructor(){contexts++;this.state='suspended';this.sampleRate=48000;this.destination=new GraphNode('destination');}
+    constructor(options){assert.equal(options.latencyHint,'playback');contexts++;this.state='suspended';this.sampleRate=48000;this.destination=new GraphNode('destination');}
     createMediaElementSource(){mediaElementGraph++;throw Error('native media redirection is forbidden');}
     createMediaStreamSource(){return new GraphNode('capture-stream');}
     createAnalyser(){
@@ -79,7 +79,7 @@ function fakeEnvironment({native=true,captureSupported=true}={}){
     }
     createGain(){const n=new GraphNode('silent-gain');n.gain={value:1};return n;}
     resume(){this.state='running';return Promise.resolve();}
-    close(){this.state='closed';return Promise.resolve();}
+    close(){closed++;this.state='closed';return Promise.resolve();}
   }
   const window={AudioContext:FakeAudioContext,devicePixelRatio:1,
     addEventListener(){},
@@ -89,7 +89,7 @@ function fakeEnvironment({native=true,captureSupported=true}={}){
   run(window,document,{search:''},fn=>{frames.push(fn);return frames.length},()=>{},()=>0,()=>{});
   return {window,player,stage,edges,events,frames,
     emit:event=>listeners.get(event)?.(),
-    contexts:()=>contexts,mediaElementGraph:()=>mediaElementGraph,stops:()=>stopCount};
+    contexts:()=>contexts,mediaElementGraph:()=>mediaElementGraph,stops:()=>stopCount,closed:()=>closed};
 }
 
 {
@@ -119,5 +119,31 @@ function fakeEnvironment({native=true,captureSupported=true}={}){
   t.emit('playing');
   assert.equal(t.contexts(),0,'ordinary Web app must not open a separate meter context');
   assert.equal(t.window.XStageNativeMeterStatus,undefined);
+}
+{
+  const t=fakeEnvironment();
+  t.emit('playing');assert.equal(t.contexts(),1);
+  t.emit('waiting');assert.equal(t.closed(),1);assert.equal(t.stops(),1);
+  assert.equal(t.window.XStageNativeMeterStatus().active,false);
+  t.emit('canplay');assert.equal(t.contexts(),1,'do not reopen capture while buffering');
+  t.emit('playing');assert.equal(t.contexts(),2);
+  t.player.paused=true;t.emit('pause');assert.equal(t.closed(),2);
+  t.player.paused=false;t.emit('playing');assert.equal(t.contexts(),3);
+  t.emit('seeking');assert.equal(t.closed(),3);
+  t.emit('playing');assert.equal(t.contexts(),4);
+  t.emit('ended');assert.equal(t.closed(),4);
+  assert.equal(t.mediaElementGraph(),0);
+}
+// Validate the actual shared MIDI context factory with simulated Android/Web.
+{
+  const midi=read('browser-midi.js');
+  const a=midi.indexOf('function createLiveContext(Ctor){'),b=midi.indexOf('function unlockAudio(){',a);
+  assert.ok(a>=0&&b>a);
+  class FakeCtor{constructor(options){this.options=options;}}
+  const factory=scope=>new Function('scope','URLSearchParams',midi.slice(a,b)+'return createLiveContext;')(scope,URLSearchParams);
+  assert.equal(factory({location:{search:'?source=android-tv'}})(FakeCtor).options.latencyHint,'playback');
+  assert.equal(factory({XStageNativeAudioBypass:()=>true})(FakeCtor).options.latencyHint,'playback');
+  assert.equal(factory({location:{search:''}})(FakeCtor).options,undefined);
+  assert.ok(midi.includes('sharedLiveContext=createLiveContext(Ctor)'));
 }
 console.log('Android direct audio / Web-identical dual-sided spectrum: 3 behavioral cases and mirrored 28-band FFT without rerouting speaker audio passed');
