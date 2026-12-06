@@ -175,3 +175,17 @@ console.log('PASS: menu MIDI keyboard, no stage toolbar button, PC instrument pa
   }
   assert.ok(app.includes('lyricCenter=w/2;lyricWidth=w*.91'));
 }
+
+// QR collisions must never shift TV lyrics away from the centre or into the transport.
+{
+ const a=app.indexOf('function fitLyricsBelowMidiPiano('),b=app.indexOf('function drawLyrics(){',a);
+ const fit=new Function(app.slice(a,b)+'return fitCenteredTvLyrics;')();
+ for(const [w,top,bottom,current,next,font] of [[1280,220,610,320,410,76],[1920,280,900,420,550,76],[3840,480,1800,900,1040,76],[640,175,265,150,205,48]]){
+   const r=fit(w,top,bottom,current,next,font);
+   assert.equal(r.center,w/2);assert.equal(r.width,w*.91);
+   assert.ok(r.font>0);assert.ok(r.current-r.font*.8>=top-1e-7);
+   assert.ok(r.next+r.font*.8<=bottom+1e-7);
+ }
+ assert.equal(fit(1280,400,390,300,380,76).font,0);
+ console.log('PASS: centered TV lyrics and QR/transport collision geometry');
+}

@@ -5622,7 +5622,11 @@ html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .transport-song-i
 }
 html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .tv-song-meta{display:flex!important;grid-area:key!important}
 html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .timeline{display:grid!important;grid-area:timeline!important}
-html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only #lyrics{z-index:90!important;pointer-events:none!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only #lyrics{z-index:109!important;pointer-events:none!important}
+/* Keep the TV lyric canvas free from the centre-stage preloader and engine messages.
+   Queue / Owner Remote still report preload progress. Settings and update dialogs remain above lyrics. */
+html body.xstage-native-tv.xstage-ui-v2 .stage :is(#music-loader,#xstage-midi-engine-status){display:none!important;visibility:hidden!important;animation:none!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage #music-loader *{animation:none!important}
 
 html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .transport-song-detail{grid-area:title!important;min-width:0!important;width:100%!important}
 html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .transport-song-copy{display:block!important;min-width:0!important}

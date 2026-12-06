@@ -1006,5 +1006,6 @@ assert.ok(webStage.includes('grid-template-columns:minmax(0,1fr) minmax(0,4fr) m
 assert.ok(apkStage.includes('.stage.tv-display-only')&&apkStage.includes('transform:none!important'),'APK keeps dedicated fixed brand layout');
 assert.ok(apkStage.includes('.stage-search-slot')&&apkStage.includes('.transport-main')&&apkStage.includes('display:none!important'),'APK hides web chrome');
 assert.ok(apkStage.includes('#stage-clock')&&apkStage.includes('#remote-pair-panel:not([hidden])'),'APK clock and QR remain visible');
-assert.ok(apkStage.includes('#lyrics')&&apkStage.includes('z-index:90!important'),'lyrics above visual elements');
+assert.ok(apkStage.includes('.stage.tv-display-only #lyrics{z-index:109!important;pointer-events:none!important}'),'TV lyrics above visual elements but below controls');
+assert.ok(apkStage.includes(':is(#music-loader,#xstage-midi-engine-status){display:none!important;visibility:hidden!important;animation:none!important}'),'TV preloader and engine diagnostics never cover lyrics');
 

@@ -5240,6 +5240,12 @@ function lowerTvLyricPair(current,next,font,bottom){
   const shift=Math.max(0,Math.min(font*1.45,bottom-font*.85-next));
   return {current:current+shift,next:next+shift};
 }
+// TV text never shifts sideways to avoid QR or the loading overlay.
+// Keep both lines centred and fit vertically in the actual free stage band.
+function fitCenteredTvLyrics(w,top,bottom,current,next,font){
+  const fitted=fitLyricsBelowMidiPiano(top,bottom,current,next,font);
+  return {...fitted,center:w/2,width:w*.91};
+}
 function drawLyrics(){
   try {
     const {w,h}=resizeCanvas();
@@ -5322,7 +5328,14 @@ function drawLyrics(){
           const qrTop=(qrBox.top-canvasBox.top)*scale;
           const qrBottom=(qrBox.bottom-canvasBox.top)*scale;
           if(qrTop<nextY+fontSize*.8 && qrBottom>currentY-fontSize*.8){
-            // Prefer drawing below QR; on short landscape screens reserve the space to its left.
+            if(isNativeAndroidTvMode()){
+              const fitted=fitCenteredTvLyrics(w,Math.max(0,qrBottom)+8*scale,
+                Math.min(usableBottom,transportTop-12*density),currentY,nextY,lyricFont);
+              currentY=fitted.current;nextY=fitted.next;lyricFont=fitted.font;
+              lyricCenter=fitted.center;lyricWidth=fitted.width;
+              if(lyricFont<=0){if(!player.paused&&!player.ended)scheduleLyricsDraw();return;}
+            }else{
+            // Web can reserve horizontal space beside QR; TV must stay centred.
             const afterCurrent=qrBottom+fontSize*.95;
             const afterNext=afterCurrent+fontSize*1.5;
             if(afterNext+fontSize*.7<usableBottom){
@@ -5335,6 +5348,7 @@ function drawLyrics(){
                 lyricFont=Math.min(fontSize,Math.max(12,openWidth*.075));
               }
             }
+            }
           }
         }
         const midiPiano=ui.stage.querySelector('#midi-keyboard-panel');
@@ -5342,7 +5356,7 @@ function drawLyrics(){
           const pianoBox=midiPiano.getBoundingClientRect();
           if(pianoBox.width>0&&pianoBox.height>0&&pianoBox.bottom>canvasBox.top&&pianoBox.top<canvasBox.bottom){
             const safeTop=Math.max(0,(pianoBox.bottom-canvasBox.top)*canvasScale)+8*canvasScale;
-            const fitted=fitLyricsBelowMidiPiano(safeTop,Math.min(h,usableBottom),currentY,nextY,lyricFont);
+            const fitted=fitLyricsBelowMidiPiano(safeTop,Math.min(h,usableBottom,isNativeAndroidTvMode()?transportTop-12*density:h),currentY,nextY,lyricFont);
             currentY=fitted.current;nextY=fitted.next;lyricFont=fitted.font;
             if(lyricFont<=0){if(!player.paused&&!player.ended)scheduleLyricsDraw();return;}
           }
