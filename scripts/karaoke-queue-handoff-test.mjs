@@ -116,3 +116,40 @@ console.log('PASS: natural MIDI song end hands queued song to playSong and clear
  assert.ok(read().activeRequests.every(x=>x.state==='queued'),'Ended tracks must leave the active requests');
  console.log('PASS: live MIDI remote snapshot, pause, buffer, loading, end and 100 queued requests');
 }
+
+// Reordering or clearing the queue must stop stale downloads even under
+// memory pressure; a legacy 'all' preference may not pin the whole queue.
+{
+ const a=app.indexOf('function scheduleQueuePreload(){'),b=app.indexOf('function resetDiskQueuePreload(){',a);
+ assert.ok(a>=0&&b>a);
+ let stoppedRam=0,stoppedDisk=0,pressure=false;
+ const first={id:'first'},second={id:'second'};
+ const model={token:'t',queue:[second,...remaining],queuePreloadVersion:0,
+   queuePreload:{song:first,token:'t',controller:{abort(){stoppedRam++;}}},
+   diskQueueTask:{song:first,token:'t',controller:{abort(){stoppedDisk++;}}},
+   queuePreparedCache:new Map(),queuePreloadSkipped:new Set(),loading:true};
+ const timers=[];
+ const schedule=new Function('state','clearTimeout','setTimeout','deferNativeBackgroundPreparation','trimQueueCache','scheduleDiskQueuePreload','window','memoryResources','releaseQueuePreload',
+ app.slice(a,b)+'return scheduleQueuePreload;')(model,()=>{},fn=>{timers.push(fn);return timers.length;},()=>false,()=>{},()=>{},
+ {XStageMemory:{plan:()=>({heapPressure:pressure,nativePressure:false,queueLimit:1})}},()=>({}),()=>{});
+ schedule();
+ assert.equal(stoppedRam,1);assert.equal(stoppedDisk,1);
+ assert.equal(model.queuePreload,null);assert.equal(model.diskQueueTask,null);
+ assert.equal(model.queuePreloadVersion,1);
+ model.loading=false;pressure=true;
+ model.queuePreload={song:second,token:'t',controller:{abort(){stoppedRam++;}}};
+ schedule();
+ assert.equal(stoppedRam,2,'Current speculative task must stop under heap pressure');
+ assert.equal(model.queuePreload,null);
+ model.queue.length=0;
+ model.diskQueueTask={song:second,token:'t',controller:{abort(){stoppedDisk++;}}};
+ schedule();
+ assert.equal(stoppedDisk,2,'Clearing the queue cancels the outstanding disk task');
+ const c=app.indexOf('function diskPreloadCount(){'),d=app.indexOf('function privateMediaFile(',c);
+ assert.ok(c>=0&&d>c);
+ for(const [stored,wanted] of [[null,1],['0',0],['1',1],['3',1],['5',1],['all',1]]){
+   const count=new Function('localStorage',app.slice(c,d)+'return diskPreloadCount;')({getItem:()=>stored});
+   assert.equal(count(),wanted);
+ }
+ console.log('PASS: stale queue downloads cancelled, memory pressure abort, legacy preload preferences limited to one song');
+}
