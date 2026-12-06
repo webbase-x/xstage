@@ -152,6 +152,23 @@
       .remote-request-button{min-width:76px;padding:8px}
     }
     @media(prefers-reduced-motion:reduce){button{transition:none}}
+      #remote-search-done[hidden]{display:none!important}
+    /* Keep the original input mounted: iOS loses its keyboard if reparented. */
+    html.remote-search-focus body{overflow:hidden;min-height:0}
+    html.remote-search-focus #remote-panel-search{
+      position:fixed;z-index:100;top:var(--remote-vv-top,0px);left:var(--remote-vv-left,0px);
+      width:var(--remote-vv-width,100%);height:var(--remote-vv-height,100dvh);
+      padding:10px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));
+      background:#071928;display:flex;flex-direction:column;gap:8px;overflow:hidden;
+    }
+    html.remote-search-focus #remote-panel-search>.request-fields,
+    html.remote-search-focus #remote-request-history{display:none!important}
+    html.remote-search-focus #remote-search-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;flex:none}
+    html.remote-search-focus #remote-search-done{min-width:60px;min-height:48px}
+    html.remote-search-focus #remote-results{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:6px}
+    html.remote-search-focus .remote-song{padding:6px 8px;flex-shrink:0}
+    html.remote-search-focus .remote-request-button{min-height:42px}
+    html.remote-search-focus #remote-panel-search>button{flex:none;min-height:40px}
   </style>
 </head>
 <body>
@@ -172,7 +189,7 @@
       <label for="remote-singer">ชื่อผู้ขอเพลง <input id="remote-singer" maxlength="45" type="text" autocomplete="name" placeholder="ชื่อเล่นของคุณ"></label>
       <label for="remote-note">หมายเหตุ (ไม่บังคับ) <input id="remote-note" maxlength="90" type="text" placeholder="เช่น ร้องคู่"></label>
     </details>
-    <label for="remote-search">ค้นหาเพลง <input id="remote-search" type="search" maxlength="70" autocomplete="off" placeholder="ชื่อเพลง / รหัสเพลง / ศิลปิน"></label>
+    <div id="remote-search-head"><label for="remote-search">ค้นหาเพลง <input id="remote-search" type="search" maxlength="70" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" placeholder="ชื่อเพลง / รหัสเพลง / ศิลปิน"></label><button id="remote-search-done" type="button" hidden>เสร็จ</button></div>
     <div id="remote-results" aria-live="polite"></div>
     <div id="remote-request-history" aria-live="polite"></div>
    </section>
