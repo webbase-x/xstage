@@ -759,7 +759,7 @@
           const reply=extra=>send(conn,{type:'results',items,query:term,querySequence:requestSeq,...extra});
           if(!entryPermissions(entry).search){reply({searchError:'จอ TV ปิดการค้นหาเพลง'});return;}
           // Never silently discard a query. The phone can retry the latest term.
-          const now=Date.now();if(now-entry.lastSearch<150){reply({retryAfter:250});return;}entry.lastSearch=now;
+          const now=Date.now();if(now-entry.lastSearch<100){reply({retryAfter:250});return;}entry.lastSearch=now;
           if(!remoteCatalogReady()){reply({notReady:true});return;}
           const pageNumber=Number.isSafeInteger(msg.page)&&msg.page>=0?msg.page:0;
           // New APKs can fetch each native page without blocking transport/control.
@@ -777,14 +777,20 @@
             if(pageNumber!==search.page+1){reply({page:pageNumber,reset:true});return;}
             search.busy=true;
             const valid=()=>entry.remoteSearch===search&&state.nativeCatalog===catalog&&String(state.catalogGeneration||'')===generation&&entryPermissions(entry).search&&conn.open!==false;
-            void (async()=>{
+            // Keep one native query per remote in flight. When typing quickly,
+            // wait for the obsolete read to finish rather than fill the worker.
+            const previous=entry.nativeSearchWork;
+            const work=(async()=>{
+              if(previous)await previous.catch(()=>{});
+              if(!valid()){search.busy=false;return;}
               try{
                 const query=normalizeSearchText(term).slice(0,256);
                 while(query&&items.length<5&&search.offset<search.total){
                   const result=await nativeRemoteSearchPage(query,search.offset);
                   if(!valid())return;
-                  const rows=Array.isArray(result?.songs)?result.songs:[];
-                  search.total=Math.max(0,Number(result?.total)||0);
+                  if(!Array.isArray(result?.songs)||!Number.isSafeInteger(Number(result.total))||Number(result.total)<0)throw Error('Invalid catalog search response');
+                  const rows=result.songs;
+                  search.total=Number(result.total);
                   if(!rows.length){search.offset=search.total;break;}
                   // Native bridge returns no more than five rows. Consume
                   // only rows actually emitted/inspected, preserving paging.
@@ -807,6 +813,8 @@
                 reply({page:pageNumber,searchError:'ค้นหาฐานเพลงไม่สำเร็จ · ลองค้นหาใหม่'});
               }finally{search.busy=false;}
             })();
+            entry.nativeSearchWork=work;
+            void work.finally(()=>{if(entry.nativeSearchWork===work)entry.nativeSearchWork=null;});
             return;
           }
           try{
