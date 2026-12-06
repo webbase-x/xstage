@@ -156,22 +156,22 @@
 </head>
 <body>
  <main>
-  <header><img src="assets/xstage-app-icon-192.png" alt=""><div><strong>X-STAGE REMOTE</strong><small>Guest พื้นฐาน · Owner ควบคุมเต็มระบบ</small></div></header>
+  <header><img src="assets/xstage-app-icon-192.png" alt=""><div><strong>X-STAGE REMOTE</strong><small>ค้นหาเพลง · คิวเพลง · ควบคุม</small></div></header>
   <p id="remote-status" data-state="connecting" role="status" aria-live="polite">กำลังเชื่อมต่อรีโมท…</p>
   <section id="remote-controls" hidden aria-label="รีโมท X-Stage">
    <p id="remote-role-note" class="role-note">โหมด Guest · ค้นหา/ขอเพลง ดูคิว เล่น–พัก และปรับเสียงพื้นฐาน</p>
    <nav class="remote-tabs" role="tablist" aria-label="หน้ารีโมท">
     <button id="remote-tab-search" type="button" role="tab" aria-selected="true" aria-controls="remote-panel-search">🎵 เพลง</button>
     <button id="remote-tab-queue" type="button" role="tab" aria-selected="false" aria-controls="remote-panel-queue">☷ คิว</button>
-    <button id="remote-tab-control" type="button" role="tab" aria-selected="false" aria-controls="remote-panel-control">🎛 พื้นฐาน</button>
-    <button id="remote-tab-owner" type="button" role="tab" aria-selected="false" aria-controls="remote-panel-owner">🔐 ผู้ดูแล</button>
+    <button id="remote-tab-control" type="button" role="tab" aria-selected="false" aria-controls="remote-panel-control">🎛 ควบคุม</button>
+    <button id="remote-tab-owner" type="button" role="tab" aria-selected="false" aria-controls="remote-panel-owner">ตั้งค่า</button>
    </nav>
 
    <section id="remote-panel-search" class="remote-tab-panel" role="tabpanel">
-    <div class="request-fields">
+    <details class="request-fields"><summary>ชื่อผู้ร้อง / หมายเหตุ (ไม่บังคับ)</summary>
       <label for="remote-singer">ชื่อผู้ขอเพลง <input id="remote-singer" maxlength="45" type="text" autocomplete="name" placeholder="ชื่อเล่นของคุณ"></label>
       <label for="remote-note">หมายเหตุ (ไม่บังคับ) <input id="remote-note" maxlength="90" type="text" placeholder="เช่น ร้องคู่"></label>
-    </div>
+    </details>
     <label for="remote-search">ค้นหาเพลง <input id="remote-search" type="search" maxlength="70" autocomplete="off" placeholder="ชื่อเพลง / รหัสเพลง / ศิลปิน"></label>
     <div id="remote-results" aria-live="polite"></div>
     <div id="remote-request-history" aria-live="polite"></div>
@@ -195,7 +195,7 @@
         <button id="remote-mute" type="button" aria-pressed="false">🔊 ปิดเสียง</button>
         <button id="remote-vol-up" type="button">+ เพิ่มเสียง</button>
       </div>
-      <p class="remote-state">Guest ใช้ได้เฉพาะคำสั่งพื้นฐาน คำสั่งขั้นสูงต้องยืนยันบัญชี Google เดียวกับจอ TV</p>
+      <p class="remote-state">ไม่ต้องเข้าสู่ Google สำหรับการควบคุมพื้นฐาน · ตั้งค่าเพิ่มเติมเฉพาะเมื่อต้องการ</p>
     </div>
    </section>
 
@@ -274,7 +274,7 @@
       </section>
 
       <section class="admin-section">
-       <h3>เวที / เนื้อร้อง</h3>
+       <details><summary>เวที / เนื้อร้อง (เพิ่มเติม)</summary>
        <div class="admin-grid">
         <button data-admin="video-lyrics" data-owner-menu type="button" disabled>แสดง / ซ่อนเนื้อร้องวิดีโอ</button>
         <button data-admin="video-original" data-owner-menu type="button" disabled>สลับภาพวิดีโอต้นฉบับ</button>
@@ -300,6 +300,7 @@
         <button id="owner-about" type="button">เกี่ยวกับ X-Stage</button>
        </div>
        <div id="owner-history-list" class="remote-state"></div>
+       </details>
       </section>
 
       <section class="admin-section">
@@ -313,9 +314,10 @@
        <p class="remote-state">เมนูที่ต้องเลือกไฟล์หรือยืนยันสิทธิ์จะแสดงบนจอ TV</p>
       </section>
       <section class="admin-section">
-       <h3>แชร์คลังเพลง</h3>
+       <details><summary>แชร์คลังเพลง (เพิ่มเติม)</summary>
        <div class="admin-inline"><input id="owner-share-email" type="email" placeholder="อีเมล Google ผู้รับ"><button id="owner-share" type="button">แชร์อ่านอย่างเดียว</button></div>
        <p id="owner-share-status" class="remote-state"></p>
+       </details>
       </section>
 
       <section class="admin-section">
