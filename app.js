@@ -2386,6 +2386,8 @@ function catalogFindSong(id,code,title,artist=''){
 // Remote searches use an asynchronous bridge so a large SQLite scan cannot
 // block the WebView thread. Older APKs keep the synchronous compatible path.
 const nativeRemoteSearchPending=new Map();
+let nativeRemoteCacheScope=null;
+const nativeRemotePageCache=new Map();
 let nativeRemoteSearchSequence=0;
 window.XStageNativeSearchResult=(id,raw)=>{
   const pending=nativeRemoteSearchPending.get(String(id));
@@ -2398,6 +2400,12 @@ function nativeRemoteSearchPage(term,offset){
   const c=state.nativeCatalog;
   if(!c||!state.token||c.sub!==String(state.accountSub)||c.root!==String(state.libraryRootId))
     return Promise.reject(Error('Catalog session changed'));
+  if(nativeRemoteCacheScope!==c){nativeRemoteCacheScope=c;nativeRemotePageCache.clear();}
+  const key=JSON.stringify([term,offset]);
+  if(nativeRemotePageCache.has(key)){
+    const hit=nativeRemotePageCache.get(key);nativeRemotePageCache.delete(key);nativeRemotePageCache.set(key,hit);
+    return Promise.resolve(hit);
+  }
   if(typeof window.XStageAndroid?.catalogSearchAsync!=='function')
     return Promise.resolve().then(()=>nativeCatalogQuery('catalogSearch',term,offset));
   if(nativeRemoteSearchPending.size>=16)return Promise.reject(Error('Catalog search busy'));
@@ -2407,7 +2415,15 @@ function nativeRemoteSearchPage(term,offset){
     nativeRemoteSearchPending.set(id,{resolve,reject,timer});
     try{window.XStageAndroid.catalogSearchAsync(id,c.capability,c.sub,c.root,c.revision,term,offset);}
     catch(error){clearTimeout(timer);nativeRemoteSearchPending.delete(id);reject(error);}
-  }).then(data=>{if(state.nativeCatalog!==c)throw Error('Catalog session changed');return data;});
+  }).then(data=>{
+    if(state.nativeCatalog!==c)throw Error('Catalog session changed');
+    // Never cache an empty/transient answer, invalid page or old revision.
+    if(Array.isArray(data?.songs)&&data.songs.length>0&&Number.isSafeInteger(Number(data.total))){
+      nativeRemotePageCache.set(key,data);
+      while(nativeRemotePageCache.size>32)nativeRemotePageCache.delete(nativeRemotePageCache.keys().next().value);
+    }
+    return data;
+  });
 }
 function nativeCatalogPager(rawTerm){
   const term=normalizeSearchText(rawTerm).slice(0,256);
