@@ -4572,6 +4572,14 @@ async function resumePlaybackFromSystem(){
     updateTransport();return true;
   }catch{state.resumeAfterInterruption=true;updateTransport();return false;}
 }
+// Explicit hardware transport actions are idempotent (PLAY is not a toggle).
+window.XStageHardwareTransport=action=>{
+  if(!state.token||state.loading)return false;
+  if(action==='play'){if(!player.src||player.paused||wakeNeedsGesture)void resumePlaybackFromSystem();return true;}
+  if(action==='pause'){state.userPaused=true;state.resumeAfterInterruption=false;screenSleepIntent=null;wakeNeedsGesture=false;player.pause();return true;}
+  if(action==='stop'){stopSong();return true;}
+  return false;
+};
 function togglePlayback(){
   try{window.XStageIOSMidiAudio?.activate?.();}catch{}
   try{window.XStageBrowserMidi?.unlockAudio?.();}catch{}
