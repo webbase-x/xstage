@@ -51,6 +51,7 @@
     kbToggle.classList.remove('active');
     search.readOnly = false;
     search.blur();
+    broadcastStatus();
   }
   function showKeyboard(){
     keyboard.hidden = false;
@@ -62,6 +63,8 @@
     search.focus({preventScroll:true});
     search.dispatchEvent(new Event('input',{bubbles:true}));
     updateKeyboardHeight();
+    if(document.body.classList.contains('xstage-native-tv'))keyboard.querySelector('button')?.focus({preventScroll:true});
+    broadcastStatus();
   }
   function editSearch(value,action){
     if(!state.token) { hideKeyboard(); return; }
@@ -274,6 +277,9 @@
       updateStatus:entry?.role==='owner'?String(state.nativeUpdateStatus||''):'',
       currentTime:Number.isFinite(ui.player.currentTime)?ui.player.currentTime:0,
       duration:Number.isFinite(duration)?duration:0,fullscreen:document.fullscreenElement===stage,
+      keyboardVisible:entry?.role==='owner'&&!keyboard.hidden,
+      midiKeyboardVisible:entry?.role==='owner'&&!!byId('midi-keyboard-panel')&&!byId('midi-keyboard-panel').hidden,
+      midiKeyboardAvailable:entry?.role==='owner'&&!!byId('midi-keyboard-toggle')&&!byId('midi-keyboard-toggle').hidden,
       fullscreenPending,pairingPaused,permissions:{...entryPermissions(entry)}};
   }
   function broadcastStatus(){
@@ -459,7 +465,19 @@
         await setHostFullscreen(document.fullscreenElement!==stage,entry.conn);
       }else if(action==='shuffle')clickHost('stage-shuffle');
       else if(action==='clear-queue'){state.queue.length=0;renderQueue();}
-      else if(action==='keyboard')clickHost('toggle-keyboard');
+      else if(action==='keyboard'){
+        if(value!==undefined&&typeof value!=='boolean')throw Error('สถานะแป้นพิมพ์ไม่ถูกต้อง');
+        const open=typeof value==='boolean'?value:keyboard.hidden;
+        if(open===keyboard.hidden){if(open)showKeyboard();else hideKeyboard();}
+        adminResult(entry,action,true,open?'แสดงแป้นพิมพ์บนเวทีแล้ว':'ซ่อนแป้นพิมพ์บนเวทีแล้ว');broadcastStatus();return;
+      }else if(action==='midi-keyboard-visible'){
+        if(typeof value!=='boolean')throw Error('สถานะ MIDI ไม่ถูกต้อง');
+        const panel=byId('midi-keyboard-panel'),trigger=byId('midi-keyboard-toggle');
+        if(!panel||!trigger||value&&trigger.hidden)throw Error('ยังไม่มีเพลง MIDI พร้อมใช้งาน');
+        if(value===panel.hidden){if(value)trigger.click();else window.XStageMIDIPiano?.close();}
+        if(value===panel.hidden)throw Error('ไม่สามารถเปลี่ยนสถานะคีย์บอร์ด MIDI');
+        adminResult(entry,action,true,value?'แสดงคีย์บอร์ด MIDI แล้ว':'ซ่อนคีย์บอร์ด MIDI แล้ว');broadcastStatus();return;
+      }
       else if(action==='stage-pop')clickHost('pc-stage-pop');
       else if(action==='update'){
         if(nativeTvMode&&typeof window.XStageAndroid?.installAvailableUpdate==='function'){
