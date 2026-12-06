@@ -5142,6 +5142,16 @@ function lineProgress(line,when){
   }
   return clamp(painted/measured);
 }
+// Fit both lyric lines into the visible band below the MIDI piano.
+// Coordinates are in canvas pixels. Keep the lyric clock and wipe unchanged.
+function fitLyricsBelowMidiPiano(top,bottom,current,next,font){
+  const available=Math.max(0,bottom-top);
+  if(available<=0)return {current,next,font:0};
+  const size=Math.min(font,available/3.15);
+  const firstMin=top+size*.8,lastMax=bottom-size*.8;
+  const second=Math.min(lastMax,Math.max(next,firstMin+size*1.45));
+  return {current:Math.max(firstMin,Math.min(current,second-size*1.45)),next:second,font:size};
+}
 function drawLyrics(){
   try {
     const {w,h}=resizeCanvas();
@@ -5233,12 +5243,22 @@ function drawLyrics(){
             }
           }
         }
+        const midiPiano=ui.stage.querySelector('#midi-keyboard-panel');
+        if(midiPiano&&!midiPiano.hidden){
+          const pianoBox=midiPiano.getBoundingClientRect();
+          if(pianoBox.width>0&&pianoBox.height>0&&pianoBox.bottom>canvasBox.top&&pianoBox.top<canvasBox.bottom){
+            const safeTop=Math.max(0,(pianoBox.bottom-canvasBox.top)*canvasScale)+8*canvasScale;
+            const fitted=fitLyricsBelowMidiPiano(safeTop,Math.min(h,usableBottom),currentY,nextY,lyricFont);
+            currentY=fitted.current;nextY=fitted.next;lyricFont=fitted.font;
+            if(lyricFont<=0){if(!player.paused&&!player.ended)scheduleLyricsDraw();return;}
+          }
+        }
         if(idx<0){
           // Intro/selection card replaces premature first-line lyrics. It
           // clears as soon as the first real timed lyric begins; no overlap
           // with the syllable wipe or any subsequent lyric frame.
           drawLine(String(visibleSong.title||visibleSong.code||'ไม่ระบุชื่อเพลง'),
-            Math.min(h*.72,currentY),lyricWidth,lyricFont,'#ecf7ff',null,lyricCenter);
+            currentY,lyricWidth,lyricFont,'#ecf7ff',null,lyricCenter);
           if(visibleSong.artist)drawLine(String(visibleSong.artist),
             nextY,lyricWidth,lyricFont*.76,'#aee9ed',null,lyricCenter);
         }
@@ -5262,6 +5282,7 @@ function drawLyrics(){
   if(!player.paused&&!player.ended)scheduleLyricsDraw();
 }
 let lyricsFrame=0;
+window.XStageRefreshLyricsLayout=()=>scheduleLyricsDraw();
 function scheduleLyricsDraw(){
   if(lyricsFrame)return;
   lyricsFrame=requestAnimationFrame(()=>{lyricsFrame=0;drawLyrics();});
