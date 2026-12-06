@@ -3973,7 +3973,7 @@ function updateMemoryIndicators(){
 function trimQueueCache(){
   // Delete stale entries first, then evict furthest songs at high pressure.
   for(const song of state.queuePreparedCache.keys()){
-    if(!state.queue.includes(song))state.queuePreparedCache.delete(song);
+    if(song!==state.queue[0])state.queuePreparedCache.delete(song);
   }
   for(const song of state.queuePreloadSkipped){
     if(!state.queue.includes(song))state.queuePreloadSkipped.delete(song);
@@ -3987,7 +3987,7 @@ function trimQueueCache(){
       state.medleyPrefetch=null;
       p=monitor.plan(memoryResources());
     }
-    const queueLimit=p.queueLimit;
+    const queueLimit=Math.min(1,p.queueLimit);
     while(state.queuePreparedCache.size>queueLimit||
         (state.queuePreparedCache.size>0&&(p.heapPressure||p.nativePressure||p.ratio>.8))){
       const ranked=[...state.queuePreparedCache.keys()]
@@ -4163,7 +4163,7 @@ function scheduleQueuePreload(){
   const pressure=monitor.plan(memoryResources());
   window.XStageTvPerformance?.setMemoryPressure?.(pressure.heapPressure||pressure.nativePressure||pressure.level==='high');
   if(pressure.heapPressure||pressure.nativePressure)return;
-  const quota=window.XStageNativeAudioBypass?.()?Math.min(1,pressure.queueLimit):pressure.queueLimit;
+  const quota=Math.min(1,pressure.queueLimit);
   const windowSongs=state.queue.slice(0,quota);
   const next=windowSongs.find(song=>!state.queuePreparedCache.has(song)&&
     !state.queuePreloadSkipped.has(song));
@@ -4209,10 +4209,10 @@ function scheduleDiskQueuePreload(){
   if(!state.token||!window.XStagePrivateMediaCache?.available()||!diskPreloadCount()){
     resetDiskQueuePreload();return;
   }
-  const windowSongs=state.queue.slice(0,native?Math.min(1,diskPreloadCount()):diskPreloadCount());
+  const windowSongs=state.queue.slice(0,Math.min(1,diskPreloadCount()));
   for(const song of state.diskQueueReady)if(!windowSongs.includes(song))state.diskQueueReady.delete(song);
   for(const song of state.diskQueueFailed)if(!windowSongs.includes(song))state.diskQueueFailed.delete(song);
-  const next=windowSongs.find(song=>!state.diskQueueReady.has(song)&&!state.diskQueueFailed.has(song));
+  const next=windowSongs.find(song=>!state.queuePreparedCache.has(song)&&!state.diskQueueReady.has(song)&&!state.diskQueueFailed.has(song));
   if(state.diskQueueTask){
     if(state.diskQueueTask.song===next&&state.diskQueueTask.token===state.token)return;
     state.diskQueueTask.controller.abort();state.diskQueueTask=null;
@@ -4221,7 +4221,7 @@ function scheduleDiskQueuePreload(){
   // Let the existing RAM preloader prepare the immediate song first; the
   // disk queue runs serially after it and never raises its RAM allowance.
   state.diskQueueTimer=setTimeout(()=>{
-    if(!state.queue.includes(next)||state.loading||state.queuePreload||
+    if(state.queue[0]!==next||state.loading||state.queuePreload||
        (native&&!state.queuePreloadSkipped.has(next)&&!state.queuePreparedCache.has(next)&&!deferNativeBackgroundPreparation())){
       if(state.queue.includes(next))scheduleDiskQueuePreload();
       return;
@@ -4230,7 +4230,7 @@ function scheduleDiskQueuePreload(){
   },500);
 }
 async function preloadQueueFilesToDisk(song,token){
-  if(state.diskQueueTask||!token||state.token!==token||!state.queue.includes(song))return;
+  if(state.diskQueueTask||!token||state.token!==token||state.queue[0]!==song)return;
   const controller=new AbortController(),task={song,token,controller};
   state.diskQueueTask=task;
   try{
@@ -4359,7 +4359,7 @@ window.addEventListener('xstage:font-memory-error',event=>{
   if(el){el.dataset.level='high';el.textContent='SoundFont: '+String(event.detail?.message||'ไม่พร้อม');}
 });
 async function preloadFirstQueueSong(song,token){
-  if(!state.queue.includes(song)||state.token!==token||
+  if(state.queue[0]!==song||state.token!==token||
      state.loading||state.queuePreparedCache.has(song)||state.queuePreload||
      deferNativeBackgroundPreparation())return;
   const controller=new AbortController(),version=++state.queuePreloadVersion;
@@ -4370,7 +4370,7 @@ async function preloadFirstQueueSong(song,token){
   try{
     const result=await task.promise;
     if(version!==state.queuePreloadVersion||controller.signal.aborted||
-       state.token!==token||!state.queue.includes(song))return;
+       state.token!==token||state.queue[0]!==song)return;
     if(result)state.queuePreparedCache.set(song,result);
     else state.queuePreloadSkipped.add(song);
     trimQueueCache();
@@ -4497,6 +4497,9 @@ function releaseFinishedMedia(){
     state.objectUrl='';
   }
   nativePlayer.removeAttribute('src');
+  nativePlayer.load(); // Release the decoder and its buffered media immediately.
+  state.lyrics=null;
+  window.XStageMIDIPiano?.setSong({bytes:null});
   resetSongVideo();
   state.activeBlobBytes=0;state.activeVideoBytes=0;
   trimQueueCache();
@@ -4542,7 +4545,7 @@ function playNext(){
   const nextIsMidi=!!song&&!!(getFileId(song.midi)||getFileId(song.xmid)||getFileId(song.xsk));
   window.XStageIOSMidiAudio?.keepPlayingBetweenSongs?.(nextIsMidi);
   stopSoundFontFill();
-  if(song&&!state.userPaused&&!state.userStopped){
+  if(song&&!state.userPaused&&!state.userStopped&&!window.XStageNativeAudioBypass?.()){
     // The outgoing GM/GS Worklet continues a subtle rhythm during the
     // next song's preparation. It is detached from the old transport and
     // stops when the new audio begins (or after its own safety timeout).
@@ -4623,8 +4626,10 @@ function clearIdleStage(message){
   clearPlaybackResumeState();
   clearMediaSession();
   state.medleyCache=null;
+  state.medleyPrefetch?.controller?.abort();
   state.medleyPrefetch=null;
   state.medleyUpcoming=null;
+  resetDiskQueuePreload();
   releaseQueuePreload();
   if(midiKeyControl)midiKeyControl.hidden=true;
   window.XStageMIDIPiano?.setSong({bytes:null});
