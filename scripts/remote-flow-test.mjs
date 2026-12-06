@@ -152,7 +152,8 @@ console.log('X-Stage mobile remote request and reconnect contract passed');
   doc.hidden=true;tick();doc.hidden=false;
   net.onLine=false;tick();net.onLine=true;
   tick({connecting:true});assert.equal(events.length,1);
-  tick({age:16000});assert.equal(events.pop(),'stale');
+  tick({age:16000});assert.equal(events.pop(),'refresh');
+  tick({age:46000});assert.equal(events.pop(),'stale');
   tick({approved:false});assert.equal(events.pop(),'reconnect');
   tick({approved:false,timer:1});assert.equal(events.length,1);
 }
@@ -204,6 +205,12 @@ console.log('X-Stage mobile remote request and reconnect contract passed');
     return [{webSongId:'browser/xmid/test',code:'001',title:'รักเธอ',artist:'ทดสอบ'}];}};},1);
   assert.equal(messages.at(-1).items[0].title,'รักเธอ');
   assert.equal(conn.xstageNativeResults.items.get(messages.at(-1).items[0].index),'browser/xmid/test');
+  // Rapid input receives a retry hint rather than an unanswered request.
+  entry.lastSearch=Date.now();
+  handle({type:'search',query:'น้ำตา',querySequence:8},entry,conn,state,()=>({search:true}),
+    (_,msg)=>messages.push(msg),model.remoteCatalogReady,()=>{throw Error('throttled query must not read DB');},()=>true,x=>x.webSongId,{warn(){}});
+  assert.equal(messages.at(-1).retryAfter,250);
+  assert.equal(messages.at(-1).querySequence,8);
   invoke(()=>{throw Error('SQLite unavailable');},2);
   assert.ok(messages.at(-1).searchError);
   assert.equal(messages.at(-1).querySequence,2);
@@ -255,3 +262,23 @@ console.log('X-Stage mobile remote request and reconnect contract passed');
   await dispatch({role:'owner'},{action:'volume-set',value:12});
   assert.equal(results.pop(),true);assert.equal(ui.volume.value,'12');
 }
+
+// Search response loss: retry only the active sequence, bound retries, and
+// preserve the query across a reconnect. Simulate the actual input handler.
+{
+ const start=remote.indexOf("  search.addEventListener('input',()=>{");
+ const end=remote.indexOf("  search.addEventListener('keydown'",start);
+ assert.ok(start>=0&&end>start);
+ const search={value:'น้ำตา',addEventListener(name,fn){this[name]=fn;}},results={textContent:'',replaceChildren(){}};
+ const sent=[],timers=new Map();let timerId=0,disconnects=0;
+ const run=new Function('search','results','setTimeout','clearTimeout','send','document','disconnected',
+  'let searchTimer=0,searchReplyTimer=0,querySequence=0,ready=true,approved=true;\n'+remote.slice(start,end));
+ run(search,results,(fn,delay)=>{timers.set(++timerId,{fn,delay});return timerId;},id=>timers.delete(id),msg=>{sent.push(msg);return true;},{hidden:false},()=>disconnects++);
+ const fire=delay=>{const found=[...timers].find(([,v])=>v.delay===delay);assert.ok(found);timers.delete(found[0]);found[1].fn();};
+ search.input();fire(250);fire(6000);fire(6000);fire(6000);
+ assert.equal(sent.length,3);assert.ok(sent.every(x=>x.query==='น้ำตา'&&x.querySequence===1));
+ assert.equal(disconnects,0);assert.ok(results.textContent.includes('Enter'));
+ search.value='รัก';search.input();fire(250);
+ assert.equal(sent.at(-1).query,'รัก');assert.equal(sent.at(-1).querySequence,2);
+}
+console.log('PASS: bounded active-query retry and explicit throttling response');
