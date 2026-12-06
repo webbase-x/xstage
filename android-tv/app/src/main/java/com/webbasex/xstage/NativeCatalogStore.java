@@ -112,20 +112,31 @@ final class NativeCatalogStore implements AutoCloseable {
     // Strict root -> DB -> songs.sqlite3 verification, including account identity.
     private static JSONObject verifySource(String token, String sub, String root,
                                            String dbId, String fileId) throws Exception {
-        JSONObject account = json("https://openidconnect.googleapis.com/v1/userinfo", token);
+        java.util.concurrent.ExecutorService checks = java.util.concurrent.Executors.newFixedThreadPool(4);
+        try {
+        java.util.concurrent.Future<JSONObject> accountTask = checks.submit(() -> json("https://openidconnect.googleapis.com/v1/userinfo", token));
+        java.util.concurrent.Future<JSONObject> rootTask = checks.submit(() -> metadata(root, token));
+        java.util.concurrent.Future<JSONObject> dbTask = checks.submit(() -> metadata(dbId, token));
+        java.util.concurrent.Future<JSONObject> fileTask = checks.submit(() -> metadata(fileId, token));
+        JSONObject account = accountTask.get();
         require(account.optBoolean("email_verified") && sub.equals(account.optString("sub")), "Google account changed");
-        JSONObject rootMeta = metadata(root, token);
+        JSONObject rootMeta = rootTask.get();
         require(!rootMeta.optBoolean("trashed") && root.equals(rootMeta.optString("id")) &&
                 "application/vnd.google-apps.folder".equals(rootMeta.optString("mimeType")), "Invalid Drive library");
-        JSONObject folder = metadata(dbId, token);
+        JSONObject folder = dbTask.get();
         verifyParent(folder, root);
         require(dbId.equals(folder.optString("id")) && "DB".equals(folder.optString("name")) &&
                 "application/vnd.google-apps.folder".equals(folder.optString("mimeType")), "Invalid DB folder");
-        JSONObject file = metadata(fileId, token);
+        JSONObject file = fileTask.get();
         verifyParent(file, dbId);
         require(fileId.equals(file.optString("id")) && "songs.sqlite3".equals(file.optString("name")) &&
                 !"application/vnd.google-apps.shortcut".equals(file.optString("mimeType")), "Invalid catalog file");
         return file;
+        } catch(java.util.concurrent.ExecutionException error) {
+            Throwable cause=error.getCause();
+            if(cause instanceof Exception)throw (Exception)cause;
+            throw error;
+        } finally { checks.shutdownNow(); }
     }
 
     private static long longHeader(HttpURLConnection c, String name) {
@@ -705,7 +716,7 @@ final class NativeCatalogStore implements AutoCloseable {
             if (!item.equals(activeFile) && item.isFile() &&
                     (item.getName().endsWith(".sqlite3") || item.getName().endsWith(".part") ||
                      (item.getName().endsWith(".verified") && !item.equals(stampFile(activeFile))) ||
-                     (item.getName().matches(".*\\\.search-v[0-9]+\\\.db") && !item.equals(indexFile(activeFile))))) item.delete();
+                     (item.getName().matches(".*[.]search-v[0-9]+[.]db") && !item.equals(indexFile(activeFile))))) item.delete();
         }
     }
 
