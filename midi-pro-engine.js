@@ -273,8 +273,8 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=
           if(gapTimer!==null){clearInterval(gapTimer);gapTimer=null;}
           lastGapBeat=-1;
         };
-        let lastClock=null,lastProgress=0,clockRetry=false,clockRecovery=false,nativeClockUnhealthy=false;
-        const resetClock=()=>{lastClock=null;lastProgress=Date.now();clockRetry=false;};
+        let lastClock=null,lastProgress=0,clockRetry=false,clockRecovery=false,nativeClockUnhealthy=false,clockGeneration=0;
+        const resetClock=()=>{clockGeneration++;lastClock=null;lastProgress=Date.now();clockRetry=false;};
         const monitorNativeClock=t=>{
           if(!nativeTv||scope.document?.hidden||player.ended||sequencer.isFinished)return;
           const now=Date.now();
@@ -287,12 +287,14 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=
             return;
           }
           clockRetry=true;clockRecovery=true;lastProgress=now;
+          const generation=clockGeneration;
           void ensureNativeAudioRunning(ctx).then(ready=>{
-            if(stopped||disposed||player.paused||player.ended||sequencer.isFinished)return;
+            if(generation!==clockGeneration||stopped||disposed||player.paused||player.ended||sequencer.isFinished)return;
+            if(Math.abs(Number(sequencer.currentTime)-t)>.05)return;
             if(!ready){nativeClockUnhealthy=true;onStatus('ระบบเสียง TV ถูกพัก · กดเล่นอีกครั้ง');return;}
             // Restore at the last acknowledged audio position, not wall time.
             updateVolume();sequencer.currentTime=t;sequencer.play();
-          }).catch(()=>{nativeClockUnhealthy=true;}).finally(()=>{clockRecovery=false;});
+          }).catch(()=>{if(generation===clockGeneration&&!stopped&&!disposed)nativeClockUnhealthy=true;}).finally(()=>{clockRecovery=false;});
         };
         const gapTick=()=>{
           if(stopped||disposed||player.paused)return;
