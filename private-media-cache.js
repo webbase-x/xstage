@@ -192,6 +192,8 @@ async function fill(cache,key,media,fetcher,signal,current,protectedKeys,owner,r
 }
 async function getOrFetch({owner,media,fetcher,rangeFetcher,signal,current=()=>true,pinned=[],cacheOnly=false}){
   check(signal,current);
+  // Keep the key and expected revision immutable while the asynchronous fill runs.
+  media={...media};
   if(!owner||!available()||!cacheable(media))return cacheOnly?null:fetcher();
   let name,cache,key;
   try{

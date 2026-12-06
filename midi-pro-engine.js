@@ -399,7 +399,7 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
           try{sequencer.pause();}catch{}
           detachPlayback();dispose();
         };
-        const beginTransitionFill=()=>{
+        const beginTransitionFill=({rhythm=true}={})=>{
           if(disposed||stopped||fullyReleased)return null;
           let transferred=false;
           stopped=true;started=false;
@@ -425,12 +425,12 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
           };
           // A failed/no-network next song must never leave SoundFont
           // playback or an AudioContext running indefinitely.
-          bridgeTimer=setInterval(tick,75);
+          if(rhythm)bridgeTimer=setInterval(tick,75);
           // When Google Drive is temporarily slow, keep the outgoing
           // SoundFont beat alive while the next track prepares. Still bound
           // the worklet lifetime to avoid an endless unattended drum loop.
-          bridgeDeadline=setTimeout(releaseEngine,60000);
-          tick();
+          bridgeDeadline=setTimeout(releaseEngine,rhythm?60000:15000);
+          if(rhythm)tick();
           const prepareNextMidi=async(nextSource,bank,{signal:nextSignal=null}={})=>{
             if(fullyReleased||disposed||transferred)
               throw Error('ตัวสังเคราะห์เสียงสำหรับส่งต่อเพลงไม่พร้อม');

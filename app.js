@@ -3960,7 +3960,7 @@ function updateMemoryIndicators(){
   const queueEl=document.getElementById('xstage-queue-memory');
   if(queueEl){
     queueEl.dataset.level=report.level;
-    const waiting=state.queuePreload||state.medleyPrefetch;
+    const waiting=state.queuePreload||state.medleyPrefetch||state.diskQueueTask;
     const preparedCount=state.queuePreparedCache.size+(state.medleyCache?1:0);
     queueEl.textContent=report.text+
       ' · '+preparedCount+' เพลงถัดไปพร้อม'+
@@ -4585,12 +4585,14 @@ function playNext(){
   const nextIsMidi=!!song&&!!(getFileId(song.midi)||getFileId(song.xmid)||getFileId(song.xsk));
   window.XStageIOSMidiAudio?.keepPlayingBetweenSongs?.(nextIsMidi);
   stopSoundFontFill();
-  if(song&&!state.userPaused&&!state.userStopped&&!window.XStageNativeAudioBypass?.()){
+  const readyMidi=preparedQueued?.liveMidi||(!queued&&state.medleyCache?.song===song&&state.medleyCache.liveMidi);
+  const nativeTv=!!window.XStageNativeAudioBypass?.();
+  if(song&&!state.userPaused&&!state.userStopped&&(!nativeTv||readyMidi?.byteLength)){
     // The outgoing GM/GS Worklet continues a subtle rhythm during the
     // next song's preparation. It is detached from the old transport and
     // stops when the new audio begins (or after its own safety timeout).
     try{
-      const fill=state.liveMidiPlayback?.beginTransitionFill?.();
+      const fill=state.liveMidiPlayback?.beginTransitionFill?.({rhythm:!nativeTv});
       if(fill?.stop){
         state.transitionFill=fill;
         state.liveMidiPlayback=null;
@@ -4823,7 +4825,8 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
   },1000);
   publishPlaybackStatus('loading',song,'กำลังเตรียมไฟล์เพลงจาก Google Drive');
   try {
-    if(song.pendingDriveLink===true)await resolvePcDriveLink(song,token,controller.signal);
+    // A promoted verified preload is already a snapshot of this requested song.
+    // Do not repeat the Drive hierarchy lookup before consuming its bytes.
     const cached=state.queuePreparedCache.get(song);
     const prepared=(preloaded?.song===song&&preloaded.token===token?preloaded
       :cached?.token===token?cached
@@ -4853,6 +4856,8 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
       }
     }
     const readyPrepared=prepared||pendingPrepared;
+    if(!readyPrepared&&song.pendingDriveLink===true)await resolvePcDriveLink(song,token,controller.signal);
+    if(controller.signal.aborted||request!==state.requestId||token!==state.token)return;
     let embeddedKaraokeLyrics=null,liveMidiBytes=null,liveFontBytes=null,lateFontPromise=null,parsedLiveMidi=null;
     const loadMedia=async()=>{
       if(!getFileId(song.midi))return fastPrivateBlob(song.audio.fileId,token,
@@ -4894,7 +4899,7 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
       const ready=await boundedPlaybackTask(
         prepareXskPlayback(song,token,controller.signal,message=>{
           if(request===state.requestId)setPlayStatus(message);
-        }),120,'โหลดหรือแยก XSK2 จาก Google Drive นานเกินไป',controller);
+        },false,true),120,'โหลดหรือแยก XSK2 จาก Google Drive นานเกินไป',controller);
       audio=ready.blob;lyrics=ready.lyrics;liveMidiBytes=ready.liveMidi||null;
       liveFontBytes=ready.liveFont||null;
       lateFontPromise=ready.lateFont||null;
@@ -4976,8 +4981,11 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
           console.warn('Warm GM medley handoff unavailable:',error);
         }
       }
-      if(!professional)professional=await prepareFirstMidiSynth(
-        liveMidiBytes,liveFontBytes,professionalOptions);
+      if(!professional){
+        // Failed bank reuse must release the previous engine before allocating a second one.
+        stopSoundFontFill();
+        professional=await prepareFirstMidiSynth(liveMidiBytes,liveFontBytes,professionalOptions);
+      }
       if(!professional){
         // Prime cold SF2 sample buffers before the first audible MIDI note.
         setPlayStatus('กำลังเตรียมตัวอย่างเสียงเครื่องดนตรีก่อนเริ่มเพลง…');
@@ -5113,7 +5121,10 @@ function syncPreloadIndicator(){
   const background=tv&&!!(state.queuePreload||state.diskQueueTask||state.medleyPrefetch);
   ui.stage.classList.toggle('queue-preloading',background);
   const hidden=String(!state.loading&&!background);
-  if(musicLoader.getAttribute('aria-hidden')!==hidden)musicLoader.setAttribute('aria-hidden',hidden);
+  if(musicLoader.getAttribute('aria-hidden')!==hidden){
+    musicLoader.setAttribute('aria-hidden',hidden);
+    if(tv)window.XStageRefreshLyricsLayout?.();
+  }
 }
 window.XStageSyncPreloadIndicator=syncPreloadIndicator;
 function updateTransport(){
