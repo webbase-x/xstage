@@ -119,6 +119,7 @@ class PlaybackApp(PerformanceFeatures,ClassicApp):
         for widget in (self, self.preview, self.video_frame, self.status_label):
             widget.bind('<Button-3>', self.show_context_menu)
         self.preview.bind('<Button-1>', lambda _: self.focus_song_input())
+        self.bind('<Button-1>', self.dismiss_search_on_click, add='+')
         self.surface.bind('<Configure>', self.layout_overlays)
         self.bind('<Motion>', self.pointer_motion, add='+')
         self.bind('<FocusIn>', lambda event: self.focus_song_input() if event.widget is self else None, add='+')
@@ -150,6 +151,7 @@ class PlaybackApp(PerformanceFeatures,ClassicApp):
         self.search_selected_title = tk.StringVar(value='ชื่อเพลง / ศิลปิน / รหัส / เนื้อร้อง')
         self.search_selected_meta = tk.StringVar(value='')
         self.search_selected_lyric = tk.StringVar(value='')
+        ttk.Button(self.search_header, text='×  Esc', command=self.hide_search).pack(side='right', anchor='n', padx=(8, 0))
         detail = ttk.Frame(self.search_header)
         detail.pack(side='left', fill='both', expand=True)
         self.search_title_label = ttk.Label(detail, textvariable=self.search_selected_title,
@@ -514,7 +516,7 @@ class PlaybackApp(PerformanceFeatures,ClassicApp):
         super().refresh_queue(select)
         if hasattr(self, 'search_action_var'):
             action = self.search_action_text()
-            self.search_action_var.set(f'↑ ↓ เลือกเพลง   {action}   Ctrl+Enter เล่นทันที   Esc ปิด')
+            self.search_action_var.set(f'↑ ↓ เลือกเพลง   {action}   Ctrl+Enter เล่นทันที   Esc / คลิกนอกกรอบ ปิด')
             if self.search_visible and not self.search_pending:
                 self.update_search_detail()
         if hasattr(self, 'transport_queue_var'):
@@ -974,6 +976,19 @@ class PlaybackApp(PerformanceFeatures,ClassicApp):
         self.search_entry.icursor('end')
         return 'break'
 
+    def dismiss_search_on_click(self, event):
+        """Dismiss only on clicks outside the search panel in this workspace."""
+        if not self.search_visible or event.widget.winfo_toplevel() is not self:
+            return
+        widget = event.widget
+        while widget is not None:
+            # The native entry is a sibling placed inside the search panel.
+            if widget is self.search_entry or widget is self.search_overlay:
+                return
+            widget = getattr(widget, 'master', None)
+        self.hide_search()
+        # Allow the original click to reach other controls.
+
     def hide_search(self):
         self._pending_search_action = None
         self.search_visible = False
@@ -1104,10 +1119,9 @@ class PlaybackApp(PerformanceFeatures,ClassicApp):
             step = 1
         else:
             return 'break'
-        self.songs.yview_scroll(step, 'units')
-        if step > 0 and self.songs.yview()[1] >= 1 - 1/max(1, len(self.songs.get_children())):
-            self.request_search_page()
-        return 'break'
+        # Match keyboard navigation: selection, detail and viewport advance
+        # together, including the asynchronous next-page boundary.
+        return self.navigate_search(step)
 
     def apply_search_page(self, revision, offset, rows, more, count):
         if revision != self.search_revision or not self._search_paging.accept(revision, offset, len(rows), more):

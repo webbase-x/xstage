@@ -58,8 +58,16 @@ class LiveCatalogActivationTests(unittest.TestCase):
             self.assertTrue(app.refresh_queue.called)
             events=[]
             try:
-                with patch("karaoke.portable_catalog_sync._digest",side_effect=AssertionError("song hash")):
+                with patch.dict("os.environ", {"LOCALAPPDATA": str(data)}), patch("karaoke.portable_catalog_sync._digest",side_effect=AssertionError("song hash")):
+                    # A file at the former install CACHE path guarantees that
+                    # any attempt to create that directory fails, even as admin.
+                    old_cache = home/"CACHE"
+                    if old_cache.is_dir():
+                        old_cache.rename(home/"old-cache")
+                    old_cache.write_text("protected install path")
                     online=export_portable(home,drive,progress=events.append)
+                    self.assertEqual(old_cache.read_text(), "protected install path")
+                    self.assertFalse(list((data/"X-Stage"/"Karaoke"/"CACHE").glob(".export-*")))
                 self.assertEqual(online,drive/"DB"/"songs.sqlite3")
                 self.assertIn("assets",[e["phase"] for e in events])
                 self.assertIn("copy",[e["phase"] for e in events])

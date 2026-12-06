@@ -65,3 +65,27 @@ class ArrowNavigationTests(unittest.TestCase):
         app=NS(play_queue_selected=Mock())
         for _ in range(5):PlaybackApp.queue_table_enter(app)
         app.play_queue_selected.assert_called_once()
+
+    def test_wheel_moves_selection_using_keyboard_navigation(self):
+        app=NS(search_pending=False,navigate_search=Mock(return_value='break'))
+        for event, step in [(NS(delta=-120),1),(NS(delta=120),-1),(NS(num=5),1),(NS(num=4),-1)]:
+            self.assertEqual(PlaybackApp.scroll_search(app,event),'break')
+            app.navigate_search.assert_called_with(step)
+        app.search_pending=True
+        PlaybackApp.scroll_search(app,NS(delta=-120))
+        self.assertEqual(app.navigate_search.call_count,4)
+
+    def test_outside_click_dismisses_only_main_search(self):
+        app=NS(search_visible=True,hide_search=Mock())
+        app.search_overlay=NS(master=app)
+        app.search_entry=NS(master=app)
+        for widget in (app.search_entry,NS(master=app.search_overlay)):
+            widget.winfo_toplevel=lambda:app
+            PlaybackApp.dismiss_search_on_click(app,NS(widget=widget))
+        app.hide_search.assert_not_called()
+        other=NS(master=None,winfo_toplevel=lambda:object())
+        PlaybackApp.dismiss_search_on_click(app,NS(widget=other))
+        app.hide_search.assert_not_called()
+        outside=NS(master=app,winfo_toplevel=lambda:app)
+        PlaybackApp.dismiss_search_on_click(app,NS(widget=outside))
+        app.hide_search.assert_called_once()
