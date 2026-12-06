@@ -157,9 +157,9 @@
   async function ensureRemoteLibraries(){
     if(typeof Peer==='function'&&typeof QRCode!=='undefined')return;
     remoteLibrariesPromise ||= (async()=>{
-      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1247','xstage-peerjs',()=>typeof Peer==='function');
+      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1248','xstage-peerjs',()=>typeof Peer==='function');
       if(typeof window.XStageEnsureQrLibrary==='function')await window.XStageEnsureQrLibrary();
-      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1247','xstage-qrcode',()=>typeof QRCode!=='undefined');
+      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1248','xstage-qrcode',()=>typeof QRCode!=='undefined');
     })();
     try{await remoteLibrariesPromise;}
     catch(error){remoteLibrariesPromise=null;throw error;}
@@ -291,6 +291,7 @@
       const max=action==='seek-position'?1000:100,n=Number(value);
       if(!el||el.disabled||typeof value!=='number'||!Number.isInteger(n)||n<0||n>max)
         throw Error('ค่าหรือตำแหน่งการเล่นไม่พร้อม');
+      if(action==='volume-set'&&typeof player!=='undefined')player.muted=false;
       el.value=String(n);el.dispatchEvent(new Event('input',{bubbles:true}));
       return 'ส่งค่าควบคุมไปยังจอ TV แล้ว';
     }
@@ -322,7 +323,7 @@
       platform:nativeTvMode?'android-tv':'web',
       playing:!!transport.src&&!transport.paused&&!transport.ended&&!state.userStopped,now:songSummary(state.loading?state.preparingSong:state.current),
       queue:state.queue.slice(0,150).map(songSummary),queueCount:state.queue.length,
-      volume:Math.round(Number(ui.volume.value)||0),muted:ui.player.muted,medley:!!state.medley,
+      volume:Math.round(Number(ui.volume.value)||0),muted:transport.muted,medley:!!state.medley,
       midiKey:String(ui.songKey?.textContent||"คีย์ —"),midiKeyEnabled:entry?.role==="owner"&&!!byId("midi-key-up")&&!byId("midi-key-up").disabled,
       repeat:!!ui.repeat?.checked,speed:Number(ui.speed?.value)||1,eqPreset:String(eq?.value||'auto'),eqActive:!!window.XStageEqIsActive?.(),
       tvPerformance:entry?.role==='owner'?window.XStageTvPerformance?.status?.()||null:null,
@@ -479,7 +480,7 @@
     else if(action==='next')playNext();
     else if(action==='volume-up'||action==='volume-down'){
       const next=Math.max(0,Math.min(100,Math.round(Number(ui.volume.value)||0)+(action==='volume-up'?5:-5)));
-      ui.volume.value=String(next);ui.volume.dispatchEvent(new Event('input',{bubbles:true}));audio.muted=false;
+      audio.muted=false;ui.volume.value=String(next);ui.volume.dispatchEvent(new Event('input',{bubbles:true}));
     }else if(action==='mute')audio.muted=!audio.muted;
     else if(action==='fullscreen-on')void setHostFullscreen(true,conn);
     else if(action==='fullscreen-off')void setHostFullscreen(false,conn);

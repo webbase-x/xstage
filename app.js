@@ -1245,7 +1245,16 @@ const player=new Proxy(nativePlayer,{
   set(target,prop,value){
     if(midiTransport.active){
       if(prop==='currentTime'){midiTransport.seek(value);return true;}
-      if(prop==='volume'){midiTransport.volume=Math.max(0,Math.min(1,Number(value)||0));return true;}
+      if(prop==='volume'){
+        const next=Math.max(0,Math.min(1,Number(value)||0));
+        if(next!==midiTransport.volume){midiTransport.volume=next;midiTransport.emit('volumechange');}
+        return true;
+      }
+      if(prop==='muted'){
+        const next=!!value;
+        if(target.muted!==next){target.muted=next;midiTransport.emit('volumechange');}
+        return true;
+      }
       if(prop==='playbackRate'){midiTransport.position=midiTransport.time();midiTransport.rate=Number(value)||1;midiTransport.startedAt=performance.now();midiTransport.emit('ratechange');return true;}
       if(prop==='loop'){midiTransport.loop=!!value;return true;}
     }
@@ -3918,12 +3927,12 @@ async function prepareXskPlayback(song,token,signal,onStatus=()=>{},prefetch=fal
       return null; // The song remains playable on demand when its turn arrives.
   }
   if(window.XStageBrowserMidi?.supportsRealtime?.()){
-    window.XStageBrowserMidi.parseMidi(midiBytes);
+    const parsedMidi=window.XStageBrowserMidi.parseMidi(midiBytes);
     onStatus(prefetch?'เพลง MIDI ถัดไปเตรียมข้อมูลพร้อมแล้ว':
       'MIDI/SoundFont พร้อมเล่นแบบเรียลไทม์');
     return {song,token,blob:null,lyrics:unpacked.document,
       liveMidi:midiBytes,liveFont:fontBytes,lateFont,
-      bytes:prefetch?midiBytes.byteLength:0};
+      parsedMidi:prefetch?null:parsedMidi,bytes:prefetch?midiBytes.byteLength:0};
   }
   onStatus('กำลังสังเคราะห์ MIDI ของ XSK2 ด้วย SoundFont…');
   const verifiedBank=await ensureMidiInstrumentBank(fontBytes,lateFont,token,
@@ -4206,7 +4215,7 @@ function scheduleQueuePreload(){
   if(state.queuePreparedCache.size>=quota)return;
   // Start the next requested track's download on the next event-loop turn.
   // Do not delay a warm queue behind the random-medley scheduler.
-  state.queuePreloadTimer=setTimeout(()=>{void preloadFirstQueueSong(next,state.token);},0);
+  state.queuePreloadTimer=setTimeout(()=>{state.queuePreloadTimer=null;void preloadFirstQueueSong(next,state.token);},0);
 }
 function resetDiskQueuePreload(){
   clearTimeout(state.diskQueueTimer);state.diskQueueTimer=null;
@@ -4250,7 +4259,8 @@ function scheduleDiskQueuePreload(){
   // disk queue runs serially after it and never raises its RAM allowance.
   state.diskQueueTimer=setTimeout(()=>{
     if(state.queue[0]!==next||state.loading||state.queuePreload||
-       (native&&!state.queuePreloadSkipped.has(next)&&!state.queuePreparedCache.has(next)&&!deferNativeBackgroundPreparation())){
+       (native&&state.queuePreloadTimer&&!state.queuePreloadSkipped.has(next)&&!state.queuePreparedCache.has(next)&&!deferNativeBackgroundPreparation()&&
+        Number(window.XStageMemory?.plan(memoryResources()).queueLimit)>0)) {
       if(state.queue.includes(next))scheduleDiskQueuePreload();
       return;
     }
@@ -4582,17 +4592,17 @@ function playNext(){
   const pendingMedley=!queued&&song&&state.medleyPrefetch?.song===song
     ?state.medleyPrefetch:null;
   if(pendingMedley)state.medleyPrefetch=null;
-  const nextIsMidi=!!song&&!!(getFileId(song.midi)||getFileId(song.xmid)||getFileId(song.xsk));
+  const nextIsMidi=!!song&&!!(getFileId(song.midi)||getFileId(song.xmid)||getFileId(song.xsk)||song.midi?.path||song.xmid?.path||song.xsk?.path);
   window.XStageIOSMidiAudio?.keepPlayingBetweenSongs?.(nextIsMidi);
   stopSoundFontFill();
   const readyMidi=preparedQueued?.liveMidi||(!queued&&state.medleyCache?.song===song&&state.medleyCache.liveMidi);
   const nativeTv=!!window.XStageNativeAudioBypass?.();
-  if(song&&!state.userPaused&&!state.userStopped&&(!nativeTv||readyMidi?.byteLength)){
+  if(song&&!state.userPaused&&!state.userStopped&&(!nativeTv||nextIsMidi||readyMidi?.byteLength)){
     // The outgoing GM/GS Worklet continues a subtle rhythm during the
     // next song's preparation. It is detached from the old transport and
     // stops when the new audio begins (or after its own safety timeout).
     try{
-      const fill=state.liveMidiPlayback?.beginTransitionFill?.({rhythm:!nativeTv});
+      const fill=state.liveMidiPlayback?.beginTransitionFill?.({rhythm:true,alignNextBeat:nativeTv&&nextIsMidi});
       if(fill?.stop){
         state.transitionFill=fill;
         state.liveMidiPlayback=null;
@@ -4743,7 +4753,7 @@ window.XStageHardwareTransport=action=>{
 function togglePlayback(){
   try{window.XStageIOSMidiAudio?.activate?.();}catch{}
   try{window.XStageBrowserMidi?.unlockAudio?.();}catch{}
-  if(state.loading)return;
+  if(state.loading){if(state.transitionFill){stopSoundFontFill();state.userPaused=true;state.controller?.abort();}return;}
   // iOS can report a running virtual transport with silent output after
   // lock-screen wake. A tap on Play must recover the audio route, not pause
   // the song and force the user to tap twice.
@@ -4903,6 +4913,7 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
       audio=ready.blob;lyrics=ready.lyrics;liveMidiBytes=ready.liveMidi||null;
       liveFontBytes=ready.liveFont||null;
       lateFontPromise=ready.lateFont||null;
+      parsedLiveMidi=ready.parsedMidi||null;
     }else{
       [audio,lyrics]=await boundedPlaybackTask(Promise.all([
         loadMedia(),
@@ -4960,7 +4971,7 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
         getProgram:()=>{const value=$('midi-instrument')?.value;return value===''?null:Number(value);}
       };
       const professionalOptions={
-        signal:controller.signal,
+        signal:controller.signal,parsedMidi:parsedLiveMidi,
         onStatus:message=>{if(request===state.requestId&&!state.liveMidiPlayback)setPlayStatus(message);}
       };
       // Keep the first notes silent until the real GM/GS sample bank and
@@ -4975,7 +4986,7 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
       if(handoff?.prepareNextMidi){
         try{
           professional=await handoff.prepareNextMidi(
-            liveMidiBytes,liveFontBytes,{signal:controller.signal});
+            liveMidiBytes,liveFontBytes,{signal:controller.signal,parsedMidi:parsedLiveMidi});
         }catch(error){
           if(error?.name==='AbortError')throw error;
           console.warn('Warm GM medley handoff unavailable:',error);
@@ -5118,9 +5129,8 @@ function syncPreloadIndicator(){
   const musicLoader=document.getElementById('music-loader');
   if(!musicLoader)return;
   const tv=isNativeAndroidTvMode();
-  const background=tv&&!!(state.queuePreload||state.diskQueueTask||state.medleyPrefetch);
-  ui.stage.classList.toggle('queue-preloading',background);
-  const hidden=String(!state.loading&&!background);
+  ui.stage.classList.toggle('queue-preloading',false);
+  const hidden=String(tv||!state.loading);
   if(musicLoader.getAttribute('aria-hidden')!==hidden){
     musicLoader.setAttribute('aria-hidden',hidden);
     if(tv)window.XStageRefreshLyricsLayout?.();
@@ -5328,8 +5338,7 @@ function tvLyricGeometry(w,h,now){
   const gap=12*factor;
   const bottom=Math.min(h-gap,transport?(transport.top-canvas.top)*factor-gap:h-gap,
     keyboard?(keyboard.top-canvas.top)*factor-gap:h-gap);
-  const loader=(state.loading||state.queuePreload||state.diskQueueTask||state.medleyPrefetch)?rect('#music-loader'):null;
-  const top=Math.max(gap,qr?(qr.bottom-canvas.top)*factor+gap:gap,piano?(piano.bottom-canvas.top)*factor+gap:gap,loader?(loader.bottom-canvas.top)*factor+gap:gap);
+  const top=Math.max(gap,qr?(qr.bottom-canvas.top)*factor+gap:gap,piano?(piano.bottom-canvas.top)*factor+gap:gap);
   const font=Math.min(76,w*.062,h*.14)*scale;
   const next=Math.min(h*.78,bottom-font*.85),current=next-font*1.45;
   const fit=fitTvLyricBand(top,bottom,current,next,font);
@@ -5720,7 +5729,7 @@ function ensureAndroidTvQrLibrary(){
     if(stale)stale.remove();
     const script=document.createElement('script');
     script.id='xstage-qrcode';
-    script.src='./assets/vendor/qrcode.min.js?v=1247';
+    script.src='./assets/vendor/qrcode.min.js?v=1248';
     script.async=true;
     let done=false;
     const finish=error=>{
@@ -6347,14 +6356,15 @@ ui.volume.addEventListener('input',()=>{
   const bridge=window.XStageWindowsVolumeBridge;
   const percent=Math.max(0,Math.min(100,Number(ui.volume.value)||0));
   player.volume=karaokeOutputGain();
+  state.transitionFill?.setVolume?.(player.volume,player.muted);
   if(bridge?.connected&&!bridge.syncing)bridge.setVolume(percent);
   saveUiPrefs({volume:percent});
 });
 ui.repeat.addEventListener('change',()=>{player.loop=ui.repeat.checked;saveUiPrefs({repeat:ui.repeat.checked});});
-player.addEventListener('volumechange',()=>saveUiPrefs(
-  window.XStageWindowsVolumeBridge?.connected
-    ?{volume:Number(ui.volume.value)||0,muted:false}
-    :{volume:Math.round(player.volume*100),muted:player.muted}));
+player.addEventListener('volumechange',()=>{
+  state.transitionFill?.setVolume?.(karaokeOutputGain(),player.muted);
+  saveUiPrefs({volume:Math.max(0,Math.min(100,Number(ui.volume.value)||0)),muted:!!player.muted});
+});
 ui.seek.addEventListener('input',()=>{const d=Number.isFinite(player.duration)?player.duration:Number(state.current?.duration)||0;if(d>0)player.currentTime=d*Number(ui.seek.value)/1000;updateTransport();});
 ui.fullscreen.addEventListener('click',async()=>{
   try{

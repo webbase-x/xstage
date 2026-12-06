@@ -71,7 +71,7 @@ repeat.player.loop=true;
 await repeat.player.play();
 repeat.advance(26000);
 assert.equal(repeat.ended(),0,'Repeat mode must never trigger the next song');
-assert.ok(app.includes('setTimeout(()=>{void preloadFirstQueueSong(next,state.token);},0)'),
+assert.ok(app.includes('setTimeout(()=>{state.queuePreloadTimer=null;void preloadFirstQueueSong(next,state.token);},0)'),
   'The next requested song starts downloading without a speculative delay');
 assert.ok(app.includes('reader.cancel()'),'A large Drive stream is cancelled at the RAM limit');
 console.log('PASS: prepared queue/medley, verified silent MIDI tail, no premature end, loop safety, bounded stream');

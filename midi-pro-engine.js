@@ -47,7 +47,7 @@ async function preload({onStatus=()=>{}}={}){
   })().catch(error=>{preloadPromise=null;throw error;});
   return preloadPromise;
 }
-async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
+async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=null}={}){
   if(!available())throw Error('เบราว์เซอร์ไม่รองรับ AudioWorklet');
   if(!fontBytes?.byteLength)throw Error('ต้องเลือก SoundFont ก่อนใช้งานตัวเล่นคุณภาพสูง');
   if(signal?.aborted)throw new DOMException('ยกเลิก','AbortError');
@@ -57,7 +57,7 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
   await preload({onStatus});
   if(signal?.aborted)throw new DOMException('ยกเลิก','AbortError');
   let [{WorkletSynthesizer,Sequencer},parsed]=await Promise.all([
-    load(),Promise.resolve(scope.XStageBrowserMidi.parseMidi(source))
+    load(),Promise.resolve(parsedMidi||scope.XStageBrowserMidi.parseMidi(source))
   ]);
   if(typeof WorkletSynthesizer!=='function')throw Error('ไฟล์ SpessaSynth ไม่สมบูรณ์');
   const Ctor=scope.AudioContext||scope.webkitAudioContext;
@@ -306,9 +306,14 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
         try{sequencer.eventHandler?.addEvent?.('songEnded',finishListenerId,naturalEnd);}
         catch(error){console.warn('MIDI end-of-song callback unavailable:',error);}
 
-        const updateVolume=()=>{
-          master.gain.value=(player.muted?0:clamp(Number(player.volume)||0,0,1))*.92;
+        const setOutputVolume=(volume,muted)=>{
+          const gain=(muted?0:clamp(Number(volume)||0,0,1))*.92;
+          if(typeof master.gain.setTargetAtTime==='function'&&Number.isFinite(ctx.currentTime)){
+            master.gain.cancelScheduledValues?.(ctx.currentTime);
+            master.gain.setTargetAtTime(gain,ctx.currentTime,.012);
+          }else master.gain.value=gain;
         };
+        const updateVolume=()=>setOutputVolume(player.volume,player.muted);
         const applyKey=()=>{
           const shift=clamp(Math.trunc(Number(getTranspose())||0),-12,12);
           if(shift===shiftApplied)return;
@@ -378,7 +383,7 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
           updateVolume();
         };
         const listeners=[['play',play],['pause',pause],['ended',pause],
-          ['seeking',seek],['ratechange',rate],['xstage-midi-transpose',change]];
+          ['seeking',seek],['ratechange',rate],['volumechange',updateVolume],['xstage-midi-transpose',change]];
         for(const [name,fn] of listeners)player.addEventListener(name,fn);
         scope.document?.addEventListener?.('visibilitychange',visibility);
         scope.addEventListener?.('focus',visibility);
@@ -399,7 +404,7 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
           try{sequencer.pause();}catch{}
           detachPlayback();dispose();
         };
-        const beginTransitionFill=({rhythm=true}={})=>{
+        const beginTransitionFill=({rhythm=true,alignNextBeat=false}={})=>{
           if(disposed||stopped||fullyReleased)return null;
           let transferred=false;
           stopped=true;started=false;
@@ -413,14 +418,17 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
             void mediaOutput?.resume?.();
           }catch{}
           let last=-1;
-          const start=Date.now();
+          let bridgeMuted=!!player.muted;
+          const bridgeVolume=(volume,muted)=>{bridgeMuted=!!muted;setOutputVolume(volume,muted);};
+          let period=bridgeBeat/Math.max(.25,Number(player.playbackRate)||1);
+          let start=Date.now();
           const tick=()=>{
             if(fullyReleased||disposed)return;
             const elapsed=(Date.now()-start)/1000;
-            const index=Math.floor(elapsed/bridgeBeat);
+            const index=Math.floor(elapsed/period);
             if(index!==last){
               last=index;
-              beat(index);
+              if(!bridgeMuted)beat(index);
             }
           };
           // A failed/no-network next song must never leave SoundFont
@@ -431,7 +439,7 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
           // the worklet lifetime to avoid an endless unattended drum loop.
           bridgeDeadline=setTimeout(releaseEngine,rhythm?60000:15000);
           if(rhythm)tick();
-          const prepareNextMidi=async(nextSource,bank,{signal:nextSignal=null}={})=>{
+          const prepareNextMidi=async(nextSource,bank,{signal:nextSignal=null,parsedMidi=null}={})=>{
             if(fullyReleased||disposed||transferred)
               throw Error('ตัวสังเคราะห์เสียงสำหรับส่งต่อเพลงไม่พร้อม');
             if(!nextSource?.byteLength||!bank?.byteLength)
@@ -447,7 +455,7 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
             const midi=nextSource instanceof Uint8Array?nextSource:
               new Uint8Array(nextSource);
             if(String.fromCharCode(...midi.subarray(0,4))!=='MThd')return null;
-            const newParsed=scope.XStageBrowserMidi.parseMidi(midi);
+            const newParsed=parsedMidi||scope.XStageBrowserMidi.parseMidi(midi);
             const binary=midi.buffer.slice(midi.byteOffset,
               midi.byteOffset+midi.byteLength);
             // Transition drums use the already-running synth while the
@@ -455,6 +463,39 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
             await loadSequencerSong(binary,nextSignal,'xstage-midi-handoff-song-ready');
             if(nextSignal?.aborted)throw new DOMException('ยกเลิก','AbortError');
             if(fullyReleased||disposed)throw Error('ยกเลิกการส่งต่อ SoundFont แล้ว');
+            if(rhythm&&alignNextBeat){
+              // Enter the next song on a count-in beat at its own initial tempo.
+              // One bounded beat only; no new synth or extra audio buffer.
+              let initialTempo=500000;
+              for(const point of newParsed.tempoMap||[]){
+                if(Number(point.seconds)>0)break;
+                if(Number(point.tempo)>=10000&&Number(point.tempo)<=10000000)initialTempo=Number(point.tempo);
+              }
+              const incomingPeriod=Math.min(1.15,clamp(initialTempo/1000000,.28,1.15)/Math.max(.25,Number(player.playbackRate)||1));
+              const middlePeriod=(Math.min(period,1.15)+incomingPeriod)/2;
+              if(bridgeTimer!==null){clearInterval(bridgeTimer);bridgeTimer=null;}
+              const waitBeat=seconds=>new Promise((resolve,reject)=>{
+                let timer;
+                const cleanup=()=>{clearTimeout(timer);nextSignal?.removeEventListener?.('abort',abort);};
+                const abort=()=>{cleanup();reject(new DOMException('Aborted','AbortError'));};
+                if(nextSignal?.aborted){abort();return;}
+                nextSignal?.addEventListener?.('abort',abort,{once:true});
+                timer=setTimeout(()=>{cleanup();resolve();},Math.round(seconds*1000));
+              });
+              const waitRemaining=Math.min(Math.max(0,period-(Date.now()-start)/1000+Math.floor((Date.now()-start)/1000/period)*period),1.15);
+              if(waitRemaining>0.02)await waitBeat(waitRemaining);
+              if(nextSignal?.aborted||fullyReleased||disposed)throw new DOMException('Aborted','AbortError');
+              if(!bridgeMuted)beat(2);
+              await waitBeat(middlePeriod);
+              if(nextSignal?.aborted||fullyReleased||disposed)throw new DOMException('Aborted','AbortError');
+              if(!bridgeMuted)beat(0);
+              await waitBeat(incomingPeriod);
+              if(nextSignal?.aborted||fullyReleased||disposed)throw new DOMException('Aborted','AbortError');
+              stopBridgeTimer();
+              for(const timer of noteOffTimers)clearTimeout(timer);
+              noteOffTimers.clear();
+              for(const note of [36,38,42])try{synth.noteOff(9,note);}catch{}
+            }
             parsed=newParsed;
             sequencer.loopCount=0;
             transferred=true;
@@ -462,6 +503,7 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
           };
           return {
             prepareNextMidi,
+            setVolume:bridgeVolume,
             stop(){
               if(!transferred){releaseEngine();return;}
               // Transferred synth now belongs to the new song. Stop only
