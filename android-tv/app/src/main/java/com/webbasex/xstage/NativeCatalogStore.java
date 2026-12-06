@@ -563,11 +563,11 @@ final class NativeCatalogStore implements AutoCloseable {
                     from="meta";where="1=1";args.clear();
                     for(String word:term.split(" ")){where+=" AND instr(combined,?)>0";args.add(word);}
                     total=Long.parseLong(scalar(searchIndex,"SELECT COUNT(*) FROM "+from+" WHERE "+where,args.toArray(new String[0])));
-                    // If the FTS result differed, disable this index for the
-                    // session; do not combine two incompatible page cursors.
-                    if(total>0){searchIndex.close();searchIndex=null;countedTerm="";return null;}
                 }
-                countedTerm = term; countedTotal = total;
+                // When using exact metadata rather than the FTS acceleration
+                // index, recount on the next page to preserve the same query.
+                countedTerm = from.equals("meta")&&!match.isEmpty() ? "" : term;
+                countedTotal = total;
             }
             String order = "CASE WHEN code=? THEN 0 WHEN title=? THEN 10 WHEN instr(title,?)=1 THEN 20 WHEN instr(code,?)=1 THEN 30 WHEN artist=? THEN 40 WHEN instr(artist,?)=1 THEN 50 ELSE 60 END";
             for(int i=0;i<6;i++) args.add(term);
