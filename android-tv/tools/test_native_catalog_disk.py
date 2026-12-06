@@ -58,7 +58,7 @@ class NativeCatalogDiskContract(unittest.TestCase):
         import unicodedata
         source = SOURCE.read_text(encoding="utf-8")
         self.assertIn('normalize(c.getString(2))', source)
-        self.assertIn('".search-v2.db"', source)
+        self.assertIn('".search-v3.db"', source)
         self.assertIn("replace(lower(coalesce(", source)
         db = sqlite3.connect(":memory:")
         try:
@@ -79,6 +79,28 @@ class NativeCatalogDiskContract(unittest.TestCase):
             db.execute("CREATE TABLE meta (songid INTEGER, combined TEXT)")
             db.executemany("INSERT INTO meta VALUES(?,?)", [(row[0], unicodedata.normalize("NFKC", " ".join(str(v or '') for v in row[1:4])).lower()) for row in rows if row[4]])
             self.assertEqual(db.execute("SELECT songid FROM meta WHERE instr(combined,?)>0 ORDER BY songid",(term,)).fetchall(), [(i,) for i in ids])
+        finally:
+            db.close()
+
+    def test_thai_title_spacing_and_invisible_characters(self):
+        import unicodedata
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertIn('title.replace(" ", "")', source)
+        self.assertIn("new int[]{8203,8204,8205,65279}", source)
+        db = sqlite3.connect(":memory:")
+        try:
+            db.execute("CREATE TABLE songs(id INTEGER PRIMARY KEY, code TEXT, title TEXT, artist TEXT, playable INTEGER)")
+            titles = ["น้ำตาโนราห์","น้ำตา โนราห์","น้ำตา\u200bโนราห์","น้ำตา\u00a0โนราห์","น้ำตา\tโนราห์","น้ำตาเทียน"]
+            db.executemany("INSERT INTO songs VALUES(?,?,?,?,1)", [(i,str(i),title,None) for i,title in enumerate(titles,1)])
+            fields=[]
+            for field in ("code","title","artist"):
+                v="replace(lower(coalesce("+field+",'')),'ำ','ํา')"
+                for ch in (8203,8204,8205,65279): v="replace("+v+",char("+str(ch)+"),'')"
+                for ch in (9,10,13,160,8239,12288): v="replace("+v+",char("+str(ch)+"),' ')"
+                fields.append(v)
+            combined="("+"||' '||".join(fields+["replace("+v+",' ','')" for v in fields])+")"
+            q=unicodedata.normalize("NFKC","น้ำตาโนราห์")
+            self.assertEqual(db.execute("SELECT id FROM songs WHERE playable=1 AND instr("+combined+",?)>0 ORDER BY id",(q,)).fetchall(),[(i,) for i in range(1,6)])
         finally:
             db.close()
 
