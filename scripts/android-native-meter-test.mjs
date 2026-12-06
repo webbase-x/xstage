@@ -123,6 +123,17 @@ function fakeEnvironment({native=true,captureSupported=true}={}){
 {
   const t=fakeEnvironment();
   t.emit('playing');assert.equal(t.contexts(),1);
+  assert.equal(t.window.XStageTvPerformance.setMode('audio'),true);
+  assert.equal(t.window.XStageTvPerformance.status().audioPriority,true);
+  assert.equal(t.window.XStageNativeMeterStatus().active,false);
+  t.emit('playing');assert.equal(t.contexts(),1);
+  assert.equal(t.window.XStageTvPerformance.setMode('auto'),true);
+  assert.equal(t.contexts(),2);
+  assert.equal(t.window.XStageTvPerformance.setMode('invalid'),false);
+}
+{
+  const t=fakeEnvironment();
+  t.emit('playing');assert.equal(t.contexts(),1);
   t.emit('waiting');assert.equal(t.closed(),1);assert.equal(t.stops(),1);
   assert.equal(t.window.XStageNativeMeterStatus().active,false);
   t.emit('canplay');assert.equal(t.contexts(),1,'do not reopen capture while buffering');
