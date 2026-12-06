@@ -389,18 +389,24 @@ final class NativeCatalogStore implements AutoCloseable {
                 activeRevision.equals(revision), "Catalog session changed");
     }
 
+    private static final java.util.regex.Pattern INVISIBLE = java.util.regex.Pattern.compile("[\\u200B\\u200C\\u200D\\uFEFF]");
+    private static final java.util.regex.Pattern SPACES = java.util.regex.Pattern.compile("[\\s\\p{Z}]+");
     private static String normalize(String value) {
-        return Normalizer.normalize(value == null ? "" : value, Normalizer.Form.NFKC)
-                .toLowerCase(Locale.ROOT).replaceAll("[\\u200B\\u200C\\u200D\\uFEFF]", "")
-                .replaceAll("[\\s\\p{Z}]+", " ").trim();
+        String text = Normalizer.normalize(value == null ? "" : value, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT);
+        return SPACES.matcher(INVISIBLE.matcher(text).replaceAll("")).replaceAll(" ").trim();
     }
 
     // Shared tolerant alias: ignore Thai tone marks and common separators,
     // but preserve vowels and the original display metadata.
     private static final int[] SEARCH_IGNORED = {32,3656,3657,3658,3659,46,44,95,45,8211,8212,40,41,91,93,123,125,39,8217};
     private static String compact(String value) {
-        for (int ch : SEARCH_IGNORED) value = value.replace(String.valueOf((char) ch), "");
-        return value;
+        StringBuilder result = new StringBuilder(value.length());
+        for(int i=0;i<value.length();i++){
+            char ch=value.charAt(i);boolean ignore=false;
+            for(int excluded:SEARCH_IGNORED)if(ch==excluded){ignore=true;break;}
+            if(!ignore)result.append(ch);
+        }
+        return result.toString();
     }
     private static String[] searchWords(String term) {
         ArrayList<String> words = new ArrayList<>();
@@ -422,8 +428,7 @@ final class NativeCatalogStore implements AutoCloseable {
                 "WHEN instr(" + title + ",?)=1 THEN 20 WHEN instr(" + code + ",?)=1 THEN 30 " +
                 "WHEN " + artist + "=? THEN 40 WHEN instr(" + artist + ",?)=1 THEN 50 " +
                 "WHEN instr(" + title + ",?)>0 THEN 60 WHEN instr(" + artist + ",?)>0 THEN 70 " +
-                "WHEN instr(" + code + ",?)>0 THEN 80 WHEN " + "folded_title" +
-                " LIKE ? ESCAPE '!' THEN 90 ELSE 100 END";
+                "WHEN instr(" + code + ",?)>0 THEN 80 WHEN folded_title LIKE ? ESCAPE '!' THEN 90 ELSE 100 END";
     }
     private static void appendSearchOrderArgs(ArrayList<String> args, String term) {
         for (int i=0;i<9;i++) args.add(term);
@@ -700,7 +705,7 @@ final class NativeCatalogStore implements AutoCloseable {
             if (!item.equals(activeFile) && item.isFile() &&
                     (item.getName().endsWith(".sqlite3") || item.getName().endsWith(".part") ||
                      (item.getName().endsWith(".verified") && !item.equals(stampFile(activeFile))) ||
-                     (item.getName().endsWith(INDEX_SUFFIX) && !item.equals(indexFile(activeFile))))) item.delete();
+                     (item.getName().matches(".*\\\.search-v[0-9]+\\\.db") && !item.equals(indexFile(activeFile))))) item.delete();
         }
     }
 
