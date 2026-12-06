@@ -1,6 +1,6 @@
 """An independent Windows karaoke player, implemented with Python's standard library."""
 
-__version__ = "1.1.2"
-__build__ = 1102
+__version__ = "1.1.3"
+__build__ = 1103
 APP_NAME = "X-Stage Karaoke PC"
 DISPLAY_NAME = f"{APP_NAME} v{__version__} (Build {__build__})"
