@@ -103,7 +103,7 @@
   }
   function queueSearchViewport(){if(searchFocus&&!focusFrame)focusFrame=requestAnimationFrame(syncSearchViewport);}
   function enterSearchFocus(){
-    if(searchFocus||!matchMedia('(max-width:900px) and (pointer:coarse)').matches)return;
+    if(searchFocus||!matchMedia('(pointer:coarse)').matches)return;
     searchFocus=true;focusScrollY=window.scrollY;keyboardSeen=false;
     largestViewport=Math.max(window.innerHeight,window.visualViewport?.height||0);
     focusRoot.classList.add('remote-search-focus');searchDone.hidden=false;
@@ -340,7 +340,8 @@
       const artist=document.createElement('small');artist.textContent=String(item.artist||'');
       const btn=document.createElement('button');btn.type='button';btn.className='remote-request-button';btn.textContent=preview?'กำลังตรวจสอบ…':'เพิ่มเข้าคิวเพลง';
       if(preview){btn.disabled=true;btn.dataset.preview='true';}
-      btn.addEventListener('pointerdown',event=>{if(searchFocus&&document.activeElement===search)event.preventDefault();});
+      // Preserve focus on mouse click without cancelling touch scrolling.
+      btn.addEventListener('mousedown',event=>{if(searchFocus&&document.activeElement===search)event.preventDefault();});
       btn.addEventListener('click',()=>{
         if(preview)return;
         if(!ready){report('จอ TV ยังไม่พร้อม กรุณารอให้เปิดคลังเพลง');return;}
