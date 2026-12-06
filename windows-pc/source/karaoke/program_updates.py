@@ -39,9 +39,9 @@ def validate_manifest(info, current, current_build=0):
     latest_parts = version_tuple(latest)
     current_parts = version_tuple(current)
     latest_build = info.get('build', 0)
-    if not isinstance(latest_build, int) or latest_build < 0:
+    if type(latest_build) is not int or latest_build < 0:
         raise ValueError('Invalid Windows build metadata')
-    if latest_parts < current_parts or (latest_parts == current_parts and latest_build <= current_build):
+    if latest_parts < current_parts or (current_build > 0 and latest_build <= current_build) or (latest_parts == current_parts and latest_build <= current_build):
         return None
     name = str(info.get('installer_file', ''))
     digest = str(info.get('sha256', ''))
