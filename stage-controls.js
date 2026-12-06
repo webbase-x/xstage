@@ -430,16 +430,17 @@
     limits.push(now);
     const singerName=String(msg.singer||'ไม่ระบุชื่อ').trim().slice(0,45)||'ไม่ระบุชื่อ';
     const noteText=String(msg.note||'').trim().slice(0,90);
-    const queued={...song,queueSinger:singerName};
+    const receiptId=++sequence;
+    const queued={...song,queueSinger:singerName,remoteReceiptId:receiptId};
     const wasEmpty=state.queue.length===0;
     // A stalled, paused or temporarily source-less track still owns the stage.
     // Only a truly idle/finished or explicitly stopped transport may auto-start.
     const inactive=!state.loading&&!state.preparingSong&&(!state.current||ui.player.ended||state.userStopped===true);
     addToQueue(queued);const playImmediately=wasEmpty&&inactive;
-    activity.push({title:song.title||song.code,singer:singerName,note:noteText,result:playImmediately?'กำลังเริ่มเล่น':'เพิ่มเข้าคิว'});
+    activity.push({receiptId,title:song.title||song.code,singer:singerName,note:noteText,result:playImmediately?'กำลังเริ่มเล่น':'เพิ่มเข้าคิว',playbackState:playImmediately?'loading':'queued'});
     if(activity.length>30)activity.shift();redrawActivity();
     // Do not claim that the audio is playing until HTMLAudioElement.play() succeeds.
-    send(conn,{type:'request-received',id:++sequence,requestId,title:String(song.title||''),result:playImmediately?'starting':'queued'});
+    send(conn,{type:'request-received',id:receiptId,requestId,title:String(song.title||''),result:playImmediately?'starting':'queued'});
     if(playImmediately)playNext();
     broadcastStatus();
   }
@@ -839,7 +840,13 @@
     if(!session)return;
     const detail=event?.detail||{};
     const payload={type:'playback-status',state:String(detail.state||''),
+      receiptId:Number.isSafeInteger(detail.receiptId)?detail.receiptId:null,
       title:String(detail.title||''),message:String(detail.message||'')};
+    const record=activity.find(item=>item.receiptId===payload.receiptId);
+    const labels={loading:'กำลังเตรียมเพลง',playing:'กำลังเล่น',completed:'เล่นจบแล้ว',skipped:'ข้ามเพลงแล้ว',cancelled:'ยกเลิกแล้ว',blocked:'รอเริ่มเล่น',error:'เล่นไม่สำเร็จ'};
+    if(record&&!['completed','skipped','cancelled','error'].includes(record.playbackState)&&labels[payload.state]){
+      record.playbackState=payload.state;record.result=labels[payload.state];redrawActivity();
+    }
     for(const entry of session.connections.values())
       if(entry.approved)send(entry.conn,payload);
   });
