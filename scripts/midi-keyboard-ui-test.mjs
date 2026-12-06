@@ -203,11 +203,13 @@ console.log('PASS: menu MIDI keyboard, no stage toolbar button, PC instrument pa
  const flags=new Map(),attrs=new Map();
  const model={loading:false,queuePreload:null,diskQueueTask:null,medleyPrefetch:null};
  const loader={getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v)};
- const sync=new Function('state','document','ui','isNativeAndroidTvMode',app.slice(a,b)+'return syncPreloadIndicator;')(model,{getElementById:()=>loader},{stage:{classList:{toggle:(k,v)=>flags.set(k,v)}}},()=>true);
+ let layoutRefreshes=0;
+ const sync=new Function('state','document','ui','isNativeAndroidTvMode','window',app.slice(a,b)+'return syncPreloadIndicator;')(model,{getElementById:()=>loader},{stage:{classList:{toggle:(k,v)=>flags.set(k,v)}}},()=>true,{XStageRefreshLyricsLayout:()=>{layoutRefreshes++;}});
  sync();assert.equal(attrs.get('aria-hidden'),'true');
  model.queuePreload={};sync();assert.equal(flags.get('queue-preloading'),true);assert.equal(attrs.get('aria-hidden'),'false');
  model.queuePreload=null;model.diskQueueTask={};sync();assert.equal(attrs.get('aria-hidden'),'false');
  model.diskQueueTask=null;sync();assert.equal(attrs.get('aria-hidden'),'true');
  model.loading=true;sync();assert.equal(attrs.get('aria-hidden'),'false');
+ const refreshCount=layoutRefreshes;sync();assert.equal(layoutRefreshes,refreshCount,'unchanged indicator must not repaint lyrics');
  console.log('PASS: preload graphic follows foreground and background tasks');
 }

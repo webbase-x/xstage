@@ -105,3 +105,16 @@ assert.equal(await changedFont.prepareNextMidi(midi(4),Uint8Array.of(4,5)),null,
 changedFont.stop();
 assert.equal(destroyed,2,'Untransferred old synth must be released normally');
 console.log('PASS: MIDI medley reuses one SoundFont and Sequencer; bridge never destroys next track; switched bank is rejected');
+
+// TV mode reuses the loaded bank without generating extra drum notes or rhythmic timers.
+const tvReady=await scope.XStageProMidi.prepare(midi(5),bank);
+const tvFirst=tvReady.attach(player,{});
+const drumBefore=drums,synthBefore=synths,bankBefore=bankLoads;
+const tvFill=tvFirst.beginTransitionFill({rhythm:false});
+assert.equal(drums,drumBefore,'Silent TV handoff must not generate transition notes');
+const tvNext=await tvFill.prepareNextMidi(midi(6),bank);
+assert.equal(tvNext,tvReady);
+const tvSecond=tvNext.attach(player,{});tvFill.stop();
+assert.equal(synths,synthBefore);assert.equal(bankLoads,bankBefore);
+tvSecond.dispose();assert.equal(listeners.size,0);
+console.log('PASS: TV silent medley handoff reuses the same synthesizer and bank');
