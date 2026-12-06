@@ -306,6 +306,7 @@
       catalogMessage:entry?.role==='owner'?String(ui.libraryState?.textContent||'').slice(0,500):'',
       libraryRoot:entry?.role==='owner'?String(state.libraryRootId||''):'',
       catalogDbFolder:entry?.role==='owner'?String(state.catalogDbDirId||''):'',
+      catalogIdentity:entry?.role==='owner'&&remoteCatalogReady()?{generation:String(state.catalogGeneration||''),revision:String(state.nativeCatalog?.revision||''),disk:!!state.nativeCatalog}:null,
       platform:nativeTvMode?'android-tv':'web',
       playing:!!ui.player.src&&!ui.player.paused,now:songSummary(state.current),
       queue:state.queue.slice(0,150).map(songSummary),queueCount:state.queue.length,
