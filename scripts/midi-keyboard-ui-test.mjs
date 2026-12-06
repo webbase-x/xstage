@@ -160,3 +160,18 @@ console.log('PASS: menu MIDI keyboard, no stage toolbar button, PC instrument pa
   window.XStageRefreshLyricsLayout();frames.shift()(150);assert.equal(paints,3,'Keyboard layout forces a new paint');
   player.paused=true;schedule();frames.shift()(155);assert.equal(paints,4,'Pause and seek remain immediately visible');
 }
+
+// Move both lyric lines down together, clamped above the actual transport.
+{
+  const start=app.indexOf('function lowerTvLyricPair('),end=app.indexOf('function drawLyrics(){',start);
+  assert.ok(start>=0&&end>start);
+  const lower=new Function(app.slice(start,end)+'return lowerTvLyricPair;')();
+  assert.deepEqual(lower(300,400,70,800),{current:401.5,next:501.5});
+  for(const [current,next,font,bottom] of [[280,380,70,500],[100,170,50,240],[320,420,70,460]]){
+    const result=lower(current,next,font,bottom);
+    assert.ok(result.current>=current);
+    assert.ok(Math.abs((result.next-result.current)-(next-current))<1e-6);
+    assert.ok(result.next<=Math.max(next,bottom-font*.85)+1e-6);
+  }
+  assert.ok(app.includes('lyricCenter=w/2;lyricWidth=w*.91'));
+}
