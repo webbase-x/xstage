@@ -35,6 +35,39 @@
   let stream=null,context=null,source=null,analyser=null,silent=null,sampleData=null;
   let frame=0,lastFrame=0,retryTimer=0,tries=0,epoch=0;
   let status='',buffering=false;
+  // Adaptive TV visual budget. Buffering events are diagnostics, not a
+  // measurement of hardware audio underruns. Never alter audible gain.
+  const tv=bridge?.isMobileEdition?.()!==true&&!/source=android-tablet/.test(location.search||'');
+  let performanceMode='auto',played=false,seeking=false,stallAt=0,stallCount=0,stallMs=0,recentStalls=[],quietUntil=0;
+  if(tv)try{if(localStorage.getItem('xstage-tv-performance')==='audio')performanceMode='audio';}catch{}
+  function audioPriority(now=Date.now()){
+    return tv&&(performanceMode==='audio'||now<quietUntil);
+  }
+  function performanceStatus(){
+    return {mode:performanceMode,audioPriority:audioPriority(),bufferEvents:stallCount,
+      bufferMs:Math.round(stallMs+(stallAt?Math.max(0,Date.now()-stallAt):0))};
+  }
+  function closeStall(){
+    if(stallAt){stallMs+=Math.max(0,Date.now()-stallAt);stallAt=0;}
+  }
+  function recordStall(){
+    if(!tv||!played||seeking||player.paused||player.ended||stallAt)return;
+    const now=Date.now();
+    stallAt=now;stallCount++;
+    recentStalls=recentStalls.filter(t=>now-t<30000);
+    recentStalls.push(now);
+    if(recentStalls.length>=2)quietUntil=now+45000;
+  }
+  function applyPerformanceMode(mode){
+    if(!tv||!['auto','audio'].includes(mode))return false;
+    performanceMode=mode;
+    try{localStorage.setItem('xstage-tv-performance',mode);}catch{}
+    if(audioPriority()){dispose();statusText('priority');}
+    else start();
+    return true;
+  }
+  if(tv)window.XStageTvPerformance={status:performanceStatus,setMode:applyPerformanceMode,
+    audioPriority};
   function statusText(next){
     if(status===next)return;
     status=next;stage.dataset.nativeMeter=next;
@@ -44,6 +77,7 @@
       active:'AUDIO DIRECT · LEVEL MONITOR',
       paused:'เสียงตรง · พักเพลง',
       buffering:'เสียงตรง · พักมิเตอร์ระหว่างรอข้อมูลเสียง',
+      priority:'เสียงตรง · เน้นความลื่นไหล · พักกราฟิก',
       unsupported:'เสียงตรง · อุปกรณ์นี้ไม่รองรับมิเตอร์สด',
       unavailable:'เสียงตรง · ไม่สามารถอ่านระดับเสียงได้',
       blocked:'เสียงตรง · แตะหรือกด OK เพื่อเริ่มมิเตอร์'
@@ -150,6 +184,7 @@
   }
   function start(){
     if(buffering||document.hidden||!player.src||player.paused||player.ended)return;
+    if(audioPriority()){if(analyser||frame)dispose();statusText('priority');return;}
     if(analyser){
       if(context?.state==='suspended')try{void context.resume().catch(()=>{});}catch{}
       if(!frame&&!player.paused&&!player.ended)frame=requestAnimationFrame(render);
@@ -191,19 +226,22 @@
       retry();
     }
   }
-  player.addEventListener('loadstart',()=>{buffering=false;dispose();statusText('waiting');});
+  player.addEventListener('loadstart',()=>{closeStall();played=false;seeking=false;buffering=false;dispose();statusText('waiting');});
   for(const name of ['play','loadeddata','canplay'])player.addEventListener(name,start);
-  player.addEventListener('playing',()=>{buffering=false;start();});
+  player.addEventListener('playing',()=>{closeStall();played=true;seeking=false;buffering=false;start();});
+  player.addEventListener('timeupdate',()=>{if(tv&&status==='priority'&&!audioPriority())start();});
   // Capture is optional. Release it (including its independent audio graph)
   // when the native player is starved, paused or seeking. Resume only when
   // the actual media is playing again.
   const suspendForBuffer=()=>{buffering=true;dispose();statusText('buffering');};
-  for(const name of ['waiting','stalled','seeking'])player.addEventListener(name,suspendForBuffer);
+  for(const name of ['waiting','stalled'])player.addEventListener(name,()=>{recordStall();suspendForBuffer();});
+  player.addEventListener('seeking',()=>{closeStall();seeking=true;suspendForBuffer();});
   player.addEventListener('seeked',()=>{
+    seeking=false;
     if(!player.paused&&Number(player.readyState)>=3){buffering=false;start();}
   });
-  player.addEventListener('pause',()=>{buffering=false;dispose();statusText('paused');});
-  player.addEventListener('ended',()=>{buffering=false;dispose();statusText('idle');});
+  player.addEventListener('pause',()=>{closeStall();buffering=false;dispose();statusText('paused');});
+  player.addEventListener('ended',()=>{closeStall();played=false;buffering=false;dispose();statusText('idle');});
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){dispose();statusText('paused');}
     else start();
