@@ -4027,6 +4027,8 @@ async function prepareQueuedSong(song,token,signal){
   const pressure=monitor.plan(memoryResources());
   if(pressure.heapPressure||pressure.nativePressure)return null;
   if(getFileId(song.xsk)||getFileId(song.xmid)){
+    if(window.XStageNativeAudioBypass?.()&&state.current&&!player.paused&&!player.ended&&
+       !window.XStageBrowserMidi?.supportsRealtime?.())return null;
     // The pack and the uncompressed bytes count against available space.
     const maxPacked=Math.max(0,monitor.plan(memoryResources()).remaining*.45);
     if(!Number((song.xmid||song.xsk).size)||Number((song.xmid||song.xsk).size)>maxPacked)return null;
@@ -4151,6 +4153,8 @@ function scheduleQueuePreload(){
     state.queuePreload.controller.abort();state.queuePreload=null;
   }
   if(!next)return;
+  // A disk prefetch already writing this song should finish first.
+  if(state.diskQueueTask?.song===next)return;
   if(state.queuePreparedCache.size>=quota)return;
   // Start the next requested track's download on the next event-loop turn.
   // Do not delay a warm queue behind the random-medley scheduler.
