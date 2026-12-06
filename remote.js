@@ -73,6 +73,15 @@
   let peer=null,conn=null,connected=false,ready=false,connectWatchdog=0,connecting=false;
   let lastNotifiedUpdateBuild=0;
   let searchTimer=null,searchReplyTimer=0,querySequence=0,activeTab='search',role='guest';
+  let searchPage=0,searchMore=false,searchPending=false;
+  let submitSearchPage=null;
+  const moreSongs=document.createElement('button');
+  moreSongs.type='button';moreSongs.textContent='ดูเพลงเพิ่มเติม';moreSongs.hidden=true;
+  results.after(moreSongs);
+  function resetSearchPaging(){searchPage=0;searchMore=false;searchPending=false;submitSearchPage=null;moreSongs.hidden=true;}
+  function loadMoreSongs(){if(searchMore&&!searchPending&&submitSearchPage){submitSearchPage(0);}}
+  moreSongs.addEventListener('click',loadMoreSongs);
+  results.addEventListener('scroll',()=>{if(results.scrollHeight-results.scrollTop-results.clientHeight<35)loadMoreSongs();},{passive:true});
   let ownerAccessToken='';
   let ownerAuthRequest=0,ownerLoginBusy=false,ownerAutoAttempted=false;
   const pendingRequests=new Map();
@@ -260,7 +269,7 @@
 
   function disconnected(message){
     clearConnectWatchdog();resetButtons();
-    clearTimeout(searchTimer);clearTimeout(searchReplyTimer);querySequence++;
+    clearTimeout(searchTimer);clearTimeout(searchReplyTimer);querySequence++;resetSearchPaging();
     const retiredPeer=peer;peer=null;conn=null;
     try{retiredPeer?.destroy();}catch{}
     connecting=false;connected=false;ready=false;approved=false;lastCatalogEpoch=null;lastCatalogCount=null;setupPromptShown=false;controls.hidden=true;setRole('guest');
@@ -268,14 +277,15 @@
     reconnectButton.hidden=!hostId||!secret;scanLink.hidden=false;report(message,'disconnected');
     scheduleReconnect();
   }
-  function drawResults(items){
-    results.replaceChildren();
+  function drawResults(items,append=false){
+    if(!append)results.replaceChildren();
+    if(append&&(!Array.isArray(items)||!items.length))return;
     if(!Array.isArray(items)||!items.length){
       const p=document.createElement('p');p.className='remote-empty';
       p.textContent=search.value.trim()?'ไม่พบเพลงที่ตรงกับคำค้น':'พิมพ์เพื่อค้นหาเพลง';
       results.append(p);return;
     }
-    for(const item of items.slice(0,30)){
+    for(const item of items){
       if(!Number.isSafeInteger(item.index)||item.index<0)continue;
       const row=document.createElement('article');row.className='remote-song';
       const info=document.createElement('div');info.className='remote-song-info';
@@ -635,17 +645,24 @@
     }else if(data.type==='results'){
       if(String(data.query||'')!==search.value.trim().slice(0,70).toLocaleLowerCase('th'))return;
       if(Number.isSafeInteger(data.querySequence)&&data.querySequence!==querySequence)return;
+      if(Number.isSafeInteger(data.page)&&data.page!==searchPage)return;
+      if(!searchPending)return;
       clearTimeout(searchReplyTimer);searchReplyTimer=0;
-      if(data.retryAfter){searchReplyTimer=setTimeout(()=>search.dispatchEvent(new Event('input')),Math.max(250,Math.min(1000,Number(data.retryAfter)||250)));return;}
-      if(data.notReady){ready=false;results.textContent='รอจอหลักเปิดคลังเพลง · ระบบจะค้นหาให้อัตโนมัติ';return;}
-      if(data.searchError){results.textContent=String(data.searchError);return;}
-      drawResults(data.items);
+      if(data.retryAfter){searchReplyTimer=setTimeout(()=>submitSearchPage?.(0),Math.max(250,Math.min(1000,Number(data.retryAfter)||250)));return;}
+      searchPending=false;
+      if(data.reset){search.dispatchEvent(new Event('input'));return;}
+      if(data.notReady){ready=false;resetSearchPaging();results.textContent='รอจอหลักเปิดคลังเพลง · ระบบจะค้นหาให้อัตโนมัติ';return;}
+      if(data.searchError){if(searchPage===0)results.textContent=String(data.searchError);else report(String(data.searchError),'error');moreSongs.disabled=false;return;}
+      drawResults(data.items,searchPage>0);
+      searchMore=!!data.hasMore;searchPage++;
+      moreSongs.hidden=!searchMore;moreSongs.disabled=false;
+      moreSongs.textContent='ดูเพลงเพิ่มเติม';
     }else if(data.type==='request-received'){
       const pending=Number.isSafeInteger(data.requestId)?pendingRequests.get(data.requestId):null;
       if(Number.isSafeInteger(data.requestId))releaseRequest(data.requestId);
       else resetButtons();
       // A delayed receipt must not erase the next song the user is typing.
-      if(pending?.querySequence===querySequence){clearTimeout(searchTimer);clearTimeout(searchReplyTimer);querySequence++;search.value='';results.replaceChildren();}
+      if(pending?.querySequence===querySequence){clearTimeout(searchTimer);clearTimeout(searchReplyTimer);querySequence++;resetSearchPaging();search.value='';results.replaceChildren();}
       const outcome=data.result==='starting'||data.result==='playing'?'กำลังเตรียมเปิดบนเวที (รอผลเล่นจริง)':'เพิ่มท้ายคิวแล้ว';
       receipt('รับคำขอเพลง '+String(data.title||'')+' แล้ว · '+outcome);send({type:'refresh'});
     }else if(data.type==='playback-status'){
@@ -665,7 +682,7 @@
   }
 
   search.addEventListener('input',()=>{
-    clearTimeout(searchTimer);clearTimeout(searchReplyTimer);
+    clearTimeout(searchTimer);clearTimeout(searchReplyTimer);resetSearchPaging();
     const term=search.value.trim().toLocaleLowerCase('th');
     if(!term){querySequence++;results.replaceChildren();return;}
     if(!ready){querySequence++;results.textContent='รอจอหลักเปิดคลังเพลง · ระบบจะค้นหาให้อัตโนมัติ';return;}
@@ -674,15 +691,17 @@
     const submit=(attempt=0)=>{
       if(n!==querySequence||!ready||!approved)return;
       if(document.hidden){results.textContent='พักการค้นหาชั่วคราว · จะค้นหาใหม่เมื่อกลับมา';return;}
-      if(!send({type:'search',query:term.slice(0,70),querySequence:n})){
+      searchPending=true;moreSongs.disabled=true;
+      if(!send({type:'search',query:term.slice(0,70),querySequence:n,page:searchPage})){
         disconnected('การเชื่อมต่อสะดุด · จะค้นหาคำเดิมเมื่อเชื่อมต่อใหม่');return;
       }
       searchReplyTimer=setTimeout(()=>{
         if(n!==querySequence)return;
-        if(attempt<2){results.textContent='จอหลักตอบช้า · กำลังค้นหาอีกครั้ง…';submit(attempt+1);}
-        else results.textContent='จอหลักยังไม่ตอบการค้นหา · แตะช่องค้นหาแล้วกด Enter เพื่อลองอีกครั้ง';
+        if(attempt<2){if(searchPage===0)results.textContent='จอหลักตอบช้า · กำลังค้นหาอีกครั้ง…';submit(attempt+1);}
+        else{searchPending=false;moreSongs.disabled=false;const message='จอหลักยังไม่ตอบการค้นหา · แตะเพื่อค้นหาอีกครั้ง';if(searchPage===0)results.textContent=message;else report(message,'error');}
       },6000);
     };
+    submitSearchPage=submit;
     searchTimer=setTimeout(()=>submit(),250);
   });
   search.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();search.dispatchEvent(new Event('input'));}});
