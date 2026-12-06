@@ -101,3 +101,14 @@ console.log('Mobile Owner remember/logout: verified role, wrong account, rejecte
  state.accountSub='other';assert.equal(restore({conn:{}},key),false);
  state.accountSub='owner';session.owners.clear();assert.equal(restore({conn:{}},key),false);
 }
+
+// Explicit native sign-out revokes the host QR, including remembered Owner grants.
+{
+ const app=read('app.js');const a=app.indexOf('window.XStageAndroidSignedOut=()=>{'),b=app.indexOf('function androidTvUpdatePanel()',a);
+ assert.ok(a>=0&&b>a);assert.ok(app.slice(a,b).includes("window.dispatchEvent(new Event('xstage:auth-cleared'))"));
+ const start=host.indexOf('  function revokeOwnerResume(entry){'),end=host.indexOf('  function songSummary',start);
+ assert.ok(start>=0&&end>start);const key='a'.repeat(96),a1={resumeKey:key,role:'owner'},a2={resumeKey:key,role:'owner',ownerAuthGeneration:3},a3={resumeKey:'b'.repeat(96),role:'owner'};
+ const session={owners:new Map([[key,{}],[a3.resumeKey,{}]]),connections:new Map([[1,a1],[2,a2],[3,a3]])};const messages=[];
+ const revoke=new Function('session','send','persistTvPair',host.slice(start,end)+'return revokeOwnerResume;')(session,(_,m)=>messages.push(m),()=>{});
+ revoke(a1);assert.equal(session.owners.has(key),false);assert.equal(a2.role,'guest');assert.equal(a2.ownerAuthGeneration,4);assert.equal(a3.role,'owner');assert.equal(messages[0].signedOut,true);
+}
