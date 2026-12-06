@@ -195,11 +195,11 @@ console.log('X-Stage mobile remote request and reconnect contract passed');
   assert.ok(a>=0&&b>a);
   const messages=[],conn={},entry={lastSearch:0};
   const handle=new Function('msg','entry','conn','state','entryPermissions','send','remoteCatalogReady',
-    'nativeCatalogPager','playable','songIdentity','console',source.slice(a,b)+'}');
-  const invoke=(pager,seq)=>{
+    'nativeCatalogPager','playable','songIdentity','console','createSearchPager',source.slice(a,b)+'}');
+  const invoke=(pager,seq,page=0,webPager=pager)=>{
     entry.lastSearch=0;
-    handle({type:'search',query:'รัก',querySequence:seq},entry,conn,state,()=>({search:true}),
-      (_,msg)=>messages.push(msg),model.remoteCatalogReady,pager,()=>true,x=>x.webSongId,{warn(){}});
+    handle({type:'search',query:'รัก',querySequence:seq,page},entry,conn,state,()=>({search:true}),
+      (_,msg)=>messages.push(msg),model.remoteCatalogReady,pager,()=>true,x=>x.webSongId,{warn(){}},webPager);
   };
   invoke(()=>{let more=true;return {get hasMore(){return more;},next(){more=false;
     return [{webSongId:'browser/xmid/test',code:'001',title:'รักเธอ',artist:'ทดสอบ'}];}};},1);
@@ -215,7 +215,30 @@ console.log('X-Stage mobile remote request and reconnect contract passed');
   assert.ok(messages.at(-1).searchError);
   assert.equal(messages.at(-1).querySequence,2);
   assert.equal(conn.xstageNativeResults,null);
+  // More than the old 30-result limit, including retries of the same page.
+  const songs=Array.from({length:67},(_,i)=>({webSongId:'song/'+i,code:String(i),title:'รัก '+i,artist:'ศิลปิน'}));
+  let created=0;
+  const pager=()=>{created++;let offset=0;return {get hasMore(){return offset<songs.length;},next(){const rows=songs.slice(offset,offset+17);offset+=rows.length;return rows;}};};
+  const seen=[];
+  for(let page=0;page<14;page++){
+    invoke(pager,10,page);
+    const response=messages.at(-1);
+    assert.equal(response.page,page);
+    assert.ok(response.items.length<=5);
+    seen.push(...response.items.map(x=>x.code));
+    if(page===2){invoke(pager,10,page);assert.deepEqual(messages.at(-1).items,response.items);}
+    assert.equal(response.hasMore,page<13);
+  }
+  assert.equal(created,1);assert.deepEqual(seen,songs.map(x=>x.code));
+  assert.equal(conn.xstageNativeResults.items.size,67);
+  state.nativeCatalog={count:67,capability:'replacement'};
+  invoke(pager,10,2);assert.equal(messages.at(-1).reset,true);
   state.nativeCatalog=null;
+  state.songs=songs;
+  created=0;const webSeen=[];
+  for(let page=0;page<14;page++){invoke(()=>{throw Error('native not expected');},11,page,pager);webSeen.push(...messages.at(-1).items.map(x=>x.index));}
+  assert.deepEqual(webSeen,songs.map((_,i)=>i));assert.equal(created,1);
+  state.songs=[];
   invoke(()=>{throw Error('must not read');},3);
   assert.equal(messages.at(-1).notReady,true);
   assert.ok(remote.includes("ready&&(!wasReady||catalogChanged)")&&remote.includes('data.querySequence!==querySequence'),
@@ -272,12 +295,12 @@ console.log('X-Stage mobile remote request and reconnect contract passed');
  const search={value:'น้ำตา',addEventListener(name,fn){this[name]=fn;}},results={textContent:'',replaceChildren(){}};
  const sent=[],timers=new Map();let timerId=0,disconnects=0;
  const run=new Function('search','results','setTimeout','clearTimeout','send','document','disconnected',
-  'let searchTimer=0,searchReplyTimer=0,querySequence=0,ready=true,approved=true;\n'+remote.slice(start,end));
+  'let searchTimer=0,searchReplyTimer=0,querySequence=0,ready=true,approved=true,searchPage=0,searchPending=false,submitSearchPage=null;const moreSongs={};function resetSearchPaging(){searchPage=0;searchPending=false;}function report(){}\n'+remote.slice(start,end));
  run(search,results,(fn,delay)=>{timers.set(++timerId,{fn,delay});return timerId;},id=>timers.delete(id),msg=>{sent.push(msg);return true;},{hidden:false},()=>disconnects++);
  const fire=delay=>{const found=[...timers].find(([,v])=>v.delay===delay);assert.ok(found);timers.delete(found[0]);found[1].fn();};
  search.input();fire(250);fire(6000);fire(6000);fire(6000);
  assert.equal(sent.length,3);assert.ok(sent.every(x=>x.query==='น้ำตา'&&x.querySequence===1));
- assert.equal(disconnects,0);assert.ok(results.textContent.includes('Enter'));
+ assert.equal(disconnects,0);assert.ok(results.textContent.includes('ค้นหาอีกครั้ง'));
  search.value='รัก';search.input();fire(250);
  assert.equal(sent.at(-1).query,'รัก');assert.equal(sent.at(-1).querySequence,2);
 }
@@ -299,11 +322,11 @@ console.log('PASS: bounded active-query retry and explicit throttling response')
  assert.ok(start>=0&&end>start);
  const code=remote.slice(start,end).replace("    }else if(data.type==='request-received'){","    if(data.type==='request-received'){")+'\n}';
  const search={value:'เพลงใหม่'},results={replaceChildren(){search.cleared=true;}},pendingRequests=new Map([[7,{querySequence:1}]]);
- const run=new Function('data','pendingRequests','releaseRequest','resetButtons','search','results','querySequence','searchTimer','searchReplyTimer','clearTimeout','receipt','send',code);
- run({type:'request-received',requestId:7},pendingRequests,id=>pendingRequests.delete(id),()=>{},search,results,2,0,0,()=>{},()=>{},()=>{});
+ const run=new Function('data','pendingRequests','releaseRequest','resetButtons','search','results','querySequence','searchTimer','searchReplyTimer','clearTimeout','receipt','send','resetSearchPaging',code);
+ run({type:'request-received',requestId:7},pendingRequests,id=>pendingRequests.delete(id),()=>{},search,results,2,0,0,()=>{},()=>{},()=>{},()=>{});
  assert.equal(search.value,'เพลงใหม่');assert.ok(!search.cleared);
  pendingRequests.set(8,{querySequence:2});
- run({type:'request-received',requestId:8},pendingRequests,id=>pendingRequests.delete(id),()=>{},search,results,2,0,0,()=>{},()=>{},()=>{});
+ run({type:'request-received',requestId:8},pendingRequests,id=>pendingRequests.delete(id),()=>{},search,results,2,0,0,()=>{},()=>{},()=>{},()=>{});
  assert.equal(search.value,'');assert.equal(search.cleared,true);
 }
 
