@@ -128,3 +128,19 @@ assert.equal(elements['midi-keyboard-panel'].hidden,true);
 browser.XStageMIDIPiano.setSong({bytes:null});
 assert.equal(elements['midi-keyboard-toggle'].hidden,true,'MIDI menu control hides for non-MIDI playback');
 console.log('PASS: menu MIDI keyboard, no stage toolbar button, PC instrument parity, 61/128 keys, channels, note highlighting, preview and cleanup');
+
+// Verify the actual lyric geometry helper for 16:9 and shorter displays.
+{
+  const start=app.indexOf('function fitLyricsBelowMidiPiano('),end=app.indexOf('function drawLyrics(){',start);
+  assert.ok(start>=0&&end>start);
+  const fit=new Function(app.slice(start,end)+'return fitLyricsBelowMidiPiano;')();
+  for(const [top,bottom] of [[280,1000],[200,660],[120,340],[200,245]]){
+    const result=fit(top,bottom,100,180,76);
+    assert.ok(result.font>0);
+    assert.ok(result.current-result.font*.8>=top-1e-7,'Current lyric clears the piano');
+    assert.ok(result.next+result.font*.8<=bottom+1e-7,'Next lyric clears transport');
+    assert.ok(result.next-result.current>=result.font*1.45-1e-7,'Both lines stay separate');
+  }
+  assert.equal(fit(350,320,100,180,76).font,0);
+  assert.ok(ui.includes('scope.XStageRefreshLyricsLayout?.()'));
+}
