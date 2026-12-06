@@ -351,7 +351,7 @@ console.log('PASS: bounded active-query retry and explicit throttling response')
  assert.ok(start>=0&&end>start);
  const code=remote.slice(start,end).replace("    }else if(data.type==='request-received'){","    if(data.type==='request-received'){")+'\n}';
  const search={value:'เพลงใหม่'},results={replaceChildren(){search.cleared=true;}},pendingRequests=new Map([[7,{querySequence:1}]]);
- const run=new Function('data','pendingRequests','releaseRequest','resetButtons','search','results','querySequence','searchTimer','searchReplyTimer','clearTimeout','receipt','send','resetSearchPaging',code);
+ const run=new Function('data','pendingRequests','releaseRequest','resetButtons','search','results','querySequence','searchTimer','searchReplyTimer','clearTimeout','receipt','send','resetSearchPaging',"const hasActiveSnapshot=false;"+code);
  run({type:'request-received',requestId:7},pendingRequests,id=>pendingRequests.delete(id),()=>{},search,results,2,0,0,()=>{},()=>{},()=>{},()=>{});
  assert.equal(search.value,'เพลงใหม่');assert.ok(!search.cleared);
  pendingRequests.set(8,{querySequence:2});
