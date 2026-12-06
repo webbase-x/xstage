@@ -290,6 +290,7 @@ jobs:
           $userdata = Join-Path $probe 'data'
           $sentinel = $null
           $songSentinel = $null
+          $preserved = @{}
           $sentinelText = 'xstage-ci-preserve-' + $env:GITHUB_RUN_ID
           try {
             # Keep quotes intact for the custom path containing spaces and Thai text.
@@ -343,7 +344,7 @@ jobs:
             if (-not (Test-Path -LiteralPath $userdata -PathType Container)) {
               throw "Installer did not create user Data directory: $userdata"
             }
-            foreach ($folder in @('Songs', 'Songs/MIDI', 'Songs/MIDI/NCN', 'Songs/MIDI/XMID', 'Songs/MP3', 'Songs/M4A', 'Songs/VIDEO')) {
+            foreach ($folder in @('DB', 'SoundFx', 'Songs', 'Songs/MIDI', 'Songs/MIDI/NCN', 'Songs/MIDI/XMID', 'Songs/MP3', 'Songs/M4A', 'Songs/VIDEO')) {
               if (-not (Test-Path -LiteralPath (Join-Path $probe $folder) -PathType Container)) {
                 throw "Installer did not create song directory: $folder"
               }
@@ -353,6 +354,31 @@ jobs:
             Set-Content -LiteralPath $sentinel -Value $sentinelText -NoNewline -Encoding UTF8
             $songSentinel = Join-Path $probe 'Songs/MIDI/XMID/ci-preserve-song.mid'
             Set-Content -LiteralPath $songSentinel -Value $sentinelText -NoNewline -Encoding UTF8
+            # Seed only isolated CI files, then exercise in-place reinstall.
+            # Real SQLite bytes plus queue/settings/FX must survive unchanged.
+            $db = Join-Path $probe 'DB/songs.sqlite3'
+            $queue = Join-Path $userdata 'queue.json'
+            $settings = Join-Path $userdata 'settings.json'
+            $fx = Join-Path $probe 'SoundFx/ci-preserve-fx.txt'
+            foreach ($path in @($db, $queue, $settings, $fx)) {
+              if (Test-Path -LiteralPath $path) { throw "CI fixture already exists: $path" }
+            }
+            python -c "import sqlite3,sys; db=sqlite3.connect(sys.argv[1]); db.execute('CREATE TABLE songs(id INTEGER PRIMARY KEY,title TEXT)'); db.execute('INSERT INTO songs VALUES(1,?)',('CI song',)); db.commit(); db.close()" $db
+            if ($LASTEXITCODE -ne 0) { throw 'SQLite fixture creation failed' }
+            Set-Content -LiteralPath $queue -Value '[{"song_id":1}]' -NoNewline -Encoding UTF8
+            Set-Content -LiteralPath $settings -Value '{"font_size":84}' -NoNewline -Encoding UTF8
+            Set-Content -LiteralPath $fx -Value $sentinelText -NoNewline -Encoding UTF8
+            foreach ($path in @($db, $queue, $settings, $fx, $sentinel, $songSentinel)) {
+              $preserved[$path] = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+            }
+            $reinstall = Start-Process -FilePath $installer -ArgumentList $arguments -Wait -PassThru
+            if ($reinstall.ExitCode -ne 0) { throw "In-place reinstall failed: $($reinstall.ExitCode)" }
+            foreach ($path in $preserved.Keys) {
+              if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $preserved[$path]) {
+                throw "Reinstall changed preserved fixture: $path"
+              }
+            }
+            Write-Host 'In-place reinstall preserved SQLite, queue, settings, FX and songs byte-for-byte'
           } finally {
             try {
               $uninstall = Join-Path $probe 'unins000.exe'
@@ -368,7 +394,7 @@ jobs:
               }
               if (Test-Path -LiteralPath $probe) {
                 $leftovers = @(Get-ChildItem -LiteralPath $probe -Recurse -File -Force | Where-Object {
-                  $_.FullName -ne $sentinel -and $_.FullName -ne $songSentinel
+                  $_.FullName -ne $sentinel -and $_.FullName -ne $songSentinel -and -not $preserved.ContainsKey($_.FullName)
                 })
                 if ($leftovers.Count -gt 0) {
                   throw "Files left after uninstall: $($leftovers.FullName -join ', ')"
@@ -384,8 +410,17 @@ jobs:
                   (Get-Content -LiteralPath $songSentinel -Raw -Encoding UTF8) -ne $sentinelText) {
                 throw 'Uninstall removed or changed user song sentinel'
               }
+              foreach ($path in $preserved.Keys) {
+                if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $preserved[$path]) {
+                  throw "Uninstall changed preserved fixture: $path"
+                }
+              }
               Write-Host 'Silent uninstall verified: runtime removed; user Data and Songs preserved'
             } finally {
+              # Remove only fixtures created by this isolated CI run.
+              foreach ($path in $preserved.Keys) {
+                if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path -Force }
+              }
               # Remove only our unique CI test marker. Never modify any other Data.
               if ($sentinel -and (Test-Path -LiteralPath $sentinel -PathType Leaf)) {
                 Remove-Item -LiteralPath $sentinel -Force
