@@ -30,7 +30,7 @@ assert.ok(meter.includes('window.XStageStageLiveSpectrum=()=>stageLiveSpectrum')
 assert.ok(meter.includes('view.mirror?LEVELS-1-index:index'),
   'right meter must mirror real measured FFT bins, not play a fake animation');
 
-function fakeEnvironment({native=true,captureSupported=true}={}){
+function fakeEnvironment({native=true,captureSupported=true,savedMode='auto'}={}){
   const listeners=new Map(),events=new Map(),edges=[],frames=[],changes=[];
   let stopCount=0,contexts=0,mediaElementGraph=0,closed=0;
   const player={
@@ -85,8 +85,8 @@ function fakeEnvironment({native=true,captureSupported=true}={}){
     addEventListener(){},
     XStageAndroid:native?{getAppVersion:()=> '1.0.79'}:undefined};
   const run=new Function('window','document','location','requestAnimationFrame',
-    'cancelAnimationFrame','setTimeout','clearTimeout',meter);
-  run(window,document,{search:''},fn=>{frames.push(fn);return frames.length},()=>{},()=>0,()=>{});
+    'cancelAnimationFrame','setTimeout','clearTimeout','localStorage',meter);
+  run(window,document,{search:''},fn=>{frames.push(fn);return frames.length},()=>{},()=>0,()=>{},{getItem:()=>savedMode,setItem(){}});
   return {window,player,stage,edges,events,frames,
     emit:event=>listeners.get(event)?.(),
     contexts:()=>contexts,mediaElementGraph:()=>mediaElementGraph,stops:()=>stopCount,closed:()=>closed};
@@ -166,3 +166,11 @@ function fakeEnvironment({native=true,captureSupported=true}={}){
   assert.ok(midi.includes('sharedLiveContext=createLiveContext(Ctor)'));
 }
 console.log('Android direct audio / Web-identical dual-sided spectrum: 3 behavioral cases and mirrored 28-band FFT without rerouting speaker audio passed');
+
+{
+ const t=fakeEnvironment({savedMode:null});
+ t.emit('playing');assert.equal(t.contexts(),0,'TV starts without optional capture by default');
+ assert.equal(t.window.XStageTvPerformance.status().mode,'audio');
+ assert.equal(t.window.XStageTvPerformance.setMode('auto'),true);
+ assert.equal(t.contexts(),1,'Owner can explicitly enable visuals');
+}
