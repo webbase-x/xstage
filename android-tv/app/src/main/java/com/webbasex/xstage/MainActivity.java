@@ -49,6 +49,11 @@ public final class MainActivity extends Activity {
     private WebView webView;
     private final java.util.concurrent.ExecutorService catalogExecutor =
             java.util.concurrent.Executors.newSingleThreadExecutor();
+    // A bounded worker keeps WebView and audio callbacks responsive during SQLite search.
+    private final java.util.concurrent.ThreadPoolExecutor catalogSearchExecutor =
+            new java.util.concurrent.ThreadPoolExecutor(1, 1, 0L,
+                    java.util.concurrent.TimeUnit.MILLISECONDS,
+                    new java.util.concurrent.ArrayBlockingQueue<>(16));
     private final Object catalogLock = new Object();
     private volatile String catalogAccessToken = "";
     private volatile long catalogEpoch;
@@ -566,6 +571,7 @@ public final class MainActivity extends Activity {
         startupHandler.removeCallbacksAndMessages(null);
         catalogAccessToken = "";
         resetNativeCatalog();
+        catalogSearchExecutor.shutdownNow();
         catalogExecutor.shutdownNow();
         releasePlaybackAudioFocus();
         if (googleAuth != null) googleAuth.close();
@@ -706,6 +712,23 @@ public final class MainActivity extends Activity {
             synchronized (catalogLock) {
                 try { return checkedCatalog(cap).search(sub, root, revision, term, offset).toString(); }
                 catch (Exception e) { return catalogError(e).toString(); }
+            }
+        }
+
+        @JavascriptInterface
+        public void catalogSearchAsync(String requestId, String cap, String sub, String root, String revision, String term, long offset) {
+            if (requestId == null || !requestId.matches("[A-Za-z0-9_-]{1,100}")) return;
+            try {
+                catalogSearchExecutor.execute(() -> {
+                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+                    String result = catalogSearch(cap, sub, root, revision, term, offset);
+                    callJavascript("window.XStageNativeSearchResult&&window.XStageNativeSearchResult(" +
+                            JSONObject.quote(requestId) + "," + JSONObject.quote(result) + ");");
+                });
+            } catch (java.util.concurrent.RejectedExecutionException busy) {
+                callJavascript("window.XStageNativeSearchResult&&window.XStageNativeSearchResult(" +
+                        JSONObject.quote(requestId) + "," +
+                        JSONObject.quote("{\"error\":\"Catalog search busy\"}") + ");");
             }
         }
 
