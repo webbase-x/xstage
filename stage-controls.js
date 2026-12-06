@@ -751,34 +751,46 @@
           if(!entryPermissions(entry).search){reply({searchError:'จอ TV ปิดการค้นหาเพลง'});return;}
           // Never silently discard a query. The phone can retry the latest term.
           const now=Date.now();if(now-entry.lastSearch<150){reply({retryAfter:250});return;}entry.lastSearch=now;
-          conn.xstageNativeResults=null;
           if(!remoteCatalogReady()){reply({notReady:true});return;}
+          const pageNumber=Number.isSafeInteger(msg.page)&&msg.page>=0?msg.page:0;
           try{
-          if(term){
-            if(state.nativeCatalog){
-              const pager=nativeCatalogPager(term),mapping=new Map();
-              while(pager.hasMore&&items.length<30){
-                const page=pager.next();
-                for(const song of page){
-                  if(!playable(song))continue;
-                  const index=(entry.nativeIndexCounter||0)+1;entry.nativeIndexCounter=index;
-                  mapping.set(index,songIdentity(song));
-                  items.push({index,code:String(song.code||''),title:String(song.title||''),artist:String(song.artist||'')});
-                  if(items.length>=30)break;
-                }
-              }
-              conn.xstageNativeResults={capability:state.nativeCatalog.capability,items:mapping};
-            }else{
-              const ranked=typeof window.XStageRankSearch==='function'?window.XStageRankSearch(state.songs,term,200):state.songs.map((song,index)=>({song,index}));
-              for(const match of ranked){const song=match.song;if(!playable(song))continue;items.push({index:match.index,code:String(song.code||''),title:String(song.title||''),artist:String(song.artist||'')});if(items.length>=30)break;}
+            const catalog=state.nativeCatalog||state.songs;
+            const generation=String(state.catalogGeneration||'');
+            let search=entry.remoteSearch;
+            if(!search||search.term!==term||search.seq!==requestSeq||search.catalog!==catalog||search.generation!==generation){
+              if(pageNumber!==0){reply({page:pageNumber,reset:true});return;}
+              conn.xstageNativeResults=null;
+              search=entry.remoteSearch={term,seq:requestSeq,catalog,generation,
+                pager:state.nativeCatalog?nativeCatalogPager(term):createSearchPager(state.songs,term),
+                buffer:[],page:-1,last:[],mapping:new Map()};
+              if(state.nativeCatalog)conn.xstageNativeResults={capability:state.nativeCatalog.capability,items:search.mapping};
             }
-          }
-          reply({notReady:false});
+            // A lost reply can be retried without advancing the cursor or invalidating song IDs.
+            if(pageNumber===search.page){items.push(...search.last);reply({page:pageNumber,hasMore:search.buffer.length>0||search.pager.hasMore});return;}
+            if(pageNumber!==search.page+1){reply({page:pageNumber,reset:true});return;}
+            if(term){
+              while(items.length<5){
+                if(!search.buffer.length){
+                  if(!search.pager.hasMore)break;
+                  search.buffer=search.pager.next();
+                  if(!search.buffer.length)continue;
+                }
+                const song=search.buffer.shift();
+                if(!playable(song))continue;
+                let index;
+                if(state.nativeCatalog){
+                  index=(entry.nativeIndexCounter||0)+1;entry.nativeIndexCounter=index;
+                  search.mapping.set(index,songIdentity(song));
+                }else{index=state.songs.indexOf(song);if(index<0)continue;}
+                items.push({index,code:String(song.code||''),title:String(song.title||''),artist:String(song.artist||'')});
+              }
+            }
+            search.page=pageNumber;search.last=items.slice();
+            reply({page:pageNumber,hasMore:search.buffer.length>0||search.pager.hasMore,notReady:false});
           }catch(error){
-            conn.xstageNativeResults=null;items.length=0;
-            // Do not leak private Drive paths or authorization information.
+            entry.remoteSearch=null;conn.xstageNativeResults=null;items.length=0;
             console.warn('Remote catalog search failed',error);
-            reply({searchError:'ค้นหาฐานเพลงไม่สำเร็จ · ตรวจสอบฐานเพลงบนจอ TV'});
+            reply({page:pageNumber,searchError:'ค้นหาฐานเพลงไม่สำเร็จ · ตรวจสอบฐานเพลงบนจอ TV'});
           }
         }else if(msg.type==='request')acceptRequest(conn,msg,entry.requests);
         else if(msg.type==='control')handleControl(conn,msg,entry);
