@@ -58,3 +58,11 @@ console.log('PASS: 100,000-song Top-K ranking, exact match counts and stable rem
    assert.equal(pager.next().length,0);
  }
  console.log('PASS: progressive five-song pages, all 100,000 matches reachable in stable order');
+
+const aliases=['น้ำตาโนราห์','น้ำตา โนราห์','น้ำตา\u200bโนราห์','น้ำตา\u00a0โนราห์','น้ำตา\tโนราห์','น้ำตาเทียน'].map((title,i)=>({title,code:String(i+1),artist:''}));
+for(const query of ['น้ำตาโนราห์','น้ำตา โนราห์','น้ำตา\u200bโนราห์']){
+  const hits=ctx.__rank(aliases,query,10);
+  assert.equal(hits.total,5);
+  assert.deepEqual(Array.from(hits.results,r=>r.song.code).sort(),['1','2','3','4','5']);
+  const pager=pagerFactory(aliases,query);assert.equal(pager.total,5);assert.equal(pager.next().length,5);assert.equal(pager.hasMore,false);
+}
