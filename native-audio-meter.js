@@ -38,8 +38,8 @@
   // Adaptive TV visual budget. Buffering events are diagnostics, not a
   // measurement of hardware audio underruns. Never alter audible gain.
   const tv=bridge?.isMobileEdition?.()!==true&&!/source=android-tablet/.test(location.search||'');
-  let performanceMode='auto',played=false,seeking=false,stallAt=0,stallCount=0,stallMs=0,recentStalls=[],quietUntil=0;
-  if(tv)try{if(localStorage.getItem('xstage-tv-performance')==='audio')performanceMode='audio';}catch{}
+  let performanceMode=tv?'audio':'auto',played=false,seeking=false,stallAt=0,stallCount=0,stallMs=0,recentStalls=[],quietUntil=0;
+  if(tv)try{const saved=localStorage.getItem('xstage-tv-performance');if(['auto','audio'].includes(saved))performanceMode=saved;}catch{}
   let memoryPressure=false;
   function audioPriority(now=Date.now()){
     return tv&&(performanceMode==='audio'||memoryPressure||now<quietUntil);
