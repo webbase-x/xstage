@@ -110,15 +110,17 @@ const remote=fs.readFileSync(new URL('../remote.js',import.meta.url),'utf8');
   const end=remote.indexOf('  function discardOwnerToken()',start);
   assert.ok(start>=0&&end>start);
   const rows=[1,2].map(id=>({dataset:{receiptId:String(id)},textContent:'เพลงเดียวกัน · กำลังเตรียมเพลง'}));
-  const update=new Function('history',remote.slice(start,end)+'return updatePlaybackReceipt;')({children:rows});
+  for(const row of rows)row.remove=()=>rows.splice(rows.indexOf(row),1);
+  const update=new Function('history',"let lastActiveRequests='';"+remote.slice(start,end)+'return updatePlaybackReceipt;')({children:rows});
   update({receiptId:1,title:'เพลงเดียวกัน',state:'playing'});
   assert.equal(rows[0].textContent,'เพลงเดียวกัน · กำลังเล่น');
   assert.equal(rows[1].textContent,'เพลงเดียวกัน · กำลังเตรียมเพลง');
   update({receiptId:1,title:'เพลงเดียวกัน',state:'completed'});
   update({receiptId:1,title:'เพลงเดียวกัน',state:'loading'});
-  assert.equal(rows[0].textContent,'เพลงเดียวกัน · เล่นจบแล้ว');
+  assert.equal(rows.length,1,'Finished request disappears immediately');
+  assert.equal(rows[0].dataset.receiptId,'2');
   update({receiptId:2,title:'เพลงเดียวกัน',state:'skipped'});
-  assert.equal(rows[1].textContent,'เพลงเดียวกัน · ข้ามเพลงแล้ว');
+  assert.equal(rows.length,0,'Skipped request disappears immediately');
   assert.ok(player.includes("publishPlaybackStatus('completed'"));
 }
 
@@ -415,4 +417,18 @@ console.log('PASS: accelerated 8-hour remote channel soak and idempotent Android
  const resume=build({hidden:false},{onLine:true},{value:'รัก'},(fn,delay)=>{timers.push({fn,delay});return 1;},msg=>{sent.push(msg);return true;},()=>disconnects++,()=>{});
  resume();resume();assert.equal(sent.length,1);assert.equal(timers[0].delay,4500);timers[0].fn();assert.equal(disconnects,1);
  assert.ok(!remote.slice(a,b).includes('lastStatusAt=Date.now()'),'Do not invent a status response');
+}
+
+// Active queue view reflects the actual host snapshot, not historical ACKs.
+{
+ const a=remote.indexOf('  function drawActiveRequests(items){'),b=remote.indexOf('  function updatePlaybackReceipt(data){',a);
+ const history={children:[],replaceChildren(){this.children=[];},append(item){this.children.push(item);}};
+ const draw=new Function('history','document',"let hasActiveSnapshot=false,lastActiveRequests='';"+remote.slice(a,b)+'return drawActiveRequests;')(history,{createElement:()=>({dataset:{}})});
+ draw([{title:'A',receiptId:1,state:'playing'},{title:'B',receiptId:2,state:'queued',preparation:'loading'},{title:'C',state:'queued',preparation:'waiting'}]);
+ assert.deepEqual(history.children.map(x=>x.textContent),['A · กำลังเล่น','B · กำลังโหลด','C · รอโหลดถัดไป']);
+ draw([{title:'B',receiptId:2,state:'queued',preparation:'ready'},{title:'C',state:'queued',preparation:'disk-ready'}]);
+ assert.deepEqual(history.children.map(x=>x.textContent),['B · โหลดเสร็จ · พร้อมเล่น','C · โหลดไฟล์แล้ว · รอเตรียมเล่น']);
+ draw([]);assert.equal(history.children.length,0);
+ assert.ok(source.includes("target.toDataURL('image/png')")&&source.includes('qrCanvas.replaceWith(image)'));
+ assert.ok(source.includes("window.addEventListener('xstage:native-resume',recoverTvQr)"));
 }
