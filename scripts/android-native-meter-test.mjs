@@ -30,9 +30,9 @@ assert.ok(meter.includes('window.XStageStageLiveSpectrum=()=>stageLiveSpectrum')
 assert.ok(meter.includes('view.mirror?LEVELS-1-index:index'),
   'right meter must mirror real measured FFT bins, not play a fake animation');
 
-function fakeEnvironment({native=true,captureSupported=true,savedMode='auto'}={}){
+function fakeEnvironment({native=true,captureSupported=true,savedMode='auto',tv=false}={}){
   const listeners=new Map(),events=new Map(),edges=[],frames=[],changes=[];
-  let stopCount=0,contexts=0,mediaElementGraph=0,closed=0;
+  let stopCount=0,contexts=0,mediaElementGraph=0,closed=0,canvasContexts=0;
   const player={
     src:'blob:example',paused:false,ended:false,muted:false,volume:1,
     addEventListener:(event,fn)=>listeners.set(event,fn),
@@ -52,9 +52,9 @@ function fakeEnvironment({native=true,captureSupported=true,savedMode='auto'}={}
     clearRect(){},createLinearGradient(){return {addColorStop(){}};},
     fillRect(){events.set(side+'-bars',(events.get(side+'-bars')||0)+1);}
   });
-  const canvas={width:320,height:80,getContext:()=>drawing('left'),
+  const canvas={width:320,height:80,getContext:()=>{canvasContexts++;return drawing('left');},
     getBoundingClientRect:()=>({width:320,height:80})};
-  const rightCanvas={width:320,height:80,getContext:()=>drawing('right'),
+  const rightCanvas={width:320,height:80,getContext:()=>{canvasContexts++;return drawing('right');},
     getBoundingClientRect:()=>({width:320,height:80})};
   const document={
     body:{classList:{add(name){events.set('class',name);}}},
@@ -83,13 +83,13 @@ function fakeEnvironment({native=true,captureSupported=true,savedMode='auto'}={}
   }
   const window={AudioContext:FakeAudioContext,devicePixelRatio:1,
     addEventListener(){},
-    XStageAndroid:native?{getAppVersion:()=> '1.0.79'}:undefined};
+    XStageAndroid:native?{getAppVersion:()=> '1.0.79',isMobileEdition:()=>!tv}:undefined};
   const run=new Function('window','document','location','requestAnimationFrame',
     'cancelAnimationFrame','setTimeout','clearTimeout','localStorage',meter);
   run(window,document,{search:''},fn=>{frames.push(fn);return frames.length},()=>{},()=>0,()=>{},{getItem:()=>savedMode,setItem(){}});
   return {window,player,stage,edges,events,frames,
     emit:event=>listeners.get(event)?.(),
-    contexts:()=>contexts,mediaElementGraph:()=>mediaElementGraph,stops:()=>stopCount,closed:()=>closed};
+    canvasContexts:()=>canvasContexts,contexts:()=>contexts,mediaElementGraph:()=>mediaElementGraph,stops:()=>stopCount,closed:()=>closed};
 }
 
 {
@@ -121,23 +121,23 @@ function fakeEnvironment({native=true,captureSupported=true,savedMode='auto'}={}
   assert.equal(t.window.XStageNativeMeterStatus,undefined);
 }
 {
-  const t=fakeEnvironment();
-  t.emit('playing');assert.equal(t.contexts(),1);
+  const t=fakeEnvironment({tv:true});
+  t.emit('playing');
+  assert.equal(t.canvasContexts(),0,'TV never allocates spectrum canvas contexts');
+  assert.equal(t.contexts(),0,'TV never creates optional capture AudioContext');
+  assert.equal(t.window.XStageTvPerformance.status().visualsDisabled,true);
   assert.equal(t.window.XStageTvPerformance.setMode('audio'),true);
   assert.equal(t.window.XStageTvPerformance.status().audioPriority,true);
-  assert.equal(t.window.XStageNativeMeterStatus().active,false);
-  t.emit('playing');assert.equal(t.contexts(),1);
   assert.equal(t.window.XStageTvPerformance.setMode('auto'),true);
-  assert.equal(t.contexts(),2);
+  assert.equal(t.contexts(),0,'Previous or new auto preference must not restart TV graphics');
   assert.equal(t.window.XStageTvPerformance.setMode('invalid'),false);
   assert.equal(t.window.XStageTvPerformance.setMemoryPressure(true),true);
-  assert.equal(t.window.XStageNativeMeterStatus().active,false);
   assert.equal(t.window.XStageTvPerformance.status().memoryPressure,true);
-  t.window.XStageTvPerformance.setMode('auto');
-  assert.equal(t.window.XStageNativeMeterStatus().active,false,'Auto selection cannot override low-memory protection');
   t.window.XStageTvPerformance.setMemoryPressure(false);
-  assert.equal(t.window.XStageNativeMeterStatus().active,true);
-
+  t.emit('waiting');t.emit('playing');
+  assert.equal(t.contexts(),0);
+  assert.equal(t.window.XStageTvPerformance.status().bufferEvents,1);
+  assert.equal(t.frames.length,0);
 }
 {
   const t=fakeEnvironment();
@@ -168,9 +168,9 @@ function fakeEnvironment({native=true,captureSupported=true,savedMode='auto'}={}
 console.log('Android direct audio / Web-identical dual-sided spectrum: 3 behavioral cases and mirrored 28-band FFT without rerouting speaker audio passed');
 
 {
- const t=fakeEnvironment({savedMode:null});
+ const t=fakeEnvironment({savedMode:null,tv:true});
  t.emit('playing');assert.equal(t.contexts(),0,'TV starts without optional capture by default');
  assert.equal(t.window.XStageTvPerformance.status().mode,'audio');
  assert.equal(t.window.XStageTvPerformance.setMode('auto'),true);
- assert.equal(t.contexts(),1,'Owner can explicitly enable visuals');
+ assert.equal(t.contexts(),0,'Owner auto mode does not re-enable removed decorative visuals');
 }
