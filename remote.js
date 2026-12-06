@@ -17,7 +17,8 @@
   // Google OAuth access tokens and Owner permissions are NEVER persisted.
   const OWNER_PREF_KEY='xstage-remote-owner-preference-v1';
   const OWNER_PAIR_KEY='xstage-remote-owner-pair-v1';
-  const OWNER_REMEMBER_MS=7*24*60*60*1000;
+  const GUEST_PAIR_KEY='xstage-remote-guest-pair-v1';
+  const OWNER_REMEMBER_MS=30*24*60*60*1000;
   function rememberRead(key){
     try {
       const value=JSON.parse(localStorage.getItem(key)||'null');
@@ -29,6 +30,8 @@
   function rememberWrite(key,value){try{localStorage.setItem(key,JSON.stringify({...value,at:Date.now()}));}catch{}}
   function rememberClear(key){try{localStorage.removeItem(key);}catch{}}
   let rememberedOwner=rememberRead(OWNER_PREF_KEY);
+  const OWNER_RESUME_KEY='xstage-remote-owner-resume-v1';
+  function savedOwnerResume(){const p=rememberRead(OWNER_RESUME_KEY);return p?.hostId===hostId&&p.secret===secret&&/^[a-f0-9]{96}$/.test(p.key)?p.key:'';}
   const params=new URLSearchParams(location.hash.replace(/^#/,''));
   let hostId=params.get('p'),secret=params.get('k');
   const redirectSetup=params.get('setup')==='web',oauthStore='xstage-tv-oauth-v1';
@@ -57,8 +60,10 @@
   function validPair(p,k){return /^[a-z0-9_-]+$/i.test(String(p||''))&&/^[a-f0-9]{48}$/i.test(String(k||''));}
   // Reopen the bookmarked remote on the same phone without re-scanning QR
   // while the TV's ephemeral pairing key remains valid.
-  if(!validPair(hostId,secret)&&rememberedOwner){
-    const pair=rememberRead(OWNER_PAIR_KEY);
+  if(!validPair(hostId,secret)){
+    // A QR-approved Guest can reopen the remote without a Google account.
+    // The TV still validates the ephemeral pairing secret on every connection.
+    const pair=rememberRead(GUEST_PAIR_KEY)||(rememberedOwner?rememberRead(OWNER_PAIR_KEY):null);
     if(pair&&validPair(pair.hostId,pair.secret)){
       hostId=pair.hostId;secret=pair.secret;
       const savedFragment=new URLSearchParams({p:hostId,k:secret});
@@ -67,7 +72,16 @@
   }
   let peer=null,conn=null,connected=false,ready=false,connectWatchdog=0,connecting=false;
   let lastNotifiedUpdateBuild=0;
-  let searchTimer=null,querySequence=0,activeTab='search',role='guest';
+  let searchTimer=null,searchReplyTimer=0,querySequence=0,activeTab='search',role='guest';
+  let searchPage=0,searchMore=false,searchPending=false;
+  let submitSearchPage=null;
+  const moreSongs=document.createElement('button');
+  moreSongs.type='button';moreSongs.textContent='ดูเพลงเพิ่มเติม';moreSongs.hidden=true;
+  results.after(moreSongs);
+  function resetSearchPaging(){searchPage=0;searchMore=false;searchPending=false;submitSearchPage=null;moreSongs.hidden=true;}
+  function loadMoreSongs(){if(searchMore&&!searchPending&&submitSearchPage){submitSearchPage(0);}}
+  moreSongs.addEventListener('click',loadMoreSongs);
+  results.addEventListener('scroll',()=>{if(results.scrollHeight-results.scrollTop-results.clientHeight<35)loadMoreSongs();},{passive:true});
   let ownerAccessToken='';
   let ownerAuthRequest=0,ownerLoginBusy=false,ownerAutoAttempted=false;
   const pendingRequests=new Map();
@@ -78,7 +92,7 @@
   function autoStatus(){
     if(document.hidden||navigator.onLine===false||connecting)return;
     if(!approved||!conn?.open){if(!reconnectTimer)scheduleReconnect();return;}
-    if(Date.now()-lastStatusAt>15000){disconnected('สถานะเวทีขาดหาย · กำลังเชื่อมต่อใหม่');return;}
+    if(Date.now()-lastStatusAt>45000){disconnected('สถานะเวทีขาดหาย · กำลังเชื่อมต่อใหม่');return;}
     send({type:'refresh'});
   }
 
@@ -111,8 +125,9 @@
   }
   function resetButtons(){for(const id of [...pendingRequests.keys()])releaseRequest(id);}
   function scheduleReconnect(){
-    if(reconnectTimer||!hostId||!secret||document.hidden||navigator.onLine===false||reconnectAttempts>=3)return;
-    const wait=[1500,3500,8000][reconnectAttempts++];
+    if(reconnectTimer||!hostId||!secret||document.hidden||navigator.onLine===false||connecting)return;
+    const delays=[1500,3500,8000,15000,30000];
+    const wait=delays[Math.min(reconnectAttempts++,delays.length-1)];
     reconnectTimer=setTimeout(()=>{
       reconnectTimer=0;
       if(!approved&&!connecting&&document.visibilityState!=='hidden')try{connect();}catch{disconnected('เชื่อมต่อใหม่ไม่สำเร็จ');}
@@ -124,7 +139,7 @@
     const total=Math.floor(n),h=Math.floor(total/3600),m=String(Math.floor(total/60)%60).padStart(2,'0'),sec=String(total%60).padStart(2,'0');
     return h?String(h)+':'+m+':'+sec:m+':'+sec;
   }
-  function send(msg){if(connected&&conn?.open)try{conn.send(msg);}catch{}}
+  function send(msg){if(connected&&conn?.open)try{conn.send(msg);return true;}catch{}return false;}
   function control(action){send({type:'control',action});}
   function admin(action,value){if(role==='owner')send({type:'admin',action,value});}
 
@@ -254,19 +269,23 @@
 
   function disconnected(message){
     clearConnectWatchdog();resetButtons();
+    clearTimeout(searchTimer);clearTimeout(searchReplyTimer);querySequence++;resetSearchPaging();
+    const retiredPeer=peer;peer=null;conn=null;
+    try{retiredPeer?.destroy();}catch{}
     connecting=false;connected=false;ready=false;approved=false;lastCatalogEpoch=null;lastCatalogCount=null;setupPromptShown=false;controls.hidden=true;setRole('guest');
     ownerAuthRequest++;ownerLoginBusy=false;ownerAutoAttempted=false;discardOwnerToken();
     reconnectButton.hidden=!hostId||!secret;scanLink.hidden=false;report(message,'disconnected');
     scheduleReconnect();
   }
-  function drawResults(items){
-    results.replaceChildren();
+  function drawResults(items,append=false){
+    if(!append)results.replaceChildren();
+    if(append&&(!Array.isArray(items)||!items.length))return;
     if(!Array.isArray(items)||!items.length){
       const p=document.createElement('p');p.className='remote-empty';
       p.textContent=search.value.trim()?'ไม่พบเพลงที่ตรงกับคำค้น':'พิมพ์เพื่อค้นหาเพลง';
       results.append(p);return;
     }
-    for(const item of items.slice(0,30)){
+    for(const item of items){
       if(!Number.isSafeInteger(item.index)||item.index<0)continue;
       const row=document.createElement('article');row.className='remote-song';
       const info=document.createElement('div');info.className='remote-song-info';
@@ -282,7 +301,7 @@
           releaseRequest(requestId);
           report('ไม่ได้รับคำตอบการขอเพลง · ตรวจการเชื่อมต่อ แล้วลองอีกครั้ง','error');
         },18000);
-        pendingRequests.set(requestId,{button:btn,timer});
+        pendingRequests.set(requestId,{button:btn,timer,querySequence});
         send({type:'request',requestId,index:item.index,
           singer:String(singer.value||'ไม่ระบุชื่อ').trim().slice(0,45)||'ไม่ระบุชื่อ',
           note:String(note.value||'').trim().slice(0,90)});
@@ -336,7 +355,7 @@
   function clearRememberedOwner(){
     rememberedOwner=null;
     rememberClear(OWNER_PREF_KEY);
-    rememberClear(OWNER_PAIR_KEY);
+    rememberClear(OWNER_PAIR_KEY);rememberClear(OWNER_RESUME_KEY);
   }
   function ownerLogoutMobile(){
     // Logging out the mobile owner does NOT sign out the karaoke TV/Drive.
@@ -456,12 +475,18 @@
     if(data.type==='setup-error'){oauthButton.hidden=true;report(String(data.message||'เข้าสู่ระบบไม่สำเร็จ'),'error');return;}
     if(data.type==='pending'){armConnectWatchdog(45000);report('กำลังรอจอหลักอนุมัติการเชื่อมต่อครั้งแรก…','pending');return;}
     if(data.type==='ready'){
+      if(approved)return; // Duplicate ready must not demote an established Owner.
       clearConnectWatchdog();connecting=false;reconnectAttempts=0;
       connected=true;approved=true;lastStatusAt=Date.now();controls.hidden=false;reconnectButton.hidden=true;scanLink.hidden=true;setRole('guest');
-      report('เชื่อมต่อแล้ว · Guest ใช้คำสั่งพื้นฐานได้ทันที','connected');
+      if(validPair(hostId,secret))rememberWrite(GUEST_PAIR_KEY,{hostId,secret});
+      report('เชื่อมต่อแล้ว · ค้นหาเพลงและควบคุมได้ทันที','connected');
       if(search.value.trim())search.dispatchEvent(new Event('input'));else drawResults([]);
       send({type:'refresh'});
-      oauthButton.hidden=true;if(!redirectSetup||!oauth)restoreOwnerLogin();
+      oauthButton.hidden=true;
+      // The TV can restore an account-bound Owner capability from hello.
+      // Never start Google OAuth merely because the remote reconnected.
+      // Owner can explicitly sign in if privileged controls are needed.
+      if(rememberedOwner)ownerStatus.textContent='ใช้รีโมทได้ทันที · ยืนยัน Google เฉพาะเมื่อต้องการสิทธิ์ผู้ดูแล';
       return;
     }
     if(data.type==='role'){
@@ -472,7 +497,10 @@
         // never an OAuth token or unverified Owner privilege.
         rememberedOwner={email:String(data.email||''),at:Date.now()};
         rememberWrite(OWNER_PREF_KEY,{email:String(data.email||'')});
-        if(validPair(hostId,secret))rememberWrite(OWNER_PAIR_KEY,{hostId,secret});
+        if(validPair(hostId,secret)){
+          rememberWrite(OWNER_PAIR_KEY,{hostId,secret});
+          if(/^[a-f0-9]{96}$/.test(String(data.resumeKey||'')))rememberWrite(OWNER_RESUME_KEY,{hostId,secret,key:data.resumeKey});
+        }
         setRole('owner',String(data.email||''));
         if(redirectSetup){try{sessionStorage.removeItem(oauthStore);}catch{}oauth=null;window.history.replaceState(null,'',location.pathname+location.search+'#'+new URLSearchParams({p:hostId,k:secret}));}
         report('Owner ยืนยันแล้ว · จำบัญชีบนมือถือเครื่องนี้ · ออกจากระบบได้','connected');
@@ -546,6 +574,12 @@
       if(!ready&&search.value.trim())results.textContent='รอจอหลักเปิดคลังเพลงก่อนค้นหา';
       if(data.role==='owner'&&role!=='owner')setRole('owner',String(data.ownerEmail||''));
       if(data.role!=='owner'&&role==='owner')setRole('guest');
+      for(const [id,visible,available] of [['owner-stage-keyboard',data.keyboardVisible,true],['owner-midi-keyboard',data.midiKeyboardVisible,data.midiKeyboardAvailable]]){
+        const b=$(id);if(!b)continue;
+        b.disabled=role!=='owner'||!available;
+        b.setAttribute('aria-pressed',String(!!visible));
+        b.textContent=(visible?'ซ่อน':'แสดง')+(id==='owner-stage-keyboard'?'แป้นพิมพ์ค้นหาบนเวที':'คีย์บอร์ด MIDI บนเวที');
+      }
       const stagePop=$('owner-stage-pop');
       if(stagePop){
         const androidTv=data.platform==='android-tv';
@@ -611,13 +645,24 @@
     }else if(data.type==='results'){
       if(String(data.query||'')!==search.value.trim().slice(0,70).toLocaleLowerCase('th'))return;
       if(Number.isSafeInteger(data.querySequence)&&data.querySequence!==querySequence)return;
-      if(data.notReady){ready=false;results.textContent='รอจอหลักเปิดคลังเพลง · ระบบจะค้นหาให้อัตโนมัติ';return;}
-      if(data.searchError){results.textContent=String(data.searchError);return;}
-      drawResults(data.items);
+      if(Number.isSafeInteger(data.page)&&data.page!==searchPage)return;
+      if(!searchPending)return;
+      clearTimeout(searchReplyTimer);searchReplyTimer=0;
+      if(data.retryAfter){searchReplyTimer=setTimeout(()=>submitSearchPage?.(0),Math.max(250,Math.min(1000,Number(data.retryAfter)||250)));return;}
+      searchPending=false;
+      if(data.reset){search.dispatchEvent(new Event('input'));return;}
+      if(data.notReady){ready=false;resetSearchPaging();results.textContent='รอจอหลักเปิดคลังเพลง · ระบบจะค้นหาให้อัตโนมัติ';return;}
+      if(data.searchError){if(searchPage===0)results.textContent=String(data.searchError);else report(String(data.searchError),'error');moreSongs.disabled=false;return;}
+      drawResults(data.items,searchPage>0);
+      searchMore=!!data.hasMore;searchPage++;
+      moreSongs.hidden=!searchMore;moreSongs.disabled=false;
+      moreSongs.textContent='ดูเพลงเพิ่มเติม';
     }else if(data.type==='request-received'){
+      const pending=Number.isSafeInteger(data.requestId)?pendingRequests.get(data.requestId):null;
       if(Number.isSafeInteger(data.requestId))releaseRequest(data.requestId);
       else resetButtons();
-      clearTimeout(searchTimer);querySequence++;search.value='';results.replaceChildren();
+      // A delayed receipt must not erase the next song the user is typing.
+      if(pending?.querySequence===querySequence){clearTimeout(searchTimer);clearTimeout(searchReplyTimer);querySequence++;resetSearchPaging();search.value='';results.replaceChildren();}
       const outcome=data.result==='starting'||data.result==='playing'?'กำลังเตรียมเปิดบนเวที (รอผลเล่นจริง)':'เพิ่มท้ายคิวแล้ว';
       receipt('รับคำขอเพลง '+String(data.title||'')+' แล้ว · '+outcome);send({type:'refresh'});
     }else if(data.type==='playback-status'){
@@ -637,17 +682,35 @@
   }
 
   search.addEventListener('input',()=>{
-    clearTimeout(searchTimer);
+    clearTimeout(searchTimer);clearTimeout(searchReplyTimer);resetSearchPaging();
     const term=search.value.trim().toLocaleLowerCase('th');
     if(!term){querySequence++;results.replaceChildren();return;}
     if(!ready){querySequence++;results.textContent='รอจอหลักเปิดคลังเพลง · ระบบจะค้นหาให้อัตโนมัติ';return;}
     results.textContent='กำลังค้นหาเพลง…';
     const n=++querySequence;
-    searchTimer=setTimeout(()=>{if(n===querySequence)send({type:'search',query:term.slice(0,70),querySequence:n});},250);
+    const submit=(attempt=0)=>{
+      if(n!==querySequence||!ready||!approved)return;
+      if(document.hidden){results.textContent='พักการค้นหาชั่วคราว · จะค้นหาใหม่เมื่อกลับมา';return;}
+      searchPending=true;moreSongs.disabled=true;
+      if(!send({type:'search',query:term.slice(0,70),querySequence:n,page:searchPage})){
+        disconnected('การเชื่อมต่อสะดุด · จะค้นหาคำเดิมเมื่อเชื่อมต่อใหม่');return;
+      }
+      searchReplyTimer=setTimeout(()=>{
+        if(n!==querySequence)return;
+        if(attempt<2){if(searchPage===0)results.textContent='จอหลักตอบช้า · กำลังค้นหาอีกครั้ง…';submit(attempt+1);}
+        else{searchPending=false;moreSongs.disabled=false;const message='จอหลักยังไม่ตอบการค้นหา · แตะเพื่อค้นหาอีกครั้ง';if(searchPage===0)results.textContent=message;else report(message,'error');}
+      },6000);
+    };
+    submitSearchPage=submit;
+    searchTimer=setTimeout(()=>submit(),250);
   });
+  search.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();search.dispatchEvent(new Event('input'));}});
   for(const [id,action] of [['remote-playpause','playpause'],['remote-vol-down','volume-down'],['remote-vol-up','volume-up'],['remote-mute','mute']])
     $(id).addEventListener('click',()=>control(action));
 
+  for(const [id,action] of [['owner-stage-keyboard','keyboard'],['owner-midi-keyboard','midi-keyboard-visible']]){
+    $(id)?.addEventListener('click',()=>{const b=$(id);admin(action,b.getAttribute('aria-pressed')!=='true');});
+  }
   document.querySelectorAll('[data-admin]').forEach(button=>button.addEventListener('click',()=>{
     if(button.dataset.admin==='retry-catalog'&&grantFileId){grantAttempts=0;grantStatus('กำลังตรวจไฟล์ที่เลือกบนทีวี…');requestGrantedCatalog();return;}
     admin(button.dataset.admin);
@@ -751,7 +814,7 @@
         // "ready" message. A WebRTC connection can open but never be approved.
         armConnectWatchdog(30000);
         connected=true;report('กำลังยืนยัน QR กับจอหลัก…','pending');
-        channel.send({type:'hello',key:secret,...(redirectSetup&&oauth?{claim:oauth.claim}:{})});
+        channel.send({type:'hello',key:secret,...(redirectSetup&&oauth?{claim:oauth.claim}:{}),...(savedOwnerResume()?{resumeKey:savedOwnerResume()}:{})});
       });
       channel.on('data',message=>{
         if(peer===current&&conn===channel)handleMessage(message);
@@ -764,7 +827,10 @@
       });
     });
     current.on('error',err=>{
-      if(peer===current)disconnected('เครือข่ายไม่พร้อม: '+String(err?.type||'ไม่ทราบสาเหตุ'));
+      if(peer!==current)return;
+      // Signaling transport may fail while the established WebRTC data channel works.
+      if(approved&&conn?.open&&['network','disconnected','server-error','socket-error','socket-closed'].includes(String(err?.type||'')))return;
+      disconnected('เครือข่ายไม่พร้อม: '+String(err?.type||'ไม่ทราบสาเหตุ'));
     });
   }
   reconnectButton.addEventListener('click',()=>{
@@ -772,14 +838,14 @@
     try{connect(true);reconnectButton.hidden=true;report('กำลังเชื่อมต่ออีกครั้ง…','reconnecting');}
     catch{disconnected('เชื่อมต่อไม่สำเร็จ');}
   });
-  window.addEventListener('online',()=>{reconnectAttempts=0;if(approved&&conn?.open){lastStatusAt=Date.now();send({type:'refresh'});}else if(!connecting){try{connect();}catch{disconnected('เชื่อมต่อใหม่ไม่สำเร็จ');}}});
+  window.addEventListener('online',()=>{reconnectAttempts=0;if(approved&&conn?.open){lastStatusAt=Date.now();if(!send({type:'refresh'}))disconnected('กำลังเชื่อมต่อใหม่หลังเครือข่ายกลับมา');}else if(!connecting){try{connect();}catch{disconnected('เชื่อมต่อใหม่ไม่สำเร็จ');}}});
   document.addEventListener('visibilitychange',()=>{
-    if(!document.hidden){reconnectAttempts=0;if(approved&&conn?.open){lastStatusAt=Date.now();send({type:'refresh'});}else if(!connecting){try{connect();}catch{disconnected('เชื่อมต่อใหม่ไม่สำเร็จ');}}}
+    if(!document.hidden){reconnectAttempts=0;if(approved&&conn?.open){lastStatusAt=Date.now();if(!send({type:'refresh'})){disconnected('กำลังเชื่อมต่อใหม่หลังเปิดหน้าจอ');return;}if(search.value.trim())search.dispatchEvent(new Event('input'));}else if(!connecting){try{connect();}catch{disconnected('เชื่อมต่อใหม่ไม่สำเร็จ');}}}
   });
   statusTimer=setInterval(autoStatus,5000);
   try{connect();}catch{disconnected('เริ่มระบบรีโมทไม่สำเร็จ');}
   window.addEventListener('beforeunload',()=>{
-    clearInterval(statusTimer);clearConnectWatchdog();resetButtons();
+    clearInterval(statusTimer);clearConnectWatchdog();clearTimeout(searchTimer);clearTimeout(searchReplyTimer);resetButtons();
     if(reconnectTimer)clearTimeout(reconnectTimer);
     discardOwnerToken();try{conn?.close();peer?.destroy();}catch{}
   });

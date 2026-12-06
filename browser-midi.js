@@ -981,11 +981,18 @@ async function selectedFont(token,signal){
 // Fast native-clock MIDI playback: no whole-song OfflineAudioContext/WAV render.
 // Used only with the built-in synthesizer; selected SoundFonts retain full rendering.
 let sharedLiveContext=null;
+// The unlocked context is reused by the AudioWorklet. Configure it before
+// the first user gesture, otherwise the worklet inherits interactive latency.
+function createLiveContext(Ctor){
+  let native=false;
+  try{native=!!scope.XStageNativeAudioBypass?.()||['android-tv','android-tablet'].includes(new URLSearchParams(scope.location?.search||'').get('source'));}catch{}
+  return native?new Ctor({latencyHint:'playback'}):new Ctor();
+}
 function unlockAudio(){
   const Ctor=scope.AudioContext||scope.webkitAudioContext;
   if(!Ctor)return false;
   scope.XStageIOSMidiAudio?.activate();
-  if(!sharedLiveContext||sharedLiveContext.state==='closed')sharedLiveContext=new Ctor();
+  if(!sharedLiveContext||sharedLiveContext.state==='closed')sharedLiveContext=createLiveContext(Ctor);
   void sharedLiveContext.resume().catch(()=>{});
   return true;
 }
@@ -997,7 +1004,7 @@ async function warmRealtimeSamples(source,fontBytes,{signal=null,onStatus=()=>{}
   const Ctor=scope.AudioContext||scope.webkitAudioContext;
   if(!Ctor)fail('เบราว์เซอร์ไม่รองรับ Web Audio');
   const ctx=sharedLiveContext&&sharedLiveContext.state!=='closed'?
-    sharedLiveContext:new Ctor();
+    sharedLiveContext:createLiveContext(Ctor);
   sharedLiveContext=ctx;
   const font=fontCache?.bytes===fontBytes
     ?(fontCache.parsed||(fontCache.parsed=parseFont(fontBytes)))
@@ -1031,7 +1038,7 @@ function playRealtime(player,source,{signal,onStatus,fontBytes=null,getTranspose
   const Ctor=scope.AudioContext||scope.webkitAudioContext;
   if(!Ctor)fail('เบราว์เซอร์ไม่รองรับ Web Audio MIDI Synthesizer');
   const song=parseMidi(source),ctx=sharedLiveContext&&sharedLiveContext.state!=='closed'?
-    sharedLiveContext:new Ctor();
+    sharedLiveContext:createLiveContext(Ctor);
   sharedLiveContext=ctx;
   const font=fontBytes?(fontCache?.bytes===fontBytes
     ?(fontCache.parsed||(fontCache.parsed=parseFont(fontBytes)))

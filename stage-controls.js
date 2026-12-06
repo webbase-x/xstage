@@ -51,6 +51,7 @@
     kbToggle.classList.remove('active');
     search.readOnly = false;
     search.blur();
+    broadcastStatus();
   }
   function showKeyboard(){
     keyboard.hidden = false;
@@ -62,6 +63,8 @@
     search.focus({preventScroll:true});
     search.dispatchEvent(new Event('input',{bubbles:true}));
     updateKeyboardHeight();
+    if(document.body.classList.contains('xstage-native-tv'))keyboard.querySelector('button')?.focus({preventScroll:true});
+    broadcastStatus();
   }
   function editSearch(value,action){
     if(!state.token) { hideKeyboard(); return; }
@@ -153,9 +156,9 @@
   async function ensureRemoteLibraries(){
     if(typeof Peer==='function'&&typeof QRCode!=='undefined')return;
     remoteLibrariesPromise ||= (async()=>{
-      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1242','xstage-peerjs',()=>typeof Peer==='function');
+      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1243','xstage-peerjs',()=>typeof Peer==='function');
       if(typeof window.XStageEnsureQrLibrary==='function')await window.XStageEnsureQrLibrary();
-      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1242','xstage-qrcode',()=>typeof QRCode!=='undefined');
+      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1243','xstage-qrcode',()=>typeof QRCode!=='undefined');
     })();
     try{await remoteLibrariesPromise;}
     catch(error){remoteLibrariesPromise=null;throw error;}
@@ -188,6 +191,48 @@
   function randomSecret(){
     const bytes=new Uint8Array(24);crypto.getRandomValues(bytes);
     return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+  }
+  // Resume capability is independent of Google tokens and bound to the active
+  // TV account, QR pair and a bounded rolling lifetime.
+  const resumeKey='xstage-tv-remote-resume-v1',resumeTTL=30*86400000;
+  function readTvPair(){
+    if(!nativeTvMode||!state.accountSub)return null;
+    try{
+      const p=JSON.parse(localStorage.getItem(resumeKey)||'null');
+      if(p?.sub!==String(state.accountSub)||!/^[-a-z0-9_]{1,128}$/i.test(p.id)||!/^[a-f0-9]{48}$/.test(p.secret)||!Array.isArray(p.owners))return null;
+      p.owners=p.owners.filter(v=>Array.isArray(v)&&v.length===2&&/^[a-f0-9]{96}$/.test(String(v[0]))&&v[1]?.sub===String(state.accountSub)&&Number.isFinite(v[1]?.expires)&&v[1].expires>Date.now()).slice(-16);
+      return p;
+    }catch{return null;}
+  }
+  function persistTvPair(active=session){
+    if(!nativeTvMode||!active?.peerId||!state.accountSub||!state.token)return;
+    active.accountSub=String(state.accountSub);
+    try{localStorage.setItem(resumeKey,JSON.stringify({sub:String(state.accountSub),id:active.peerId,secret:active.secret,
+      owners:[...(active.owners||new Map())].filter(([,v])=>v.sub===String(state.accountSub)&&v.expires>Date.now()).slice(-16)}));}catch{}
+  }
+  function forgetTvPair(){try{localStorage.removeItem(resumeKey);}catch{}}
+  function issueOwnerResume(entry){
+    if(!session||!state.accountSub)return '';
+    const key=randomSecret()+randomSecret();
+    session.owners ||= new Map();
+    if(entry.resumeKey)session.owners.delete(entry.resumeKey);
+    session.owners.set(key,{sub:String(state.accountSub),expires:Date.now()+resumeTTL});
+    while(session.owners.size>16)session.owners.delete(session.owners.keys().next().value);
+    entry.resumeKey=key;persistTvPair();return key;
+  }
+  function restoreOwnerResume(entry,key){
+    if(!session||!state.token||!state.accountSub||state.tokenExpiresAt<=Date.now()||!/^([a-f0-9]{96})$/.test(String(key||'')))return false;
+    const saved=session.owners?.get(key);
+    if(!saved||saved.expires<=Date.now()||saved.sub!==String(state.accountSub))return false;
+    saved.expires=Date.now()+resumeTTL;entry.resumeKey=key;entry.ownerSub=saved.sub;entry.role='owner';
+    persistTvPair();send(entry.conn,{type:'role',role:'owner',email:String(ui.account?.textContent||''),resumeKey:key});send(entry.conn,snapshot(entry));return true;
+  }
+  function revokeOwnerResume(entry){
+    if(entry.resumeKey){
+      const revoked=entry.resumeKey;session?.owners?.delete(revoked);
+      for(const other of session?.connections?.values()||[]){if(other!==entry&&other.resumeKey===revoked){other.resumeKey='';other.role='guest';other.ownerAuthGeneration=(other.ownerAuthGeneration||0)+1;send(other.conn,{type:'role',role:'guest',signedOut:true,message:'สิทธิ์รีโมทถูกยกเลิกแล้ว'});}}
+    }
+    entry.resumeKey='';persistTvPair();
   }
   function songSummary(song){
     return {title:String(song?.title||''),artist:String(song?.artist||''),code:String(song?.code||''),singer:String(song?.queueSinger||'')};
@@ -274,15 +319,29 @@
       updateStatus:entry?.role==='owner'?String(state.nativeUpdateStatus||''):'',
       currentTime:Number.isFinite(ui.player.currentTime)?ui.player.currentTime:0,
       duration:Number.isFinite(duration)?duration:0,fullscreen:document.fullscreenElement===stage,
+      keyboardVisible:entry?.role==='owner'&&!keyboard.hidden,
+      midiKeyboardVisible:entry?.role==='owner'&&!!byId('midi-keyboard-panel')&&!byId('midi-keyboard-panel').hidden,
+      midiKeyboardAvailable:entry?.role==='owner'&&!!byId('midi-keyboard-toggle')&&!byId('midi-keyboard-toggle').hidden,
       fullscreenPending,pairingPaused,permissions:{...entryPermissions(entry)}};
+  }
+  // Reap abandoned channels so repeated mobile sleep/reconnect cannot fill the 12-slot limit.
+  function pruneRemoteConnections(active,now=Date.now()){
+    for(const [conn,entry] of active.connections){
+      const ttl=entry.approved?120000:entry.setupHello?300000:60000;
+      if(now-entry.lastSeenAt>ttl){active.connections.delete(conn);try{conn.close();}catch{}}
+    }
   }
   function broadcastStatus(){
     if(!session)return;
+    pruneRemoteConnections(session);
     for(const entry of session.connections.values()){
       if(!entry.approved&&entry.setupHello&&session.webLogin&&redirectAccountReady()){
         approveEntry(entry);
         promoteRedirectOwner(entry,entry.loginClaim);
-      }else if(entry.approved)send(entry.conn,snapshot(entry));
+      }else if(entry.approved){
+        if(entry.role==='owner'&&entry.ownerSub!==String(state.accountSub||'')){revokeOwnerResume(entry);entry.role='guest';send(entry.conn,{type:'role',role:'guest',signedOut:true,message:'บัญชี Google บนจอเปลี่ยนแล้ว'});}
+        send(entry.conn,snapshot(entry));
+      }
     }
   }
   function hideFullscreenConfirm(){fullscreenPending=false;}
@@ -459,7 +518,19 @@
         await setHostFullscreen(document.fullscreenElement!==stage,entry.conn);
       }else if(action==='shuffle')clickHost('stage-shuffle');
       else if(action==='clear-queue'){state.queue.length=0;renderQueue();}
-      else if(action==='keyboard')clickHost('toggle-keyboard');
+      else if(action==='keyboard'){
+        if(value!==undefined&&typeof value!=='boolean')throw Error('สถานะแป้นพิมพ์ไม่ถูกต้อง');
+        const open=typeof value==='boolean'?value:keyboard.hidden;
+        if(open===keyboard.hidden){if(open)showKeyboard();else hideKeyboard();}
+        adminResult(entry,action,true,open?'แสดงแป้นพิมพ์บนเวทีแล้ว':'ซ่อนแป้นพิมพ์บนเวทีแล้ว');broadcastStatus();return;
+      }else if(action==='midi-keyboard-visible'){
+        if(typeof value!=='boolean')throw Error('สถานะ MIDI ไม่ถูกต้อง');
+        const panel=byId('midi-keyboard-panel'),trigger=byId('midi-keyboard-toggle');
+        if(!panel||!trigger||value&&trigger.hidden)throw Error('ยังไม่มีเพลง MIDI พร้อมใช้งาน');
+        if(value===panel.hidden){if(value)trigger.click();else window.XStageMIDIPiano?.close();}
+        if(value===panel.hidden)throw Error('ไม่สามารถเปลี่ยนสถานะคีย์บอร์ด MIDI');
+        adminResult(entry,action,true,value?'แสดงคีย์บอร์ด MIDI แล้ว':'ซ่อนคีย์บอร์ด MIDI แล้ว');broadcastStatus();return;
+      }
       else if(action==='stage-pop')clickHost('pc-stage-pop');
       else if(action==='update'){
         if(nativeTvMode&&typeof window.XStageAndroid?.installAvailableUpdate==='function'){
@@ -546,9 +617,9 @@
       }
       entry.ownerSub=String(profile.sub);
       entry.role='owner';
-      send(entry.conn,{type:'role',role:'owner',email:String(profile.email||ui.account?.textContent||'')});
+      send(entry.conn,{type:'role',role:'owner',email:String(profile.email||ui.account?.textContent||''),resumeKey:issueOwnerResume(entry)});
       send(entry.conn,snapshot(entry));status('Owner ยืนยันบัญชีเดียวกับจอแล้ว');
-    }catch{entry.role='guest';send(entry.conn,{type:'role',role:'guest',message:'ตรวจบัญชี Google ไม่สำเร็จ กรุณาลองใหม่'});}
+    }catch{if(session!==activeSession||!entry.conn?.open||entry.ownerAuthGeneration!==authGeneration)return;entry.role='guest';send(entry.conn,{type:'role',role:'guest',message:'ตรวจบัญชี Google ไม่สำเร็จ กรุณาลองใหม่'});}
   }
 
   function approveEntry(entry){
@@ -568,7 +639,7 @@
     // Consume the one-time proof; subsequent connections use ordinary Owner OAuth.
     session.loginClaim='';
     entry.ownerSub=String(state.accountSub);entry.role='owner';
-    send(entry.conn,{type:'role',role:'owner',email:String(ui.account?.textContent||'')});
+    send(entry.conn,{type:'role',role:'owner',email:String(ui.account?.textContent||''),resumeKey:issueOwnerResume(entry)});
     send(entry.conn,snapshot(entry));
   }
   function prepareRedirectLogin(callback){
@@ -596,14 +667,14 @@
   async function resumePairing(){
     if(!session){pairingPaused=false;qrPanel.classList.remove('pairing-paused');await createSession();return;}
     pairingPaused=false;qrPanel.classList.remove('pairing-paused');
-    session.secret=randomSecret();await renderSessionQr(session);broadcastStatus();
+    session.secret=randomSecret();session.owners?.clear();persistTvPair();await renderSessionQr(session);broadcastStatus();
   }
 
   function scheduleHostReconnect(active){
     if(session!==active||active.peer?.destroyed||!active.peer?.disconnected||active.reconnectTimer)return;
     if(navigator.onLine===false){status('เครือข่ายขาด · จะเชื่อมต่อรีโมทใหม่เมื่อออนไลน์');return;}
-    if(active.reconnectAttempts>=5){status('เชื่อมต่อรีโมทไม่สำเร็จ · กด “เปลี่ยน QR”');return;}
-    const wait=[1000,2000,4000,8000,15000][active.reconnectAttempts++];
+    const delays=[1000,2000,4000,8000,15000,30000];
+    const wait=delays[Math.min(active.reconnectAttempts++,delays.length-1)];
     status('เซิร์ฟเวอร์จับคู่หลุด · กำลังเชื่อมต่อใหม่');
     active.reconnectTimer=setTimeout(()=>{
       active.reconnectTimer=0;
@@ -616,7 +687,7 @@
     if(session?.peer?.disconnected){session.reconnectAttempts=0;scheduleHostReconnect(session);}
   });
 
-  async function createSession(preauth=false,loginCallback=null){
+  async function createSession(preauth=false,loginCallback=null,restore=false){
     const webLogin=preauth===true&&nativeTvMode&&!state.token;
     if(nativeTvMode&&!webLogin&&(!state.token||!state.accountSub))return;
     clearPeerSession();const generation=sessionGeneration;
@@ -625,22 +696,26 @@
     if(generation!==sessionGeneration)return;
     if(typeof Peer!=='function'||typeof QRCode==='undefined'){status('ระบบรีโมทยังไม่พร้อม กรุณาตรวจอินเทอร์เน็ต');return;}
     if(!window.crypto?.getRandomValues){status('เบราว์เซอร์ไม่รองรับการเชื่อมต่ออย่างปลอดภัย');return;}
-    const active={peer:null,peerId:'',secret:randomSecret(),connections:new Map(),pending:null,webLogin,loginClaim:'',loginStarted:false,loginExpires:Date.now()+300000};
+    const saved=restore&&!webLogin?readTvPair():null;
+    const active={peer:null,peerId:'',secret:saved?.secret||randomSecret(),owners:new Map(saved?.owners||[]),connections:new Map(),pending:null,webLogin,loginClaim:'',loginStarted:false,loginExpires:Date.now()+300000};
     session=active;qrEnd.textContent='เปลี่ยน QR';status('กำลังติดต่อเซิร์ฟเวอร์รีโมท…');
-    const peer=new Peer();active.peer=peer;
+    const peer=saved?new Peer(saved.id):new Peer();active.peer=peer;
     active.reconnectAttempts=0;active.reconnectTimer=0;
     const peerOpenTimer=active.openTimer=setTimeout(()=>{
       if(session!==active)return;status(nativeTvMode?'สร้าง QR นานเกินไป · กด MENU > สร้าง QR ใหม่':'สร้าง QR นานเกินไป · กดลองใหม่');
       try{peer.destroy();}catch{}session=null;qrEnd.textContent='ลองใหม่';
+      if(nativeTvMode&&!webLogin)setTimeout(()=>{if(!session&&generation===sessionGeneration&&state.token&&navigator.onLine!==false)void createSession(false,null,true);},5000);
     },12000);
-    peer.on('open',async id=>{clearTimeout(peerOpenTimer);if(session!==active)return;clearTimeout(active.reconnectTimer);active.reconnectTimer=0;active.reconnectAttempts=0;active.peerId=id;if(webLogin&&loginCallback){const url=new URL('remote.html',location.href);url.search='';url.searchParams.set('v',String(window.XSTAGE_RELEASE?.build||0));url.hash=new URLSearchParams({p:id,k:active.secret,setup:'web'}).toString();loginCallback(url.href);}await renderSessionQr(active);});
+    peer.on('open',async id=>{clearTimeout(peerOpenTimer);if(session!==active)return;clearTimeout(active.reconnectTimer);active.reconnectTimer=0;active.reconnectAttempts=0;active.peerId=id;persistTvPair(active);if(webLogin&&loginCallback){const url=new URL('remote.html',location.href);url.search='';url.searchParams.set('v',String(window.XSTAGE_RELEASE?.build||0));url.hash=new URLSearchParams({p:id,k:active.secret,setup:'web'}).toString();loginCallback(url.href);}await renderSessionQr(active);});
     peer.on('connection',conn=>{
       if(session!==active||pairingPaused){conn.close();return;}
+      pruneRemoteConnections(active);
       if(active.connections.size>=12){conn.close();return;}
-      const entry={conn,approved:false,role:'guest',lastSearch:0,lastControl:0,requests:[]};
+      const entry={conn,approved:false,role:'guest',lastSeenAt:Date.now(),lastSearch:0,lastControl:0,requests:[]};
       active.connections.set(conn,entry);
       conn.on('data',msg=>{
-        if(session!==active||!msg||typeof msg!=='object')return;
+        if(session!==active||active.connections.get(conn)!==entry||!msg||typeof msg!=='object')return;
+        entry.lastSeenAt=Date.now();
         if(!entry.approved){
           if(active.webLogin&&entry.setupHello&&msg.type==='web-auth-code'){
             if(state.token||active.loginStarted||Date.now()>active.loginExpires||msg.claim!==entry.loginClaim||!/^[a-f0-9]{64}$/.test(String(msg.claim||''))||!/^[A-Za-z0-9._~/-]{10,2048}$/.test(String(msg.code||''))||!/^[a-f0-9]{64}$/.test(String(msg.verifier||''))){send(conn,{type:'setup-error',message:'รหัสเข้าสู่ระบบหมดอายุหรือใช้แล้ว · สร้าง QR ใหม่ที่ทีวี'});return;}
@@ -654,16 +729,17 @@
             entry.setupHello=true;entry.loginClaim=String(msg.claim);
             send(conn,{type:'setup-oauth',accepted:active.loginClaim===entry.loginClaim});return;
           }
-          if(nativeTvMode){approveEntry(entry);promoteRedirectOwner(entry,msg.claim);return;}
+          if(nativeTvMode){approveEntry(entry);if(!restoreOwnerResume(entry,msg.resumeKey))promoteRedirectOwner(entry,msg.claim);return;}
           if(active.pending&&active.pending!==entry){send(conn,{type:'error',message:'จอหลักกำลังอนุมัติมือถืออีกเครื่อง'});conn.close();return;}
           active.pending=entry;qrPanel.hidden=false;stage.classList.add('remote-visible');
           qrToggle.setAttribute('aria-expanded','true');qrApprove.hidden=false;qrReject.hidden=false;
           status('มือถือขอเชื่อมต่อ · กด “อนุญาต” หนึ่งครั้ง');send(conn,{type:'pending'});return;
         }
+        if(entry.role==='owner'&&entry.ownerSub!==String(state.accountSub||'')){revokeOwnerResume(entry);entry.role='guest';send(conn,{type:'role',role:'guest',message:'บัญชี Google บนจอเปลี่ยนแล้ว'});}
         if(msg.type==='owner-auth'){void verifyOwner(entry,msg.accessToken);return;}
         if(msg.type==='owner-signout'){
           entry.ownerAuthGeneration=(entry.ownerAuthGeneration||0)+1;
-          entry.role='guest';
+          revokeOwnerResume(entry);entry.role='guest';
           send(conn,{type:'role',role:'guest',signedOut:true,message:'ออกจากระบบผู้ดูแลบนมือถือแล้ว'});
           send(conn,snapshot(entry));
           return;
@@ -673,35 +749,48 @@
           const requestSeq=Number.isSafeInteger(msg.querySequence)?msg.querySequence:null;
           const reply=extra=>send(conn,{type:'results',items,query:term,querySequence:requestSeq,...extra});
           if(!entryPermissions(entry).search){reply({searchError:'จอ TV ปิดการค้นหาเพลง'});return;}
-          const now=Date.now();if(now-entry.lastSearch<150)return;entry.lastSearch=now;
-          conn.xstageNativeResults=null;
+          // Never silently discard a query. The phone can retry the latest term.
+          const now=Date.now();if(now-entry.lastSearch<150){reply({retryAfter:250});return;}entry.lastSearch=now;
           if(!remoteCatalogReady()){reply({notReady:true});return;}
+          const pageNumber=Number.isSafeInteger(msg.page)&&msg.page>=0?msg.page:0;
           try{
-          if(term){
-            if(state.nativeCatalog){
-              const pager=nativeCatalogPager(term),mapping=new Map();
-              while(pager.hasMore&&items.length<30){
-                const page=pager.next();
-                for(const song of page){
-                  if(!playable(song))continue;
-                  const index=(entry.nativeIndexCounter||0)+1;entry.nativeIndexCounter=index;
-                  mapping.set(index,songIdentity(song));
-                  items.push({index,code:String(song.code||''),title:String(song.title||''),artist:String(song.artist||'')});
-                  if(items.length>=30)break;
-                }
-              }
-              conn.xstageNativeResults={capability:state.nativeCatalog.capability,items:mapping};
-            }else{
-              const ranked=typeof window.XStageRankSearch==='function'?window.XStageRankSearch(state.songs,term,200):state.songs.map((song,index)=>({song,index}));
-              for(const match of ranked){const song=match.song;if(!playable(song))continue;items.push({index:match.index,code:String(song.code||''),title:String(song.title||''),artist:String(song.artist||'')});if(items.length>=30)break;}
+            const catalog=state.nativeCatalog||state.songs;
+            const generation=String(state.catalogGeneration||'');
+            let search=entry.remoteSearch;
+            if(!search||search.term!==term||search.seq!==requestSeq||search.catalog!==catalog||search.generation!==generation){
+              if(pageNumber!==0){reply({page:pageNumber,reset:true});return;}
+              conn.xstageNativeResults=null;
+              search=entry.remoteSearch={term,seq:requestSeq,catalog,generation,
+                pager:state.nativeCatalog?nativeCatalogPager(term):createSearchPager(state.songs,term),
+                buffer:[],page:-1,last:[],mapping:new Map()};
+              if(state.nativeCatalog)conn.xstageNativeResults={capability:state.nativeCatalog.capability,items:search.mapping};
             }
-          }
-          reply({notReady:false});
+            // A lost reply can be retried without advancing the cursor or invalidating song IDs.
+            if(pageNumber===search.page){items.push(...search.last);reply({page:pageNumber,hasMore:search.buffer.length>0||search.pager.hasMore});return;}
+            if(pageNumber!==search.page+1){reply({page:pageNumber,reset:true});return;}
+            if(term){
+              while(items.length<5){
+                if(!search.buffer.length){
+                  if(!search.pager.hasMore)break;
+                  search.buffer=search.pager.next();
+                  if(!search.buffer.length)continue;
+                }
+                const song=search.buffer.shift();
+                if(!playable(song))continue;
+                let index;
+                if(state.nativeCatalog){
+                  index=(entry.nativeIndexCounter||0)+1;entry.nativeIndexCounter=index;
+                  search.mapping.set(index,songIdentity(song));
+                }else{index=state.songs.indexOf(song);if(index<0)continue;}
+                items.push({index,code:String(song.code||''),title:String(song.title||''),artist:String(song.artist||'')});
+              }
+            }
+            search.page=pageNumber;search.last=items.slice();
+            reply({page:pageNumber,hasMore:search.buffer.length>0||search.pager.hasMore,notReady:false});
           }catch(error){
-            conn.xstageNativeResults=null;items.length=0;
-            // Do not leak private Drive paths or authorization information.
+            entry.remoteSearch=null;conn.xstageNativeResults=null;items.length=0;
             console.warn('Remote catalog search failed',error);
-            reply({searchError:'ค้นหาฐานเพลงไม่สำเร็จ · ตรวจสอบฐานเพลงบนจอ TV'});
+            reply({page:pageNumber,searchError:'ค้นหาฐานเพลงไม่สำเร็จ · ตรวจสอบฐานเพลงบนจอ TV'});
           }
         }else if(msg.type==='request')acceptRequest(conn,msg,entry.requests);
         else if(msg.type==='control')handleControl(conn,msg,entry);
@@ -709,7 +798,7 @@
         else if(msg.type==='refresh')send(conn,snapshot(entry));
       });
       const cleanup=()=>{active.connections.delete(conn);if(active.pending===entry){active.pending=null;qrApprove.hidden=true;qrReject.hidden=true;status('มือถือยกเลิกการเชื่อมต่อ');}};
-      conn.on('close',cleanup);conn.on('error',cleanup);
+      conn.on('close',cleanup);conn.on('error',()=>{cleanup();try{conn.close();}catch{}});
     });
     peer.on('error',err=>{
       clearTimeout(peerOpenTimer);
@@ -719,25 +808,26 @@
       if(!active.peerId){
         try{peer.destroy();}catch{}
         session=null;
-      }
+        if(nativeTvMode&&!webLogin)setTimeout(()=>{if(!session&&generation===sessionGeneration&&state.token&&navigator.onLine!==false)void createSession(false,null,true);},5000);
+      }else if(peer.disconnected)scheduleHostReconnect(active);
     });
     peer.on('disconnected',()=>{if(session===active)scheduleHostReconnect(active);});
   }
 
   qrApprove.addEventListener('click',()=>{const entry=session?.pending;if(entry?.conn?.open)approveEntry(entry);});
   qrReject.addEventListener('click',()=>{const entry=session?.pending;if(entry){session.pending=null;entry.conn.close();}qrApprove.hidden=true;qrReject.hidden=true;status('ปฏิเสธการเชื่อมต่อมือถือ');});
-  qrEnd.addEventListener('click',createSession);
+  qrEnd.addEventListener('click',()=>{forgetTvPair();void createSession();});
   function showQR(open){
     if(nativeTvMode&&open&&(!state.token||!state.accountSub))return;
     qrPanel.hidden=!open;stage.classList.toggle('remote-visible',open);qrToggle.setAttribute('aria-expanded',String(open));qrToggle.classList.toggle('active',open);
-    if(open&&!session)void createSession();
+    if(open&&!session)void createSession(false,null,true);
   }
   qrToggle.addEventListener('click',()=>showQR(qrPanel.hidden));
   qrClose.addEventListener('click',()=>{if(!nativeTvMode)showQR(false);});
   window.XStageRemoteQr={prepareRedirectLogin,cancelRedirectLogin,show:showQR,retry:createSession,pause:pausePairing,resume:resumePairing,status:()=>({paused:pairingPaused,connected:session?.connections?.size||0,hasQr:!!session?.peerId})};
   window.dispatchEvent(new CustomEvent('xstage:remote-ready'));
-  window.addEventListener('xstage:auth-ready',()=>{if(nativeTvMode)showQR(true);});
-  window.addEventListener('xstage:auth-cleared',()=>{if(nativeTvMode){clearPeerSession();showQR(false);}});
+  window.addEventListener('xstage:auth-ready',()=>{if(nativeTvMode){if(session?.accountSub&&session.accountSub!==String(state.accountSub)){forgetTvPair();clearPeerSession();}showQR(true);persistTvPair();}});
+  window.addEventListener('xstage:auth-cleared',()=>{if(nativeTvMode){forgetTvPair();clearPeerSession();showQR(false);}});
   window.addEventListener('xstage:native-update',broadcastStatus);
   window.addEventListener('xstage:web-update',broadcastStatus);
   window.addEventListener('xstage:native-update-status',broadcastStatus);
@@ -751,7 +841,8 @@
       if(entry.approved)send(entry.conn,payload);
   });
   setInterval(broadcastStatus,1200);
+  window.addEventListener('xstage:native-resume',()=>{if(!nativeTvMode||!state.token||!state.accountSub)return;if(!session)showQR(true);else if(session.peer?.disconnected)scheduleHostReconnect(session);else broadcastStatus();});
   window.addEventListener('beforeunload',clearPeerSession);
-  ui.logout.addEventListener('click',clearPeerSession);
+  ui.logout.addEventListener('click',()=>{forgetTvPair();clearPeerSession();});
   if(nativeTvMode&&state.token&&state.accountSub)setTimeout(()=>showQR(true),0);
 })();

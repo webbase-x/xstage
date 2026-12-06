@@ -384,6 +384,8 @@ function xstageTvActiveScope(){
   if(nativeTv&&xstageTvVisible(searchPanel))return searchPanel;
   const quickMenu=document.getElementById('xstage-tv-quick-menu');
   if(nativeTv&&xstageTvVisible(quickMenu))return quickMenu;
+  const virtualKeyboard=document.getElementById('virtual-keyboard');
+  if(nativeTv&&xstageTvVisible(virtualKeyboard))return virtualKeyboard;
   const selectors=[
     '.android-tv-update-panel:not([hidden]):not(.during-playback)',
     '.android-tv-auth-panel:not([hidden])',
@@ -736,6 +738,8 @@ window.XStageTvHandleBack=()=>{
   if(search&&!search.hidden){xstageTvCloseSearch(true);return true;}
   const menu=document.getElementById('xstage-tv-quick-menu');
   if(menu&&!menu.hidden){menu.hidden=true;return true;}
+  const keyboard=document.getElementById('virtual-keyboard');
+  if(keyboard&&!keyboard.hidden){document.getElementById('virtual-close')?.click();return true;}
   const update=document.getElementById('android-tv-update-panel');
   if(update&&!update.hidden){document.getElementById('android-tv-update-later')?.click();return true;}
   const auth=document.getElementById('android-tv-auth-panel');
@@ -4568,6 +4572,14 @@ async function resumePlaybackFromSystem(){
     updateTransport();return true;
   }catch{state.resumeAfterInterruption=true;updateTransport();return false;}
 }
+// Explicit hardware transport actions are idempotent (PLAY is not a toggle).
+window.XStageHardwareTransport=action=>{
+  if(!state.token||state.loading)return false;
+  if(action==='play'){if(!player.src||player.paused||wakeNeedsGesture)void resumePlaybackFromSystem();return true;}
+  if(action==='pause'){state.userPaused=true;state.resumeAfterInterruption=false;screenSleepIntent=null;wakeNeedsGesture=false;player.pause();return true;}
+  if(action==='stop'){stopSong();return true;}
+  return false;
+};
 function togglePlayback(){
   try{window.XStageIOSMidiAudio?.activate?.();}catch{}
   try{window.XStageBrowserMidi?.unlockAudio?.();}catch{}
@@ -5436,7 +5448,7 @@ function ensureAndroidTvQrLibrary(){
     if(stale)stale.remove();
     const script=document.createElement('script');
     script.id='xstage-qrcode';
-    script.src='./assets/vendor/qrcode.min.js?v=1242';
+    script.src='./assets/vendor/qrcode.min.js?v=1243';
     script.async=true;
     let done=false;
     const finish=error=>{
@@ -5705,6 +5717,8 @@ window.XStageAndroidSignedOut=()=>{
   state.androidTvConsentRetryUntil=0;state.androidTvConsentRetryAt=0;
   setAndroidTvStageAccess(false);
   if(state.token)resetPrivate({keepAuth:false});
+  // Native sign-out can originate outside the hosted logout button.
+  window.dispatchEvent(new Event('xstage:auth-cleared'));
   if(androidTvNativeBridgeReady())startAndroidTvDeviceLogin(true);
   setStatus('ออกจากระบบ Google ในแอป Android แล้ว');
 };

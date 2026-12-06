@@ -34,7 +34,7 @@
   window.XStageStageLiveSpectrum=()=>stageLiveSpectrum;
   let stream=null,context=null,source=null,analyser=null,silent=null,sampleData=null;
   let frame=0,lastFrame=0,retryTimer=0,tries=0,epoch=0;
-  let status='';
+  let status='',buffering=false;
   function statusText(next){
     if(status===next)return;
     status=next;stage.dataset.nativeMeter=next;
@@ -43,6 +43,7 @@
       waiting:'เสียงตรง · กำลังเตรียมมิเตอร์',
       active:'AUDIO DIRECT · LEVEL MONITOR',
       paused:'เสียงตรง · พักเพลง',
+      buffering:'เสียงตรง · พักมิเตอร์ระหว่างรอข้อมูลเสียง',
       unsupported:'เสียงตรง · อุปกรณ์นี้ไม่รองรับมิเตอร์สด',
       unavailable:'เสียงตรง · ไม่สามารถอ่านระดับเสียงได้',
       blocked:'เสียงตรง · แตะหรือกด OK เพื่อเริ่มมิเตอร์'
@@ -69,7 +70,7 @@
     }
   }
   function retry(){
-    if(retryTimer||!player.src||player.paused||player.ended)return;
+    if(retryTimer||buffering||document.hidden||!player.src||player.paused||player.ended)return;
     if(tries>=8){statusText('unavailable');return;}
     tries++;
     const current=epoch;
@@ -80,15 +81,15 @@
   }
   function sizeCanvas(target){
     const rect=target.getBoundingClientRect();
-    const scale=Math.min(window.devicePixelRatio||1,2);
+    const scale=Math.min(window.devicePixelRatio||1,1.25);
     const w=Math.max(1,Math.round(rect.width*scale)),h=Math.max(1,Math.round(rect.height*scale));
     if(target.width!==w||target.height!==h){target.width=w;target.height=h;}
     return [w,h];
   }
   function render(timestamp){
-    if(!analyser||!context||player.paused||player.ended){frame=0;return;}
+    if(!analyser||!context||buffering||document.hidden||player.paused||player.ended){frame=0;return;}
     frame=requestAnimationFrame(render);
-    if(timestamp-lastFrame<40)return; // 25fps keeps Android TV GPUs responsive.
+    if(lastFrame&&timestamp-lastFrame<67)return; // Limit visual work to ~15 fps; prioritize audio.
     lastFrame=timestamp;
     const data=sampleData;
     const playing=!player.paused&&!player.ended&&!player.muted&&player.volume>0;
@@ -148,6 +149,7 @@
     else statusText('paused');
   }
   function start(){
+    if(buffering||document.hidden||!player.src||player.paused||player.ended)return;
     if(analyser){
       if(context?.state==='suspended')try{void context.resume().catch(()=>{});}catch{}
       if(!frame&&!player.paused&&!player.ended)frame=requestAnimationFrame(render);
@@ -167,9 +169,9 @@
         for(const track of captured?.getTracks?.()||[])try{track.stop();}catch{}
         retry();return;
       }
-      ctx=new C();
+      ctx=new C({latencyHint:'playback'});
       src=ctx.createMediaStreamSource(captured);
-      fft=ctx.createAnalyser();fft.fftSize=2048;fft.smoothingTimeConstant=.7;
+      fft=ctx.createAnalyser();fft.fftSize=1024;fft.smoothingTimeConstant=.7;
       mute=ctx.createGain();mute.gain.value=0;
       // Visual analysis is the ONLY Web Audio path for Android APK.
       src.connect(fft);
@@ -189,26 +191,30 @@
       retry();
     }
   }
-  player.addEventListener('loadstart',()=>{dispose();statusText('waiting');});
-  for(const name of ['play','playing','loadeddata','canplay']){
-    player.addEventListener(name,start);
-  }
-  player.addEventListener('pause',()=>{
-    if(frame){cancelAnimationFrame(frame);frame=0;}
-    SMOOTH.fill(0);
-    stage.style.setProperty('--xstage-viz-energy','0');
-    stage.style.setProperty('--xstage-viz-bass','0');
-    stageLiveSpectrum={bands:[0,0,0],active:false,updatedAt:Date.now()};
-    for(const view of views)view.ctx.clearRect(0,0,view.canvas.width,view.canvas.height);
-    statusText('paused');
+  player.addEventListener('loadstart',()=>{buffering=false;dispose();statusText('waiting');});
+  for(const name of ['play','loadeddata','canplay'])player.addEventListener(name,start);
+  player.addEventListener('playing',()=>{buffering=false;start();});
+  // Capture is optional. Release it (including its independent audio graph)
+  // when the native player is starved, paused or seeking. Resume only when
+  // the actual media is playing again.
+  const suspendForBuffer=()=>{buffering=true;dispose();statusText('buffering');};
+  for(const name of ['waiting','stalled','seeking'])player.addEventListener(name,suspendForBuffer);
+  player.addEventListener('seeked',()=>{
+    if(!player.paused&&Number(player.readyState)>=3){buffering=false;start();}
   });
-  player.addEventListener('ended',()=>{dispose();statusText('idle');});
+  player.addEventListener('pause',()=>{buffering=false;dispose();statusText('paused');});
+  player.addEventListener('ended',()=>{buffering=false;dispose();statusText('idle');});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){dispose();statusText('paused');}
+    else start();
+  });
   for(const name of ['pointerdown','keydown']){
     document.addEventListener(name,()=>{
       if(!player.paused&&context?.state==='suspended')try{void context.resume().catch(()=>{});}catch{}
     },{passive:true});
   }
   window.addEventListener('pagehide',dispose);
+  window.addEventListener('pageshow',start);
   window.XStageNativeMeterStatus=()=>({
     audioOutput:'direct',
     active:!!analyser&&context?.state==='running',

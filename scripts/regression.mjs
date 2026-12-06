@@ -504,7 +504,7 @@ assert.ok(androidMain.includes('settings.setUseWideViewPort(true)')&&androidMain
 assert.ok(androidManifest.includes('android:usesCleartextTraffic="false"')&&androidManifest.includes('android:hardwareAccelerated="true"'),'Android TV app must use HTTPS-only traffic and hardware acceleration');
 const tvLauncherArtwork=fs.readFileSync(new URL('../android-tv/store-assets/xstage-tv-launcher-neon.jpg',import.meta.url));
 assert.equal((await import('node:crypto')).createHash('sha256').update(tvLauncherArtwork).digest('hex'),
-  '89d1ad5f35bbe7ad105b6daf60770581f106712608a915b9093d4f3446d98fcb','Use the approved dark TV launcher artwork');
+  'd288c8a73eaaaea3dc495a169cafc7f269168edd4b11253783e6b1a0d6a0aff6','Use the approved high-contrast TV launcher artwork');
 assert.ok(androidGradle.includes('inputs.file(launcherBannerSource)')&&
   androidGradle.includes('ImageIO.read(launcherBannerSource)')&&
   androidGradle.includes('banner.getWidth() != 320')&&androidGradle.includes('banner.getHeight() != 180')&&
@@ -556,7 +556,7 @@ assert.ok(index.includes('id="tv-song-key"'),'TV song strip must expose a dedica
 assert.ok(app.includes("song.key||song.musicKey||song.originalKey||song.keySignature"),'TV musical key must use real key metadata when available');
 assert.ok(host.includes("if(nativeTvMode&&state.token&&state.accountSub)setTimeout(()=>showQR(true),0)")&&
   host.includes("if(nativeTvMode&&open&&(!state.token||!state.accountSub))return;")&&
-  host.includes("window.addEventListener('xstage:auth-ready',()=>{if(nativeTvMode)showQR(true);});"),
+  /window\.addEventListener\('xstage:auth-ready',\(\)=>\{if\(nativeTvMode\)\{[^\n]*showQR\(true\);persistTvPair\(\);\}\}\);/.test(host),
   'TV must automatically show remote QR only after Google sign-in');
 
 assert.ok(app.includes("event.key==='Enter'||event.key==='Accept'"),'hosted UI must handle TV Enter/Accept as a fallback for older APKs');
@@ -755,7 +755,7 @@ assert.ok(singerStage.includes("window.addEventListener('orientationchange',()=>
 assert.ok(css.includes('.stage-column.mobile-tools-expanded .transport-panel .pc-tools{\n  display:none!important;'),'duplicate legacy tools flyout must stay hidden');
 assert.ok(index.includes('id="mobile-speed-select"'),'playback speed must remain available after consolidating utilities');
 assert.ok(stageUi.includes("const mobileSpeed=$('mobile-speed-select')"),'canonical menu speed selector must stay synchronized');
-assert.ok(host.includes("window.XStageRankSearch(state.songs,term,200)"),'remote search must reuse ranked catalog search');
+assert.ok(host.includes("createSearchPager(state.songs,term)")&&host.includes("while(items.length<5)")&&!host.includes("window.XStageRankSearch(state.songs,term,200)"),'remote search must page the complete ranked catalog rather than cap results');
 assert.ok(host.includes('currentTime:Number.isFinite(ui.player.currentTime)?ui.player.currentTime:0'),'remote status must include playback position');
 assert.ok(host.includes('duration:Number.isFinite(duration)?duration:0'),'remote status must include track duration');
 assert.ok(remoteHtml.includes('id="remote-now-time"'),'remote queue view must show synchronized track time');
