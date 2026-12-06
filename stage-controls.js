@@ -757,6 +757,53 @@
           const now=Date.now();if(now-entry.lastSearch<150){reply({retryAfter:250});return;}entry.lastSearch=now;
           if(!remoteCatalogReady()){reply({notReady:true});return;}
           const pageNumber=Number.isSafeInteger(msg.page)&&msg.page>=0?msg.page:0;
+          // New APKs can fetch each native page without blocking transport/control.
+          // Preserve the legacy synchronous path for existing APK and Web.
+          if(state.nativeCatalog&&typeof window!=='undefined'&&typeof window.XStageAndroid?.catalogSearchAsync==='function'){
+            const catalog=state.nativeCatalog,generation=String(state.catalogGeneration||'');
+            let search=entry.remoteSearch;
+            if(!search||search.term!==term||search.seq!==requestSeq||search.catalog!==catalog||search.generation!==generation){
+              if(pageNumber!==0){reply({page:pageNumber,reset:true});return;}
+              search=entry.remoteSearch={term,seq:requestSeq,catalog,generation,page:-1,last:[],mapping:new Map(),offset:0,total:Infinity,busy:false};
+              conn.xstageNativeResults={capability:catalog.capability,items:search.mapping};
+            }
+            if(search.busy){reply({page:pageNumber,retryAfter:250});return;}
+            if(pageNumber===search.page){items.push(...search.last);reply({page:pageNumber,hasMore:search.offset<search.total});return;}
+            if(pageNumber!==search.page+1){reply({page:pageNumber,reset:true});return;}
+            search.busy=true;
+            const valid=()=>entry.remoteSearch===search&&state.nativeCatalog===catalog&&String(state.catalogGeneration||'')===generation&&entryPermissions(entry).search&&conn.open!==false;
+            void (async()=>{
+              try{
+                const query=normalizeSearchText(term).slice(0,256);
+                while(query&&items.length<5&&search.offset<search.total){
+                  const result=await nativeRemoteSearchPage(query,search.offset);
+                  if(!valid())return;
+                  const rows=Array.isArray(result?.songs)?result.songs:[];
+                  search.total=Math.max(0,Number(result?.total)||0);
+                  if(!rows.length){search.offset=search.total;break;}
+                  // Native bridge returns no more than five rows. Consume
+                  // only rows actually emitted/inspected, preserving paging.
+                  for(const song of rows){
+                    if(items.length>=5)break;
+                    search.offset++;
+                    if(!playable(song))continue;
+                    const index=(entry.nativeIndexCounter||0)+1;entry.nativeIndexCounter=index;
+                    search.mapping.set(index,songIdentity(song));
+                    items.push({index,code:String(song.code||''),title:String(song.title||''),artist:String(song.artist||'')});
+                  }
+                }
+                if(!query)search.total=0;
+                if(!valid())return;
+                search.page=pageNumber;search.last=items.slice();
+                reply({page:pageNumber,hasMore:search.offset<search.total,notReady:false});
+              }catch(error){
+                if(!valid())return;
+                entry.remoteSearch=null;conn.xstageNativeResults=null;items.length=0;
+                reply({page:pageNumber,searchError:'ค้นหาฐานเพลงไม่สำเร็จ · ลองค้นหาใหม่'});
+              }finally{search.busy=false;}
+            })();
+            return;
+          }
           try{
             const catalog=state.nativeCatalog||state.songs;
             const generation=String(state.catalogGeneration||'');
