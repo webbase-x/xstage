@@ -288,7 +288,7 @@
           releaseRequest(requestId);
           report('ไม่ได้รับคำตอบการขอเพลง · ตรวจการเชื่อมต่อ แล้วลองอีกครั้ง','error');
         },18000);
-        pendingRequests.set(requestId,{button:btn,timer});
+        pendingRequests.set(requestId,{button:btn,timer,querySequence});
         send({type:'request',requestId,index:item.index,
           singer:String(singer.value||'ไม่ระบุชื่อ').trim().slice(0,45)||'ไม่ระบุชื่อ',
           note:String(note.value||'').trim().slice(0,90)});
@@ -633,9 +633,11 @@
       if(data.searchError){results.textContent=String(data.searchError);return;}
       drawResults(data.items);
     }else if(data.type==='request-received'){
+      const pending=Number.isSafeInteger(data.requestId)?pendingRequests.get(data.requestId):null;
       if(Number.isSafeInteger(data.requestId))releaseRequest(data.requestId);
       else resetButtons();
-      clearTimeout(searchTimer);clearTimeout(searchReplyTimer);querySequence++;search.value='';results.replaceChildren();
+      // A delayed receipt must not erase the next song the user is typing.
+      if(pending?.querySequence===querySequence){clearTimeout(searchTimer);clearTimeout(searchReplyTimer);querySequence++;search.value='';results.replaceChildren();}
       const outcome=data.result==='starting'||data.result==='playing'?'กำลังเตรียมเปิดบนเวที (รอผลเล่นจริง)':'เพิ่มท้ายคิวแล้ว';
       receipt('รับคำขอเพลง '+String(data.title||'')+' แล้ว · '+outcome);send({type:'refresh'});
     }else if(data.type==='playback-status'){
@@ -809,9 +811,9 @@
     try{connect(true);reconnectButton.hidden=true;report('กำลังเชื่อมต่ออีกครั้ง…','reconnecting');}
     catch{disconnected('เชื่อมต่อไม่สำเร็จ');}
   });
-  window.addEventListener('online',()=>{reconnectAttempts=0;if(approved&&conn?.open){lastStatusAt=Date.now();send({type:'refresh'});}else if(!connecting){try{connect();}catch{disconnected('เชื่อมต่อใหม่ไม่สำเร็จ');}}});
+  window.addEventListener('online',()=>{reconnectAttempts=0;if(approved&&conn?.open){lastStatusAt=Date.now();if(!send({type:'refresh'}))disconnected('กำลังเชื่อมต่อใหม่หลังเครือข่ายกลับมา');}else if(!connecting){try{connect();}catch{disconnected('เชื่อมต่อใหม่ไม่สำเร็จ');}}});
   document.addEventListener('visibilitychange',()=>{
-    if(!document.hidden){reconnectAttempts=0;if(approved&&conn?.open){lastStatusAt=Date.now();send({type:'refresh'});if(search.value.trim())search.dispatchEvent(new Event('input'));}else if(!connecting){try{connect();}catch{disconnected('เชื่อมต่อใหม่ไม่สำเร็จ');}}}
+    if(!document.hidden){reconnectAttempts=0;if(approved&&conn?.open){lastStatusAt=Date.now();if(!send({type:'refresh'})){disconnected('กำลังเชื่อมต่อใหม่หลังเปิดหน้าจอ');return;}if(search.value.trim())search.dispatchEvent(new Event('input'));}else if(!connecting){try{connect();}catch{disconnected('เชื่อมต่อใหม่ไม่สำเร็จ');}}}
   });
   statusTimer=setInterval(autoStatus,5000);
   try{connect();}catch{disconnected('เริ่มระบบรีโมทไม่สำเร็จ');}
