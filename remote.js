@@ -291,7 +291,7 @@
       const info=document.createElement('div');info.className='remote-song-info';
       const title=document.createElement('strong');title.textContent=String(item.code||'')+' · '+String(item.title||'');
       const artist=document.createElement('small');artist.textContent=String(item.artist||'');
-      const btn=document.createElement('button');btn.type='button';btn.className='remote-request-button';btn.textContent='ส่งเพลงขึ้นเวที';
+      const btn=document.createElement('button');btn.type='button';btn.className='remote-request-button';btn.textContent='เพิ่มเข้าคิวเพลง';
       btn.addEventListener('click',()=>{
         if(!ready){report('จอ TV ยังไม่พร้อม กรุณารอให้เปิดคลังเพลง');return;}
         if(!connected||!conn?.open){report('รีโมทขาดการเชื่อมต่อ กรุณาเชื่อมต่อกับจอ TV อีกครั้ง','error');return;}
@@ -566,6 +566,13 @@
       }
       const catalogSetup=$('owner-drive-setup-status');
       if(catalogSetup)catalogSetup.textContent=ready?'คลังเพลงพร้อมใช้งาน · '+String(data.catalogCount||0)+' เพลง':data.catalogSetupRequired?(String(data.catalogMessage||'ยังไม่ได้รับสิทธิ์หรือไม่พบฐานเพลง')+' · ตรวจคลังโดยตรง หรือเข้าสู่ระบบ Web ใหม่เพื่อขอสิทธิ์อ่านไฟล์เดิม'):'กำลังตรวจคลังเพลงบนจอหลัก';
+      const identity=$('owner-db-identity');
+      if(identity){
+        const info=data.role==='owner'&&ready?data.catalogIdentity:null;
+        identity.hidden=!info;
+        if(info)identity.textContent=['DB/songs.sqlite3', 'คลัง: '+String(data.libraryRoot||'—'), 'โฟลเดอร์ DB: '+String(data.catalogDbFolder||'—'), 'Revision: '+String(info.revision||info.generation||'—'), 'เพลงในดัชนี: '+String(data.catalogCount||0)].join('\n');
+        else identity.textContent='';
+      }
       const rootInput=$('owner-library-root');if(rootInput&&data.libraryRoot&&!rootInput.value&&document.activeElement!==rootInput)rootInput.value=data.libraryRoot;
       if(!ready&&data.catalogSetupRequired&&!setupPromptShown){setupPromptShown=true;setTab('owner');}
       const catalogChanged=lastCatalogEpoch!==data.catalogEpoch||lastCatalogCount!==data.catalogCount;
