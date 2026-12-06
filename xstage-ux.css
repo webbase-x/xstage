@@ -5635,3 +5635,15 @@ html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .transport-time{d
 html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only.keyboard-open #virtual-keyboard:not([hidden]){
   display:block!important;position:absolute!important;z-index:100!important;left:3%!important;right:3%!important;bottom:12%!important;max-height:45dvh!important;overflow:auto!important;
 }
+
+/* TV 1245: a compact piano at the top leaves a dedicated lyric band below.
+   Hidden is still controlled by the piano module and Owner remote. */
+body.xstage-native-tv.xstage-ui-v2 .stage #midi-keyboard-panel{
+  top:calc(var(--xs-top) + 4px)!important;
+  max-height:min(30dvh,215px)!important;
+  width:min(1020px,calc(100% - 16px))!important;
+  overflow:auto!important;
+}
+body.xstage-native-tv.xstage-ui-v2 .stage #midi-keyboard-panel .midi-piano-scroll{
+  min-height:70px!important;height:clamp(70px,12dvh,112px)!important;
+}

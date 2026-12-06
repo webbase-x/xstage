@@ -505,13 +505,14 @@ assert.ok(androidManifest.includes('android:usesCleartextTraffic="false"')&&andr
 const tvLauncherArtwork=fs.readFileSync(new URL('../android-tv/store-assets/xstage-tv-launcher-neon.jpg',import.meta.url));
 assert.equal((await import('node:crypto')).createHash('sha256').update(tvLauncherArtwork).digest('hex'),
   'd288c8a73eaaaea3dc495a169cafc7f269168edd4b11253783e6b1a0d6a0aff6','Use the approved high-contrast TV launcher artwork');
-assert.ok(androidGradle.includes('inputs.file(launcherBannerSource)')&&
-  androidGradle.includes('ImageIO.read(launcherBannerSource)')&&
-  androidGradle.includes('banner.getWidth() != 320')&&androidGradle.includes('banner.getHeight() != 180')&&
-  androidGradle.includes('ImageIO.write(banner, "png", bannerFile)')&&
-  androidGradle.includes('splashFile.bytes = logoSource.bytes')&&
-  !androidGradle.includes('b.fillRect(0,0,320,180)'),
-  'Android TV must package the dedicated dark launcher banner without replacing the splash');
+const tvBrand=fs.readFileSync(new URL('../android-tv/tools/TvBrandArtwork.java',import.meta.url),'utf8');
+assert.ok(androidGradle.includes('inputs.file(tvArtworkRenderer)')&&
+  androidGradle.includes('bannerFile.bytes = storeBanner.bytes')&&
+  androidGradle.includes('splashFile.bytes = tvWelcomePreview.bytes')&&
+  androidGradle.includes('if (mobileEdition) splashFile.bytes = logoSource.bytes')&&
+  tvBrand.includes('new BufferedImage(1920,1080')&&tvBrand.includes('new BufferedImage(320,180')&&
+  tvBrand.includes('g.drawImage(full,0,0,320,180,null)')&&tvBrand.includes('"KARAOKE"')&&tvBrand.includes('"TV"'),
+  'TV launcher and welcome must share the same master artwork while preserving Mobile splash');
 assert.ok(androidGradle.includes('drawable-nodpi/xstage_tv_banner.png'),'TV launcher banner must use nodpi without Android density rescaling');
 assert.ok(androidGradle.includes('mobileEdition ? "KARAOKE MOBILE" : "KARAOKE TV"')&&androidGradle.includes('g.fillPolygon([222,222,306]')&&!androidGradle.includes('g.drawImage(sourceLogo,iconLeft,iconTop,iconW,iconH,null)'),'Android launcher must render its own TV/play/remote icon, not the Web or stage-banner art');
 assert.ok(!androidGradle.includes('g.drawRoundRect(218,160,76,140')&&!androidGradle.includes('g.drawLine(205,398,307,398)'),'obsolete synthetic microphone launcher icon must not be regenerated');
@@ -992,7 +993,7 @@ assert.ok(style.includes('html.xstage-native-auth-pending .app-shell'),'no stage
 assert.ok(app.includes('setAndroidTvStageAccess(true,account.sub)'),'only verified Google Drive can unlock stage');
 assert.ok(app.includes('if(androidTvNativeBridgeReady())return;\n  const saved=readActiveAuth();'),'native QR login must not be bypassed by stale web credentials');
 assert.ok(androidMain.includes('R.drawable.xstage_tv_splash')&&androidMain.includes('public void onLoginScreenReady()'),'native splash must support login-ready callback');
-assert.ok(androidGradle.includes('splashFile.bytes = logoSource.bytes'),'the exact uploaded logo bytes must become native splash');
+assert.ok(androidGradle.includes('if (mobileEdition) splashFile.bytes = logoSource.bytes')&&androidGradle.includes('splashFile.bytes = tvWelcomePreview.bytes'),'Mobile preserves original splash; TV uses its matching welcome artwork');
 assert.ok(singerStage.includes('class="stage-official-banner"'),'separate singer stage must use one original image');
 
 const stageParityStart=css.lastIndexOf('/* v1.0.91: Android TV stage shares the WEB stage design exactly.');

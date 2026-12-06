@@ -268,6 +268,9 @@
         <select id="owner-eq-preset"><option value="auto">AUTO</option><option value="flat">Flat</option><option value="pop">Pop</option><option value="rock">Rock</option><option value="jazz">Jazz</option><option value="vocal">Vocal</option><option value="edm">Dance / EDM</option><option value="acoustic">Acoustic</option><option value="classical">Classical</option></select>
        </label>
        <p id="owner-eq-state" class="remote-state">เสียง Native · EQ ยังไม่ทำงาน</p>
+       <label for="owner-tv-performance">ประสิทธิภาพ TV</label>
+       <select id="owner-tv-performance" disabled><option value="auto">อัตโนมัติ</option><option value="audio">เน้นเสียง · ปิดกราฟิกเสริม</option></select>
+       <p id="owner-tv-performance-state" class="remote-state">รอข้อมูลจาก TV</p>
        <div class="admin-grid">
         <button data-admin="eq-reset" type="button">EQ FLAT 0 dB</button>
         <button data-admin="eq-bypass" type="button">Bypass EQ</button>
@@ -343,9 +346,9 @@
   </section>
   <footer>Guest ไม่ต้องล็อกอิน Google และเข้าถึงได้เฉพาะคำสั่งพื้นฐาน · Owner ต้องใช้บัญชี Google เดียวกับจอ TV</footer>
  </main>
- <script src="config.js?v=1244"></script>
+ <script src="config.js?v=1245"></script>
  <script src="https://accounts.google.com/gsi/client" defer></script>
- <script src="assets/vendor/peerjs.min.js?v=1244" defer></script>
- <script src="remote.js?v=1244-remote-resume-keyboard-2" defer></script>
+ <script src="assets/vendor/peerjs.min.js?v=1245" defer></script>
+ <script src="remote.js?v=1245-remote-resume-keyboard-2" defer></script>
 </body>
 </html>

@@ -110,15 +110,17 @@ const remote=fs.readFileSync(new URL('../remote.js',import.meta.url),'utf8');
   const end=remote.indexOf('  function discardOwnerToken()',start);
   assert.ok(start>=0&&end>start);
   const rows=[1,2].map(id=>({dataset:{receiptId:String(id)},textContent:'เพลงเดียวกัน · กำลังเตรียมเพลง'}));
-  const update=new Function('history',remote.slice(start,end)+'return updatePlaybackReceipt;')({children:rows});
+  for(const row of rows)row.remove=()=>rows.splice(rows.indexOf(row),1);
+  const update=new Function('history',"let lastActiveRequests='';"+remote.slice(start,end)+'return updatePlaybackReceipt;')({children:rows});
   update({receiptId:1,title:'เพลงเดียวกัน',state:'playing'});
   assert.equal(rows[0].textContent,'เพลงเดียวกัน · กำลังเล่น');
   assert.equal(rows[1].textContent,'เพลงเดียวกัน · กำลังเตรียมเพลง');
   update({receiptId:1,title:'เพลงเดียวกัน',state:'completed'});
   update({receiptId:1,title:'เพลงเดียวกัน',state:'loading'});
-  assert.equal(rows[0].textContent,'เพลงเดียวกัน · เล่นจบแล้ว');
+  assert.equal(rows.length,1,'Finished request disappears immediately');
+  assert.equal(rows[0].dataset.receiptId,'2');
   update({receiptId:2,title:'เพลงเดียวกัน',state:'skipped'});
-  assert.equal(rows[1].textContent,'เพลงเดียวกัน · ข้ามเพลงแล้ว');
+  assert.equal(rows.length,0,'Skipped request disappears immediately');
   assert.ok(player.includes("publishPlaybackStatus('completed'"));
 }
 
@@ -268,7 +270,7 @@ console.log('X-Stage mobile remote request and reconnect contract passed');
   state.songs=[];
   invoke(()=>{throw Error('must not read');},3);
   assert.equal(messages.at(-1).notReady,true);
-  assert.ok(remote.includes("ready&&(!wasReady||catalogChanged)")&&remote.includes('data.querySequence!==querySequence'),
+  assert.ok(remote.includes("ready&&(!wasReady||catalogChanged||resumeSearch)")&&remote.includes('data.querySequence!==querySequence'),
     'mobile must retry a pending term on catalog activation and ignore stale results');
 }
 
@@ -325,10 +327,10 @@ console.log('X-Stage mobile remote request and reconnect contract passed');
   'let searchTimer=0,searchReplyTimer=0,querySequence=0,ready=true,approved=true,searchPage=0,searchPending=false,submitSearchPage=null;const moreSongs={},recentSearchCache=new Map();function resetSearchPaging(){searchPage=0;searchPending=false;}function report(){}\n'+remote.slice(start,end));
  run(search,results,(fn,delay)=>{timers.set(++timerId,{fn,delay});return timerId;},id=>timers.delete(id),msg=>{sent.push(msg);return true;},{hidden:false},()=>disconnects++);
  const fire=delay=>{const found=[...timers].find(([,v])=>v.delay===delay);assert.ok(found);timers.delete(found[0]);found[1].fn();};
- search.input();fire(250);fire(6000);fire(6000);fire(6000);
+ search.input();fire(180);fire(6000);fire(6000);fire(6000);
  assert.equal(sent.length,3);assert.ok(sent.every(x=>x.query==='น้ำตา'&&x.querySequence===1));
  assert.equal(disconnects,0);assert.ok(results.textContent.includes('ค้นหาอีกครั้ง'));
- search.value='รัก';search.input();fire(250);
+ search.value='รัก';search.input();fire(180);
  assert.equal(sent.at(-1).query,'รัก');assert.equal(sent.at(-1).querySequence,2);
 }
 console.log('PASS: bounded active-query retry and explicit throttling response');
@@ -349,7 +351,7 @@ console.log('PASS: bounded active-query retry and explicit throttling response')
  assert.ok(start>=0&&end>start);
  const code=remote.slice(start,end).replace("    }else if(data.type==='request-received'){","    if(data.type==='request-received'){")+'\n}';
  const search={value:'เพลงใหม่'},results={replaceChildren(){search.cleared=true;}},pendingRequests=new Map([[7,{querySequence:1}]]);
- const run=new Function('data','pendingRequests','releaseRequest','resetButtons','search','results','querySequence','searchTimer','searchReplyTimer','clearTimeout','receipt','send','resetSearchPaging',code);
+ const run=new Function('data','pendingRequests','releaseRequest','resetButtons','search','results','querySequence','searchTimer','searchReplyTimer','clearTimeout','receipt','send','resetSearchPaging',"const hasActiveSnapshot=false;"+code);
  run({type:'request-received',requestId:7},pendingRequests,id=>pendingRequests.delete(id),()=>{},search,results,2,0,0,()=>{},()=>{},()=>{},()=>{});
  assert.equal(search.value,'เพลงใหม่');assert.ok(!search.cleared);
  pendingRequests.set(8,{querySequence:2});
@@ -394,12 +396,39 @@ console.log('PASS: accelerated 8-hour remote channel soak and idempotent Android
      {XStageAndroid:{catalogSearchAsync(){}}},s=>s.normalize('NFKC'),(term,offset)=>new Promise(resolve=>pending.push({term,offset,resolve})),()=>true,s=>s.webSongId,{warn(){}});
  };
  invoke('น้ำตา',1);assert.equal(messages.length,0);assert.equal(pending.length,1);
- invoke('รัก',2);assert.equal(pending.length,2);
+ invoke('รัก',2);assert.equal(pending.length,1,'New search does not flood the native worker');
  pending[0].resolve({total:1,songs:[{webSongId:'old',title:'old'}]});
- await Promise.resolve();await Promise.resolve();assert.equal(messages.length,0);
+ for(let i=0;i<8;i++)await Promise.resolve();
+ assert.equal(messages.length,0);assert.equal(pending.length,2);
  pending[1].resolve({total:6,songs:Array.from({length:5},(_,i)=>({webSongId:'new'+i,code:String(i)}))});
  await Promise.resolve();await Promise.resolve();assert.equal(messages.at(-1).items.length,5);assert.equal(messages.at(-1).hasMore,true);
- invoke('รัก',2,1);assert.equal(pending.at(-1).offset,5);
+ invoke('รัก',2,1);for(let i=0;i<8;i++)await Promise.resolve();assert.equal(pending.at(-1).offset,5);
  pending.at(-1).resolve({total:6,songs:[{webSongId:'last',code:'5'}]});
  await Promise.resolve();await Promise.resolve();assert.equal(messages.at(-1).items[0].code,'5');assert.equal(messages.at(-1).hasMore,false);
+}
+
+// Resume must verify a response rather than fabricate a recent heartbeat.
+{
+ const a=remote.indexOf('  function resumeRemote(){'),b=remote.indexOf("  window.addEventListener('online',resumeRemote);",a);
+ assert.ok(a>=0&&b>a);
+ let timers=[],sent=[],disconnects=0;
+ const build=new Function('document','navigator','search','setTimeout','send','disconnected','connect',
+ 'let approved=true,conn={open:true},connecting=false,reconnectAttempts=3,resumeWatchdog=0,refreshSearchAfterResume=false;'+remote.slice(a,b)+'return resumeRemote;');
+ const resume=build({hidden:false},{onLine:true},{value:'รัก'},(fn,delay)=>{timers.push({fn,delay});return 1;},msg=>{sent.push(msg);return true;},()=>disconnects++,()=>{});
+ resume();resume();assert.equal(sent.length,1);assert.equal(timers[0].delay,4500);timers[0].fn();assert.equal(disconnects,1);
+ assert.ok(!remote.slice(a,b).includes('lastStatusAt=Date.now()'),'Do not invent a status response');
+}
+
+// Active queue view reflects the actual host snapshot, not historical ACKs.
+{
+ const a=remote.indexOf('  function drawActiveRequests(items){'),b=remote.indexOf('  function updatePlaybackReceipt(data){',a);
+ const history={children:[],replaceChildren(){this.children=[];},append(item){this.children.push(item);}};
+ const draw=new Function('history','document',"let hasActiveSnapshot=false,lastActiveRequests='';"+remote.slice(a,b)+'return drawActiveRequests;')(history,{createElement:()=>({dataset:{}})});
+ draw([{title:'A',receiptId:1,state:'playing'},{title:'B',receiptId:2,state:'queued',preparation:'loading'},{title:'C',state:'queued',preparation:'waiting'}]);
+ assert.deepEqual(history.children.map(x=>x.textContent),['A · กำลังเล่น','B · กำลังโหลด','C · รอโหลดถัดไป']);
+ draw([{title:'B',receiptId:2,state:'queued',preparation:'ready'},{title:'C',state:'queued',preparation:'disk-ready'}]);
+ assert.deepEqual(history.children.map(x=>x.textContent),['B · โหลดเสร็จ · พร้อมเล่น','C · โหลดไฟล์แล้ว · รอเตรียมเล่น']);
+ draw([]);assert.equal(history.children.length,0);
+ assert.ok(source.includes("target.toDataURL('image/png')")&&source.includes('qrCanvas.replaceWith(image)'));
+ assert.ok(source.includes("window.addEventListener('xstage:native-resume',recoverTvQr)"));
 }

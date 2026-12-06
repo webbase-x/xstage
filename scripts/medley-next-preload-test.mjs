@@ -92,4 +92,13 @@ sandbox.prefetchMedleyNext();assert.equal(downloads,failedDownloads,'TV does not
 player.paused=true;assert.equal(sandbox.deferNativeBackgroundPreparation(),false);
 state.loading=true;assert.equal(sandbox.deferNativeBackgroundPreparation(),true);
 state.loading=false;player.paused=false;player.ended=true;assert.equal(sandbox.deferNativeBackgroundPreparation(),false);
+player.ended=false;state.queue=[requested];
+sandbox.memoryResources=()=>({});
+sandbox.window.XStageMemory={plan:()=>({heapPressure:false,nativePressure:false})};
+assert.equal(sandbox.deferNativeBackgroundPreparation(),false,'Prepare explicit next song while TV is playing if RAM permits');
+sandbox.window.XStageMemory.plan=()=>({heapPressure:false,nativePressure:true});
+assert.equal(sandbox.deferNativeBackgroundPreparation(),true,'Physical low RAM prevents speculative allocation');
+sandbox.window.XStageMemory.plan=()=>({heapPressure:true,nativePressure:false});
+assert.equal(sandbox.deferNativeBackgroundPreparation(),true,'Heap pressure protects active song');
+
 console.log('PASS: early one-song medley MIDI prefetch, cache promotion, abort, queue priority and SoundFont reuse');

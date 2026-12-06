@@ -2386,6 +2386,8 @@ function catalogFindSong(id,code,title,artist=''){
 // Remote searches use an asynchronous bridge so a large SQLite scan cannot
 // block the WebView thread. Older APKs keep the synchronous compatible path.
 const nativeRemoteSearchPending=new Map();
+let nativeRemoteCacheScope=null;
+const nativeRemotePageCache=new Map();
 let nativeRemoteSearchSequence=0;
 window.XStageNativeSearchResult=(id,raw)=>{
   const pending=nativeRemoteSearchPending.get(String(id));
@@ -2398,6 +2400,12 @@ function nativeRemoteSearchPage(term,offset){
   const c=state.nativeCatalog;
   if(!c||!state.token||c.sub!==String(state.accountSub)||c.root!==String(state.libraryRootId))
     return Promise.reject(Error('Catalog session changed'));
+  if(nativeRemoteCacheScope!==c){nativeRemoteCacheScope=c;nativeRemotePageCache.clear();}
+  const key=JSON.stringify([term,offset]);
+  if(nativeRemotePageCache.has(key)){
+    const hit=nativeRemotePageCache.get(key);nativeRemotePageCache.delete(key);nativeRemotePageCache.set(key,hit);
+    return Promise.resolve(hit);
+  }
   if(typeof window.XStageAndroid?.catalogSearchAsync!=='function')
     return Promise.resolve().then(()=>nativeCatalogQuery('catalogSearch',term,offset));
   if(nativeRemoteSearchPending.size>=16)return Promise.reject(Error('Catalog search busy'));
@@ -2407,7 +2415,15 @@ function nativeRemoteSearchPage(term,offset){
     nativeRemoteSearchPending.set(id,{resolve,reject,timer});
     try{window.XStageAndroid.catalogSearchAsync(id,c.capability,c.sub,c.root,c.revision,term,offset);}
     catch(error){clearTimeout(timer);nativeRemoteSearchPending.delete(id);reject(error);}
-  }).then(data=>{if(state.nativeCatalog!==c)throw Error('Catalog session changed');return data;});
+  }).then(data=>{
+    if(state.nativeCatalog!==c)throw Error('Catalog session changed');
+    // Never cache an empty/transient answer, invalid page or old revision.
+    if(Array.isArray(data?.songs)&&data.songs.length>0&&Number.isSafeInteger(Number(data.total))){
+      nativeRemotePageCache.set(key,data);
+      while(nativeRemotePageCache.size>32)nativeRemotePageCache.delete(nativeRemotePageCache.keys().next().value);
+    }
+    return data;
+  });
 }
 function nativeCatalogPager(rawTerm){
   const term=normalizeSearchText(rawTerm).slice(0,256);
@@ -3386,8 +3402,19 @@ function normalizeSearchText(value){
   return String(value??'')
     .normalize('NFKC')
     .toLocaleLowerCase('th')
+    .replace(/[\u200B\u200C\u200D\uFEFF]/g,'')
     .replace(/\s+/g,' ')
     .trim();
+}
+// Search aliases never modify the original song title. Thai tone marks and
+// common separators are optional for matching, while vowels remain significant.
+function compactSearchText(value){
+  return String(value||'').replace(/[\s\u0E48-\u0E4B.,_\-–—()[\]{}'’]/g,'');
+}
+function orderedSearchWords(value,words){
+  let at=0;
+  for(const word of words){const hit=value.indexOf(word,at);if(hit<0)return false;at=hit+word.length;}
+  return !!words.length;
 }
 let searchIndexSource=null;
 let searchIndex=[];
@@ -3398,7 +3425,8 @@ function indexedSongs(songs){
     const code=normalizeSearchText(song?.code);
     const title=normalizeSearchText(song?.title);
     const artist=normalizeSearchText(song?.artist);
-    return {song,index,code,title,artist,combined:[code,title,artist].filter(Boolean).join(' ')};
+    return {song,index,code,title,artist,combined:[code,title,artist].filter(Boolean).join(' '),
+      compact:[code,title,artist].map(compactSearchText).join(' '),foldedTitle:compactSearchText(title)};
   });
   return searchIndex;
 }
@@ -3410,11 +3438,19 @@ function searchScore(entry,term,words){
   if(entry.code.startsWith(term))return 30;
   if(entry.artist===term)return 40;
   if(entry.artist.startsWith(term))return 50;
-  if(words.length>1&&words.every(word=>entry.combined.includes(word)))return 55;
+  if(words.length>1&&orderedSearchWords(entry.title,words))return 55;
   if(entry.title.includes(term))return 60;
   if(entry.artist.includes(term))return 70;
   if(entry.code.includes(term))return 80;
   if(entry.combined.includes(term))return 90;
+  if(words.length>1&&words.every(word=>entry.combined.includes(word)))return 90;
+  const fragments=words.map(compactSearchText).filter(Boolean);
+  const compact=compactSearchText(term);
+  // Exact/prefix/ordinary substring matches always outrank relaxed aliases.
+  if(compact&&String(entry.foldedTitle||'').includes(compact))return 100;
+  if(fragments.length>1&&orderedSearchWords(String(entry.foldedTitle||''),fragments))return 110;
+  if(compact&&String(entry.compact||'').includes(compact))return 120;
+  if(fragments.length>1&&fragments.every(word=>String(entry.compact||'').includes(word)))return 130;
   return Number.POSITIVE_INFINITY;
 }
 function rankedSearchEntries(songs,rawTerm,maxResults=5){
@@ -3458,8 +3494,8 @@ const SEARCH_PAGE_SIZE=5;
 function createSearchPager(songs,rawTerm){
   if(typeof state!=='undefined'&&state.nativeCatalog&&songs===state.songs)return nativeCatalogPager(rawTerm);
   const term=normalizeSearchText(rawTerm),words=term.split(' ').filter(Boolean);
-  const index=indexedSongs(songs),buckets=Array.from({length:11},()=>[]);
-  const scoreSlots=[0,10,20,30,40,50,55,60,70,80,90];
+  const index=indexedSongs(songs),buckets=Array.from({length:15},()=>[]);
+  const scoreSlots=[0,10,20,30,40,50,55,60,70,80,90,100,110,120,130];
   let total=0,loaded=0,bucket=0,offset=0;
   if(term)for(const entry of index){
     const score=searchScore(entry,term,words);
@@ -4011,6 +4047,8 @@ async function prepareQueuedSong(song,token,signal){
   const pressure=monitor.plan(memoryResources());
   if(pressure.heapPressure||pressure.nativePressure)return null;
   if(getFileId(song.xsk)||getFileId(song.xmid)){
+    if(window.XStageNativeAudioBypass?.()&&state.current&&!player.paused&&!player.ended&&
+       !window.XStageBrowserMidi?.supportsRealtime?.())return null;
     // The pack and the uncompressed bytes count against available space.
     const maxPacked=Math.max(0,monitor.plan(memoryResources()).remaining*.45);
     if(!Number((song.xmid||song.xsk).size)||Number((song.xmid||song.xsk).size)>maxPacked)return null;
@@ -4021,6 +4059,7 @@ async function prepareQueuedSong(song,token,signal){
   }
   if(getFileId(song.midi)){
     const isLive=!!window.XStageBrowserMidi?.supportsRealtime?.();
+    if(window.XStageNativeAudioBypass?.()&&state.current&&!player.paused&&!player.ended&&!isLive)return null;
     const sourceSize=Number(song.midi.size);
     if(!sourceSize||sourceSize>12*monitor.MiB||
        !monitor.canHold(sourceSize*2,memoryResources()))return null;
@@ -4122,8 +4161,9 @@ function scheduleQueuePreload(){
   const monitor=window.XStageMemory;
   if(!monitor)return;
   const pressure=monitor.plan(memoryResources());
+  window.XStageTvPerformance?.setMemoryPressure?.(pressure.heapPressure||pressure.nativePressure||pressure.level==='high');
   if(pressure.heapPressure||pressure.nativePressure)return;
-  const quota=monitor.plan(memoryResources()).queueLimit;
+  const quota=window.XStageNativeAudioBypass?.()?Math.min(1,pressure.queueLimit):pressure.queueLimit;
   const windowSongs=state.queue.slice(0,quota);
   const next=windowSongs.find(song=>!state.queuePreparedCache.has(song)&&
     !state.queuePreloadSkipped.has(song));
@@ -4133,6 +4173,8 @@ function scheduleQueuePreload(){
     state.queuePreload.controller.abort();state.queuePreload=null;
   }
   if(!next)return;
+  // A disk prefetch already writing this song should finish first.
+  if(state.diskQueueTask?.song===next)return;
   if(state.queuePreparedCache.size>=quota)return;
   // Start the next requested track's download on the next event-loop turn.
   // Do not delay a warm queue behind the random-medley scheduler.
@@ -4146,12 +4188,20 @@ function resetDiskQueuePreload(){
 // Android TV prioritizes uninterrupted live playback over speculative
 // Drive reads, decompression and MIDI parsing of subsequent tracks.
 function deferNativeBackgroundPreparation(){
-  return !!(typeof window!=='undefined'&&window.XStageNativeAudioBypass?.()&&
-    (state.loading||(state.current&&!state.userStopped&&!player.paused&&!player.ended)));
+  if(typeof window==='undefined'||!window.XStageNativeAudioBypass?.())return false;
+  if(state.loading)return true;
+  if(!state.current||state.userStopped||player.paused||player.ended)return false;
+  // Requested FIFO successor takes precedence over optional effects.
+  // Do not resume speculative random medley or unsafe RAM preparation.
+  if(!state.queue?.length)return true;
+  const p=window.XStageMemory?.plan(memoryResources());
+  return !p||p.heapPressure||p.nativePressure;
 }
 function scheduleDiskQueuePreload(){
   clearTimeout(state.diskQueueTimer);
-  if(deferNativeBackgroundPreparation()){
+  const native=!!window.XStageNativeAudioBypass?.();
+  if(deferNativeBackgroundPreparation()&&(!native||state.loading||!state.queue.length||
+      window.XStageMemory?.plan(memoryResources()).heapPressure)){
     state.diskQueueTask?.controller.abort();state.diskQueueTask=null;
     return;
   }
@@ -4159,7 +4209,7 @@ function scheduleDiskQueuePreload(){
   if(!state.token||!window.XStagePrivateMediaCache?.available()||!diskPreloadCount()){
     resetDiskQueuePreload();return;
   }
-  const windowSongs=state.queue.slice(0,diskPreloadCount());
+  const windowSongs=state.queue.slice(0,native?Math.min(1,diskPreloadCount()):diskPreloadCount());
   for(const song of state.diskQueueReady)if(!windowSongs.includes(song))state.diskQueueReady.delete(song);
   for(const song of state.diskQueueFailed)if(!windowSongs.includes(song))state.diskQueueFailed.delete(song);
   const next=windowSongs.find(song=>!state.diskQueueReady.has(song)&&!state.diskQueueFailed.has(song));
@@ -4171,7 +4221,8 @@ function scheduleDiskQueuePreload(){
   // Let the existing RAM preloader prepare the immediate song first; the
   // disk queue runs serially after it and never raises its RAM allowance.
   state.diskQueueTimer=setTimeout(()=>{
-    if(!state.queue.includes(next)||state.loading||state.queuePreload){
+    if(!state.queue.includes(next)||state.loading||state.queuePreload||
+       (native&&!state.queuePreloadSkipped.has(next)&&!state.queuePreparedCache.has(next)&&!deferNativeBackgroundPreparation())){
       if(state.queue.includes(next))scheduleDiskQueuePreload();
       return;
     }
@@ -4282,6 +4333,21 @@ window.addEventListener('xstage:font-memory',()=>{
 // Periodic passive pressure check: no network activity and no forced GC.
 // Eviction releases references; the browser/OS manages actual RAM reclaim.
 window.setInterval(()=>{
+  if(window.XStageNativeAudioBypass?.()){
+    const pressure=window.XStageMemory?.plan(memoryResources());
+    if(pressure){
+      const low=pressure.heapPressure||pressure.nativePressure;
+      window.XStageTvPerformance?.setMemoryPressure?.(low||pressure.level==='high');
+      if(low&&state.queuePreload){state.queuePreloadVersion++;state.queuePreload.controller.abort();state.queuePreload=null;}
+      if(!low&&state.queue.length&&!state.loading&&!state.queuePreload&&!state.queuePreparedCache.has(state.queue[0])){
+        // Allow a previously skipped head to be retried at most once per
+        // memory recovery, rather than on every rendering tick.
+        if(state.tvQueueWasLow)state.queuePreloadSkipped.delete(state.queue[0]);
+        scheduleQueuePreload();
+      }
+      state.tvQueueWasLow=low;
+    }
+  }
   if(state.queuePreparedCache.size){
     const before=state.queuePreparedCache.size;
     trimQueueCache();
@@ -4294,7 +4360,8 @@ window.addEventListener('xstage:font-memory-error',event=>{
 });
 async function preloadFirstQueueSong(song,token){
   if(!state.queue.includes(song)||state.token!==token||
-     state.loading||state.queuePreparedCache.has(song))return;
+     state.loading||state.queuePreparedCache.has(song)||state.queuePreload||
+     deferNativeBackgroundPreparation())return;
   const controller=new AbortController(),version=++state.queuePreloadVersion;
   const task={song,token,controller,promise:null};state.queuePreload=task;
   // Preserve the same Promise if this queued song reaches playback before
@@ -5051,7 +5118,7 @@ const graphemeCount = s => {
 function resizeCanvas(){
   const r=ui.lyrics.getBoundingClientRect();
   if(!r.width||!r.height)return {w:0,h:0};
-  const dpr=Math.min(window.devicePixelRatio||1,2),w=Math.round(r.width*dpr),h=Math.round(r.height*dpr);
+  const dpr=Math.min(window.devicePixelRatio||1,isNativeAndroidTvMode()?1:2),w=Math.round(r.width*dpr),h=Math.round(r.height*dpr);
   if(ui.lyrics.width!==w||ui.lyrics.height!==h){ui.lyrics.width=w;ui.lyrics.height=h;}
   return {w,h};
 }
@@ -5142,6 +5209,16 @@ function lineProgress(line,when){
   }
   return clamp(painted/measured);
 }
+// Fit both lyric lines into the visible band below the MIDI piano.
+// Coordinates are in canvas pixels. Keep the lyric clock and wipe unchanged.
+function fitLyricsBelowMidiPiano(top,bottom,current,next,font){
+  const available=Math.max(0,bottom-top);
+  if(available<=0)return {current,next,font:0};
+  const size=Math.min(font,available/3.15);
+  const firstMin=top+size*.8,lastMax=bottom-size*.8;
+  const second=Math.min(lastMax,Math.max(next,firstMin+size*1.45));
+  return {current:Math.max(firstMin,Math.min(current,second-size*1.45)),next:second,font:size};
+}
 function drawLyrics(){
   try {
     const {w,h}=resizeCanvas();
@@ -5154,7 +5231,7 @@ function drawLyrics(){
         for(let i=0;i<lines.length;i++){if(Number(lines[i].startTime)<=when)idx=i;else break;}
         const fontSize=Math.min(76,w*.062,h*.14);
         // Keep both lyric lines above the integrated transport/virtual keyboard.
-        const density=Math.min(window.devicePixelRatio||1,2);
+        const density=Math.min(window.devicePixelRatio||1,isNativeAndroidTvMode()?1:2);
         const transportBox=ui.stage.querySelector('.transport-panel')?.getBoundingClientRect();
         const transportHeight=transportBox?.height||0;
         const keyboard=ui.stage.querySelector('#virtual-keyboard');
@@ -5233,12 +5310,22 @@ function drawLyrics(){
             }
           }
         }
+        const midiPiano=ui.stage.querySelector('#midi-keyboard-panel');
+        if(midiPiano&&!midiPiano.hidden){
+          const pianoBox=midiPiano.getBoundingClientRect();
+          if(pianoBox.width>0&&pianoBox.height>0&&pianoBox.bottom>canvasBox.top&&pianoBox.top<canvasBox.bottom){
+            const safeTop=Math.max(0,(pianoBox.bottom-canvasBox.top)*canvasScale)+8*canvasScale;
+            const fitted=fitLyricsBelowMidiPiano(safeTop,Math.min(h,usableBottom),currentY,nextY,lyricFont);
+            currentY=fitted.current;nextY=fitted.next;lyricFont=fitted.font;
+            if(lyricFont<=0){if(!player.paused&&!player.ended)scheduleLyricsDraw();return;}
+          }
+        }
         if(idx<0){
           // Intro/selection card replaces premature first-line lyrics. It
           // clears as soon as the first real timed lyric begins; no overlap
           // with the syllable wipe or any subsequent lyric frame.
           drawLine(String(visibleSong.title||visibleSong.code||'ไม่ระบุชื่อเพลง'),
-            Math.min(h*.72,currentY),lyricWidth,lyricFont,'#ecf7ff',null,lyricCenter);
+            currentY,lyricWidth,lyricFont,'#ecf7ff',null,lyricCenter);
           if(visibleSong.artist)drawLine(String(visibleSong.artist),
             nextY,lyricWidth,lyricFont*.76,'#aee9ed',null,lyricCenter);
         }
@@ -5261,10 +5348,18 @@ function drawLyrics(){
   }catch(e){/* Preserve audio playback even if a malformed lyric line cannot draw. */}
   if(!player.paused&&!player.ended)scheduleLyricsDraw();
 }
-let lyricsFrame=0;
+let lyricsFrame=0,lastLyricPaint=0;
+window.XStageRefreshLyricsLayout=()=>{lastLyricPaint=0;scheduleLyricsDraw();};
 function scheduleLyricsDraw(){
   if(lyricsFrame)return;
-  lyricsFrame=requestAnimationFrame(()=>{lyricsFrame=0;drawLyrics();});
+  lyricsFrame=requestAnimationFrame(timestamp=>{
+    lyricsFrame=0;
+    // TV lyrics retain the actual audio clock and wipe position, while
+    // reducing full-screen canvas paints to 25 fps during audio priority.
+    const limited=isNativeAndroidTvMode()&&window.XStageTvPerformance?.audioPriority?.()&&!player.paused&&!player.ended;
+    if(limited&&lastLyricPaint&&timestamp-lastLyricPaint<40){scheduleLyricsDraw();return;}
+    lastLyricPaint=timestamp;drawLyrics();
+  });
 }
 for(const name of ['play','playing','pause','ended','seeked','timeupdate','loadedmetadata','emptied']){
   player.addEventListener(name,()=>{
@@ -5494,7 +5589,7 @@ function ensureAndroidTvQrLibrary(){
     if(stale)stale.remove();
     const script=document.createElement('script');
     script.id='xstage-qrcode';
-    script.src='./assets/vendor/qrcode.min.js?v=1244';
+    script.src='./assets/vendor/qrcode.min.js?v=1245';
     script.async=true;
     let done=false;
     const finish=error=>{

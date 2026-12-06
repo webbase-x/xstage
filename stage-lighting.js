@@ -139,6 +139,9 @@
     deck.style.setProperty('--xstage-light-power','0');
   }
   function render(timestamp){
+    if(window.XStageTvPerformance?.audioPriority?.()){
+      frame=0;dark();if(activeSource==='midi')paintMidiSideMeters([0,0,0],false);return;
+    }
     frame=requestAnimationFrame(render);
     if(timestamp-lastFrame<45)return;
     lastFrame=timestamp;
@@ -172,7 +175,7 @@
   }
   function onPlay(){
     playing=true;
-    if(!frame)frame=requestAnimationFrame(render);
+    if(!frame&&!window.XStageTvPerformance?.audioPriority?.())frame=requestAnimationFrame(render);
   }
   function onStop(){
     playing=false;
