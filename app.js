@@ -384,6 +384,8 @@ function xstageTvActiveScope(){
   if(nativeTv&&xstageTvVisible(searchPanel))return searchPanel;
   const quickMenu=document.getElementById('xstage-tv-quick-menu');
   if(nativeTv&&xstageTvVisible(quickMenu))return quickMenu;
+  const virtualKeyboard=document.getElementById('virtual-keyboard');
+  if(nativeTv&&xstageTvVisible(virtualKeyboard))return virtualKeyboard;
   const selectors=[
     '.android-tv-update-panel:not([hidden]):not(.during-playback)',
     '.android-tv-auth-panel:not([hidden])',
@@ -736,6 +738,8 @@ window.XStageTvHandleBack=()=>{
   if(search&&!search.hidden){xstageTvCloseSearch(true);return true;}
   const menu=document.getElementById('xstage-tv-quick-menu');
   if(menu&&!menu.hidden){menu.hidden=true;return true;}
+  const keyboard=document.getElementById('virtual-keyboard');
+  if(keyboard&&!keyboard.hidden){document.getElementById('virtual-close')?.click();return true;}
   const update=document.getElementById('android-tv-update-panel');
   if(update&&!update.hidden){document.getElementById('android-tv-update-later')?.click();return true;}
   const auth=document.getElementById('android-tv-auth-panel');
