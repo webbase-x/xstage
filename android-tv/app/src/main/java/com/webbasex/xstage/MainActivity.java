@@ -74,6 +74,7 @@ public final class MainActivity extends Activity {
     private final Runnable startupTimeout = () -> showStartupRecovery("หน้าเข้าสู่ระบบยังไม่พร้อม · ตรวจอินเทอร์เน็ตแล้วลองใหม่");
     private volatile boolean webTextEditingActive;
     private volatile boolean playbackAudioFocusHeld;
+    private boolean playbackAudioFocusRequested;
     private AudioManager audioManager;
     private AudioFocusRequest playbackFocusRequest;
     private final AudioManager.OnAudioFocusChangeListener playbackFocusListener = change -> {
@@ -85,7 +86,9 @@ public final class MainActivity extends Activity {
             dispatchPlaybackFocusState("loss-permanent");
         } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT ||
                    change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
-            // Pause karaoke rather than mixing its vocals with another audio source.
+            // A transient loss does not abandon the request, but the next
+            // explicit Play must obtain focus again rather than report success.
+            playbackAudioFocusHeld = false;
             dispatchPlaybackFocusState("loss-transient");
         }
     };
@@ -116,12 +119,14 @@ public final class MainActivity extends Activity {
                     AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
         }
         playbackAudioFocusHeld = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+        if (playbackAudioFocusHeld) playbackAudioFocusRequested = true;
         return playbackAudioFocusHeld;
     }
 
     private synchronized void releasePlaybackAudioFocus() {
-        if (audioManager == null || !playbackAudioFocusHeld) return;
+        if (audioManager == null || !playbackAudioFocusRequested) return;
         playbackAudioFocusHeld = false;
+        playbackAudioFocusRequested = false;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && playbackFocusRequest != null) {
             audioManager.abandonAudioFocusRequest(playbackFocusRequest);
         } else {
