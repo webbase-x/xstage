@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>X-Stage · Google Login</title></head>
+<body><p id="status">กำลังเปิด X-Stage Remote…</p><script>
+'use strict';
+(()=>{const store='xstage-tv-oauth-v1',query=new URLSearchParams(location.search);
+history.replaceState(null,'',location.pathname);
+try{
+ const record=JSON.parse(sessionStorage.getItem(store)||'null'),code=query.get('code');
+ if(!record||Date.now()-record.at>=300000||!/^[a-z0-9_-]+$/i.test(record.p)||!/^[a-f0-9]{48}$/.test(record.k)||!/^[a-f0-9]{64}$/.test(record.state)||query.get('state')!==record.state||!/^[a-f0-9]{64}$/.test(record.verifier)||!/^[a-f0-9]{64}$/.test(record.claim)||!code||query.has('error'))throw Error('invalid callback');
+ delete record.state;record.code=code;sessionStorage.setItem(store,JSON.stringify(record));
+ location.replace('./remote.html#'+new URLSearchParams({p:record.p,k:record.k,setup:'web'}));
+}catch{sessionStorage.removeItem(store);document.getElementById('status').textContent='การอนุญาตไม่สำเร็จหรือหมดเวลา · กรุณาสร้าง QR ใหม่บนทีวี';}
+})();
+</script></body></html>

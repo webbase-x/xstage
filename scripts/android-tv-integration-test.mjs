@@ -426,7 +426,24 @@ assert.match(auth,/interval \+= 5L/,'honor Google slow_down');
 assert.match(auth,/synchronized \(this\) \{ if \(!isCurrent\(run\)\) return; if \(!refreshToken\.isEmpty\(\)\) tokenStore\.write\(refreshToken\); \}/,'cancelled worker cannot store credentials');
 console.log('PASS: QR countdown, expiry, cleanup and native recovery contracts');
 
-// First-login QR must use the original mobile setup page; never transmit a user code in its URL.
+// Redirect OAuth is capability/health gated and never sends Google tokens in QR.
+{
+ const callback=read('tv-oauth-callback.html'),backend=read('supabase/functions/xstage-tv-oauth/index.ts');
+ assert.ok(callback.includes("query.get('state')!==record.state"));
+ assert.ok(callback.includes("history.replaceState(null,'',location.pathname)"));
+ assert.ok(remote.includes("code_challenge_method:'S256'"));
+ assert.ok(host.includes("msg.claim!==entry.loginClaim")&&host.includes("state.nativeVerifiedAccountSub===state.accountSub"));
+ assert.ok(auth.includes("exchangeWebCode")&&auth.includes("tokenStore.write(session)"));
+ assert.ok(backend.includes("AES-GCM")&&backend.includes("code_verifier:verifier"));
+ assert.ok(app.includes("info.clientId!==window.XSTAGE_CONFIG?.googleClientId"));
+ assert.ok(read('remote.html').includes('content="strict-origin-when-cross-origin"'));
+ const check=segment(host,'function redirectAccountReady(){','function promoteRedirectOwner(');
+ const factory=new Function('state',check+'return redirectAccountReady;');
+ const valid={token:'mock',accountSub:'verified',nativeVerifiedAccountSub:'verified',tokenExpiresAt:Date.now()+60000};
+ assert.equal(factory(valid)(),true);assert.equal(factory({...valid,nativeVerifiedAccountSub:'different'})(),false);
+ assert.equal(factory({...valid,tokenExpiresAt:0})(),false);
+}
+// First-login QR fallback must use the original mobile setup page; never transmit a user code in its URL.
 {
   const source=segment(app,'window.XStageAndroidDeviceCode=','window.XStageAndroidAuthStatus=');
   const nodes=new Map(), el=id=>{if(!nodes.has(id))nodes.set(id,{});return nodes.get(id);};
@@ -496,34 +513,29 @@ console.log('PASS: QR countdown, expiry, cleanup and native recovery contracts')
 // hint. The TV must independently verify the canonical file and parents.
 {
  const source=segment(remote,'  // Keep Drive setup inside this paired remote.','  let ownerFontSignature=');
- const make=new Function('window','google','gapi','location','fetch','$','admin','send','setTimeout','clearTimeout', source.replace('  grantButton?.addEventListener', '  grantButton?.addEventListener')+'\nreturn {openCatalogGrant};');
- // The real closure's pairing variables are provided via a lexical wrapper.
- const calls=[],nodes=new Map(),el=id=>{if(!nodes.has(id))nodes.set(id,{addEventListener(){}});return nodes.get(id);};
- let oauth,picked,parent,visible=false,existing=[],watchdogs=new Map(),timerId=0;
- const picker={ViewId:{DOCS:'docs'},DocsViewMode:{LIST:'list'},Action:{CANCEL:'cancel',PICKED:'picked',ERROR:'error'},
-  DocsView:class{setIncludeFolders(){return this;}setSelectFolderEnabled(){return this;}setMode(){return this;}setParent(id){parent=id;return this;}},
-  PickerBuilder:class{setAppId(){return this;}setDeveloperKey(){return this;}setOAuthToken(){return this;}setOrigin(){return this;}addView(){return this;}setTitle(){return this;}setCallback(fn){picked=fn;return this;}build(){return {setVisible(value){visible=value;}};}}};
- const google={picker,accounts:{oauth2:{initTokenClient(opts){oauth=opts;return{requestAccessToken(){}};},hasGrantedAllScopes(){return true;}}}};
- const gapi={load(_,opts){opts.callback();}};
- let identity='owner@example.com',file={id:'file123',name:'songs.sqlite3',parents:['folder123'],size:'100'};
- const fetch=async url=>({ok:true,json:async()=>url.includes('userinfo')?{email:identity,email_verified:true}:url.includes('/files?')?{files:existing}:file});
- const win={google,gapi,XSTAGE_CONFIG:{googleClientId:'client',googleAppId:'123',googlePickerApiKey:'key'}};
- const create=new Function('window','google','gapi','location','fetch','$','admin','send','setTimeout','clearTimeout',
-  "let role='owner',approved=true,conn={open:true},rememberedOwner={email:'owner@example.com'};\n"+source+"\ncatalogDbFolder='folder123';catalogOwnerEmail='owner@example.com';return {openCatalogGrant,openDirectCatalog};");
- const flow=create(win,google,gapi,{origin:'https://example.com'},fetch,el,(...v)=>calls.push(v),()=>{},(fn)=>{watchdogs.set(++timerId,fn);return timerId;},id=>watchdogs.delete(id));
- flow.openCatalogGrant();await oauth.callback({access_token:'private-token'});assert.equal(parent,'folder123');
- await picked({action:'picked',docs:[{id:'file123'}]});
- assert.deepEqual(calls,[['retry-catalog','file123']]);
- flow.openCatalogGrant();await oauth.callback({access_token:'private-token'});file={...file,parents:['wrongfolder']};
- await picked({action:'picked',docs:[{id:'file123'}]});assert.equal(calls.length,1);
- flow.openCatalogGrant();identity='other@example.com';await oauth.callback({access_token:'private-token'});assert.equal(calls.length,1);
- identity='owner@example.com';file={...file,parents:['folder123']};existing=[file];win.XSTAGE_CONFIG.googlePickerApiKey='';
- flow.openCatalogGrant();await oauth.callback({access_token:'private-token'});assert.equal(calls.length,2,'existing grant works without Picker key');assert.equal(visible,false);
- existing=[];win.XSTAGE_CONFIG.googlePickerApiKey='key';flow.openCatalogGrant();await oauth.callback({access_token:'private-token'});assert.equal(visible,true);
- await picked({action:'error'});assert.equal(visible,false);assert.equal(nodes.get('owner-grant-db').disabled,false);assert.equal(calls.length,2);
- flow.openCatalogGrant();await oauth.callback({access_token:'private-token'});assert.equal(visible,true);for(const fn of [...watchdogs.values()])fn();assert.equal(visible,false);assert.equal(nodes.get('owner-grant-db').disabled,false);
- await picked({action:'picked',docs:[{id:'file123'}]});assert.equal(calls.length,2,'expired Picker callback must not grant');
- nodes.get('owner-db-file-id')||el('owner-db-file-id');el('owner-db-file-id').value='https://drive.google.com/file/d/file123/view';flow.openDirectCatalog();assert.deepEqual(calls.at(-1),['retry-catalog','file123']);assert.equal(calls.length,3);el('owner-db-file-id').value='https://example.com/file/d/file123';flow.openDirectCatalog();assert.equal(calls.length,3);
+ const calls=[],nodes=new Map(),el=id=>{if(!nodes.has(id))nodes.set(id,{addEventListener(){},replaceChildren(){},append(){}});return nodes.get(id);};
+ let timerId=0;const timers=new Map();
+ const create=new Function('$','admin','send','setTimeout','clearTimeout',
+  "let role='owner',approved=true,conn={open:true};\n"+source+"\nreturn {openCatalogGrant,openDirectCatalog,showCatalogChoices};");
+ const flow=create(el,(...v)=>calls.push(v),()=>{},fn=>{timers.set(++timerId,fn);return timerId;},id=>timers.delete(id));
+ flow.openCatalogGrant();assert.equal(calls[0][0],'browse-catalog');
+ const req=calls[0][1].request;
+ flow.showCatalogChoices({ok:false,data:{request:req+1},message:'stale'});assert.equal(el('owner-grant-db').disabled,true);
+ flow.showCatalogChoices({ok:false,data:{request:req},message:'denied'});assert.equal(el('owner-grant-db').disabled,false);
+ flow.openCatalogGrant();for(const fn of [...timers.values()])fn();assert.equal(el('owner-grant-db').disabled,false);
+ el('owner-db-file-id').value='https://drive.google.com/file/d/file123/view';flow.openDirectCatalog();assert.deepEqual(calls.at(-1),['retry-catalog','file123']);const count=calls.length;
+ el('owner-db-file-id').value='https://example.com/file/d/file123';flow.openDirectCatalog();assert.equal(calls.length,count);
+ assert.ok(!remote.includes('PickerBuilder')&&!remote.includes('setDeveloperKey'));
+ const browse=segment(app,'window.XStageBrowseNativeCatalog=','// Owner-only transport');
+ const stateBrowse={token:'tv',accountSub:'owner',nativeVerifiedAccountSub:'owner',tokenExpiresAt:Date.now()+100000,authId:1,libraryRootId:'root123'};
+ const db={id:'folder123',name:'DB',mimeType:'application/vnd.google-apps.folder'},file={id:'file123',name:'songs.sqlite3',size:'100',parents:['folder123']};
+ const runBrowse=(files,folders=[db])=>new Function('window','state','androidTvNativeBridgeReady','readPreferredLibraryRoot','isRetiredDriveRoot','selectedDriveRootById','driveList',browse+'return window.XStageBrowseNativeCatalog;')({},stateBrowse,()=>true,()=>'',()=>false,async()=>({id:'root123'}),async q=>q.includes("name='DB'")?folders:files)('owner');
+ assert.deepEqual((await runBrowse([file])).items,[{id:'file123',name:'songs.sqlite3',size:'100'}]);
+ assert.deepEqual((await runBrowse([{...file,parents:['wrong']}])).items,[]);
+ await assert.rejects(runBrowse([file,file]),/ซ้ำ/);
+ await assert.rejects(runBrowse([file],[db,db]),/ซ้ำ/);
+ assert.ok(host.includes('window.XStageBrowseNativeCatalog(account)'));
+ assert.ok(remote.includes('https://www.googleapis.com/auth/drive.readonly'));
  const native=segment(app,'    const grant=state.nativeCatalogGrant;','    if(authId!==state.authId)return;');
  const verify=new Function('state','account','root','dbId','canonical','nativeCatalogBridgeAvailable','googleFetch','requestHeaders','driveError','token',
    'return (async()=>{\n'+native+'\nreturn canonical;})()');
@@ -540,4 +552,4 @@ console.log('PASS: QR countdown, expiry, cleanup and native recovery contracts')
  assert.ok(read('remote.html').includes('id="owner-grant-db"'));
  assert.ok(host.includes('window.XStageRetryNativeCatalog?.(fileId)'));
 }
-console.log('PASS: inline owner Picker, exact file ID, TV permission and parent validation');
+console.log('PASS: owner REST catalog browser, exact file ID, TV permission and parent validation');
