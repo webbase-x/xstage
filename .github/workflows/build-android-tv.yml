@@ -190,40 +190,42 @@ jobs:
           def png_size(raw):
               assert raw[:8] == bytes((137,80,78,71,13,10,26,10)), 'Not a PNG'
               return struct.unpack('>II',raw[16:24])
-          expected={
+          mobile_expected={
               'xstage_tv_banner.png': (320,180),
               'xstage_app_icon.png': (512,512),
               'xstage_tv_splash.png': (2048,682),
           }
-          for name,dimensions in expected.items():
+          tv_expected=dict(mobile_expected)
+          tv_expected['xstage_tv_splash.png']=(1920,1080)
+          # Both editions share the resource directory; Mobile builds last.
+          for name,dimensions in mobile_expected.items():
               output=folder/name
               assert output.exists(),f'Missing Android launcher drawable: {output}'
               content=output.read_bytes()
               assert png_size(content)==dimensions,f'Unexpected dimensions: {output}'
               assert len(content)>4096,f'Suspiciously empty launcher graphic: {output}'
-          assert (folder/'xstage_tv_splash.png').read_bytes()==source.read_bytes(),'Native splash must be exact source PNG'
+          assert (folder/'xstage_tv_splash.png').read_bytes()==source.read_bytes(),'Mobile splash must preserve the exact original PNG'
+          previews=Path('android-tv/store-assets')
+          for filename,dimensions in [('xstage-tv-banner-320x180.png',(320,180)),('xstage-tv-welcome-1920x1080.png',(1920,1080))]:
+              data=(previews/filename).read_bytes()
+              assert png_size(data)==dimensions and len(data)>4096, f'Invalid TV preview: {filename}'
           debug_apks=list(Path('android-tv/app/build/outputs/apk/debug').glob('*.apk'))
           release_apks=list(Path('android-tv/app/build/outputs/apk/release').glob('*.apk'))
           mobile_debug=list(Path('android-tv/app/build-mobile/outputs/apk/debug').glob('*.apk'))
           mobile_release=list(Path('android-tv/app/build-mobile/outputs/apk/release').glob('*.apk'))
           assert debug_apks and release_apks and mobile_debug and mobile_release,'Both editions must build debug and release APKs'
-          debug_apks+=mobile_debug
-          release_apks+=mobile_release
-          for apk in debug_apks+release_apks:
+          for apk,expected in [(p,tv_expected) for p in debug_apks+release_apks]+[(p,mobile_expected) for p in mobile_debug+mobile_release]:
               with ZipFile(apk) as z:
                   names=z.namelist()
-                  for name in expected:
+                  for name,dimensions in expected.items():
                       matches=[n for n in names if n.endswith('/'+name)]
                       if not matches:
-                          # AAPT2 may rename compiled resources in unsigned
-                          # release APKs. Confirm the unique PNG dimensions
-                          # are still packaged rather than trusting filenames.
-                          matches=[n for n in names if n.lower().endswith('.png')
-                                   and png_size(z.read(n))==expected[name]]
-                      assert matches,f'{apk}: no packaged PNG for {name} with required dimensions {expected[name]}'
-                      assert png_size(z.read(matches[0]))==expected[name],f'{apk}: incorrect packaged graphic {name}'
-                      print(f'{apk.name}: {name} -> {matches[0]}')
-          print('TV launcher verified: original PNG; 320x180 banner, 512x512 icon, full-resolution splash; debug and release APK resources present')
+                          # AAPT2 can rename compiled release resources.
+                          matches=[n for n in names if n.lower().endswith('.png') and png_size(z.read(n))==dimensions]
+                      assert matches,f'{apk}: no packaged PNG for {name} with required dimensions {dimensions}'
+                      assert png_size(z.read(matches[0]))==dimensions,f'{apk}: incorrect packaged graphic {name}'
+                      print(f'{apk}: {name} -> {matches[0]}')
+          print('TV launcher verified: 320x180 tile and matching 1920x1080 welcome; Mobile original splash and both editions packaged')
           PY
 
       - name: Show build outputs
