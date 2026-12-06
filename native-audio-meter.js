@@ -40,11 +40,21 @@
   const tv=bridge?.isMobileEdition?.()!==true&&!/source=android-tablet/.test(location.search||'');
   let performanceMode='auto',played=false,seeking=false,stallAt=0,stallCount=0,stallMs=0,recentStalls=[],quietUntil=0;
   if(tv)try{if(localStorage.getItem('xstage-tv-performance')==='audio')performanceMode='audio';}catch{}
+  let memoryPressure=false;
   function audioPriority(now=Date.now()){
-    return tv&&(performanceMode==='audio'||now<quietUntil);
+    return tv&&(performanceMode==='audio'||memoryPressure||now<quietUntil);
+  }
+  function setMemoryPressure(value){
+    if(!tv)return false;
+    const next=value===true;
+    if(memoryPressure===next)return true;
+    memoryPressure=next;
+    if(audioPriority()){dispose();statusText('priority');}
+    else start();
+    return true;
   }
   function performanceStatus(){
-    return {mode:performanceMode,audioPriority:audioPriority(),bufferEvents:stallCount,
+    return {mode:performanceMode,audioPriority:audioPriority(),memoryPressure,bufferEvents:stallCount,
       bufferMs:Math.round(stallMs+(stallAt?Math.max(0,Date.now()-stallAt):0))};
   }
   function closeStall(){
@@ -66,7 +76,7 @@
     else start();
     return true;
   }
-  if(tv)window.XStageTvPerformance={status:performanceStatus,setMode:applyPerformanceMode,
+  if(tv)window.XStageTvPerformance={status:performanceStatus,setMode:applyPerformanceMode,setMemoryPressure,
     audioPriority};
   function statusText(next){
     if(status===next)return;
