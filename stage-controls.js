@@ -153,9 +153,9 @@
   async function ensureRemoteLibraries(){
     if(typeof Peer==='function'&&typeof QRCode!=='undefined')return;
     remoteLibrariesPromise ||= (async()=>{
-      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1242','xstage-peerjs',()=>typeof Peer==='function');
+      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1243','xstage-peerjs',()=>typeof Peer==='function');
       if(typeof window.XStageEnsureQrLibrary==='function')await window.XStageEnsureQrLibrary();
-      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1242','xstage-qrcode',()=>typeof QRCode!=='undefined');
+      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1243','xstage-qrcode',()=>typeof QRCode!=='undefined');
     })();
     try{await remoteLibrariesPromise;}
     catch(error){remoteLibrariesPromise=null;throw error;}
@@ -602,8 +602,8 @@
   function scheduleHostReconnect(active){
     if(session!==active||active.peer?.destroyed||!active.peer?.disconnected||active.reconnectTimer)return;
     if(navigator.onLine===false){status('เครือข่ายขาด · จะเชื่อมต่อรีโมทใหม่เมื่อออนไลน์');return;}
-    if(active.reconnectAttempts>=5){status('เชื่อมต่อรีโมทไม่สำเร็จ · กด “เปลี่ยน QR”');return;}
-    const wait=[1000,2000,4000,8000,15000][active.reconnectAttempts++];
+    const delays=[1000,2000,4000,8000,15000,30000];
+    const wait=delays[Math.min(active.reconnectAttempts++,delays.length-1)];
     status('เซิร์ฟเวอร์จับคู่หลุด · กำลังเชื่อมต่อใหม่');
     active.reconnectTimer=setTimeout(()=>{
       active.reconnectTimer=0;
@@ -673,7 +673,8 @@
           const requestSeq=Number.isSafeInteger(msg.querySequence)?msg.querySequence:null;
           const reply=extra=>send(conn,{type:'results',items,query:term,querySequence:requestSeq,...extra});
           if(!entryPermissions(entry).search){reply({searchError:'จอ TV ปิดการค้นหาเพลง'});return;}
-          const now=Date.now();if(now-entry.lastSearch<150)return;entry.lastSearch=now;
+          // Never silently discard a query. The phone can retry the latest term.
+          const now=Date.now();if(now-entry.lastSearch<150){reply({retryAfter:250});return;}entry.lastSearch=now;
           conn.xstageNativeResults=null;
           if(!remoteCatalogReady()){reply({notReady:true});return;}
           try{
@@ -719,7 +720,7 @@
       if(!active.peerId){
         try{peer.destroy();}catch{}
         session=null;
-      }
+      }else if(peer.disconnected)scheduleHostReconnect(active);
     });
     peer.on('disconnected',()=>{if(session===active)scheduleHostReconnect(active);});
   }
