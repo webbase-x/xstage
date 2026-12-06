@@ -691,7 +691,10 @@ public final class MainActivity extends Activity {
                 stagedCatalog = null;
                 stagedCatalogCapability = "";
                 activeCatalog.cleanupObsolete();
-                activeCatalog.startSearchIndex();
+                // Index validation and construction must not delay the ready
+                // response to the WebView. A closed store safely ignores this.
+                final NativeCatalogStore activated = activeCatalog;
+                catalogExecutor.execute(activated::startSearchIndex);
                 return true;
             }
         }

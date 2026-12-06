@@ -157,9 +157,9 @@
   async function ensureRemoteLibraries(){
     if(typeof Peer==='function'&&typeof QRCode!=='undefined')return;
     remoteLibrariesPromise ||= (async()=>{
-      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1245','xstage-peerjs',()=>typeof Peer==='function');
+      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1246','xstage-peerjs',()=>typeof Peer==='function');
       if(typeof window.XStageEnsureQrLibrary==='function')await window.XStageEnsureQrLibrary();
-      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1245','xstage-qrcode',()=>typeof QRCode!=='undefined');
+      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1246','xstage-qrcode',()=>typeof QRCode!=='undefined');
     })();
     try{await remoteLibrariesPromise;}
     catch(error){remoteLibrariesPromise=null;throw error;}
@@ -301,8 +301,12 @@
     }
     return null;
   }
+  // The HTML audio element is deliberately paused during live MIDI. Read
+  // the shared transport proxy, not the backing element, for every status.
   function snapshot(entry){
-    const duration=Number.isFinite(ui.player.duration)?ui.player.duration:Number(state.current?.duration)||0;
+    const transport=typeof player!=='undefined'?player:ui.player;
+    const duration=Number.isFinite(transport.duration)?transport.duration:Number(state.current?.duration)||0;
+    const currentState=state.userPaused?'paused':transport.paused?'buffering':'playing';
     const eq=byId('xstage-eq-preset');
     return {type:'status',...remoteCatalogStatus(),role:entry?.role==='owner'?'owner':'guest',
       ownerEmail:entry?.role==='owner'?String(ui.account?.textContent||''):'',
@@ -312,11 +316,11 @@
       catalogDbFolder:entry?.role==='owner'?String(state.catalogDbDirId||''):'',
       requestStatuses:activity.slice(-30).map(item=>({receiptId:item.receiptId,title:item.title,state:item.playbackState})),
       activeRequests:[...(state.loading&&state.preparingSong?[{...songSummary(state.preparingSong),state:'loading'}]:
-        state.current&&!ui.player.ended&&!state.userStopped?[{...songSummary(state.current),state:ui.player.paused?'paused':'playing'}]:[]),
+        state.current&&!transport.ended&&!state.userStopped?[{...songSummary(state.current),state:currentState}]:[]),
         ...state.queue.slice(0,150).map(song=>({...songSummary(song),state:'queued'}))],
       catalogIdentity:entry?.role==='owner'&&remoteCatalogReady()?{generation:String(state.catalogGeneration||''),revision:String(state.nativeCatalog?.revision||''),disk:!!state.nativeCatalog}:null,
       platform:nativeTvMode?'android-tv':'web',
-      playing:!!ui.player.src&&!ui.player.paused,now:songSummary(state.current),
+      playing:!!transport.src&&!transport.paused&&!transport.ended&&!state.userStopped,now:songSummary(state.loading?state.preparingSong:state.current),
       queue:state.queue.slice(0,150).map(songSummary),queueCount:state.queue.length,
       volume:Math.round(Number(ui.volume.value)||0),muted:ui.player.muted,medley:!!state.medley,
       midiKey:String(ui.songKey?.textContent||"คีย์ —"),midiKeyEnabled:entry?.role==="owner"&&!!byId("midi-key-up")&&!byId("midi-key-up").disabled,
@@ -327,7 +331,7 @@
       visualSettings:entry?.role==='owner'&&typeof window.XStageRemoteVisualSettings==='function'?window.XStageRemoteVisualSettings('state'):null,
       updateAvailable:entry?.role==='owner'?(state.nativeUpdateAvailable||state.updateAvailable||null):null,
       updateStatus:entry?.role==='owner'?String(state.nativeUpdateStatus||''):'',
-      currentTime:Number.isFinite(ui.player.currentTime)?ui.player.currentTime:0,
+      currentTime:Number.isFinite(transport.currentTime)?transport.currentTime:0,
       duration:Number.isFinite(duration)?duration:0,fullscreen:document.fullscreenElement===stage,
       keyboardVisible:entry?.role==='owner'&&!keyboard.hidden,
       midiKeyboardVisible:entry?.role==='owner'&&!!byId('midi-keyboard-panel')&&!byId('midi-keyboard-panel').hidden,
@@ -444,7 +448,8 @@
     const wasEmpty=state.queue.length===0;
     // A stalled, paused or temporarily source-less track still owns the stage.
     // Only a truly idle/finished or explicitly stopped transport may auto-start.
-    const inactive=!state.loading&&!state.preparingSong&&(!state.current||ui.player.ended||state.userStopped===true);
+    const transport=typeof player!=='undefined'?player:ui.player;
+    const inactive=!state.loading&&!state.preparingSong&&(!state.current||transport.ended||state.userStopped===true);
     addToQueue(queued);const playImmediately=wasEmpty&&inactive;
     activity.push({receiptId,title:song.title||song.code,singer:singerName,note:noteText,result:playImmediately?'กำลังเริ่มเล่น':'เพิ่มเข้าคิว',playbackState:playImmediately?'loading':'queued'});
     if(activity.length>30)activity.shift();redrawActivity();
@@ -458,7 +463,7 @@
     const now=Date.now();if(now-entry.lastControl<120)return;entry.lastControl=now;
     const action=String(msg.action||''),permissions=entryPermissions(entry);
     if(!permissions[action])return;
-    const audio=ui.player;
+    const audio=typeof player!=='undefined'?player:ui.player;
     if(action==='playpause')togglePlayback();
     else if(action==='cancel-current')cancelCurrentSong();
     else if(action==='next')playNext();

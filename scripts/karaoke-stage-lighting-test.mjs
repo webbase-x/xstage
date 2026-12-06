@@ -286,3 +286,19 @@ for(const width of [20,28,44,64,120,320]){
 }
 
 console.log('PASS: stage left/right EQ bars and concert beams follow MIDI notes and real audio; pause stops lights');
+
+{
+  let allocations=0,scheduled=0;
+  const tvContext={
+    document:{body:{classList:{contains:name=>name==='xstage-native-tv'}},getElementById:id=>id==='stage'?{}:id==='player'?{}:null,createElement(){allocations++;throw Error('TV allocated decorative DOM');}},
+    window:{XStageAndroid:{isMobileEdition:()=>false}},
+    requestAnimationFrame(){scheduled++;throw Error('TV scheduled decorative animation');}
+  };
+  vm.runInNewContext(source,tvContext,{filename:'stage-lighting-tv-essential.js'});
+  const tvLights=tvContext.window.XStageStageLighting;
+  tvLights.setMidiNotes([{start:0,end:4,key:60,velocity:127}],10);
+  assert.equal(tvLights.status().beamCount,0);
+  assert.equal(tvLights.status().hasMidiNotes,false);
+  assert.equal(allocations,0);
+  assert.equal(scheduled,0);
+}

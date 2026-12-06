@@ -1734,10 +1734,9 @@ function queuedMediaParts(song){
 }
 function diskPreloadCount(){
   try{
-    const value=localStorage.getItem('xstage-disk-preload-count')||'3';
-    if(value==='all')return Infinity;
-    return [0,1,3,5].includes(Number(value))?Number(value):3;
-  }catch{return 3;}
+    // Migrate old 3/5/all preferences without changing an explicit opt-out.
+    return localStorage.getItem('xstage-disk-preload-count')==='0'?0:1;
+  }catch{return 1;}
 }
 function privateMediaFile(media,token,opts={}){
   const id=getFileId(media),cache=window.XStagePrivateMediaCache;
@@ -3973,7 +3972,7 @@ function updateMemoryIndicators(){
 function trimQueueCache(){
   // Delete stale entries first, then evict furthest songs at high pressure.
   for(const song of state.queuePreparedCache.keys()){
-    if(!state.queue.includes(song))state.queuePreparedCache.delete(song);
+    if(song!==state.queue[0])state.queuePreparedCache.delete(song);
   }
   for(const song of state.queuePreloadSkipped){
     if(!state.queue.includes(song))state.queuePreloadSkipped.delete(song);
@@ -3987,7 +3986,7 @@ function trimQueueCache(){
       state.medleyPrefetch=null;
       p=monitor.plan(memoryResources());
     }
-    const queueLimit=p.queueLimit;
+    const queueLimit=Math.min(1,p.queueLimit);
     while(state.queuePreparedCache.size>queueLimit||
         (state.queuePreparedCache.size>0&&(p.heapPressure||p.nativePressure||p.ratio>.8))){
       const ranked=[...state.queuePreparedCache.keys()]
@@ -4133,6 +4132,14 @@ async function prepareQueuedSong(song,token,signal){
 }
 function scheduleQueuePreload(){
   clearTimeout(state.queuePreloadTimer);
+  // Cancel a removed/reordered successor before any pressure or loading guard
+  // returns. The current song's promoted task is no longer in queuePreload.
+  if(state.queuePreload&&(state.queuePreload.song!==state.queue[0]||state.queuePreload.token!==state.token)){
+    state.queuePreloadVersion++;state.queuePreload.controller.abort();state.queuePreload=null;
+  }
+  if(state.diskQueueTask&&(state.diskQueueTask.song!==state.queue[0]||state.diskQueueTask.token!==state.token)){
+    state.diskQueueTask.controller.abort();state.diskQueueTask=null;
+  }
   if(deferNativeBackgroundPreparation()){
     if(state.queuePreload){state.queuePreloadVersion++;state.queuePreload.controller.abort();state.queuePreload=null;}
     state.medleyPrefetch?.controller?.abort();state.medleyPrefetch=null;
@@ -4162,8 +4169,11 @@ function scheduleQueuePreload(){
   if(!monitor)return;
   const pressure=monitor.plan(memoryResources());
   window.XStageTvPerformance?.setMemoryPressure?.(pressure.heapPressure||pressure.nativePressure||pressure.level==='high');
-  if(pressure.heapPressure||pressure.nativePressure)return;
-  const quota=window.XStageNativeAudioBypass?.()?Math.min(1,pressure.queueLimit):pressure.queueLimit;
+  if(pressure.heapPressure||pressure.nativePressure){
+    if(state.queuePreload){state.queuePreloadVersion++;state.queuePreload.controller.abort();state.queuePreload=null;}
+    return;
+  }
+  const quota=Math.min(1,pressure.queueLimit);
   const windowSongs=state.queue.slice(0,quota);
   const next=windowSongs.find(song=>!state.queuePreparedCache.has(song)&&
     !state.queuePreloadSkipped.has(song));
@@ -4209,10 +4219,10 @@ function scheduleDiskQueuePreload(){
   if(!state.token||!window.XStagePrivateMediaCache?.available()||!diskPreloadCount()){
     resetDiskQueuePreload();return;
   }
-  const windowSongs=state.queue.slice(0,native?Math.min(1,diskPreloadCount()):diskPreloadCount());
+  const windowSongs=state.queue.slice(0,Math.min(1,diskPreloadCount()));
   for(const song of state.diskQueueReady)if(!windowSongs.includes(song))state.diskQueueReady.delete(song);
   for(const song of state.diskQueueFailed)if(!windowSongs.includes(song))state.diskQueueFailed.delete(song);
-  const next=windowSongs.find(song=>!state.diskQueueReady.has(song)&&!state.diskQueueFailed.has(song));
+  const next=windowSongs.find(song=>!state.queuePreparedCache.has(song)&&!state.diskQueueReady.has(song)&&!state.diskQueueFailed.has(song));
   if(state.diskQueueTask){
     if(state.diskQueueTask.song===next&&state.diskQueueTask.token===state.token)return;
     state.diskQueueTask.controller.abort();state.diskQueueTask=null;
@@ -4221,7 +4231,7 @@ function scheduleDiskQueuePreload(){
   // Let the existing RAM preloader prepare the immediate song first; the
   // disk queue runs serially after it and never raises its RAM allowance.
   state.diskQueueTimer=setTimeout(()=>{
-    if(!state.queue.includes(next)||state.loading||state.queuePreload||
+    if(state.queue[0]!==next||state.loading||state.queuePreload||
        (native&&!state.queuePreloadSkipped.has(next)&&!state.queuePreparedCache.has(next)&&!deferNativeBackgroundPreparation())){
       if(state.queue.includes(next))scheduleDiskQueuePreload();
       return;
@@ -4230,7 +4240,7 @@ function scheduleDiskQueuePreload(){
   },500);
 }
 async function preloadQueueFilesToDisk(song,token){
-  if(state.diskQueueTask||!token||state.token!==token||!state.queue.includes(song))return;
+  if(state.diskQueueTask||!token||state.token!==token||state.queue[0]!==song)return;
   const controller=new AbortController(),task={song,token,controller};
   state.diskQueueTask=task;
   try{
@@ -4359,7 +4369,7 @@ window.addEventListener('xstage:font-memory-error',event=>{
   if(el){el.dataset.level='high';el.textContent='SoundFont: '+String(event.detail?.message||'ไม่พร้อม');}
 });
 async function preloadFirstQueueSong(song,token){
-  if(!state.queue.includes(song)||state.token!==token||
+  if(state.queue[0]!==song||state.token!==token||
      state.loading||state.queuePreparedCache.has(song)||state.queuePreload||
      deferNativeBackgroundPreparation())return;
   const controller=new AbortController(),version=++state.queuePreloadVersion;
@@ -4370,7 +4380,7 @@ async function preloadFirstQueueSong(song,token){
   try{
     const result=await task.promise;
     if(version!==state.queuePreloadVersion||controller.signal.aborted||
-       state.token!==token||!state.queue.includes(song))return;
+       state.token!==token||state.queue[0]!==song)return;
     if(result)state.queuePreparedCache.set(song,result);
     else state.queuePreloadSkipped.add(song);
     trimQueueCache();
@@ -4497,6 +4507,9 @@ function releaseFinishedMedia(){
     state.objectUrl='';
   }
   nativePlayer.removeAttribute('src');
+  nativePlayer.load(); // Release the decoder and its buffered media immediately.
+  state.lyrics=null;
+  window.XStageMIDIPiano?.setSong({bytes:null});
   resetSongVideo();
   state.activeBlobBytes=0;state.activeVideoBytes=0;
   trimQueueCache();
@@ -4542,7 +4555,7 @@ function playNext(){
   const nextIsMidi=!!song&&!!(getFileId(song.midi)||getFileId(song.xmid)||getFileId(song.xsk));
   window.XStageIOSMidiAudio?.keepPlayingBetweenSongs?.(nextIsMidi);
   stopSoundFontFill();
-  if(song&&!state.userPaused&&!state.userStopped){
+  if(song&&!state.userPaused&&!state.userStopped&&!window.XStageNativeAudioBypass?.()){
     // The outgoing GM/GS Worklet continues a subtle rhythm during the
     // next song's preparation. It is detached from the old transport and
     // stops when the new audio begins (or after its own safety timeout).
@@ -4623,8 +4636,10 @@ function clearIdleStage(message){
   clearPlaybackResumeState();
   clearMediaSession();
   state.medleyCache=null;
+  state.medleyPrefetch?.controller?.abort();
   state.medleyPrefetch=null;
   state.medleyUpcoming=null;
+  resetDiskQueuePreload();
   releaseQueuePreload();
   if(midiKeyControl)midiKeyControl.hidden=true;
   window.XStageMIDIPiano?.setSong({bytes:null});
@@ -5219,6 +5234,12 @@ function fitLyricsBelowMidiPiano(top,bottom,current,next,font){
   const second=Math.min(lastMax,Math.max(next,firstMin+size*1.45));
   return {current:Math.max(firstMin,Math.min(current,second-size*1.45)),next:second,font:size};
 }
+// TV lyric pair: lower by one line-height, keeping both baselines
+// together and inside the actual visible transport boundary.
+function lowerTvLyricPair(current,next,font,bottom){
+  const shift=Math.max(0,Math.min(font*1.45,bottom-font*.85-next));
+  return {current:current+shift,next:next+shift};
+}
 function drawLyrics(){
   try {
     const {w,h}=resizeCanvas();
@@ -5286,6 +5307,12 @@ function drawLyrics(){
               currentY=Math.min(currentY,nextY-lyricFont*1.28);
             }
           }
+        }
+        if(isNativeAndroidTvMode()){
+          const boundary=Math.min(usableBottom,transportTop-12*density);
+          const lowered=lowerTvLyricPair(currentY,nextY,lyricFont,boundary);
+          currentY=lowered.current;nextY=lowered.next;
+          lyricCenter=w/2;lyricWidth=w*.91;
         }
         const qrPanel=ui.stage.querySelector('#remote-pair-panel');
         if(qrPanel&&!qrPanel.hidden){
@@ -5402,6 +5429,14 @@ function setupNativeAndroidTvUi(){
   if(!isNativeAndroidTvMode())return;
   document.body.classList.add('xstage-native-tv');
   ui.stage?.classList.add('tv-display-only');
+  document.body.classList.add('xstage-tv-essential');
+  for(const id of ['stage-viz-left','stage-viz-right','stage-viz-wave','xstage-eq-rta']){
+    const canvas=$(id);
+    if(canvas){canvas.hidden=true;canvas.width=1;canvas.height=1;}
+  }
+  const brand=ui.stage?.querySelector('img.stage-official-banner');
+  if(brand){brand.removeAttribute('src');brand.hidden=true;}
+
 
   // Android TV is a pure display surface after sign-in.
   // All search, queue and advanced controls live on the mobile remote.
@@ -5589,7 +5624,7 @@ function ensureAndroidTvQrLibrary(){
     if(stale)stale.remove();
     const script=document.createElement('script');
     script.id='xstage-qrcode';
-    script.src='./assets/vendor/qrcode.min.js?v=1245';
+    script.src='./assets/vendor/qrcode.min.js?v=1246';
     script.async=true;
     let done=false;
     const finish=error=>{
@@ -6157,14 +6192,16 @@ ui.search.addEventListener('blur',restoreViewportAfterKeyboard);
 {
   const select=$('xstage-disk-preload-count');
   if(select){
-    const n=diskPreloadCount();select.value=n===Infinity?'all':String(n);
+    select.value=String(diskPreloadCount());
+    // Retire legacy choices even if an older cached HTML shell is active.
+    for(const option of Array.from(select.options))if(!['0','1'].includes(option.value))option.remove();
     select.addEventListener('change',()=>{
       try{localStorage.setItem('xstage-disk-preload-count',select.value);}catch{}
       state.diskQueueFailed.clear();scheduleDiskQueuePreload();renderQueue();
     });
   }
 }
-ui.clearQueue.addEventListener('click',()=>{state.queue.length=0;renderQueue();setPlayStatus('ล้างคิวแล้ว');});
+ui.clearQueue.addEventListener('click',()=>{state.queue.length=0;scheduleQueuePreload();renderQueue();setPlayStatus('ล้างคิวแล้ว');});
 ui.playPause.addEventListener('click',togglePlayback);
 ui.cancelCurrent.addEventListener('click',cancelCurrentSong);
 ui.restartCurrent.addEventListener('click',restartCurrentSong);

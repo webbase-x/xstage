@@ -58,8 +58,9 @@ class NativeCatalogDiskContract(unittest.TestCase):
         import unicodedata
         source = SOURCE.read_text(encoding="utf-8")
         self.assertIn('normalize(c.getString(2))', source)
-        self.assertIn('".search-v4.db"', source)
-        self.assertIn("replace(lower(coalesce(", source)
+        self.assertIn('".search-v5.db"', source)
+        self.assertIn("return scanSearch(term, offset)", source)
+        self.assertNotIn("compactField(", source)
         db = sqlite3.connect(":memory:")
         try:
             db.execute("CREATE TABLE songs(id INTEGER PRIMARY KEY, code TEXT, title TEXT, artist TEXT, playable INTEGER)")
@@ -86,7 +87,7 @@ class NativeCatalogDiskContract(unittest.TestCase):
         import unicodedata
         source = SOURCE.read_text(encoding="utf-8")
         self.assertIn('compact(title)', source)
-        self.assertIn("new int[]{8203,8204,8205,65279}", source)
+        self.assertIn("INVISIBLE.matcher", source)
         db = sqlite3.connect(":memory:")
         try:
             db.execute("CREATE TABLE songs(id INTEGER PRIMARY KEY, code TEXT, title TEXT, artist TEXT, playable INTEGER)")
@@ -128,6 +129,57 @@ class NativeCatalogDiskContract(unittest.TestCase):
                 if query=="น้ำตา ราห์": self.assertEqual(rows,[1,2,5])
         finally:
             db.close()
+
+    def test_short_query_index_and_startup_contract(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertIn("folded_title TEXT", source)
+        self.assertIn("new long[PAGE_SIZE]", source)
+        self.assertIn("Executors.newFixedThreadPool(4)", source)
+        self.assertIn("checks.shutdownNow()", source)
+        db = sqlite3.connect(":memory:")
+        try:
+            db.execute("CREATE TABLE meta(id INTEGER PRIMARY KEY, title TEXT, folded_title TEXT, combined TEXT)")
+            db.executemany("INSERT INTO meta VALUES(?,?,?,?)", [(i,"รัก "+str(i),"รัก"+str(i),"รัก"+str(i)) for i in range(1,50969)])
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM meta WHERE instr(combined,?)>0",("ร",)).fetchone()[0],50968)
+            for offset in (0,5,50965):
+                self.assertEqual([r[0] for r in db.execute("SELECT id FROM meta WHERE instr(combined,?)>0 ORDER BY CASE WHEN instr(title,?)=1 THEN 0 WHEN folded_title LIKE ? ESCAPE '!' THEN 1 ELSE 2 END,id LIMIT 5 OFFSET ?",("ร","ร","%ร%",offset))],list(range(offset+1,min(offset+6,50969))))
+        finally:
+            db.close()
+
+    def test_actual_index_order_and_full_library_short_queries(self):
+        import re, json, unicodedata, time
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertNotIn("CREATE VIRTUAL TABLE gram", source)
+        # Assemble the actual Java SQL expression rather than inventing a
+        # second approximation. Java's quoted fragments are JSON-compatible.
+        method = source.split("private static String searchOrder(",1)[1].split("private static void appendSearchOrderArgs",1)[0]
+        expr = method.split("return ",1)[1].split(";",1)[0]
+        parts = re.split(r'\s*\+\s*',expr.strip())
+        order = ''.join(json.loads(p) if p.startswith('"') else p.strip() for p in parts)
+        self.assertEqual(order.count("?"),10)
+        ignored = {32,3656,3657,3658,3659,46,44,95,45,8211,8212,40,41,91,93,123,125,39,8217}
+        def normal(v): return unicodedata.normalize("NFKC",v or "").lower()
+        def compact(v): return ''.join(ch for ch in v if ord(ch) not in ignored)
+        db=sqlite3.connect(":memory:")
+        try:
+            db.execute("CREATE TABLE meta(id INTEGER PRIMARY KEY, ordinal INTEGER, code TEXT, title TEXT, artist TEXT, combined TEXT, folded_title TEXT)")
+            def row(i,title):
+                code,title,artist=str(i),normal(title),""
+                return i,i,code,title,artist," ".join((code,title,artist,compact(code),compact(title),compact(artist))),compact(title)
+            db.executemany("INSERT INTO meta VALUES(?,?,?,?,?,?,?)",(row(i,"รัก "+str(i) if i>5 else ["น้ำตาโนราห์","เพลงน้ำตา โนราห์","โนราห์กับน้ำตา","รัก","รักเธอ"][i-1]) for i in range(1,50969)))
+            for query,expected in [("ร",50968),("โนรา",3),("น้ำตา ราห์",3),("ตาโนรา",2)]:
+                term=normal(query);words=[compact(w) for w in term.split()]
+                where=" AND ".join("instr(combined,?)>0" for w in words)
+                count=db.execute("SELECT COUNT(*) FROM meta WHERE "+where,words).fetchone()[0]
+                self.assertEqual(count,expected)
+                params=words+[term]*9+["%"+"%".join(words)+"%"]
+                first=[r[0] for r in db.execute("SELECT id FROM meta WHERE "+where+" ORDER BY "+order+",ordinal,id LIMIT 5 OFFSET ?",params+[0])]
+                self.assertTrue(first)
+                if query=="น้ำตา ราห์": self.assertEqual(first,[1,2,3])
+                if query=="ร":
+                    last=[r[0] for r in db.execute("SELECT id FROM meta WHERE "+where+" ORDER BY "+order+",ordinal,id LIMIT 5 OFFSET ?",params+[count-3])]
+                    self.assertEqual(len(last),3);self.assertFalse(set(first)&set(last))
+        finally: db.close()
 
     def test_large_disk_database_and_page_queries(self):
         # Host SQLite simulation, not Android instrumentation.

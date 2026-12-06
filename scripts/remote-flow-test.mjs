@@ -432,3 +432,26 @@ console.log('PASS: accelerated 8-hour remote channel soak and idempotent Android
  assert.ok(source.includes("target.toDataURL('image/png')")&&source.includes('qrCanvas.replaceWith(image)'));
  assert.ok(source.includes("window.addEventListener('xstage:native-resume',recoverTvQr)"));
 }
+
+ // Exercise the actual focus controller with a shrinking iOS visual viewport.
+{
+ const a=remote.indexOf("  const searchDone=$('remote-search-done')"),b=remote.indexOf("  function resetSearchPaging(){",a);
+ assert.ok(a>=0&&b>a);
+ const classes=new Set(),styles={},listeners={},frames=[];
+ const search={addEventListener(n,f){listeners[n]=f;},blur(){document.activeElement=null;}};
+ const done={hidden:true,addEventListener(n,f){listeners['done-'+n]=f;}};
+ const document={activeElement:search,documentElement:{classList:{add:v=>classes.add(v),remove:v=>classes.delete(v)},style:{setProperty:(k,v)=>styles[k]=v}}};
+ const vv={width:393,height:720,offsetTop:0,offsetLeft:0,addEventListener(n,f){listeners['vv-'+n]=f;}};
+ const window={innerWidth:393,innerHeight:720,scrollY:250,visualViewport:vv,addEventListener(){},scrollTo(x,y){this.scrollY=y;}};
+ const run=new Function('$','document','window','search','matchMedia','requestAnimationFrame','cancelAnimationFrame',remote.slice(a,b)+'return {enterSearchFocus,leaveSearchFocus,syncSearchViewport};');
+ const layout=run(()=>done,document,window,search,()=>({matches:true}),f=>{frames.push(f);return frames.length;},()=>{});
+ layout.enterSearchFocus();
+ assert.ok(classes.has('remote-search-focus'));assert.equal(done.hidden,false);
+ vv.height=310;vv.offsetTop=35;layout.syncSearchViewport();
+ assert.equal(styles['--remote-vv-height'],'310px');assert.equal(styles['--remote-vv-top'],'35px');
+ assert.equal(styles['--remote-vv-width'],'393px');assert.equal(document.activeElement,search);
+ vv.height=720;vv.offsetTop=0;layout.syncSearchViewport();
+ assert.equal(classes.has('remote-search-focus'),false);assert.equal(done.hidden,true);assert.equal(document.activeElement,null);
+ document.activeElement=search;layout.enterSearchFocus();listeners['done-click']();
+ assert.equal(classes.has('remote-search-focus'),false);
+}
