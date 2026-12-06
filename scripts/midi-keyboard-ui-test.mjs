@@ -83,7 +83,9 @@ browser.XStageMIDIPiano.setSong({
   getCurrentTime:()=>1.5,isPlaying:()=>true,
   previewNote:(note,on)=>{preview.push([note,on]);return true;}
 });
-assert.equal(elements['midi-keyboard-panel'].hidden,false,'Piano opens automatically for MIDI songs');
+assert.equal(elements['midi-keyboard-panel'].hidden,true,'Piano defaults to closed even for MIDI songs');
+assert.equal(browser.XStageMIDIPiano.setVisible(true),true,'Owner can explicitly open piano');
+assert.equal(elements['midi-keyboard-panel'].hidden,false);
 assert.equal(elements['midi-keyboard-toggle'].hidden,false,'MIDI button appears inside the top menu for MIDI tracks');
 elements['midi-keyboard-toggle'].emit('click');
 assert.equal(elements['midi-keyboard-panel'].hidden,true,'The menu action collapses the piano');

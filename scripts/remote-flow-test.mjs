@@ -9,17 +9,17 @@ const last=source.indexOf('\n  function handleControl(',first);
 assert.ok(first>=0&&last>first,'host request handler must exist');
 const implementation=source.slice(first,last);
 
-function harness({active=false,token=true,queueSize=0,playableSong=true,native=false}={}){
+function harness({active=false,token=true,queueSize=0,playableSong=true,native=false,paused=false,missingSource=false,loading=false,preparing=false,ended=false,stopped=false}={}){
   const messages=[],activity=[],limits=[];
   const state={
     token:token?'test-token':null,
     songs:[{code:'001',title:'ทดสอบคำขอเพลง',artist:'ทดสอบ'}],
     queue:Array.from({length:queueSize},()=>({title:'queued'})),
     nativeCatalog:native?{capability:'native-active'}:null,
-    loading:false,
+    loading,preparingSong:preparing?{}:null,userStopped:stopped,
     current:active?{title:'currently playing'}:null
   };
-  const ui={player:{src:active?'blob:active':'',ended:false,paused:!active,currentTime:0}};
+  const ui={player:{src:active&&!missingSource?'blob:active':'',ended,paused:!active||paused,currentTime:0}};
   let playCount=0,queueAdds=0;
   const accept=new Function('state','ui','send','playable','addToQueue','playNext','activity','redrawActivity','broadcastStatus','catalogSongById',
     'let sequence=0;'+implementation+';return acceptRequest')(
@@ -93,8 +93,35 @@ function harness({active=false,token=true,queueSize=0,playableSong=true,native=f
   assert.equal(test.playCount,0,'incoming request must never interrupt a playing song');
   assert.equal(test.queueAdds,1);
 }
+for(const options of [{active:true,paused:true},{active:true,missingSource:true},{loading:true},{preparing:true}]){
+  const t=harness(options);t.request();t.request({requestId:43});
+  assert.equal(t.playCount,0,'remote request must not preempt paused/buffering/preparing song');
+  assert.equal(t.queueAdds,2);
+  assert.ok(t.messages.every(m=>m.result==='queued'));
+}
+for(const options of [{active:true,ended:true},{active:true,stopped:true}]){
+  const t=harness(options);t.request();
+  assert.equal(t.playCount,1,'finished or explicitly stopped stage may start a song');
+}
 const player=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const remote=fs.readFileSync(new URL('../remote.js',import.meta.url),'utf8');
+{
+  const start=remote.indexOf('  function updatePlaybackReceipt(data){');
+  const end=remote.indexOf('  function discardOwnerToken()',start);
+  assert.ok(start>=0&&end>start);
+  const rows=[1,2].map(id=>({dataset:{receiptId:String(id)},textContent:'เพลงเดียวกัน · กำลังเตรียมเพลง'}));
+  const update=new Function('history',remote.slice(start,end)+'return updatePlaybackReceipt;')({children:rows});
+  update({receiptId:1,title:'เพลงเดียวกัน',state:'playing'});
+  assert.equal(rows[0].textContent,'เพลงเดียวกัน · กำลังเล่น');
+  assert.equal(rows[1].textContent,'เพลงเดียวกัน · กำลังเตรียมเพลง');
+  update({receiptId:1,title:'เพลงเดียวกัน',state:'completed'});
+  update({receiptId:1,title:'เพลงเดียวกัน',state:'loading'});
+  assert.equal(rows[0].textContent,'เพลงเดียวกัน · เล่นจบแล้ว');
+  update({receiptId:2,title:'เพลงเดียวกัน',state:'skipped'});
+  assert.equal(rows[1].textContent,'เพลงเดียวกัน · ข้ามเพลงแล้ว');
+  assert.ok(player.includes("publishPlaybackStatus('completed'"));
+}
+
 assert.ok(player.includes('publishPlaybackStatus(\'loading\'')&&player.includes('publishPlaybackStatus(\'playing\'')&&player.includes('publishPlaybackStatus(\'error\''),
   'host playback must report loading, actual playing, and Drive/media failures');
 assert.ok(source.includes("type:'playback-status'")&&remote.includes("data.type==='playback-status'"),
@@ -295,7 +322,7 @@ console.log('X-Stage mobile remote request and reconnect contract passed');
  const search={value:'น้ำตา',addEventListener(name,fn){this[name]=fn;}},results={textContent:'',replaceChildren(){}};
  const sent=[],timers=new Map();let timerId=0,disconnects=0;
  const run=new Function('search','results','setTimeout','clearTimeout','send','document','disconnected',
-  'let searchTimer=0,searchReplyTimer=0,querySequence=0,ready=true,approved=true,searchPage=0,searchPending=false,submitSearchPage=null;const moreSongs={};function resetSearchPaging(){searchPage=0;searchPending=false;}function report(){}\n'+remote.slice(start,end));
+  'let searchTimer=0,searchReplyTimer=0,querySequence=0,ready=true,approved=true,searchPage=0,searchPending=false,submitSearchPage=null;const moreSongs={},recentSearchCache=new Map();function resetSearchPaging(){searchPage=0;searchPending=false;}function report(){}\n'+remote.slice(start,end));
  run(search,results,(fn,delay)=>{timers.set(++timerId,{fn,delay});return timerId;},id=>timers.delete(id),msg=>{sent.push(msg);return true;},{hidden:false},()=>disconnects++);
  const fire=delay=>{const found=[...timers].find(([,v])=>v.delay===delay);assert.ok(found);timers.delete(found[0]);found[1].fn();};
  search.input();fire(250);fire(6000);fire(6000);fire(6000);
@@ -354,3 +381,25 @@ console.log('PASS: bounded active-query retry and explicit throttling response')
  state.token='';assert.equal(win.XStageHardwareTransport('play'),false);
 }
 console.log('PASS: accelerated 8-hour remote channel soak and idempotent Android media actions');
+
+ // The asynchronous APK path returns control immediately; an obsolete query
+ // cannot replace the results or song mapping of a newer request.
+{
+ const a=source.indexOf("        if(msg.type==='search'){"),b=source.indexOf("        }else if(msg.type==='request')",a);
+ const state={nativeCatalog:{capability:'cap'},catalogGeneration:'r1'},entry={lastSearch:0},conn={open:true},messages=[],pending=[];
+ const handle=new Function('msg','entry','conn','state','entryPermissions','send','remoteCatalogReady','window','normalizeSearchText','nativeRemoteSearchPage','playable','songIdentity','console',source.slice(a,b)+'}');
+ const invoke=(query,seq,page=0)=>{
+   entry.lastSearch=0;
+   handle({type:'search',query,querySequence:seq,page},entry,conn,state,()=>({search:true}),(_,msg)=>messages.push(msg),()=>true,
+     {XStageAndroid:{catalogSearchAsync(){}}},s=>s.normalize('NFKC'),(term,offset)=>new Promise(resolve=>pending.push({term,offset,resolve})),()=>true,s=>s.webSongId,{warn(){}});
+ };
+ invoke('น้ำตา',1);assert.equal(messages.length,0);assert.equal(pending.length,1);
+ invoke('รัก',2);assert.equal(pending.length,2);
+ pending[0].resolve({total:1,songs:[{webSongId:'old',title:'old'}]});
+ await Promise.resolve();await Promise.resolve();assert.equal(messages.length,0);
+ pending[1].resolve({total:6,songs:Array.from({length:5},(_,i)=>({webSongId:'new'+i,code:String(i)}))});
+ await Promise.resolve();await Promise.resolve();assert.equal(messages.at(-1).items.length,5);assert.equal(messages.at(-1).hasMore,true);
+ invoke('รัก',2,1);assert.equal(pending.at(-1).offset,5);
+ pending.at(-1).resolve({total:6,songs:[{webSongId:'last',code:'5'}]});
+ await Promise.resolve();await Promise.resolve();assert.equal(messages.at(-1).items[0].code,'5');assert.equal(messages.at(-1).hasMore,false);
+}

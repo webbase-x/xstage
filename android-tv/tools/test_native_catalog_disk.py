@@ -54,6 +54,34 @@ class NativeCatalogDiskContract(unittest.TestCase):
             os.replace(part, local)
             self.assertEqual(identity(local), identity(cloud))
 
+    def test_thai_sara_am_and_nullable_metadata_search(self):
+        import unicodedata
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertIn('normalize(c.getString(2))', source)
+        self.assertIn('".search-v2.db"', source)
+        self.assertIn("replace(lower(coalesce(", source)
+        db = sqlite3.connect(":memory:")
+        try:
+            db.execute("CREATE TABLE songs(id INTEGER PRIMARY KEY, code TEXT, title TEXT, artist TEXT, playable INTEGER)")
+            rows = [(i, str(i), "น้ำตา "+str(i), None, 1) for i in range(1, 68)]
+            rows += [(68, "68", "น้ำตา", None, 0), (69, "69", "รัก", None, 1)]
+            db.executemany("INSERT INTO songs VALUES(?,?,?,?,?)", rows)
+            term = unicodedata.normalize("NFKC", "น้ำตา")
+            fields = ["replace(lower(coalesce("+field+",'')),'ำ','ํา')" for field in ("code","title","artist")]
+            combined = "("+"||' '||".join(fields)+")"
+            where = "playable=1 AND instr("+combined+",?)>0"
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM songs WHERE "+where,(term,)).fetchone()[0],67)
+            ids=[]
+            for offset in range(0,67,5):
+                ids.extend(r[0] for r in db.execute("SELECT id FROM songs WHERE "+where+" ORDER BY id LIMIT 5 OFFSET ?",(term,offset)))
+            self.assertEqual(ids,list(range(1,68)))
+            # Normalized side index must match the very same rows.
+            db.execute("CREATE TABLE meta (songid INTEGER, combined TEXT)")
+            db.executemany("INSERT INTO meta VALUES(?,?)", [(row[0], unicodedata.normalize("NFKC", " ".join(str(v or '') for v in row[1:4])).lower()) for row in rows if row[4]])
+            self.assertEqual(db.execute("SELECT songid FROM meta WHERE instr(combined,?)>0 ORDER BY songid",(term,)).fetchall(), [(i,) for i in ids])
+        finally:
+            db.close()
+
     def test_large_disk_database_and_page_queries(self):
         # Host SQLite simulation, not Android instrumentation.
         # Run one file at a time; bounded 64 MiB rows keep even the 2 GiB case

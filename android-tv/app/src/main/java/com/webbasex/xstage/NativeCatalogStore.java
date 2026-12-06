@@ -40,7 +40,7 @@ final class NativeCatalogStore implements AutoCloseable {
     private boolean warmCache;
     private SQLiteDatabase searchIndex;
     private volatile Thread indexBuilder;
-    private static final String INDEX_SUFFIX = ".search-v1.db";
+    private static final String INDEX_SUFFIX = ".search-v2.db";
     interface Progress {
         void update(long received, long total);
     }
@@ -394,6 +394,11 @@ final class NativeCatalogStore implements AutoCloseable {
                 .toLowerCase(Locale.ROOT).trim().replaceAll("\\s+", " ");
     }
 
+    // Normalize Thai SARA AM in SQLite fallback. NULL metadata must not hide other fields.
+    private static String searchField(String field) {
+        return "replace(lower(coalesce(" + field + ",'')),'ำ','ํา')";
+    }
+
     /** Bound query arguments, deterministic order, at most five payloads per request. */
     synchronized JSONObject search(String sub, String root, String revision, String raw, long offset) throws Exception {
         requireScope(sub, root, revision);
@@ -406,7 +411,8 @@ final class NativeCatalogStore implements AutoCloseable {
         if (indexed != null) return indexed;
         ArrayList<String> args = new ArrayList<>();
         StringBuilder where = new StringBuilder("playable=1");
-        String combined = "(lower(code)||' '||lower(title)||' '||lower(artist))";
+        String code = searchField("code"), title = searchField("title"), artist = searchField("artist");
+        String combined = "(" + code + "||' '||" + title + "||' '||" + artist + ")";
         for (String word : term.split(" ")) {
             where.append(" AND instr(").append(combined).append(",?)>0");
             args.add(word);
@@ -419,9 +425,9 @@ final class NativeCatalogStore implements AutoCloseable {
             countedTerm = term;
             countedTotal = total;
         }
-        String order = "CASE WHEN lower(code)=? THEN 0 WHEN lower(title)=? THEN 10 " +
-                "WHEN instr(lower(title),?)=1 THEN 20 WHEN instr(lower(code),?)=1 THEN 30 " +
-                "WHEN lower(artist)=? THEN 40 WHEN instr(lower(artist),?)=1 THEN 50 ELSE 60 END";
+        String order = "CASE WHEN " + code + "=? THEN 0 WHEN " + title + "=? THEN 10 " +
+                "WHEN instr(" + title + ",?)=1 THEN 20 WHEN instr(" + code + ",?)=1 THEN 30 " +
+                "WHEN " + artist + "=? THEN 40 WHEN instr(" + artist + ",?)=1 THEN 50 ELSE 60 END";
         for (int i = 0; i < 6; i++) args.add(term);
         args.add(Long.toString(offset));
         try (Cursor c = database.rawQuery("SELECT web_song_id,payload FROM songs WHERE " + where +
@@ -502,9 +508,9 @@ final class NativeCatalogStore implements AutoCloseable {
                          android.database.sqlite.SQLiteStatement g = out.compileStatement("INSERT INTO gram(docid,tokens) VALUES(?,?)")) {
                         while (c.moveToNext()) {
                             if (Thread.currentThread().isInterrupted()) throw new IOException("Index cancelled");
-                            // Preserve the existing SQLite lower()/substring ranking exactly.
-                            String code = c.getString(1), title = c.getString(2), artist = c.getString(3);
-                            String combined = code == null || title == null || artist == null ? "" : code + " " + title + " " + artist;
+                            // Normalize stored metadata exactly like the search term.
+                            String code = normalize(c.getString(1)), title = normalize(c.getString(2)), artist = normalize(c.getString(3));
+                            String combined = code + " " + title + " " + artist;
                             m.clearBindings(); m.bindString(1,c.getString(0));
                             if(code!=null)m.bindString(2,code); if(title!=null)m.bindString(3,title); if(artist!=null)m.bindString(4,artist);
                             if(!c.isNull(4))m.bindLong(5,c.getLong(4)); if(!c.isNull(5))m.bindLong(6,c.getLong(5));
@@ -536,23 +542,28 @@ final class NativeCatalogStore implements AutoCloseable {
     private JSONObject indexedSearch(String term, long offset) throws Exception {
         if (searchIndex == null) return null;
         String match = matchExpression(term);
-        if (match.isEmpty()) return null; // 1–2 codepoints: exact legacy fallback.
+        // Short queries use the normalized metadata table without FTS.
         try {
             ArrayList<String> args = new ArrayList<>();
-            args.add(match);
-            String where = "gram MATCH ?";
+            String from = "meta";
+            String where = "1=1";
+            if (!match.isEmpty()) {
+                args.add(match);
+                from = "gram JOIN meta ON meta.rowid=gram.docid";
+                where = "gram MATCH ?";
+            }
             for (String word : term.split(" ")) { where += " AND instr(combined,?)>0"; args.add(word); }
             long total;
             if (term.equals(countedTerm)) total = countedTotal;
             else {
-                total = Long.parseLong(scalar(searchIndex, "SELECT COUNT(*) FROM gram JOIN meta ON meta.rowid=gram.docid WHERE " + where, args.toArray(new String[0])));
+                total = Long.parseLong(scalar(searchIndex, "SELECT COUNT(*) FROM " + from + " WHERE " + where, args.toArray(new String[0])));
                 countedTerm = term; countedTotal = total;
             }
             String order = "CASE WHEN code=? THEN 0 WHEN title=? THEN 10 WHEN instr(title,?)=1 THEN 20 WHEN instr(code,?)=1 THEN 30 WHEN artist=? THEN 40 WHEN instr(artist,?)=1 THEN 50 ELSE 60 END";
             for(int i=0;i<6;i++) args.add(term);
             args.add(Long.toString(offset));
             JSONArray songs = new JSONArray();
-            try (Cursor c = searchIndex.rawQuery("SELECT songid FROM gram JOIN meta ON meta.rowid=gram.docid WHERE " + where + " ORDER BY " + order + ",ordinal,id LIMIT " + PAGE_SIZE + " OFFSET ?", args.toArray(new String[0]))) {
+            try (Cursor c = searchIndex.rawQuery("SELECT songid FROM " + from + " WHERE " + where + " ORDER BY " + order + ",ordinal,id LIMIT " + PAGE_SIZE + " OFFSET ?", args.toArray(new String[0]))) {
                 while (c.moveToNext()) {
                     JSONObject song = firstSong("web_song_id=?",new String[]{c.getString(0)});
                     require(song != null, "Indexed song missing");

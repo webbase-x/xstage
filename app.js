@@ -1493,7 +1493,7 @@ function hideCatalogLoading(){
 
 function publishPlaybackStatus(state,song,message=''){
   window.dispatchEvent(new CustomEvent('xstage:playback-status',{
-    detail:{state,title:String(song?.title||song?.code||''),message:String(message||'')}
+    detail:{state,receiptId:Number.isSafeInteger(song?.remoteReceiptId)?song.remoteReceiptId:null,title:String(song?.title||song?.code||''),message:String(message||'')}
   }));
 }
 async function boundedPlaybackTask(task,seconds,message,controller=null){
@@ -2382,6 +2382,32 @@ function catalogFindSong(id,code,title,artist=''){
   return catalogSongById(id)||
     state.songs.find(song=>code&&String(song.code||'')===String(code))||
     state.songs.find(song=>title&&String(song.title||'')===String(title)&&(!artist||String(song.artist||'')===String(artist)))||null;
+}
+// Remote searches use an asynchronous bridge so a large SQLite scan cannot
+// block the WebView thread. Older APKs keep the synchronous compatible path.
+const nativeRemoteSearchPending=new Map();
+let nativeRemoteSearchSequence=0;
+window.XStageNativeSearchResult=(id,raw)=>{
+  const pending=nativeRemoteSearchPending.get(String(id));
+  if(!pending)return;
+  nativeRemoteSearchPending.delete(String(id));clearTimeout(pending.timer);
+  try{const data=JSON.parse(raw);if(data?.error)throw Error(data.error);pending.resolve(data);}
+  catch(error){pending.reject(error);}
+};
+function nativeRemoteSearchPage(term,offset){
+  const c=state.nativeCatalog;
+  if(!c||!state.token||c.sub!==String(state.accountSub)||c.root!==String(state.libraryRootId))
+    return Promise.reject(Error('Catalog session changed'));
+  if(typeof window.XStageAndroid?.catalogSearchAsync!=='function')
+    return Promise.resolve().then(()=>nativeCatalogQuery('catalogSearch',term,offset));
+  if(nativeRemoteSearchPending.size>=16)return Promise.reject(Error('Catalog search busy'));
+  const id='remote-'+(++nativeRemoteSearchSequence);
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{nativeRemoteSearchPending.delete(id);reject(Error('Catalog search timeout'));},12000);
+    nativeRemoteSearchPending.set(id,{resolve,reject,timer});
+    try{window.XStageAndroid.catalogSearchAsync(id,c.capability,c.sub,c.root,c.revision,term,offset);}
+    catch(error){clearTimeout(timer);nativeRemoteSearchPending.delete(id);reject(error);}
+  }).then(data=>{if(state.nativeCatalog!==c)throw Error('Catalog session changed');return data;});
 }
 function nativeCatalogPager(rawTerm){
   const term=normalizeSearchText(rawTerm).slice(0,256);
@@ -4068,6 +4094,12 @@ async function prepareQueuedSong(song,token,signal){
 }
 function scheduleQueuePreload(){
   clearTimeout(state.queuePreloadTimer);
+  if(deferNativeBackgroundPreparation()){
+    if(state.queuePreload){state.queuePreloadVersion++;state.queuePreload.controller.abort();state.queuePreload=null;}
+    state.medleyPrefetch?.controller?.abort();state.medleyPrefetch=null;
+    if(typeof scheduleDiskQueuePreload==='function')scheduleDiskQueuePreload();
+    return;
+  }
   trimQueueCache();
   if(typeof scheduleDiskQueuePreload==='function')scheduleDiskQueuePreload();
   if(!state.token)return;
@@ -4111,8 +4143,18 @@ function resetDiskQueuePreload(){
   state.diskQueueTask?.controller.abort();state.diskQueueTask=null;
   state.diskQueueReady?.clear();state.diskQueueFailed?.clear();
 }
+// Android TV prioritizes uninterrupted live playback over speculative
+// Drive reads, decompression and MIDI parsing of subsequent tracks.
+function deferNativeBackgroundPreparation(){
+  return !!(typeof window!=='undefined'&&window.XStageNativeAudioBypass?.()&&
+    (state.loading||(state.current&&!state.userStopped&&!player.paused&&!player.ended)));
+}
 function scheduleDiskQueuePreload(){
   clearTimeout(state.diskQueueTimer);
+  if(deferNativeBackgroundPreparation()){
+    state.diskQueueTask?.controller.abort();state.diskQueueTask=null;
+    return;
+  }
   if(!state.diskQueueReady||!state.diskQueueFailed)return;
   if(!state.token||!window.XStagePrivateMediaCache?.available()||!diskPreloadCount()){
     resetDiskQueuePreload();return;
@@ -4282,6 +4324,7 @@ async function preloadFirstQueueSong(song,token){
 // preloader. No MIDI/XSK/XMID formats are silently skipped, no second
 // SoundFont download is started, and a queue request always wins.
 function prefetchMedleyNext(){
+  if(deferNativeBackgroundPreparation())return;
   if(!state.medley||!state.token||state.queue.length||state.loading||
      !state.current||player.paused||state.userStopped||state.userPaused)return;
   const song=nextMedleyCandidate(),token=state.token;
@@ -4392,6 +4435,8 @@ function releaseFinishedMedia(){
   trimQueueCache();
 }
 function playNext(){
+  const outgoing=state.preparingSong||state.current;
+  if(outgoing&&!player.ended&&!state.userStopped)publishPlaybackStatus('skipped',outgoing,'ข้ามเพลงก่อนจบ');
   if(state.updateAfterTrack&&state.updateAvailable&&!webGoogleAuthFlow&&!state.authRecovering){
     // The outgoing song has ended or the owner skipped to the next one.
     // Preserve the requested next song instead of reloading into the
@@ -4489,6 +4534,7 @@ function syncMediaSessionPosition(){
 }
 function clearIdleStage(message){
   resetSongVideo();
+  if(!player.ended&&(state.preparingSong||state.current))publishPlaybackStatus('cancelled',state.preparingSong||state.current,message);
   stopSoundFontFill();
   state.userStopped=true;
   state.requestId++;
@@ -5448,7 +5494,7 @@ function ensureAndroidTvQrLibrary(){
     if(stale)stale.remove();
     const script=document.createElement('script');
     script.id='xstage-qrcode';
-    script.src='./assets/vendor/qrcode.min.js?v=1243';
+    script.src='./assets/vendor/qrcode.min.js?v=1244';
     script.async=true;
     let done=false;
     const finish=error=>{
@@ -6241,6 +6287,7 @@ player.addEventListener('timeupdate',()=>{
 // Release any between-song SF2 rhythm only once the NEXT transport is
 // actually audible; keep it alive while Drive/Worklet prepares a queued song.
 player.addEventListener('playing',()=>{
+  if(state.current&&!state.loading)publishPlaybackStatus('playing',state.current,'เริ่มเล่นเพลงบนจอแล้ว');
   stopSoundFontFill();
   if(state.queue.length)scheduleQueuePreload();
   // The successor is selected once playback is underway, so even long
@@ -6263,6 +6310,7 @@ player.addEventListener('pause',()=>{
 player.addEventListener('ended',()=>{
   if(karaokeVideo)karaokeVideo.pause();
   if(player.loop)return;
+  if(state.current)publishPlaybackStatus('completed',state.current,'เล่นจบแล้ว');
   if(state.queue.length||state.medley)playNext();
   else clearIdleStage('จบเพลงแล้ว · คิวว่าง');
 });
