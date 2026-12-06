@@ -1008,3 +1008,6 @@ assert.ok(apkStage.includes('.stage-search-slot')&&apkStage.includes('.transport
 assert.ok(apkStage.includes('#stage-clock')&&apkStage.includes('#remote-pair-panel:not([hidden])'),'APK clock and QR remain visible');
 assert.ok(apkStage.includes('#lyrics')&&apkStage.includes('z-index:110!important'),'lyrics above visual elements');
 
+
+assert.ok(apkStage.includes('.stage.queue-preloading #music-loader')&&apkStage.includes('top:clamp(48px,12vh,96px)!important'),'TV preload stays in separate top band');
+assert.ok(apkStage.includes('#music-loader *{animation:none!important;box-shadow:none!important;filter:none!important}'),'TV preloader is static and cheap');

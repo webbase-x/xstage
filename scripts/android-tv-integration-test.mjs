@@ -307,7 +307,7 @@ assert.ok(restored.includes('.stage.tv-display-only')&&restored.includes('.stage
 assert.ok(restored.includes('#remote-pair-panel:not([hidden])')&&restored.includes('#stage-clock'),'TV shows permanent QR and clock');
 assert.ok(restored.includes('.stage.tv-display-only.playing .stage-hero')&&restored.includes('transform:none!important'),'TV logo stays fixed during playback');
 assert.ok(restored.includes('#stage-viz-left')&&restored.includes('#stage-viz-right')&&restored.includes('grid-row:2!important'),'both native meters remain in compact brand area');
-assert.ok(restored.includes('#lyrics')&&restored.includes('z-index:90!important'),'TV lyrics remain above visuals');
+assert.ok(restored.includes('.stage.tv-display-only #lyrics{z-index:110!important;pointer-events:none!important}'),'TV lyrics remain above visuals');
 assert.ok(restored.includes('.transport-song-info')&&restored.includes('grid-template-areas:"title key" "artist key" "timeline timeline"'),'TV song strip retains title artist key and progress');
 assert.ok(app.includes("document.body.classList.add('xstage-native-tv')"));
 const nativeMeter=read('native-audio-meter.js');

@@ -1541,7 +1541,7 @@ function getFileId(data) {
 // PC-created catalogs preserve the same IDs/paths but Google Drive for
 // desktop cannot expose API file IDs. Bind on *first playback* by walking the
 // selected XStageKaraoke root and verifying exact path, bytes and package MD5.
-async function verifyPortableMedia(media,root,token,signal,pathOnly=false){
+async function verifyPortableMedia(media,root,token,signal,pathOnly=false,onVerified=null){
   const raw=String(media.path||'');
   const parts=raw.split('/');
   if(parts[0]!=='SONGS'||parts.length<2||parts.length>20||
@@ -1574,6 +1574,7 @@ async function verifyPortableMedia(media,root,token,signal,pathOnly=false){
         throw Error('ไฟล์บน Google Drive ไม่ตรงกับเพลงในฐาน PC (ขนาด/MD5): '+raw);
       if(!/^[A-Za-z0-9_-]{5,256}$/.test(String(selected.id||'')))
         throw Error('Google Drive File ID ของเพลงไม่ถูกต้อง');
+      onVerified?.(selected);
       return selected.id;
     }else{
       parent=selected.id;
@@ -1597,10 +1598,20 @@ async function resolvePcDriveLink(song,token,signal){
   if(!parts.length)throw Error('ฐานเพลงไม่มีไฟล์ที่ตรวจสอบได้');
   const verified=[];
   // Validate ALL assets in the selected root before mutating any reference.
-  for(const media of parts)verified.push([media,await verifyPortableMedia(media,root,token,signal,song.identityMode==='path-size-v1')]);
+  for(const media of parts){
+    let metadata=null;
+    const id=await verifyPortableMedia(media,root,token,signal,song.identityMode==='path-size-v1',item=>{metadata=item;});
+    verified.push([media,id,metadata]);
+  }
   if(signal?.aborted||token!==state.token||root!==state.libraryRootId)
     throw new DOMException('คลังหรือบัญชีเปลี่ยน','AbortError');
-  for(const [media,id] of verified)media.fileId=id;
+  for(const [media,id,metadata] of verified){
+    media.fileId=id;
+    // Drive metadata, not the local clock or a guessed filename, identifies a revision.
+    media.modifiedTime=String(metadata?.modifiedTime||'');
+    media.cacheSongCode=String(song.sourceCode||song.code||'');
+    if(song.identityMode==='path-size-v1')media.cacheMode='path-size-v1';
+  }
   // A path-only row must resolve again before playback rather than reuse
   // a stale cloud binding after a same-path replacement.
   song.pendingDriveLink=song.identityMode==='path-size-v1';
@@ -1762,8 +1773,13 @@ function fastDownloadParts(bytes){
   return mobile?2:bytes>=64*FAST_DOWNLOAD_MIB?4:2;
 }
 async function fastPrivateBlob(id,token,opts={}){
-  if(opts.md5Checksum&&typeof privateMediaFile==='function')
-    return (await privateMediaFile({fileId:id,size:opts.size,md5Checksum:opts.md5Checksum},token,opts)).blob();
+  const media=opts.media||{fileId:id,size:opts.size,md5Checksum:opts.md5Checksum};
+  if(typeof privateMediaFile==='function'&&(opts.md5Checksum||window.XStagePrivateMediaCache?.cacheable(media))){
+    const blob=await (await privateMediaFile(media,token,opts)).blob();
+    const expected=Number(media.size);
+    if(Number.isSafeInteger(expected)&&expected>0&&blob.size!==expected)throw Error('ขนาดไฟล์บน Drive ไม่ตรงฐาน');
+    return blob;
+  }
   const size=Number(opts.size);
   const parts=fastDownloadParts(size);
   if(parts===1){
@@ -3853,8 +3869,8 @@ async function prepareFirstMidiSynth(source,bank,options){
     return outcome.engine||null;
   }finally{clearTimeout(timeout);}
 }
-async function prepareXskPlayback(song,token,signal,onStatus=()=>{},prefetch=false){
-  if(song?.pendingDriveLink===true)await resolvePcDriveLink(song,token,signal);
+async function prepareXskPlayback(song,token,signal,onStatus=()=>{},prefetch=false,linkResolved=false){
+  if(song?.pendingDriveLink===true&&!linkResolved)await resolvePcDriveLink(song,token,signal);
   const soundFontGeneration=state.xskSoundFontGeneration||0;
   const isXmid=!!getFileId(song?.xmid);
   const fileId=getFileId(isXmid?song?.xmid:song?.xsk);
@@ -3867,7 +3883,7 @@ async function prepareXskPlayback(song,token,signal,onStatus=()=>{},prefetch=fal
   // Do not duplicate a large SF2/SF3 bank during speculative prefetch.
   const fontTask=prefetch?Promise.resolve({bytes:null,pending:null}):
     getStartupSoundFont(token,signal);
-  const response=song.identityMode!=='path-size-v1'&&typeof privateMediaFile==='function'
+  const response=typeof privateMediaFile==='function'
     ?await privateMediaFile(isXmid?song.xmid:song.xsk,token,{signal})
     :await privateFile(fileId,token,{signal});
   const {bytes:fontBytes,pending:lateFont}=await fontTask;
@@ -4021,7 +4037,7 @@ async function loadOriginalMidiLyrics(song,parsed,token,signal){
     if(!getFileId(media)||!Number.isSafeInteger(size)||size<1||size>limit||
         (song.identityMode!=='path-size-v1'&&!/^[a-f0-9]{32}$/.test(expected)))throw Error('NCN ไม่มีไฟล์ประกอบที่ตรวจสอบได้');
     if(signal?.aborted)throw new DOMException('ยกเลิก','AbortError');
-    const blob=await fastPrivateBlob(media.fileId,token,{signal,size,md5Checksum:expected});
+    const blob=await fastPrivateBlob(media.fileId,token,{signal,size,md5Checksum:expected,media});
     if(blob.size!==size)throw Error('NCN ขนาดไฟล์ประกอบไม่ตรงฐาน');
     const bytes=new Uint8Array(await blob.arrayBuffer());
     if(song.identityMode==='path-size-v1')return bytes;
@@ -4045,14 +4061,15 @@ async function prepareQueuedSong(song,token,signal){
   if(!monitor)return null;
   const pressure=monitor.plan(memoryResources());
   if(pressure.heapPressure||pressure.nativePressure)return null;
-  if(song.pendingDriveLink===true){await resolvePcDriveLink(song,token,signal);if(signal.aborted)return null;}
+  const linkResolved=song.pendingDriveLink===true;
+  if(linkResolved){await resolvePcDriveLink(song,token,signal);if(signal.aborted)return null;}
   if(getFileId(song.xsk)||getFileId(song.xmid)){
     if(window.XStageNativeAudioBypass?.()&&state.current&&!player.paused&&!player.ended&&
        !window.XStageBrowserMidi?.supportsRealtime?.())return null;
     // The pack and the uncompressed bytes count against available space.
     const maxPacked=Math.max(0,monitor.plan(memoryResources()).remaining*.45);
     if(!Number((song.xmid||song.xsk).size)||Number((song.xmid||song.xsk).size)>maxPacked)return null;
-    const result=await prepareXskPlayback(song,token,signal,()=>{},true);
+    const result=await prepareXskPlayback(song,token,signal,()=>{},true,linkResolved);
     const size=Number(result?.bytes||result?.blob?.size||0);
     if(!size||!monitor.canHold(size,memoryResources()))return null;
     return {...result,bytes:size};
@@ -4244,6 +4261,7 @@ async function preloadQueueFilesToDisk(song,token){
   if(state.diskQueueTask||!token||state.token!==token||state.queue[0]!==song)return;
   const controller=new AbortController(),task={song,token,controller};
   state.diskQueueTask=task;
+  window.XStageSyncPreloadIndicator?.();
   try{
     if(song.pendingDriveLink===true)await resolvePcDriveLink(song,token,controller.signal);
     const parts=queuedMediaParts(song);
@@ -4263,6 +4281,7 @@ async function preloadQueueFilesToDisk(song,token){
   }finally{
     if(state.diskQueueTask===task){
       state.diskQueueTask=null;
+      window.XStageSyncPreloadIndicator?.();
       if(state.token===token)renderQueue({background:true});
     }
   }
@@ -4376,6 +4395,7 @@ async function preloadFirstQueueSong(song,token){
      deferNativeBackgroundPreparation())return;
   const controller=new AbortController(),version=++state.queuePreloadVersion;
   const task={song,token,controller,promise:null};state.queuePreload=task;
+  window.XStageSyncPreloadIndicator?.();
   // Preserve the same Promise if this queued song reaches playback before
   // pre-render finishes; avoids a redundant Drive fetch and MIDI render.
   task.promise=prepareQueuedSong(song,token,controller.signal);
@@ -4386,8 +4406,7 @@ async function preloadFirstQueueSong(song,token){
     if(result)state.queuePreparedCache.set(song,result);
     else state.queuePreloadSkipped.add(song);
     trimQueueCache();
-    // Update status only; scheduling belongs to the task finalizer.
-    renderQueue({background:true});
+    // Paint once in the finalizer after clearing the in-flight flag.
   }catch(error){
     if(error.name!=='AbortError'){
       state.queuePreloadSkipped.add(song);
@@ -4395,6 +4414,7 @@ async function preloadFirstQueueSong(song,token){
     }
   }finally{
     if(state.queuePreload===task)state.queuePreload=null;
+    window.XStageSyncPreloadIndicator?.();
     if(state.token===token&&!state.loading){
       renderQueue({background:true});
       state.queuePreloadTimer=setTimeout(scheduleQueuePreload,500);
@@ -4421,6 +4441,7 @@ function prefetchMedleyNext(){
   const controller=new AbortController();
   const task={song,token,controller,promise:null};
   state.medleyPrefetch=task;
+  window.XStageSyncPreloadIndicator?.();
   task.promise=prepareQueuedSong(song,token,controller.signal);
   void task.promise.then(result=>{
     if(controller.signal.aborted||state.medleyPrefetch!==task||
@@ -4443,6 +4464,7 @@ function prefetchMedleyNext(){
     }
   }).finally(()=>{
     if(state.medleyPrefetch===task)state.medleyPrefetch=null;
+    window.XStageSyncPreloadIndicator?.();
   });
 }
 function medleyTick(){
@@ -4463,6 +4485,7 @@ function addToQueue(song) {
 let lastQueueUiSignature='';
 function renderQueue({background=false}={}) {
   if(!background){savePersistentQueue();scheduleQueuePreload();}
+  window.XStageSyncPreloadIndicator?.();
   const signature=JSON.stringify([state.history.length,state.queue.map(song=>[song.webSongId||song.code||'',song.title||'',song.artist||'',song.queueSinger||'',state.queuePreload?.song===song,state.queuePreparedCache.has(song),!!state.diskQueueReady?.has(song),state.diskQueueTask?.song===song,state.queuePreloadSkipped.has(song)])]);
   if(signature===lastQueueUiSignature&&ui.queue.childElementCount>0)return;
   lastQueueUiSignature=signature;
@@ -4833,12 +4856,12 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
     let embeddedKaraokeLyrics=null,liveMidiBytes=null,liveFontBytes=null,lateFontPromise=null,parsedLiveMidi=null;
     const loadMedia=async()=>{
       if(!getFileId(song.midi))return fastPrivateBlob(song.audio.fileId,token,
-        {signal:controller.signal,size:Number(song.audio.size)||0,md5Checksum:song.audio.md5Checksum});
+        {signal:controller.signal,size:Number(song.audio.size)||0,md5Checksum:song.audio.md5Checksum,media:song.audio});
       if(!window.XStageBrowserMidi)throw Error('ไม่พบเครื่องเล่น MIDI ของเว็บ กรุณาอัปเดตหน้าเว็บ');
       setPlayStatus('กำลังโหลด MIDI และ SoundFont จาก Google Drive…');
       const fontTask=getStartupSoundFont(token,controller.signal);
       const midiBlob=await fastPrivateBlob(song.midi.fileId,token,
-        {signal:controller.signal,size:Number(song.midi.size)||0,md5Checksum:song.midi.md5Checksum});
+        {signal:controller.signal,size:Number(song.midi.size)||0,md5Checksum:song.midi.md5Checksum,media:song.midi});
       const {bytes:fontBytes,pending:lateFont}=await fontTask;
       lateFontPromise=lateFont;
       if(controller.signal.aborted)throw new DOMException('ยกเลิก','AbortError');
@@ -5083,10 +5106,19 @@ async function playSong(song,{remember=true,preloaded=null,pending=null,resumeAt
     }
   }
 }
+function syncPreloadIndicator(){
+  const musicLoader=document.getElementById('music-loader');
+  if(!musicLoader)return;
+  const tv=isNativeAndroidTvMode();
+  const background=tv&&!!(state.queuePreload||state.diskQueueTask||state.medleyPrefetch);
+  ui.stage.classList.toggle('queue-preloading',background);
+  const hidden=String(!state.loading&&!background);
+  if(musicLoader.getAttribute('aria-hidden')!==hidden)musicLoader.setAttribute('aria-hidden',hidden);
+}
+window.XStageSyncPreloadIndicator=syncPreloadIndicator;
 function updateTransport(){
   ui.stage.classList.toggle('loading',!!state.loading);
-  const musicLoader=document.getElementById('music-loader');
-  if(musicLoader)musicLoader.setAttribute('aria-hidden',String(!state.loading));
+  syncPreloadIndicator();
   ui.playPause.disabled=state.loading||(!state.current&&!state.queue.length&&!state.shown.length);
   ui.playPause.textContent=player.src&&!player.paused&&!wakeNeedsGesture?'Ⅱ':'▶';
   const searchReady=!player.src&&!state.current&&!!state.shown.length;
@@ -5172,6 +5204,15 @@ function lineProgress(line,when){
   const end=Number(line.endTime)||start+1;
   const clamp=x=>Math.max(0,Math.min(1,x));
   const fallback=clamp((when-start)/Math.max(.01,end-start));
+  const font=pen.font;
+  const previous=lineProgress.memo;
+  if(previous?.line===line&&previous.font===font){
+    if(!previous.groups)return fallback;
+    let painted=0;
+    for(const g of previous.groups)painted+=g.width*clamp((when-g.from)/g.duration);
+    return clamp(painted/previous.measured);
+  }
+  lineProgress.memo={line,font,groups:null};
   const units=Array.isArray(line.syllables)?line.syllables:[];
   if(!units.length)return fallback;
   const pieces=units.map(u=>String(u.text||''));
@@ -5197,7 +5238,7 @@ function lineProgress(line,when){
   const measured=widths[widths.length-1];
   if(!measured)return fallback;
   let painted=0;
-  const distinct=[];
+  const groups=[],distinct=[];
   for(let i=0;i<times.length;i++)
     if(i===0||times[i]>times[i-1]+.001)distinct.push(times[i]);
   const gaps=distinct.slice(1).map((t,i)=>t-distinct[i])
@@ -5226,10 +5267,12 @@ function lineProgress(line,when){
       finish=from+(Number.isFinite(duration)&&duration>0
         ? Math.min(duration,limit):Math.min(derived,limit));
     }
-    const fraction=clamp((when-from)/Math.max(.01,finish-from));
-    painted+=(widths[j]-widths[i])*fraction;
+    const duration=Math.max(.01,finish-from),width=widths[j]-widths[i];
+    groups.push({from,duration,width});
+    painted+=width*clamp((when-from)/duration);
     i=j;
   }
+  lineProgress.memo={line,font,groups,measured};
   return clamp(painted/measured);
 }
 // Fit both lyric lines into the visible band below the MIDI piano.
@@ -5274,7 +5317,8 @@ function tvLyricGeometry(w,h,now){
   const gap=12*factor;
   const bottom=Math.min(h-gap,transport?(transport.top-canvas.top)*factor-gap:h-gap,
     keyboard?(keyboard.top-canvas.top)*factor-gap:h-gap);
-  const top=Math.max(gap,qr?(qr.bottom-canvas.top)*factor+gap:gap,piano?(piano.bottom-canvas.top)*factor+gap:gap);
+  const loader=(state.loading||state.queuePreload||state.diskQueueTask||state.medleyPrefetch)?rect('#music-loader'):null;
+  const top=Math.max(gap,qr?(qr.bottom-canvas.top)*factor+gap:gap,piano?(piano.bottom-canvas.top)*factor+gap:gap,loader?(loader.bottom-canvas.top)*factor+gap:gap);
   const font=Math.min(76,w*.062,h*.14)*scale;
   const next=Math.min(h*.78,bottom-font*.85),current=next-font*1.45;
   const fit=fitTvLyricBand(top,bottom,current,next,font);

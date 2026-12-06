@@ -196,3 +196,18 @@ console.log('PASS: menu MIDI keyboard, no stage toolbar button, PC instrument pa
  assert.equal(find(lines,-1),-1);assert.equal(find(lines,1),2);assert.equal(find(lines,10),4);assert.equal(find(lines,.5),0);assert.equal(find([],3),-1);
  const css=read('xstage-ux.css');assert.ok(css.includes('z-index:110!important'));assert.ok(css.includes('.transport-panel #xstage-midi-engine-status'));
 }
+
+// The lightweight TV indicator remains visible for actual queued preparation.
+{
+ const a=app.indexOf('function syncPreloadIndicator(){'),b=app.indexOf('window.XStageSyncPreloadIndicator=',a);
+ const flags=new Map(),attrs=new Map();
+ const model={loading:false,queuePreload:null,diskQueueTask:null,medleyPrefetch:null};
+ const loader={getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v)};
+ const sync=new Function('state','document','ui','isNativeAndroidTvMode',app.slice(a,b)+'return syncPreloadIndicator;')(model,{getElementById:()=>loader},{stage:{classList:{toggle:(k,v)=>flags.set(k,v)}}},()=>true);
+ sync();assert.equal(attrs.get('aria-hidden'),'true');
+ model.queuePreload={};sync();assert.equal(flags.get('queue-preloading'),true);assert.equal(attrs.get('aria-hidden'),'false');
+ model.queuePreload=null;model.diskQueueTask={};sync();assert.equal(attrs.get('aria-hidden'),'false');
+ model.diskQueueTask=null;sync();assert.equal(attrs.get('aria-hidden'),'true');
+ model.loading=true;sync();assert.equal(attrs.get('aria-hidden'),'false');
+ console.log('PASS: preload graphic follows foreground and background tasks');
+}
