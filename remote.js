@@ -704,7 +704,7 @@
         if(data.eqPreset&&[...$('owner-eq-preset').options].some(o=>o.value===data.eqPreset))$('owner-eq-preset').value=data.eqPreset;
         const perf=data.tvPerformance,perfSelect=$('owner-tv-performance'),perfStatus=$('owner-tv-performance-state');
         if(perfSelect){perfSelect.disabled=!perf;if(perf&&['auto','audio'].includes(perf.mode))perfSelect.value=perf.mode;}
-        if(perfStatus)perfStatus.textContent=perf?`${perf.audioPriority?'เน้นเสียง · พักกราฟิก':'กราฟิกตามปกติ'} · รอข้อมูล ${Number(perf.bufferEvents)||0} ครั้ง / ${((Number(perf.bufferMs)||0)/1000).toFixed(1)} วินาที`:'ใช้ได้เฉพาะ TV รุ่นที่รองรับ';
+        if(perfStatus)perfStatus.textContent=perf?`${perf.visualsDisabled?'หน้าจอ TV แบบประหยัดทรัพยากร':perf.audioPriority?'เน้นเสียง · พักกราฟิก':'กราฟิกตามปกติ'} · รอข้อมูล ${Number(perf.bufferEvents)||0} ครั้ง / ${((Number(perf.bufferMs)||0)/1000).toFixed(1)} วินาที`:'ใช้ได้เฉพาะ TV รุ่นที่รองรับ';
         const direct=!!data.nativeAudioDirect;
         const eqSelect=$('owner-eq-preset');
         eqSelect.disabled=direct||!data.eqActive;
