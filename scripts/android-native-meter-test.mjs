@@ -174,3 +174,14 @@ console.log('Android direct audio / Web-identical dual-sided spectrum: 3 behavio
  assert.equal(t.window.XStageTvPerformance.setMode('auto'),true);
  assert.equal(t.contexts(),0,'Owner auto mode does not re-enable removed decorative visuals');
 }
+
+
+// Native focus loss must not masquerade as permission to play after a
+// suspended TV session; a retained request must still be abandoned on stop.
+const activity=read('android-tv/app/src/main/java/com/webbasex/xstage/MainActivity.java');
+const transientFocus=activity.split('change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT ||')[1]?.split('dispatchPlaybackFocusState("loss-transient")')[0]||'';
+assert.ok(transientFocus.includes('playbackAudioFocusHeld = false;'),
+  'Transient focus loss must invalidate cached granted focus');
+assert.ok(activity.includes('if (playbackAudioFocusHeld) playbackAudioFocusRequested = true;'));
+assert.ok(activity.includes('if (audioManager == null || !playbackAudioFocusRequested) return;'),
+  'Stop must abandon the retained focus request even when focus is lost');
