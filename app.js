@@ -2383,6 +2383,32 @@ function catalogFindSong(id,code,title,artist=''){
     state.songs.find(song=>code&&String(song.code||'')===String(code))||
     state.songs.find(song=>title&&String(song.title||'')===String(title)&&(!artist||String(song.artist||'')===String(artist)))||null;
 }
+// Remote searches use an asynchronous bridge so a large SQLite scan cannot
+// block the WebView thread. Older APKs keep the synchronous compatible path.
+const nativeRemoteSearchPending=new Map();
+let nativeRemoteSearchSequence=0;
+window.XStageNativeSearchResult=(id,raw)=>{
+  const pending=nativeRemoteSearchPending.get(String(id));
+  if(!pending)return;
+  nativeRemoteSearchPending.delete(String(id));clearTimeout(pending.timer);
+  try{const data=JSON.parse(raw);if(data?.error)throw Error(data.error);pending.resolve(data);}
+  catch(error){pending.reject(error);}
+};
+function nativeRemoteSearchPage(term,offset){
+  const c=state.nativeCatalog;
+  if(!c||!state.token||c.sub!==String(state.accountSub)||c.root!==String(state.libraryRootId))
+    return Promise.reject(Error('Catalog session changed'));
+  if(typeof window.XStageAndroid?.catalogSearchAsync!=='function')
+    return Promise.resolve().then(()=>nativeCatalogQuery('catalogSearch',term,offset));
+  if(nativeRemoteSearchPending.size>=16)return Promise.reject(Error('Catalog search busy'));
+  const id='remote-'+(++nativeRemoteSearchSequence);
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{nativeRemoteSearchPending.delete(id);reject(Error('Catalog search timeout'));},12000);
+    nativeRemoteSearchPending.set(id,{resolve,reject,timer});
+    try{window.XStageAndroid.catalogSearchAsync(id,c.capability,c.sub,c.root,c.revision,term,offset);}
+    catch(error){clearTimeout(timer);nativeRemoteSearchPending.delete(id);reject(error);}
+  }).then(data=>{if(state.nativeCatalog!==c)throw Error('Catalog session changed');return data;});
+}
 function nativeCatalogPager(rawTerm){
   const term=normalizeSearchText(rawTerm).slice(0,256);
   const empty={total:0,songs:[]};
