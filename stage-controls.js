@@ -200,6 +200,7 @@
     try{
       const p=JSON.parse(localStorage.getItem(resumeKey)||'null');
       if(p?.sub!==String(state.accountSub)||!/^[-a-z0-9_]{1,128}$/i.test(p.id)||!/^[a-f0-9]{48}$/.test(p.secret)||!Array.isArray(p.owners))return null;
+      p.owners=p.owners.filter(v=>Array.isArray(v)&&v.length===2&&/^[a-f0-9]{96}$/.test(String(v[0]))&&v[1]?.sub===String(state.accountSub)&&Number.isFinite(v[1]?.expires)&&v[1].expires>Date.now()).slice(-16);
       return p;
     }catch{return null;}
   }
@@ -227,7 +228,10 @@
     persistTvPair();send(entry.conn,{type:'role',role:'owner',email:String(ui.account?.textContent||''),resumeKey:key});send(entry.conn,snapshot(entry));return true;
   }
   function revokeOwnerResume(entry){
-    if(entry.resumeKey)session?.owners?.delete(entry.resumeKey);
+    if(entry.resumeKey){
+      const revoked=entry.resumeKey;session?.owners?.delete(revoked);
+      for(const other of session?.connections?.values()||[]){if(other!==entry&&other.resumeKey===revoked){other.resumeKey='';other.role='guest';other.ownerAuthGeneration=(other.ownerAuthGeneration||0)+1;send(other.conn,{type:'role',role:'guest',signedOut:true,message:'สิทธิ์รีโมทถูกยกเลิกแล้ว'});}}
+    }
     entry.resumeKey='';persistTvPair();
   }
   function songSummary(song){
@@ -326,7 +330,10 @@
       if(!entry.approved&&entry.setupHello&&session.webLogin&&redirectAccountReady()){
         approveEntry(entry);
         promoteRedirectOwner(entry,entry.loginClaim);
-      }else if(entry.approved)send(entry.conn,snapshot(entry));
+      }else if(entry.approved){
+        if(entry.role==='owner'&&entry.ownerSub!==String(state.accountSub||'')){revokeOwnerResume(entry);entry.role='guest';send(entry.conn,{type:'role',role:'guest',signedOut:true,message:'บัญชี Google บนจอเปลี่ยนแล้ว'});}
+        send(entry.conn,snapshot(entry));
+      }
     }
   }
   function hideFullscreenConfirm(){fullscreenPending=false;}
@@ -604,7 +611,7 @@
       entry.role='owner';
       send(entry.conn,{type:'role',role:'owner',email:String(profile.email||ui.account?.textContent||''),resumeKey:issueOwnerResume(entry)});
       send(entry.conn,snapshot(entry));status('Owner ยืนยันบัญชีเดียวกับจอแล้ว');
-    }catch{entry.role='guest';send(entry.conn,{type:'role',role:'guest',message:'ตรวจบัญชี Google ไม่สำเร็จ กรุณาลองใหม่'});}
+    }catch{if(session!==activeSession||!entry.conn?.open||entry.ownerAuthGeneration!==authGeneration)return;entry.role='guest';send(entry.conn,{type:'role',role:'guest',message:'ตรวจบัญชี Google ไม่สำเร็จ กรุณาลองใหม่'});}
   }
 
   function approveEntry(entry){
