@@ -192,6 +192,43 @@
     const bytes=new Uint8Array(24);crypto.getRandomValues(bytes);
     return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
   }
+  // Resume capability is independent of Google tokens and bound to the active
+  // TV account, QR pair and a bounded rolling lifetime.
+  const resumeKey='xstage-tv-remote-resume-v1',resumeTTL=30*86400000;
+  function readTvPair(){
+    if(!nativeTvMode||!state.accountSub)return null;
+    try{
+      const p=JSON.parse(localStorage.getItem(resumeKey)||'null');
+      if(p?.sub!==String(state.accountSub)||!/^[-a-z0-9_]{1,128}$/i.test(p.id)||!/^[a-f0-9]{48}$/.test(p.secret)||!Array.isArray(p.owners))return null;
+      return p;
+    }catch{return null;}
+  }
+  function persistTvPair(active=session){
+    if(!nativeTvMode||!active?.peerId||!state.accountSub||!state.token)return;
+    try{localStorage.setItem(resumeKey,JSON.stringify({sub:String(state.accountSub),id:active.peerId,secret:active.secret,
+      owners:[...(active.owners||new Map())].filter(([,v])=>v.sub===String(state.accountSub)&&v.expires>Date.now()).slice(-16)}));}catch{}
+  }
+  function forgetTvPair(){try{localStorage.removeItem(resumeKey);}catch{}}
+  function issueOwnerResume(entry){
+    if(!session||!state.accountSub)return '';
+    const key=randomSecret()+randomSecret();
+    session.owners ||= new Map();
+    if(entry.resumeKey)session.owners.delete(entry.resumeKey);
+    session.owners.set(key,{sub:String(state.accountSub),expires:Date.now()+resumeTTL});
+    while(session.owners.size>16)session.owners.delete(session.owners.keys().next().value);
+    entry.resumeKey=key;persistTvPair();return key;
+  }
+  function restoreOwnerResume(entry,key){
+    if(!session||!state.token||!state.accountSub||state.tokenExpiresAt<=Date.now()||!/^([a-f0-9]{96})$/.test(String(key||'')))return false;
+    const saved=session.owners?.get(key);
+    if(!saved||saved.expires<=Date.now()||saved.sub!==String(state.accountSub))return false;
+    saved.expires=Date.now()+resumeTTL;entry.resumeKey=key;entry.ownerSub=saved.sub;entry.role='owner';
+    persistTvPair();send(entry.conn,{type:'role',role:'owner',email:String(ui.account?.textContent||''),resumeKey:key});send(entry.conn,snapshot(entry));return true;
+  }
+  function revokeOwnerResume(entry){
+    if(entry.resumeKey)session?.owners?.delete(entry.resumeKey);
+    entry.resumeKey='';persistTvPair();
+  }
   function songSummary(song){
     return {title:String(song?.title||''),artist:String(song?.artist||''),code:String(song?.code||''),singer:String(song?.queueSinger||'')};
   }
@@ -564,7 +601,7 @@
       }
       entry.ownerSub=String(profile.sub);
       entry.role='owner';
-      send(entry.conn,{type:'role',role:'owner',email:String(profile.email||ui.account?.textContent||'')});
+      send(entry.conn,{type:'role',role:'owner',email:String(profile.email||ui.account?.textContent||''),resumeKey:issueOwnerResume(entry)});
       send(entry.conn,snapshot(entry));status('Owner ยืนยันบัญชีเดียวกับจอแล้ว');
     }catch{entry.role='guest';send(entry.conn,{type:'role',role:'guest',message:'ตรวจบัญชี Google ไม่สำเร็จ กรุณาลองใหม่'});}
   }
@@ -586,7 +623,7 @@
     // Consume the one-time proof; subsequent connections use ordinary Owner OAuth.
     session.loginClaim='';
     entry.ownerSub=String(state.accountSub);entry.role='owner';
-    send(entry.conn,{type:'role',role:'owner',email:String(ui.account?.textContent||'')});
+    send(entry.conn,{type:'role',role:'owner',email:String(ui.account?.textContent||''),resumeKey:issueOwnerResume(entry)});
     send(entry.conn,snapshot(entry));
   }
   function prepareRedirectLogin(callback){
@@ -614,7 +651,7 @@
   async function resumePairing(){
     if(!session){pairingPaused=false;qrPanel.classList.remove('pairing-paused');await createSession();return;}
     pairingPaused=false;qrPanel.classList.remove('pairing-paused');
-    session.secret=randomSecret();await renderSessionQr(session);broadcastStatus();
+    session.secret=randomSecret();session.owners?.clear();persistTvPair();await renderSessionQr(session);broadcastStatus();
   }
 
   function scheduleHostReconnect(active){
@@ -634,7 +671,7 @@
     if(session?.peer?.disconnected){session.reconnectAttempts=0;scheduleHostReconnect(session);}
   });
 
-  async function createSession(preauth=false,loginCallback=null){
+  async function createSession(preauth=false,loginCallback=null,restore=false){
     const webLogin=preauth===true&&nativeTvMode&&!state.token;
     if(nativeTvMode&&!webLogin&&(!state.token||!state.accountSub))return;
     clearPeerSession();const generation=sessionGeneration;
@@ -643,15 +680,16 @@
     if(generation!==sessionGeneration)return;
     if(typeof Peer!=='function'||typeof QRCode==='undefined'){status('ระบบรีโมทยังไม่พร้อม กรุณาตรวจอินเทอร์เน็ต');return;}
     if(!window.crypto?.getRandomValues){status('เบราว์เซอร์ไม่รองรับการเชื่อมต่ออย่างปลอดภัย');return;}
-    const active={peer:null,peerId:'',secret:randomSecret(),connections:new Map(),pending:null,webLogin,loginClaim:'',loginStarted:false,loginExpires:Date.now()+300000};
+    const saved=restore&&!webLogin?readTvPair():null;
+    const active={peer:null,peerId:'',secret:saved?.secret||randomSecret(),owners:new Map(saved?.owners||[]),connections:new Map(),pending:null,webLogin,loginClaim:'',loginStarted:false,loginExpires:Date.now()+300000};
     session=active;qrEnd.textContent='เปลี่ยน QR';status('กำลังติดต่อเซิร์ฟเวอร์รีโมท…');
-    const peer=new Peer();active.peer=peer;
+    const peer=saved?new Peer(saved.id):new Peer();active.peer=peer;
     active.reconnectAttempts=0;active.reconnectTimer=0;
     const peerOpenTimer=active.openTimer=setTimeout(()=>{
       if(session!==active)return;status(nativeTvMode?'สร้าง QR นานเกินไป · กด MENU > สร้าง QR ใหม่':'สร้าง QR นานเกินไป · กดลองใหม่');
       try{peer.destroy();}catch{}session=null;qrEnd.textContent='ลองใหม่';
     },12000);
-    peer.on('open',async id=>{clearTimeout(peerOpenTimer);if(session!==active)return;clearTimeout(active.reconnectTimer);active.reconnectTimer=0;active.reconnectAttempts=0;active.peerId=id;if(webLogin&&loginCallback){const url=new URL('remote.html',location.href);url.search='';url.searchParams.set('v',String(window.XSTAGE_RELEASE?.build||0));url.hash=new URLSearchParams({p:id,k:active.secret,setup:'web'}).toString();loginCallback(url.href);}await renderSessionQr(active);});
+    peer.on('open',async id=>{clearTimeout(peerOpenTimer);if(session!==active)return;clearTimeout(active.reconnectTimer);active.reconnectTimer=0;active.reconnectAttempts=0;active.peerId=id;persistTvPair(active);if(webLogin&&loginCallback){const url=new URL('remote.html',location.href);url.search='';url.searchParams.set('v',String(window.XSTAGE_RELEASE?.build||0));url.hash=new URLSearchParams({p:id,k:active.secret,setup:'web'}).toString();loginCallback(url.href);}await renderSessionQr(active);});
     peer.on('connection',conn=>{
       if(session!==active||pairingPaused){conn.close();return;}
       if(active.connections.size>=12){conn.close();return;}
@@ -672,7 +710,7 @@
             entry.setupHello=true;entry.loginClaim=String(msg.claim);
             send(conn,{type:'setup-oauth',accepted:active.loginClaim===entry.loginClaim});return;
           }
-          if(nativeTvMode){approveEntry(entry);promoteRedirectOwner(entry,msg.claim);return;}
+          if(nativeTvMode){approveEntry(entry);if(!restoreOwnerResume(entry,msg.resumeKey))promoteRedirectOwner(entry,msg.claim);return;}
           if(active.pending&&active.pending!==entry){send(conn,{type:'error',message:'จอหลักกำลังอนุมัติมือถืออีกเครื่อง'});conn.close();return;}
           active.pending=entry;qrPanel.hidden=false;stage.classList.add('remote-visible');
           qrToggle.setAttribute('aria-expanded','true');qrApprove.hidden=false;qrReject.hidden=false;
@@ -681,7 +719,7 @@
         if(msg.type==='owner-auth'){void verifyOwner(entry,msg.accessToken);return;}
         if(msg.type==='owner-signout'){
           entry.ownerAuthGeneration=(entry.ownerAuthGeneration||0)+1;
-          entry.role='guest';
+          revokeOwnerResume(entry);entry.role='guest';
           send(conn,{type:'role',role:'guest',signedOut:true,message:'ออกจากระบบผู้ดูแลบนมือถือแล้ว'});
           send(conn,snapshot(entry));
           return;
@@ -745,18 +783,18 @@
 
   qrApprove.addEventListener('click',()=>{const entry=session?.pending;if(entry?.conn?.open)approveEntry(entry);});
   qrReject.addEventListener('click',()=>{const entry=session?.pending;if(entry){session.pending=null;entry.conn.close();}qrApprove.hidden=true;qrReject.hidden=true;status('ปฏิเสธการเชื่อมต่อมือถือ');});
-  qrEnd.addEventListener('click',createSession);
+  qrEnd.addEventListener('click',()=>{forgetTvPair();void createSession();});
   function showQR(open){
     if(nativeTvMode&&open&&(!state.token||!state.accountSub))return;
     qrPanel.hidden=!open;stage.classList.toggle('remote-visible',open);qrToggle.setAttribute('aria-expanded',String(open));qrToggle.classList.toggle('active',open);
-    if(open&&!session)void createSession();
+    if(open&&!session)void createSession(false,null,true);
   }
   qrToggle.addEventListener('click',()=>showQR(qrPanel.hidden));
   qrClose.addEventListener('click',()=>{if(!nativeTvMode)showQR(false);});
   window.XStageRemoteQr={prepareRedirectLogin,cancelRedirectLogin,show:showQR,retry:createSession,pause:pausePairing,resume:resumePairing,status:()=>({paused:pairingPaused,connected:session?.connections?.size||0,hasQr:!!session?.peerId})};
   window.dispatchEvent(new CustomEvent('xstage:remote-ready'));
   window.addEventListener('xstage:auth-ready',()=>{if(nativeTvMode)showQR(true);});
-  window.addEventListener('xstage:auth-cleared',()=>{if(nativeTvMode){clearPeerSession();showQR(false);}});
+  window.addEventListener('xstage:auth-cleared',()=>{if(nativeTvMode){forgetTvPair();clearPeerSession();showQR(false);}});
   window.addEventListener('xstage:native-update',broadcastStatus);
   window.addEventListener('xstage:web-update',broadcastStatus);
   window.addEventListener('xstage:native-update-status',broadcastStatus);
@@ -771,6 +809,6 @@
   });
   setInterval(broadcastStatus,1200);
   window.addEventListener('beforeunload',clearPeerSession);
-  ui.logout.addEventListener('click',clearPeerSession);
+  ui.logout.addEventListener('click',()=>{forgetTvPair();clearPeerSession();});
   if(nativeTvMode&&state.token&&state.accountSub)setTimeout(()=>showQR(true),0);
 })();
