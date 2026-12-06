@@ -40,7 +40,7 @@ final class NativeCatalogStore implements AutoCloseable {
     private boolean warmCache;
     private SQLiteDatabase searchIndex;
     private volatile Thread indexBuilder;
-    private static final String INDEX_SUFFIX = ".search-v3.db";
+    private static final String INDEX_SUFFIX = ".search-v4.db";
     interface Progress {
         void update(long received, long total);
     }
@@ -403,6 +403,46 @@ final class NativeCatalogStore implements AutoCloseable {
         return value;
     }
 
+    // Shared tolerant alias: ignore Thai tone marks and common separators,
+    // but preserve vowels and the original display metadata.
+    private static final int[] SEARCH_IGNORED = {32,3656,3657,3658,3659,46,44,95,45,8211,8212,40,41,91,93,123,125,39,8217};
+    private static String compact(String value) {
+        for (int ch : SEARCH_IGNORED) value = value.replace(String.valueOf((char) ch), "");
+        return value;
+    }
+    private static String compactField(String field) {
+        String value = field;
+        for (int ch : SEARCH_IGNORED) value = "replace(" + value + ",char(" + ch + "),'')";
+        return value;
+    }
+    private static String[] searchWords(String term) {
+        ArrayList<String> words = new ArrayList<>();
+        for (String word : term.split(" ")) {
+            String folded = compact(word);
+            if (!folded.isEmpty()) words.add(folded);
+        }
+        if (words.isEmpty()) words.add(term);
+        return words.toArray(new String[0]);
+    }
+    private static String orderedPattern(String term) {
+        StringBuilder pattern = new StringBuilder("%");
+        for (String word : searchWords(term))
+            pattern.append(word.replace("!", "!!").replace("%", "!%").replace("_", "!_")).append("%");
+        return pattern.toString();
+    }
+    private static String searchOrder(String code, String title, String artist) {
+        return "CASE WHEN " + code + "=? THEN 0 WHEN " + title + "=? THEN 10 " +
+                "WHEN instr(" + title + ",?)=1 THEN 20 WHEN instr(" + code + ",?)=1 THEN 30 " +
+                "WHEN " + artist + "=? THEN 40 WHEN instr(" + artist + ",?)=1 THEN 50 " +
+                "WHEN instr(" + title + ",?)>0 THEN 60 WHEN instr(" + artist + ",?)>0 THEN 70 " +
+                "WHEN instr(" + code + ",?)>0 THEN 80 WHEN " + compactField(title) +
+                " LIKE ? ESCAPE '!' THEN 90 ELSE 100 END";
+    }
+    private static void appendSearchOrderArgs(ArrayList<String> args, String term) {
+        for (int i=0;i<9;i++) args.add(term);
+        args.add(orderedPattern(term));
+    }
+
     /** Bound query arguments, deterministic order, at most five payloads per request. */
     synchronized JSONObject search(String sub, String root, String revision, String raw, long offset) throws Exception {
         requireScope(sub, root, revision);
@@ -419,8 +459,8 @@ final class NativeCatalogStore implements AutoCloseable {
         // Keep both original normalized metadata and space-free per-field aliases.
         // This accepts น้ำตาโนราห์ and น้ำตา โนราห์ without joining across fields.
         String combined = "(" + code + "||' '||" + title + "||' '||" + artist
-                + "||' '||replace(" + code + ",' ','')||' '||replace(" + title + ",' ','')||' '||replace(" + artist + ",' ',''))";
-        for (String word : term.split(" ")) {
+                + "||' '||" + compactField(code) + "||' '||" + compactField(title) + "||' '||" + compactField(artist) + ")";
+        for (String word : searchWords(term)) {
             where.append(" AND instr(").append(combined).append(",?)>0");
             args.add(word);
         }
@@ -432,10 +472,8 @@ final class NativeCatalogStore implements AutoCloseable {
             countedTerm = term;
             countedTotal = total;
         }
-        String order = "CASE WHEN " + code + "=? THEN 0 WHEN " + title + "=? THEN 10 " +
-                "WHEN instr(" + title + ",?)=1 THEN 20 WHEN instr(" + code + ",?)=1 THEN 30 " +
-                "WHEN " + artist + "=? THEN 40 WHEN instr(" + artist + ",?)=1 THEN 50 ELSE 60 END";
-        for (int i = 0; i < 6; i++) args.add(term);
+        String order = searchOrder(code, title, artist);
+        appendSearchOrderArgs(args, term);
         args.add(Long.toString(offset));
         try (Cursor c = database.rawQuery("SELECT web_song_id,payload FROM songs WHERE " + where +
                 " ORDER BY " + order + ",ordinal,id LIMIT " + PAGE_SIZE + " OFFSET ?", args.toArray(new String[0]))) {
@@ -464,7 +502,7 @@ final class NativeCatalogStore implements AutoCloseable {
 
     private static String matchExpression(String term) {
         java.util.LinkedHashSet<String> tokens = new java.util.LinkedHashSet<>();
-        for (String word : term.split(" ")) {
+        for (String word : searchWords(term)) {
             String encoded = grams(word);
             if (!encoded.isEmpty()) java.util.Collections.addAll(tokens, encoded.split(" "));
         }
@@ -518,7 +556,7 @@ final class NativeCatalogStore implements AutoCloseable {
                             // Normalize stored metadata exactly like the search term.
                             String code = normalize(c.getString(1)), title = normalize(c.getString(2)), artist = normalize(c.getString(3));
                             String combined = code + " " + title + " " + artist + " "
-                                    + code.replace(" ", "") + " " + title.replace(" ", "") + " " + artist.replace(" ", "");
+                                    + compact(code) + " " + compact(title) + " " + compact(artist);
                             m.clearBindings(); m.bindString(1,c.getString(0));
                             if(code!=null)m.bindString(2,code); if(title!=null)m.bindString(3,title); if(artist!=null)m.bindString(4,artist);
                             if(!c.isNull(4))m.bindLong(5,c.getLong(4)); if(!c.isNull(5))m.bindLong(6,c.getLong(5));
@@ -560,7 +598,7 @@ final class NativeCatalogStore implements AutoCloseable {
                 from = "gram JOIN meta ON meta.rowid=gram.docid";
                 where = "gram MATCH ?";
             }
-            for (String word : term.split(" ")) { where += " AND instr(combined,?)>0"; args.add(word); }
+            for (String word : searchWords(term)) { where += " AND instr(combined,?)>0"; args.add(word); }
             long total;
             if (term.equals(countedTerm)) total = countedTotal;
             else {
@@ -569,7 +607,7 @@ final class NativeCatalogStore implements AutoCloseable {
                 // normalized metadata before reporting no match.
                 if(total==0&&!match.isEmpty()){
                     from="meta";where="1=1";args.clear();
-                    for(String word:term.split(" ")){where+=" AND instr(combined,?)>0";args.add(word);}
+                    for(String word:searchWords(term)){where+=" AND instr(combined,?)>0";args.add(word);}
                     total=Long.parseLong(scalar(searchIndex,"SELECT COUNT(*) FROM "+from+" WHERE "+where,args.toArray(new String[0])));
                 }
                 // When using exact metadata rather than the FTS acceleration
@@ -577,8 +615,8 @@ final class NativeCatalogStore implements AutoCloseable {
                 countedTerm = from.equals("meta")&&!match.isEmpty() ? "" : term;
                 countedTotal = total;
             }
-            String order = "CASE WHEN code=? THEN 0 WHEN title=? THEN 10 WHEN instr(title,?)=1 THEN 20 WHEN instr(code,?)=1 THEN 30 WHEN artist=? THEN 40 WHEN instr(artist,?)=1 THEN 50 ELSE 60 END";
-            for(int i=0;i<6;i++) args.add(term);
+            String order = searchOrder("code", "title", "artist");
+            appendSearchOrderArgs(args, term);
             args.add(Long.toString(offset));
             JSONArray songs = new JSONArray();
             try (Cursor c = searchIndex.rawQuery("SELECT songid FROM " + from + " WHERE " + where + " ORDER BY " + order + ",ordinal,id LIMIT " + PAGE_SIZE + " OFFSET ?", args.toArray(new String[0]))) {
