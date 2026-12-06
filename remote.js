@@ -597,6 +597,7 @@
       const catalogChanged=lastCatalogEpoch!==data.catalogEpoch||lastCatalogCount!==data.catalogCount;
       if(catalogChanged||!ready)recentSearchCache.clear();
       lastCatalogEpoch=data.catalogEpoch;lastCatalogCount=data.catalogCount;
+      if(Array.isArray(data.requestStatuses))for(const item of data.requestStatuses)updatePlaybackReceipt(item);
       if(search.value.trim()&&ready&&(!wasReady||catalogChanged))search.dispatchEvent(new Event('input'));
       if(!ready&&search.value.trim())results.textContent='รอจอหลักเปิดคลังเพลงก่อนค้นหา';
       if(data.role==='owner'&&role!=='owner')setRole('owner',String(data.ownerEmail||''));
