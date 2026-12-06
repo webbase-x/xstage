@@ -5,6 +5,14 @@
   const stage=document.getElementById('stage');
   const media=document.getElementById('player');
   if(!stage||!media)return;
+  // Do not create stage-light DOM, MIDI bins, timers or canvas contexts on TV.
+  // The user's dedicated display prioritizes lyrics, audio and queue preparation.
+  if(document.body?.classList.contains('xstage-native-tv')||
+     (window.XStageAndroid&&window.XStageAndroid.isMobileEdition?.()!==true)){
+    window.XStageStageLighting={setMidiNotes(){},clearMidiNotes(){},
+      status:()=>({active:false,source:'disabled-tv',hasMidiNotes:false,beamCount:0,energy:0})};
+    return;
+  }
   const deck=document.createElement('div');
   deck.className='xstage-stage-lights';
   deck.setAttribute('aria-hidden','true');
