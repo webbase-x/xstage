@@ -305,7 +305,7 @@ async function triggerImmediateVersionUpdate(){
     $('android-tv-update-title').textContent='ตรวจสอบอัปเดต X-Stage';
     $('android-tv-update-status').textContent='กำลังตรวจสอบเวอร์ชันล่าสุด…';
     const button=$('android-tv-update-now');
-    if(button){button.disabled=false;button.textContent='อัปเดตตอนนี้';}
+    if(button){button.disabled=true;button.textContent='กำลังตรวจสอบ…';}
     try{window.XStageAndroid.checkForAppUpdate?.();}catch(error){window.XStageAndroidUpdateError(error?.message||'ตรวจสอบอัปเดตไม่สำเร็จ');}
     return;
   }
@@ -397,7 +397,11 @@ function xstageTvActiveScope(){
     '.login-gate:not([hidden])'
   ];
   const visible=selectors.flatMap(selector=>[...document.querySelectorAll(selector)]).filter(xstageTvVisible);
-  if(!visible.length)return document;
+  if(!visible.length){
+    const update=document.getElementById('android-tv-update-panel');
+    if(nativeTv&&xstageTvVisible(update))return update;
+    return document;
+  }
   return visible.sort((a,b)=>{
     const za=Number.parseInt(getComputedStyle(a).zIndex,10)||0;
     const zb=Number.parseInt(getComputedStyle(b).zIndex,10)||0;
@@ -767,9 +771,9 @@ window.XStageTvMoveFocus=direction=>{
     return true;
   }
   if(!items.includes(active)){
-    const preferred=scope.classList?.contains('during-playback')
-      ?scope.querySelector?.('#android-tv-update-later:not([disabled])')
-      :scope.querySelector?.('#android-tv-update-now:not([disabled]),#android-tv-auth-retry:not([disabled]),button:not([disabled])');
+    const preferred=scope.id==='android-tv-update-panel'
+      ?scope.querySelector?.('#android-tv-update-now:not([disabled])')||scope.querySelector?.('#android-tv-update-later:not([disabled])')
+      :scope.querySelector?.('#android-tv-auth-retry:not([disabled]),button:not([disabled])');
     const target=preferred&&items.includes(preferred)?preferred:items[0];
     try{target.focus({preventScroll:true});}catch{target.focus();}
     target.scrollIntoView?.({block:'nearest',inline:'nearest'});
@@ -805,6 +809,14 @@ window.XStageTvActivateFocused=()=>{
   if(document.body.classList.contains('xstage-native-tv')&&scope===document)
     return window.XStageTvOpenMenu?.()||false;
   let active=document.activeElement;
+  // An unsolicited update notice may appear during a song. First OK only
+  // focuses its button; a second deliberate OK activates it.
+  if(scope.id==='android-tv-update-panel'&&scope.classList?.contains('during-playback')&&!items.includes(active)){
+    const target=scope.querySelector?.('#android-tv-update-now:not([disabled])')||items[0];
+    if(!target)return false;
+    target.focus?.({preventScroll:true});
+    return true;
+  }
   if(!items.includes(active)){
     active=(scope.classList?.contains('during-playback')
       ?scope.querySelector?.('#android-tv-update-later:not([disabled])')
@@ -6036,7 +6048,10 @@ function androidTvUpdatePanel(){
     const later=$('android-tv-update-later');if(later)later.hidden=true;
     const button=$('android-tv-update-now');
     if(button){button.disabled=true;button.textContent='กำลังอัปเดต…';}
-    try{window.XStageAndroid?.installAvailableUpdate?.();}
+    try{
+      if(typeof window.XStageAndroid?.installAvailableUpdate!=='function')throw Error('ตัวติดตั้ง Android ไม่พร้อม');
+      window.XStageAndroid.installAvailableUpdate();
+    }
     catch(error){window.XStageAndroidUpdateError(error?.message||'เริ่มอัปเดตไม่สำเร็จ');}
   });
   $('android-tv-update-later')?.addEventListener('click',()=>{
@@ -6082,7 +6097,7 @@ window.XStageAndroidUpdateAvailable=(version,build)=>{
     :'มีรุ่นใหม่พร้อมติดตั้ง';
   const button=$('android-tv-update-now');
   if(button){button.disabled=false;button.textContent='อัปเดตตอนนี้';}
-  if(!active)setTimeout(()=>$('android-tv-update-now')?.focus?.(),30);
+  if(!active||manuallyChecked)setTimeout(()=>$('android-tv-update-now')?.focus?.(),30);
   // Inform immediately, but NEVER start an Android package installer without
   // the user's explicit Update Now action, even when the stage is idle.
   // Android itself will still request install confirmation and permissions.

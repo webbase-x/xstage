@@ -5744,3 +5744,8 @@ html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .tv-song-meta{ali
 html body.xstage-native-tv.xstage-ui-v2 .stage #music-loader,
 html body.xstage-native-tv.xstage-ui-v2 .stage.loading #music-loader,
 html body.xstage-native-tv.xstage-ui-v2 .stage.queue-preloading #music-loader{display:none!important;visibility:hidden!important;animation:none!important}
+
+/* Hosted 1248 update hotfix: actionable native TV notice and visible D-pad focus. */
+html body.xstage-native-tv #android-tv-update-panel .android-tv-update-box,
+html body.xstage-native-tv #android-tv-update-panel button{pointer-events:auto!important}
+html body.xstage-native-tv #android-tv-update-panel button:focus{outline:3px solid #fff!important;outline-offset:3px!important;box-shadow:0 0 0 6px #1b91cc!important}
