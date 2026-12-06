@@ -1493,7 +1493,7 @@ function hideCatalogLoading(){
 
 function publishPlaybackStatus(state,song,message=''){
   window.dispatchEvent(new CustomEvent('xstage:playback-status',{
-    detail:{state,title:String(song?.title||song?.code||''),message:String(message||'')}
+    detail:{state,receiptId:Number.isSafeInteger(song?.remoteReceiptId)?song.remoteReceiptId:null,title:String(song?.title||song?.code||''),message:String(message||'')}
   }));
 }
 async function boundedPlaybackTask(task,seconds,message,controller=null){
@@ -4409,6 +4409,8 @@ function releaseFinishedMedia(){
   trimQueueCache();
 }
 function playNext(){
+  const outgoing=state.preparingSong||state.current;
+  if(outgoing&&!player.ended&&!state.userStopped)publishPlaybackStatus('skipped',outgoing,'ข้ามเพลงก่อนจบ');
   if(state.updateAfterTrack&&state.updateAvailable&&!webGoogleAuthFlow&&!state.authRecovering){
     // The outgoing song has ended or the owner skipped to the next one.
     // Preserve the requested next song instead of reloading into the
@@ -4505,6 +4507,7 @@ function syncMediaSessionPosition(){
   try{navigator.mediaSession.setPositionState({duration,playbackRate:player.playbackRate||1,position});}catch{}
 }
 function clearIdleStage(message){
+  if(!player.ended&&(state.preparingSong||state.current))publishPlaybackStatus('cancelled',state.preparingSong||state.current,message);
   resetSongVideo();
   stopSoundFontFill();
   state.userStopped=true;
@@ -6258,6 +6261,7 @@ player.addEventListener('timeupdate',()=>{
 // Release any between-song SF2 rhythm only once the NEXT transport is
 // actually audible; keep it alive while Drive/Worklet prepares a queued song.
 player.addEventListener('playing',()=>{
+  if(state.current&&!state.loading)publishPlaybackStatus('playing',state.current,'เริ่มเล่นเพลงบนจอแล้ว');
   stopSoundFontFill();
   if(state.queue.length)scheduleQueuePreload();
   // The successor is selected once playback is underway, so even long
@@ -6280,6 +6284,7 @@ player.addEventListener('pause',()=>{
 player.addEventListener('ended',()=>{
   if(karaokeVideo)karaokeVideo.pause();
   if(player.loop)return;
+  if(state.current)publishPlaybackStatus('completed',state.current,'เล่นจบแล้ว');
   if(state.queue.length||state.medley)playNext();
   else clearIdleStage('จบเพลงแล้ว · คิวว่าง');
 });
