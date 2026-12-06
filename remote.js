@@ -93,7 +93,7 @@
   const pendingRequests=new Map();
   let nextRequestId=0;
   let reconnectTimer=0,reconnectAttempts=0,resumeWatchdog=0,refreshSearchAfterResume=false;
-  let lastQueueRendering='';
+  let lastQueueRendering='',lastActiveRequests='',hasActiveSnapshot=false;
   let approved=false,lastStatusAt=0,statusTimer=0,lastCatalogEpoch=null,lastCatalogCount=null,setupPromptShown=false;
   function autoStatus(){
     if(document.hidden||navigator.onLine===false||connecting)return;
@@ -278,6 +278,7 @@
     clearTimeout(searchTimer);clearTimeout(searchReplyTimer);querySequence++;resetSearchPaging();
     const retiredPeer=peer;peer=null;conn=null;
     try{retiredPeer?.destroy();}catch{}
+    hasActiveSnapshot=false;lastActiveRequests='';
     connecting=false;connected=false;ready=false;approved=false;lastCatalogEpoch=null;lastCatalogCount=null;recentSearchCache.clear();setupPromptShown=false;controls.hidden=true;setRole('guest');
     ownerAuthRequest++;ownerLoginBusy=false;ownerAutoAttempted=false;discardOwnerToken();
     reconnectButton.hidden=!hostId||!secret;scanLink.hidden=false;report(message,'disconnected');
@@ -332,7 +333,8 @@
       const number=document.createElement('span');number.className='queue-number';number.textContent=String(index+1);
       const info=document.createElement('div'),title=document.createElement('strong'),subtitle=document.createElement('small');
       title.textContent=String(song?.title||song?.code||'ไม่ทราบชื่อเพลง');
-      subtitle.textContent=[song?.artist,song?.singer?'ผู้ขอ: '+song.singer:''].filter(Boolean).join(' · ');
+      const preparation={ready:'โหลดเสร็จ · พร้อมเล่น',loading:'กำลังโหลด', 'disk-ready':'โหลดไฟล์ลงเครื่องแล้ว · รอเตรียมเล่น',waiting:'รอโหลดถัดไป'};
+      subtitle.textContent=[song?.artist,song?.singer?'ผู้ขอ: '+song.singer:'',preparation[song?.preparation]].filter(Boolean).join(' · ');
       info.append(title,subtitle);row.append(number,info);
       if(role==='owner'){
         const actions=document.createElement('div');actions.className='remote-queue-actions';
@@ -357,10 +359,26 @@
     history.prepend(item);
     while(history.children.length>12)history.lastElementChild.remove();report(value);
   }
+  function drawActiveRequests(items){
+    const list=Array.isArray(items)?items:[];
+    const signature=JSON.stringify(list);
+    if(hasActiveSnapshot&&signature===lastActiveRequests)return;
+    hasActiveSnapshot=true;lastActiveRequests=signature;
+    history.replaceChildren();
+    for(const song of list){
+      const item=document.createElement('p');item.className='request-receipt';
+      if(Number.isSafeInteger(song.receiptId))item.dataset.receiptId=String(song.receiptId);
+      const labels={ready:'โหลดเสร็จ · พร้อมเล่น',loading:'กำลังโหลด','disk-ready':'โหลดไฟล์แล้ว · รอเตรียมเล่น',waiting:'รอโหลดถัดไป'};
+      const label=song.state==='playing'?'กำลังเล่น':song.state==='paused'?'พักเพลง':song.state==='loading'?'กำลังโหลดเพลง':labels[song.preparation]||'รอโหลดถัดไป';
+      item.textContent=String(song.title||song.code||'เพลง')+' · '+label;
+      history.append(item);
+    }
+  }
   function updatePlaybackReceipt(data){
     if(!Number.isSafeInteger(data.receiptId))return;
     const item=Array.from(history.children).find(row=>row.dataset.receiptId===String(data.receiptId));
-    if(!item||['completed','skipped','cancelled','error'].includes(item.dataset.playbackState))return;
+    if(!item)return;
+    if(['completed','skipped','cancelled','error'].includes(data.state)){item.remove();lastActiveRequests='';return;}
     const labels={loading:'กำลังเตรียมเพลง',playing:'กำลังเล่น',completed:'เล่นจบแล้ว',skipped:'ข้ามเพลงแล้ว',cancelled:'ยกเลิกแล้ว',blocked:'รอเริ่มเล่น',error:'เล่นไม่สำเร็จ'};
     if(!labels[data.state])return;
     item.dataset.playbackState=data.state;
@@ -599,7 +617,8 @@
       if(catalogChanged||!ready)recentSearchCache.clear();
       const resumeSearch=refreshSearchAfterResume;refreshSearchAfterResume=false;
       lastCatalogEpoch=data.catalogEpoch;lastCatalogCount=data.catalogCount;
-      if(Array.isArray(data.requestStatuses))for(const item of data.requestStatuses)updatePlaybackReceipt(item);
+      if(Array.isArray(data.activeRequests))drawActiveRequests(data.activeRequests);
+      else if(Array.isArray(data.requestStatuses))for(const item of data.requestStatuses)updatePlaybackReceipt(item);
       if(search.value.trim()&&ready&&(!wasReady||catalogChanged||resumeSearch))search.dispatchEvent(new Event('input'));
       if(!ready&&search.value.trim())results.textContent='รอจอหลักเปิดคลังเพลงก่อนค้นหา';
       if(data.role==='owner'&&role!=='owner')setRole('owner',String(data.ownerEmail||''));
@@ -698,7 +717,8 @@
       // A delayed receipt must not erase the next song the user is typing.
       if(pending?.querySequence===querySequence){clearTimeout(searchTimer);clearTimeout(searchReplyTimer);querySequence++;resetSearchPaging();search.value='';results.replaceChildren();}
       const outcome=data.result==='starting'||data.result==='playing'?'กำลังเตรียมเปิดบนเวที (รอผลเล่นจริง)':'เพิ่มท้ายคิวแล้ว';
-      receipt('รับคำขอเพลง '+String(data.title||'')+' แล้ว · '+outcome,data.id);send({type:'refresh'});
+      if(hasActiveSnapshot)report('รับคำขอเพลง '+String(data.title||'')+' แล้ว · '+outcome,'connected');
+      else receipt('รับคำขอเพลง '+String(data.title||'')+' แล้ว · '+outcome,data.id);send({type:'refresh'});
     }else if(data.type==='playback-status'){
       updatePlaybackReceipt(data);
       const title=String(data.title||'เพลงที่เลือก');
@@ -708,7 +728,7 @@
       else if(data.state==='completed')report('เล่นจบแล้ว · '+title,'connected');
       else if(data.state==='skipped'||data.state==='cancelled')report((data.state==='skipped'?'ข้ามเพลง · ':'ยกเลิกเพลง · ')+title,'connected');
       else if(data.state==='blocked'||data.state==='error'){
-        receipt('เล่นเพลง '+title+' ไม่สำเร็จบนจอ TV · '+(message||'โปรดตรวจสอบระบบเสียงและสิทธิ์ไฟล์'));
+        report('เล่นเพลง '+title+' ไม่สำเร็จบนจอ TV · '+(message||'โปรดตรวจสอบระบบเสียงและสิทธิ์ไฟล์'),'error');
         report('ไม่สามารถเล่นเพลงบนจอ TV · '+(message||'กรุณาตรวจสอบระบบเสียง'),'error');
       }
     }else if(data.type==='request-error'){
