@@ -5414,6 +5414,14 @@ function setupNativeAndroidTvUi(){
   if(!isNativeAndroidTvMode())return;
   document.body.classList.add('xstage-native-tv');
   ui.stage?.classList.add('tv-display-only');
+  document.body.classList.add('xstage-tv-essential');
+  for(const id of ['stage-viz-left','stage-viz-right','stage-viz-wave','xstage-eq-rta']){
+    const canvas=$(id);
+    if(canvas){canvas.hidden=true;canvas.width=1;canvas.height=1;}
+  }
+  const brand=ui.stage?.querySelector('img.stage-official-banner');
+  if(brand){brand.removeAttribute('src');brand.hidden=true;}
+
 
   // Android TV is a pure display surface after sign-in.
   // All search, queue and advanced controls live on the mobile remote.
