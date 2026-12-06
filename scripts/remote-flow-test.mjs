@@ -321,7 +321,7 @@ console.log('PASS: bounded active-query retry and explicit throttling response')
  const pending=add(0,{approved:false,setupHello:true});prune(active,299000);assert.ok([...active.connections.values()].includes(pending));prune(active,301000);assert.ok(![...active.connections.values()].includes(pending));
 }
 {
- const app=read('app.js'),java=read('android-tv/app/src/main/java/com/webbasex/xstage/MainActivity.java');
+ const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8'),java=fs.readFileSync(new URL('../android-tv/app/src/main/java/com/webbasex/xstage/MainActivity.java',import.meta.url),'utf8');
  assert.ok(java.includes('KEYCODE_MEDIA_PLAY:')&&java.includes('KEYCODE_MEDIA_PAUSE:')&&java.includes('KEYCODE_MEDIA_STOP:'));
  assert.ok(java.includes("xstage:native-resume"));
  const a=app.indexOf('window.XStageHardwareTransport=action=>{'),b=app.indexOf('function togglePlayback(){',a);
