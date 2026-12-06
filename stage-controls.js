@@ -324,8 +324,16 @@
       midiKeyboardAvailable:entry?.role==='owner'&&!!byId('midi-keyboard-toggle')&&!byId('midi-keyboard-toggle').hidden,
       fullscreenPending,pairingPaused,permissions:{...entryPermissions(entry)}};
   }
+  // Reap abandoned channels so repeated mobile sleep/reconnect cannot fill the 12-slot limit.
+  function pruneRemoteConnections(active,now=Date.now()){
+    for(const [conn,entry] of active.connections){
+      const ttl=entry.approved?120000:entry.setupHello?300000:60000;
+      if(now-entry.lastSeenAt>ttl){active.connections.delete(conn);try{conn.close();}catch{}}
+    }
+  }
   function broadcastStatus(){
     if(!session)return;
+    pruneRemoteConnections(session);
     for(const entry of session.connections.values()){
       if(!entry.approved&&entry.setupHello&&session.webLogin&&redirectAccountReady()){
         approveEntry(entry);
@@ -696,16 +704,18 @@
     const peerOpenTimer=active.openTimer=setTimeout(()=>{
       if(session!==active)return;status(nativeTvMode?'สร้าง QR นานเกินไป · กด MENU > สร้าง QR ใหม่':'สร้าง QR นานเกินไป · กดลองใหม่');
       try{peer.destroy();}catch{}session=null;qrEnd.textContent='ลองใหม่';
-      if(saved)setTimeout(()=>{if(!session&&generation===sessionGeneration&&state.token)void createSession(false,null,true);},5000);
+      if(nativeTvMode&&!webLogin)setTimeout(()=>{if(!session&&generation===sessionGeneration&&state.token&&navigator.onLine!==false)void createSession(false,null,true);},5000);
     },12000);
     peer.on('open',async id=>{clearTimeout(peerOpenTimer);if(session!==active)return;clearTimeout(active.reconnectTimer);active.reconnectTimer=0;active.reconnectAttempts=0;active.peerId=id;persistTvPair(active);if(webLogin&&loginCallback){const url=new URL('remote.html',location.href);url.search='';url.searchParams.set('v',String(window.XSTAGE_RELEASE?.build||0));url.hash=new URLSearchParams({p:id,k:active.secret,setup:'web'}).toString();loginCallback(url.href);}await renderSessionQr(active);});
     peer.on('connection',conn=>{
       if(session!==active||pairingPaused){conn.close();return;}
+      pruneRemoteConnections(active);
       if(active.connections.size>=12){conn.close();return;}
-      const entry={conn,approved:false,role:'guest',lastSearch:0,lastControl:0,requests:[]};
+      const entry={conn,approved:false,role:'guest',lastSeenAt:Date.now(),lastSearch:0,lastControl:0,requests:[]};
       active.connections.set(conn,entry);
       conn.on('data',msg=>{
-        if(session!==active||!msg||typeof msg!=='object')return;
+        if(session!==active||active.connections.get(conn)!==entry||!msg||typeof msg!=='object')return;
+        entry.lastSeenAt=Date.now();
         if(!entry.approved){
           if(active.webLogin&&entry.setupHello&&msg.type==='web-auth-code'){
             if(state.token||active.loginStarted||Date.now()>active.loginExpires||msg.claim!==entry.loginClaim||!/^[a-f0-9]{64}$/.test(String(msg.claim||''))||!/^[A-Za-z0-9._~/-]{10,2048}$/.test(String(msg.code||''))||!/^[a-f0-9]{64}$/.test(String(msg.verifier||''))){send(conn,{type:'setup-error',message:'รหัสเข้าสู่ระบบหมดอายุหรือใช้แล้ว · สร้าง QR ใหม่ที่ทีวี'});return;}
@@ -776,7 +786,7 @@
         else if(msg.type==='refresh')send(conn,snapshot(entry));
       });
       const cleanup=()=>{active.connections.delete(conn);if(active.pending===entry){active.pending=null;qrApprove.hidden=true;qrReject.hidden=true;status('มือถือยกเลิกการเชื่อมต่อ');}};
-      conn.on('close',cleanup);conn.on('error',cleanup);
+      conn.on('close',cleanup);conn.on('error',()=>{cleanup();try{conn.close();}catch{}});
     });
     peer.on('error',err=>{
       clearTimeout(peerOpenTimer);
@@ -786,7 +796,7 @@
       if(!active.peerId){
         try{peer.destroy();}catch{}
         session=null;
-        if(saved)setTimeout(()=>{if(!session&&generation===sessionGeneration&&state.token)void createSession(false,null,true);},5000);
+        if(nativeTvMode&&!webLogin)setTimeout(()=>{if(!session&&generation===sessionGeneration&&state.token&&navigator.onLine!==false)void createSession(false,null,true);},5000);
       }else if(peer.disconnected)scheduleHostReconnect(active);
     });
     peer.on('disconnected',()=>{if(session===active)scheduleHostReconnect(active);});
@@ -819,6 +829,7 @@
       if(entry.approved)send(entry.conn,payload);
   });
   setInterval(broadcastStatus,1200);
+  window.addEventListener('xstage:native-resume',()=>{if(!nativeTvMode||!state.token||!state.accountSub)return;if(!session)showQR(true);else if(session.peer?.disconnected)scheduleHostReconnect(session);else broadcastStatus();});
   window.addEventListener('beforeunload',clearPeerSession);
   ui.logout.addEventListener('click',()=>{forgetTvPair();clearPeerSession();});
   if(nativeTvMode&&state.token&&state.accountSub)setTimeout(()=>showQR(true),0);
