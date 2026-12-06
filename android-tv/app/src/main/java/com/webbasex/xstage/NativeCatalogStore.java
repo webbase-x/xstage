@@ -40,7 +40,7 @@ final class NativeCatalogStore implements AutoCloseable {
     private boolean warmCache;
     private SQLiteDatabase searchIndex;
     private volatile Thread indexBuilder;
-    private static final String INDEX_SUFFIX = ".search-v2.db";
+    private static final String INDEX_SUFFIX = ".search-v3.db";
     interface Progress {
         void update(long received, long total);
     }
@@ -391,12 +391,16 @@ final class NativeCatalogStore implements AutoCloseable {
 
     private static String normalize(String value) {
         return Normalizer.normalize(value == null ? "" : value, Normalizer.Form.NFKC)
-                .toLowerCase(Locale.ROOT).trim().replaceAll("\\s+", " ");
+                .toLowerCase(Locale.ROOT).replaceAll("[\\u200B\\u200C\\u200D\\uFEFF]", "")
+                .replaceAll("[\\s\\p{Z}]+", " ").trim();
     }
 
     // Normalize Thai SARA AM in SQLite fallback. NULL metadata must not hide other fields.
     private static String searchField(String field) {
-        return "replace(lower(coalesce(" + field + ",'')),'ำ','ํา')";
+        String value = "replace(lower(coalesce(" + field + ",'')),'ำ','ํา')";
+        for (int ch : new int[]{8203,8204,8205,65279}) value = "replace(" + value + ",char(" + ch + "),'')";
+        for (int ch : new int[]{9,10,13,160,8239,12288}) value = "replace(" + value + ",char(" + ch + "),' ')";
+        return value;
     }
 
     /** Bound query arguments, deterministic order, at most five payloads per request. */
@@ -412,7 +416,10 @@ final class NativeCatalogStore implements AutoCloseable {
         ArrayList<String> args = new ArrayList<>();
         StringBuilder where = new StringBuilder("playable=1");
         String code = searchField("code"), title = searchField("title"), artist = searchField("artist");
-        String combined = "(" + code + "||' '||" + title + "||' '||" + artist + ")";
+        // Keep both original normalized metadata and space-free per-field aliases.
+        // This accepts น้ำตาโนราห์ and น้ำตา โนราห์ without joining across fields.
+        String combined = "(" + code + "||' '||" + title + "||' '||" + artist
+                + "||' '||replace(" + code + ",' ','')||' '||replace(" + title + ",' ','')||' '||replace(" + artist + ",' ',''))";
         for (String word : term.split(" ")) {
             where.append(" AND instr(").append(combined).append(",?)>0");
             args.add(word);
@@ -510,7 +517,8 @@ final class NativeCatalogStore implements AutoCloseable {
                             if (Thread.currentThread().isInterrupted()) throw new IOException("Index cancelled");
                             // Normalize stored metadata exactly like the search term.
                             String code = normalize(c.getString(1)), title = normalize(c.getString(2)), artist = normalize(c.getString(3));
-                            String combined = code + " " + title + " " + artist;
+                            String combined = code + " " + title + " " + artist + " "
+                                    + code.replace(" ", "") + " " + title.replace(" ", "") + " " + artist.replace(" ", "");
                             m.clearBindings(); m.bindString(1,c.getString(0));
                             if(code!=null)m.bindString(2,code); if(title!=null)m.bindString(3,title); if(artist!=null)m.bindString(4,artist);
                             if(!c.isNull(4))m.bindLong(5,c.getLong(4)); if(!c.isNull(5))m.bindLong(6,c.getLong(5));
