@@ -4163,7 +4163,7 @@ function scheduleQueuePreload(){
   const pressure=monitor.plan(memoryResources());
   window.XStageTvPerformance?.setMemoryPressure?.(pressure.heapPressure||pressure.nativePressure||pressure.level==='high');
   if(pressure.heapPressure||pressure.nativePressure)return;
-  const quota=monitor.plan(memoryResources()).queueLimit;
+  const quota=window.XStageNativeAudioBypass?.()?Math.min(1,pressure.queueLimit):pressure.queueLimit;
   const windowSongs=state.queue.slice(0,quota);
   const next=windowSongs.find(song=>!state.queuePreparedCache.has(song)&&
     !state.queuePreloadSkipped.has(song));
@@ -5118,7 +5118,7 @@ const graphemeCount = s => {
 function resizeCanvas(){
   const r=ui.lyrics.getBoundingClientRect();
   if(!r.width||!r.height)return {w:0,h:0};
-  const dpr=Math.min(window.devicePixelRatio||1,2),w=Math.round(r.width*dpr),h=Math.round(r.height*dpr);
+  const dpr=Math.min(window.devicePixelRatio||1,isNativeAndroidTvMode()?1:2),w=Math.round(r.width*dpr),h=Math.round(r.height*dpr);
   if(ui.lyrics.width!==w||ui.lyrics.height!==h){ui.lyrics.width=w;ui.lyrics.height=h;}
   return {w,h};
 }
@@ -5231,7 +5231,7 @@ function drawLyrics(){
         for(let i=0;i<lines.length;i++){if(Number(lines[i].startTime)<=when)idx=i;else break;}
         const fontSize=Math.min(76,w*.062,h*.14);
         // Keep both lyric lines above the integrated transport/virtual keyboard.
-        const density=Math.min(window.devicePixelRatio||1,2);
+        const density=Math.min(window.devicePixelRatio||1,isNativeAndroidTvMode()?1:2);
         const transportBox=ui.stage.querySelector('.transport-panel')?.getBoundingClientRect();
         const transportHeight=transportBox?.height||0;
         const keyboard=ui.stage.querySelector('#virtual-keyboard');
@@ -5348,11 +5348,18 @@ function drawLyrics(){
   }catch(e){/* Preserve audio playback even if a malformed lyric line cannot draw. */}
   if(!player.paused&&!player.ended)scheduleLyricsDraw();
 }
-let lyricsFrame=0;
-window.XStageRefreshLyricsLayout=()=>scheduleLyricsDraw();
+let lyricsFrame=0,lastLyricPaint=0;
+window.XStageRefreshLyricsLayout=()=>{lastLyricPaint=0;scheduleLyricsDraw();};
 function scheduleLyricsDraw(){
   if(lyricsFrame)return;
-  lyricsFrame=requestAnimationFrame(()=>{lyricsFrame=0;drawLyrics();});
+  lyricsFrame=requestAnimationFrame(timestamp=>{
+    lyricsFrame=0;
+    // TV lyrics retain the actual audio clock and wipe position, while
+    // reducing full-screen canvas paints to 25 fps during audio priority.
+    const limited=isNativeAndroidTvMode()&&window.XStageTvPerformance?.audioPriority?.()&&!player.paused&&!player.ended;
+    if(limited&&lastLyricPaint&&timestamp-lastLyricPaint<40){scheduleLyricsDraw();return;}
+    lastLyricPaint=timestamp;drawLyrics();
+  });
 }
 for(const name of ['play','playing','pause','ended','seeked','timeupdate','loadedmetadata','emptied']){
   player.addEventListener(name,()=>{
