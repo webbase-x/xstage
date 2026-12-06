@@ -5716,3 +5716,26 @@ html body.xstage-native-tv.xstage-ui-v2 .stage #music-loader .music-loader-bars 
 html body.xstage-native-tv.xstage-ui-v2 .stage:has(#midi-keyboard-panel:not([hidden])) #music-loader{
   top:calc(var(--xs-top) + min(30dvh,215px) + 12px)!important;
 }
+
+/* Build 1248: TV song strip follows content, not the shared fixed transport height. */
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .transport-panel{
+  height:auto!important;min-height:0!important;max-height:none!important;
+  padding:5px 12px 5px!important;gap:0!important;
+}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .transport-now{
+  height:auto!important;min-height:0!important;margin:0!important;padding:0!important;
+}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .transport-song-info{
+  grid-template-areas:"title key" "timeline timeline"!important;
+  grid-template-rows:auto auto!important;row-gap:1px!important;align-items:center!important;
+  height:auto!important;min-height:0!important;margin:0!important;padding:0!important;
+}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only :is(.transport-song-detail,.transport-song-copy,.transport-song-title){
+  min-height:0!important;height:auto!important;margin:0!important;padding:0!important;
+}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only #now-playing{line-height:1.1!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only #now-artist{line-height:1.15!important;margin:0!important}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .transport-now .timeline{
+  margin:2px 0 0!important;padding:0!important;height:auto!important;min-height:0!important;
+}
+html body.xstage-native-tv.xstage-ui-v2 .stage.tv-display-only .tv-song-meta{align-self:center!important}

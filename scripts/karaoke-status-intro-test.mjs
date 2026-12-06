@@ -27,7 +27,7 @@ assert.equal(fn('B♭',2),'C');
 assert.equal(fn('Am',3),'Cm');
 assert.equal(fn('F♯',-1),'F');
 assert.equal(fn('unknown',2),'unknown');
-const drawStart=app.indexOf('function drawLyrics(){'),drawEnd=app.indexOf('let lyricsFrame=0;',drawStart);
+const drawStart=app.indexOf('function drawLyrics(){'),drawEnd=app.indexOf('let lyricsFrame=0,',drawStart);
 assert.ok(drawStart>=0&&drawEnd>drawStart);
 const painted=[];
 const song={title:'ทดสอบเพลง',artist:'ทดสอบศิลปิน',code:'100'};
@@ -35,10 +35,11 @@ const state={loading:true,preparingSong:song,current:{title:'เพลงก่�
 const player={currentTime:0,paused:true,ended:false};
 const ui={stage:{querySelector:()=>null,classList:{contains:()=>false}},lyrics:{getBoundingClientRect:()=>({width:380,height:670})}};
 const pen={clearRect(){}};
-const paint=new Function('ui','state','player','window','document','pen','resizeCanvas','drawLine','lineProgress','matchMedia','scheduleLyricsDraw',
- app.slice(drawStart,drawEnd)+';return drawLyrics;')(
+const lookupStart=app.indexOf('function findTimedLyricIndex('),lookupEnd=app.indexOf('// Fit a centered pair',lookupStart);
+const paint=new Function('ui','state','player','window','document','pen','resizeCanvas','drawLine','lineProgress','matchMedia','scheduleLyricsDraw','isNativeAndroidTvMode',
+ app.slice(lookupStart,lookupEnd)+app.slice(drawStart,drawEnd)+';return drawLyrics;')(
  ui,state,player,{devicePixelRatio:1},{body:{classList:{contains:()=>false}}},pen,()=>({w:380,h:670}),
- (...args)=>painted.push(args[0]),()=>0,()=>({matches:false}),()=>{});
+ (...args)=>painted.push(args[0]),()=>0,()=>({matches:false}),()=>{},()=>false);
 paint();
 assert.deepEqual(painted,[song.title,song.artist],'Song selection paints title/artist, not previous lyrics');
 painted.length=0;
@@ -51,3 +52,7 @@ painted.length=0;player.currentTime=14;pen.measureText=()=>({width:100});
 paint();
 assert.deepEqual(painted,['เริ่มร้อง','บรรทัดต่อไป'],'Timed lyrics replace intro without overlap');
 console.log('PASS: inline transposed key, stage title/artist intro, safe-area full-width mobile search');
+
+const compact=css.slice(css.lastIndexOf('/* Build 1248: TV song strip'));
+assert.ok(compact.includes('height:auto!important;min-height:0!important;max-height:none!important'));
+assert.ok(compact.includes('grid-template-rows:auto auto!important'));

@@ -19,11 +19,12 @@ class AudioContext{
     this.state='running';this.destination=new Node();
     this.audioWorklet={addModule:async()=>{}};
   }
-  createGain(){return new Node();}
+  createGain(){const n=new Node();AudioContext.gains.push(n);return n;}
   createDynamicsCompressor(){return new Node();}
   resume(){return Promise.resolve();}
   close(){return Promise.resolve();}
 }
+AudioContext.gains=[];
 class Synth{
   constructor(){
     synths++;
@@ -80,6 +81,11 @@ const player={
 };
 const first=ready.attach(player,{});
 assert.equal(first.scheduler,'audio-worklet');
+const master=AudioContext.gains[0];
+assert.ok(master.gain.value>0);
+player.volume=.25;listeners.get('volumechange')();assert.equal(master.gain.value,.25*.92);
+player.muted=true;listeners.get('volumechange')();assert.equal(master.gain.value,0);
+player.muted=false;player.volume=.75;listeners.get('volumechange')();assert.equal(master.gain.value,.75*.92);
 const fill=first.beginTransitionFill();
 assert.equal(typeof fill.prepareNextMidi,'function');
 assert.ok(drums>0,'Actual GM drum notes bridge the end of the first song');
@@ -118,3 +124,14 @@ const tvSecond=tvNext.attach(player,{});tvFill.stop();
 assert.equal(synths,synthBefore);assert.equal(bankLoads,bankBefore);
 tvSecond.dispose();assert.equal(listeners.size,0);
 console.log('PASS: TV silent medley handoff reuses the same synthesizer and bank');
+
+// TV count-in uses the same bank, bounded delay and no synth allocation.
+const aligned=await scope.XStageProMidi.prepare(midi(7),bank);
+const alignedFirst=aligned.attach(player,{}),previousDrums=drums,previousSynths=synths;
+const alignedFill=alignedFirst.beginTransitionFill({rhythm:true,alignNextBeat:true});
+assert.ok(drums>previousDrums);
+const alignedNext=await alignedFill.prepareNextMidi(midi(8),bank);
+assert.equal(alignedNext,aligned);assert.equal(synths,previousSynths);
+const alignedSecond=alignedNext.attach(player,{});alignedFill.stop();alignedSecond.dispose();
+assert.equal(listeners.size,0);
+console.log('PASS: bounded TV count-in and live MIDI master gain');

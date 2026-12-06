@@ -291,6 +291,7 @@
       const max=action==='seek-position'?1000:100,n=Number(value);
       if(!el||el.disabled||typeof value!=='number'||!Number.isInteger(n)||n<0||n>max)
         throw Error('ค่าหรือตำแหน่งการเล่นไม่พร้อม');
+      if(action==='volume-set'&&typeof player!=='undefined')player.muted=false;
       el.value=String(n);el.dispatchEvent(new Event('input',{bubbles:true}));
       return 'ส่งค่าควบคุมไปยังจอ TV แล้ว';
     }
@@ -479,7 +480,7 @@
     else if(action==='next')playNext();
     else if(action==='volume-up'||action==='volume-down'){
       const next=Math.max(0,Math.min(100,Math.round(Number(ui.volume.value)||0)+(action==='volume-up'?5:-5)));
-      ui.volume.value=String(next);ui.volume.dispatchEvent(new Event('input',{bubbles:true}));audio.muted=false;
+      audio.muted=false;ui.volume.value=String(next);ui.volume.dispatchEvent(new Event('input',{bubbles:true}));
     }else if(action==='mute')audio.muted=!audio.muted;
     else if(action==='fullscreen-on')void setHostFullscreen(true,conn);
     else if(action==='fullscreen-off')void setHostFullscreen(false,conn);

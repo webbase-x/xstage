@@ -1245,7 +1245,16 @@ const player=new Proxy(nativePlayer,{
   set(target,prop,value){
     if(midiTransport.active){
       if(prop==='currentTime'){midiTransport.seek(value);return true;}
-      if(prop==='volume'){midiTransport.volume=Math.max(0,Math.min(1,Number(value)||0));return true;}
+      if(prop==='volume'){
+        const next=Math.max(0,Math.min(1,Number(value)||0));
+        if(next!==midiTransport.volume){midiTransport.volume=next;midiTransport.emit('volumechange');}
+        return true;
+      }
+      if(prop==='muted'){
+        const next=!!value;
+        if(target.muted!==next){target.muted=next;midiTransport.emit('volumechange');}
+        return true;
+      }
       if(prop==='playbackRate'){midiTransport.position=midiTransport.time();midiTransport.rate=Number(value)||1;midiTransport.startedAt=performance.now();midiTransport.emit('ratechange');return true;}
       if(prop==='loop'){midiTransport.loop=!!value;return true;}
     }
@@ -4592,7 +4601,7 @@ function playNext(){
     // next song's preparation. It is detached from the old transport and
     // stops when the new audio begins (or after its own safety timeout).
     try{
-      const fill=state.liveMidiPlayback?.beginTransitionFill?.({rhythm:!nativeTv});
+      const fill=state.liveMidiPlayback?.beginTransitionFill?.({rhythm:true,alignNextBeat:nativeTv&&!!readyMidi?.byteLength});
       if(fill?.stop){
         state.transitionFill=fill;
         state.liveMidiPlayback=null;

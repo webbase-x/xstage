@@ -167,3 +167,11 @@ console.log('PASS: natural MIDI song end hands queued song to playSong and clear
  const changed={...packet,queue:[{title:'B'}]};assert.equal(compact(entry,changed,300),changed);
  assert.equal(compact(entry,changed,10400),changed);
 }
+
+// MIDI Proxy must emit the same real volume event as a native media element.
+{
+ const events=[];native.addEventListener('volumechange',()=>events.push({volume:player.volume,muted:player.muted}));
+ midiTransport.begin(20);player.volume=.3;player.muted=true;player.muted=false;player.volume=.8;
+ assert.deepEqual(events,[{volume:.3,muted:undefined},{volume:.3,muted:true},{volume:.3,muted:false},{volume:.8,muted:false}]);
+ midiTransport.clear();
+}

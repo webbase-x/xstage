@@ -378,7 +378,7 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
           updateVolume();
         };
         const listeners=[['play',play],['pause',pause],['ended',pause],
-          ['seeking',seek],['ratechange',rate],['xstage-midi-transpose',change]];
+          ['seeking',seek],['ratechange',rate],['volumechange',updateVolume],['xstage-midi-transpose',change]];
         for(const [name,fn] of listeners)player.addEventListener(name,fn);
         scope.document?.addEventListener?.('visibilitychange',visibility);
         scope.addEventListener?.('focus',visibility);
@@ -399,7 +399,7 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
           try{sequencer.pause();}catch{}
           detachPlayback();dispose();
         };
-        const beginTransitionFill=({rhythm=true}={})=>{
+        const beginTransitionFill=({rhythm=true,alignNextBeat=false}={})=>{
           if(disposed||stopped||fullyReleased)return null;
           let transferred=false;
           stopped=true;started=false;
@@ -413,11 +413,12 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
             void mediaOutput?.resume?.();
           }catch{}
           let last=-1;
-          const start=Date.now();
+          let period=bridgeBeat/Math.max(.25,Number(player.playbackRate)||1);
+          let start=Date.now();
           const tick=()=>{
             if(fullyReleased||disposed)return;
             const elapsed=(Date.now()-start)/1000;
-            const index=Math.floor(elapsed/bridgeBeat);
+            const index=Math.floor(elapsed/period);
             if(index!==last){
               last=index;
               beat(index);
@@ -455,6 +456,32 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{}}={}){
             await loadSequencerSong(binary,nextSignal,'xstage-midi-handoff-song-ready');
             if(nextSignal?.aborted)throw new DOMException('ยกเลิก','AbortError');
             if(fullyReleased||disposed)throw Error('ยกเลิกการส่งต่อ SoundFont แล้ว');
+            if(rhythm&&alignNextBeat){
+              // Enter the next song on a count-in beat at its own initial tempo.
+              // One bounded beat only; no new synth or extra audio buffer.
+              let initialTempo=500000;
+              for(const point of newParsed.tempoMap||[]){
+                if(Number(point.seconds)>0)break;
+                if(Number(point.tempo)>=10000&&Number(point.tempo)<=10000000)initialTempo=Number(point.tempo);
+              }
+              period=clamp(initialTempo/1000000,.28,1.15)/Math.max(.25,Number(player.playbackRate)||1);
+              period=Math.min(period,1.15);
+              start=Date.now();last=-1;
+              tick();
+              await new Promise((resolve,reject)=>{
+                let timer;
+                const cleanup=()=>{clearTimeout(timer);nextSignal?.removeEventListener?.('abort',abort);};
+                const abort=()=>{cleanup();reject(new DOMException('Aborted','AbortError'));};
+                if(nextSignal?.aborted){abort();return;}
+                nextSignal?.addEventListener?.('abort',abort,{once:true});
+                timer=setTimeout(()=>{cleanup();resolve();},Math.round(period*1000));
+              });
+              if(nextSignal?.aborted||fullyReleased||disposed)throw new DOMException('Aborted','AbortError');
+              stopBridgeTimer();
+              for(const timer of noteOffTimers)clearTimeout(timer);
+              noteOffTimers.clear();
+              for(const note of [36,38,42])try{synth.noteOff(9,note);}catch{}
+            }
             parsed=newParsed;
             sequencer.loopCount=0;
             transferred=true;
