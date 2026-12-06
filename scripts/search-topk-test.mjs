@@ -66,3 +66,21 @@ for(const query of ['น้ำตาโนราห์','น้ำตา โน�
   assert.deepEqual(Array.from(hits.results,r=>r.song.code).sort(),['1','2','3','4','5']);
   const pager=pagerFactory(aliases,query);assert.equal(pager.total,5);assert.equal(pager.next().length,5);assert.equal(pager.hasMore,false);
 }
+
+const partialSongs=[
+  {code:'A',title:'น้ำตาโนราห์',artist:'ศิลปินหนึ่ง'},
+  {code:'B',title:'เพลงน้ำตา โนราห์ จากแดนใต้',artist:'ศิลปินสอง'},
+  {code:'C',title:'โนราห์รำกลางสายฝน',artist:'ศิลปินสาม'},
+  {code:'D',title:'น้ำตาเทียน',artist:'ศิลปินสี่'},
+  {code:'E',title:'โนราห์กับน้ำตา',artist:'ศิลปินห้า'}
+];
+for(const [query,expected] of [['โนราห์',['A','B','C','E']],['ตาโนรา',['A','B']],['นําตา โนรา',['A','B','E']],['น้ำตา ราห์',['A','B','E']]]){
+  const result=ctx.__rank(partialSongs,query,10);
+  assert.deepEqual(Array.from(result.results,r=>r.song.code).sort(),expected.slice().sort(),query);
+  const pager=pagerFactory(partialSongs,query);
+  assert.equal(pager.total,expected.length);
+  assert.deepEqual(Array.from(pager.next(),x=>x.code),Array.from(result.results,r=>r.song.code));
+}
+assert.equal(ctx.__rank(partialSongs,'น้ำตาโนราห์',10).results[0].song.code,'A');
+assert.ok(ctx.__rank(partialSongs,'น้ำตา ราห์',10).results.findIndex(r=>r.song.code==='A')<
+          ctx.__rank(partialSongs,'น้ำตา ราห์',10).results.findIndex(r=>r.song.code==='E'),'Ordered title fragments rank above reverse order');
