@@ -6,13 +6,23 @@
 'use strict';
 const MiB=1048576,MAX_CACHE=512*MiB,RESERVE=32*MiB;
 const pending=new Map();
+function revision(media){
+  const modified=String(media?.modifiedTime||'');
+  if(media?.cacheMode==='path-size-v1'){
+    // A verified Drive binding is required; do not trust song titles alone.
+    if(!String(media.path||'').startsWith('SONGS/')||!Number.isFinite(Date.parse(modified)))return '';
+    return 'revision:'+modified;
+  }
+  const hash=String(media?.md5Checksum||'').toLowerCase();
+  if(/^[a-f0-9]{32}$/.test(hash))return 'md5:'+hash;
+  return Number.isFinite(Date.parse(modified))?'revision:'+modified:'';
+}
 function cacheable(media){
-  return /^[A-Za-z0-9_-]{5,256}$/.test(String(media?.fileId||''))&&
-    /^[a-f0-9]{32}$/i.test(String(media?.md5Checksum||''))&&
+  return /^[A-Za-z0-9_-]{5,256}$/.test(String(media?.fileId||''))&&!!revision(media)&&
     Number.isSafeInteger(Number(media?.size))&&Number(media.size)>0&&Number(media.size)<=MAX_CACHE;
 }
 function available(){
-  return !!(scope.caches&&scope.crypto?.subtle&&scope.XStageImportCore?.MD5&&
+  return !!(scope.caches&&scope.crypto?.subtle&&
     typeof scope.TransformStream==='function'&&typeof scope.Response==='function');
 }
 function check(signal,current){
@@ -25,7 +35,13 @@ async function cacheName(owner){
 }
 function mediaKey(media){
   const url=new URL('./__xstage_private_media__/'+encodeURIComponent(media.fileId),scope.location.href);
-  url.searchParams.set('md5',String(media.md5Checksum).toLowerCase());
+  const rev=revision(media);
+  if(rev.startsWith('md5:'))url.searchParams.set('md5',rev.slice(4));
+  else{
+    url.searchParams.set('revision',rev.slice(9));
+    url.searchParams.set('path',String(media.path||''));
+    url.searchParams.set('song',String(media.cacheSongCode||''));
+  }
   url.searchParams.set('bytes',String(media.size));
   return url.href;
 }
@@ -129,33 +145,39 @@ async function resumeRaw(owner,media,rangeFetcher,signal,current){
   });
 }
 async function fill(cache,key,media,fetcher,signal,current,protectedKeys,owner,rangeFetcher){
-  const size=Number(media.size),expected=String(media.md5Checksum).toLowerCase();
+  const size=Number(media.size),rev=revision(media),expected=rev.startsWith('md5:')?rev.slice(4):'';
+  if(expected&&!scope.XStageImportCore?.MD5)return false;
   if(!await reserve(cache,size,protectedKeys))return false;
   check(signal,current);
-  const partial=await resumeRaw(owner,media,rangeFetcher,signal,current);
+  // Only legacy hash-verified files may resume a partial transfer. The
+  // revision path streams a fresh complete file without calculating MD5.
+  const partial=expected?await resumeRaw(owner,media,rangeFetcher,signal,current):null;
   const response=partial?.response||await fetcher();
-  if(!response?.body?.pipeThrough||!response.ok)return false;
+  if(!response?.body?.pipeThrough||!response.ok||response.status!==200){try{await response?.body?.cancel?.();}catch{}return false;}
+  const advertised=Number(response.headers?.get?.('Content-Length')||0);
+  if(advertised&&advertised!==size){try{await response.body.cancel();}catch{}throw Error('Private media size mismatch');}
   let streamError=null,received=0;
-  const hash=new scope.XStageImportCore.MD5();
+  const hash=expected?new scope.XStageImportCore.MD5():null;
   const verified=response.body.pipeThrough(new scope.TransformStream({
     transform(chunk,controller){
       try{
         check(signal,current);
         received+=chunk.byteLength;
         if(received>size)throw Error('Private media size mismatch');
-        hash.append(chunk);
+        hash?.append(chunk);
         controller.enqueue(chunk);
       }catch(error){streamError=error;throw error;}
     },
     flush(){
       try{
         check(signal,current);
-        if(received!==size||hash.end()!==expected)throw Error('Private media MD5/size mismatch');
+        if(received!==size||(hash&&hash.end()!==expected))throw Error(expected?'Private media MD5/size mismatch':'Private media size mismatch');
       }catch(error){streamError=error;throw error;}
     }
   }));
   const headers={'Content-Type':response.headers?.get?.('Content-Type')||'application/octet-stream',
-    'Content-Length':String(size),'X-XStage-Verified-MD5':expected};
+    'Content-Length':String(size),'X-XStage-Media-Revision':rev};
+  if(expected)headers['X-XStage-Verified-MD5']=expected;
   try{
     await cache.put(key,new scope.Response(verified,{status:200,headers}));
     check(signal,current);
@@ -170,13 +192,17 @@ async function fill(cache,key,media,fetcher,signal,current,protectedKeys,owner,r
 }
 async function getOrFetch({owner,media,fetcher,rangeFetcher,signal,current=()=>true,pinned=[],cacheOnly=false}){
   check(signal,current);
+  // Keep the key and expected revision immutable while the asynchronous fill runs.
+  media={...media};
   if(!owner||!available()||!cacheable(media))return cacheOnly?null:fetcher();
   let name,cache,key;
   try{
     name=await cacheName(owner);cache=await scope.caches.open(name);key=mediaKey(media);
     const hit=await cache.match(key);
     check(signal,current);
-    if(hit&&hit.headers.get('X-XStage-Verified-MD5')===String(media.md5Checksum).toLowerCase()&&
+    const rev=revision(media);
+    if(hit&&(hit.headers.get('X-XStage-Media-Revision')===rev||
+      (rev.startsWith('md5:')&&hit.headers.get('X-XStage-Verified-MD5')===rev.slice(4)))&&
       Number(hit.headers.get('Content-Length'))===Number(media.size))return hit;
     if(hit)await cache.delete(key);
   }catch(error){

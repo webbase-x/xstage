@@ -175,3 +175,41 @@ console.log('PASS: menu MIDI keyboard, no stage toolbar button, PC instrument pa
   }
   assert.ok(app.includes('lyricCenter=w/2;lyricWidth=w*.91'));
 }
+
+// The owner can set the switch while idle; the next MIDI track follows it.
+{
+ const piano=browser.XStageMIDIPiano;
+ piano.setSong({bytes:null});assert.equal(piano.isEnabled(),false);
+ assert.equal(piano.setVisible(true),true);assert.equal(piano.isEnabled(),true);
+ assert.equal(elements['midi-keyboard-panel'].hidden,true);
+ piano.setSong({bytes:Uint8Array.of(1),parsedMidi:{notes:[]}});
+ assert.equal(elements['midi-keyboard-panel'].hidden,false);
+ piano.setVisible(false);assert.equal(piano.isEnabled(),false);
+ assert.equal(elements['midi-piano-keys'].children.length,0);
+ piano.setSong({bytes:Uint8Array.of(2)});assert.equal(elements['midi-keyboard-panel'].hidden,true);
+}
+// Binary lookup includes duplicate timestamps and backward seeks.
+{
+ const a=app.indexOf('function findTimedLyricIndex('),b=app.indexOf('// Fit a centered pair',a);
+ const find=new Function(app.slice(a,b)+'return findTimedLyricIndex;')();
+ const lines=[0,1,1,4,8].map(startTime=>({startTime}));
+ assert.equal(find(lines,-1),-1);assert.equal(find(lines,1),2);assert.equal(find(lines,10),4);assert.equal(find(lines,.5),0);assert.equal(find([],3),-1);
+ const css=read('xstage-ux.css');assert.ok(css.includes('z-index:110!important'));assert.ok(css.includes('.transport-panel #xstage-midi-engine-status'));
+}
+
+// The lightweight TV indicator remains visible for actual queued preparation.
+{
+ const a=app.indexOf('function syncPreloadIndicator(){'),b=app.indexOf('window.XStageSyncPreloadIndicator=',a);
+ const flags=new Map(),attrs=new Map();
+ const model={loading:false,queuePreload:null,diskQueueTask:null,medleyPrefetch:null};
+ const loader={getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v)};
+ let layoutRefreshes=0;
+ const sync=new Function('state','document','ui','isNativeAndroidTvMode','window',app.slice(a,b)+'return syncPreloadIndicator;')(model,{getElementById:()=>loader},{stage:{classList:{toggle:(k,v)=>flags.set(k,v)}}},()=>true,{XStageRefreshLyricsLayout:()=>{layoutRefreshes++;}});
+ sync();assert.equal(attrs.get('aria-hidden'),'true');
+ model.queuePreload={};sync();assert.equal(flags.get('queue-preloading'),true);assert.equal(attrs.get('aria-hidden'),'false');
+ model.queuePreload=null;model.diskQueueTask={};sync();assert.equal(attrs.get('aria-hidden'),'false');
+ model.diskQueueTask=null;sync();assert.equal(attrs.get('aria-hidden'),'true');
+ model.loading=true;sync();assert.equal(attrs.get('aria-hidden'),'false');
+ const refreshCount=layoutRefreshes;sync();assert.equal(layoutRefreshes,refreshCount,'unchanged indicator must not repaint lyrics');
+ console.log('PASS: preload graphic follows foreground and background tasks');
+}

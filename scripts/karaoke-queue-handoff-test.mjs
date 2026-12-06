@@ -153,3 +153,17 @@ console.log('PASS: natural MIDI song end hands queued song to playSong and clear
  }
  console.log('PASS: stale queue downloads cancelled, memory pressure abort, legacy preload preferences limited to one song');
 }
+
+// A compact status is opt-in; periodic full packets repair missing updates.
+{
+ const host=fs.readFileSync(new URL('../stage-controls.js',import.meta.url),'utf8');
+ const a=host.indexOf('  function compactPeriodicStatus('),b=host.indexOf('  function broadcastStatus(){',a);
+ assert.ok(a>=0&&b>a);
+ const compact=new Function(host.slice(a,b)+'return compactPeriodicStatus;')();
+ const packet={role:'owner',queueCount:1,queue:[{title:'A'}],activeRequests:[{title:'A',state:'queued'}],requestStatuses:[],currentTime:1};
+ assert.equal(compact({},packet,100),packet);
+ const entry={compactStatus:true};assert.equal(compact(entry,packet,100),packet);
+ const next=compact(entry,{...packet,currentTime:2},200);assert.equal(next.queue,undefined);assert.equal(next.currentTime,2);
+ const changed={...packet,queue:[{title:'B'}]};assert.equal(compact(entry,changed,300),changed);
+ assert.equal(compact(entry,changed,10400),changed);
+}

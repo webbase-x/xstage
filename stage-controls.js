@@ -157,9 +157,9 @@
   async function ensureRemoteLibraries(){
     if(typeof Peer==='function'&&typeof QRCode!=='undefined')return;
     remoteLibrariesPromise ||= (async()=>{
-      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1246','xstage-peerjs',()=>typeof Peer==='function');
+      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1247','xstage-peerjs',()=>typeof Peer==='function');
       if(typeof window.XStageEnsureQrLibrary==='function')await window.XStageEnsureQrLibrary();
-      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1246','xstage-qrcode',()=>typeof QRCode!=='undefined');
+      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1247','xstage-qrcode',()=>typeof QRCode!=='undefined');
     })();
     try{await remoteLibrariesPromise;}
     catch(error){remoteLibrariesPromise=null;throw error;}
@@ -335,7 +335,8 @@
       duration:Number.isFinite(duration)?duration:0,fullscreen:document.fullscreenElement===stage,
       keyboardVisible:entry?.role==='owner'&&!keyboard.hidden,
       midiKeyboardVisible:entry?.role==='owner'&&!!byId('midi-keyboard-panel')&&!byId('midi-keyboard-panel').hidden,
-      midiKeyboardAvailable:entry?.role==='owner'&&!!byId('midi-keyboard-toggle')&&!byId('midi-keyboard-toggle').hidden,
+      midiKeyboardAvailable:entry?.role==='owner'&&!!byId('midi-keyboard-panel'),
+      midiKeyboardEnabled:entry?.role==='owner'&&!!(window.XStageMIDIPiano?.isEnabled?.()??(byId('midi-keyboard-panel')&&!byId('midi-keyboard-panel').hidden)),
       fullscreenPending,pairingPaused,permissions:{...entryPermissions(entry)}};
   }
   // Reap abandoned channels so repeated mobile sleep/reconnect cannot fill the 12-slot limit.
@@ -344,6 +345,15 @@
       const ttl=entry.approved?120000:entry.setupHello?300000:60000;
       if(now-entry.lastSeenAt>ttl){active.connections.delete(conn);try{conn.close();}catch{}}
     }
+  }
+  function compactPeriodicStatus(entry,packet,now=Date.now()){
+    if(!entry.compactStatus)return packet;
+    const signature=JSON.stringify([packet.role,packet.queueCount,packet.queue,packet.activeRequests,packet.requestStatuses]);
+    if(signature!==entry.lastQueueSignature||now-(entry.lastFullQueueAt||0)>=10000){
+      entry.lastQueueSignature=signature;entry.lastFullQueueAt=now;return packet;
+    }
+    const compact={...packet};delete compact.queue;delete compact.activeRequests;delete compact.requestStatuses;
+    return compact;
   }
   function broadcastStatus(){
     if(!session)return;
@@ -354,7 +364,7 @@
         promoteRedirectOwner(entry,entry.loginClaim);
       }else if(entry.approved){
         if(entry.role==='owner'&&entry.ownerSub!==String(state.accountSub||'')){revokeOwnerResume(entry);entry.role='guest';send(entry.conn,{type:'role',role:'guest',signedOut:true,message:'บัญชี Google บนจอเปลี่ยนแล้ว'});}
-        send(entry.conn,snapshot(entry));
+        send(entry.conn,compactPeriodicStatus(entry,snapshot(entry)));
       }
     }
   }
@@ -547,9 +557,14 @@
       }else if(action==='midi-keyboard-visible'){
         if(typeof value!=='boolean')throw Error('สถานะ MIDI ไม่ถูกต้อง');
         const panel=byId('midi-keyboard-panel'),trigger=byId('midi-keyboard-toggle');
-        if(!panel||!trigger||value&&trigger.hidden)throw Error('ยังไม่มีเพลง MIDI พร้อมใช้งาน');
-        if(value===panel.hidden){if(typeof window.XStageMIDIPiano?.setVisible==='function')window.XStageMIDIPiano.setVisible(value);else if(value)trigger.click();else window.XStageMIDIPiano?.close();}
-        if(value===panel.hidden)throw Error('ไม่สามารถเปลี่ยนสถานะคีย์บอร์ด MIDI');
+        if(!panel||!trigger)throw Error('ระบบคีย์บอร์ด MIDI ไม่พร้อม');
+        if(typeof window.XStageMIDIPiano?.setVisible==='function'){
+          if(!window.XStageMIDIPiano.setVisible(value))throw Error('ไม่สามารถเปลี่ยนสถานะคีย์บอร์ด MIDI');
+        }else{
+          if(value&&trigger.hidden)throw Error('ยังไม่มีเพลง MIDI พร้อมใช้งาน');
+          if(value===panel.hidden){if(value)trigger.click();else window.XStageMIDIPiano?.close();}
+          if(value===panel.hidden)throw Error('ไม่สามารถเปลี่ยนสถานะคีย์บอร์ด MIDI');
+        }
         adminResult(entry,action,true,value?'แสดงคีย์บอร์ด MIDI แล้ว':'ซ่อนคีย์บอร์ด MIDI แล้ว');broadcastStatus();return;
       }
       else if(action==='stage-pop')clickHost('pc-stage-pop');
@@ -762,6 +777,7 @@
             return;
           }
           if(msg.type!=='hello'||msg.key!==active.secret||pairingPaused){conn.close();return;}
+          entry.compactStatus=msg.compactStatus===true;
           if(nativeTvMode&&active.webLogin&&!redirectAccountReady()){
             if(Date.now()>active.loginExpires||!/^[a-f0-9]{64}$/.test(String(msg.claim||''))){conn.close();return;}
             entry.setupHello=true;entry.loginClaim=String(msg.claim);

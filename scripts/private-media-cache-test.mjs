@@ -76,3 +76,17 @@ assert.equal(await (await request('owner:resume',{rangeFetcher})).text(),'MIDI t
 assert.deepEqual(offsets,[0,6]);
 assert.equal(disk.size,0,'partial removed only after full verified cache commit');
 console.log('PASS: media prefix survives interrupted download, HTTP 206 resumes and verifies');
+
+// Revision cache supports verified PC path/size rows without MD5, with exact byte length and account isolation.
+const portable={fileId:'portable001',path:'SONGS/P/P001.xmid',cacheSongCode:'P001',cacheMode:'path-size-v1',size:bytes.length,modifiedTime:'2026-12-06T12:00:00Z'};
+const before=fetches;
+assert.equal(api.cacheable(portable),true);
+assert.equal(api.cacheable({...portable,modifiedTime:''}),false);
+assert.equal(await (await request('owner:portable',{media:portable,cacheOnly:true})).text(),'MIDI test payload');
+assert.equal(await (await request('owner:portable',{media:portable})).text(),'MIDI test payload');
+assert.equal(fetches,before+1);
+assert.equal(await (await request('owner:portable',{media:{...portable,modifiedTime:'2026-12-06T12:01:00Z'}})).text(),'MIDI test payload');
+assert.equal(fetches,before+2,'same size but new revision must fetch again');
+await assert.rejects(request('owner:portable-bad',{media:portable,fetcher:async()=>new Response(bytes.slice(0,2))}),/size mismatch/);
+assert.equal(await request('owner:portable-unknown',{media:{...portable,modifiedTime:''},cacheOnly:true}),null);
+console.log('PASS: path/revision cache, no MD5, reuse, revision invalidation and truncated response rejection');
