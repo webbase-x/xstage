@@ -3402,6 +3402,7 @@ function normalizeSearchText(value){
   return String(value??'')
     .normalize('NFKC')
     .toLocaleLowerCase('th')
+    .replace(/[\u200B\u200C\u200D\uFEFF]/g,'')
     .replace(/\s+/g,' ')
     .trim();
 }
@@ -3414,7 +3415,8 @@ function indexedSongs(songs){
     const code=normalizeSearchText(song?.code);
     const title=normalizeSearchText(song?.title);
     const artist=normalizeSearchText(song?.artist);
-    return {song,index,code,title,artist,combined:[code,title,artist].filter(Boolean).join(' ')};
+    return {song,index,code,title,artist,combined:[code,title,artist].filter(Boolean).join(' '),
+      compact:[code,title,artist].map(v=>v.replace(/ /g,'')).join(' ')};
   });
   return searchIndex;
 }
@@ -3431,6 +3433,9 @@ function searchScore(entry,term,words){
   if(entry.artist.includes(term))return 70;
   if(entry.code.includes(term))return 80;
   if(entry.combined.includes(term))return 90;
+  const compact=term.replace(/ /g,'');
+  if(compact&&String(entry.compact||'').includes(compact))return 90;
+  if(words.length>1&&words.every(word=>entry.combined.includes(word)||String(entry.compact||'').includes(word)))return 90;
   return Number.POSITIVE_INFINITY;
 }
 function rankedSearchEntries(songs,rawTerm,maxResults=5){
