@@ -6055,6 +6055,7 @@ function androidTvUpdatePanel(){
     '<h2 id="android-tv-update-title">มี X-Stage เวอร์ชันใหม่</h2>'+
     '<p id="android-tv-update-version" class="android-tv-update-version"></p>'+
     '<p id="android-tv-update-status" class="android-tv-update-status">พร้อมอัปเดต</p>'+
+    '<small id="android-tv-update-recovery" hidden>ไม่ต้องถอนแอป · เปิดเว็บไซต์ X-Stage ในเบราว์เซอร์ภายนอก ดาวน์โหลด APK TV แล้วติดตั้งทับ หาก Android ปฏิเสธ ให้หยุดและเก็บแอปเดิมไว้</small>'+
     '<div class="android-tv-update-actions">'+
       '<button id="android-tv-update-now" type="button">อัปเดตตอนนี้</button>'+
       '<button id="android-tv-update-later" type="button">ภายหลัง</button>'+
@@ -6069,6 +6070,8 @@ function androidTvUpdatePanel(){
   $('android-tv-update-now')?.addEventListener('click',()=>{
     if(nativeUpdateInstalling)return;
     nativeUpdateInstalling=true;
+    nativeUpdateErrorBuild=0;
+    const recovery=$('android-tv-update-recovery');if(recovery)recovery.hidden=true;
     $('android-tv-update-title').textContent='ขั้นที่ 2/2 · กำลังอัปเดต X-Stage';
     const later=$('android-tv-update-later');if(later)later.hidden=true;
     const button=$('android-tv-update-now');
@@ -6092,6 +6095,7 @@ function androidTvUpdatePanel(){
 let nativeUpdateDismissedBuild=0;
 let nativeUpdateManualCheck=false;
 let nativeUpdateInstalling=false;
+let nativeUpdateErrorBuild=0;
 window.XStageAndroidUpdateAvailable=(version,build)=>{
   if(!androidTvNativeBridgeReady()||nativeUpdateInstalling)return;
   const manuallyChecked=nativeUpdateManualCheck;
@@ -6102,7 +6106,8 @@ window.XStageAndroidUpdateAvailable=(version,build)=>{
   const previous=state.nativeUpdateAvailable;
   const newlyPublished=!previous||previous.build!==next.build||previous.version!==next.version;
   state.nativeUpdateAvailable=next;
-  state.nativeUpdateStatus='พบ X-Stage v'+next.version+' · Build '+next.build+' พร้อมอัปเดต';
+  if(newlyPublished)nativeUpdateErrorBuild=0;
+  if(nativeUpdateErrorBuild!==next.build)state.nativeUpdateStatus='พบ X-Stage v'+next.version+' · Build '+next.build+' พร้อมอัปเดต';
   // Status snapshots advertise each available build to the Owner remote.
   // A recurring check of the SAME build must not reopen a dismissed notice.
   if(!newlyPublished&&!manuallyChecked)return;
@@ -6117,7 +6122,8 @@ window.XStageAndroidUpdateAvailable=(version,build)=>{
   $('android-tv-update-title').textContent='ขั้นที่ 1/2 · พบ X-Stage รุ่นใหม่ · Build '+next.build;
   const later=$('android-tv-update-later');if(later)later.hidden=false;
   $('android-tv-update-version').textContent='ปัจจุบัน '+current+' → ใหม่ v'+next.version+' (Build '+next.build+')';
-  $('android-tv-update-status').textContent=active
+  const recovery=$('android-tv-update-recovery');if(recovery)recovery.hidden=nativeUpdateErrorBuild!==next.build||!!window.XStageAndroid?.usesGooglePlayUpdates?.()||!/ลายเซ็น|เปิดตัวติดตั้ง/.test(state.nativeUpdateStatus);
+  $('android-tv-update-status').textContent=nativeUpdateErrorBuild===next.build?state.nativeUpdateStatus:active
     ?'เพลงกำลังเล่นต่อเนื่อง · เลือกอัปเดตตอนนี้หรือภายหลัง'
     :'มีรุ่นใหม่พร้อมติดตั้ง';
   const button=$('android-tv-update-now');
@@ -6140,6 +6146,7 @@ window.XStageAndroidUpdateError=message=>{
   state.nativeUpdateStatus=String(message||'อัปเดตไม่สำเร็จ');
   window.dispatchEvent(new CustomEvent('xstage:native-update-status',{detail:{message:state.nativeUpdateStatus,error:true}}));
   const wasUserInitiated=nativeUpdateManualCheck||nativeUpdateInstalling;
+  if(wasUserInitiated)nativeUpdateErrorBuild=Number(state.nativeUpdateAvailable?.build)||0;
   nativeUpdateManualCheck=false;
   nativeUpdateInstalling=false;
   const panel=androidTvUpdatePanel();
@@ -6148,6 +6155,8 @@ window.XStageAndroidUpdateError=message=>{
   if(!wasUserInitiated&&panel.hidden)return;
   panel.hidden=false;
   $('android-tv-update-status').textContent=state.nativeUpdateStatus;
+  const recovery=$('android-tv-update-recovery');
+  if(recovery)recovery.hidden=!!window.XStageAndroid?.usesGooglePlayUpdates?.()||!/ลายเซ็น|เปิดตัวติดตั้ง/.test(state.nativeUpdateStatus);
   const later=$('android-tv-update-later');if(later)later.hidden=false;
   const button=$('android-tv-update-now');
   if(button){button.disabled=false;button.textContent='ลองอัปเดตอีกครั้ง';}
@@ -6157,6 +6166,7 @@ window.XStageAndroidNoUpdate=()=>{
   nativeUpdateManualCheck=false;
   nativeUpdateInstalling=false;
   state.nativeUpdateAvailable=null;
+  nativeUpdateErrorBuild=0;
   state.nativeUpdateStatus='X-Stage เป็นเวอร์ชันล่าสุดแล้ว';
   window.dispatchEvent(new CustomEvent('xstage:native-update-status',{detail:{message:state.nativeUpdateStatus}}));
   // Show update notice on the TV itself as well as the Owner remote.

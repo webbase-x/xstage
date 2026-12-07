@@ -196,3 +196,34 @@ assert.ok(otaSource.includes('.equals(new HashSet<>(Arrays.asList(newSigners)))'
 const permissionResume=otaSource.slice(otaSource.indexOf('void onResume()'),otaSource.indexOf('void startMonitoring()'));
 assert.ok(permissionResume.includes('waitingInstallPermission = false;')&&permissionResume.includes('ยังไม่ได้อนุญาตติดตั้ง APK'));
 console.log('PASS: native OTA package/version/signer and denied permission source contracts');
+
+// PackageManager compatibility must distinguish unavailable certificates
+// from genuine signer disagreement. Never retry a mismatch as legacy.
+{
+ const identity=otaSource.slice(otaSource.indexOf('private void verifyInstalledUpdateIdentity'),otaSource.indexOf('private void launchInstaller'));
+ assert.ok(identity.includes('if (!hasSigners(oldSigners) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)'));
+ assert.ok(identity.includes('if (!hasSigners(newSigners) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)'));
+ assert.ok(identity.includes('pm.getPackageArchiveInfo(file.getAbsolutePath(), PackageManager.GET_SIGNATURES)'));
+ assert.ok(identity.includes('legacy.getLongVersionCode() == expectedBuild'));
+ assert.ok(identity.indexOf('if (!hasSigners(oldSigners) || !hasSigners(newSigners))')<identity.indexOf('if (!new HashSet<>(Arrays.asList(oldSigners))'));
+ assert.ok(identity.includes('Android อ่านลายเซ็น '));
+ assert.ok(identity.includes('ลายเซ็น APK ไม่ตรงกับรุ่นที่ติดตั้งจริง'));
+ assert.ok(identity.includes('if (signature == null) return false;'));
+ console.log('PASS: native OTA missing-signer fallback and mismatch fail-closed contracts');
+}
+
+{
+ const resume=otaSource.slice(otaSource.indexOf('void onResume()'),otaSource.indexOf('void startMonitoring()'));
+ const launch=otaSource.slice(otaSource.indexOf('private void launchInstaller'),otaSource.indexOf('private void failDownload'));
+ assert.ok(resume.includes('if (installerLaunched && installerLeftActivity)'));
+ assert.ok(resume.includes('installerLaunched = false;')&&resume.includes('listener.onUpdateError('));
+ assert.ok(launch.includes('installerLaunched = true;')&&launch.includes('installerLeftActivity = false;'));
+ assert.ok(activity.includes('updateManager.onActivityPaused();'));
+ const ui=read('app.js');
+ assert.ok(ui.includes('if(nativeUpdateErrorBuild!==next.build)state.nativeUpdateStatus='));
+ assert.ok(ui.includes('nativeUpdateErrorBuild=Number(state.nativeUpdateAvailable?.build)||0;'));
+ assert.ok(ui.includes('android-tv-update-recovery'));
+ assert.ok(ui.includes('หาก Android ปฏิเสธ ให้หยุดและเก็บแอปเดิมไว้'));
+ assert.ok(ui.includes('!!window.XStageAndroid?.usesGooglePlayUpdates?.()||!/ลายเซ็น|เปิดตัวติดตั้ง/'));
+ console.log('PASS: OTA retry lifecycle and safe recovery UI contracts');
+}
