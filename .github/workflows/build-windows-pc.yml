@@ -431,6 +431,140 @@ jobs:
             }
           }
 
+
+      - name: Verify upgrade from published Windows preview
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $previous = Get-Content downloads/windows-pc-preview-latest.json -Raw | ConvertFrom-Json
+          $candidate = Get-Content windows-pc/manifest.json -Raw | ConvertFrom-Json
+          if ($previous.channel -ne 'preview' -or $previous.platform -ne 'windows-x64' -or $previous.available -ne $true) {
+            throw 'No verified published Windows preview baseline'
+          }
+          if ($previous.build -gt $candidate.build -or [version]$previous.version -gt [version]$candidate.version) {
+            throw 'Candidate is older than the published baseline'
+          }
+          if ($previous.build -eq $candidate.build -and $previous.version -eq $candidate.version) {
+            Write-Host 'Same release identity: cross-version upgrade not applicable; reinstall gate ran separately.'
+            exit 0
+          }
+          if ($previous.build -ge $candidate.build -or [version]$previous.version -ge [version]$candidate.version) {
+            throw 'Both version and build must increase for a new candidate'
+          }
+          if ($previous.installer_file -ne 'X-StageKaraoke.exe' -or $previous.sha256 -notmatch '^[0-9a-fA-F]{64}
+      # to the exact installer and the internal package SHA-256 manifest.
+      - name: Attest installer and release manifest with Sigstore
+        id: attestation
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            windows-pc/installer/output/X-StageKaraoke.exe
+            windows-pc/source/dist/XStageKaraoke/release-manifest.json
+
+      - name: Verify signed provenance for both build outputs
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repo = '${{ github.repository }}'
+          $workflow = "$repo/.github/workflows/build-windows-pc.yml"
+          foreach ($subject in @(
+            'windows-pc/installer/output/X-StageKaraoke.exe',
+            'windows-pc/source/dist/XStageKaraoke/release-manifest.json'
+          )) {
+            gh attestation verify $subject --repo $repo --signer-workflow $workflow
+            if ($LASTEXITCODE -ne 0) {
+              throw "Signed provenance check failed for $subject"
+            }
+          }
+          Write-Host 'Verified signed build provenance for installer and release-manifest.json'
+
+      - name: Upload Windows installer candidate and test logs
+        if: success()
+        uses: actions/upload-artifact@v6
+        with:
+          name: X-Stage-Karaoke-PC-Windows-v${{ needs.inspect-windows-source.outputs.version }}-build${{ needs.inspect-windows-source.outputs.build }}-CANDIDATE
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            windows-pc/installer/output/*.exe
+            windows-pc/installer/output/*.sha256
+            windows-pc/source/build-tests-summary.json
+            windows-pc/source/build-tests.log
+      # Manual install test and signing remain mandatory before publishing a
+      # public update. Do not set downloads/windows-pc-latest.json.available=true.
+) {
+            throw 'Invalid published preview baseline metadata'
+          }
+          $old = (Resolve-Path downloads/X-StageKaraoke.exe).Path
+          if ((Get-FileHash -LiteralPath $old -Algorithm SHA256).Hash -ne $previous.sha256) {
+            throw 'Published preview baseline SHA-256 mismatch'
+          }
+          $new = (Resolve-Path windows-pc/installer/output/X-StageKaraoke.exe).Path
+          $probe = Join-Path $env:RUNNER_TEMP ('XStage-upgrade-' + $env:GITHUB_RUN_ID)
+          if (Test-Path -LiteralPath $probe) { throw 'Upgrade probe already exists' }
+          $arguments = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="' + $probe + '"'
+          function Install-Checked($file) {
+            $p = Start-Process -FilePath $file -ArgumentList $arguments -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "Upgrade installer failed: $($p.ExitCode)" }
+          }
+          $fixtures = @{}
+          try {
+            Install-Checked $old
+            $exe = Join-Path $probe 'X-StageKaraoke.exe'
+            if ((Get-Item -LiteralPath $exe).VersionInfo.ProductVersion -ne $previous.version) {
+              throw 'Installed baseline version differs from published manifest'
+            }
+            foreach ($folder in @('DB', 'data', 'SoundFx', 'Songs/MIDI/XMID')) {
+              New-Item -ItemType Directory -Path (Join-Path $probe $folder) -Force | Out-Null
+            }
+            $db = Join-Path $probe 'DB/songs.sqlite3'
+            foreach ($rel in @('DB/songs.sqlite3','data/queue.json','data/settings.json','SoundFx/ci-upgrade.txt','Songs/MIDI/XMID/ci-upgrade.mid')) {
+              $file = Join-Path $probe $rel
+              if (Test-Path -LiteralPath $file) { throw "Refusing to overwrite baseline data: $rel" }
+              if ($rel -eq 'DB/songs.sqlite3') {
+                python -c "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute('CREATE TABLE songs(id INTEGER PRIMARY KEY)'); c.execute('INSERT INTO songs VALUES(1)'); c.commit(); c.close()" $file
+                if ($LASTEXITCODE -ne 0) { throw 'Upgrade SQLite fixture failed' }
+              } elseif ($rel -eq 'data/queue.json') {
+                Set-Content -LiteralPath $file -Value '[{"song_id":1}]' -Encoding UTF8
+              } elseif ($rel -eq 'data/settings.json') {
+                Set-Content -LiteralPath $file -Value '{"font_size":84}' -Encoding UTF8
+              } else {
+                Set-Content -LiteralPath $file -Value 'CI upgrade fixture' -Encoding UTF8
+              }
+              $fixtures[$file] = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
+            }
+            Install-Checked $new
+            if ((Get-Item -LiteralPath $exe).VersionInfo.ProductVersion -ne $candidate.version) {
+              throw 'Upgrade did not install the expected new version'
+            }
+            foreach ($file in $fixtures.Keys) {
+              if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $fixtures[$file]) {
+                throw "Upgrade changed user fixture: $file"
+              }
+            }
+            $report = Join-Path $env:RUNNER_TEMP 'xstage-upgrade-runtime.json'
+            $check = Start-Process -FilePath $exe -WorkingDirectory $probe -ArgumentList @('--check-dependencies','--dependency-report',('"' + $report + '"')) -PassThru
+            if (-not $check.WaitForExit(45000)) {
+              Stop-Process -Id $check.Id -Force -ErrorAction SilentlyContinue
+              throw 'Upgraded runtime probe timed out'
+            }
+            if ($check.ExitCode -ne 0 -or (Get-Content -LiteralPath $report -Raw | ConvertFrom-Json).ok -ne $true) {
+              throw 'Upgraded runtime dependency probe failed'
+            }
+            Write-Host "Verified published preview upgrade: $($previous.version) to $($candidate.version); user bytes preserved."
+          } finally {
+            $uninstall = Join-Path $probe 'unins000.exe'
+            if (Test-Path -LiteralPath $uninstall) {
+              $p = Start-Process -FilePath $uninstall -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -Wait -PassThru
+              if ($p.ExitCode -ne 0) { throw 'Upgrade probe uninstall failed' }
+            }
+            foreach ($file in $fixtures.Keys) {
+              if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force }
+            }
+          }
+
       # This does not Authenticode-sign the EXE. It signs provenance bound
       # to the exact installer and the internal package SHA-256 manifest.
       - name: Attest installer and release manifest with Sigstore
