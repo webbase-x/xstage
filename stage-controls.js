@@ -334,6 +334,7 @@
       midiKey:String(ui.songKey?.textContent||"คีย์ —"),midiKeyEnabled:entry?.role==="owner"&&!!byId("midi-key-up")&&!byId("midi-key-up").disabled,
       repeat:!!ui.repeat?.checked,speed:Number(ui.speed?.value)||1,eqPreset:String(eq?.value||'auto'),eqActive:!!window.XStageEqIsActive?.(),
       tvPerformance:entry?.role==='owner'?window.XStageTvPerformance?.status?.()||null:null,
+      audioVoiceBudget:entry?.role==='owner'?state.liveMidiPlayback?.audioBudget?.()||null:null,
       nativeAudioDirect:!!window.XStageNativeAudioBypass?.(),nativeMeterStatus:window.XStageNativeMeterStatus?.()?.status||'',
       ownerSettings:entry?.role==='owner'?ownerSettingsState():null,
       visualSettings:entry?.role==='owner'&&typeof window.XStageRemoteVisualSettings==='function'?window.XStageRemoteVisualSettings('state'):null,
