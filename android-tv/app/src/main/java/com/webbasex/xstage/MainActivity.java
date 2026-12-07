@@ -142,6 +142,7 @@ public final class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         enterImmersiveMode();
         audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
+        if (!BuildConfig.XSTAGE_MOBILE) setVolumeControlStream(AudioManager.STREAM_MUSIC);
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.rgb(6,19,33));
@@ -637,6 +638,36 @@ public final class MainActivity extends Activity {
     }
 
     public final class AndroidBridge {
+        // Read Android media stream state, not the WebView or synth gain.
+        @JavascriptInterface
+        public String getTvVolumeState() {
+            try {
+                if (BuildConfig.XSTAGE_MOBILE || audioManager == null) return "{}";
+                int stream = AudioManager.STREAM_MUSIC;
+                int max = audioManager.getStreamMaxVolume(stream);
+                int current = audioManager.getStreamVolume(stream);
+                return new JSONObject()
+                        .put("supported", !audioManager.isVolumeFixed() && max > 0)
+                        .put("current", current).put("max", max)
+                        .put("percent", max > 0 ? Math.round(current * 100f / max) : 0)
+                        .put("muted", audioManager.isStreamMute(stream)).toString();
+            } catch (Exception ignored) { return "{}"; }
+        }
+
+        @JavascriptInterface
+        public boolean adjustTvVolume(String action) {
+            try {
+                if (BuildConfig.XSTAGE_MOBILE || audioManager == null || audioManager.isVolumeFixed()) return false;
+                int direction;
+                if ("volume-up".equals(action)) direction = AudioManager.ADJUST_RAISE;
+                else if ("volume-down".equals(action)) direction = AudioManager.ADJUST_LOWER;
+                else if ("mute".equals(action)) direction = AudioManager.ADJUST_TOGGLE_MUTE;
+                else return false;
+                audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI);
+                return true;
+            } catch (Exception ignored) { return false; }
+        }
+
         @JavascriptInterface
         public void catalogOpen(String requestId, String sub, String root, String db, String file) {
             stageCatalog(requestId, sub, root, db, file, false);
