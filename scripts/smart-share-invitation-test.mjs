@@ -1,0 +1,14 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
+const start=app.indexOf('function smartShareRootFromUrl');
+const end=app.indexOf('function validShareEmail',start);
+const {smartShareRootFromUrl,smartShareInvitation}=new Function('isRetiredDriveRoot',app.slice(start,end)+';return {smartShareRootFromUrl,smartShareInvitation};')(id=>id==='retired123');
+assert.equal(smartShareRootFromUrl(smartShareInvitation('root123')), 'root123');
+assert.equal(smartShareRootFromUrl('https://example.com/?sharedLibrary=../bad'),'');
+assert.equal(smartShareRootFromUrl('https://example.com/?sharedLibrary=retired123'),'');
+assert.throws(()=>smartShareInvitation('retired123'));
+assert.ok(app.includes('if(invitedRootId&&!selectedRoot)throw Error'));
+assert.ok(app.includes('await verifyExistingWebLibrary(rootId,token)'));
+assert.ok(app.includes("role:'reader',emailAddress:recipient"));
+console.log('PASS: invitation URL and fail-closed source contracts');
