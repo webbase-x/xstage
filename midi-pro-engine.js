@@ -60,15 +60,40 @@ async function ensureNativeAudioRunning(ctx){
   }catch{return false;}
   finally{clearTimeout(timer);}
 }
-// The bundled SpessaSynth defaults to 350 sample voices and Hermite
-// interpolation. Native TV has a tighter real-time rendering budget.
-// Apply before the first note; never change the song's tempo, bank or gain.
-function configureTvSynthBudget(synth,nativeTv){
-  if(!nativeTv||typeof synth.setSystemParameter!=='function')return false;
-  synth.setSystemParameter('autoAllocateVoices',false);
-  synth.setSystemParameter('voiceCap',160);
-  synth.setSystemParameter('interpolationType',0); // linear, not nearest-neighbor
-  return true;
+// Full-quality audio is the default. A bounded controller reacts only to
+// sustained audio-clock lag while the synth is actually busy. Clock lag is
+// an overload proxy, not a direct measurement of PCM underruns.
+function createTvVoiceBudget(synth,nativeTv){
+  if(!nativeTv||typeof synth.setSystemParameter!=='function')return null;
+  const full=Number(synth.systemParameters?.voiceCap);
+  if(!Number.isInteger(full)||full<160)return null;
+  const levels=[full,...[256,192,160].filter(cap=>cap<full)];
+  let tier=0,last=null,bad=0,goodMs=0;
+  function reset(){last=null;bad=0;goodMs=0;}
+  function setTier(next){
+    synth.setSystemParameter('voiceCap',levels[next]);
+    tier=next;bad=0;goodMs=0;
+  }
+  function observe(now,audioTime,voices,eligible,memoryPressure=false){
+    if(!eligible||![now,audioTime,voices].every(Number.isFinite)||voices<0){reset();return;}
+    if(!last){last={now,audioTime};return;}
+    const elapsed=now-last.now,rendered=(audioTime-last.audioTime)*1000;
+    if(elapsed<0||elapsed>2500||rendered<0){reset();last={now,audioTime};return;}
+    if(elapsed<1000)return;
+    last={now,audioTime};
+    const lag=elapsed-rendered>Math.max(120,elapsed*.12);
+    // Low voice counts and isolated UI stalls do not justify cutting notes.
+    const busy=tier+1<levels.length&&voices>=Math.ceil(levels[tier+1]*.75);
+    if(lag&&busy){
+      goodMs=0;
+      if(++bad>=3)setTier(tier+1);
+    }else{
+      bad=0;
+      if(lag||memoryPressure){goodMs=0;return;}
+      if(tier>0&&(goodMs+=elapsed)>=30000)setTier(tier-1);
+    }
+  }
+  return {observe,reset,status:()=>({cap:levels[tier],full,limited:tier>0})};
 }
 async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=null}={}){
   if(!available())throw Error('เบราว์เซอร์ไม่รองรับ AudioWorklet');
@@ -88,7 +113,7 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=
   const ownsContext=!unlocked;
   const ctx=unlocked||new Ctor({latencyHint:'playback'});
   const nativeTv=!!scope.XStageNativeAudioBypass?.();
-  let synth=null,sequencer=null,master=null,tone=null,limiter=null,mediaOutput=null,disposed=false;
+  let synth=null,sequencer=null,master=null,tone=null,limiter=null,mediaOutput=null,disposed=false,tvVoiceBudget=null;
   const dispose=()=>{
     if(disposed)return;disposed=true;
     try{sequencer?.pause();}catch{}
@@ -160,7 +185,7 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=
       fontBytes.byteOffset+fontBytes.byteLength);
     await synth.soundBankManager.addSoundBank(bank,'X-Stage GM');
     await synth.isReady;
-    configureTvSynthBudget(synth,nativeTv);
+    tvVoiceBudget=createTvVoiceBudget(synth,nativeTv);
     if(signal?.aborted)throw new DOMException('ยกเลิก','AbortError');
     // SpessaSynth's native sequencer runs MIDI events in the synthesis
     // thread: hidden-tab setInterval throttling cannot starve note delivery.
@@ -285,7 +310,7 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=
           lastGapBeat=-1;
         };
         let lastClock=null,lastProgress=0,clockRetry=false,clockRecovery=false,nativeClockUnhealthy=false,clockGeneration=0;
-        const resetClock=()=>{clockGeneration++;lastClock=null;lastProgress=Date.now();clockRetry=false;};
+        const resetClock=()=>{clockGeneration++;lastClock=null;lastProgress=Date.now();clockRetry=false;tvVoiceBudget?.reset();};
         const monitorNativeClock=t=>{
           if(!nativeTv||scope.document?.hidden||player.ended||sequencer.isFinished)return;
           const now=Date.now();
@@ -311,6 +336,12 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=
           if(stopped||disposed||player.paused)return;
           const t=Number(sequencer.currentTime)||0;
           monitorNativeClock(t);
+          if(tvVoiceBudget){
+            const eligible=started&&ctx.state==='running'&&!scope.document?.hidden&&
+              !player.ended&&!sequencer.isFinished&&!sequencer.isLoading&&!clockRecovery;
+            tvVoiceBudget.observe(scope.performance?.now?.()??Date.now(),Number(ctx.currentTime),
+              Number(synth.voiceCount),eligible,scope.XStageTvPerformance?.status?.()?.memoryPressure===true);
+          }
           // Never layer the beat under the actual MIDI arrangement.
           // Many SMFs deliberately start one beat after time zero or leave
           // an automatic 1s padding at the tail. Fill those short silent
@@ -413,9 +444,10 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=
           if(stopped)return;
           resetClock();sequencer.currentTime=clamp(Number(player.currentTime)||0,0,parsed.duration);
         };
-        const rate=()=>{sequencer.playbackRate=clamp(Number(player.playbackRate)||1,.25,2);};
+        const rate=()=>{tvVoiceBudget?.reset();sequencer.playbackRate=clamp(Number(player.playbackRate)||1,.25,2);};
         const change=()=>{applyKey();applyProgram();};
         const visibility=()=>{
+          tvVoiceBudget?.reset();
           if(stopped||scope.document?.hidden||player.paused)return;
           scope.XStageIOSMidiAudio?.activate();
           if(ctx.state==='suspended'||ctx.state==='interrupted'){
@@ -571,6 +603,7 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=
         return {
           engine:'SpessaSynth',scheduler:'audio-worklet',duration:parsed.duration,
           beginTransitionFill,
+          audioBudget:()=>tvVoiceBudget?.status()||null,
           currentTime:()=>Number(sequencer.currentTime),
           finished:()=>!!sequencer.isFinished,previewNote,
           // iOS may suspend the AudioContext/MediaStream relay without pausing
