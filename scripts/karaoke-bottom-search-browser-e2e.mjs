@@ -51,6 +51,9 @@ try{
   for(const [width,height] of [[320,640],[375,667],[390,680],[430,932],[600,800],
                                   [667,375],[844,390],[932,430]]){
     const ctx=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+    // Geometry and synthetic catalog checks must not depend on live Google
+    // OAuth availability. OAuth is covered separately by live device tests.
+    await ctx.route('https://accounts.google.com/gsi/client',route=>route.abort());
     const page=await ctx.newPage();
     await page.goto(url,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>document.body.classList.contains('xstage-mobile-search-bottom'));

@@ -304,6 +304,13 @@
   }
   // The HTML audio element is deliberately paused during live MIDI. Read
   // the shared transport proxy, not the backing element, for every status.
+  function remotePlaybackState(state,transport){
+    if(state.loading)return 'loading';
+    if(!state.current||state.userStopped||transport.ended)return 'idle';
+    if(state.userPaused)return 'paused';
+    if(transport.paused||!transport.src)return 'buffering';
+    return 'playing';
+  }
   function snapshot(entry){
     const transport=typeof player!=='undefined'?player:ui.player;
     const duration=Number.isFinite(transport.duration)?transport.duration:Number(state.current?.duration)||0;
@@ -320,13 +327,14 @@
         state.current&&!transport.ended&&!state.userStopped?[{...songSummary(state.current),state:currentState}]:[]),
         ...state.queue.slice(0,150).map(song=>({...songSummary(song),state:'queued'}))],
       catalogIdentity:entry?.role==='owner'&&remoteCatalogReady()?{generation:String(state.catalogGeneration||''),revision:String(state.nativeCatalog?.revision||''),disk:!!state.nativeCatalog}:null,
-      platform:nativeTvMode?'android-tv':'web',
+      platform:nativeTvMode?'android-tv':'web',playbackMode:remotePlaybackState(state,transport),
       playing:!!transport.src&&!transport.paused&&!transport.ended&&!state.userStopped,now:songSummary(state.loading?state.preparingSong:state.current),
       queue:state.queue.slice(0,150).map(songSummary),queueCount:state.queue.length,
       volume:Math.round(Number(ui.volume.value)||0),muted:transport.muted,medley:!!state.medley,
       midiKey:String(ui.songKey?.textContent||"คีย์ —"),midiKeyEnabled:entry?.role==="owner"&&!!byId("midi-key-up")&&!byId("midi-key-up").disabled,
       repeat:!!ui.repeat?.checked,speed:Number(ui.speed?.value)||1,eqPreset:String(eq?.value||'auto'),eqActive:!!window.XStageEqIsActive?.(),
       tvPerformance:entry?.role==='owner'?window.XStageTvPerformance?.status?.()||null:null,
+      audioVoiceBudget:entry?.role==='owner'?state.liveMidiPlayback?.audioBudget?.()||null:null,
       nativeAudioDirect:!!window.XStageNativeAudioBypass?.(),nativeMeterStatus:window.XStageNativeMeterStatus?.()?.status||'',
       ownerSettings:entry?.role==='owner'?ownerSettingsState():null,
       visualSettings:entry?.role==='owner'&&typeof window.XStageRemoteVisualSettings==='function'?window.XStageRemoteVisualSettings('state'):null,
@@ -335,7 +343,7 @@
       currentTime:Number.isFinite(transport.currentTime)?transport.currentTime:0,
       duration:Number.isFinite(duration)?duration:0,fullscreen:document.fullscreenElement===stage,
       keyboardVisible:entry?.role==='owner'&&!keyboard.hidden,
-      midiKeyboardVisible:entry?.role==='owner'&&!!byId('midi-keyboard-panel')&&!byId('midi-keyboard-panel').hidden,
+      midiKeyboardVisible:entry?.role==='owner'&&!!byId('midi-keyboard-panel')&&!byId('midi-keyboard-panel').hidden&&!byId('midi-keyboard-panel').classList?.contains('midi-tv-no-space'),
       midiKeyboardAvailable:entry?.role==='owner'&&!!byId('midi-keyboard-panel'),
       midiKeyboardEnabled:entry?.role==='owner'&&!!(window.XStageMIDIPiano?.isEnabled?.()??(byId('midi-keyboard-panel')&&!byId('midi-keyboard-panel').hidden)),
       fullscreenPending,pairingPaused,permissions:{...entryPermissions(entry)}};

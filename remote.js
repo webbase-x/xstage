@@ -179,6 +179,36 @@
     },wait);
   }
   function report(message,state='info'){status.textContent=message;status.dataset.state=state;}
+  // Render only current, confirmed modes. Do not turn a command into a
+  // status until the host sends the next authoritative snapshot.
+  function remoteModeSummary(data){
+    const labels={idle:'พร้อมเล่น',loading:'กำลังเตรียมเพลง',paused:'พักเพลง',buffering:'รอการเล่น',playing:'กำลังเล่น'};
+    const mode=Object.prototype.hasOwnProperty.call(labels,data.playbackMode)?data.playbackMode:
+      data.playing===true?'playing':null;
+    const muted=data.muted===true;
+    const zero=!muted&&data.volume!==undefined&&data.volume!==null&&Number(data.volume)===0;
+    const modes=[];
+    if(muted||zero)modes.push(muted?'ปิดเสียง':'เสียง 0%');
+    if(data.medley===true)modes.push('เมดเลย์');
+    if(data.repeat===true)modes.push('วนเพลง');
+    if(data.medley===false&&data.repeat===false)modes.push('ตามคิว');
+    if(data.role==='owner'&&data.midiKeyboardVisible===true)modes.push('MIDI Keyboard');
+    if(data.role==='owner'&&data.tvPerformance?.audioPriority===true)modes.push('เน้นเสียง');
+    if(data.role==='owner'&&data.audioVoiceBudget?.limited===true)modes.push('ปรับภาระเสียงอัตโนมัติ');
+    const speed=Number(data.speed);
+    if(Number.isFinite(speed)&&speed>0&&Math.abs(speed-1)>.001)modes.push('ความเร็ว '+speed+'×');
+    return {playback:mode?labels[mode]:'รอสถานะจากทีวี',modes:modes.join(' · '),warning:muted||zero};
+  }
+  function drawRemoteModes(data){
+    const row=$('remote-mode-strip');if(!row)return;
+    const view=remoteModeSummary(data),playback=$('remote-playback-mode'),modes=$('remote-active-modes');
+    if(playback.textContent!==view.playback)playback.textContent=view.playback;
+    if(modes.textContent!==view.modes)modes.textContent=view.modes;
+    modes.hidden=!view.modes;
+    const warning=String(view.warning);
+    if(row.dataset.warning!==warning)row.dataset.warning=warning;
+    row.hidden=false;
+  }
   function timeLabel(value){
     const n=Number(value);if(!Number.isFinite(n)||n<0)return '--:--';
     const total=Math.floor(n),h=Math.floor(total/3600),m=String(Math.floor(total/60)%60).padStart(2,'0'),sec=String(total%60).padStart(2,'0');
@@ -319,6 +349,7 @@
     const retiredPeer=peer;peer=null;conn=null;
     try{retiredPeer?.destroy();}catch{}
     hasActiveSnapshot=false;lastActiveRequests='';lastQueueRendering='';
+    const modeStrip=$('remote-mode-strip');if(modeStrip)modeStrip.hidden=true;
     connecting=false;connected=false;ready=false;approved=false;lastCatalogEpoch=null;lastCatalogCount=null;recentSearchCache.clear();setupPromptShown=false;controls.hidden=true;setRole('guest');
     ownerAuthRequest++;ownerLoginBusy=false;ownerAutoAttempted=false;discardOwnerToken();
     reconnectButton.hidden=!hostId||!secret;scanLink.hidden=false;report(message,'disconnected');
@@ -685,6 +716,7 @@
       for(const [id,key] of [['remote-playpause','playpause'],['remote-vol-down','volume-down'],['remote-vol-up','volume-up'],['remote-mute','mute']]){
         $(id).disabled=perms[key]===false;
       }
+      drawRemoteModes(data);
       nowTitle.textContent=String(data.now?.title||'ยังไม่ได้เลือกเพลง');
       nowArtist.textContent=String(data.now?.artist||'X-Stage Karaoke');
       nowTime.textContent=timeLabel(data.currentTime)+' / '+timeLabel(data.duration);

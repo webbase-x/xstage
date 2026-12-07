@@ -18,6 +18,7 @@ const pianoLetters='awsedftgyhujkolp'; // Same C4–D#5 hotkeys as X-Stage PC.
 const noteName=n=>names[n%12]+Math.floor(n/12-1);
 let source=null,parsed=null,parsedHint=null,getTime=()=>0,getPlaying=()=>false,preview=()=>false;
 let events=[],position=0,lastTime=-1,active=new Map(),rendered=new Map();
+let highlighted=new Set(),lastNoteLabel=null;
 let start=36,raf=0,previousFrame=0,heldPointers=new Map(),heldKeyboard=new Map();
 let resizeObserver=null,manualOpen=false,layoutFrame=0,lastLayout='',lastDrawWidth=0;
 const tvMode=()=>!!document.body?.classList?.contains('xstage-native-tv');
@@ -104,7 +105,7 @@ function toggle(open,{focus=false}={}){
     if(raf){cancelAnimationFrame(raf);raf=0;}
     if(layoutFrame){cancelAnimationFrame(layoutFrame);layoutFrame=0;}
     lastLayout='';lastDrawWidth=0;
-    releaseAll();events=[];parsed=null;position=0;lastTime=-1;active.clear();rendered.clear();keys.replaceChildren();
+    releaseAll();events=[];parsed=null;position=0;lastTime=-1;active.clear();rendered.clear();highlighted.clear();lastNoteLabel=null;keys.replaceChildren();
   }
 }
 function ensureEvents(){
@@ -128,7 +129,7 @@ function count(){
   return mode==='128'?128:mode==='61'?61:scroll.clientWidth>=1200?128:61;
 }
 function drawKeys(){
-  rendered.clear();keys.replaceChildren();
+  rendered.clear();highlighted.clear();lastNoteLabel=null;keys.replaceChildren();
   const total=count(),first=total===128?0:start;
   const whiteCount=Array.from({length:total},(_,i)=>first+i)
     .filter(note=>!black.has(note%12)).length;
@@ -183,6 +184,13 @@ function advance(now){
   }
   lastTime=now;
 }
+// Change only the keys whose visible state actually changed. Avoid up to
+// 128 DOM writes on each frame while the native audio thread is playing.
+function updatePitchHighlights(rendered,previous,visible){
+  for(const pitch of previous)if(!visible.has(pitch))rendered.get(pitch)?.classList.remove('sounding');
+  for(const pitch of visible)if(!previous.has(pitch))rendered.get(pitch)?.classList.add('sounding');
+  return visible;
+}
 function updateNotes(){
   const ch=channel.value;
   const visible=new Set();
@@ -193,16 +201,21 @@ function updateNotes(){
         visible.add(key%128);
     }
   }
-  for(const [pitch,key] of rendered)key.classList.toggle('sounding',visible.has(pitch));
-  const displayed=[...visible].sort((a,b)=>a-b);
-  notes.textContent=displayed.length?
-    displayed.slice(0,6).map(noteName).join(' ') +(displayed.length>6?' +'+(displayed.length-6):''):'—';
+  const changed=visible.size!==highlighted.size||[...visible].some(pitch=>!highlighted.has(pitch));
+  highlighted=updatePitchHighlights(rendered,highlighted,visible);
+  if(changed||lastNoteLabel===null){
+    const displayed=[...visible].sort((a,b)=>a-b);
+    const label=displayed.length?displayed.slice(0,6).map(noteName).join(' ') +(displayed.length>6?' +'+(displayed.length-6):''):'—';
+    if(label!==lastNoteLabel){notes.textContent=label;lastNoteLabel=label;}
+  }
 }
 function frame(){
   if(panel.hidden){raf=0;return;}
   if(panel.classList.contains('midi-tv-no-space')){raf=requestAnimationFrame(frame);return;}
   const now=performance.now();
-  if(now-previousFrame>=50){previousFrame=now;updateNotes();}
+  // TV piano is a monitor, not the note scheduler. Limit its repaint rate
+  // to 10 fps without changing the audible MIDI timeline or preview notes.
+  if(now-previousFrame>=(tvMode()?100:50)){previousFrame=now;updateNotes();}
   raf=requestAnimationFrame(frame);
 }
 function down(note,owner,sourceMap){

@@ -6,6 +6,7 @@ import vm from 'node:vm';
 const source=fs.readFileSync(new URL('../midi-pro-engine.js',import.meta.url),'utf8')
   .replace("import('./'+MODULE)","Promise.resolve(contextModule)");
 let bankLoads=0,synths=0,destroyed=0,sequenceLoads=0,drums=0;
+const budgetCalls=[];
 class Param{constructor(){this.value=0;}}
 class Node{
   constructor(){
@@ -16,7 +17,7 @@ class Node{
 }
 class AudioContext{
   constructor(){
-    AudioContext.latest=this;this.state='running';this.destination=new Node();
+    AudioContext.latest=this;this.state='running';this.currentTime=0;this.destination=new Node();
     this.audioWorklet={addModule:async()=>{}};
   }
   createGain(){const n=new Node();AudioContext.gains.push(n);return n;}
@@ -27,7 +28,8 @@ class AudioContext{
 AudioContext.gains=[];
 class Synth{
   constructor(){
-    synths++;
+    synths++;Synth.latest=this;
+    this.systemParameters={voiceCap:350,interpolationType:2};this.voiceCount=0;
     this.isReady=Promise.resolve();
     this.soundBankManager={addSoundBank:async()=>{bankLoads++;}};
     this.midiChannels=Array.from({length:16},()=>({setSystemParameter(){}}));
@@ -35,6 +37,7 @@ class Synth{
   connect(){}stopAll(){}destroy(){destroyed++;}
   noteOn(channel){if(channel===9)drums++;}
   noteOff(){}controllerChange(){}programChange(){}
+  setSystemParameter(key,value){budgetCalls.push([key,value]);this.systemParameters[key]=value;}
 }
 class Sequencer{
   constructor(){
@@ -145,9 +148,11 @@ assert.equal(listeners.size,0);
 console.log('PASS: bounded TV count-in and live MIDI master gain');
 
 // Reproduce an Android TV overnight clock stall with no real-time waiting.
+assert.deepEqual(budgetCalls,[],'Web synthesis settings remain untouched');
 scope.XStageNativeAudioBypass=()=>true;
 fakeNow=100000;
 const overnight=await scope.XStageProMidi.prepare(midi(9),bank);
+assert.deepEqual(budgetCalls,[],'Native TV must start at unmodified full quality');
 const overnightPlayback=overnight.attach(player,{});
 const seq=Sequencer.latest,ctx=AudioContext.latest;
 seq.currentTime=4;clockTick();
@@ -167,3 +172,61 @@ unhealthyFill.stop();
 assert.equal(listeners.size,0);
 fakeNow=null;
 console.log('PASS: Android TV stalled audio clock, bounded recovery, unhealthy handoff rejection');
+
+// Actual TV adapter ticks must reduce only after sustained audio-clock lag,
+// and restore the original cap after 30 healthy seconds.
+fakeNow=200000;
+const adaptive=await scope.XStageProMidi.prepare(midi(11),bank);
+const adaptiveSynth=Synth.latest,adaptiveCtx=AudioContext.latest;
+adaptiveSynth.voiceCount=300;
+const adaptivePlayback=adaptive.attach(player,{});
+const adaptiveSeq=Sequencer.latest;
+assert.equal(adaptivePlayback.audioBudget().cap,350);
+for(let i=0;i<3;i++){
+  fakeNow+=1000;adaptiveCtx.currentTime+=.7;adaptiveSeq.currentTime+=.7;clockTick();
+}
+assert.equal(adaptivePlayback.audioBudget().cap,256);
+assert.equal(adaptivePlayback.audioBudget().limited,true);
+assert.deepEqual(budgetCalls,[['voiceCap',256]],'Only the voice cap changes, not interpolation or gain');
+for(let i=0;i<30;i++){
+  fakeNow+=1000;adaptiveCtx.currentTime+=1;adaptiveSeq.currentTime+=1;clockTick();
+}
+assert.equal(adaptivePlayback.audioBudget().cap,350);
+assert.equal(adaptivePlayback.audioBudget().limited,false);
+assert.deepEqual(budgetCalls,[['voiceCap',256],['voiceCap',350]]);
+assert.equal(adaptiveSynth.systemParameters.interpolationType,2);
+adaptivePlayback.dispose();fakeNow=null;
+console.log('PASS: TV adaptive voice cap decreases on sustained lag and restores original quality');
+
+
+// Adaptive budget must ignore transients, sparse MIDI, suspended clocks and
+// uncertain long main-thread gaps; recovery is staged, never permanent.
+{
+  const start=source.indexOf('function createTvVoiceBudget(');
+  const end=source.indexOf('async function prepare(',start);
+  assert.ok(start>=0&&end>start);
+  const create=new Function(source.slice(start,end)+'return createTvVoiceBudget;')();
+  const calls=[],device={systemParameters:{voiceCap:350,interpolationType:2},setSystemParameter:(...args)=>calls.push(args)};
+  const budget=create(device,true);
+  let wall=0,audio=0;
+  const tick=(seconds,voices=300,eligible=true,pressure=false,elapsed=1000)=>{
+    wall+=elapsed;audio+=seconds;budget.observe(wall,audio,voices,eligible,pressure);
+  };
+  tick(0);tick(.7);tick(1);tick(.7);assert.equal(budget.status().cap,350);
+  for(let i=0;i<10;i++)tick(.7,50);
+  assert.equal(budget.status().cap,350,'Sparse MIDI must retain full quality');
+  tick(.1,300,false);tick(0);tick(.2,300,true,false,5000);
+  assert.equal(budget.status().cap,350,'Suspension or delayed UI is not proven overload');
+  for(let i=0;i<3;i++)tick(.7);assert.equal(budget.status().cap,256);
+  for(let i=0;i<3;i++)tick(.7,230);assert.equal(budget.status().cap,192);
+  for(let i=0;i<3;i++)tick(.7,180);assert.equal(budget.status().cap,160);
+  for(let i=0;i<10;i++)tick(.7,160);assert.equal(budget.status().cap,160);
+  for(let i=0;i<40;i++)tick(1,100,true,true);
+  assert.equal(budget.status().cap,160,'Do not increase while memory is under pressure');
+  for(const cap of [192,256,350]){
+    for(let i=0;i<30;i++)tick(1,100);
+    assert.equal(budget.status().cap,cap);
+  }
+  assert.deepEqual(calls,[256,192,160,192,256,350].map(cap=>['voiceCap',cap]));
+  assert.equal(create(device,false),null);
+}

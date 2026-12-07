@@ -464,3 +464,39 @@ console.log('PASS: accelerated 8-hour remote channel soak and idempotent Android
  assert.ok(html.includes('.remote-internal,#remote-role-note{display:none!important}'));
  for(const id of ['remote-search','remote-playpause','remote-mute','owner-midi-keyboard','owner-update','owner-volume','owner-logout-mobile'])assert.ok(html.includes('id="'+id+'"'));
 }
+
+
+ // Status strip only reports confirmed host modes; no stale or optimistic state.
+{
+ const a=source.indexOf('function remotePlaybackState('),b=source.indexOf('function snapshot(',a);
+ const classify=new Function(source.slice(a,b)+'return remotePlaybackState;')();
+ const playing={src:'midi',paused:false,ended:false},state={current:{title:'Test'}};
+ assert.equal(classify(state,playing),'playing');
+ assert.equal(classify({...state,loading:true},playing),'loading');
+ assert.equal(classify({...state,userPaused:true},{...playing,paused:true}),'paused');
+ assert.equal(classify(state,{...playing,paused:true}),'buffering');
+ assert.equal(classify({...state,userStopped:true},playing),'idle');
+ assert.equal(classify(state,{...playing,ended:true}),'idle');
+ assert.equal(classify({},playing),'idle');
+ const start=remote.indexOf('function remoteModeSummary('),end=remote.indexOf('function timeLabel(',start);
+ const nodes=Object.fromEntries(['remote-mode-strip','remote-playback-mode','remote-active-modes'].map(id=>[id,{textContent:'',dataset:{},hidden:true}]));
+ const {remoteModeSummary:summary,drawRemoteModes:draw}=new Function('$',remote.slice(start,end)+'return {remoteModeSummary,drawRemoteModes};')(id=>nodes[id]);
+ const base={playbackMode:'playing',role:'owner',medley:false,repeat:false,volume:80,speed:1};
+ assert.deepEqual(summary(base),{playback:'กำลังเล่น',modes:'ตามคิว',warning:false});
+ assert.deepEqual(summary({...base,muted:true,medley:true,repeat:false,midiKeyboardVisible:true,tvPerformance:{audioPriority:true},speed:1.1}),{playback:'กำลังเล่น',modes:'ปิดเสียง · เมดเลย์ · MIDI Keyboard · เน้นเสียง · ความเร็ว 1.1×',warning:true});
+ assert.equal(summary({...base,volume:0}).warning,true);
+ assert.equal(summary({...base,audioVoiceBudget:{limited:true,cap:256,full:350}}).modes,'ตามคิว · ปรับภาระเสียงอัตโนมัติ');
+ assert.equal(summary({...base,audioVoiceBudget:{limited:false,cap:350,full:350}}).modes,'ตามคิว');
+ assert.equal(summary({...base,role:'guest',audioVoiceBudget:{limited:true}}).modes,'ตามคิว');
+ assert.equal(summary({...base,role:'guest',midiKeyboardVisible:true,tvPerformance:{audioPriority:true}}).modes,'ตามคิว');
+ assert.equal(summary({}).playback,'รอสถานะจากทีวี');
+ assert.equal(summary({}).modes,'');
+ assert.equal(summary({playing:true}).playback,'กำลังเล่น');
+ draw({...base,muted:true});assert.equal(nodes['remote-mode-strip'].dataset.warning,'true');
+ draw(base);assert.equal(nodes['remote-mode-strip'].dataset.warning,'false');
+ assert.equal(nodes['remote-active-modes'].textContent,'ตามคิว');
+ draw({});assert.equal(nodes['remote-active-modes'].hidden,true);
+ assert.ok(remote.includes("if(modeStrip)modeStrip.hidden=true;"));
+ assert.ok(remote.includes('drawRemoteModes(data);'));
+ console.log('PASS: live remote playback, active modes, mute/zero warnings, role and reconnect state');
+}
