@@ -17,7 +17,7 @@ class Node{
 }
 class AudioContext{
   constructor(){
-    AudioContext.latest=this;this.state='running';this.destination=new Node();
+    AudioContext.latest=this;this.state='running';this.currentTime=0;this.destination=new Node();
     this.audioWorklet={addModule:async()=>{}};
   }
   createGain(){const n=new Node();AudioContext.gains.push(n);return n;}
@@ -28,7 +28,8 @@ class AudioContext{
 AudioContext.gains=[];
 class Synth{
   constructor(){
-    synths++;
+    synths++;Synth.latest=this;
+    this.systemParameters={voiceCap:350,interpolationType:2};this.voiceCount=0;
     this.isReady=Promise.resolve();
     this.soundBankManager={addSoundBank:async()=>{bankLoads++;}};
     this.midiChannels=Array.from({length:16},()=>({setSystemParameter(){}}));
@@ -36,7 +37,7 @@ class Synth{
   connect(){}stopAll(){}destroy(){destroyed++;}
   noteOn(channel){if(channel===9)drums++;}
   noteOff(){}controllerChange(){}programChange(){}
-  setSystemParameter(key,value){budgetCalls.push([key,value]);}
+  setSystemParameter(key,value){budgetCalls.push([key,value]);this.systemParameters[key]=value;}
 }
 class Sequencer{
   constructor(){
@@ -151,7 +152,7 @@ assert.deepEqual(budgetCalls,[],'Web synthesis settings remain untouched');
 scope.XStageNativeAudioBypass=()=>true;
 fakeNow=100000;
 const overnight=await scope.XStageProMidi.prepare(midi(9),bank);
-assert.deepEqual(budgetCalls,[['autoAllocateVoices',false],['voiceCap',160],['interpolationType',0]],'Native TV uses a bounded synth budget before attach');
+assert.deepEqual(budgetCalls,[],'Native TV must start at unmodified full quality');
 const overnightPlayback=overnight.attach(player,{});
 const seq=Sequencer.latest,ctx=AudioContext.latest;
 seq.currentTime=4;clockTick();
@@ -172,4 +173,27 @@ assert.equal(listeners.size,0);
 fakeNow=null;
 console.log('PASS: Android TV stalled audio clock, bounded recovery, unhealthy handoff rejection');
 
-console.log('PASS: Android TV bounded synthesis budget, unchanged Web quality and clock recovery');
+// Actual TV adapter ticks must reduce only after sustained audio-clock lag,
+// and restore the original cap after 30 healthy seconds.
+fakeNow=200000;
+const adaptive=await scope.XStageProMidi.prepare(midi(11),bank);
+const adaptiveSynth=Synth.latest,adaptiveCtx=AudioContext.latest;
+adaptiveSynth.voiceCount=300;
+const adaptivePlayback=adaptive.attach(player,{});
+const adaptiveSeq=Sequencer.latest;
+assert.equal(adaptivePlayback.audioBudget().cap,350);
+for(let i=0;i<3;i++){
+  fakeNow+=1000;adaptiveCtx.currentTime+=.7;adaptiveSeq.currentTime+=.7;clockTick();
+}
+assert.equal(adaptivePlayback.audioBudget().cap,256);
+assert.equal(adaptivePlayback.audioBudget().limited,true);
+assert.deepEqual(budgetCalls,[['voiceCap',256]],'Only the voice cap changes, not interpolation or gain');
+for(let i=0;i<30;i++){
+  fakeNow+=1000;adaptiveCtx.currentTime+=1;adaptiveSeq.currentTime+=1;clockTick();
+}
+assert.equal(adaptivePlayback.audioBudget().cap,350);
+assert.equal(adaptivePlayback.audioBudget().limited,false);
+assert.deepEqual(budgetCalls,[['voiceCap',256],['voiceCap',350]]);
+assert.equal(adaptiveSynth.systemParameters.interpolationType,2);
+adaptivePlayback.dispose();fakeNow=null;
+console.log('PASS: TV adaptive voice cap decreases on sustained lag and restores original quality');
