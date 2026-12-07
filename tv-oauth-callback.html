@@ -4,11 +4,30 @@
 'use strict';
 (()=>{const store='xstage-tv-oauth-v1',query=new URLSearchParams(location.search);
 history.replaceState(null,'',location.pathname);
+const status=document.getElementById('status');
+function fail(message){
+ try{sessionStorage.removeItem(store);}catch{}
+ status.textContent=message+' · กรุณาสร้าง QR ใหม่บนทีวี';
+}
 try{
- const record=JSON.parse(sessionStorage.getItem(store)||'null'),code=query.get('code');
- if(!record||Date.now()-record.at>=300000||!/^[a-z0-9_-]+$/i.test(record.p)||!/^[a-f0-9]{48}$/.test(record.k)||!/^[a-f0-9]{64}$/.test(record.state)||query.get('state')!==record.state||!/^[a-f0-9]{64}$/.test(record.verifier)||!/^[a-f0-9]{64}$/.test(record.claim)||!code||query.has('error'))throw Error('invalid callback');
+ if(query.has('error')){
+   fail(query.get('error')==='access_denied'?'Google ไม่ได้รับอนุญาตให้เข้าถึงบัญชีหรือ Drive':'Google ส่งผลการอนุญาตไม่สำเร็จ');
+   return;
+ }
+ let record;
+ try{record=JSON.parse(sessionStorage.getItem(store)||'null');}
+ catch{fail('เบราว์เซอร์ไม่สามารถอ่านเซสชันเข้าสู่ระบบ');return;}
+ if(!record){fail('ไม่พบเซสชันบนมือถือ · เปิด QR ด้วย Safari และทำต่อในแท็บเดิม');return;}
+ if(!Number.isFinite(record.at)||record.at>Date.now()+60000||Date.now()-record.at>=300000){
+   fail('เซสชันเข้าสู่ระบบหมดเวลา (5 นาที)');return;
+ }
+ if(!/^[a-z0-9_-]+$/i.test(record.p)||!/^[a-f0-9]{48}$/.test(record.k)||!/^[a-f0-9]{64}$/.test(record.state)||query.get('state')!==record.state||!/^[a-f0-9]{64}$/.test(record.verifier)||!/^[a-f0-9]{64}$/.test(record.claim)){
+   fail('รหัสยืนยันเซสชันไม่ตรงกัน · อย่าสลับแท็บหรือสแกน QR ซ้ำระหว่างอนุญาต');return;
+ }
+ const code=query.get('code');
+ if(!code){fail('Google ไม่ได้ส่งรหัสอนุญาตกลับมา');return;}
  delete record.state;record.code=code;sessionStorage.setItem(store,JSON.stringify(record));
  location.replace('./remote.html#'+new URLSearchParams({p:record.p,k:record.k,setup:'web'}));
-}catch{sessionStorage.removeItem(store);document.getElementById('status').textContent='การอนุญาตไม่สำเร็จหรือหมดเวลา · กรุณาสร้าง QR ใหม่บนทีวี';}
+}catch{fail('ไม่สามารถบันทึกหรือเปิดเซสชันรีโมท · ตรวจการตั้งค่าเบราว์เซอร์');}
 })();
 </script></body></html>
