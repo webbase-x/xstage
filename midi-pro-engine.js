@@ -60,6 +60,16 @@ async function ensureNativeAudioRunning(ctx){
   }catch{return false;}
   finally{clearTimeout(timer);}
 }
+// The bundled SpessaSynth defaults to 350 sample voices and Hermite
+// interpolation. Native TV has a tighter real-time rendering budget.
+// Apply before the first note; never change the song's tempo, bank or gain.
+function configureTvSynthBudget(synth,nativeTv){
+  if(!nativeTv||typeof synth.setSystemParameter!=='function')return false;
+  synth.setSystemParameter('autoAllocateVoices',false);
+  synth.setSystemParameter('voiceCap',160);
+  synth.setSystemParameter('interpolationType',0); // linear, not nearest-neighbor
+  return true;
+}
 async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=null}={}){
   if(!available())throw Error('เบราว์เซอร์ไม่รองรับ AudioWorklet');
   if(!fontBytes?.byteLength)throw Error('ต้องเลือก SoundFont ก่อนใช้งานตัวเล่นคุณภาพสูง');
@@ -150,6 +160,7 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=
       fontBytes.byteOffset+fontBytes.byteLength);
     await synth.soundBankManager.addSoundBank(bank,'X-Stage GM');
     await synth.isReady;
+    configureTvSynthBudget(synth,nativeTv);
     if(signal?.aborted)throw new DOMException('ยกเลิก','AbortError');
     // SpessaSynth's native sequencer runs MIDI events in the synthesis
     // thread: hidden-tab setInterval throttling cannot starve note delivery.
