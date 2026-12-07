@@ -720,6 +720,10 @@ async function refreshFonts(auth){
       const storageKey='xstage-font-pref:'+sub+':'+rootId+':'+(chosenFolder||'default');
       let saved='';
       try{saved=localStorage.getItem(storageKey)||(!chosenFolder?localStorage.getItem('xstage-font-pref:'+sub+':'+rootId):'')||'';}catch{}
+      // An invited bank is accepted only from the verified root's own listing.
+      // Keep the normal memory and recovery safeguards for this device.
+      if(auth.sharedFontId===BUILTIN_GM_ID||choices.some(option=>option.value===auth.sharedFontId))
+        saved=auth.sharedFontId;
       let interrupted=false;
       if(!recoveryChecked&&localGet(FONT_RECOVERY)){
         interrupted=true;
