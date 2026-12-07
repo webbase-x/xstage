@@ -179,3 +179,22 @@ console.log('PASS: natural MIDI song end hands queued song to playSong and clear
  assert.deepEqual(events,[{volume:.3,muted:undefined},{volume:.3,muted:true},{volume:.3,muted:false},{volume:.8,muted:false}]);
  midiTransport.clear();
 }
+
+
+// TV-only: adaptive audio pressure suspends speculative work, not the queue.
+{
+ const a=app.indexOf('function deferNativeBackgroundPreparation(){'),b=app.indexOf('function scheduleDiskQueuePreload(){',a);
+ assert.ok(a>=0&&b>a);
+ let limited=false,native=true;
+ const model={loading:false,current:{id:'playing'},queue:[{id:'next'}],medley:false,liveMidiPlayback:{audioBudget:()=>({limited})}};
+ const player={paused:false,ended:false};
+ const defer=new Function('state','player','window','memoryResources',app.slice(a,b)+'return deferNativeBackgroundPreparation;')(model,player,{XStageNativeAudioBypass:()=>native,XStageMemory:{plan:()=>({heapPressure:false,nativePressure:false})}},()=>({}));
+ assert.equal(defer(),false);
+ limited=true;assert.equal(defer(),true);
+ assert.equal(model.queue.length,1,'The waiting song remains queued');
+ native=false;assert.equal(defer(),false);
+ native=true;limited=false;assert.equal(defer(),false,'Resume preparation once full quality returns');
+ assert.ok(app.includes('if(defer&&state.medleyPrefetch)'));
+ assert.ok(app.includes('if(native&&state.liveMidiPlayback?.audioBudget?.()?.limited===true)return;'));
+ console.log('PASS: native TV audio pressure defers optional next-song preparation only');
+}
