@@ -459,7 +459,7 @@ function createWorkflow(options={}){
   }
   function display(message){if(status)status.textContent=message;}
   function sameSession(s){const now=options.session?.();return now?.sub===s.sub&&now?.rootId===s.rootId&&!!now.token;}
-  async function discoverDefaults(){
+  async function discoverDefaults({readOnly=false}={}){
     if(busy)return false;
     let s;try{s=session();}catch{return false;}
     if(discoverTask?.sub===s.sub&&discoverTask?.rootId===s.rootId)return discoverTask.promise;
@@ -468,7 +468,7 @@ function createWorkflow(options={}){
     task.promise=(async()=>{
       const drive=new scope.XStageCloudImport.Drive(()=>options.session()?.token,()=>{if(!sameSession(s))fail('เปลี่ยนบัญชีหรือคลังแล้ว');});
       drive.ensureAuth=force=>options.ensureAuth?.(force);
-      const {ids,legacy}=await ensureLibraryLayout(drive,s.rootId,{allowCreate:!!options.hasFullRead?.()});
+      const {ids,legacy}=await ensureLibraryLayout(drive,s.rootId,{allowCreate:!readOnly&&!!options.hasFullRead?.()});
       if(!sameSession(s)||busy)return false;
       const prior=readSelections(s.sub,s.rootId),values={};
       for(const kind of KIND)values[kind]={id:ids[FIXED_NAMES[kind]],name:FIXED_NAMES[kind]};
