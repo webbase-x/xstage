@@ -54,6 +54,8 @@ final class XStageUpdateManager {
     private volatile boolean closed;
     private final AtomicBoolean checkInFlight = new AtomicBoolean(false);
     private boolean waitingInstallPermission;
+    private boolean installerLaunched;
+    private boolean installerLeftActivity;
     private volatile boolean installRequested;
     private volatile long lastCheckAt;
     private long activeDownloadId = -1L;
@@ -119,7 +121,7 @@ final class XStageUpdateManager {
     }
 
     void installLatestUpdate() {
-        if (closed) return;
+        if (closed || installerLaunched) return;
         LatestUpdate update = latest;
         if (update == null || update.build <= BuildConfig.VERSION_CODE) {
             installRequested = true;
@@ -150,8 +152,21 @@ final class XStageUpdateManager {
         download(update);
     }
 
+    void onActivityPaused() {
+        if (installerLaunched) installerLeftActivity = true;
+    }
+
     void onResume() {
         if (closed) return;
+        if (installerLaunched && installerLeftActivity) {
+            // A successful in-place replacement normally terminates this
+            // process. Returning to the same process must unlock the retry.
+            installerLaunched = false;
+            installerLeftActivity = false;
+            listener.onUpdateError("ยังไม่ได้ติดตั้งรุ่นใหม่ · กดอัปเดตอีกครั้งได้ โดยไม่ต้องถอนแอป");
+            checkForUpdates(true);
+            return;
+        }
         if (waitingInstallPermission) {
             if (canRequestPackageInstalls()) {
                 waitingInstallPermission = false;
@@ -463,8 +478,12 @@ final class XStageUpdateManager {
             Intent intent = new Intent(Intent.ACTION_VIEW);
             intent.setDataAndType(uri, APK_MIME);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            installerLaunched = true;
+            installerLeftActivity = false;
             activity.startActivity(intent);
         } catch (Exception e) {
+            installerLaunched = false;
+            installerLeftActivity = false;
             listener.onUpdateError("เปิดตัวติดตั้ง Android ไม่สำเร็จ");
         }
     }
