@@ -207,3 +207,46 @@ async function testUserInfoFallback(){
 }
 await testUserInfoFallback();
 console.log('PASS: Google UserInfo alternate endpoint, transient retry, authoritative denial and abort');
+
+
+// Run the exact TV OAuth callback script with synthetic, non-secret values.
+{
+  const callback=fs.readFileSync(new URL('../tv-oauth-callback.html',import.meta.url),'utf8').split('<script>')[1].split('</script>')[0];
+  const at=1000000;
+  const valid={p:'tv-test',k:'a'.repeat(48),state:'b'.repeat(64),verifier:'c'.repeat(64),claim:'d'.repeat(64),at};
+  const good='?code=test-authorization-code&state='+valid.state;
+  function run(record,search=good,blocked=false){
+    let stored=record===null?null:JSON.stringify(record),destination='',cleaned=false;
+    const status={textContent:''};
+    const env={URLSearchParams,Date:{now:()=>at},
+      sessionStorage:{getItem(){if(blocked)throw Error('blocked');return stored;},setItem(k,v){stored=v;},removeItem(){if(blocked)throw Error('blocked');stored=null;}},
+      document:{getElementById:()=>status},
+      history:{replaceState(a,b,path){assert.equal(path,'/xstage/tv-oauth-callback.html');cleaned=true;}},
+      location:{search,pathname:'/xstage/tv-oauth-callback.html',replace(v){destination=v;}}};
+    vm.runInNewContext(callback,env);
+    assert.ok(cleaned,'Callback must scrub Google code from URL');
+    return {stored,destination,message:status.textContent};
+  }
+  const success=run(valid);
+  assert.ok(success.destination.startsWith('./remote.html#'));
+  assert.ok(!success.destination.includes('test-authorization-code'));
+  assert.equal(JSON.parse(success.stored).code,'test-authorization-code');
+  assert.equal(JSON.parse(success.stored).state,undefined);
+  for(const [result,reason] of [
+    [run(null),'ไม่พบเซสชัน'],
+    [run({...valid,at:at-300000}),'หมดเวลา'],
+    [run({...valid,at:'invalid'}),'หมดเวลา'],
+    [run({...valid,at:at+60001}),'หมดเวลา'],
+    [run(valid,'?code=test-code&state=wrong'),'ไม่ตรงกัน'],
+    [run({...valid,verifier:'invalid'}),'ไม่ตรงกัน'],
+    [run(valid,'?error=access_denied'),'ไม่ได้รับอนุญาต'],
+    [run(valid,'?state='+valid.state),'ไม่ได้ส่งรหัส'],
+    [run(valid,good,true),'ไม่สามารถอ่านเซสชัน']
+  ]){
+    assert.ok(result.message.includes(reason),result.message);
+    assert.equal(result.destination,'','Invalid callback must never reopen remote');
+    assert.ok(!result.message.includes('test-code'));
+  }
+  assert.equal(run(valid,'?error=access_denied').stored,null);
+  console.log('PASS: TV callback success, denial, expiry, missing storage, state and PKCE rejection');
+}
