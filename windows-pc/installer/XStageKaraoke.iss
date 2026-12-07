@@ -39,6 +39,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 ; User data is not an installer payload and must survive upgrades/uninstalls.
 Name: "{app}\data"; Permissions: users-modify; Flags: uninsneveruninstall
 Name: "{app}\DB"; Permissions: users-modify; Flags: uninsneveruninstall
+Name: "{app}\SoundFx"; Permissions: users-modify; Flags: uninsneveruninstall
 Name: "{app}\Songs"; Permissions: users-modify; Flags: uninsneveruninstall
 Name: "{app}\Songs\MIDI"; Flags: uninsneveruninstall
 Name: "{app}\Songs\MIDI\NCN"; Flags: uninsneveruninstall
