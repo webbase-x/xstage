@@ -472,6 +472,21 @@ assert.ok(androidUpdate.includes('CHECK_INTERVAL_MS'),'native updater must perio
 assert.ok(androidUpdate.includes('MessageDigest.getInstance("SHA-256")'),'downloaded APK must be verified before installation');
 assert.ok(androidUpdate.includes('Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES'),'test APK must guide Android unknown-source permission when required');
 assert.ok(androidUpdate.includes('manager.getUriForDownloadedFile(id)'),'native updater must pass the completed APK to the Android installer');
+assert.ok(androidUpdate.includes('SystemClock.elapsedRealtime()') &&
+          androidUpdate.includes('bytes > lastDownloadedBytes') &&
+          androidUpdate.includes('now - lastDownloadProgressAt >= DOWNLOAD_STALL_MS'),
+  'APK update must bound stalled downloads using monotonic progress, not total download duration');
+assert.ok(androidUpdate.includes('manager.remove(id)') &&
+          androidUpdate.includes('failDownload(manager, readable(e))'),
+  'APK update failure must clean up its own download and release the retry slot');
+assert.ok(androidUpdate.includes('if (!permissionLeftActivity) return;') &&
+          androidUpdate.includes('if (waitingInstallPermission) permissionLeftActivity = true;'),
+  'APK update must wait for the actual permission screen round trip');
+assert.ok(androidUpdate.includes('Intent.ACTION_INSTALL_PACKAGE') &&
+          androidUpdate.includes('fallback.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)') &&
+          androidUpdate.includes('verifyInstalledUpdateIdentity(file, update.build)'),
+  'TV installer fallback must preserve URI access and verified package identity');
+
 assert.ok(androidMain.includes('updateManager.checkForUpdates(true)'),'Android TV must check for APK updates immediately after the hosted UI loads');
 assert.ok(androidMain.includes('public void installAvailableUpdate()'),'Android JS bridge must expose the update installer');
 assert.ok(androidMain.includes('public boolean dispatchKeyEvent(KeyEvent event)'),'Android TV must intercept remote key events before WebView consumes them');
