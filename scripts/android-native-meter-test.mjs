@@ -185,3 +185,14 @@ assert.ok(transientFocus.includes('playbackAudioFocusHeld = false;'),
 assert.ok(activity.includes('if (playbackAudioFocusHeld) playbackAudioFocusRequested = true;'));
 assert.ok(activity.includes('if (audioManager == null || !playbackAudioFocusRequested) return;'),
   'Stop must abandon the retained focus request even when focus is lost');
+
+
+// OTA runtime validates the actual APK, not only its manifest and hash.
+const otaSource=read('android-tv/app/src/main/java/com/webbasex/xstage/XStageUpdateManager.java');
+assert.ok(otaSource.includes('verifyInstalledUpdateIdentity(file, update.build);'));
+assert.ok(otaSource.includes('candidateBuild != expectedBuild || candidateBuild <= installedBuild'));
+assert.ok(otaSource.includes('getApkContentsSigners()')&&otaSource.includes('PackageManager.GET_SIGNATURES'));
+assert.ok(otaSource.includes('.equals(new HashSet<>(Arrays.asList(newSigners)))'));
+const permissionResume=otaSource.slice(otaSource.indexOf('void onResume()'),otaSource.indexOf('void startMonitoring()'));
+assert.ok(permissionResume.includes('waitingInstallPermission = false;')&&permissionResume.includes('ยังไม่ได้อนุญาตติดตั้ง APK'));
+console.log('PASS: native OTA package/version/signer and denied permission source contracts');
