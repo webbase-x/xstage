@@ -722,11 +722,12 @@
       nowTime.textContent=timeLabel(data.currentTime)+' / '+timeLabel(data.duration);
       if(Array.isArray(data.queue))drawQueue(data.queue,data.queueCount);
       $('remote-playpause').textContent=data.playing?'⏸ พัก':'▶ เล่น';
+      const target=$('remote-volume-target');if(target)target.textContent=data.volumeTarget==='tv'?'ระดับเสียง TV':'ระดับเสียงคาราโอเกะ';
       const volumeText=String(Math.round(Number(data.volume)||0))+'%';
       $('remote-volume-label').textContent=data.muted?'ปิดเสียง · '+volumeText:volumeText;
       const mute=$('remote-mute');mute.setAttribute('aria-pressed',String(!!data.muted));mute.textContent=data.muted?'🔇 เปิดเสียง':'🔊 ปิดเสียง';
       if(role==='owner'){
-        drawOwnerSettings(data.ownerSettings,data.volume);
+        drawOwnerSettings(data.ownerSettings,data.appVolume??data.volume);
         if($('owner-midi-key'))$('owner-midi-key').textContent=String(data.midiKey||'คีย์ —');
         for(const button of document.querySelectorAll('[data-admin="midi-key-down"],[data-admin="midi-key-up"]'))button.disabled=!data.midiKeyEnabled;
         $('owner-medley').setAttribute('aria-pressed',String(!!data.medley));
