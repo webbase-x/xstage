@@ -441,7 +441,6 @@ jobs:
             }
           }
 
-
       - name: Verify upgrade from published Windows preview
         shell: pwsh
         run: |
@@ -461,50 +460,7 @@ jobs:
           if ($previous.build -ge $candidate.build -or [version]$previous.version -ge [version]$candidate.version) {
             throw 'Both version and build must increase for a new candidate'
           }
-          if ($previous.installer_file -ne 'X-StageKaraoke.exe' -or $previous.sha256 -notmatch '^[0-9a-fA-F]{64}
-      # to the exact installer and the internal package SHA-256 manifest.
-      - name: Attest installer and release manifest with Sigstore
-        id: attestation
-        uses: actions/attest@v4
-        with:
-          subject-path: |
-            windows-pc/installer/output/X-StageKaraoke.exe
-            windows-pc/source/dist/XStageKaraoke/release-manifest.json
-
-      - name: Verify signed provenance for both build outputs
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $repo = '${{ github.repository }}'
-          $workflow = "$repo/.github/workflows/build-windows-pc.yml"
-          foreach ($subject in @(
-            'windows-pc/installer/output/X-StageKaraoke.exe',
-            'windows-pc/source/dist/XStageKaraoke/release-manifest.json'
-          )) {
-            gh attestation verify $subject --repo $repo --signer-workflow $workflow
-            if ($LASTEXITCODE -ne 0) {
-              throw "Signed provenance check failed for $subject"
-            }
-          }
-          Write-Host 'Verified signed build provenance for installer and release-manifest.json'
-
-      - name: Upload Windows installer candidate and test logs
-        if: success()
-        uses: actions/upload-artifact@v6
-        with:
-          name: X-Stage-Karaoke-PC-Windows-v${{ needs.inspect-windows-source.outputs.version }}-build${{ needs.inspect-windows-source.outputs.build }}-CANDIDATE
-          if-no-files-found: error
-          retention-days: 30
-          path: |
-            windows-pc/installer/output/*.exe
-            windows-pc/installer/output/*.sha256
-            windows-pc/source/build-tests-summary.json
-            windows-pc/source/build-tests.log
-      # Manual install test and signing remain mandatory before publishing a
-      # public update. Do not set downloads/windows-pc-latest.json.available=true.
-) {
+          if ($previous.installer_file -ne 'X-StageKaraoke.exe' -or $previous.sha256 -notmatch '^[0-9a-fA-F]{64}$') {
             throw 'Invalid published preview baseline metadata'
           }
           $old = (Resolve-Path downloads/X-StageKaraoke.exe).Path
