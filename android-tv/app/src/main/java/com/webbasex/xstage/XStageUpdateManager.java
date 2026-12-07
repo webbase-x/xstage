@@ -419,11 +419,35 @@ final class XStageUpdateManager {
         }
         Signature[] oldSigners = currentSigners(installed);
         Signature[] newSigners = currentSigners(candidate);
-        if (oldSigners == null || newSigners == null || oldSigners.length == 0 ||
-                newSigners.length == 0 || !new HashSet<>(Arrays.asList(oldSigners))
-                .equals(new HashSet<>(Arrays.asList(newSigners)))) {
-            throw new IllegalStateException("ลายเซ็น APK ไม่ตรงกับรุ่นที่ติดตั้ง · ไม่เริ่มติดตั้ง");
+        // Some TV PackageManager implementations omit signingInfo when
+        // inspecting an archive. Retry the legacy API only when the modern
+        // API returned no certificates, never when certificates disagree.
+        if (!hasSigners(oldSigners) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageInfo legacy = pm.getPackageInfo(activity.getPackageName(), PackageManager.GET_SIGNATURES);
+            oldSigners = legacy == null ? null : legacy.signatures;
         }
+        if (!hasSigners(newSigners) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageInfo legacy = pm.getPackageArchiveInfo(file.getAbsolutePath(), PackageManager.GET_SIGNATURES);
+            if (legacy != null && activity.getPackageName().equals(legacy.packageName)
+                    && legacy.getLongVersionCode() == expectedBuild) {
+                newSigners = legacy.signatures;
+            }
+        }
+        if (!hasSigners(oldSigners) || !hasSigners(newSigners)) {
+            throw new IllegalStateException("Android อ่านลายเซ็น " +
+                    (!hasSigners(oldSigners) ? "แอปที่ติดตั้ง" : "APK ใหม่") +
+                    " ไม่ได้ · ยังไม่ติดตั้ง · ใช้ตัวติดตั้ง Android จากไฟล์ทางการ");
+        }
+        if (!new HashSet<>(Arrays.asList(oldSigners))
+                .equals(new HashSet<>(Arrays.asList(newSigners)))) {
+            throw new IllegalStateException("ลายเซ็น APK ไม่ตรงกับรุ่นที่ติดตั้งจริง · ไม่เริ่มติดตั้ง");
+        }
+    }
+
+    private static boolean hasSigners(Signature[] signatures) {
+        if (signatures == null || signatures.length == 0) return false;
+        for (Signature signature : signatures) if (signature == null) return false;
+        return true;
     }
 
     private static Signature[] currentSigners(PackageInfo info) {
