@@ -65,17 +65,33 @@ const startup=app.slice(app.indexOf('async function openDrive('),app.indexOf('co
 assert.ok(startup.includes('selectedDriveRootById(preferredRootId,token)')&&startup.includes('loadLatestCachedCatalog(account.sub,preferredRootId)')&&startup.includes('if(selectedRoot&&rootCached){'));
 assert.ok(startup.indexOf('applyInstantCatalog(instant)')<startup.indexOf('await rootsTask'));
 assert.ok(startup.indexOf('applyInstantCatalog(instant)')<startup.indexOf('discoverDefaults()'));
-// WEB still waits for layout discovery when there is no cached catalog.
-// APK can open the canonical DB without waiting for unrelated media folders.
+// Both platforms must open DB without waiting for optional folders.
 assert.ok(startup.includes('warmStartBusy()'));
-const layoutWait=startup.match(/if\(!instant&&!nativeCatalogBridgeAvailable\(\)\)await layoutTask;/);
-assert.ok(layoutWait,'native catalog startup must not be blocked by optional layout discovery');
-const waitForLayout=new Function('instant','nativeCatalogBridgeAvailable','layoutTask','return (async()=>{'+layoutWait[0]+'})()');
-for(const [instant,native,expected] of [[null,false,true],[{},false,false],[null,true,false],[{},true,false]]){
-  let waited=false;
-  await waitForLayout(instant,()=>native,{then(resolve){waited=true;resolve();}});
-  assert.equal(waited,expected,'WEB must preserve original cold-start wait and APK must skip it');
-}
+assert.ok(startup.includes('discoverDefaults({readOnly:true})'));
+assert.ok(!startup.includes('await layoutTask'));
 assert.ok(app.includes('else tx.oncomplete=()=>resolve(request.result)'));
 assert.ok(!startup.includes('if(!applyInstantCatalog(instant))'));
 console.log('PASS: verified warm start before listing, transactional cache and playback-safe refresh');
+
+
+// Exact shared WEB database selection: no write or folder creation.
+{
+ const a=app.indexOf('async function verifyExistingWebLibrary('),b=app.indexOf('async function openSharedLibraryPicker(',a);
+ const calls=[];
+ const pointer={catalogFileId:'file1',contentMD5:'a'.repeat(32),contentBytes:1024};
+ const make=(dirs,published,key=true)=>new Function('driveList','activeDriveCatalog','catalogContentKey',
+   app.slice(a,b)+'return verifyExistingWebLibrary;')(
+     async(q,t)=>{calls.push([q,t]);return dirs;},
+     async(id,t)=>{calls.push([id,t]);return published;},()=>key?'verified':'');
+ assert.deepEqual(await make([{id:'db1'}],{pointer})('root1','token'),{dbId:'db1',pointer});
+ assert.match(calls[0][0],/^'root1' in parents/);
+ assert.deepEqual(calls[1],['db1','token']);
+ await assert.rejects(make([],null)('root1','token'),/ไม่พบ DB/);
+ await assert.rejects(make([{id:'db1'},{id:'db2'}],null)('root1','token'),/DB ซ้ำ/);
+ await assert.rejects(make([{id:'db1'}],null)('root1','token'),/songs.sqlite3/);
+ await assert.rejects(make([{id:'db1'}],{pointer},false)('root1','token'),/MD5/);
+ assert.ok(app.includes('await verifyExistingWebLibrary(actual.id,state.token)'));
+ assert.ok(app.includes('if(create){'));
+ assert.ok(read('cloud-drive-folders.js').includes('allowCreate:!readOnly&&!!options.hasFullRead?.()'));
+ console.log('PASS: read-only canonical WEB library selection');
+}

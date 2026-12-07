@@ -2051,6 +2051,17 @@ function browseAuthorizedDriveFolders({rootId,kind,sameSession,list,allowGrant})
 }
 // App-owned picker. Select any existing Drive folder by Folder ID, or create a
 // new named root only after user confirmation. Never choose based on name alone.
+// Opening an existing WEB library is read-only: resolve the exact canonical DB
+// before remembering a new root. Never create or rename optional folders.
+async function verifyExistingWebLibrary(rootId,token){
+  const dirs=await driveList(`'${rootId}' in parents and name='DB' and mimeType='application/vnd.google-apps.folder' and trashed=false`,token);
+  if(dirs.length!==1)throw Error(dirs.length?'พบ DB ซ้ำในคลังนี้':'ไม่พบ DB ที่ได้รับสิทธิ์ · ตรวจบัญชีและสิทธิ์อ่าน Google Drive');
+  const dbId=dirs[0].id;
+  const published=await activeDriveCatalog(dbId,token);
+  if(!published?.pointer)throw Error('ไม่พบ DB/songs.sqlite3 ที่ได้รับสิทธิ์ · ใช้ฐานเดิมจาก TV/PC ไม่ต้องสร้างใหม่');
+  if(!catalogContentKey(published.pointer))throw Error('ยังตรวจขนาดและ MD5 ของฐานไม่ได้ · โปรดรอ Google Drive ซิงก์เสร็จ');
+  return {dbId,pointer:published.pointer};
+}
 async function openSharedLibraryPicker(){
   if(!state.token||!state.accountSub){setStatus('กรุณาเข้าสู่ระบบ Google ก่อน','error');return;}
   if(window.XStageDriveBuildBusy||xstageCloudImporter?.running){
@@ -2107,7 +2118,7 @@ async function openSharedLibraryPicker(){
       const actual=await selectedDriveRootById(id,state.token);
       if(actual.name!==name)throw Error('ชื่อโฟลเดอร์ที่ได้ไม่ตรงกับที่ยืนยัน');
       working=false;
-      await activate(id);
+      await activate(id,{create:true});
     }catch(error){if(!closed)status.textContent='ยังไม่ได้ตั้งค่าคลัง: '+error.message;}
     finally{working=false;}
   });
@@ -2127,7 +2138,7 @@ async function openSharedLibraryPicker(){
   button('ปิด / ยกเลิก',finish);
   dialog.addEventListener('cancel',event=>{event.preventDefault();finish();});
   dialog.addEventListener('close',finish);
-  async function activate(id){
+  async function activate(id,{create=false}={}){
     if(working||closed||!sameSession()||window.XStageDriveBuildBusy)return;
     working=true;status.textContent='กำลังยืนยัน Folder ID และโครงสร้างของคลัง…';
     try{
@@ -2148,21 +2159,31 @@ async function openSharedLibraryPicker(){
         else restoreAndroidTvGoogleSession();
         return;
       }
-      const Drive=window.XStageCloudImport?.Drive;
-      if(!Drive)throw Error('ตัวจัดการ Drive ยังไม่พร้อม');
-      const drive=new Drive(()=>state.token,()=>{
-        if(!sameSession())throw Error('บัญชีหรือคลังเปลี่ยนระหว่างตั้งค่า');
-      });
-      drive.ensureAuth=force=>ensureImporterGoogleAuth(force);
-      if(!hasFullDriveRead()&&actual.ownedByMe!==false)
-        await ensureImporterGoogleAuth(true,true,true);
-      await window.XStageDriveFolders.ensureLibraryLayout(drive,actual.id,{
-        allowCreate:hasFullDriveRead()&&actual.ownedByMe!==false
-      });
+      if(create){
+        const Drive=window.XStageCloudImport?.Drive;
+        if(!Drive)throw Error('ตัวจัดการ Drive ยังไม่พร้อม');
+        const drive=new Drive(()=>state.token,()=>{
+          if(!sameSession())throw Error('บัญชีหรือคลังเปลี่ยนระหว่างตั้งค่า');
+        });
+        drive.ensureAuth=force=>ensureImporterGoogleAuth(force);
+        if(!hasFullDriveRead()&&actual.ownedByMe!==false)
+          await ensureImporterGoogleAuth(true,true,true);
+        await window.XStageDriveFolders.ensureLibraryLayout(drive,actual.id,{
+          allowCreate:hasFullDriveRead()&&actual.ownedByMe!==false
+        });
+      }else{
+        await verifyExistingWebLibrary(actual.id,state.token);
+      }
       if(!sameSession())throw Error('บัญชี Google เปลี่ยนแล้ว');
       savePreferredLibraryRoot(account,actual.id);
       finish();
-      if(actual.id===previousRoot){await xstageDriveFolders?.discoverDefaults();return;}
+      if(actual.id===previousRoot){
+        if(state.manifest){await pollPublishedCatalog();return;}
+        // Permissions may have been granted since this root was first opened.
+        try{await openDrive(state.token,++state.authId,state.tokenExpiresAt,account,false);}
+        catch(error){setSharedLibraryGate(true,error.message);}
+        return;
+      }
       clearPlaybackResumeState();
       if(previousRoot){location.reload();return;}
       try{await openDrive(state.token,++state.authId,state.tokenExpiresAt,account,false);}
@@ -2773,12 +2794,14 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
       if(authId!==state.authId)return;
       if(rootCached){instant=rootCached;applyInstantCatalog(instant);}
     }
-    const layoutTask=(async()=>{
-      try{await xstageDriveFolders?.discoverDefaults();}catch(error){console.warn('Standard Drive layout:',error.message);}
+    // WEB and native TV both open the canonical DB independently of optional
+    // folders. WEB login never creates/renames folders; explicit setup still can.
+    void (async()=>{
+      try{
+        if(nativeCatalogBridgeAvailable())await xstageDriveFolders?.discoverDefaults();
+        else await xstageDriveFolders?.discoverDefaults({readOnly:true});
+      }catch(error){console.warn('Standard Drive layout:',error.message);}
     })();
-    // Native discovery needs only the canonical DB; unrelated media folders
-    // must not block first catalog activation.
-    if(!instant&&!nativeCatalogBridgeAvailable())await layoutTask;
     if(authId!==state.authId)return;
     void window.XStageBrowserMidi?.refreshFonts({token,rootId:root.id,sub:account.sub,ownedByMe:!!root.ownedByMe})
       .catch(error=>console.warn('SoundFont selector:',error.message));
@@ -2852,7 +2875,7 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
         ' · ยังไม่มี DB/songs.sqlite3';
       hideCatalogLoading();
       setAndroidTvStageAccess(true,account.sub);
-      setStatus('ยังไม่มี DB/songs.sqlite3 ที่แอปเข้าถึงได้ · เลือกไฟล์เพลงแล้วกดเริ่มนำเข้าเพื่อสร้างฐานใหม่','success');
+      setStatus('ยังไม่พบ DB/songs.sqlite3 ที่แอปได้รับสิทธิ์ · หากใช้คลังเดิมจาก TV/PC ให้ตรวจ Folder ID และอนุญาตอ่านก่อน ไม่ต้องสร้างฐานใหม่','success');
       return;
     }
     const pointer=directCatalogPointer(canonical[0]);
@@ -2922,6 +2945,10 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
         }
       });
       downloaded=true;
+      if(authId!==state.authId)return;
+      // A concurrent PC publication must not activate an obsolete snapshot.
+      if(catalogContentKey(pointer)&&!await catalogRevisionStillPublished(root.id,dbId,pointer,token))
+        throw Error('ฐานเพลงบน Drive เปลี่ยนระหว่างดาวน์โหลด · โปรดลองเปิดฐานอีกครั้ง');
       if(authId!==state.authId)return;
       if(!instant){
         showCatalogLoading('กำลังบันทึกฐานเพลง','จัดเก็บฐานไว้ในเครื่องสำหรับเปิดครั้งต่อไป…',96);
@@ -6775,7 +6802,14 @@ $('xstage-drive-read-all')?.addEventListener('click',async()=>{
     if(rootId){
       await window.XStageBrowserMidi?.refreshFonts({token:state.token,rootId,sub,ownedByMe:state.libraryRootOwnedByMe});
       window.dispatchEvent(new CustomEvent('xstage:drive-fx-folder-change'));
+      if(!state.manifest&&!nativeCatalogBridgeAvailable()){
+        await openDrive(state.token,++state.authId,state.tokenExpiresAt,sub,false);
+      }else{
+        void pollPublishedCatalog();
+      }
       void xstageDriveFolders?.scanCounts();
+    }else if(!nativeCatalogBridgeAvailable()){
+      await openDrive(state.token,++state.authId,state.tokenExpiresAt,sub,false);
     }
   }catch(error){
     updateDriveReadNotice();
