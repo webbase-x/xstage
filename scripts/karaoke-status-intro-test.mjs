@@ -36,8 +36,10 @@ const player={currentTime:0,paused:true,ended:false};
 const ui={stage:{querySelector:()=>null,classList:{contains:()=>false}},lyrics:{getBoundingClientRect:()=>({width:380,height:670})}};
 const pen={clearRect(){}};
 const lookupStart=app.indexOf('function findTimedLyricIndex('),lookupEnd=app.indexOf('// Fit a centered pair',lookupStart);
+const fitStart=app.indexOf('function fitLyricText('),fitEnd=app.indexOf('document.fonts?.addEventListener',fitStart);
+assert.ok(fitStart>=0&&fitEnd>fitStart);
 const paint=new Function('ui','state','player','window','document','pen','resizeCanvas','drawLine','lineProgress','matchMedia','scheduleLyricsDraw','isNativeAndroidTvMode',
- app.slice(lookupStart,lookupEnd)+app.slice(drawStart,drawEnd)+';return drawLyrics;')(
+ app.slice(fitStart,fitEnd)+app.slice(lookupStart,lookupEnd)+app.slice(drawStart,drawEnd)+';return drawLyrics;')(
  ui,state,player,{devicePixelRatio:1},{body:{classList:{contains:()=>false}}},pen,()=>({w:380,h:670}),
  (...args)=>painted.push(args[0]),()=>0,()=>({matches:false}),()=>{},()=>false);
 paint();
