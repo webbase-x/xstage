@@ -33,3 +33,11 @@ class PreviewUpdate1090Tests(unittest.TestCase):
         with patch.object(updater, '_read_feed', return_value=stable) as read:
             self.assertEqual(updater.check_release('1.0.89', 1089)['channel'], 'stable')
             read.assert_called_once_with(updater.FEED)
+
+    def test_higher_version_with_older_build_is_not_offered(self):
+        with patch.object(updater, '_read_feed', side_effect=[{'available': False}, self.preview(version='1.1.5', build=1103)]):
+            self.assertIsNone(updater.check_release('1.1.4', 1104))
+
+    def test_boolean_build_metadata_rejected(self):
+        with self.assertRaises(ValueError):
+            updater.validate_manifest(self.preview(build=True), '1.0.89', 1089)
