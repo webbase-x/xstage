@@ -2679,7 +2679,8 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
   showCatalogLoading('เข้าสู่ระบบสำเร็จ','กำลังตรวจฐานเพลงในเครื่อง…',6);
 
   // Verify the remembered Folder ID before showing its account-scoped cache.
-  const preferredRootId=readPreferredLibraryRoot(account.sub);
+  const invitedRootId=smartShareRootFromUrl(location.href);
+  const preferredRootId=invitedRootId||readPreferredLibraryRoot(account.sub);
   let instant=null;
   if(authId!==state.authId)return;
   state.catalogStartupAuthId=authId;
@@ -2711,8 +2712,9 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
     }
     const discovered=await rootsTask;
     if(authId!==state.authId)return;
-    if(discovered.error)throw discovered.error;
-    const defaultRoots=discovered.roots.filter(root=>!isRetiredDriveRoot(root.id));
+    if(invitedRootId&&!selectedRoot)throw Error('บัญชีนี้ยังไม่ได้รับสิทธิ์เปิดคลังที่แชร์ · ตรวจบัญชี Google และสิทธิ์ Drive');
+    if(discovered.error&&!selectedRoot)throw discovered.error;
+    const defaultRoots=(discovered.roots||[]).filter(root=>!isRetiredDriveRoot(root.id));
     // Any custom name must have been explicitly selected by its Folder ID.
     const roots=[...defaultRoots];
     if(selectedRoot&&!roots.some(item=>item.id===selectedRoot.id))roots.push(selectedRoot);
@@ -3241,6 +3243,16 @@ function resetPrivate({revoke = false, keepAuth = false} = {}) {
 }
 
 function songIdentity(song) { return String(song?.webSongId || `${song?.code}:${song?.title}:${song?.artist}`); }
+function smartShareRootFromUrl(href){
+  const id=new URL(href).searchParams.get('sharedLibrary')||'';
+  return /^[A-Za-z0-9_-]{5,256}$/.test(id)&&!isRetiredDriveRoot(id)?id:'';
+}
+function smartShareInvitation(rootId){
+  if(!/^[A-Za-z0-9_-]{5,256}$/.test(rootId)||isRetiredDriveRoot(rootId))throw Error('คลังเพลงไม่ถูกต้อง');
+  const url=new URL('https://webbase-x.github.io/xstage/karaoke.html');
+  url.searchParams.set('sharedLibrary',rootId);
+  return url.href;
+}
 function validShareEmail(value){
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value||'').trim());
 }
@@ -3269,16 +3281,21 @@ async function shareLibraryWithEmail(email){
     throw Error('บัญชีนี้ไม่มีสิทธิ์แชร์คลังเพลง');
   const recipient=String(email||'').trim();
   if(!validShareEmail(recipient))throw Error('กรุณากรอกอีเมล Google ของผู้รับให้ถูกต้อง');
+  const rootId=state.libraryRootId,token=state.token,account=state.accountSub;
+  const root=await selectedDriveRootById(rootId,token);
+  if(!root.ownedByMe||!root.capabilities?.canShare)throw Error('ไม่มีสิทธิ์แชร์คลังนี้');
+  await verifyExistingWebLibrary(rootId,token);
+  if(state.libraryRootId!==rootId||state.token!==token||state.accountSub!==account)throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
   const params=new URLSearchParams({
     sendNotificationEmail:'true',
     supportsAllDrives:'true',
-    emailMessage:'X-Stage Karaoke: คุณได้รับสิทธิ์ดูคลังเพลง XStageKaraoke แบบอ่านอย่างเดียว กรุณาเข้า X-Stage ด้วยอีเมลนี้'
+    emailMessage:'X-Stage Karaoke: เปิดคลังเพลงที่แชร์ด้วยบัญชี Google ที่ได้รับสิทธิ์: '+smartShareInvitation(rootId)
   });
   const response=await googleFetch(
-    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(state.libraryRootId)}/permissions?${params}`,
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(rootId)}/permissions?${params}`,
     {
       method:'POST',
-      headers:{...requestHeaders(state.token),'Content-Type':'application/json'},
+      headers:{...requestHeaders(token),'Content-Type':'application/json'},
       body:JSON.stringify({type:'user',role:'reader',emailAddress:recipient}),
       cache:'no-store'
     },
