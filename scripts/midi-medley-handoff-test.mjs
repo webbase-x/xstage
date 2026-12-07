@@ -230,3 +230,50 @@ console.log('PASS: TV adaptive voice cap decreases on sustained lag and restores
   assert.deepEqual(calls,[256,192,160,192,256,350].map(cap=>['voiceCap',cap]));
   assert.equal(create(device,false),null);
 }
+
+
+// Simulate two hours of continuous TV playback with 360 short MIDI tracks.
+// Fake clock advances deterministically; no hardware or real RAM measurement.
+{
+  fakeNow=1000000;
+  let statusReads=0;
+  scope.XStageTvPerformance={status(){statusReads++;return {memoryPressure:false};}};
+  const beforeSynths=synths,beforeBanks=bankLoads,beforeDestroyed=destroyed;
+  const prepared=await scope.XStageProMidi.prepare(midi(12),bank);
+  let playback=prepared.attach(player,{});
+  const ctx=AudioContext.latest,seq=Sequencer.latest;
+  const initialReads=statusReads;
+  for(let i=0;i<10;i++){
+    fakeNow+=90;ctx.currentTime+=.09;seq.currentTime+=.09;clockTick();
+  }
+  assert.equal(statusReads,initialReads,'90 ms rhythm ticks must not repeatedly query resource status');
+  for(let song=0;song<360;song++){
+    for(let second=0;second<20;second++){
+      fakeNow+=1000;ctx.currentTime+=1;seq.currentTime=second;clockTick();
+    }
+    assert.equal(playback.audioBudget().cap,350,'Healthy TV playback retains full voices');
+    if(song===359)break;
+    const old=playback;
+    const bridge=old.beginTransitionFill({rhythm:false});
+    assert.equal(await bridge.prepareNextMidi(midi(13),bank),prepared);
+    // The old caller may dispose before or after the replacement attaches.
+    if(song%2===0)old.dispose();
+    playback=prepared.attach(player,{});
+    if(song%2!==0)old.dispose();
+    bridge.stop();
+    assert.equal(destroyed,beforeDestroyed,'Old track must not destroy the transferred synth');
+    assert.equal(Sequencer.latest.handlers.size,1,'Only the current song-ended handler remains');
+    assert.equal(listeners.size,7,'Only current transport listeners remain');
+    assert.equal(typeof clockTick,'function','Current timer survives stale disposal');
+  }
+  assert.equal(synths,beforeSynths+1);
+  assert.equal(bankLoads,beforeBanks+1);
+  playback.dispose();
+  assert.equal(destroyed,beforeDestroyed+1);
+  assert.equal(listeners.size,0);
+  assert.equal(Sequencer.latest.handlers.size,0);
+  assert.equal(clockTick,null,'Final disposal removes the playback timer');
+  delete scope.XStageTvPerformance;
+  fakeNow=null;
+  console.log('PASS-SIMULATION: two-hour MIDI handoff lifecycle, full-quality voices and bounded resource sampling');
+}
