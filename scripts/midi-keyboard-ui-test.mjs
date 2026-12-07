@@ -233,3 +233,25 @@ console.log('PASS: menu MIDI keyboard, no stage toolbar button, PC instrument pa
  }
  assert.equal(fit(rect(0,0,100,100),null,[],rect(0,60,100,40)),null);
 }
+
+
+// Delta rendering: unchanged notes never touch the DOM, including 128-key view.
+{
+ const start=ui.indexOf('function updatePitchHighlights('),end=ui.indexOf('function updateNotes()',start);
+ assert.ok(start>=0&&end>start);
+ const delta=new Function(ui.slice(start,end)+'return updatePitchHighlights;')();
+ const writes=[],keys=new Map(Array.from({length:128},(_,pitch)=>[pitch,{classList:{
+   add:cls=>writes.push([pitch,cls,'add']),remove:cls=>writes.push([pitch,cls,'remove'])
+ }}]));
+ let prior=delta(keys,new Set(),new Set([48,60,64]));
+ assert.equal(writes.length,3);
+ writes.length=0;
+ for(let i=0;i<200;i++)prior=delta(keys,prior,new Set([48,60,64]));
+ assert.equal(writes.length,0,'200 unchanged frames must not write any key classes');
+ prior=delta(keys,prior,new Set([48,60,67]));
+ assert.deepEqual(writes,[[64,'sounding','remove'],[67,'sounding','add']]);
+ writes.length=0;prior=delta(keys,prior,new Set());assert.equal(writes.length,3);
+ assert.equal(prior.size,0);
+ assert.ok(ui.includes('tvMode()?100:50'));
+ console.log('PASS: TV piano differential note updates and 10 fps display budget');
+}
