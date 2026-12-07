@@ -2716,6 +2716,22 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
     if(invitedRootId&&!selectedRoot)throw Error('บัญชีนี้ยังไม่ได้รับสิทธิ์เปิดคลังที่แชร์ · ตรวจบัญชี Google และสิทธิ์ Drive');
     if(discovered.error&&!selectedRoot)throw discovered.error;
     const defaultRoots=(discovered.roots||[]).filter(root=>!isRetiredDriveRoot(root.id));
+    // Other devices can discover custom-named shared roots using the profile
+    // file, but never switch away from an explicitly selected library.
+    if(!preferredRootId){
+      try{
+        const files=await driveList("name='"+SMART_SHARE_PROFILE_NAME+"' and trashed=false",token);
+        const ids=[...new Set(files.flatMap(f=>f.parents||[]))].filter(id=>/^[A-Za-z0-9_-]{5,256}$/.test(id)&&!isRetiredDriveRoot(id)).slice(0,50);
+        for(const id of ids){
+          if(authId!==state.authId)return;
+          if(defaultRoots.some(root=>root.id===id))continue;
+          const candidate=await selectedDriveRootById(id,token).catch(()=>null);
+          if(candidate&&!candidate.ownedByMe&&await smartShareReadProfile(id,token).catch(()=>null))
+            defaultRoots.push(candidate);
+        }
+      }catch(error){console.warn('Shared library discovery:',error.message);}
+    }
+    if(authId!==state.authId)return;
     // Any custom name must have been explicitly selected by its Folder ID.
     const roots=[...defaultRoots];
     if(selectedRoot&&!roots.some(item=>item.id===selectedRoot.id))roots.push(selectedRoot);
@@ -2809,7 +2825,7 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
     const sharedProfileTask=!root.ownedByMe?smartShareReadProfile(root.id,token).catch(error=>{
       console.warn('Shared profile:',error.message);return null;
     }):Promise.resolve(null);
-    const refreshSharedFonts=profile=>window.XStageBrowserMidi?.refreshFonts({token,rootId:root.id,sub:account.sub,ownedByMe:!!root.ownedByMe,sharedFontId:profile?.fontId})
+    const refreshSharedFonts=profile=>window.XStageBrowserMidi?.refreshFonts({token,rootId:root.id,sub:account.sub,ownedByMe:!!root.ownedByMe,sharedFontId:profile?.fontId,sharedFontFolderId:profile?.fontFolderId})
       .catch(error=>console.warn('SoundFont selector:',error.message));
     if(root.ownedByMe)void refreshSharedFonts(null);
     // DB/songs.sqlite3 is the only permitted catalog; never query JSON pointers.
@@ -3264,6 +3280,7 @@ function smartShareSafeProfile(value){
   if(typeof p.repeat==='boolean')out.repeat=p.repeat;
   if(typeof p.visualScale==='number'&&p.visualScale>=.7&&p.visualScale<=1.35)out.visualScale=p.visualScale;
   if(typeof p.fontId==='string'&&(p.fontId==='builtin:TimGM6mb'||/^[A-Za-z0-9_-]{5,256}$/.test(p.fontId)))out.fontId=p.fontId;
+  if(typeof p.fontFolderId==='string'&&/^[A-Za-z0-9_-]{5,256}$/.test(p.fontFolderId)&&!isRetiredDriveRoot(p.fontFolderId))out.fontFolderId=p.fontFolderId;
   return out;
 }
 function smartShareSessionStore(){try{return sessionStorage;}catch{return null;}}
@@ -3380,7 +3397,7 @@ async function shareLibraryWithEmail(email){
   const recipient=String(email||'').trim();
   if(!validShareEmail(recipient))throw Error('กรุณากรอกอีเมล Google ของผู้รับให้ถูกต้อง');
   const rootId=state.libraryRootId,token=state.token,account=state.accountSub;
-  const profile=smartShareSafeProfile({volume:Number(ui.volume.value),speed:Number(ui.speed.value),repeat:ui.repeat.checked,visualScale:state.visualScale,fontId:window.XStageBrowserMidi?.fontStatus()?.selectedId});
+  const profile=smartShareSafeProfile({volume:Number(ui.volume.value),speed:Number(ui.speed.value),repeat:ui.repeat.checked,visualScale:state.visualScale,fontId:window.XStageBrowserMidi?.fontStatus()?.selectedId,fontFolderId:window.XStageDriveFolders?.readSelections?.(account,rootId)?.soundfont?.id});
   const root=await selectedDriveRootById(rootId,token);
   if(!root.ownedByMe||!root.capabilities?.canShare)throw Error('ไม่มีสิทธิ์แชร์คลังนี้');
   await verifyExistingWebLibrary(rootId,token);
