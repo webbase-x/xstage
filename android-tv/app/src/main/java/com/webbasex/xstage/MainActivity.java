@@ -566,7 +566,10 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
-        if (updateManager != null) updateManager.stopMonitoring();
+        if (updateManager != null) {
+            updateManager.onActivityPaused();
+            updateManager.stopMonitoring();
+        }
         if (webView != null) webView.onPause();
         super.onPause();
     }
