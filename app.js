@@ -2679,7 +2679,7 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
   showCatalogLoading('เข้าสู่ระบบสำเร็จ','กำลังตรวจฐานเพลงในเครื่อง…',6);
 
   // Verify the remembered Folder ID before showing its account-scoped cache.
-  const invitation=smartShareReadInvitation(location.href,sessionStorage);
+  const invitation=smartShareReadInvitation(location.href,smartShareSessionStore());
   const invitedRootId=invitation?.root||'';
   const preferredRootId=invitedRootId||readPreferredLibraryRoot(account.sub);
   let instant=null;
@@ -2806,7 +2806,6 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
       }catch(error){console.warn('Standard Drive layout:',error.message);}
     })();
     if(authId!==state.authId)return;
-    if(invitedRootId===root.id&&invitation)smartShareApplyProfile(invitation.profile);
     void window.XStageBrowserMidi?.refreshFonts({token,rootId:root.id,sub:account.sub,ownedByMe:!!root.ownedByMe,sharedFontId:invitedRootId===root.id?invitation?.profile.fontId:undefined})
       .catch(error=>console.warn('SoundFont selector:',error.message));
     // DB/songs.sqlite3 is the only permitted catalog; never query JSON pointers.
@@ -2883,6 +2882,7 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
       return;
     }
     const pointer=directCatalogPointer(canonical[0]);
+    if(invitedRootId===root.id&&invitation){smartShareApplyProfile(invitation.profile);smartShareConsumeInvitation();}
     if(nativeCatalogBridgeAvailable()){
       if(typeof window.XStageAndroid.catalogOpenCached==='function'){
         let cached=null;
@@ -3255,9 +3255,10 @@ function smartShareSafeProfile(value){
   if([.75,.9,1,1.1,1.25,1.5].includes(p.speed))out.speed=p.speed;
   if(typeof p.repeat==='boolean')out.repeat=p.repeat;
   if(typeof p.visualScale==='number'&&p.visualScale>=.7&&p.visualScale<=1.35)out.visualScale=p.visualScale;
-  if(typeof p.fontId==='string'&&/^[A-Za-z0-9_-]{5,256}$/.test(p.fontId))out.fontId=p.fontId;
+  if(typeof p.fontId==='string'&&(p.fontId==='builtin:TimGM6mb'||/^[A-Za-z0-9_-]{5,256}$/.test(p.fontId)))out.fontId=p.fontId;
   return out;
 }
+function smartShareSessionStore(){try{return sessionStorage;}catch{return null;}}
 function smartShareReadInvitation(href,storage,now=Date.now()){
   const url=new URL(href),root=smartShareRootFromUrl(href);
   if(url.searchParams.has('sharedLibrary')){
@@ -3373,7 +3374,7 @@ function setupLibrarySharing(){
     submit.dataset.busy='1';submit.disabled=true;status.textContent='กำลังแชร์…';
     try{
       await shareLibraryWithEmail(email.value);
-      status.textContent='แชร์สำเร็จ · ผู้รับต้องเข้า X-Stage ด้วยอีเมลนี้';
+      status.textContent='แชร์สำเร็จ · Google Drive ส่งลิงก์เปิดคลังไปยังอีเมลที่ระบุ';
       email.value='';ack.checked=false;
     }catch(error){
       status.textContent=error?.message||'แชร์ไม่สำเร็จ';
@@ -3383,6 +3384,8 @@ function setupLibrarySharing(){
   });
 }
 setupLibrarySharing();
+// Capture the invitation before an OAuth navigation can remove its query.
+smartShareReadInvitation(location.href,smartShareSessionStore());
 
 
 const PLAYBACK_RESUME_KEY='xstage-playback-resume-v1';
