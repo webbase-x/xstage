@@ -257,6 +257,16 @@ jobs:
             }
           }
 
+      - name: Render synthetic PCM through bundled native BASS
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:XSTAGE_BASS_TEST_NATIVE = (Resolve-Path windows-pc/source/dist/XStageKaraoke/native/x64).Path
+          $env:PYTHONPATH = (Resolve-Path windows-pc/source).Path
+          $python = (Resolve-Path windows-pc/source/.build-venv/Scripts/python.exe).Path
+          & $python -m unittest discover -s windows-pc/source/tests -p test_soundfont.py -v
+          if ($LASTEXITCODE -ne 0) { throw 'Native BASS PCM or SoundFont regression failed' }
+
       - name: Compile Windows installer EXE
         shell: pwsh
         run: |
