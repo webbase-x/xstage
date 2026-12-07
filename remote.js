@@ -194,6 +194,7 @@
     if(data.medley===false&&data.repeat===false)modes.push('ตามคิว');
     if(data.role==='owner'&&data.midiKeyboardVisible===true)modes.push('MIDI Keyboard');
     if(data.role==='owner'&&data.tvPerformance?.audioPriority===true)modes.push('เน้นเสียง');
+    if(data.role==='owner'&&data.audioVoiceBudget?.limited===true)modes.push('ปรับภาระเสียงอัตโนมัติ');
     const speed=Number(data.speed);
     if(Number.isFinite(speed)&&speed>0&&Math.abs(speed-1)>.001)modes.push('ความเร็ว '+speed+'×');
     return {playback:mode?labels[mode]:'รอสถานะจากทีวี',modes:modes.join(' · '),warning:muted||zero};
