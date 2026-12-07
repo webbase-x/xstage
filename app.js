@@ -2679,7 +2679,8 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
   showCatalogLoading('เข้าสู่ระบบสำเร็จ','กำลังตรวจฐานเพลงในเครื่อง…',6);
 
   // Verify the remembered Folder ID before showing its account-scoped cache.
-  const invitedRootId=smartShareRootFromUrl(location.href);
+  const invitation=smartShareReadInvitation(location.href,sessionStorage);
+  const invitedRootId=invitation?.root||'';
   const preferredRootId=invitedRootId||readPreferredLibraryRoot(account.sub);
   let instant=null;
   if(authId!==state.authId)return;
@@ -2805,7 +2806,8 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
       }catch(error){console.warn('Standard Drive layout:',error.message);}
     })();
     if(authId!==state.authId)return;
-    void window.XStageBrowserMidi?.refreshFonts({token,rootId:root.id,sub:account.sub,ownedByMe:!!root.ownedByMe})
+    if(invitedRootId===root.id&&invitation)smartShareApplyProfile(invitation.profile);
+    void window.XStageBrowserMidi?.refreshFonts({token,rootId:root.id,sub:account.sub,ownedByMe:!!root.ownedByMe,sharedFontId:invitedRootId===root.id?invitation?.profile.fontId:undefined})
       .catch(error=>console.warn('SoundFont selector:',error.message));
     // DB/songs.sqlite3 is the only permitted catalog; never query JSON pointers.
     const dbDirs=await driveList(`'${root.id}' in parents and name='DB' and mimeType='application/vnd.google-apps.folder' and trashed=false`,token);
@@ -3247,10 +3249,47 @@ function smartShareRootFromUrl(href){
   const id=new URL(href).searchParams.get('sharedLibrary')||'';
   return /^[A-Za-z0-9_-]{5,256}$/.test(id)&&!isRetiredDriveRoot(id)?id:'';
 }
-function smartShareInvitation(rootId){
+function smartShareSafeProfile(value){
+  const p=value&&typeof value==='object'?value:{},out={};
+  if(typeof p.volume==='number'&&Number.isFinite(p.volume)&&p.volume>=0&&p.volume<=100)out.volume=p.volume;
+  if([.75,.9,1,1.1,1.25,1.5].includes(p.speed))out.speed=p.speed;
+  if(typeof p.repeat==='boolean')out.repeat=p.repeat;
+  if(typeof p.visualScale==='number'&&p.visualScale>=.7&&p.visualScale<=1.35)out.visualScale=p.visualScale;
+  if(typeof p.fontId==='string'&&/^[A-Za-z0-9_-]{5,256}$/.test(p.fontId))out.fontId=p.fontId;
+  return out;
+}
+function smartShareReadInvitation(href,storage,now=Date.now()){
+  const url=new URL(href),root=smartShareRootFromUrl(href);
+  if(url.searchParams.has('sharedLibrary')){
+    let profile={};
+    try{profile=smartShareSafeProfile(JSON.parse((url.searchParams.get('profile')||'').slice(0,2048)));}catch{}
+    const invitation=root?{root,profile,at:now}:null;
+    try{if(invitation)storage.setItem('xstage-smart-share-pending',JSON.stringify(invitation));else storage.removeItem('xstage-smart-share-pending');}catch{}
+    return invitation;
+  }
+  try{
+    const p=JSON.parse(storage.getItem('xstage-smart-share-pending')||'null');
+    if(p&&now>=p.at&&now-p.at<30*60*1000&&/^[A-Za-z0-9_-]{5,256}$/.test(p.root)&&!isRetiredDriveRoot(p.root))
+      return {root:p.root,profile:smartShareSafeProfile(p.profile),at:p.at};
+    storage.removeItem('xstage-smart-share-pending');
+  }catch{}
+  return null;
+}
+function smartShareApplyProfile(profile){
+  if(profile.volume!==undefined){ui.volume.value=String(profile.volume);player.volume=profile.volume/100;}
+  if(profile.speed!==undefined){ui.speed.value=String(profile.speed);player.playbackRate=profile.speed;}
+  if(profile.repeat!==undefined){ui.repeat.checked=profile.repeat;player.loop=profile.repeat;}
+  if(profile.visualScale!==undefined){state.visualScale=profile.visualScale;ui.stage.style.setProperty('--xstage-visual-scale',String(profile.visualScale));}
+}
+function smartShareConsumeInvitation(){
+  try{sessionStorage.removeItem('xstage-smart-share-pending');}catch{}
+  try{const url=new URL(location.href);url.searchParams.delete('sharedLibrary');url.searchParams.delete('profile');history.replaceState(history.state,'',url.href);}catch{}
+}
+function smartShareInvitation(rootId,profile={}){
   if(!/^[A-Za-z0-9_-]{5,256}$/.test(rootId)||isRetiredDriveRoot(rootId))throw Error('คลังเพลงไม่ถูกต้อง');
   const url=new URL('https://webbase-x.github.io/xstage/karaoke.html');
   url.searchParams.set('sharedLibrary',rootId);
+  url.searchParams.set('profile',JSON.stringify(smartShareSafeProfile(profile)));
   return url.href;
 }
 function validShareEmail(value){
@@ -3282,6 +3321,7 @@ async function shareLibraryWithEmail(email){
   const recipient=String(email||'').trim();
   if(!validShareEmail(recipient))throw Error('กรุณากรอกอีเมล Google ของผู้รับให้ถูกต้อง');
   const rootId=state.libraryRootId,token=state.token,account=state.accountSub;
+  const profile=smartShareSafeProfile({volume:Number(ui.volume.value),speed:Number(ui.speed.value),repeat:ui.repeat.checked,visualScale:state.visualScale,fontId:window.XStageBrowserMidi?.fontStatus()?.selectedId});
   const root=await selectedDriveRootById(rootId,token);
   if(!root.ownedByMe||!root.capabilities?.canShare)throw Error('ไม่มีสิทธิ์แชร์คลังนี้');
   await verifyExistingWebLibrary(rootId,token);
@@ -3289,7 +3329,7 @@ async function shareLibraryWithEmail(email){
   const params=new URLSearchParams({
     sendNotificationEmail:'true',
     supportsAllDrives:'true',
-    emailMessage:'X-Stage Karaoke: เปิดคลังเพลงที่แชร์ด้วยบัญชี Google ที่ได้รับสิทธิ์: '+smartShareInvitation(rootId)
+    emailMessage:'X-Stage Karaoke: เปิดคลังเพลงที่แชร์ด้วยบัญชี Google ที่ได้รับสิทธิ์: '+smartShareInvitation(rootId,profile)
   });
   const response=await googleFetch(
     `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(rootId)}/permissions?${params}`,
