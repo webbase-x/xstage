@@ -196,3 +196,18 @@ assert.ok(otaSource.includes('.equals(new HashSet<>(Arrays.asList(newSigners)))'
 const permissionResume=otaSource.slice(otaSource.indexOf('void onResume()'),otaSource.indexOf('void startMonitoring()'));
 assert.ok(permissionResume.includes('waitingInstallPermission = false;')&&permissionResume.includes('ยังไม่ได้อนุญาตติดตั้ง APK'));
 console.log('PASS: native OTA package/version/signer and denied permission source contracts');
+
+// PackageManager compatibility must distinguish unavailable certificates
+// from genuine signer disagreement. Never retry a mismatch as legacy.
+{
+ const identity=otaSource.slice(otaSource.indexOf('private void verifyInstalledUpdateIdentity'),otaSource.indexOf('private void launchInstaller'));
+ assert.ok(identity.includes('if (!hasSigners(oldSigners) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)'));
+ assert.ok(identity.includes('if (!hasSigners(newSigners) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)'));
+ assert.ok(identity.includes('pm.getPackageArchiveInfo(file.getAbsolutePath(), PackageManager.GET_SIGNATURES)'));
+ assert.ok(identity.includes('legacy.getLongVersionCode() == expectedBuild'));
+ assert.ok(identity.indexOf('if (!hasSigners(oldSigners) || !hasSigners(newSigners))')<identity.indexOf('if (!new HashSet<>(Arrays.asList(oldSigners))'));
+ assert.ok(identity.includes('Android อ่านลายเซ็น '));
+ assert.ok(identity.includes('ลายเซ็น APK ไม่ตรงกับรุ่นที่ติดตั้งจริง'));
+ assert.ok(identity.includes('if (signature == null) return false;'));
+ console.log('PASS: native OTA missing-signer fallback and mismatch fail-closed contracts');
+}
