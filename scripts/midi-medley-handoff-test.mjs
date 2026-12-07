@@ -6,6 +6,7 @@ import vm from 'node:vm';
 const source=fs.readFileSync(new URL('../midi-pro-engine.js',import.meta.url),'utf8')
   .replace("import('./'+MODULE)","Promise.resolve(contextModule)");
 let bankLoads=0,synths=0,destroyed=0,sequenceLoads=0,drums=0;
+const budgetCalls=[];
 class Param{constructor(){this.value=0;}}
 class Node{
   constructor(){
@@ -35,6 +36,7 @@ class Synth{
   connect(){}stopAll(){}destroy(){destroyed++;}
   noteOn(channel){if(channel===9)drums++;}
   noteOff(){}controllerChange(){}programChange(){}
+  setSystemParameter(key,value){budgetCalls.push([key,value]);}
 }
 class Sequencer{
   constructor(){
@@ -145,9 +147,11 @@ assert.equal(listeners.size,0);
 console.log('PASS: bounded TV count-in and live MIDI master gain');
 
 // Reproduce an Android TV overnight clock stall with no real-time waiting.
+assert.deepEqual(budgetCalls,[],'Web synthesis settings remain untouched');
 scope.XStageNativeAudioBypass=()=>true;
 fakeNow=100000;
 const overnight=await scope.XStageProMidi.prepare(midi(9),bank);
+assert.deepEqual(budgetCalls,[['autoAllocateVoices',false],['voiceCap',160],['interpolationType',0]],'Native TV uses a bounded synth budget before attach');
 const overnightPlayback=overnight.attach(player,{});
 const seq=Sequencer.latest,ctx=AudioContext.latest;
 seq.currentTime=4;clockTick();
@@ -167,3 +171,5 @@ unhealthyFill.stop();
 assert.equal(listeners.size,0);
 fakeNow=null;
 console.log('PASS: Android TV stalled audio clock, bounded recovery, unhealthy handoff rejection');
+
+console.log('PASS: Android TV bounded synthesis budget, unchanged Web quality and clock recovery');
