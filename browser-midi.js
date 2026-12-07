@@ -627,8 +627,9 @@ async function refreshFonts(auth){
   const sequence=++fontRefreshSequence;
   const select=$('xstage-soundfont-select');if(!select)return;
   const sub=auth?.sub||'',rootId=auth?.rootId||'';
-  const chosen=auth?.sharedFontFolderId?{id:auth.sharedFontFolderId,name:'SoundFont ที่แชร์'}:scope.XStageDriveFolders?.readSelections?.(sub,rootId)?.soundfont;
-  const chosenFolder=chosen?.id||'';
+  const chosen=scope.XStageDriveFolders?.readSelections?.(sub,rootId)?.soundfont;
+  const sourceChoice=auth?.sharedFontFolderId?{id:auth.sharedFontFolderId,name:'SoundFont ที่แชร์'}:chosen;
+  const chosenFolder=sourceChoice?.id||'';
   const sameLibrary=context?.sub===sub&&context?.rootId===rootId&&
     context?.fontFolderId===chosenFolder;
   context={...auth,fontFolderId:chosenFolder};
@@ -668,7 +669,7 @@ async function refreshFonts(auth){
     try{
       // Selected source may contain .sf2/.sf3 files directly, or in
       // SF2/SF3 subfolders. Without a custom choice, retain the old layout.
-      let sourceId=chosenFolder,sourceName=chosen?.name||'โฟลเดอร์ที่เลือก';
+      let sourceId=chosenFolder,sourceName=sourceChoice?.name||'โฟลเดอร์ที่เลือก';
       if(!sourceId){
         const categories=await listFolder(rootId,auth.token);
         const soundFolders=categories.filter(x=>
