@@ -47,6 +47,19 @@ async function preload({onStatus=()=>{}}={}){
   })().catch(error=>{preloadPromise=null;throw error;});
   return preloadPromise;
 }
+// Android WebView can suspend the output context during long sessions.
+async function ensureNativeAudioRunning(ctx){
+  if(ctx.state==='running')return true;
+  if(ctx.state==='closed')return false;
+  let timer;
+  try{
+    return await Promise.race([
+      Promise.resolve(ctx.resume()).then(()=>ctx.state==='running',()=>false),
+      new Promise(resolve=>{timer=setTimeout(()=>resolve(false),1800);})
+    ]);
+  }catch{return false;}
+  finally{clearTimeout(timer);}
+}
 async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=null}={}){
   if(!available())throw Error('เบราว์เซอร์ไม่รองรับ AudioWorklet');
   if(!fontBytes?.byteLength)throw Error('ต้องเลือก SoundFont ก่อนใช้งานตัวเล่นคุณภาพสูง');
@@ -64,6 +77,7 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=
   const unlocked=scope.XStageBrowserMidi?.liveAudioContext?.();
   const ownsContext=!unlocked;
   const ctx=unlocked||new Ctor({latencyHint:'playback'});
+  const nativeTv=!!scope.XStageNativeAudioBypass?.();
   let synth=null,sequencer=null,master=null,tone=null,limiter=null,mediaOutput=null,disposed=false;
   const dispose=()=>{
     if(disposed)return;disposed=true;
@@ -103,6 +117,8 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=
     });
   }
   try{
+    if(nativeTv&&!await ensureNativeAudioRunning(ctx))throw Error('Android TV ยังเปิดระบบเสียงไม่ได้');
+    if(signal?.aborted)throw new DOMException('ยกเลิก','AbortError');
     let loaded=registeredWorklets.get(ctx);
     if(!loaded){
       loaded=ctx.audioWorklet.addModule(WORKLET);
@@ -257,9 +273,33 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=
           if(gapTimer!==null){clearInterval(gapTimer);gapTimer=null;}
           lastGapBeat=-1;
         };
+        let lastClock=null,lastProgress=0,clockRetry=false,clockRecovery=false,nativeClockUnhealthy=false,clockGeneration=0;
+        const resetClock=()=>{clockGeneration++;lastClock=null;lastProgress=Date.now();clockRetry=false;};
+        const monitorNativeClock=t=>{
+          if(!nativeTv||scope.document?.hidden||player.ended||sequencer.isFinished)return;
+          const now=Date.now();
+          if(lastClock===null||Math.abs(t-lastClock)>.05){
+            lastClock=t;lastProgress=now;clockRetry=false;nativeClockUnhealthy=false;return;
+          }
+          if(now-lastProgress<5000||clockRecovery)return;
+          if(clockRetry){
+            if(!nativeClockUnhealthy){nativeClockUnhealthy=true;onStatus('ระบบเสียง TV หยุดตอบสนอง · กดเล่นเพลงอีกครั้ง');}
+            return;
+          }
+          clockRetry=true;clockRecovery=true;lastProgress=now;
+          const generation=clockGeneration;
+          void ensureNativeAudioRunning(ctx).then(ready=>{
+            if(generation!==clockGeneration||stopped||disposed||player.paused||player.ended||sequencer.isFinished)return;
+            if(Math.abs(Number(sequencer.currentTime)-t)>.05)return;
+            if(!ready){nativeClockUnhealthy=true;onStatus('ระบบเสียง TV ถูกพัก · กดเล่นอีกครั้ง');return;}
+            // Restore at the last acknowledged audio position, not wall time.
+            updateVolume();sequencer.currentTime=t;sequencer.play();
+          }).catch(()=>{if(generation===clockGeneration&&!stopped&&!disposed)nativeClockUnhealthy=true;}).finally(()=>{clockRecovery=false;});
+        };
         const gapTick=()=>{
           if(stopped||disposed||player.paused)return;
           const t=Number(sequencer.currentTime)||0;
+          monitorNativeClock(t);
           // Never layer the beat under the actual MIDI arrangement.
           // Many SMFs deliberately start one beat after time zero or leave
           // an automatic 1s padding at the tail. Fill those short silent
@@ -344,7 +384,7 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=
         };
         const play=()=>{
           if(stopped||started)return;
-          started=true;completionDelivered=false;
+          started=true;completionDelivered=false;resetClock();
           updateVolume();applyKey();applyProgram();
           sequencer.playbackRate=clamp(Number(player.playbackRate)||1,.25,2);
           sequencer.currentTime=clamp(Number(player.currentTime)||0,0,parsed.duration);
@@ -356,11 +396,11 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=
           gapTick();
         };
         const pause=()=>{
-          started=false;stopGapFill();sequencer.pause();mediaOutput?.pause();
+          started=false;resetClock();stopGapFill();sequencer.pause();mediaOutput?.pause();
         };
         const seek=()=>{
           if(stopped)return;
-          sequencer.currentTime=clamp(Number(player.currentTime)||0,0,parsed.duration);
+          resetClock();sequencer.currentTime=clamp(Number(player.currentTime)||0,0,parsed.duration);
         };
         const rate=()=>{sequencer.playbackRate=clamp(Number(player.playbackRate)||1,.25,2);};
         const change=()=>{applyKey();applyProgram();};
@@ -451,7 +491,10 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=
               bank.buffer===fontBytes.buffer&&
               bank.byteOffset===fontBytes.byteOffset&&
               bank.byteLength===fontBytes.byteLength;
-            if(!sameBank)return null;
+            if(!sameBank||nativeClockUnhealthy||clockRecovery)return null;
+            if(nativeTv&&!await ensureNativeAudioRunning(ctx))return null;
+            if(nextSignal?.aborted)throw new DOMException('ยกเลิก','AbortError');
+            if(fullyReleased||disposed)return null;
             const midi=nextSource instanceof Uint8Array?nextSource:
               new Uint8Array(nextSource);
             if(String.fromCharCode(...midi.subarray(0,4))!=='MThd')return null;

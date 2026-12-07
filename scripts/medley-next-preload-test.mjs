@@ -109,3 +109,44 @@ sandbox.window.XStageMemory.plan=()=>({heapPressure:true,nativePressure:false});
 assert.equal(sandbox.deferNativeBackgroundPreparation(),true,'Heap pressure protects active song');
 
 console.log('PASS: early one-song medley MIDI prefetch, cache promotion, abort, queue priority and SoundFont reuse');
+
+
+// Bound repeated Thai text shaping and TV periodic medley work.
+{
+  const start=app.indexOf('function fitLyricText(');
+  const end=app.indexOf('document.fonts?.addEventListener',start);
+  assert.ok(start>=0&&end>start);
+  let measurements=0,native=true;
+  const pen={font:'',measureText(text){
+    measurements++;return {width:text.length*parseInt(this.font.split(' ')[1])/2};
+  }};
+  const env={pen,isNativeAndroidTvMode:()=>native,document:{fonts:{status:'loaded'}}};
+  vm.runInNewContext(app.slice(start,end),env);
+  const text='ปู่ไข่ไก่หลง',first=env.fitLyricText(text,300,52),cold=measurements;
+  for(let i=0;i<250;i++){
+    const fit=env.fitLyricText(text,300,52);
+    assert.equal(fit.width,first.width);assert.equal(fit.font,first.font);
+  }
+  assert.equal(measurements,cold,'250 TV frames need no repeated font measurement');
+  env.fitLyricText(text,180,52);assert.ok(measurements>cold);
+  for(let i=0;i<12;i++)env.fitLyricText(text+i,300,52);
+  assert.ok(env.fitLyricText.cache.size<=4);
+  env.document.fonts.status='loading';const before=measurements;
+  env.fitLyricText(text+'11',300,52);assert.ok(measurements>before);
+  native=false;env.document.fonts.status='loaded';
+  const webBefore=measurements;env.fitLyricText(text+'11',300,52);
+  assert.ok(measurements>webBefore);
+}
+{
+  const start=app.indexOf('function medleyTick(){');
+  const end=app.indexOf('function addToQueue(',start);
+  let now=10000,calls=0;
+  const env={state:{medley:true,loading:false,queue:[]},player:{paused:false},
+    window:{XStageNativeAudioBypass:()=>true},Date:{now:()=>now},
+    prefetchMedleyNext:()=>{calls++;}};
+  vm.runInNewContext(app.slice(start,end),env);
+  for(let i=0;i<100;i++){env.medleyTick();now+=100;}
+  assert.equal(calls,10,'100 TV transport ticks must perform only 10 periodic checks');
+  env.player.paused=true;env.medleyTick();assert.equal(calls,10);
+}
+console.log('PASS: bounded TV lyric fitting cache and 10x lower medley polling');

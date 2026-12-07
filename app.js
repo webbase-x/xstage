@@ -4491,6 +4491,13 @@ function prefetchMedleyNext(){
 }
 function medleyTick(){
   if(!state.medley||state.loading||player.paused||state.queue.length)return;
+  if(window.XStageNativeAudioBypass?.()){
+    // Direct queue/playing events still start preparation immediately.
+    // The periodic retry must not inspect RAM and the catalog ten times/sec.
+    const now=Date.now(),last=Number(state.tvMedleyCheckAt)||0;
+    if(last&&now>=last&&now-last<1000)return;
+    state.tvMedleyCheckAt=now;
+  }
   // Start preparing early, not only within 25 seconds of the end. Even a
   // large private file can arrive before the transition if RAM permits.
   prefetchMedleyNext();
@@ -5210,16 +5217,33 @@ function resizeCanvas(){
   if(ui.lyrics.width!==w||ui.lyrics.height!==h){ui.lyrics.width=w;ui.lyrics.height=h;}
   return {w,h};
 }
-function drawLine(text,y,maxWidth,fontSize,fill,progress=null,centerX=ui.lyrics.width/2){
-  if(!text)return;
-  const w=ui.lyrics.width;
+// Keep only the active lyric pair and a few recent fits. Repeated Thai
+// shaping and font shrinking on every TV frame compete with audio rendering.
+function fitLyricText(text,maxWidth,fontSize){
+  const cache=fitLyricText.cache||(fitLyricText.cache=new Map());
+  const key=JSON.stringify([text,maxWidth,fontSize]);
+  const canCache=isNativeAndroidTvMode()&&document.fonts?.status!=='loading';
+  const hit=canCache?cache.get(key):null;
+  if(hit){pen.font=hit.font;return hit;}
   let sz=fontSize;
   do {pen.font=`900 ${Math.round(sz)}px "Leelawadee UI","Noto Sans Thai",Tahoma,sans-serif`;if(pen.measureText(text).width<=maxWidth)break;sz*=.92;}while(sz>14);
+  const result={sz,font:pen.font,width:Math.min(pen.measureText(text).width,maxWidth)};
+  if(canCache){
+    if(cache.size>=4)cache.delete(cache.keys().next().value);
+    cache.set(key,result);
+  }
+  return result;
+}
+document.fonts?.addEventListener?.('loadingdone',()=>{
+  fitLyricText.cache?.clear();lineProgress.memo=null;
+});
+function drawLine(text,y,maxWidth,fontSize,fill,progress=null,centerX=ui.lyrics.width/2){
+  if(!text)return;
+  const {sz,width:displayedWidth}=fitLyricText(text,maxWidth,fontSize);
   pen.textAlign='center';pen.textBaseline='middle';
   pen.lineWidth=Math.max(3,sz*.13);pen.strokeStyle='#010613';pen.lineJoin='round';pen.shadowColor='#000';pen.shadowBlur=6;
   // Canvas maxWidth keeps the entire text inside the reserved region even
   // when its Thai glyphs cannot shrink further (e.g. QR beside lyrics).
-  const displayedWidth=Math.min(pen.measureText(text).width,maxWidth);
   pen.strokeText(text,centerX,y,maxWidth);pen.shadowBlur=0;pen.fillStyle=fill;pen.fillText(text,centerX,y,maxWidth);
   if(progress!==null){
     pen.save();pen.beginPath();
@@ -5477,12 +5501,7 @@ function drawLyrics(){
           const current=lines[idx];
            // Match measurement font to the rendered line before evaluating
            // per-syllable sweep distances.
-           let sweepFont=lyricFont;
-           do {
-             pen.font=`900 ${Math.round(sweepFont)}px "Leelawadee UI","Noto Sans Thai",Tahoma,sans-serif`;
-             if(pen.measureText(String(current.text||'')).width<=lyricWidth)break;
-             sweepFont*=.92;
-           }while(sweepFont>14);
+           fitLyricText(String(current.text||''),lyricWidth,lyricFont);
            drawLine(String(current.text||''),currentY,lyricWidth,lyricFont,
              '#ecf7ff',lineProgress(current,when),lyricCenter);
           const next=lines[idx+1];if(next)drawLine(String(next.text||''),nextY,lyricWidth,lyricFont*.88,'#b7d2e0',null,lyricCenter);

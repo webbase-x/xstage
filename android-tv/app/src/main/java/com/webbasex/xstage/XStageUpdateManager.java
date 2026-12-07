@@ -5,6 +5,8 @@ import android.app.DownloadManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.PackageInfo;
+import android.content.pm.Signature;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
@@ -25,6 +27,8 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Locale;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -155,7 +159,14 @@ final class XStageUpdateManager {
                 if (update != null && update.build > BuildConfig.VERSION_CODE) {
                     main.post(() -> listener.onUpdateStatus("ได้รับสิทธิ์แล้ว · กำลังดาวน์โหลดอัปเดต…"));
                     download(update);
+                } else {
+                    listener.onUpdateError("ไม่พบรุ่นอัปเดตแล้ว · กรุณาตรวจสอบใหม่");
                 }
+            } else {
+                // Returning without permission cancels this explicit install.
+                // Do not leave the UI disabled or install on a future resume.
+                waitingInstallPermission = false;
+                listener.onUpdateError("ยังไม่ได้อนุญาตติดตั้ง APK · กดอัปเดตอีกครั้งเมื่อพร้อม");
             }
         } else {
             checkForUpdates(true);
@@ -373,10 +384,7 @@ final class XStageUpdateManager {
                         throw new IllegalStateException("ไฟล์อัปเดตไม่ผ่านการตรวจสอบ SHA-256");
                     }
                 }
-                android.content.pm.PackageInfo candidate = activity.getPackageManager().getPackageArchiveInfo(file.getAbsolutePath(), 0);
-                if (candidate == null || !activity.getPackageName().equals(candidate.packageName)) {
-                    throw new IllegalStateException("APK ไม่ตรงกับรุ่นที่ติดตั้ง");
-                }
+                verifyInstalledUpdateIdentity(file, update.build);
                 Uri uri = manager.getUriForDownloadedFile(id);
                 if (uri == null) throw new IllegalStateException("Android ไม่คืน URI ของไฟล์อัปเดต");
                 main.post(() -> {
@@ -391,6 +399,38 @@ final class XStageUpdateManager {
                 });
             }
         });
+    }
+
+    private void verifyInstalledUpdateIdentity(File file, int expectedBuild) throws Exception {
+        PackageManager pm = activity.getPackageManager();
+        int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+        PackageInfo candidate = pm.getPackageArchiveInfo(file.getAbsolutePath(), flags);
+        PackageInfo installed = pm.getPackageInfo(activity.getPackageName(), flags);
+        if (candidate == null || !activity.getPackageName().equals(candidate.packageName)) {
+            throw new IllegalStateException("APK ไม่ตรงกับรุ่นที่ติดตั้ง");
+        }
+        long candidateBuild = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                ? candidate.getLongVersionCode() : candidate.versionCode;
+        long installedBuild = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                ? installed.getLongVersionCode() : installed.versionCode;
+        if (candidateBuild != expectedBuild || candidateBuild <= installedBuild) {
+            throw new IllegalStateException("เลข Build ใน APK ไม่ตรงหรือไม่ใหม่กว่ารุ่นที่ติดตั้ง");
+        }
+        Signature[] oldSigners = currentSigners(installed);
+        Signature[] newSigners = currentSigners(candidate);
+        if (oldSigners == null || newSigners == null || oldSigners.length == 0 ||
+                newSigners.length == 0 || !new HashSet<>(Arrays.asList(oldSigners))
+                .equals(new HashSet<>(Arrays.asList(newSigners)))) {
+            throw new IllegalStateException("ลายเซ็น APK ไม่ตรงกับรุ่นที่ติดตั้ง · ไม่เริ่มติดตั้ง");
+        }
+    }
+
+    private static Signature[] currentSigners(PackageInfo info) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            return info.signingInfo == null ? null : info.signingInfo.getApkContentsSigners();
+        }
+        return info.signatures;
     }
 
     private void launchInstaller(Uri uri, String version) {

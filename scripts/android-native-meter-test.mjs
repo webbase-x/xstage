@@ -174,3 +174,25 @@ console.log('Android direct audio / Web-identical dual-sided spectrum: 3 behavio
  assert.equal(t.window.XStageTvPerformance.setMode('auto'),true);
  assert.equal(t.contexts(),0,'Owner auto mode does not re-enable removed decorative visuals');
 }
+
+
+// Native focus loss must not masquerade as permission to play after a
+// suspended TV session; a retained request must still be abandoned on stop.
+const activity=read('android-tv/app/src/main/java/com/webbasex/xstage/MainActivity.java');
+const transientFocus=activity.split('change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT ||')[1]?.split('dispatchPlaybackFocusState("loss-transient")')[0]||'';
+assert.ok(transientFocus.includes('playbackAudioFocusHeld = false;'),
+  'Transient focus loss must invalidate cached granted focus');
+assert.ok(activity.includes('if (playbackAudioFocusHeld) playbackAudioFocusRequested = true;'));
+assert.ok(activity.includes('if (audioManager == null || !playbackAudioFocusRequested) return;'),
+  'Stop must abandon the retained focus request even when focus is lost');
+
+
+// OTA runtime validates the actual APK, not only its manifest and hash.
+const otaSource=read('android-tv/app/src/main/java/com/webbasex/xstage/XStageUpdateManager.java');
+assert.ok(otaSource.includes('verifyInstalledUpdateIdentity(file, update.build);'));
+assert.ok(otaSource.includes('candidateBuild != expectedBuild || candidateBuild <= installedBuild'));
+assert.ok(otaSource.includes('getApkContentsSigners()')&&otaSource.includes('PackageManager.GET_SIGNATURES'));
+assert.ok(otaSource.includes('.equals(new HashSet<>(Arrays.asList(newSigners)))'));
+const permissionResume=otaSource.slice(otaSource.indexOf('void onResume()'),otaSource.indexOf('void startMonitoring()'));
+assert.ok(permissionResume.includes('waitingInstallPermission = false;')&&permissionResume.includes('ยังไม่ได้อนุญาตติดตั้ง APK'));
+console.log('PASS: native OTA package/version/signer and denied permission source contracts');
