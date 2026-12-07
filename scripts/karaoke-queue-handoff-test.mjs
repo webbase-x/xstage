@@ -89,7 +89,7 @@ console.log('PASS: natural MIDI song end hands queued song to playSong and clear
 // underlying HTML audio element is intentionally paused.
 {
  const source=fs.readFileSync(new URL('../stage-controls.js',import.meta.url),'utf8');
- const a=source.indexOf('  function snapshot(entry){');
+ const a=source.indexOf('  function remotePlaybackState(state,transport){');
  const b=source.indexOf('  // Reap abandoned channels',a);
  assert.ok(a>=0&&b>a);
  const current={title:'Live MIDI'},next={title:'Next'};
@@ -100,6 +100,7 @@ console.log('PASS: natural MIDI song end hands queued song to playSong and clear
  source.slice(a,b)+'return snapshot;')(model,transport,{player:backing,volume:{value:80}},()=>({ready:true}),()=>null,[],song=>song?{title:song.title}:null,true,{}, {},{}, {},false,false,()=>({}));
  const read=()=>snapshot({role:'guest'});
  assert.equal(read().playing,true,'Live MIDI must not appear paused because backing audio is paused');
+ assert.equal(read().playbackMode,'playing');
  assert.equal(read().currentTime,42);
  assert.equal(read().duration,120);
  assert.equal(read().activeRequests[0].state,'playing');
@@ -108,10 +109,13 @@ console.log('PASS: natural MIDI song end hands queued song to playSong and clear
  transport.paused=true;model.userPaused=true;
  assert.equal(read().playing,false);
  assert.equal(read().activeRequests[0].state,'paused');
+ assert.equal(read().playbackMode,'paused');
  model.userPaused=false;
  assert.equal(read().activeRequests[0].state,'buffering');
+ assert.equal(read().playbackMode,'buffering');
  model.loading=true;model.preparingSong=next;
  assert.equal(read().activeRequests[0].state,'loading');
+ assert.equal(read().playbackMode,'loading');
  model.loading=false;model.preparingSong=null;transport.ended=true;
  assert.ok(read().activeRequests.every(x=>x.state==='queued'),'Ended tracks must leave the active requests');
  console.log('PASS: live MIDI remote snapshot, pause, buffer, loading, end and 100 queued requests');
