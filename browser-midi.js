@@ -627,7 +627,7 @@ async function refreshFonts(auth){
   const sequence=++fontRefreshSequence;
   const select=$('xstage-soundfont-select');if(!select)return;
   const sub=auth?.sub||'',rootId=auth?.rootId||'';
-  const chosen=scope.XStageDriveFolders?.readSelections?.(sub,rootId)?.soundfont;
+  const chosen=auth?.sharedFontFolderId?{id:auth.sharedFontFolderId,name:'SoundFont ที่แชร์'}:scope.XStageDriveFolders?.readSelections?.(sub,rootId)?.soundfont;
   const chosenFolder=chosen?.id||'';
   const sameLibrary=context?.sub===sub&&context?.rootId===rootId&&
     context?.fontFolderId===chosenFolder;
