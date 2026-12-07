@@ -3304,10 +3304,12 @@ function openShareLibraryDialog(){
   const status=$('share-library-status');
   if(!dialog||!email||!ack||!submit||!status)return;
   status.textContent='';
+  $('share-library-readers')?.replaceChildren();
   email.value='';
   ack.checked=false;
   const canShare=!!(state.token&&state.libraryRootId&&state.libraryRootOwnedByMe&&state.libraryRootCanShare);
   email.disabled=ack.disabled=!canShare;
+  if($('share-library-manage'))$('share-library-manage').disabled=!canShare;
   submit.disabled=true;
   if(!state.token)status.textContent='กรุณาเข้าสู่ระบบ Google ก่อนแชร์';
   else if(!state.libraryRootOwnedByMe)status.textContent='คลังนี้เป็นคลังที่ผู้อื่นแชร์ให้ จึงไม่สามารถแชร์ต่อจาก X-Stage ได้';
@@ -3352,6 +3354,55 @@ async function shareLibraryWithEmail(email){
   }
   return true;
 }
+async function manageSmartShareReaders(){
+  const rootId=state.libraryRootId,token=state.token,sub=state.accountSub;
+  const same=()=>state.libraryRootId===rootId&&state.token===token&&state.accountSub===sub;
+  const status=$('share-library-status'),list=$('share-library-readers');
+  if(!status||!list)return;
+  list.replaceChildren();
+  try{
+    if(!token||!sub||!rootId)throw Error('กรุณาเข้าสู่ระบบ Google ก่อน');
+    const root=await selectedDriveRootById(rootId,token);
+    if(!same()||!root.ownedByMe||!root.capabilities?.canShare)throw Error('เฉพาะเจ้าของคลังเท่านั้น');
+    const base='https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(rootId)+'/permissions';
+    let page='',seen=new Set(),readers=[];
+    do{
+      const params=new URLSearchParams({supportsAllDrives:'true',pageSize:'100',fields:'nextPageToken,permissions(id,type,role,emailAddress,deleted,permissionDetails(inherited))'});
+      if(page)params.set('pageToken',page);
+      const r=await googleFetch(base+'?'+params,{headers:requestHeaders(token),cache:'no-store'},'รายการผู้รับแชร์');
+      if(!same())throw Error('บัญชีหรือคลังเปลี่ยน');
+      if(!r.ok)throw driveError(r.status,'รายการผู้รับแชร์');
+      const body=await r.json();
+      if(!Array.isArray(body.permissions))throw Error('รายการสิทธิ์ไม่ถูกต้อง');
+      readers.push(...body.permissions.filter(p=>p.type==='user'&&p.role==='reader'&&!p.deleted&&p.id&&p.emailAddress&&!p.permissionDetails?.some(d=>d.inherited)));
+      page=body.nextPageToken||'';
+      if(page&&seen.has(page))throw Error('Google ส่งหน้ารายการซ้ำ');
+      if(page)seen.add(page);
+    }while(page);
+    if(!same())throw Error('บัญชีหรือคลังเปลี่ยน');
+    status.textContent=readers.length?'ผู้รับที่มีสิทธิ์อ่าน '+readers.length+' บัญชี':'ไม่พบผู้รับสิทธิ์อ่านรายบุคคล';
+    for(const p of readers){
+      const row=document.createElement('div'),label=document.createElement('span'),button=document.createElement('button');
+      label.textContent=p.emailAddress+' ';button.type='button';button.textContent='ยกเลิกสิทธิ์';
+      button.onclick=async()=>{
+        if(!same()||!confirm('ยกเลิกสิทธิ์ของ '+p.emailAddress+' หรือไม่? ไฟล์ที่คัดลอกไปแล้วไม่สามารถเรียกคืนได้'))return;
+        button.disabled=true;
+        try{
+          const path=base+'/'+encodeURIComponent(p.id)+'?supportsAllDrives=true';
+          const check=await googleFetch(path+'&fields=id,type,role,emailAddress,permissionDetails(inherited)',{headers:requestHeaders(token),cache:'no-store'},'ตรวจสิทธิ์ก่อนยกเลิก');
+          if(!same()||!check.ok)throw Error('ไม่สามารถตรวจสอบสิทธิ์ปัจจุบัน');
+          const current=await check.json();
+          if(!same()||current.id!==p.id||current.type!=='user'||current.role!=='reader'||current.emailAddress!==p.emailAddress||current.permissionDetails?.some(d=>d.inherited))throw Error('สิทธิ์เปลี่ยนแล้ว กรุณาตรวจใหม่');
+          const r=await googleFetch(path,{method:'DELETE',headers:requestHeaders(token),cache:'no-store'},'ยกเลิกสิทธิ์');
+          if(!r.ok)throw driveError(r.status,'ยกเลิกสิทธิ์');
+          if(same()){row.remove();status.textContent='ยกเลิกสิทธิ์ Google Drive แล้ว · สิทธิ์จากช่องทางอื่นอาจยังมีอยู่';}
+        }catch(error){if(same())status.textContent=error.message||'ยกเลิกสิทธิ์ไม่สำเร็จ';}
+        finally{button.disabled=false;}
+      };
+      row.append(label,button);list.append(row);
+    }
+  }catch(error){if(same())status.textContent=error.message||'ตรวจผู้รับไม่สำเร็จ';}
+}
 function setupLibrarySharing(){
   // Drive reader-permission sharing does not require a Google Picker API key.
   for(const button of [$('pc-share-library'),$('mobile-share-library'),document.querySelector('#xstage-context-menu [data-cmd="share"]')]){
@@ -3365,6 +3416,7 @@ function setupLibrarySharing(){
   if(!dialog||!email||!ack||!submit||!status)return;
   const sync=()=>{submit.disabled=!(state.token&&ack.checked&&validShareEmail(email.value)&&state.libraryRootOwnedByMe&&state.libraryRootCanShare&&!submit.dataset.busy);};
   email.addEventListener('input',sync);ack.addEventListener('change',sync);
+  $('share-library-manage')?.addEventListener('click',()=>void manageSmartShareReaders());
   $('share-library-close')?.addEventListener('click',()=>dialog.close());
   $('share-library-cancel')?.addEventListener('click',()=>dialog.close());
   $('pc-share-library')?.addEventListener('click',openShareLibraryDialog);
