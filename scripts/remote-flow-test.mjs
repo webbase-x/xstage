@@ -485,6 +485,9 @@ console.log('PASS: accelerated 8-hour remote channel soak and idempotent Android
  assert.deepEqual(summary(base),{playback:'กำลังเล่น',modes:'ตามคิว',warning:false});
  assert.deepEqual(summary({...base,muted:true,medley:true,repeat:false,midiKeyboardVisible:true,tvPerformance:{audioPriority:true},speed:1.1}),{playback:'กำลังเล่น',modes:'ปิดเสียง · เมดเลย์ · MIDI Keyboard · เน้นเสียง · ความเร็ว 1.1×',warning:true});
  assert.equal(summary({...base,volume:0}).warning,true);
+ assert.equal(summary({...base,audioVoiceBudget:{limited:true,cap:256,full:350}}).modes,'ตามคิว · ปรับภาระเสียงอัตโนมัติ');
+ assert.equal(summary({...base,audioVoiceBudget:{limited:false,cap:350,full:350}}).modes,'ตามคิว');
+ assert.equal(summary({...base,role:'guest',audioVoiceBudget:{limited:true}}).modes,'ตามคิว');
  assert.equal(summary({...base,role:'guest',midiKeyboardVisible:true,tvPerformance:{audioPriority:true}}).modes,'ตามคิว');
  assert.equal(summary({}).playback,'รอสถานะจากทีวี');
  assert.equal(summary({}).modes,'');
