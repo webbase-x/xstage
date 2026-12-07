@@ -5766,7 +5766,7 @@ function ensureAndroidTvQrLibrary(){
     if(stale)stale.remove();
     const script=document.createElement('script');
     script.id='xstage-qrcode';
-    script.src='./assets/vendor/qrcode.min.js?v=1249';
+    script.src='./assets/vendor/qrcode.min.js?v=1250';
     script.async=true;
     let done=false;
     const finish=error=>{
