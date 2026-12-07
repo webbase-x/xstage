@@ -172,14 +172,33 @@
       #owner-midi-keyboard[role="switch"]{position:relative;text-align:left;padding-right:52px}
     #owner-midi-keyboard[role="switch"]::after{content:"";position:absolute;right:12px;top:50%;transform:translateY(-50%);width:32px;height:18px;border-radius:12px;background:radial-gradient(circle at 9px 9px,#fff 0 6px,transparent 7px),#718090}
     #owner-midi-keyboard[aria-checked="true"]::after{background:radial-gradient(circle at 23px 9px,#fff 0 6px,transparent 7px),#127b64}
+    /* Minimal remote: essential playback first, settings on demand. */
+    .remote-internal,#remote-role-note{display:none!important}
+    header img{width:36px;height:36px;box-shadow:none}
+    header strong{font-size:1rem;letter-spacing:0}
+    header small{font-size:.72rem}
+    #remote-status{padding:7px 10px 7px 30px;margin:6px 0;font-size:.8rem;box-shadow:none;border-radius:8px}
+    #remote-status::before{left:11px;top:12px;width:8px;height:8px}
+    .remote-tabs{padding:3px;margin:0 0 10px;gap:3px;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;border-radius:10px}
+    .remote-tabs button{min-height:44px}
+    .owner-panel{gap:7px}.admin-section{padding:10px;gap:8px;box-shadow:none;border-radius:9px}
+    .admin-section details:not([open]){padding:0}.admin-section summary{cursor:pointer;font-size:.88rem;font-weight:700;padding:5px 0;color:#e6f4ff}
+    .admin-section details[open]>summary{margin-bottom:10px}
+    .admin-section details[open]>*+*{margin-top:8px}
+    .owner-badge{padding:6px 10px;font-size:.76rem}
+    .owner-essentials .admin-grid{gap:6px}
+    .owner-essentials button{min-height:48px}
+    .remote-song,.remote-queue-row,.control-card,.now-card,.request-fields,.owner-gate{box-shadow:none}
+    #remote-request-history:empty{display:none}
+    .remote-queue-row small:empty{display:none}
   </style>
 </head>
 <body>
  <main>
-  <header><img src="assets/xstage-app-icon-192.png" alt=""><div><strong>X-STAGE REMOTE</strong><small>ค้นหาเพลง · คิวเพลง · ควบคุม</small></div></header>
+  <header><img src="assets/xstage-app-icon-192.png" alt=""><div><strong>X-STAGE REMOTE</strong><small>รีโมทคาราโอเกะ</small></div></header>
   <p id="remote-status" data-state="connecting" role="status" aria-live="polite">กำลังเชื่อมต่อรีโมท…</p>
   <section id="remote-controls" hidden aria-label="รีโมท X-Stage">
-   <p id="remote-role-note" class="role-note">โหมด Guest · ค้นหา/ขอเพลง ดูคิว เล่น–พัก และปรับเสียงพื้นฐาน</p>
+   <p id="remote-role-note" class="role-note" hidden>ผู้ใช้ทั่วไป</p>
    <nav class="remote-tabs" role="tablist" aria-label="หน้ารีโมท">
     <button id="remote-tab-search" type="button" role="tab" aria-selected="true" aria-controls="remote-panel-search">🎵 เพลง</button>
     <button id="remote-tab-queue" type="button" role="tab" aria-selected="false" aria-controls="remote-panel-queue">☷ คิว</button>
@@ -215,29 +234,30 @@
         <button id="remote-mute" type="button" aria-pressed="false">🔊 ปิดเสียง</button>
         <button id="remote-vol-up" type="button">+ เพิ่มเสียง</button>
       </div>
-      <p class="remote-state">ไม่ต้องเข้าสู่ Google สำหรับการควบคุมพื้นฐาน · ตั้งค่าเพิ่มเติมเฉพาะเมื่อต้องการ</p>
+      
     </div>
    </section>
 
    <section id="remote-panel-owner" class="remote-tab-panel" role="tabpanel" hidden>
     <div id="remote-owner-gate" class="owner-gate">
-      <p class="role-note">เข้าสู่ระบบ Google ด้วย <strong>บัญชีเดียวกับจอ TV</strong> เพื่อปลดล็อกเมนูผู้ดูแลทั้งหมด จอ TV จะตรวจบัญชีกับ Google ก่อนอนุญาต</p>
+      <p class="role-note">ใช้บัญชี Google เดียวกับ TV เพื่อเข้าสู่การตั้งค่า</p>
       <button id="remote-owner-login" class="owner-login" type="button">G · เข้าสู่ระบบเจ้าของเวที</button>
       <p id="remote-owner-status" class="remote-state">ยังไม่ได้ยืนยันสิทธิ์ผู้ดูแล</p>
     </div>
     <div id="remote-owner-panel" class="owner-panel" hidden>
-      <div id="remote-owner-badge" class="owner-badge">✓ Owner · บัญชีเดียวกับจอ</div>
-      <p class="remote-state">จำบัญชีผู้ดูแลบนมือถือเครื่องนี้ 7 วัน · ตรวจสิทธิ์กับ Google และจอ TV ใหม่เมื่อกลับมาใช้งาน · ไม่เก็บ Google Token</p>
-      <button id="owner-logout-mobile" class="admin-danger" type="button">ออกจากระบบผู้ดูแลบนมือถือ (กลับเป็น Guest)</button>
+      <div id="remote-owner-badge" class="owner-badge">เจ้าของเครื่อง</div>
+      <section class="admin-section owner-essentials"><div class="admin-grid"><button id="owner-midi-keyboard" type="button" role="switch" aria-label="MIDI Keyboard บนเวที" aria-checked="false" aria-pressed="false" disabled>MIDI Keyboard · OFF</button><button id="owner-update" data-admin="update" type="button">อัปเดต X-Stage</button></div></section>
+      
+      
 
       <section class="admin-section">
-       <h3>จัดการคลังเพลง / ฐานข้อมูล DB</h3>
+       <details id="owner-library-details"><summary>คลังเพลง</summary>
        <p id="owner-drive-setup-status" class="remote-state">ตรวจสถานะคลังเพลงจากจอหลัก</p>
-       <p id="owner-db-identity" class="remote-state" style="white-space:pre-wrap;overflow-wrap:anywhere" hidden></p>
-       <p>เลือกฐานเพลงและคลังจาก Google Drive โดยตรงแบบ Web · ไม่ใช้ Google Picker หรือ API Key</p>
+       <p id="owner-db-identity" class="remote-state remote-internal" hidden></p>
+       
        <button id="owner-grant-db" type="button" style="width:100%;min-height:48px;background:#17638a;color:white;font-weight:700">เลือกไฟล์ฐานเพลงจาก Google Drive</button>
        <div id="owner-db-choices" class="admin-grid" hidden></div>
-       <details id="owner-db-direct-options"><summary>เปิดฐานโดยลิงก์ไฟล์ (ไม่ใช้ Picker)</summary><label>ลิงก์ Google Drive ของ songs.sqlite3 หรือ File ID <input id="owner-db-file-id" type="text" autocomplete="off" placeholder="https://drive.google.com/file/d/…"></label><button id="owner-db-direct" type="button">ตรวจสิทธิ์และเปิดฐานโดยตรง</button><p>ใช้ได้เมื่อ TV มีสิทธิ์อ่านไฟล์และโฟลเดอร์ DB แล้ว ไม่ได้เป็นการขอสิทธิ์ใหม่</p></details>
+       <details id="owner-db-direct-options"><summary>เปิดฐานโดยลิงก์ไฟล์ (ไม่ใช้ Picker)</summary><label>ลิงก์ Google Drive ของ songs.sqlite3 หรือ File ID <input id="owner-db-file-id" type="text" autocomplete="off" placeholder="https://drive.google.com/file/d/…"></label><button id="owner-db-direct" type="button">ตรวจสิทธิ์และเปิดฐานโดยตรง</button></details>
        <p id="owner-grant-status" class="remote-state" role="status" aria-live="polite" hidden></p>
        <button data-admin="retry-catalog" type="button">ตรวจฐานเพลงบนทีวีอีกครั้ง</button>
        <details><summary>เปลี่ยนโฟลเดอร์คลังหลัก (ขั้นสูง)</summary>
@@ -245,9 +265,9 @@
        <button id="owner-select-library" type="button">เลือกคลังนี้บนจอหลัก</button>
        </details>
        <p id="owner-web-tools" hidden><a href="./karaoke.html" target="_blank" rel="noopener noreferrer">จัดการคลัง Web</a></p>
-      </section>
+      </details></section>
       <section class="admin-section">
-       <h3>การเล่นขั้นสูง</h3>
+       <details><summary>การเล่นและระดับเสียง</summary>
        <label>ตำแหน่งเล่นเพลง <input id="owner-seek" type="range" min="0" max="1000" value="0" disabled></label>
        <label>ระดับเสียง <input id="owner-volume" type="range" min="0" max="100" value="80" disabled></label>
        <div class="admin-grid three">
@@ -266,10 +286,10 @@
        <label>ความเร็วเพลง
         <select id="owner-speed"><option value="0.75">0.75×</option><option value="0.9">0.90×</option><option value="1">1.00×</option><option value="1.1">1.10×</option><option value="1.25">1.25×</option><option value="1.5">1.50×</option></select>
        </label>
-      </section>
+      </details></section>
 
       <section class="admin-section">
-       <h3>คิวและเพลง</h3>
+       <details><summary>จัดการคิว</summary>
        <div class="admin-grid">
         <button data-admin="shuffle" type="button">⤨ สุ่มเพลง</button>
         <button data-admin="clear-queue" type="button">ล้างคิว</button>
@@ -277,25 +297,25 @@
         <button id="owner-import-queue" type="button">นำเข้าคิวจากมือถือ</button>
        </div>
        <input id="owner-import-file" type="file" accept="application/json,.json" hidden>
-      </section>
+      </details></section>
 
       <section class="admin-section">
-       <h3>เสียง / SoundFont / EQ</h3>
+       <details><summary>เสียงและ SoundFont</summary>
        <label>ชุดเสียง MIDI <select id="owner-soundfont" disabled><option value="">รอรายการจากจอ TV</option></select></label>
        <p id="owner-soundfont-state" class="remote-state" aria-live="polite"></p>
        <div class="admin-grid"><button data-admin="soundfont-list" data-owner-menu type="button" disabled>ตรวจรายการ SoundFont</button></div>
        <label>EQ Preset
         <select id="owner-eq-preset"><option value="auto">AUTO</option><option value="flat">Flat</option><option value="pop">Pop</option><option value="rock">Rock</option><option value="jazz">Jazz</option><option value="vocal">Vocal</option><option value="edm">Dance / EDM</option><option value="acoustic">Acoustic</option><option value="classical">Classical</option></select>
        </label>
-       <p id="owner-eq-state" class="remote-state">เสียง Native · EQ ยังไม่ทำงาน</p>
+       <p id="owner-eq-state" class="remote-state"></p>
        <label for="owner-tv-performance">ประสิทธิภาพ TV</label>
        <select id="owner-tv-performance" disabled><option value="auto">อัตโนมัติ</option><option value="audio">เน้นเสียง · ปิดกราฟิกเสริม</option></select>
-       <p id="owner-tv-performance-state" class="remote-state">รอข้อมูลจาก TV</p>
+       <p id="owner-tv-performance-state" class="remote-state remote-internal" hidden></p>
        <div class="admin-grid">
         <button data-admin="eq-reset" type="button">EQ FLAT 0 dB</button>
         <button data-admin="eq-bypass" type="button">Bypass EQ</button>
        </div>
-      </section>
+      </details></section>
 
       <section class="admin-section">
        <details><summary>เวที / เนื้อร้อง (เพิ่มเติม)</summary>
@@ -315,10 +335,10 @@
        <label>สีเนื้อร้อง <input id="owner-lyric-color" type="color" value="#ecf7ff"></label>
        <div class="admin-grid">
         <button id="owner-stage-keyboard" type="button" aria-pressed="false" disabled>แสดงแป้นพิมพ์ค้นหาบนเวที</button>
-        <button id="owner-midi-keyboard" type="button" role="switch" aria-label="MIDI Keyboard บนเวที" aria-checked="false" aria-pressed="false" disabled>MIDI Keyboard · OFF</button>
+        
         <button id="owner-stage-pop" data-admin="stage-pop" type="button">จอร้องแยก</button>
         <button data-admin="fullscreen-toggle" type="button">เต็มจอ / กลับ</button>
-        <button id="owner-update" data-admin="update" type="button">อัปเดต X-Stage</button>
+        
         <button id="owner-history" type="button">ประวัติการเล่น</button>
         <button id="owner-favorite-current" type="button">★ เพลงปัจจุบัน</button>
         <button id="owner-about" type="button">เกี่ยวกับ X-Stage</button>
@@ -328,14 +348,14 @@
       </section>
 
       <section class="admin-section">
-       <h3>จัดการคลังและเครื่องมือบนจอ TV</h3>
+       <details><summary>เครื่องมือเพิ่มเติม</summary>
        <div class="admin-grid">
         <button data-admin="open-library" data-owner-menu type="button" disabled>เปิดจัดการคลัง Google Drive</button>
         <button data-admin="open-favorites" data-owner-menu type="button" disabled>เปิดรายการเพลงโปรด</button>
         <button data-admin="open-tools" data-owner-menu type="button" disabled>เปิดเครื่องมือขั้นสูง</button>
        </div>
-       <p class="remote-state">เมนูที่ต้องเลือกไฟล์หรือยืนยันสิทธิ์จะแสดงบนจอ TV</p>
-      </section>
+       
+      </details></section>
       <section class="admin-section">
        <details><summary>แชร์คลังเพลง (เพิ่มเติม)</summary>
        <div class="admin-inline"><input id="owner-share-email" type="email" placeholder="อีเมล Google ผู้รับ"><button id="owner-share" type="button">แชร์อ่านอย่างเดียว</button></div>
@@ -344,30 +364,31 @@
       </section>
 
       <section class="admin-section">
-       <h3>QR รีโมท</h3>
+       <details><summary>การเชื่อมต่อ QR</summary>
        <p id="remote-qr-state">QR เปิดรับผู้ใช้ใหม่</p>
        <div class="admin-grid">
         <button id="owner-qr-pause" class="admin-warn" type="button">พัก QR ชั่วคราว</button>
         <button id="owner-qr-resume" type="button">เปิด QR ใหม่</button>
        </div>
-       <p class="remote-state">พัก QR จะหยุดผู้ใช้ใหม่ แต่รีโมทที่เชื่อมอยู่ยังใช้งานต่อได้</p>
-      </section>
+       
+      </details></section>
 
       <section class="admin-section">
-       <h3>ระบบ</h3>
+       <details><summary>ระบบและบัญชี</summary>
+       <button id="owner-logout-mobile" class="admin-danger" type="button">ออกจากบัญชีบนมือถือ (กลับเป็น Guest)</button>
        <div class="admin-grid">
         <button data-admin="clear-cache" type="button">เคลียร์แคช</button>
         <button data-admin="logout" class="admin-danger" type="button">ออกจาก Google บนจอ TV (ทุกรีโมท)</button>
        </div>
-      </section>
+      </details></section>
     </div>
    </section>
   </section>
-  <footer>Guest ไม่ต้องล็อกอิน Google และเข้าถึงได้เฉพาะคำสั่งพื้นฐาน · Owner ต้องใช้บัญชี Google เดียวกับจอ TV</footer>
+  
  </main>
  <script src="config.js?v=1248"></script>
  <script src="https://accounts.google.com/gsi/client" defer></script>
  <script src="assets/vendor/peerjs.min.js?v=1248" defer></script>
- <script src="remote.js?v=1248-remote-resume-keyboard-2" defer></script>
+ <script src="remote.js?v=1248-remote-clean1" defer></script>
 </body>
 </html>

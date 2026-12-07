@@ -279,10 +279,10 @@
     ownerGate.hidden=role==='owner';
     ownerPanel.hidden=role!=='owner';
     roleNote.textContent=role==='owner'
-      ? 'โหมด Owner · ควบคุมเวทีและระบบได้เต็มรูปแบบ'
-      : 'โหมด Guest · ค้นหา/ขอเพลง ดูคิว เล่น–พัก และปรับเสียงพื้นฐาน';
+      ? 'เจ้าของเครื่อง'
+      : 'ผู้ใช้ทั่วไป';
     if(role==='owner'){
-      ownerBadge.textContent='✓ Owner · '+(email||'บัญชีเดียวกับจอ TV');
+      ownerBadge.textContent='เจ้าของเครื่อง';
       ownerStatus.textContent='ยืนยันบัญชีเรียบร้อย';
     }else{
       ownerStatus.textContent='ยังไม่ได้ยืนยันสิทธิ์ผู้ดูแล';
@@ -375,7 +375,7 @@
       const number=document.createElement('span');number.className='queue-number';number.textContent=String(index+1);
       const info=document.createElement('div'),title=document.createElement('strong'),subtitle=document.createElement('small');
       title.textContent=String(song?.title||song?.code||'ไม่ทราบชื่อเพลง');
-      const preparation={ready:'โหลดเสร็จ · พร้อมเล่น',loading:'กำลังโหลด', 'disk-ready':'โหลดไฟล์ลงเครื่องแล้ว · รอเตรียมเล่น',waiting:'รอโหลดถัดไป'};
+      const preparation={ready:'พร้อมเล่น',loading:'กำลังเตรียม', 'disk-ready':'เตรียมไว้แล้ว'};
       subtitle.textContent=[song?.artist,song?.singer?'ผู้ขอ: '+song.singer:'',preparation[song?.preparation]].filter(Boolean).join(' · ');
       info.append(title,subtitle);row.append(number,info);
       if(role==='owner'){
@@ -654,7 +654,7 @@
         else identity.textContent='';
       }
       const rootInput=$('owner-library-root');if(rootInput&&data.libraryRoot&&!rootInput.value&&document.activeElement!==rootInput)rootInput.value=data.libraryRoot;
-      if(!ready&&data.catalogSetupRequired&&!setupPromptShown){setupPromptShown=true;setTab('owner');}
+      if(!ready&&data.catalogSetupRequired&&!setupPromptShown){setupPromptShown=true;const details=$('owner-library-details');if(details)details.open=true;setTab('owner');}
       const catalogChanged=lastCatalogEpoch!==data.catalogEpoch||lastCatalogCount!==data.catalogCount;
       if(catalogChanged||!ready)recentSearchCache.clear();
       const resumeSearch=refreshSearchAfterResume;refreshSearchAfterResume=false;

@@ -587,3 +587,25 @@ console.log('PASS: owner REST catalog browser, exact file ID, TV permission and 
   assert.ok(auth.includes('if (!refreshToken.startsWith(WEB_PREFIX))'));
 }
 console.log('PASS: modern APK retries single-scan OAuth without limited device-token fallback');
+
+// Execute the production D-pad scope and activation against a live-song update toast.
+{
+ const doc={activeElement:null,body:{classList:{contains:k=>k==='xstage-native-tv'}},getElementById:id=>id==='android-tv-update-panel'?panel:id==='xstage-tv-quick-menu'?menu:null,querySelectorAll:()=>[]};
+ let installs=0,dismissals=0,menus=0;
+ const button=(id,x,click)=>({id,hidden:false,disabled:false,focus(){doc.activeElement=this;},click, getBoundingClientRect:()=>({width:100,height:36,left:x,top:0}),matches:()=>false});
+ const now=button('android-tv-update-now',0,()=>installs++),later=button('android-tv-update-later',120,()=>dismissals++);
+ const panel={id:'android-tv-update-panel',hidden:false,classList:{contains:k=>k==='during-playback'},getBoundingClientRect:()=>({width:240,height:80}),querySelectorAll:()=>[now,later].filter(b=>!b.disabled),querySelector:sel=>sel.includes('update-now')&&!now.disabled?now:sel.includes('update-later')&&!later.disabled?later:null};
+ const menu={hidden:true,getBoundingClientRect:()=>({width:100,height:100})};
+ const win={XStageTvOpenMenu:()=>{menus++;return true;}};
+ const scope=segment(app,'function xstageTvVisible(element){','// Android TV shares the Karaoke Online engine');
+ const actions=segment(app,'window.XStageTvMoveFocus=direction=>{',"document.addEventListener('keydown',event=>{");
+ const api=new Function('document','window','getComputedStyle',scope+actions+'return {scope:xstageTvActiveScope,activate:window.XStageTvActivateFocused,move:window.XStageTvMoveFocus};')(doc,win,()=>({display:'block',visibility:'visible',opacity:'1',zIndex:'100'}));
+ assert.equal(api.scope(),panel,'visible update toast must be reachable while singing');
+ assert.equal(api.activate(),true);assert.equal(doc.activeElement,now);assert.equal(installs,0,'first OK must not install');
+ assert.equal(api.activate(),true);assert.equal(installs,1,'second deliberate OK installs');
+ api.move('right');assert.equal(doc.activeElement,later);api.activate();assert.equal(dismissals,1);
+ menu.hidden=false;assert.equal(api.scope(),menu,'open menu keeps priority');menu.hidden=true;
+ now.disabled=true;doc.activeElement=null;api.activate();assert.equal(doc.activeElement,later);assert.equal(installs,1);
+ panel.hidden=true;assert.equal(api.scope(),doc);api.activate();assert.equal(menus,1);
+ console.log('PASS: live update toast D-pad focus, explicit OK confirmation, Later, disabled and menu priority');
+}
