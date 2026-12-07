@@ -53,13 +53,28 @@ function fitTvPiano(stage,logo,rightPanels,transport){
   const candidate=(l,r,y)=>{
     const available=r-l,height=Math.floor(Math.min(188,h*.30,bottom-y));
     if(available<120||height<56)return null;
-    const width=Math.floor(Math.min(1020,available));
+    const width=Math.floor(available);
     return {left:Math.round(l+(available-width)/2),top:Math.ceil(y),width,height};
   };
   const center=candidate(left,right,gap),lower=candidate(gap,w-gap,below);
   if(center&&center.width>=Math.min(440,w*.43)&&center.height>=100)return center;
   if(lower&&lower.height>=96)return lower;
   return center||lower;
+}
+// Reserve the visible TV wordmark and meters, not the oversized brand wrapper.
+function visibleTvHeroRect(stage,rect){
+  const hero=rect(stage.querySelector('.stage-hero'));
+  if(!hero)return null;
+  const wordmark=rect(stage.querySelector('.tv-stage-wordmark'));
+  if(!wordmark)return hero;
+  const textBounds=['.tv-stage-wordmark strong','.tv-stage-wordmark b']
+    .map(selector=>rect(stage.querySelector(selector))).filter(Boolean);
+  if(!textBounds.length)return hero;
+  const bounds=[...textBounds,...['#stage-viz-left','#stage-viz-right','#stage-viz-wave']
+    .map(selector=>rect(stage.querySelector(selector))).filter(Boolean)];
+  const left=Math.min(...bounds.map(r=>r.left)),right=Math.max(...bounds.map(r=>r.right));
+  const top=Math.min(...bounds.map(r=>r.top)),bottom=Math.max(...bounds.map(r=>r.bottom));
+  return {left,right,top,bottom,width:right-left,height:bottom-top};
 }
 function layoutTvPiano(){
   if(!tvMode()||panel.hidden)return false;
@@ -74,7 +89,7 @@ function layoutTvPiano(){
   };
   const stageRect=rect(stage);
   if(!stageRect)return false;
-  const layout=fitTvPiano(stageRect,rect(stage.querySelector('.stage-hero')),
+  const layout=fitTvPiano(stageRect,visibleTvHeroRect(stage,rect),
     [rect(stage.querySelector('.stage-metrics')),rect(stage.querySelector('#remote-pair-panel'))].filter(Boolean),
     rect(stage.querySelector('.transport-panel')));
   const signature=JSON.stringify(layout);
@@ -134,7 +149,9 @@ function drawKeys(){
   const whiteCount=Array.from({length:total},(_,i)=>first+i)
     .filter(note=>!black.has(note%12)).length;
   lastDrawWidth=scroll.clientWidth;
-  const cell=Math.max(tvMode()?(total===128?6:9):(total===128?13:24),Math.min(37,scroll.clientWidth/whiteCount));
+  const fitCell=scroll.clientWidth/whiteCount;
+  const cell=tvMode()?Math.max(total===128?6:9,fitCell):
+    Math.max(total===128?13:24,Math.min(37,fitCell));
   const width=whiteCount*cell;
   keys.style.width=width+'px';keys.style.height=tvMode()?'100%':'128px';
   const fragment=document.createDocumentFragment();
@@ -288,7 +305,7 @@ if(typeof ResizeObserver==='function'){
   resizeObserver.observe(scroll);
   resizeObserver.observe(panel);
   const stage=panel.closest?.('.stage');
-  if(stage){resizeObserver.observe(stage);for(const selector of ['.stage-hero','.stage-metrics','#remote-pair-panel','.transport-panel']){const el=stage.querySelector(selector);if(el)resizeObserver.observe(el);}}
+  if(stage){resizeObserver.observe(stage);for(const selector of ['.stage-hero','.tv-stage-wordmark strong','.tv-stage-wordmark b','#stage-viz-left','#stage-viz-right','#stage-viz-wave','.stage-metrics','#remote-pair-panel','.transport-panel']){const el=stage.querySelector(selector);if(el)resizeObserver.observe(el);}}
 }
 scope.addEventListener('resize',scheduleTvLayout);
 scope.addEventListener('orientationchange',scheduleTvLayout);
