@@ -6122,7 +6122,7 @@ window.XStageAndroidUpdateAvailable=(version,build)=>{
   $('android-tv-update-title').textContent='ขั้นที่ 1/2 · พบ X-Stage รุ่นใหม่ · Build '+next.build;
   const later=$('android-tv-update-later');if(later)later.hidden=false;
   $('android-tv-update-version').textContent='ปัจจุบัน '+current+' → ใหม่ v'+next.version+' (Build '+next.build+')';
-  const recovery=$('android-tv-update-recovery');if(recovery)recovery.hidden=true;
+  const recovery=$('android-tv-update-recovery');if(recovery)recovery.hidden=nativeUpdateErrorBuild!==next.build||!!window.XStageAndroid?.usesGooglePlayUpdates?.()||!/ลายเซ็น|เปิดตัวติดตั้ง/.test(state.nativeUpdateStatus);
   $('android-tv-update-status').textContent=nativeUpdateErrorBuild===next.build?state.nativeUpdateStatus:active
     ?'เพลงกำลังเล่นต่อเนื่อง · เลือกอัปเดตตอนนี้หรือภายหลัง'
     :'มีรุ่นใหม่พร้อมติดตั้ง';
