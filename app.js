@@ -4240,6 +4240,7 @@ function deferNativeBackgroundPreparation(){
   if(typeof window==='undefined'||!window.XStageNativeAudioBypass?.())return false;
   if(state.loading)return true;
   if(!state.current||state.userStopped||player.paused||player.ended)return false;
+  if(state.liveMidiPlayback?.audioBudget?.()?.limited===true)return true;
   // Requested FIFO successor takes precedence over optional effects.
   // Do not resume speculative random medley or unsafe RAM preparation.
   if(!state.queue?.length&&!state.medley)return true;
@@ -4250,6 +4251,7 @@ function scheduleDiskQueuePreload(){
   clearTimeout(state.diskQueueTimer);
   const native=!!window.XStageNativeAudioBypass?.();
   if(deferNativeBackgroundPreparation()&&(!native||state.loading||!state.queue.length||
+      state.liveMidiPlayback?.audioBudget?.()?.limited===true||
       window.XStageMemory?.plan(memoryResources()).heapPressure)){
     state.diskQueueTask?.controller.abort();state.diskQueueTask=null;
     return;
@@ -4270,6 +4272,7 @@ function scheduleDiskQueuePreload(){
   // Let the existing RAM preloader prepare the immediate song first; the
   // disk queue runs serially after it and never raises its RAM allowance.
   state.diskQueueTimer=setTimeout(()=>{
+    if(native&&state.liveMidiPlayback?.audioBudget?.()?.limited===true)return;
     if(state.queue[0]!==next||state.loading||state.queuePreload||
        (native&&state.queuePreloadTimer&&!state.queuePreloadSkipped.has(next)&&!state.queuePreparedCache.has(next)&&!deferNativeBackgroundPreparation()&&
         Number(window.XStageMemory?.plan(memoryResources()).queueLimit)>0)) {
@@ -4389,16 +4392,19 @@ window.setInterval(()=>{
     const pressure=window.XStageMemory?.plan(memoryResources());
     if(pressure){
       const low=pressure.heapPressure||pressure.nativePressure;
+      const audioLimited=state.liveMidiPlayback?.audioBudget?.()?.limited===true;
+      const defer=low||audioLimited;
       window.XStageTvPerformance?.setMemoryPressure?.(low||pressure.level==='high');
-      if(low&&state.queuePreload){state.queuePreloadVersion++;state.queuePreload.controller.abort();state.queuePreload=null;}
-      if(low&&state.diskQueueTask){state.diskQueueTask.controller.abort();state.diskQueueTask=null;}
-      if(!low&&state.queue.length&&!state.loading&&!state.queuePreload&&!state.queuePreparedCache.has(state.queue[0])){
+      if(defer&&state.queuePreload){state.queuePreloadVersion++;state.queuePreload.controller.abort();state.queuePreload=null;}
+      if(defer&&state.diskQueueTask){state.diskQueueTask.controller.abort();state.diskQueueTask=null;}
+      if(defer&&state.medleyPrefetch){state.medleyPrefetch.controller?.abort();state.medleyPrefetch=null;}
+      if(!defer&&state.queue.length&&!state.loading&&!state.queuePreload&&!state.queuePreparedCache.has(state.queue[0])){
         // Allow a previously skipped head to be retried at most once per
         // memory recovery, rather than on every rendering tick.
         if(state.tvQueueWasLow)state.queuePreloadSkipped.delete(state.queue[0]);
         scheduleQueuePreload();
       }
-      state.tvQueueWasLow=low;
+      state.tvQueueWasLow=defer;
     }
   }
   if(state.queuePreparedCache.size){
