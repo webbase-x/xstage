@@ -289,6 +289,19 @@ class SoundFontTests(unittest.TestCase):
             synth.close()
 
 
+    def test_midi_synth_explicit_output_device_is_forwarded(self):
+        with tempfile.TemporaryDirectory() as folder:
+            font = make_font(Path(folder)/'device.sf2')
+            dll, midi = self.fake_api()
+            midi.BASS_MIDI_FontInit.side_effect = [101]
+            synth = BassSynth(Path(folder), settings={'soundfont': str(font)},
+                              bindings=(dll, midi), device_id=3)
+            try:
+                self.assertEqual(dll.BASS_Init.call_args.args[0], 3)
+            finally:
+                synth.close()
+
+
 @unittest.skipUnless(os.environ.get('XSTAGE_BASS_TEST_NATIVE'), 'Set XSTAGE_BASS_TEST_NATIVE to official native libraries for PCM rendering')
 class NativeSoundFontTests(unittest.TestCase):
     def render_font(self, path, gain, mode='song'):
@@ -319,17 +332,6 @@ class NativeSoundFontTests(unittest.TestCase):
             self.assertNotEqual(tail, wet_tail)
             self.assertNotEqual(pcm, wet)
 
-    def test_midi_synth_explicit_output_device_is_forwarded(self):
-        with tempfile.TemporaryDirectory() as folder:
-            font = make_font(Path(folder)/'device.sf2')
-            dll, midi = self.fake_api()
-            midi.BASS_MIDI_FontInit.side_effect = [101]
-            synth = BassSynth(Path(folder), settings={'soundfont': str(font)},
-                              bindings=(dll, midi), device_id=3)
-            try:
-                self.assertEqual(dll.BASS_Init.call_args.args[0], 3)
-            finally:
-                synth.close()
 
 
 
