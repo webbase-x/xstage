@@ -311,6 +311,26 @@
     if(transport.paused||!transport.src)return 'buffering';
     return 'playing';
   }
+  function readTvVolume(){
+    if(!nativeTvMode)return null;
+    try{
+      const bridge=window.XStageAndroid;
+      if(typeof bridge?.getTvVolumeState!=='function'||typeof bridge?.adjustTvVolume!=='function')return null;
+      const v=JSON.parse(bridge.getTvVolumeState());
+      if(v.supported!==true||!Number.isInteger(v.current)||!Number.isInteger(v.max)||v.max<=0||
+        v.current<0||v.current>v.max||typeof v.muted!=='boolean')return null;
+      return {volume:Math.round(v.current*100/v.max),muted:v.muted,volumeStep:v.current,volumeMax:v.max};
+    }catch{return null;}
+  }
+  function remoteVolumeState(appVolume,appMuted){
+    const tv=readTvVolume();
+    return {volume:appVolume,muted:!!appMuted,volumeTarget:'karaoke',appVolume,appMuted:!!appMuted,
+      ...(tv?{...tv,volumeTarget:'tv'}:{})};
+  }
+  function routeTvVolume(action){
+    if(!['volume-up','volume-down','mute'].includes(action)||!readTvVolume())return null;
+    try{return window.XStageAndroid.adjustTvVolume(action)===true;}catch{return false;}
+  }
   function snapshot(entry){
     const transport=typeof player!=='undefined'?player:ui.player;
     const duration=Number.isFinite(transport.duration)?transport.duration:Number(state.current?.duration)||0;
@@ -330,7 +350,7 @@
       platform:nativeTvMode?'android-tv':'web',playbackMode:remotePlaybackState(state,transport),
       playing:!!transport.src&&!transport.paused&&!transport.ended&&!state.userStopped,now:songSummary(state.loading?state.preparingSong:state.current),
       queue:state.queue.slice(0,150).map(songSummary),queueCount:state.queue.length,
-      volume:Math.round(Number(ui.volume.value)||0),muted:transport.muted,medley:!!state.medley,
+      ...remoteVolumeState(Math.round(Number(ui.volume.value)||0),transport.muted),medley:!!state.medley,
       midiKey:String(ui.songKey?.textContent||"คีย์ —"),midiKeyEnabled:entry?.role==="owner"&&!!byId("midi-key-up")&&!byId("midi-key-up").disabled,
       repeat:!!ui.repeat?.checked,speed:Number(ui.speed?.value)||1,eqPreset:String(eq?.value||'auto'),eqActive:!!window.XStageEqIsActive?.(),
       tvPerformance:entry?.role==='owner'?window.XStageTvPerformance?.status?.()||null:null,
@@ -483,6 +503,11 @@
     const action=String(msg.action||''),permissions=entryPermissions(entry);
     if(!permissions[action])return;
     const audio=typeof player!=='undefined'?player:ui.player;
+    const tvVolume=routeTvVolume(action);
+    if(tvVolume!==null){
+      if(!tvVolume)send(conn,{type:'error',message:'Android TV ไม่อนุญาตให้ปรับระดับเสียงระบบ'});
+      broadcastStatus();return;
+    }
     if(action==='playpause')togglePlayback();
     else if(action==='cancel-current')cancelCurrentSong();
     else if(action==='next')playNext();

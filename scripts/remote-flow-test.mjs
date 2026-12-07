@@ -500,3 +500,31 @@ console.log('PASS: accelerated 8-hour remote channel soak and idempotent Android
  assert.ok(remote.includes('drawRemoteModes(data);'));
  console.log('PASS: live remote playback, active modes, mute/zero warnings, role and reconnect state');
 }
+
+
+// Android TV native system volume: actual stream state, no accidental app gain.
+{
+ const a=source.indexOf('  function readTvVolume(){'),b=source.indexOf('  function snapshot(entry){',a);
+ const make=(nativeTvMode,bridge)=>new Function('nativeTvMode','window',source.slice(a,b)+'return {readTvVolume,remoteVolumeState,routeTvVolume};')(nativeTvMode,{XStageAndroid:bridge});
+ let current=6,muted=false,calls=[];
+ const bridge={getTvVolumeState:()=>JSON.stringify({supported:true,current,max:15,muted}),
+   adjustTvVolume:action=>{calls.push(action);if(action==='volume-up')current=Math.min(15,current+1);if(action==='volume-down')current=Math.max(0,current-1);if(action==='mute')muted=!muted;return true;}};
+ const tv=make(true,bridge);
+ assert.deepEqual(tv.remoteVolumeState(80,false),{volume:40,muted:false,volumeTarget:'tv',appVolume:80,appMuted:false,volumeStep:6,volumeMax:15});
+ assert.equal(tv.routeTvVolume('volume-up'),true);
+ assert.equal(tv.remoteVolumeState(80,false).volume,47);
+ assert.equal(tv.routeTvVolume('volume-down'),true);
+ assert.equal(tv.remoteVolumeState(80,false).volume,40);
+ assert.equal(tv.routeTvVolume('mute'),true);
+ assert.equal(tv.remoteVolumeState(80,false).muted,true);
+ current=12;muted=false; // Physical TV remote changed the Android stream.
+ assert.equal(tv.remoteVolumeState(80,false).volume,80);
+ assert.equal(tv.routeTvVolume('playpause'),null);
+ assert.deepEqual(calls,['volume-up','volume-down','mute']);
+ for(const model of [make(false,bridge),make(true,undefined),make(true,{...bridge,getTvVolumeState:()=>JSON.stringify({supported:false})})]){
+   assert.equal(model.remoteVolumeState(75,false).volumeTarget,'karaoke');
+   assert.equal(model.routeTvVolume('volume-up'),null);
+ }
+ assert.equal(make(true,{...bridge,adjustTvVolume:()=>false}).routeTvVolume('volume-down'),false);
+ console.log('PASS: TV system volume readback, physical remote sync and safe legacy fallback');
+}
