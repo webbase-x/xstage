@@ -13,6 +13,7 @@ import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 
 import org.json.JSONObject;
@@ -43,6 +44,7 @@ final class XStageUpdateManager {
 
     private static final long CHECK_INTERVAL_MS = 60L * 1000L;
     private static final long DOWNLOAD_POLL_MS = 850L;
+    private static final long DOWNLOAD_STALL_MS = 5L * 60L * 1000L;
     private static final String APK_MIME = "application/vnd.android.package-archive";
 
     private final Activity activity;
@@ -54,6 +56,9 @@ final class XStageUpdateManager {
     private volatile boolean closed;
     private final AtomicBoolean checkInFlight = new AtomicBoolean(false);
     private boolean waitingInstallPermission;
+    private boolean permissionLeftActivity;
+    private long lastDownloadProgressAt;
+    private long lastDownloadedBytes;
     private boolean installerLaunched;
     private boolean installerLeftActivity;
     private volatile boolean installRequested;
@@ -121,7 +126,7 @@ final class XStageUpdateManager {
     }
 
     void installLatestUpdate() {
-        if (closed || installerLaunched) return;
+        if (closed || installerLaunched || waitingInstallPermission || activeDownloadId >= 0L) return;
         LatestUpdate update = latest;
         if (update == null || update.build <= BuildConfig.VERSION_CODE) {
             installRequested = true;
@@ -136,6 +141,7 @@ final class XStageUpdateManager {
         }
         if (!canRequestPackageInstalls()) {
             waitingInstallPermission = true;
+            permissionLeftActivity = false;
             listener.onUpdateStatus("อนุญาตให้ X-Stage ติดตั้งแอปจากแหล่งนี้ก่อน แล้วระบบจะอัปเดตต่ออัตโนมัติ");
             try {
                 Intent settings = new Intent(
@@ -154,6 +160,7 @@ final class XStageUpdateManager {
 
     void onActivityPaused() {
         if (installerLaunched) installerLeftActivity = true;
+        if (waitingInstallPermission) permissionLeftActivity = true;
     }
 
     void onResume() {
@@ -168,6 +175,8 @@ final class XStageUpdateManager {
             return;
         }
         if (waitingInstallPermission) {
+            if (!permissionLeftActivity) return;
+            permissionLeftActivity = false;
             if (canRequestPackageInstalls()) {
                 waitingInstallPermission = false;
                 LatestUpdate update = latest;
@@ -342,6 +351,8 @@ final class XStageUpdateManager {
             if (manager == null) throw new IllegalStateException("ระบบดาวน์โหลดของ Android ไม่พร้อม");
             activeDownloadId = manager.enqueue(request);
             activeDownloadFile = target;
+            lastDownloadedBytes = 0L;
+            lastDownloadProgressAt = SystemClock.elapsedRealtime();
             listener.onUpdateStatus("กำลังดาวน์โหลด X-Stage " + update.version + "…");
             pollDownload(manager, update);
         } catch (Exception e) {
@@ -359,7 +370,7 @@ final class XStageUpdateManager {
                 DownloadManager.Query query = new DownloadManager.Query().setFilterById(activeDownloadId);
                 try (Cursor cursor = manager.query(query)) {
                     if (cursor == null || !cursor.moveToFirst()) {
-                        failDownload("ไม่พบสถานะไฟล์อัปเดต");
+                        failDownload(manager, "ไม่พบสถานะไฟล์อัปเดต");
                         return;
                     }
                     int statusIndex = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS);
@@ -374,11 +385,21 @@ final class XStageUpdateManager {
                     }
                     if (status == DownloadManager.STATUS_FAILED) {
                         long reason = reasonIndex >= 0 ? cursor.getLong(reasonIndex) : -1L;
-                        failDownload("ดาวน์โหลดอัปเดตไม่สำเร็จ (" + reason + ")");
+                        failDownload(manager, "ดาวน์โหลดอัปเดตไม่สำเร็จ (" + reason + ")");
+                        return;
+                    }
+                    int bytesIndex = cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR);
+                    long bytes = bytesIndex >= 0 ? cursor.getLong(bytesIndex) : 0L;
+                    long now = SystemClock.elapsedRealtime();
+                    if (bytes > lastDownloadedBytes) {
+                        lastDownloadedBytes = bytes;
+                        lastDownloadProgressAt = now;
+                    } else if (now - lastDownloadProgressAt >= DOWNLOAD_STALL_MS) {
+                        failDownload(manager, "ดาวน์โหลดอัปเดตไม่คืบหน้า · กรุณาตรวจเครือข่ายแล้วลองใหม่");
                         return;
                     }
                 } catch (Exception e) {
-                    failDownload(readable(e));
+                    failDownload(manager, readable(e));
                     return;
                 }
                 main.postDelayed(this, DOWNLOAD_POLL_MS);
@@ -406,7 +427,9 @@ final class XStageUpdateManager {
                     if (!closed) launchInstaller(uri, update.version);
                 });
             } catch (Exception e) {
-                main.post(() -> listener.onUpdateError(readable(e)));
+                main.post(() -> {
+                    if (!closed) failDownload(manager, readable(e));
+                });
             } finally {
                 main.post(() -> {
                     activeDownloadId = -1L;
@@ -480,7 +503,15 @@ final class XStageUpdateManager {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
             installerLaunched = true;
             installerLeftActivity = false;
-            activity.startActivity(intent);
+            try {
+                activity.startActivity(intent);
+            } catch (android.content.ActivityNotFoundException noViewer) {
+                // Some TV firmware exposes only the package-install action.
+                Intent fallback = new Intent(Intent.ACTION_INSTALL_PACKAGE);
+                fallback.setData(uri);
+                fallback.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                activity.startActivity(fallback);
+            }
         } catch (Exception e) {
             installerLaunched = false;
             installerLeftActivity = false;
@@ -488,10 +519,19 @@ final class XStageUpdateManager {
         }
     }
 
-    private void failDownload(String message) {
+    private void failDownload(DownloadManager manager, String message) {
+        long id = activeDownloadId;
+        File file = activeDownloadFile;
         activeDownloadId = -1L;
         activeDownloadFile = null;
-        listener.onUpdateError(message);
+        // Remove only the download owned by this update attempt, never library data.
+        if (id >= 0L) {
+            try { manager.remove(id); } catch (Exception ignored) { }
+        }
+        if (file != null) {
+            try { file.delete(); } catch (Exception ignored) { }
+        }
+        if (!closed) listener.onUpdateError(message);
     }
 
     private static String sha256(File file) throws Exception {
