@@ -189,6 +189,12 @@
     .owner-essentials .admin-grid{gap:6px}
     .owner-essentials button{min-height:48px}
     .remote-song,.remote-queue-row,.control-card,.now-card,.request-fields,.owner-gate{box-shadow:none}
+    #remote-mode-strip{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;margin:0 0 6px;padding:5px 8px;border-left:2px solid #63f1c1;background:#0a2337;border-radius:4px;font-size:.76rem;line-height:1.4;overflow-wrap:anywhere}
+    #remote-mode-strip[hidden],#remote-active-modes[hidden]{display:none!important}
+    #remote-playback-mode{font-weight:750;color:#dcf5ff;white-space:nowrap}
+    #remote-active-modes{flex:1 1 150px;min-width:0;color:#b6d4e0}
+    #remote-mode-strip[data-warning="true"]{border-left-color:#ffd076}
+    #remote-mode-strip[data-warning="true"] #remote-active-modes{color:#ffd076;font-weight:750}
     #remote-request-history:empty{display:none}
     .remote-queue-row small:empty{display:none}
   </style>
@@ -199,6 +205,7 @@
   <p id="remote-status" data-state="connecting" role="status" aria-live="polite">กำลังเชื่อมต่อรีโมท…</p>
   <section id="remote-controls" hidden aria-label="รีโมท X-Stage">
    <p id="remote-role-note" class="role-note" hidden>ผู้ใช้ทั่วไป</p>
+   <div id="remote-mode-strip" role="status" aria-live="polite" aria-atomic="true" hidden><span id="remote-playback-mode"></span><span id="remote-active-modes" hidden></span></div>
    <nav class="remote-tabs" role="tablist" aria-label="หน้ารีโมท">
     <button id="remote-tab-search" type="button" role="tab" aria-selected="true" aria-controls="remote-panel-search">🎵 เพลง</button>
     <button id="remote-tab-queue" type="button" role="tab" aria-selected="false" aria-controls="remote-panel-queue">☷ คิว</button>
