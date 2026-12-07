@@ -3,6 +3,7 @@ from contextlib import closing
 from pathlib import Path
 import os
 import hashlib
+import logging
 import secrets
 import sqlite3
 import tempfile
@@ -354,6 +355,7 @@ def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchan
         folder.mkdir(parents=True, exist_ok=True)
     stage = cache / (".export-" + secrets.token_hex(16) + ".sqlite3")
     upload = None
+    upload_owned = False
     try:
         snapshot(source, stage)
         validate_shared(root, stage)
@@ -439,6 +441,7 @@ def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchan
         copied = 0
         report("copy", 0, total_bytes)
         with stage.open("rb") as incoming, upload.open("xb") as outgoing:
+            upload_owned = True
             while True:
                 stopped()
                 chunk = incoming.read(1024 * 1024)
@@ -460,9 +463,15 @@ def export_portable(home, drive_root, *, overwrite=False, cancel=None, on_unchan
             raise ValueError("ฐาน Cloud เปลี่ยนก่อนแทนที่ · ไม่เขียนทับ")
         stopped()
         os.replace(upload, target)
+        upload_owned = False
         report("done", total_bytes, total_bytes)
         return target
     finally:
-        stage.unlink(missing_ok=True)
-        if upload is not None:
-            upload.unlink(missing_ok=True)
+        # A disconnected Drive may also fail deletion. Preserve the original
+        # write error and never remove a file we did not create.
+        for temporary in (stage, upload if upload_owned else None):
+            if temporary is not None:
+                try:
+                    temporary.unlink(missing_ok=True)
+                except OSError:
+                    logging.getLogger(__name__).warning("Could not remove export temporary file: %s", temporary, exc_info=True)
