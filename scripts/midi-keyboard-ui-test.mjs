@@ -232,6 +232,30 @@ console.log('PASS: menu MIDI keyboard, no stage toolbar button, PC instrument pa
   }
  }
  assert.equal(fit(rect(0,0,100,100),null,[],rect(0,60,100,40)),null);
+ // A narrow wordmark inside a wide hero wrapper must not waste the free band.
+ const heroBounds=new Function(ui.slice(start,end)+'return visibleTvHeroRect;')();
+ for(const [w,h] of [[3840,2160],[1920,1080],[1280,720],[960,540],[640,360]]){
+   const stage=rect(0,0,w,h),gap=Math.max(6,Math.min(14,w*.012));
+   const wrapper=rect(16,16,Math.min(w*.34,390),90);
+   const logo=rect(16,16,Math.min(w*.15,320),36),subtitle=rect(16,52,Math.min(w*.12,250),20);
+   const qr=rect(w-Math.min(w*.24,245)-14,70,Math.min(w*.24,245),100);
+   const clock=rect(qr.left,12,qr.width,32);
+   const transport=rect(14,h-55,w-28,40);
+   const nodes={'.stage-hero':wrapper,'.tv-stage-wordmark':wrapper,
+     '.tv-stage-wordmark strong':logo,'.tv-stage-wordmark b':subtitle};
+   const actual=heroBounds({querySelector:s=>nodes[s]},r=>r||null);
+   assert.equal(actual.right,logo.right,'measure the visible text, not the wrapper');
+   const result=fit(stage,actual,[clock,qr],transport);
+   assert.ok(result,'balanced piano fits '+w+'×'+h);
+   assert.ok(Math.abs(result.left-(actual.right+gap))<=1,'use left edge of available band');
+   assert.ok(Math.abs(result.left+result.width-(qr.left-gap))<=2,'fill band up to QR');
+   for(const obstacle of [logo,subtitle,clock,qr,transport]){
+     assert.equal(overlaps(rect(result.left,result.top,result.width,result.height),obstacle),false);
+   }
+   const meter=rect(16,74,wrapper.width,12);nodes['#stage-viz-left']=meter;
+   assert.equal(heroBounds({querySelector:s=>nodes[s]},r=>r||null).right,Math.max(wrapper.right,logo.right),'visible meters still reserve their space');
+ }
+ console.log('PASS: balanced TV piano fills measured free width at five resolutions');
 }
 
 
