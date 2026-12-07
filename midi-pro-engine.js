@@ -310,7 +310,8 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=
           lastGapBeat=-1;
         };
         let lastClock=null,lastProgress=0,clockRetry=false,clockRecovery=false,nativeClockUnhealthy=false,clockGeneration=0;
-        const resetClock=()=>{clockGeneration++;lastClock=null;lastProgress=Date.now();clockRetry=false;tvVoiceBudget?.reset();};
+        let nextBudgetSample=0;
+        const resetClock=()=>{clockGeneration++;lastClock=null;lastProgress=Date.now();clockRetry=false;nextBudgetSample=0;tvVoiceBudget?.reset();};
         const monitorNativeClock=t=>{
           if(!nativeTv||scope.document?.hidden||player.ended||sequencer.isFinished)return;
           const now=Date.now();
@@ -339,8 +340,13 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=
           if(tvVoiceBudget){
             const eligible=started&&ctx.state==='running'&&!scope.document?.hidden&&
               !player.ended&&!sequencer.isFinished&&!sequencer.isLoading&&!clockRecovery;
-            tvVoiceBudget.observe(scope.performance?.now?.()??Date.now(),Number(ctx.currentTime),
-              Number(synth.voiceCount),eligible,scope.XStageTvPerformance?.status?.()?.memoryPressure===true);
+            const now=scope.performance?.now?.()??Date.now();
+            if(!eligible){tvVoiceBudget.reset();nextBudgetSample=0;}
+            else if(now>=nextBudgetSample){
+              nextBudgetSample=now+1000;
+              tvVoiceBudget.observe(now,Number(ctx.currentTime),Number(synth.voiceCount),true,
+                scope.XStageTvPerformance?.status?.()?.memoryPressure===true);
+            }
           }
           // Never layer the beat under the actual MIDI arrangement.
           // Many SMFs deliberately start one beat after time zero or leave
@@ -444,10 +450,10 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=
           if(stopped)return;
           resetClock();sequencer.currentTime=clamp(Number(player.currentTime)||0,0,parsed.duration);
         };
-        const rate=()=>{tvVoiceBudget?.reset();sequencer.playbackRate=clamp(Number(player.playbackRate)||1,.25,2);};
+        const rate=()=>{tvVoiceBudget?.reset();nextBudgetSample=0;sequencer.playbackRate=clamp(Number(player.playbackRate)||1,.25,2);};
         const change=()=>{applyKey();applyProgram();};
         const visibility=()=>{
-          tvVoiceBudget?.reset();
+          tvVoiceBudget?.reset();nextBudgetSample=0;
           if(stopped||scope.document?.hidden||player.paused)return;
           scope.XStageIOSMidiAudio?.activate();
           if(ctx.state==='suspended'||ctx.state==='interrupted'){
@@ -582,9 +588,14 @@ async function prepare(source,fontBytes,{signal=null,onStatus=()=>{},parsedMidi=
               noteOffTimers.clear();
               for(const note of [36,38,42])try{synth.noteOff(9,note);}catch{}
             }
+            // End the outgoing timers and release only its synthetic drums
+            // before handing ownership to the incoming playback. A stale
+            // dispose or deadline from the old track must not kill this synth.
+            clearDrums();
             parsed=newParsed;
             sequencer.loopCount=0;
             transferred=true;
+            fullyReleased=true;
             return preparedEngine;
           };
           return {
