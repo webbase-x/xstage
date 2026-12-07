@@ -105,7 +105,9 @@ jobs:
           fi
 
       - name: Validate Google TV OAuth credentials
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: >-
+          (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'karaoke/smart-share-invitation')
         shell: bash
         run: |
           set -euo pipefail
@@ -120,7 +122,9 @@ jobs:
           echo "Google TV OAuth: configured"
 
       - name: Verify Google TV device-code endpoint
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: >-
+          (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'karaoke/smart-share-invitation')
         shell: bash
         run: |
           # A configured secret alone does not prove Google will issue QR codes.
@@ -155,6 +159,23 @@ jobs:
               print("::error::Google did not return a usable device_code/user_code/verification_url.")
               sys.exit(1)
           print("Google TV QR endpoint: validated — device code issued (secrets and code hidden)")
+          PY
+
+      - name: Verify deployed TV web OAuth readiness without credentials
+        if: >-
+          (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'karaoke/smart-share-invitation')
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, urllib.request
+          endpoint = 'https://xnpzkhjodokvcgzovlxx.supabase.co/functions/v1/xstage-tv-oauth'
+          expected = 'https://webbase-x.github.io/xstage/tv-oauth-callback.html'
+          with urllib.request.urlopen(urllib.request.Request(endpoint, headers={'Cache-Control':'no-store'}), timeout=20) as response:
+              result = json.load(response)
+          if result.get('ready') is not True or result.get('redirectUri') != expected or not result.get('clientId'):
+              raise SystemExit('TV web OAuth readiness or redirect check failed')
+          print('Deployed TV web OAuth readiness and exact redirect: validated; interactive account consent still requires live QA.')
           PY
 
       - name: Build APK and AAB from the same source
