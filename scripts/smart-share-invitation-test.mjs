@@ -149,3 +149,28 @@ visibleFolders=Array.from({length:51},(_,i)=>({id:'folder'+i}));
 assert.deepEqual(await discover('reader-token',[],()=>activeSession),[]);
 assert.equal(verified.length,0);
 console.log('PASS: shared custom-root recovery without profile, canonical database verification, account isolation and bounded discovery');
+
+
+const accessStart=app.indexOf('async function smartShareRootAccess(');
+const accessEnd=app.indexOf('async function pollPublishedCatalog(',accessStart);
+let rootError=null;
+const access=new Function('selectedDriveRootById',app.slice(accessStart,accessEnd)+';return smartShareRootAccess;')(
+ async(id,token)=>{assert.equal(id,'root123');assert.equal(token,'reader-token');if(rootError)throw rootError;return {id};}
+);
+assert.equal(await access('root123','reader-token'),true);
+for(const status of [403,404]){
+  rootError=Object.assign(Error('denied'),{driveStatus:status});
+  assert.equal(await access('root123','reader-token'),false);
+}
+rootError=Object.assign(Error('trashed'),{code:'INVALID_DRIVE_ROOT'});
+assert.equal(await access('root123','reader-token'),false);
+for(const status of [401,429,500,503]){
+  rootError=Object.assign(Error('temporary failure'),{driveStatus:status});
+  await assert.rejects(()=>access('root123','reader-token'),/temporary failure/);
+}
+rootError=Error('offline');
+await assert.rejects(()=>access('root123','reader-token'),/offline/);
+const poll=app.slice(accessEnd,app.indexOf('setInterval(pollPublishedCatalog',accessEnd));
+assert.match(poll,/if\(!sameLibrary\(\)\)return;\s*if\(!allowed\)/);
+assert.match(poll,/resetPrivate\(\{revoke:false\}\)/);
+console.log('PASS: shared Drive root denial closes active session; transient errors do not simulate revocation');
