@@ -88,6 +88,107 @@ print('PASS: PC sees exactly the same 2 songs/IDs/paths as Online with no DB wri
   assert.equal(read.songs[0].firstLyric,'เนื้อร้องตัวอย่าง');
   assert.equal(read.songs[0].keySignature,'G');
   console.log('PASS: shared SQL.js/Python SQLite, stable song IDs, identical metadata and no extra PC database');
+
+  // Mock one authoritative Drive permission across all three client routes.
+  // PC sends via its browser handoff; APK and WEB use the same JS sharing
+  // implementation. APK receives via the JS catalog codec here, not a real
+  // Android native database bridge. PC receives via a simulated Desktop mount.
+  const app=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
+  const slice=(a,b)=>{const i=app.indexOf(a),j=app.indexOf(b,i);assert.ok(i>=0&&j>i);return app.slice(i,j);};
+  const rootId='sharedRoot123',email='recipient@example.test';
+  const root={id:rootId,ownedByMe:true,capabilities:{canShare:true}};
+  const profilePath=path.join(libraryRoot,'xstage-smart-share-profile-v1.json');
+  const dbPath=path.join(libraryRoot,'DB','songs.sqlite3');
+  const before=fs.readFileSync(dbPath);
+  const pcSource=new URL('../windows-pc/source/',import.meta.url).pathname;
+  const pcRun=(code,...args)=>{
+    const run=spawnSync(pythonExe,['-c',code,pcSource,libraryRoot,...args],{encoding:'utf8'});
+    assert.equal(run.status,0,run.stderr||run.stdout||String(run.error));
+    return run.stdout.trim();
+  };
+  const pcUrl=pcRun([
+    'import sys',
+    'sys.path.insert(0,sys.argv[1])',
+    'from karaoke.shared_drive_layout import sharing_browser_url',
+    'print(sharing_browser_url(sys.argv[3]))'
+  ].join('\n'),rootId);
+  const invitationFns=new Function('isRetiredDriveRoot',slice('function smartShareRootFromUrl','function validShareEmail')+
+    ';return {smartShareReadInvitation,smartShareInvitation,smartShareSafeProfile};')(()=>false);
+  const currentProfile={volume:65,speed:1.1,repeat:false,visualScale:1.2};
+  const platforms=['PC','WEB','APK'];
+  for(const sender of platforms){
+    let permission=null,grants=0,storedProfile=null;
+    const state={token:'owner-token',libraryRootId:rootId,accountSub:'owner-sub',libraryRootOwnedByMe:true,libraryRootCanShare:true,visualScale:1.2};
+    const getRoot=async(id,token)=>{
+      assert.equal(id,rootId);
+      if(token==='owner-token')return root;
+      if(token==='reader-token'&&permission)return {...root,ownedByMe:false,capabilities:{canShare:false}};
+      throw Object.assign(Error('Drive access denied'),{driveStatus:403});
+    };
+    const permissionFetch=async(url,opts)=>{
+      assert.match(url,new RegExp('/files/'+rootId+'/permissions'));
+      assert.equal(opts.headers.Authorization,'Bearer owner-token');
+      if(opts.method==='POST'){
+        assert.equal(permission,null,'one grant per recipient');
+        const body=JSON.parse(opts.body);
+        assert.deepEqual(body,{type:'user',role:'reader',emailAddress:email});
+        permission={id:'reader1',...body};grants++;
+        return {ok:true};
+      }
+      return {ok:true,json:async()=>({permissions:permission?[permission]:[]})};
+    };
+    const share=new Function('state','ui','window','validShareEmail','smartShareSafeProfile','selectedDriveRootById',
+      'verifyExistingWebLibrary','smartShareWriteProfile','smartShareInvitation','googleFetch','requestHeaders','driveError',
+      slice('async function smartShareExistingPermission(','async function manageSmartShareReaders(')+';return shareLibraryWithEmail;')(
+      state,{volume:{value:'65'},speed:{value:'1.1'},repeat:{checked:false}},{},v=>v===email,
+      invitationFns.smartShareSafeProfile,getRoot,
+      async(id,t)=>{await getRoot(id,t);assert.deepEqual(fs.readFileSync(dbPath),before);},
+      async(id,t,p,same)=>{await getRoot(id,t);assert.ok(same());storedProfile=p;fs.writeFileSync(profilePath,JSON.stringify({schema:'xstage-smart-share-v1',root:id,profile:p}));},
+      invitationFns.smartShareInvitation,permissionFetch,t=>({Authorization:'Bearer '+t}),status=>Error(String(status)));
+    if(sender==='PC'){
+      assert.equal(invitationFns.smartShareReadInvitation(pcUrl,null).root,rootId);
+      assert.equal(invitationFns.smartShareReadInvitation(pcUrl,null).profile,null);
+    }
+    assert.equal(await share(email),true);
+    assert.deepEqual(await share(email),{alreadyShared:true});
+    assert.equal(grants,1);
+    assert.deepEqual(storedProfile,currentProfile);
+    const readerAccess=new Function('selectedDriveRootById',slice('async function smartShareRootAccess(','async function pollPublishedCatalog(')+';return smartShareRootAccess;')(getRoot);
+    for(const receiver of platforms){
+      assert.equal(await readerAccess(rootId,'reader-token'),true);
+      if(receiver==='PC'){
+        const mounted=pcRun([
+          'import sys,json',
+          'from pathlib import Path',
+          'from unittest.mock import patch',
+          'sys.path.insert(0,sys.argv[1])',
+          'from karaoke.library_setup import discover_shared_drive_libraries',
+          'from karaoke.shared_drive_layout import shared_profile_folder_id',
+          'from karaoke.drive_online_catalog import search',
+          'root=Path(sys.argv[2]).resolve()',
+          'with patch("karaoke.library_setup.drive_roots",return_value=[root.parent]):',
+          '    assert dict(discover_shared_drive_libraries())=={str(root):sys.argv[3]}',
+          'assert shared_profile_folder_id(root)==sys.argv[3]',
+          'print(json.dumps(sorted(row["web_song_id"] for row in search(root))))'
+        ].join('\n'),rootId);
+        assert.deepEqual(JSON.parse(mounted),songs.map(x=>x.webSongId).sort());
+      }else{
+        const invite=invitationFns.smartShareInvitation(rootId,storedProfile);
+        assert.equal(invitationFns.smartShareReadInvitation(invite,null).root,rootId);
+        const catalog=await scope.XStageDriveSQLite.read(new Uint8Array(fs.readFileSync(dbPath)));
+        assert.deepEqual(Array.from(catalog.songs,x=>x.webSongId).sort(),songs.map(x=>x.webSongId).sort());
+      }
+      assert.deepEqual(fs.readFileSync(dbPath),before);
+      assert.equal(grants,1);
+      console.log('PASS-SIMULATION: '+sender+' -> '+receiver+' shared root / one grant / same SQLite (PC browser handoff, APK JS codec)');
+    }
+    // Mock provider revocation. The real PC offline cache is NOT deleted or
+    // represented as remotely revoked; Desktop access remains provider-owned.
+    permission=null;
+    assert.equal(await readerAccess(rootId,'reader-token'),false);
+    assert.deepEqual(fs.readFileSync(dbPath),before);
+  }
+
 }finally{
   fs.rmSync(rootDir,{recursive:true,force:true});
 }
