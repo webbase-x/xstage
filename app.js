@@ -3390,6 +3390,33 @@ function openShareLibraryDialog(){
   dialog.showModal();
   if(canShare)setTimeout(()=>email.focus(),30);
 }
+// Drive permissions are the shared source of truth for WEB and Android.
+async function smartShareExistingPermission(rootId,token,recipient,same){
+  const base='https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(rootId)+'/permissions';
+  let page='',seen=new Set(),match=null;
+  const target=recipient.trim().toLowerCase();
+  do{
+    if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
+    const params=new URLSearchParams({supportsAllDrives:'true',pageSize:'100',fields:'nextPageToken,permissions(id,type,role,emailAddress,deleted)'});
+    if(page)params.set('pageToken',page);
+    const response=await googleFetch(base+'?'+params,{headers:requestHeaders(token),cache:'no-store'},'ตรวจสิทธิ์แชร์เดิม');
+    if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
+    if(!response.ok)throw driveError(response.status,'ตรวจสิทธิ์แชร์เดิม');
+    const body=await response.json();
+    if(!Array.isArray(body.permissions))throw Error('รายการสิทธิ์ไม่ถูกต้อง');
+    for(const permission of body.permissions){
+      if(permission.type==='user'&&!permission.deleted&&permission.id&&String(permission.emailAddress||'').trim().toLowerCase()===target){
+        if(!['owner','organizer','fileOrganizer','writer','commenter','reader'].includes(permission.role))throw Error('ไม่สามารถยืนยันสิทธิ์เดิมของผู้รับ');
+        match=permission;
+      }
+    }
+    page=body.nextPageToken||'';
+    if(page&&seen.has(page))throw Error('Google ส่งหน้ารายการซ้ำ');
+    if(page)seen.add(page);
+  }while(page);
+  if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
+  return match;
+}
 async function shareLibraryWithEmail(email){
   if(!state.token)throw Error('กรุณาเข้าสู่ระบบ Google ก่อนแชร์');
   if(!state.libraryRootId||!state.libraryRootOwnedByMe||!state.libraryRootCanShare)
@@ -3402,7 +3429,12 @@ async function shareLibraryWithEmail(email){
   if(!root.ownedByMe||!root.capabilities?.canShare)throw Error('ไม่มีสิทธิ์แชร์คลังนี้');
   await verifyExistingWebLibrary(rootId,token);
   if(state.libraryRootId!==rootId||state.token!==token||state.accountSub!==account)throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
-  await smartShareWriteProfile(rootId,token,profile,()=>state.libraryRootId===rootId&&state.token===token&&state.accountSub===account);
+  const same=()=>state.libraryRootId===rootId&&state.token===token&&state.accountSub===account;
+  const existing=await smartShareExistingPermission(rootId,token,recipient,same);
+  await smartShareWriteProfile(rootId,token,profile,same);
+  if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
+  // Do not create another permission, downgrade a writer, or send duplicate invitations.
+  if(existing)return {alreadyShared:true};
   const params=new URLSearchParams({
     sendNotificationEmail:'true',
     supportsAllDrives:'true',
@@ -3499,8 +3531,8 @@ function setupLibrarySharing(){
     if(submit.disabled)return;
     submit.dataset.busy='1';submit.disabled=true;status.textContent='กำลังแชร์…';
     try{
-      await shareLibraryWithEmail(email.value);
-      status.textContent='แชร์สำเร็จ · Google Drive ส่งลิงก์เปิดคลังไปยังอีเมลที่ระบุ';
+      const result=await shareLibraryWithEmail(email.value);
+      status.textContent=result?.alreadyShared?'บัญชีนี้มีสิทธิ์อยู่แล้ว · ใช้คลังเดิมได้โดยไม่ต้องแชร์ซ้ำ':'แชร์สำเร็จ · Google Drive ส่งลิงก์เปิดคลังไปยังอีเมลที่ระบุ';
       email.value='';ack.checked=false;
     }catch(error){
       status.textContent=error?.message||'แชร์ไม่สำเร็จ';
