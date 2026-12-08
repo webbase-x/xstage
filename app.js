@@ -2679,7 +2679,9 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
   showCatalogLoading('เข้าสู่ระบบสำเร็จ','กำลังตรวจฐานเพลงในเครื่อง…',6);
 
   // Verify the remembered Folder ID before showing its account-scoped cache.
-  const preferredRootId=readPreferredLibraryRoot(account.sub);
+  const invitation=smartShareReadInvitation(location.href,smartShareSessionStore());
+  const invitedRootId=invitation?.root||'';
+  const preferredRootId=invitedRootId||readPreferredLibraryRoot(account.sub);
   let instant=null;
   if(authId!==state.authId)return;
   state.catalogStartupAuthId=authId;
@@ -2711,8 +2713,25 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
     }
     const discovered=await rootsTask;
     if(authId!==state.authId)return;
-    if(discovered.error)throw discovered.error;
-    const defaultRoots=discovered.roots.filter(root=>!isRetiredDriveRoot(root.id));
+    if(invitedRootId&&!selectedRoot)throw Error('บัญชีนี้ยังไม่ได้รับสิทธิ์เปิดคลังที่แชร์ · ตรวจบัญชี Google และสิทธิ์ Drive');
+    if(discovered.error&&!selectedRoot)throw discovered.error;
+    const defaultRoots=(discovered.roots||[]).filter(root=>!isRetiredDriveRoot(root.id));
+    // Other devices can discover custom-named shared roots using the profile
+    // file, but never switch away from an explicitly selected library.
+    if(!preferredRootId){
+      try{
+        const files=await driveList("name='"+SMART_SHARE_PROFILE_NAME+"' and trashed=false",token);
+        const ids=[...new Set(files.flatMap(f=>f.parents||[]))].filter(id=>/^[A-Za-z0-9_-]{5,256}$/.test(id)&&!isRetiredDriveRoot(id)).slice(0,50);
+        for(const id of ids){
+          if(authId!==state.authId)return;
+          if(defaultRoots.some(root=>root.id===id))continue;
+          const candidate=await selectedDriveRootById(id,token).catch(()=>null);
+          if(candidate&&!candidate.ownedByMe&&await smartShareReadProfile(id,token).catch(()=>null))
+            defaultRoots.push(candidate);
+        }
+      }catch(error){console.warn('Shared library discovery:',error.message);}
+    }
+    if(authId!==state.authId)return;
     // Any custom name must have been explicitly selected by its Folder ID.
     const roots=[...defaultRoots];
     if(selectedRoot&&!roots.some(item=>item.id===selectedRoot.id))roots.push(selectedRoot);
@@ -2803,8 +2822,12 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
       }catch(error){console.warn('Standard Drive layout:',error.message);}
     })();
     if(authId!==state.authId)return;
-    void window.XStageBrowserMidi?.refreshFonts({token,rootId:root.id,sub:account.sub,ownedByMe:!!root.ownedByMe})
+    const sharedProfileTask=!root.ownedByMe?smartShareReadProfile(root.id,token).catch(error=>{
+      console.warn('Shared profile:',error.message);return null;
+    }):Promise.resolve(null);
+    const refreshSharedFonts=profile=>window.XStageBrowserMidi?.refreshFonts({token,rootId:root.id,sub:account.sub,ownedByMe:!!root.ownedByMe,sharedFontId:profile?.fontId,sharedFontFolderId:profile?.fontFolderId})
       .catch(error=>console.warn('SoundFont selector:',error.message));
+    if(root.ownedByMe)void refreshSharedFonts(null);
     // DB/songs.sqlite3 is the only permitted catalog; never query JSON pointers.
     const dbDirs=await driveList(`'${root.id}' in parents and name='DB' and mimeType='application/vnd.google-apps.folder' and trashed=false`,token);
     if(dbDirs.length>1)throw Error('พบ DB ซ้ำใน '+String(root.name||'คลังเพลง'));
@@ -2879,6 +2902,11 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
       return;
     }
     const pointer=directCatalogPointer(canonical[0]);
+    const sharedProfile=await sharedProfileTask||(invitedRootId===root.id?invitation?.profile:null);
+    if(authId!==state.authId||state.libraryRootId!==root.id)return;
+    if(sharedProfile&&!root.ownedByMe)smartShareApplyProfile(sharedProfile);
+    if(!root.ownedByMe)void refreshSharedFonts(sharedProfile);
+    if(invitedRootId===root.id&&invitation)smartShareConsumeInvitation();
     if(nativeCatalogBridgeAvailable()){
       if(typeof window.XStageAndroid.catalogOpenCached==='function'){
         let cached=null;
@@ -3134,7 +3162,7 @@ function login({automatic=false,remembered=false} = {}) {
   },12_000);
   try {
     const knownAccount=(automatic||remembered)?rememberedGoogleAccount():null;
-    const restoreRead=rememberedFullDriveRead(knownAccount?.sub);
+    const restoreRead=rememberedFullDriveRead(knownAccount?.sub)||(!automatic&&!!smartShareReadInvitation(location.href,smartShareSessionStore()));
     const client = google.accounts.oauth2.initTokenClient({
       client_id:cfg.googleClientId,
       scope:'openid email https://www.googleapis.com/auth/drive.file'+(restoreRead?' '+DRIVE_READ_SCOPE:''),
@@ -3241,6 +3269,103 @@ function resetPrivate({revoke = false, keepAuth = false} = {}) {
 }
 
 function songIdentity(song) { return String(song?.webSongId || `${song?.code}:${song?.title}:${song?.artist}`); }
+function smartShareRootFromUrl(href){
+  const id=new URL(href).searchParams.get('sharedLibrary')||'';
+  return /^[A-Za-z0-9_-]{5,256}$/.test(id)&&!isRetiredDriveRoot(id)?id:'';
+}
+function smartShareSafeProfile(value){
+  const p=value&&typeof value==='object'?value:{},out={};
+  if(typeof p.volume==='number'&&Number.isFinite(p.volume)&&p.volume>=0&&p.volume<=100)out.volume=p.volume;
+  if([.75,.9,1,1.1,1.25,1.5].includes(p.speed))out.speed=p.speed;
+  if(typeof p.repeat==='boolean')out.repeat=p.repeat;
+  if(typeof p.visualScale==='number'&&p.visualScale>=.7&&p.visualScale<=1.35)out.visualScale=p.visualScale;
+  if(typeof p.fontId==='string'&&(p.fontId==='builtin:TimGM6mb'||/^[A-Za-z0-9_-]{5,256}$/.test(p.fontId)))out.fontId=p.fontId;
+  if(typeof p.fontFolderId==='string'&&/^[A-Za-z0-9_-]{5,256}$/.test(p.fontFolderId)&&!isRetiredDriveRoot(p.fontFolderId))out.fontFolderId=p.fontFolderId;
+  return out;
+}
+function smartShareSessionStore(){try{return sessionStorage;}catch{return null;}}
+function smartShareReadInvitation(href,storage,now=Date.now()){
+  const url=new URL(href),root=smartShareRootFromUrl(href);
+  if(url.searchParams.has('sharedLibrary')){
+    let profile={};
+    try{profile=smartShareSafeProfile(JSON.parse((url.searchParams.get('profile')||'').slice(0,2048)));}catch{}
+    const invitation=root?{root,profile,at:now}:null;
+    try{if(invitation)storage.setItem('xstage-smart-share-pending',JSON.stringify(invitation));else storage.removeItem('xstage-smart-share-pending');}catch{}
+    return invitation;
+  }
+  try{
+    const p=JSON.parse(storage.getItem('xstage-smart-share-pending')||'null');
+    if(p&&now>=p.at&&now-p.at<30*60*1000&&/^[A-Za-z0-9_-]{5,256}$/.test(p.root)&&!isRetiredDriveRoot(p.root))
+      return {root:p.root,profile:smartShareSafeProfile(p.profile),at:p.at};
+    storage.removeItem('xstage-smart-share-pending');
+  }catch{}
+  return null;
+}
+function smartShareApplyProfile(profile){
+  if(profile.volume!==undefined){ui.volume.value=String(profile.volume);player.volume=profile.volume/100;}
+  if(profile.speed!==undefined){ui.speed.value=String(profile.speed);player.playbackRate=profile.speed;}
+  if(profile.repeat!==undefined){ui.repeat.checked=profile.repeat;player.loop=profile.repeat;}
+  if(profile.visualScale!==undefined){state.visualScale=profile.visualScale;ui.stage.style.setProperty('--xstage-visual-scale',String(profile.visualScale));}
+}
+function smartShareConsumeInvitation(){
+  try{sessionStorage.removeItem('xstage-smart-share-pending');}catch{}
+  try{const url=new URL(location.href);url.searchParams.delete('sharedLibrary');url.searchParams.delete('profile');history.replaceState(history.state,'',url.href);}catch{}
+}
+function smartShareInvitation(rootId,profile={}){
+  if(!/^[A-Za-z0-9_-]{5,256}$/.test(rootId)||isRetiredDriveRoot(rootId))throw Error('คลังเพลงไม่ถูกต้อง');
+  const url=new URL('https://webbase-x.github.io/xstage/karaoke.html');
+  url.searchParams.set('sharedLibrary',rootId);
+  url.searchParams.set('profile',JSON.stringify(smartShareSafeProfile(profile)));
+  return url.href;
+}
+const SMART_SHARE_PROFILE_NAME='xstage-smart-share-profile-v1.json';
+async function smartShareProfileFile(rootId,token){
+  const files=await driveList("'"+rootId+"' in parents and name='"+SMART_SHARE_PROFILE_NAME+"' and trashed=false",token);
+  if(files.length>1)throw Error('พบโปรไฟล์แชร์ซ้ำในคลัง');
+  const file=files[0];
+  if(!file)return null;
+  if(!file.parents?.includes(rootId)||file.mimeType!=='application/json'||!(Number(file.size)>0)||Number(file.size)>8192)
+    throw Error('ไฟล์โปรไฟล์แชร์ไม่ถูกต้อง');
+  return file;
+}
+async function smartShareReadProfile(rootId,token){
+  const file=await smartShareProfileFile(rootId,token);
+  if(!file)return null;
+  const response=await privateFile(file.id,token);
+  const raw=await response.text();
+  if(raw.length>8192)throw Error('โปรไฟล์แชร์มีขนาดเกินกำหนด');
+  const data=JSON.parse(raw);
+  if(data?.schema!=='xstage-smart-share-v1'||data.root!==rootId)throw Error('โปรไฟล์แชร์ไม่ตรงคลัง');
+  return smartShareSafeProfile(data.profile);
+}
+async function smartShareWriteProfile(rootId,token,profile,same){
+  const existing=await smartShareProfileFile(rootId,token);
+  if(!same())throw Error('บัญชีหรือคลังเปลี่ยน');
+  const data=JSON.stringify({schema:'xstage-smart-share-v1',root:rootId,profile:smartShareSafeProfile(profile)});
+  let method='POST',url='https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id';
+  const boundary='xstage_profile_'+crypto.randomUUID().replace(/-/g,'');
+  let body,contentType;
+  if(existing){
+    // Never overwrite a user's arbitrary file merely because the name matches.
+    const metadata=await googleFetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(existing.id)+'?fields=id,ownedByMe,parents,appProperties',
+      {headers:requestHeaders(token),cache:'no-store'},'โปรไฟล์แชร์');
+    if(!metadata.ok)throw driveError(metadata.status,'โปรไฟล์แชร์');
+    const m=await metadata.json();
+    if(!same()||m.id!==existing.id||!m.ownedByMe||!m.parents?.includes(rootId)||m.appProperties?.xstageSmartShare!=='v1')
+      throw Error('พบไฟล์ชื่อโปรไฟล์เดิมที่ไม่ได้สร้างโดย Smart Share · ไม่เขียนทับ');
+    method='PATCH';url='https://www.googleapis.com/upload/drive/v3/files/'+encodeURIComponent(existing.id)+'?uploadType=media&fields=id';
+    body=data;contentType='application/json';
+  }else{
+    const meta=JSON.stringify({name:SMART_SHARE_PROFILE_NAME,mimeType:'application/json',parents:[rootId],appProperties:{xstageSmartShare:'v1'}});
+    body='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+meta+'\r\n--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+data+'\r\n--'+boundary+'--\r\n';
+    contentType='multipart/related; boundary='+boundary;
+  }
+  if(!same())throw Error('บัญชีหรือคลังเปลี่ยน');
+  const response=await googleFetch(url,{method,headers:{...requestHeaders(token),'Content-Type':contentType},body,cache:'no-store'},'บันทึกโปรไฟล์แชร์');
+  if(!response.ok)throw driveError(response.status,'บันทึกโปรไฟล์แชร์');
+  const result=await response.json();
+  if(!same()||!result.id||(existing&&result.id!==existing.id))throw Error('ไม่สามารถยืนยันโปรไฟล์แชร์');
+}
 function validShareEmail(value){
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value||'').trim());
 }
@@ -3252,10 +3377,12 @@ function openShareLibraryDialog(){
   const status=$('share-library-status');
   if(!dialog||!email||!ack||!submit||!status)return;
   status.textContent='';
+  $('share-library-readers')?.replaceChildren();
   email.value='';
   ack.checked=false;
   const canShare=!!(state.token&&state.libraryRootId&&state.libraryRootOwnedByMe&&state.libraryRootCanShare);
   email.disabled=ack.disabled=!canShare;
+  if($('share-library-manage'))$('share-library-manage').disabled=!canShare;
   submit.disabled=true;
   if(!state.token)status.textContent='กรุณาเข้าสู่ระบบ Google ก่อนแชร์';
   else if(!state.libraryRootOwnedByMe)status.textContent='คลังนี้เป็นคลังที่ผู้อื่นแชร์ให้ จึงไม่สามารถแชร์ต่อจาก X-Stage ได้';
@@ -3269,16 +3396,23 @@ async function shareLibraryWithEmail(email){
     throw Error('บัญชีนี้ไม่มีสิทธิ์แชร์คลังเพลง');
   const recipient=String(email||'').trim();
   if(!validShareEmail(recipient))throw Error('กรุณากรอกอีเมล Google ของผู้รับให้ถูกต้อง');
+  const rootId=state.libraryRootId,token=state.token,account=state.accountSub;
+  const profile=smartShareSafeProfile({volume:Number(ui.volume.value),speed:Number(ui.speed.value),repeat:ui.repeat.checked,visualScale:state.visualScale,fontId:window.XStageBrowserMidi?.fontStatus()?.selectedId,fontFolderId:window.XStageDriveFolders?.readSelections?.(account,rootId)?.soundfont?.id});
+  const root=await selectedDriveRootById(rootId,token);
+  if(!root.ownedByMe||!root.capabilities?.canShare)throw Error('ไม่มีสิทธิ์แชร์คลังนี้');
+  await verifyExistingWebLibrary(rootId,token);
+  if(state.libraryRootId!==rootId||state.token!==token||state.accountSub!==account)throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
+  await smartShareWriteProfile(rootId,token,profile,()=>state.libraryRootId===rootId&&state.token===token&&state.accountSub===account);
   const params=new URLSearchParams({
     sendNotificationEmail:'true',
     supportsAllDrives:'true',
-    emailMessage:'X-Stage Karaoke: คุณได้รับสิทธิ์ดูคลังเพลง XStageKaraoke แบบอ่านอย่างเดียว กรุณาเข้า X-Stage ด้วยอีเมลนี้'
+    emailMessage:'X-Stage Karaoke: เปิดคลังเพลงที่แชร์ด้วยบัญชี Google ที่ได้รับสิทธิ์: '+smartShareInvitation(rootId,profile)
   });
   const response=await googleFetch(
-    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(state.libraryRootId)}/permissions?${params}`,
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(rootId)}/permissions?${params}`,
     {
       method:'POST',
-      headers:{...requestHeaders(state.token),'Content-Type':'application/json'},
+      headers:{...requestHeaders(token),'Content-Type':'application/json'},
       body:JSON.stringify({type:'user',role:'reader',emailAddress:recipient}),
       cache:'no-store'
     },
@@ -3294,6 +3428,55 @@ async function shareLibraryWithEmail(email){
   }
   return true;
 }
+async function manageSmartShareReaders(){
+  const rootId=state.libraryRootId,token=state.token,sub=state.accountSub;
+  const same=()=>state.libraryRootId===rootId&&state.token===token&&state.accountSub===sub;
+  const status=$('share-library-status'),list=$('share-library-readers');
+  if(!status||!list)return;
+  list.replaceChildren();
+  try{
+    if(!token||!sub||!rootId)throw Error('กรุณาเข้าสู่ระบบ Google ก่อน');
+    const root=await selectedDriveRootById(rootId,token);
+    if(!same()||!root.ownedByMe||!root.capabilities?.canShare)throw Error('เฉพาะเจ้าของคลังเท่านั้น');
+    const base='https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(rootId)+'/permissions';
+    let page='',seen=new Set(),readers=[];
+    do{
+      const params=new URLSearchParams({supportsAllDrives:'true',pageSize:'100',fields:'nextPageToken,permissions(id,type,role,emailAddress,deleted,permissionDetails(inherited))'});
+      if(page)params.set('pageToken',page);
+      const r=await googleFetch(base+'?'+params,{headers:requestHeaders(token),cache:'no-store'},'รายการผู้รับแชร์');
+      if(!same())throw Error('บัญชีหรือคลังเปลี่ยน');
+      if(!r.ok)throw driveError(r.status,'รายการผู้รับแชร์');
+      const body=await r.json();
+      if(!Array.isArray(body.permissions))throw Error('รายการสิทธิ์ไม่ถูกต้อง');
+      readers.push(...body.permissions.filter(p=>p.type==='user'&&p.role==='reader'&&!p.deleted&&p.id&&p.emailAddress&&!p.permissionDetails?.some(d=>d.inherited)));
+      page=body.nextPageToken||'';
+      if(page&&seen.has(page))throw Error('Google ส่งหน้ารายการซ้ำ');
+      if(page)seen.add(page);
+    }while(page);
+    if(!same())throw Error('บัญชีหรือคลังเปลี่ยน');
+    status.textContent=readers.length?'ผู้รับที่มีสิทธิ์อ่าน '+readers.length+' บัญชี':'ไม่พบผู้รับสิทธิ์อ่านรายบุคคล';
+    for(const p of readers){
+      const row=document.createElement('div'),label=document.createElement('span'),button=document.createElement('button');
+      label.textContent=p.emailAddress+' ';button.type='button';button.textContent='ยกเลิกสิทธิ์';
+      button.onclick=async()=>{
+        if(!same()||!confirm('ยกเลิกสิทธิ์ของ '+p.emailAddress+' หรือไม่? ไฟล์ที่คัดลอกไปแล้วไม่สามารถเรียกคืนได้'))return;
+        button.disabled=true;
+        try{
+          const path=base+'/'+encodeURIComponent(p.id)+'?supportsAllDrives=true';
+          const check=await googleFetch(path+'&fields=id,type,role,emailAddress,permissionDetails(inherited)',{headers:requestHeaders(token),cache:'no-store'},'ตรวจสิทธิ์ก่อนยกเลิก');
+          if(!same()||!check.ok)throw Error('ไม่สามารถตรวจสอบสิทธิ์ปัจจุบัน');
+          const current=await check.json();
+          if(!same()||current.id!==p.id||current.type!=='user'||current.role!=='reader'||current.emailAddress!==p.emailAddress||current.permissionDetails?.some(d=>d.inherited))throw Error('สิทธิ์เปลี่ยนแล้ว กรุณาตรวจใหม่');
+          const r=await googleFetch(path,{method:'DELETE',headers:requestHeaders(token),cache:'no-store'},'ยกเลิกสิทธิ์');
+          if(!r.ok)throw driveError(r.status,'ยกเลิกสิทธิ์');
+          if(same()){row.remove();status.textContent='ยกเลิกสิทธิ์ Google Drive แล้ว · สิทธิ์จากช่องทางอื่นอาจยังมีอยู่';}
+        }catch(error){if(same())status.textContent=error.message||'ยกเลิกสิทธิ์ไม่สำเร็จ';}
+        finally{button.disabled=false;}
+      };
+      row.append(label,button);list.append(row);
+    }
+  }catch(error){if(same())status.textContent=error.message||'ตรวจผู้รับไม่สำเร็จ';}
+}
 function setupLibrarySharing(){
   // Drive reader-permission sharing does not require a Google Picker API key.
   for(const button of [$('pc-share-library'),$('mobile-share-library'),document.querySelector('#xstage-context-menu [data-cmd="share"]')]){
@@ -3307,6 +3490,7 @@ function setupLibrarySharing(){
   if(!dialog||!email||!ack||!submit||!status)return;
   const sync=()=>{submit.disabled=!(state.token&&ack.checked&&validShareEmail(email.value)&&state.libraryRootOwnedByMe&&state.libraryRootCanShare&&!submit.dataset.busy);};
   email.addEventListener('input',sync);ack.addEventListener('change',sync);
+  $('share-library-manage')?.addEventListener('click',()=>void manageSmartShareReaders());
   $('share-library-close')?.addEventListener('click',()=>dialog.close());
   $('share-library-cancel')?.addEventListener('click',()=>dialog.close());
   $('pc-share-library')?.addEventListener('click',openShareLibraryDialog);
@@ -3316,7 +3500,7 @@ function setupLibrarySharing(){
     submit.dataset.busy='1';submit.disabled=true;status.textContent='กำลังแชร์…';
     try{
       await shareLibraryWithEmail(email.value);
-      status.textContent='แชร์สำเร็จ · ผู้รับต้องเข้า X-Stage ด้วยอีเมลนี้';
+      status.textContent='แชร์สำเร็จ · Google Drive ส่งลิงก์เปิดคลังไปยังอีเมลที่ระบุ';
       email.value='';ack.checked=false;
     }catch(error){
       status.textContent=error?.message||'แชร์ไม่สำเร็จ';
@@ -3326,6 +3510,8 @@ function setupLibrarySharing(){
   });
 }
 setupLibrarySharing();
+// Capture the invitation before an OAuth navigation can remove its query.
+smartShareReadInvitation(location.href,smartShareSessionStore());
 
 
 const PLAYBACK_RESUME_KEY='xstage-playback-resume-v1';
@@ -5793,7 +5979,7 @@ function ensureAndroidTvQrLibrary(){
     if(stale)stale.remove();
     const script=document.createElement('script');
     script.id='xstage-qrcode';
-    script.src='./assets/vendor/qrcode.min.js?v=1252';
+    script.src='./assets/vendor/qrcode.min.js?v=1253';
     script.async=true;
     let done=false;
     const finish=error=>{

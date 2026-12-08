@@ -628,7 +628,8 @@ async function refreshFonts(auth){
   const select=$('xstage-soundfont-select');if(!select)return;
   const sub=auth?.sub||'',rootId=auth?.rootId||'';
   const chosen=scope.XStageDriveFolders?.readSelections?.(sub,rootId)?.soundfont;
-  const chosenFolder=chosen?.id||'';
+  const sourceChoice=auth?.sharedFontFolderId?{id:auth.sharedFontFolderId,name:'SoundFont ที่แชร์'}:chosen;
+  const chosenFolder=sourceChoice?.id||'';
   const sameLibrary=context?.sub===sub&&context?.rootId===rootId&&
     context?.fontFolderId===chosenFolder;
   context={...auth,fontFolderId:chosenFolder};
@@ -668,7 +669,7 @@ async function refreshFonts(auth){
     try{
       // Selected source may contain .sf2/.sf3 files directly, or in
       // SF2/SF3 subfolders. Without a custom choice, retain the old layout.
-      let sourceId=chosenFolder,sourceName=chosen?.name||'โฟลเดอร์ที่เลือก';
+      let sourceId=chosenFolder,sourceName=sourceChoice?.name||'โฟลเดอร์ที่เลือก';
       if(!sourceId){
         const categories=await listFolder(rootId,auth.token);
         const soundFolders=categories.filter(x=>
@@ -720,6 +721,10 @@ async function refreshFonts(auth){
       const storageKey='xstage-font-pref:'+sub+':'+rootId+':'+(chosenFolder||'default');
       let saved='';
       try{saved=localStorage.getItem(storageKey)||(!chosenFolder?localStorage.getItem('xstage-font-pref:'+sub+':'+rootId):'')||'';}catch{}
+      // An invited bank is accepted only from the verified root's own listing.
+      // Keep the normal memory and recovery safeguards for this device.
+      if(auth.sharedFontId===BUILTIN_GM_ID||choices.some(option=>option.value===auth.sharedFontId))
+        saved=auth.sharedFontId;
       let interrupted=false;
       if(!recoveryChecked&&localGet(FONT_RECOVERY)){
         interrupted=true;
