@@ -119,8 +119,38 @@ class Drive {
     }
     return response;
   }
-  async fetch(url,options={}){
-    const response=await this.signedFetch(url,options);
+  // Only idempotent reads may be retried here. Uploads retain their own
+  // resumable protocol; never replay POST/PATCH on a network failure.
+  async retryRead(operation){
+    for(let attempt=0;;attempt++){
+      this.assertLive();
+      try{return await operation();}
+      catch(error){
+        this.assertLive();
+        if(error?.code==='XSTAGE_AUTH_REQUIRED'||error?.name==='AbortError')throw error;
+        const transient=error?.code==='XSTAGE_DRIVE_TRANSIENT'||error?.name==='TypeError'||error?.name==='NetworkError';
+        if(!transient)throw error;
+        if(attempt>=2){
+          if(error?.code==='XSTAGE_DRIVE_TRANSIENT'){error.code='XSTAGE_DRIVE_RETRIES_EXHAUSTED';throw error;}
+          const failure=Error('Google Drive เชื่อมต่อขัดข้องหลังลอง 3 ครั้ง · '+String(error?.message||error));
+          failure.code='XSTAGE_DRIVE_RETRIES_EXHAUSTED';throw failure;
+        }
+        await new Promise(resolve=>setTimeout(resolve,350*(2**attempt)));
+      }
+    }
+  }
+  async fetch(url,options={},retry=true){
+    const read=String(options.method||'GET').toUpperCase()==='GET'&&!options.body;
+    const request=async()=>{
+      const response=await this.signedFetch(url,options);
+      if(read&&(response.status===408||response.status===429||response.status>=500)){
+        try{void response.body?.cancel()?.catch(()=>{});}catch{}
+        const error=Error('Google Drive ไม่ตอบสนองหรือจำกัดคำขอ (HTTP '+response.status+')');
+        error.code='XSTAGE_DRIVE_TRANSIENT';throw error;
+      }
+      return response;
+    };
+    const response=await (read&&retry?this.retryRead(request):request());
     if(!response.ok){
       if(response.status===401)fail('Google ไม่ยืนยันสิทธิ์ Drive หลังต่ออายุ · กดเชื่อม Google แล้วทำต่อ');
       if(response.status===403)fail('ไม่มีสิทธิ์เขียน/อ่าน XStageKaraoke ใน Google Drive นี้ · ตรวจบัญชีและ drive.file');
@@ -136,7 +166,7 @@ class Drive {
       const params=new URLSearchParams({q,fields:'nextPageToken,files(id,name,mimeType,size,md5Checksum,createdTime,modifiedTime,ownedByMe,parents)',
         pageSize:'1000'});
       if(next)params.set('pageToken',next);
-      const result=await (await this.fetch(API+'?'+params)).json();
+      const result=await this.retryRead(async()=>(await this.fetch(API+'?'+params,{},false)).json());
       if(!result || (result.files!=null&&!Array.isArray(result.files)) ||
          (result.nextPageToken!=null&&typeof result.nextPageToken!=='string'))
         fail('Google Drive ส่งรายการไฟล์ที่มีโครงสร้างไม่ถูกต้อง');
@@ -276,7 +306,10 @@ class Drive {
     return document;
   }
   async getSqlite(id){
-    const response=await this.fetch(API+'/'+driveId(id)+'?alt=media');
+    return this.retryRead(()=>this.readSqliteOnce(id));
+  }
+  async readSqliteOnce(id){
+    const response=await this.fetch(API+'/'+driveId(id)+'?alt=media',{},false);
     const max=192*1048576;
     if(Number(response.headers.get('Content-Length')||0)>max)
       fail('ฐานข้อมูล SQLite3 ใหญ่เกิน 192 MB');
