@@ -109,3 +109,39 @@ class SharedProfileIdentityTests(unittest.TestCase):
             except (OSError, NotImplementedError):
                 self.skipTest("symlink permission unavailable")
             self.assertEqual(shared_profile_folder_id(root), "")
+
+
+class SharedDriveDiscoveryTests(unittest.TestCase):
+    def make_library(self, root, root_id):
+        import json
+        from karaoke.shared_drive_layout import SMART_SHARE_PROFILE
+        (root / "SONGS").mkdir(parents=True)
+        (root / "DB").mkdir()
+        (root / "DB" / "songs.sqlite3").write_bytes(b"fixture")
+        (root / SMART_SHARE_PROFILE).write_text(json.dumps(
+            {"schema": "xstage-smart-share-v1", "root": root_id}), encoding="utf-8")
+        return root.resolve(strict=True)
+
+    def test_discover_only_marked_mounted_libraries_without_creating_files(self):
+        from karaoke.library_setup import discover_shared_drive_libraries
+        from karaoke.shared_drive_layout import RETIRED_IDS
+        with tempfile.TemporaryDirectory() as temp:
+            mount = Path(temp) / "My Drive"
+            first = self.make_library(mount / "First", "root123")
+            second = self.make_library(mount / "Group" / "Second", "root456")
+            self.make_library(mount / "Retired", next(iter(RETIRED_IDS)))
+            self.make_library(Path(temp) / "Outside", "outside123")
+            self.make_library(first / "SONGS" / "NotALibrary", "ignored123")
+            self.make_library(mount / "Group" / "Deep" / "Third", "deep123")
+            before = sorted(str(p) for p in Path(temp).rglob("*"))
+            with patch("karaoke.library_setup.drive_roots", return_value=[mount]):
+                self.assertEqual(dict(discover_shared_drive_libraries()),
+                                 {str(first): "root123", str(second): "root456"})
+                with self.assertRaises(ValueError):
+                    discover_shared_drive_libraries(max_entries=1)
+            self.assertEqual(sorted(str(p) for p in Path(temp).rglob("*")), before)
+
+    def test_no_discovery_when_drive_is_not_mounted(self):
+        from karaoke.library_setup import discover_shared_drive_libraries
+        with patch("karaoke.library_setup.drive_roots", return_value=[]):
+            self.assertEqual(discover_shared_drive_libraries(), ())
