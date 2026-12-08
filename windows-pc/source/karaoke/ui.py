@@ -1201,7 +1201,10 @@ class KaraokeApp(tk.Tk):
                     decks.attach(old_overlap,prepared[1],self,medley["fade"])
                 else:
                     decks.stop_tail()
-                    if old_overlap:old_overlap.close()
+                    if old_overlap:
+                        from .asio_shared_decks import switch
+                        switch(old_overlap, new_engine, 0)
+                        old_overlap.close()
                     if prepared[1]:prepared[1].close()
                 old_overlap=None
             self.resize_video()
