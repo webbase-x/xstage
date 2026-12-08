@@ -118,3 +118,26 @@ await assert.rejects(()=>shareLibraryWithEmail('reader@example.test'),/profile d
 assert.ok(permissionCalls.every(c=>!c.opts.method));
 assert.ok(app.includes('(invitedRootId===root.id&&invitation?invitation.profile:null)||storedSharedProfile'));
 console.log('PASS: optional profile 403/404, fresh invitation, no duplicate grant, real permission denial and expired auth');
+
+const discoverStart=app.indexOf('async function smartShareDiscoverUnmarkedRoots(');
+const discoverEnd=app.indexOf('async function smartShareProfileFile(',discoverStart);
+let visibleFolders=[],verified=[],activeSession=true,changeDuringVerify=false;
+const discover=new Function('driveList','isRetiredDriveRoot','selectedDriveRootById','verifyExistingWebLibrary',
+ app.slice(discoverStart,discoverEnd)+';return smartShareDiscoverUnmarkedRoots;')(
+ async(q,t)=>{assert.match(q,/sharedWithMe = true/);assert.equal(t,'reader-token');return visibleFolders;},
+ id=>id==='retired123',async id=>({id,ownedByMe:false}),
+ async id=>{verified.push(id);if(changeDuringVerify)activeSession=false;if(id==='notMusic')throw Error('missing canonical DB');}
+);
+visibleFolders=[{id:'customRoot'},{id:'customRoot'},{id:'notMusic'},{id:'knownRoot'},{id:'retired123'},{id:'ownerRoot',ownedByMe:true},{id:'../unsafe'}];
+assert.deepEqual(await discover('reader-token',[{id:'knownRoot'}],()=>activeSession),[{id:'customRoot',ownedByMe:false}]);
+assert.deepEqual(verified,['customRoot','notMusic']);
+activeSession=false;verified=[];
+assert.deepEqual(await discover('reader-token',[],()=>activeSession),[]);
+assert.equal(verified.length,0);
+activeSession=true;changeDuringVerify=true;
+assert.deepEqual(await discover('reader-token',[],()=>activeSession),[]);
+activeSession=true;changeDuringVerify=false;verified=[];
+visibleFolders=Array.from({length:51},(_,i)=>({id:'folder'+i}));
+assert.deepEqual(await discover('reader-token',[],()=>activeSession),[]);
+assert.equal(verified.length,0);
+console.log('PASS: shared custom-root recovery without profile, canonical database verification, account isolation and bounded discovery');

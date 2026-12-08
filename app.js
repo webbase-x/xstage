@@ -2730,6 +2730,14 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
             defaultRoots.push(candidate);
         }
       }catch(error){console.warn('Shared library discovery:',error.message);}
+      // A root may have been shared successfully even when writing its
+      // optional Smart Share JSON was forbidden. Discover directly shared
+      // folders and accept only roots with a verifiable canonical database.
+      try{
+        const recovered=await smartShareDiscoverUnmarkedRoots(token,defaultRoots,()=>authId===state.authId);
+        if(authId!==state.authId)return;
+        defaultRoots.push(...recovered);
+      }catch(error){console.warn('Unmarked shared library discovery:',error.message);}
     }
     if(authId!==state.authId)return;
     // Any custom name must have been explicitly selected by its Folder ID.
@@ -3322,6 +3330,31 @@ function smartShareInvitation(rootId,profile={}){
   return url.href;
 }
 const SMART_SHARE_PROFILE_NAME='xstage-smart-share-profile-v1.json';
+async function smartShareDiscoverUnmarkedRoots(token,knownRoots,same){
+  const found=await driveList("sharedWithMe = true and mimeType='application/vnd.google-apps.folder' and trashed=false",token);
+  if(!same())return [];
+  const known=new Set(knownRoots.map(root=>root.id));
+  const candidates=[...new Set(found.filter(root=>!root.ownedByMe&&!known.has(root.id)&&
+    /^[A-Za-z0-9_-]{5,256}$/.test(root.id)&&!isRetiredDriveRoot(root.id)).map(root=>root.id))];
+  // Never automatically pick from a partially checked set of shared folders.
+  // A direct invitation is always available for accounts with many shares.
+  if(candidates.length>50)return [];
+  const valid=[];
+  for(let i=0;i<candidates.length;i+=4){
+    if(!same())return [];
+    const group=await Promise.all(candidates.slice(i,i+4).map(async id=>{
+      try{
+        const root=await selectedDriveRootById(id,token);
+        if(!same()||root.ownedByMe)return null;
+        await verifyExistingWebLibrary(id,token);
+        return same()?root:null;
+      }catch{return null;}
+    }));
+    if(!same())return [];
+    valid.push(...group.filter(Boolean));
+  }
+  return valid;
+}
 async function smartShareProfileFile(rootId,token){
   const files=await driveList("'"+rootId+"' in parents and name='"+SMART_SHARE_PROFILE_NAME+"' and trashed=false",token);
   if(files.length>1)throw Error('พบโปรไฟล์แชร์ซ้ำในคลัง');
@@ -6040,7 +6073,7 @@ function ensureAndroidTvQrLibrary(){
     if(stale)stale.remove();
     const script=document.createElement('script');
     script.id='xstage-qrcode';
-    script.src='./assets/vendor/qrcode.min.js?v=1253';
+    script.src='./assets/vendor/qrcode.min.js?v=1254';
     script.async=true;
     let done=false;
     const finish=error=>{
