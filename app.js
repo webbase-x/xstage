@@ -3298,8 +3298,17 @@ function smartShareSessionStore(){try{return sessionStorage;}catch{return null;}
 function smartShareReadInvitation(href,storage,now=Date.now()){
   const url=new URL(href),root=smartShareRootFromUrl(href);
   if(url.searchParams.has('sharedLibrary')){
-    let profile={};
-    try{profile=smartShareSafeProfile(JSON.parse((url.searchParams.get('profile')||'').slice(0,2048)));}catch{}
+    let profile=null;
+    try{
+      const raw=url.searchParams.get('profile');
+      if(raw&&raw.length<=2048){
+        const parsed=JSON.parse(raw);
+        if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed)){
+          const safe=smartShareSafeProfile(parsed);
+          if(Object.keys(safe).length)profile=safe;
+        }
+      }
+    }catch{}
     const invitation=root?{root,profile,at:now}:null;
     try{if(invitation)storage.setItem('xstage-smart-share-pending',JSON.stringify(invitation));else storage.removeItem('xstage-smart-share-pending');}catch{}
     return invitation;
@@ -3307,7 +3316,7 @@ function smartShareReadInvitation(href,storage,now=Date.now()){
   try{
     const p=JSON.parse(storage.getItem('xstage-smart-share-pending')||'null');
     if(p&&now>=p.at&&now-p.at<30*60*1000&&/^[A-Za-z0-9_-]{5,256}$/.test(p.root)&&!isRetiredDriveRoot(p.root))
-      return {root:p.root,profile:smartShareSafeProfile(p.profile),at:p.at};
+      return {root:p.root,profile:p.profile?smartShareSafeProfile(p.profile):null,at:p.at};
     storage.removeItem('xstage-smart-share-pending');
   }catch{}
   return null;
