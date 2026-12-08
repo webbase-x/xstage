@@ -537,17 +537,20 @@ console.log('PASS: QR countdown, expiry, cleanup and native recovery contracts')
  assert.ok(host.includes('window.XStageBrowseNativeCatalog(account)'));
  assert.ok(remote.includes('https://www.googleapis.com/auth/drive.readonly'));
  const native=segment(app,'    const grant=state.nativeCatalogGrant;','    if(authId!==state.authId)return;');
- const verify=new Function('state','account','root','dbId','canonical','nativeCatalogBridgeAvailable','googleFetch','requestHeaders','driveError','token',
-   'return (async()=>{\n'+native+'\nreturn canonical;})()');
+ // Use the production declaration, not a mutable parameter that conceals a const reassignment.
+ const dbDeclaration=app.match(/^    (?:let|const) dbId=dbDirs\[0\]\?\.id\|\|'';$/m)?.[0];
+ assert.ok(dbDeclaration,'production DB declaration is required');
+ const verify=new Function('state','account','root','initialDbId','canonical','nativeCatalogBridgeAvailable','googleFetch','requestHeaders','driveError','token',
+   'return (async()=>{\nconst dbDirs=initialDbId?[{id:initialDbId}]:[];\n'+dbDeclaration+'\n'+native+'\nreturn {canonical,dbId};})()');
  const state={nativeCatalogGrant:{id:'file123',sub:'owner',root:'root123',db:'folder123'}};
  const valid={id:'file123',name:'songs.sqlite3',parents:['folder123'],size:'100'};
  const args=[state,{sub:'owner'},{id:'root123'},'folder123',[],()=>true];
  const run=(file,ok=true)=>verify(...args,async()=>({ok,status:404,json:async()=>file}),()=>({}),()=>Error('TV HTTP 404'),'tv-token');
- assert.deepEqual(await run(valid),[valid]);await assert.rejects(run({...valid,parents:['wrongfolder']}));await assert.rejects(run(valid,false),/TV HTTP 404/);
+ assert.deepEqual(await run(valid),{canonical:[valid],dbId:'folder123'});await assert.rejects(run({...valid,parents:['wrongfolder']}));await assert.rejects(run(valid,false),/TV HTTP 404/);
  const missingFolderState={nativeCatalogGrant:{id:'file123',sub:'owner',root:'root123',db:''}};
  const folder={id:'folder123',name:'DB',mimeType:'application/vnd.google-apps.folder',parents:['root123']};
  const runMissing=folderMeta=>verify(missingFolderState,{sub:'owner'},{id:'root123'},'',[],()=>true,async url=>({ok:true,json:async()=>url.includes('/folder123?')?folderMeta:valid}),()=>({}),()=>Error('TV HTTP 404'),'tv-token');
- assert.deepEqual(await runMissing(folder),[valid]);await assert.rejects(runMissing({...folder,parents:['wrongroot']}));
+ assert.deepEqual(await runMissing(folder),{canonical:[valid],dbId:'folder123'});await assert.rejects(runMissing({...folder,parents:['wrongroot']}));
  assert.ok(read('remote.html').includes('id="owner-db-direct"'));
  assert.ok(read('remote.html').includes('id="owner-grant-db"'));
  assert.ok(host.includes('window.XStageRetryNativeCatalog?.(fileId)'));

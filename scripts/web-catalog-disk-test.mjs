@@ -171,10 +171,12 @@ for(const native of [false,true]){
     queue:[],loading:false,current:null,songs:[{webSongId:'old'}],nativeCatalogDeferred:null};
   let file=oldFile,folders=[{id:'DB_123'}],transfers=0,activations=0,failListing=false;
   let duplicateOnRecheck=false,folderReads=0;
-  let afterTransfer=()=>{};
+  let afterTransfer=()=>{},accessError=null,rootChecks=0,resets=0,authClears=0;
   const candidate={schemaVersion:1,kind:'snapshot',generation:'new',songs:[{webSongId:'new'}]};
   const ctx={state:st,console:{warn(){}},isRetiredDriveRoot:()=>false,
     catalogContentKey:fallback.catalogContentKey,
+    selectedDriveRootById:async(id,token)=>{assert.equal(id,'ROOT');assert.equal(token,'token');rootChecks++;if(accessError)throw accessError;return {id};},
+    clearActiveAuth:()=>{authClears++;},resetPrivate:opts=>{assert.equal(opts.revoke,false);resets++;st.libraryRootId='';st.songs=[];},
     driveList:async q=>{
       if(failListing)throw Error('simulated network interruption');
       if(q.includes("name='DB'")){
@@ -219,5 +221,13 @@ for(const native of [false,true]){
   file={...newFile,md5Checksum:'',modifiedTime:'later'};
   await ctx.pollPublishedCatalog();
   assert.equal(transfers,before,'weak revision without checksum must not replace verified catalog');
+  assert.ok(rootChecks>0,'shared reader checks root access before polling');
+  accessError=Object.assign(Error('temporary outage'),{driveStatus:503});
+  await ctx.pollPublishedCatalog();
+  assert.equal(resets,0);assert.equal(st.libraryRootId,'ROOT');
+  accessError=Object.assign(Error('revoked'),{driveStatus:403});
+  await ctx.pollPublishedCatalog();
+  assert.equal(resets,1);assert.equal(authClears,1);assert.equal(st.libraryRootId,'');assert.equal(st.songs.length,0);
+  assert.equal(transfers,before,'revoked reader must not download a new catalog');
 }
 console.log('PASS: simulated Web and APK Cloud revision race, offline recovery and unchanged refresh');

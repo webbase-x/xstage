@@ -20,6 +20,14 @@ assert.deepEqual(safe,{volume:65,speed:1.1,repeat:true,visualScale:1.2,fontId:'b
 assert.deepEqual(smartShareSafeProfile({volume:101,speed:3,visualScale:9,fontId:'../bad',repeat:'true'}),{});
 const link=smartShareInvitation('root123',profile);
 assert.ok(!link.includes('SECRET')&&!link.includes('private'));
+
+const rootOnly='https://example.com/?sharedLibrary=root123';
+assert.equal(smartShareReadInvitation(rootOnly,storage,1000).profile,null);
+assert.equal(smartShareReadInvitation('https://example.com/',storage,1001).profile,null);
+for(const invalid of ['{}','[]','null','broken','{"token":"secret"}',' '.repeat(2050)]){
+  const url=new URL(rootOnly);url.searchParams.set('profile',invalid);
+  assert.equal(smartShareReadInvitation(url.href,storage,1000).profile,null);
+}
 assert.deepEqual(smartShareReadInvitation(link,storage,1000).profile,safe);
 assert.equal(smartShareReadInvitation('https://example.com/',storage,2000).root,'root123');
 assert.equal(smartShareReadInvitation('https://example.com/',storage,1801001),null);
@@ -54,3 +62,115 @@ assert.equal(calls.length,0);
 files=[file,file];await assert.rejects(()=>smartShareReadProfile('root123','reader-token'),/ซ้ำ/);
 assert.ok(app.includes("current.role!=='reader'")&&app.includes("method:'DELETE'"));
 console.log('PASS: mocked Drive profile create, read, update, collision and session isolation');
+
+
+const permissionStart=app.indexOf('async function smartShareExistingPermission(');
+const permissionEnd=app.indexOf('async function manageSmartShareReaders(',permissionStart);
+const rootState={token:'owner-token',libraryRootId:'root123',accountSub:'owner-sub',libraryRootOwnedByMe:true,libraryRootCanShare:true};
+let permissionPages=[],permissionCalls=[],profileWrites=0,failProfile=false,swapProfile=false,profileStatus=0,grantStatus=0;
+const {smartShareExistingPermission,shareLibraryWithEmail}=new Function(
+  'state','ui','window','validShareEmail','smartShareSafeProfile','selectedDriveRootById','verifyExistingWebLibrary','smartShareWriteProfile','smartShareInvitation','googleFetch','requestHeaders','driveError',
+  app.slice(permissionStart,permissionEnd)+';return {smartShareExistingPermission,shareLibraryWithEmail};'
+)(rootState,{volume:{value:'65'},speed:{value:'1'},repeat:{checked:false}},{},()=>true,x=>x,
+  async()=>({ownedByMe:true,capabilities:{canShare:true}}),async()=>{},
+  async()=>{profileWrites++;if(failProfile)throw Error('profile failed');if(swapProfile)rootState.accountSub='other-sub';if(profileStatus)throw Object.assign(Error('profile denied'),{driveStatus:profileStatus});},
+  ()=>'https://example.test/?sharedLibrary=root123',
+  async(url,opts,label,retries)=>{permissionCalls.push({url,opts,retries});if(opts.method==='POST')return grantStatus?{ok:false,status:grantStatus,json:async()=>({error:{message:'grant denied'}})}:{ok:true};const p=permissionPages.shift();if(!p)throw Error('Unexpected permission request');return p;},
+  token=>({Authorization:'Bearer '+token}),status=>Error(String(status)));
+const page=(permissions,nextPageToken='')=>({ok:true,json:async()=>({permissions,nextPageToken})});
+const receiver={id:'p1',type:'user',role:'reader',emailAddress:'Reader@example.test'};
+permissionPages=[page([],'next'),page([receiver])];
+assert.deepEqual(await shareLibraryWithEmail('reader@example.test'),{alreadyShared:true});
+assert.equal(permissionCalls.length,2);
+assert.ok(permissionCalls[1].url.includes('pageToken=next'));
+assert.equal(profileWrites,1);
+permissionCalls=[];permissionPages=[page([{...receiver,role:'writer'}])];
+assert.deepEqual(await shareLibraryWithEmail('reader@example.test'),{alreadyShared:true});
+assert.ok(permissionCalls.every(c=>!c.opts.method));
+permissionCalls=[];permissionPages=[page([{...receiver,deleted:true}])];
+assert.equal(await shareLibraryWithEmail('reader@example.test'),true);
+assert.equal(permissionCalls.filter(c=>c.opts.method==='POST').length,1);
+assert.equal(JSON.parse(permissionCalls.at(-1).opts.body).role,'reader');
+permissionCalls=[];permissionPages=[page([],'repeat'),page([],'repeat')];
+await assert.rejects(()=>shareLibraryWithEmail('reader@example.test'),/ซ้ำ/);
+assert.ok(permissionCalls.every(c=>!c.opts.method));
+permissionCalls=[];permissionPages=[{ok:false,status:403}];
+await assert.rejects(()=>shareLibraryWithEmail('reader@example.test'),/403/);
+assert.ok(permissionCalls.every(c=>!c.opts.method));
+permissionCalls=[];permissionPages=[page([])];swapProfile=true;
+await assert.rejects(()=>shareLibraryWithEmail('reader@example.test'),/บัญชีหรือคลังเปลี่ยน/);
+assert.ok(permissionCalls.every(c=>!c.opts.method));
+rootState.accountSub='owner-sub';swapProfile=false;
+permissionCalls=[];permissionPages=[page([])];failProfile=true;
+await assert.rejects(()=>shareLibraryWithEmail('reader@example.test'),/profile failed/);
+assert.ok(permissionCalls.every(c=>!c.opts.method));
+console.log('PASS: shared permission reuse, no writer downgrade, pagination, fail-closed account and profile checks');
+
+// Real screenshot regression: optional profile denial is not a failed grant.
+failProfile=false;
+for(const status of [403,404]){
+  profileStatus=status;permissionCalls=[];permissionPages=[page([])];
+  assert.deepEqual(await shareLibraryWithEmail('reader@example.test'),{alreadyShared:false,profilePersisted:false,invitation:'https://example.test/?sharedLibrary=root123'});
+  assert.equal(permissionCalls.filter(c=>c.opts.method==='POST').length,1);
+  assert.equal(permissionCalls.at(-1).retries,0);
+  assert.match(new URL(permissionCalls.at(-1).url).searchParams.get('emailMessage'),/sharedLibrary=root123/);
+  permissionCalls=[];permissionPages=[page([receiver])];
+  assert.equal((await shareLibraryWithEmail('reader@example.test')).alreadyShared,true);
+  assert.ok(permissionCalls.every(c=>!c.opts.method));
+}
+profileStatus=403;grantStatus=403;permissionCalls=[];permissionPages=[page([])];
+await assert.rejects(()=>shareLibraryWithEmail('reader@example.test'),/grant denied/);
+assert.equal(permissionCalls.filter(c=>c.opts.method==='POST').length,1);
+grantStatus=0;profileStatus=401;permissionCalls=[];permissionPages=[page([])];
+await assert.rejects(()=>shareLibraryWithEmail('reader@example.test'),/profile denied/);
+assert.ok(permissionCalls.every(c=>!c.opts.method));
+assert.ok(app.includes('(invitedRootId===root.id&&invitation?invitation.profile:null)||storedSharedProfile'));
+console.log('PASS: optional profile 403/404, fresh invitation, no duplicate grant, real permission denial and expired auth');
+
+const discoverStart=app.indexOf('async function smartShareDiscoverUnmarkedRoots(');
+const discoverEnd=app.indexOf('async function smartShareProfileFile(',discoverStart);
+let visibleFolders=[],verified=[],activeSession=true,changeDuringVerify=false;
+const discover=new Function('driveList','isRetiredDriveRoot','selectedDriveRootById','verifyExistingWebLibrary',
+ app.slice(discoverStart,discoverEnd)+';return smartShareDiscoverUnmarkedRoots;')(
+ async(q,t)=>{assert.match(q,/sharedWithMe = true/);assert.equal(t,'reader-token');return visibleFolders;},
+ id=>id==='retired123',async id=>({id,ownedByMe:false}),
+ async id=>{verified.push(id);if(changeDuringVerify)activeSession=false;if(id==='notMusic')throw Error('missing canonical DB');}
+);
+visibleFolders=[{id:'customRoot'},{id:'customRoot'},{id:'notMusic'},{id:'knownRoot'},{id:'retired123'},{id:'ownerRoot',ownedByMe:true},{id:'../unsafe'}];
+assert.deepEqual(await discover('reader-token',[{id:'knownRoot'}],()=>activeSession),[{id:'customRoot',ownedByMe:false}]);
+assert.deepEqual(verified,['customRoot','notMusic']);
+activeSession=false;verified=[];
+assert.deepEqual(await discover('reader-token',[],()=>activeSession),[]);
+assert.equal(verified.length,0);
+activeSession=true;changeDuringVerify=true;
+assert.deepEqual(await discover('reader-token',[],()=>activeSession),[]);
+activeSession=true;changeDuringVerify=false;verified=[];
+visibleFolders=Array.from({length:51},(_,i)=>({id:'folder'+i}));
+assert.deepEqual(await discover('reader-token',[],()=>activeSession),[]);
+assert.equal(verified.length,0);
+console.log('PASS: shared custom-root recovery without profile, canonical database verification, account isolation and bounded discovery');
+
+
+const accessStart=app.indexOf('async function smartShareRootAccess(');
+const accessEnd=app.indexOf('async function pollPublishedCatalog(',accessStart);
+let rootError=null;
+const access=new Function('selectedDriveRootById',app.slice(accessStart,accessEnd)+';return smartShareRootAccess;')(
+ async(id,token)=>{assert.equal(id,'root123');assert.equal(token,'reader-token');if(rootError)throw rootError;return {id};}
+);
+assert.equal(await access('root123','reader-token'),true);
+for(const status of [403,404]){
+  rootError=Object.assign(Error('denied'),{driveStatus:status});
+  assert.equal(await access('root123','reader-token'),false);
+}
+rootError=Object.assign(Error('trashed'),{code:'INVALID_DRIVE_ROOT'});
+assert.equal(await access('root123','reader-token'),false);
+for(const status of [401,429,500,503]){
+  rootError=Object.assign(Error('temporary failure'),{driveStatus:status});
+  await assert.rejects(()=>access('root123','reader-token'),/temporary failure/);
+}
+rootError=Error('offline');
+await assert.rejects(()=>access('root123','reader-token'),/offline/);
+const poll=app.slice(accessEnd,app.indexOf('setInterval(pollPublishedCatalog',accessEnd));
+assert.match(poll,/if\(!sameLibrary\(\)\)return;\s*if\(!allowed\)/);
+assert.match(poll,/resetPrivate\(\{revoke:false\}\)/);
+console.log('PASS: shared Drive root denial closes active session; transient errors do not simulate revocation');

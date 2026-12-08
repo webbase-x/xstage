@@ -1748,7 +1748,7 @@ async function selectedDriveRootById(id, token) {
   if(!response.ok)throw driveError(response.status,'โฟลเดอร์หลักที่เลือก');
   const item=await response.json();
   if(item.id!==id||item.mimeType!=='application/vnd.google-apps.folder'||item.trashed)
-    throw Error('Folder ID ไม่ใช่โฟลเดอร์หลักที่ใช้งานได้');
+    throw Object.assign(Error('Folder ID ไม่ใช่โฟลเดอร์หลักที่ใช้งานได้'),{code:'INVALID_DRIVE_ROOT'});
   return item;
 }
 async function privateFile(id, token, opts = {}) {
@@ -2526,6 +2526,18 @@ async function catalogRevisionStillPublished(rootId,dbId,pointer,token){
   return !!latest&&latest.generation===pointer.generation&&
     catalogContentKey(latest)===catalogContentKey(pointer);
 }
+// Shared readers must not keep using a cached catalog after Drive denies the
+// root. Network failures are not proof of revocation; keep the old snapshot
+// on transient errors, but fail closed on an authoritative access denial.
+async function smartShareRootAccess(rootId,token){
+  try{
+    await selectedDriveRootById(rootId,token);
+    return true;
+  }catch(error){
+    if([403,404].includes(error?.driveStatus)||error?.code==='INVALID_DRIVE_ROOT')return false;
+    throw error;
+  }
+}
 async function pollPublishedCatalog(){
   if(!state.token||!state.libraryRootId||isRetiredDriveRoot(state.libraryRootId)||state.catalogPolling||state.catalogStartupAuthId===state.authId)return;
   const authId=state.authId,token=state.token,rootId=state.libraryRootId,sub=state.accountSub;
@@ -2533,6 +2545,18 @@ async function pollPublishedCatalog(){
     state.libraryRootId===rootId&&state.accountSub===sub;
   state.catalogPolling=true;
   try{
+    if(!state.libraryRootOwnedByMe){
+      const allowed=await smartShareRootAccess(rootId,token);
+      if(!sameLibrary())return;
+      if(!allowed){
+        // Reset the in-memory player/catalog and close native handles. Do not
+        // revoke the user's Google account, delete files, or erase disk copies.
+        clearActiveAuth();
+        resetPrivate({revoke:false});
+        setStatus('ไม่มีสิทธิ์เข้าถึงคลังที่แชร์แล้ว · กรุณาเข้าสู่ระบบใหม่หรือติดต่อเจ้าของคลัง','error');
+        return;
+      }
+    }
     // PC may create DB/songs.sqlite3 after Android/Web opened an empty library.
     // Discover the exact DB folder again; never search outside the chosen root.
     const dbDirs=await driveList(`'${rootId}' in parents and name='DB' and mimeType='application/vnd.google-apps.folder' and trashed=false`,token);
@@ -2730,6 +2754,14 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
             defaultRoots.push(candidate);
         }
       }catch(error){console.warn('Shared library discovery:',error.message);}
+      // A root may have been shared successfully even when writing its
+      // optional Smart Share JSON was forbidden. Discover directly shared
+      // folders and accept only roots with a verifiable canonical database.
+      try{
+        const recovered=await smartShareDiscoverUnmarkedRoots(token,defaultRoots,()=>authId===state.authId);
+        if(authId!==state.authId)return;
+        defaultRoots.push(...recovered);
+      }catch(error){console.warn('Unmarked shared library discovery:',error.message);}
     }
     if(authId!==state.authId)return;
     // Any custom name must have been explicitly selected by its Folder ID.
@@ -2831,7 +2863,7 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
     // DB/songs.sqlite3 is the only permitted catalog; never query JSON pointers.
     const dbDirs=await driveList(`'${root.id}' in parents and name='DB' and mimeType='application/vnd.google-apps.folder' and trashed=false`,token);
     if(dbDirs.length>1)throw Error('พบ DB ซ้ำใน '+String(root.name||'คลังเพลง'));
-    const dbId=dbDirs[0]?.id||'';
+    let dbId=dbDirs[0]?.id||'';
     if(nativeCatalogBridgeAvailable())state.catalogDbDirId=dbId;
     let canonical=dbId
       ?await driveList(`'${dbId}' in parents and name='songs.sqlite3' and trashed=false`,token)
@@ -2902,7 +2934,10 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
       return;
     }
     const pointer=directCatalogPointer(canonical[0]);
-    const sharedProfile=await sharedProfileTask||(invitedRootId===root.id?invitation?.profile:null);
+    const storedSharedProfile=await sharedProfileTask;
+    // A fresh invitation carries the sender's current settings even when Drive
+    // rejected the optional profile update or an older profile still exists.
+    const sharedProfile=(invitedRootId===root.id&&invitation?invitation.profile:null)||storedSharedProfile;
     if(authId!==state.authId||state.libraryRootId!==root.id)return;
     if(sharedProfile&&!root.ownedByMe)smartShareApplyProfile(sharedProfile);
     if(!root.ownedByMe)void refreshSharedFonts(sharedProfile);
@@ -3287,8 +3322,17 @@ function smartShareSessionStore(){try{return sessionStorage;}catch{return null;}
 function smartShareReadInvitation(href,storage,now=Date.now()){
   const url=new URL(href),root=smartShareRootFromUrl(href);
   if(url.searchParams.has('sharedLibrary')){
-    let profile={};
-    try{profile=smartShareSafeProfile(JSON.parse((url.searchParams.get('profile')||'').slice(0,2048)));}catch{}
+    let profile=null;
+    try{
+      const raw=url.searchParams.get('profile');
+      if(raw&&raw.length<=2048){
+        const parsed=JSON.parse(raw);
+        if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed)){
+          const safe=smartShareSafeProfile(parsed);
+          if(Object.keys(safe).length)profile=safe;
+        }
+      }
+    }catch{}
     const invitation=root?{root,profile,at:now}:null;
     try{if(invitation)storage.setItem('xstage-smart-share-pending',JSON.stringify(invitation));else storage.removeItem('xstage-smart-share-pending');}catch{}
     return invitation;
@@ -3296,7 +3340,7 @@ function smartShareReadInvitation(href,storage,now=Date.now()){
   try{
     const p=JSON.parse(storage.getItem('xstage-smart-share-pending')||'null');
     if(p&&now>=p.at&&now-p.at<30*60*1000&&/^[A-Za-z0-9_-]{5,256}$/.test(p.root)&&!isRetiredDriveRoot(p.root))
-      return {root:p.root,profile:smartShareSafeProfile(p.profile),at:p.at};
+      return {root:p.root,profile:p.profile?smartShareSafeProfile(p.profile):null,at:p.at};
     storage.removeItem('xstage-smart-share-pending');
   }catch{}
   return null;
@@ -3319,6 +3363,31 @@ function smartShareInvitation(rootId,profile={}){
   return url.href;
 }
 const SMART_SHARE_PROFILE_NAME='xstage-smart-share-profile-v1.json';
+async function smartShareDiscoverUnmarkedRoots(token,knownRoots,same){
+  const found=await driveList("sharedWithMe = true and mimeType='application/vnd.google-apps.folder' and trashed=false",token);
+  if(!same())return [];
+  const known=new Set(knownRoots.map(root=>root.id));
+  const candidates=[...new Set(found.filter(root=>!root.ownedByMe&&!known.has(root.id)&&
+    /^[A-Za-z0-9_-]{5,256}$/.test(root.id)&&!isRetiredDriveRoot(root.id)).map(root=>root.id))];
+  // Never automatically pick from a partially checked set of shared folders.
+  // A direct invitation is always available for accounts with many shares.
+  if(candidates.length>50)return [];
+  const valid=[];
+  for(let i=0;i<candidates.length;i+=4){
+    if(!same())return [];
+    const group=await Promise.all(candidates.slice(i,i+4).map(async id=>{
+      try{
+        const root=await selectedDriveRootById(id,token);
+        if(!same()||root.ownedByMe)return null;
+        await verifyExistingWebLibrary(id,token);
+        return same()?root:null;
+      }catch{return null;}
+    }));
+    if(!same())return [];
+    valid.push(...group.filter(Boolean));
+  }
+  return valid;
+}
 async function smartShareProfileFile(rootId,token){
   const files=await driveList("'"+rootId+"' in parents and name='"+SMART_SHARE_PROFILE_NAME+"' and trashed=false",token);
   if(files.length>1)throw Error('พบโปรไฟล์แชร์ซ้ำในคลัง');
@@ -3390,6 +3459,33 @@ function openShareLibraryDialog(){
   dialog.showModal();
   if(canShare)setTimeout(()=>email.focus(),30);
 }
+// Drive permissions are the shared source of truth for WEB and Android.
+async function smartShareExistingPermission(rootId,token,recipient,same){
+  const base='https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(rootId)+'/permissions';
+  let page='',seen=new Set(),match=null;
+  const target=recipient.trim().toLowerCase();
+  do{
+    if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
+    const params=new URLSearchParams({supportsAllDrives:'true',pageSize:'100',fields:'nextPageToken,permissions(id,type,role,emailAddress,deleted)'});
+    if(page)params.set('pageToken',page);
+    const response=await googleFetch(base+'?'+params,{headers:requestHeaders(token),cache:'no-store'},'ตรวจสิทธิ์แชร์เดิม');
+    if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
+    if(!response.ok)throw driveError(response.status,'ตรวจสิทธิ์แชร์เดิม');
+    const body=await response.json();
+    if(!Array.isArray(body.permissions))throw Error('รายการสิทธิ์ไม่ถูกต้อง');
+    for(const permission of body.permissions){
+      if(permission.type==='user'&&!permission.deleted&&permission.id&&String(permission.emailAddress||'').trim().toLowerCase()===target){
+        if(!['owner','organizer','fileOrganizer','writer','commenter','reader'].includes(permission.role))throw Error('ไม่สามารถยืนยันสิทธิ์เดิมของผู้รับ');
+        match=permission;
+      }
+    }
+    page=body.nextPageToken||'';
+    if(page&&seen.has(page))throw Error('Google ส่งหน้ารายการซ้ำ');
+    if(page)seen.add(page);
+  }while(page);
+  if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
+  return match;
+}
 async function shareLibraryWithEmail(email){
   if(!state.token)throw Error('กรุณาเข้าสู่ระบบ Google ก่อนแชร์');
   if(!state.libraryRootId||!state.libraryRootOwnedByMe||!state.libraryRootCanShare)
@@ -3402,11 +3498,31 @@ async function shareLibraryWithEmail(email){
   if(!root.ownedByMe||!root.capabilities?.canShare)throw Error('ไม่มีสิทธิ์แชร์คลังนี้');
   await verifyExistingWebLibrary(rootId,token);
   if(state.libraryRootId!==rootId||state.token!==token||state.accountSub!==account)throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
-  await smartShareWriteProfile(rootId,token,profile,()=>state.libraryRootId===rootId&&state.token===token&&state.accountSub===account);
+  const same=()=>state.libraryRootId===rootId&&state.token===token&&state.accountSub===account;
+  const existing=await smartShareExistingPermission(rootId,token,recipient,same);
+  let profilePersisted=true;
+  try{
+    await smartShareWriteProfile(rootId,token,profile,same);
+  }catch(error){
+    if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
+    // A readable/shared root can reject an optional profile write under drive.file.
+    // The invitation already carries the sanitized snapshot; the independent
+    // permission operation below must still succeed. Never ignore auth expiry,
+    // unsafe profile collisions, malformed data or network failures.
+    if(![403,404].includes(error?.driveStatus))throw error;
+    profilePersisted=false;
+    console.warn('Smart Share: optional profile inaccessible',error.driveStatus);
+  }
+  if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
+  const invitation=smartShareInvitation(rootId,profile);
+  const outcome=alreadyShared=>profilePersisted?(alreadyShared?{alreadyShared:true}:true):
+    {alreadyShared,profilePersisted:false,invitation};
+  // Do not create another permission, downgrade a writer, or send duplicate invitations.
+  if(existing)return outcome(true);
   const params=new URLSearchParams({
     sendNotificationEmail:'true',
     supportsAllDrives:'true',
-    emailMessage:'X-Stage Karaoke: เปิดคลังเพลงที่แชร์ด้วยบัญชี Google ที่ได้รับสิทธิ์: '+smartShareInvitation(rootId,profile)
+    emailMessage:'X-Stage Karaoke: เปิดคลังเพลงที่แชร์ด้วยบัญชี Google ที่ได้รับสิทธิ์: '+invitation
   });
   const response=await googleFetch(
     `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(rootId)}/permissions?${params}`,
@@ -3416,8 +3532,9 @@ async function shareLibraryWithEmail(email){
       body:JSON.stringify({type:'user',role:'reader',emailAddress:recipient}),
       cache:'no-store'
     },
-    'Google Drive'
+    'Google Drive',0
   );
+  if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาตรวจสิทธิ์เดิมก่อนลองใหม่');
   if(!response.ok){
     let message='';
     try{const body=await response.json();message=String(body?.error?.message||'');}catch{}
@@ -3426,7 +3543,7 @@ async function shareLibraryWithEmail(email){
     if(response.status===400)throw Error(message||'อีเมลผู้รับหรือการตั้งค่าการแชร์ไม่ถูกต้อง');
     throw Error(message||`แชร์ไม่สำเร็จ (HTTP ${response.status})`);
   }
-  return true;
+  return outcome(false);
 }
 async function manageSmartShareReaders(){
   const rootId=state.libraryRootId,token=state.token,sub=state.accountSub;
@@ -3499,8 +3616,18 @@ function setupLibrarySharing(){
     if(submit.disabled)return;
     submit.dataset.busy='1';submit.disabled=true;status.textContent='กำลังแชร์…';
     try{
-      await shareLibraryWithEmail(email.value);
-      status.textContent='แชร์สำเร็จ · Google Drive ส่งลิงก์เปิดคลังไปยังอีเมลที่ระบุ';
+      const result=await shareLibraryWithEmail(email.value);
+      status.textContent=result?.alreadyShared?'บัญชีนี้มีสิทธิ์อยู่แล้ว · ใช้คลังเดิมได้โดยไม่ต้องแชร์ซ้ำ':'แชร์สำเร็จ · Google Drive ส่งลิงก์เปิดคลังไปยังอีเมลที่ระบุ';
+      if(result?.profilePersisted===false){
+        status.append(document.createTextNode(' · ไม่สามารถบันทึกโปรไฟล์บน Drive ได้ แต่ลิงก์นี้มีค่าปัจจุบันของผู้แชร์ · '));
+        const copy=document.createElement('button');
+        copy.type='button';copy.textContent='คัดลอกลิงก์เชิญ';
+        copy.addEventListener('click',async()=>{
+          try{await navigator.clipboard.writeText(result.invitation);copy.textContent='คัดลอกแล้ว';}
+          catch{copy.replaceWith(document.createTextNode(result.invitation));}
+        });
+        status.append(copy);
+      }
       email.value='';ack.checked=false;
     }catch(error){
       status.textContent=error?.message||'แชร์ไม่สำเร็จ';
@@ -5979,7 +6106,7 @@ function ensureAndroidTvQrLibrary(){
     if(stale)stale.remove();
     const script=document.createElement('script');
     script.id='xstage-qrcode';
-    script.src='./assets/vendor/qrcode.min.js?v=1253';
+    script.src='./assets/vendor/qrcode.min.js?v=1254';
     script.async=true;
     let done=false;
     const finish=error=>{
