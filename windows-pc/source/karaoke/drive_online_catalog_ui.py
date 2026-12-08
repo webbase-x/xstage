@@ -8,7 +8,7 @@ from pathlib import Path
 from tkinter import ttk, filedialog, messagebox
 
 from . import drive_online_catalog as catalog
-from .library_setup import remembered_drive_root, remember_drive_library, drive_library
+from .library_setup import remembered_drive_root, remember_drive_library, drive_library, discover_shared_drive_libraries
 from .shared_drive_layout import shared_profile_folder_id, sharing_browser_url
 
 
@@ -44,6 +44,8 @@ def open_shared_drive_catalog(app, *, parent=None):
             except (ValueError, OSError) as exc:
                 summary.set(str(exc))
     ttk.Button(row, text="เลือกโฟลเดอร์ Google Drive…", command=browse).pack(side="left")
+    discover_button = ttk.Button(row, text="ค้นหาคลังที่แชร์", command=lambda: discover())
+    discover_button.pack(side="left", padx=(8, 0))
     id_row = ttk.Frame(body)
     id_row.pack(fill="x", pady=(0, 7))
     ttk.Label(id_row, text="Folder ID / ลิงก์ Google Drive").pack(side="left", padx=(0, 8))
@@ -95,6 +97,58 @@ def open_shared_drive_catalog(app, *, parent=None):
     revision = [0]
     closing = [False]
     busy = [False]
+
+    def discover():
+        if closing[0] or busy[0] or getattr(app, "_shared_build_busy", False):
+            return
+        original = selected_root.get()
+        revision[0] += 1
+        current = revision[0]
+        busy[0] = True
+        discover_button.configure(state="disabled")
+        summary.set("กำลังค้นหาโปรไฟล์คลังที่แชร์ใน Google Drive Desktop…")
+        def work():
+            try:
+                candidates, error = discover_shared_drive_libraries(), None
+            except (ValueError, OSError) as exc:
+                candidates, error = (), str(exc)
+            def finish():
+                if closing[0]:
+                    return
+                discover_button.configure(state="normal")
+                if current != revision[0] or selected_root.get() != original:
+                    return
+                busy[0] = False
+                if error:
+                    summary.set(error)
+                    return
+                if not candidates:
+                    summary.set("ไม่พบคลังที่แชร์บนเครื่อง · เปิด Google Drive ด้วยบัญชีผู้รับ แล้วเพิ่มทางลัดของคลังใน My Drive หากยังไม่ปรากฏ")
+                    return
+                if len(candidates) != 1:
+                    summary.set("พบหลายคลัง · เลือกคลังที่ต้องการเพื่อไม่สลับผิดบัญชี")
+                    return
+                path, root_id = candidates[0]
+                if not messagebox.askyesno("ใช้คลังที่แชร์",
+                        "พบคลัง: " + path + "\nใช้คลังนี้หรือไม่? ไม่สร้างฐานหรือคัดลอกเพลง",
+                        parent=window, default="no"):
+                    summary.set("ยังไม่ได้เปลี่ยนคลัง")
+                    return
+                try:
+                    if shared_profile_folder_id(path) != root_id:
+                        raise ValueError("โปรไฟล์คลังเปลี่ยน กรุณาค้นหาใหม่")
+                    catalog.shared_root(path)
+                    _, root = remember_drive_library(app, path)
+                    selected_root.set(str(root))
+                    drive_id.set(root_id)
+                    load()
+                except (ValueError, OSError) as exc:
+                    report_error(exc)
+            try:
+                app.after(0, finish)
+            except RuntimeError:
+                pass
+        threading.Thread(target=work, daemon=True, name="drive-shared-discovery").start()
 
     def report_error(error):
         summary.set("ไม่สามารถอ่านฐานร่วมได้: " + str(error))
@@ -219,6 +273,8 @@ def open_shared_drive_catalog(app, *, parent=None):
     body.bind("<Destroy>", close, add="+")
     if selected_root.get().strip():
         load()
+    else:
+        body.after_idle(discover)
     def refresh_target():
         saved = remembered_drive_root(app.settings)
         if saved and saved != selected_root.get():
