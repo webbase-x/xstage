@@ -2863,7 +2863,7 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
     // DB/songs.sqlite3 is the only permitted catalog; never query JSON pointers.
     const dbDirs=await driveList(`'${root.id}' in parents and name='DB' and mimeType='application/vnd.google-apps.folder' and trashed=false`,token);
     if(dbDirs.length>1)throw Error('พบ DB ซ้ำใน '+String(root.name||'คลังเพลง'));
-    const dbId=dbDirs[0]?.id||'';
+    let dbId=dbDirs[0]?.id||'';
     if(nativeCatalogBridgeAvailable())state.catalogDbDirId=dbId;
     let canonical=dbId
       ?await driveList(`'${dbId}' in parents and name='songs.sqlite3' and trashed=false`,token)
