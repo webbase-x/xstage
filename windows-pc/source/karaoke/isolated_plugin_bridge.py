@@ -58,8 +58,11 @@ class IsolatedPluginBridge:
                 if not raw.endswith(b"\n") or len(raw) > MAX_MESSAGE:
                     raise OSError("truncated or oversized plugin response")
                 reply = json.loads(raw)
-                if not isinstance(reply, dict) or reply.get("id") != request["id"] or reply.get("protocol") != 1 or reply.get("ok") is not True:
-                    raise OSError("plugin host rejected request")
+                if not isinstance(reply, dict) or reply.get("id") != request["id"] or reply.get("protocol") != 1:
+                    raise OSError("plugin host protocol mismatch")
+                if reply.get("ok") is not True:
+                    detail = reply.get("error")
+                    raise OSError("plugin host rejected request" + (": " + detail[:400] if isinstance(detail, str) else ""))
                 done.put((True, reply))
             except Exception as error:
                 done.put((False, error))
@@ -92,6 +95,7 @@ class IsolatedPluginBridge:
                                             block_frames=block_frames, channels=2), deadline=5)
                 if reply.get("channels") != 2 or reply.get("sample_rate") != sample_rate:
                     raise OSError("plugin host PCM format mismatch")
+                return reply
             except Exception as error:
                 self.failure = str(error)
                 self.close()
