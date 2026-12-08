@@ -54,3 +54,46 @@ assert.equal(calls.length,0);
 files=[file,file];await assert.rejects(()=>smartShareReadProfile('root123','reader-token'),/ซ้ำ/);
 assert.ok(app.includes("current.role!=='reader'")&&app.includes("method:'DELETE'"));
 console.log('PASS: mocked Drive profile create, read, update, collision and session isolation');
+
+
+const permissionStart=app.indexOf('async function smartShareExistingPermission(');
+const permissionEnd=app.indexOf('async function manageSmartShareReaders(',permissionStart);
+const rootState={token:'owner-token',libraryRootId:'root123',accountSub:'owner-sub',libraryRootOwnedByMe:true,libraryRootCanShare:true};
+let permissionPages=[],permissionCalls=[],profileWrites=0,failProfile=false,swapProfile=false;
+const {smartShareExistingPermission,shareLibraryWithEmail}=new Function(
+  'state','ui','window','validShareEmail','smartShareSafeProfile','selectedDriveRootById','verifyExistingWebLibrary','smartShareWriteProfile','smartShareInvitation','googleFetch','requestHeaders','driveError',
+  app.slice(permissionStart,permissionEnd)+';return {smartShareExistingPermission,shareLibraryWithEmail};'
+)(rootState,{volume:{value:'65'},speed:{value:'1'},repeat:{checked:false}},{},()=>true,x=>x,
+  async()=>({ownedByMe:true,capabilities:{canShare:true}}),async()=>{},
+  async()=>{profileWrites++;if(failProfile)throw Error('profile failed');if(swapProfile)rootState.accountSub='other-sub';},
+  ()=>'https://example.test/?sharedLibrary=root123',
+  async(url,opts)=>{permissionCalls.push({url,opts});if(opts.method==='POST')return {ok:true};const p=permissionPages.shift();if(!p)throw Error('Unexpected permission request');return p;},
+  token=>({Authorization:'Bearer '+token}),status=>Error(String(status)));
+const page=(permissions,nextPageToken='')=>({ok:true,json:async()=>({permissions,nextPageToken})});
+const receiver={id:'p1',type:'user',role:'reader',emailAddress:'Reader@example.test'};
+permissionPages=[page([],'next'),page([receiver])];
+assert.deepEqual(await shareLibraryWithEmail('reader@example.test'),{alreadyShared:true});
+assert.equal(permissionCalls.length,2);
+assert.ok(permissionCalls[1].url.includes('pageToken=next'));
+assert.equal(profileWrites,1);
+permissionCalls=[];permissionPages=[page([{...receiver,role:'writer'}])];
+assert.deepEqual(await shareLibraryWithEmail('reader@example.test'),{alreadyShared:true});
+assert.ok(permissionCalls.every(c=>!c.opts.method));
+permissionCalls=[];permissionPages=[page([{...receiver,deleted:true}])];
+assert.equal(await shareLibraryWithEmail('reader@example.test'),true);
+assert.equal(permissionCalls.filter(c=>c.opts.method==='POST').length,1);
+assert.equal(JSON.parse(permissionCalls.at(-1).opts.body).role,'reader');
+permissionCalls=[];permissionPages=[page([],'repeat'),page([],'repeat')];
+await assert.rejects(()=>shareLibraryWithEmail('reader@example.test'),/ซ้ำ/);
+assert.ok(permissionCalls.every(c=>!c.opts.method));
+permissionCalls=[];permissionPages=[{ok:false,status:403}];
+await assert.rejects(()=>shareLibraryWithEmail('reader@example.test'),/403/);
+assert.ok(permissionCalls.every(c=>!c.opts.method));
+permissionCalls=[];permissionPages=[page([])];swapProfile=true;
+await assert.rejects(()=>shareLibraryWithEmail('reader@example.test'),/บัญชีหรือคลังเปลี่ยน/);
+assert.ok(permissionCalls.every(c=>!c.opts.method));
+rootState.accountSub='owner-sub';swapProfile=false;
+permissionCalls=[];permissionPages=[page([])];failProfile=true;
+await assert.rejects(()=>shareLibraryWithEmail('reader@example.test'),/profile failed/);
+assert.ok(permissionCalls.every(c=>!c.opts.method));
+console.log('PASS: shared permission reuse, no writer downgrade, pagination, fail-closed account and profile checks');
