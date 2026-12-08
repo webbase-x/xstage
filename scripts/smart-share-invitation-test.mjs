@@ -20,6 +20,14 @@ assert.deepEqual(safe,{volume:65,speed:1.1,repeat:true,visualScale:1.2,fontId:'b
 assert.deepEqual(smartShareSafeProfile({volume:101,speed:3,visualScale:9,fontId:'../bad',repeat:'true'}),{});
 const link=smartShareInvitation('root123',profile);
 assert.ok(!link.includes('SECRET')&&!link.includes('private'));
+
+const rootOnly='https://example.com/?sharedLibrary=root123';
+assert.equal(smartShareReadInvitation(rootOnly,storage,1000).profile,null);
+assert.equal(smartShareReadInvitation('https://example.com/',storage,1001).profile,null);
+for(const invalid of ['{}','[]','null','broken','{"token":"secret"}',' '.repeat(2050)]){
+  const url=new URL(rootOnly);url.searchParams.set('profile',invalid);
+  assert.equal(smartShareReadInvitation(url.href,storage,1000).profile,null);
+}
 assert.deepEqual(smartShareReadInvitation(link,storage,1000).profile,safe);
 assert.equal(smartShareReadInvitation('https://example.com/',storage,2000).root,'root123');
 assert.equal(smartShareReadInvitation('https://example.com/',storage,1801001),null);
