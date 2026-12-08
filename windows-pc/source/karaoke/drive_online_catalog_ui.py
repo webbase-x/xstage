@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import threading
+import webbrowser
 import tkinter as tk
 from pathlib import Path
 from tkinter import ttk, filedialog, messagebox
 
 from . import drive_online_catalog as catalog
-from .library_setup import remembered_drive_root, remember_drive_library
+from .library_setup import remembered_drive_root, remember_drive_library, drive_library
+from .shared_drive_layout import shared_profile_folder_id, sharing_browser_url
 
 
 def open_shared_drive_catalog(app, *, parent=None):
@@ -36,7 +38,7 @@ def open_shared_drive_catalog(app, *, parent=None):
             try:
                 _, root = remember_drive_library(app, chosen)
                 if str(root) != selected_root.get():
-                    drive_id.set("")
+                    drive_id.set(shared_profile_folder_id(root))
                 selected_root.set(str(root))
                 load()
             except (ValueError, OSError) as exc:
@@ -45,9 +47,26 @@ def open_shared_drive_catalog(app, *, parent=None):
     id_row = ttk.Frame(body)
     id_row.pack(fill="x", pady=(0, 7))
     ttk.Label(id_row, text="Folder ID / ลิงก์ Google Drive").pack(side="left", padx=(0, 8))
-    drive_id = tk.StringVar(value=str(app.settings.get("shared_drive_folder_id", "")))
+    saved_id = (app.settings.get("shared_drive_folder_id", "")
+                if selected_root.get() == app.settings.get("shared_drive_root") else "")
+    drive_id = tk.StringVar(value=shared_profile_folder_id(selected_root.get()) or str(saved_id))
     ttk.Entry(id_row, textvariable=drive_id).pack(side="left", fill="x", expand=True)
-    summary = tk.StringVar(value="เลือกโฟลเดอร์คลังเพลงที่ Google Drive for desktop ซิงก์กับ Folder ID นี้")
+    def open_sharing():
+        try:
+            _, root = drive_library(selected_root.get(), remembered=selected_root.get())
+            catalog.shared_root(root)
+            hint = shared_profile_folder_id(root)
+            chosen = drive_id.get().strip()
+            if hint and chosen and sharing_browser_url(hint) != sharing_browser_url(chosen):
+                raise ValueError("Folder ID ไม่ตรงโปรไฟล์แชร์ของคลังที่เลือก")
+            url = sharing_browser_url(hint or chosen)
+            if not webbrowser.open(url):
+                raise OSError("ไม่สามารถเปิดเว็บเบราว์เซอร์ได้")
+            summary.set("เปิด WEB เพื่อยืนยันบัญชี Google และจัดการสิทธิ์คลังเดิม")
+        except (ValueError, OSError) as exc:
+            messagebox.showwarning("ยังเปิดระบบแชร์ไม่ได้", str(exc), parent=window)
+    ttk.Button(id_row, text="แชร์ / จัดการสิทธิ์ผ่าน WEB", command=open_sharing).pack(side="left", padx=(8, 0))
+    summary = tk.StringVar(value="ใช้ Folder ID จากโปรไฟล์แชร์ของคลังที่เลือกเมื่อมี · WEB ตรวจสิทธิ์จริงอีกครั้ง")
     ttk.Label(body, textvariable=summary, style="Muted.TLabel", wraplength=900).pack(anchor="w", pady=(3, 9))
     search_row = ttk.Frame(body)
     search_row.pack(fill="x")
@@ -88,6 +107,8 @@ def open_shared_drive_catalog(app, *, parent=None):
         current = revision[0]
         lookup = query.get().strip()
         busy[0] = True
+        results.clear()
+        tree.delete(*tree.get_children())
         summary.set("กำลังอ่าน SQLite จาก Google Drive PC (อ่านอย่างเดียว)…")
         def work():
             try:
@@ -126,6 +147,8 @@ def open_shared_drive_catalog(app, *, parent=None):
         threading.Thread(target=work, daemon=True, name="drive-online-catalog-read").start()
 
     def play_selected():
+        if busy[0] or closing[0]:
+            return
         selection = tree.selection()
         if not selection:
             return
@@ -163,8 +186,6 @@ def open_shared_drive_catalog(app, *, parent=None):
         try:
             from .shared_song_library import validate_shared
             root = str(validate_shared(selected_root.get().strip()))
-            from .shared_drive_layout import drive_folder_id
-            verified_id = drive_folder_id(drive_id.get())
         except (ValueError, OSError) as error:
             messagebox.showerror("ยังใช้ฐานร่วมไม่ได้", str(error), parent=window)
             return
@@ -202,7 +223,7 @@ def open_shared_drive_catalog(app, *, parent=None):
         saved = remembered_drive_root(app.settings)
         if saved and saved != selected_root.get():
             selected_root.set(saved)
-            drive_id.set("")
+            drive_id.set(shared_profile_folder_id(saved))
             results.clear()
             tree.delete(*tree.get_children())
             load()
