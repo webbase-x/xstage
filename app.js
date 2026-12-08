@@ -2902,7 +2902,10 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
       return;
     }
     const pointer=directCatalogPointer(canonical[0]);
-    const sharedProfile=await sharedProfileTask||(invitedRootId===root.id?invitation?.profile:null);
+    const storedSharedProfile=await sharedProfileTask;
+    // A fresh invitation carries the sender's current settings even when Drive
+    // rejected the optional profile update or an older profile still exists.
+    const sharedProfile=(invitedRootId===root.id&&invitation?invitation.profile:null)||storedSharedProfile;
     if(authId!==state.authId||state.libraryRootId!==root.id)return;
     if(sharedProfile&&!root.ownedByMe)smartShareApplyProfile(sharedProfile);
     if(!root.ownedByMe)void refreshSharedFonts(sharedProfile);
@@ -3431,14 +3434,29 @@ async function shareLibraryWithEmail(email){
   if(state.libraryRootId!==rootId||state.token!==token||state.accountSub!==account)throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
   const same=()=>state.libraryRootId===rootId&&state.token===token&&state.accountSub===account;
   const existing=await smartShareExistingPermission(rootId,token,recipient,same);
-  await smartShareWriteProfile(rootId,token,profile,same);
+  let profilePersisted=true;
+  try{
+    await smartShareWriteProfile(rootId,token,profile,same);
+  }catch(error){
+    if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
+    // A readable/shared root can reject an optional profile write under drive.file.
+    // The invitation already carries the sanitized snapshot; the independent
+    // permission operation below must still succeed. Never ignore auth expiry,
+    // unsafe profile collisions, malformed data or network failures.
+    if(![403,404].includes(error?.driveStatus))throw error;
+    profilePersisted=false;
+    console.warn('Smart Share: optional profile inaccessible',error.driveStatus);
+  }
   if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
+  const invitation=smartShareInvitation(rootId,profile);
+  const outcome=alreadyShared=>profilePersisted?(alreadyShared?{alreadyShared:true}:true):
+    {alreadyShared,profilePersisted:false,invitation};
   // Do not create another permission, downgrade a writer, or send duplicate invitations.
-  if(existing)return {alreadyShared:true};
+  if(existing)return outcome(true);
   const params=new URLSearchParams({
     sendNotificationEmail:'true',
     supportsAllDrives:'true',
-    emailMessage:'X-Stage Karaoke: เปิดคลังเพลงที่แชร์ด้วยบัญชี Google ที่ได้รับสิทธิ์: '+smartShareInvitation(rootId,profile)
+    emailMessage:'X-Stage Karaoke: เปิดคลังเพลงที่แชร์ด้วยบัญชี Google ที่ได้รับสิทธิ์: '+invitation
   });
   const response=await googleFetch(
     `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(rootId)}/permissions?${params}`,
@@ -3448,8 +3466,9 @@ async function shareLibraryWithEmail(email){
       body:JSON.stringify({type:'user',role:'reader',emailAddress:recipient}),
       cache:'no-store'
     },
-    'Google Drive'
+    'Google Drive',0
   );
+  if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาตรวจสิทธิ์เดิมก่อนลองใหม่');
   if(!response.ok){
     let message='';
     try{const body=await response.json();message=String(body?.error?.message||'');}catch{}
@@ -3458,7 +3477,7 @@ async function shareLibraryWithEmail(email){
     if(response.status===400)throw Error(message||'อีเมลผู้รับหรือการตั้งค่าการแชร์ไม่ถูกต้อง');
     throw Error(message||`แชร์ไม่สำเร็จ (HTTP ${response.status})`);
   }
-  return true;
+  return outcome(false);
 }
 async function manageSmartShareReaders(){
   const rootId=state.libraryRootId,token=state.token,sub=state.accountSub;
@@ -3533,6 +3552,16 @@ function setupLibrarySharing(){
     try{
       const result=await shareLibraryWithEmail(email.value);
       status.textContent=result?.alreadyShared?'บัญชีนี้มีสิทธิ์อยู่แล้ว · ใช้คลังเดิมได้โดยไม่ต้องแชร์ซ้ำ':'แชร์สำเร็จ · Google Drive ส่งลิงก์เปิดคลังไปยังอีเมลที่ระบุ';
+      if(result?.profilePersisted===false){
+        status.append(document.createTextNode(' · ไม่สามารถบันทึกโปรไฟล์บน Drive ได้ แต่ลิงก์นี้มีค่าปัจจุบันของผู้แชร์ · '));
+        const copy=document.createElement('button');
+        copy.type='button';copy.textContent='คัดลอกลิงก์เชิญ';
+        copy.addEventListener('click',async()=>{
+          try{await navigator.clipboard.writeText(result.invitation);copy.textContent='คัดลอกแล้ว';}
+          catch{copy.replaceWith(document.createTextNode(result.invitation));}
+        });
+        status.append(copy);
+      }
       email.value='';ack.checked=false;
     }catch(error){
       status.textContent=error?.message||'แชร์ไม่สำเร็จ';
