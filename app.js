@@ -1748,7 +1748,7 @@ async function selectedDriveRootById(id, token) {
   if(!response.ok)throw driveError(response.status,'โฟลเดอร์หลักที่เลือก');
   const item=await response.json();
   if(item.id!==id||item.mimeType!=='application/vnd.google-apps.folder'||item.trashed)
-    throw Error('Folder ID ไม่ใช่โฟลเดอร์หลักที่ใช้งานได้');
+    throw Object.assign(Error('Folder ID ไม่ใช่โฟลเดอร์หลักที่ใช้งานได้'),{code:'INVALID_DRIVE_ROOT'});
   return item;
 }
 async function privateFile(id, token, opts = {}) {
@@ -2526,6 +2526,18 @@ async function catalogRevisionStillPublished(rootId,dbId,pointer,token){
   return !!latest&&latest.generation===pointer.generation&&
     catalogContentKey(latest)===catalogContentKey(pointer);
 }
+// Shared readers must not keep using a cached catalog after Drive denies the
+// root. Network failures are not proof of revocation; keep the old snapshot
+// on transient errors, but fail closed on an authoritative access denial.
+async function smartShareRootAccess(rootId,token){
+  try{
+    await selectedDriveRootById(rootId,token);
+    return true;
+  }catch(error){
+    if([403,404].includes(error?.driveStatus)||error?.code==='INVALID_DRIVE_ROOT')return false;
+    throw error;
+  }
+}
 async function pollPublishedCatalog(){
   if(!state.token||!state.libraryRootId||isRetiredDriveRoot(state.libraryRootId)||state.catalogPolling||state.catalogStartupAuthId===state.authId)return;
   const authId=state.authId,token=state.token,rootId=state.libraryRootId,sub=state.accountSub;
@@ -2533,6 +2545,18 @@ async function pollPublishedCatalog(){
     state.libraryRootId===rootId&&state.accountSub===sub;
   state.catalogPolling=true;
   try{
+    if(!state.libraryRootOwnedByMe){
+      const allowed=await smartShareRootAccess(rootId,token);
+      if(!sameLibrary())return;
+      if(!allowed){
+        // Reset the in-memory player/catalog and close native handles. Do not
+        // revoke the user's Google account, delete files, or erase disk copies.
+        clearActiveAuth();
+        resetPrivate({revoke:false});
+        setStatus('ไม่มีสิทธิ์เข้าถึงคลังที่แชร์แล้ว · กรุณาเข้าสู่ระบบใหม่หรือติดต่อเจ้าของคลัง','error');
+        return;
+      }
+    }
     // PC may create DB/songs.sqlite3 after Android/Web opened an empty library.
     // Discover the exact DB folder again; never search outside the chosen root.
     const dbDirs=await driveList(`'${rootId}' in parents and name='DB' and mimeType='application/vnd.google-apps.folder' and trashed=false`,token);
