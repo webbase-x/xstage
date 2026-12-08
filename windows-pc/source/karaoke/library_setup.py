@@ -4,7 +4,7 @@ import os
 import shutil
 import tempfile
 import subprocess
-from .shared_drive_layout import setup, inspect, DEFAULT_NAME
+from .shared_drive_layout import setup, inspect, DEFAULT_NAME, shared_profile_folder_id
 
 DRIVE_DOWNLOAD = "https://www.google.com/drive/download/"
 PACKAGES = {".xmid", ".xsk"}
@@ -27,6 +27,60 @@ def drive_roots():
         except OSError:
             continue
     return roots
+
+def discover_shared_drive_libraries(*, max_entries=256, max_depth=2):
+    """Find marked libraries in mounted Drive Desktop, without selecting one.
+
+    Search only bounded directory levels; do not traverse SONGS or database
+    content, follow links, or create shortcuts. A marker is an identity hint,
+    not proof of a live Google account or permission.
+    """
+    from .drive_online_catalog import shared_root
+    found = {}
+    visited = set()
+    examined = 0
+    for volume in drive_roots():
+        try:
+            mount = volume.resolve(strict=True)
+        except OSError:
+            continue
+        if volume.is_symlink():
+            continue
+        pending = [(mount, 0)]
+        while pending:
+            parent, depth = pending.pop()
+            if parent in visited:
+                continue
+            visited.add(parent)
+            try:
+                with os.scandir(parent) as entries:
+                    for entry in entries:
+                        examined += 1
+                        if examined > max_entries:
+                            raise ValueError("พบรายการจำนวนมาก · เลือกคลัง Google Drive ที่ต้องการโดยตรง")
+                        if entry.is_symlink() or not entry.is_dir(follow_symlinks=False):
+                            continue
+                        path = Path(entry.path)
+                        if path.name.upper() in ("SONGS", "DB", "SOUNDFONT", "FX", "BACKUP", "CACHE", "LOGS"):
+                            continue
+                        root_id = shared_profile_folder_id(path)
+                        if root_id:
+                            try:
+                                root = shared_root(path)
+                                if mount in root.parents:
+                                    found[str(root)] = root_id
+                            except (ValueError, OSError):
+                                pass
+                            continue
+                        if depth + 1 < max_depth and not (path / "SONGS").is_dir():
+                            # Never walk the contents of an unmarked song library.
+                            if path.resolve(strict=True).parent == parent:
+                                pending.append((path, depth + 1))
+            except OSError:
+                # Do not present a partial set as a unique automatic choice.
+                raise ValueError("Google Drive ยังอ่านรายการไม่ครบ · ตรวจการเชื่อมต่อแล้วลองใหม่")
+    return tuple(sorted(found.items(), key=lambda item: item[0].casefold()))
+
 
 def launch_drive():
     """Launch installed Drive from standard installation directories, not arbitrary executables."""
