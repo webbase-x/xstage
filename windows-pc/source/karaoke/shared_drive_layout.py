@@ -7,8 +7,9 @@ SONGS/DB/SOUNDFONT/... are the fixed relative contract across apps.
 from __future__ import annotations
 
 import re
+import json
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlencode
 
 DEFAULT_NAME = "XStageKaraoke"
 FOLDERS = ("SONGS", "DB", "SOUNDFONT", "FX", "BACKUP", "CACHE", "LOGS")
@@ -64,3 +65,41 @@ def setup(root):
         if child.is_symlink() or not child.is_dir():
             raise ValueError("ไม่สามารถสร้างโฟลเดอร์ที่ปลอดภัย: "+part)
     return inspect(target)
+
+
+SMART_SHARE_PROFILE = "xstage-smart-share-profile-v1.json"
+
+
+def shared_profile_folder_id(root):
+    """Read an identity hint from the selected Drive Desktop root only.
+
+    This file is not proof of cloud authorization. The browser must verify the
+    Google account, actual root ID and Drive permissions before sharing.
+    Never scan other roots or create files here.
+    """
+    path = Path(root).expanduser()
+    try:
+        if not root or path.is_symlink() or not path.is_dir():
+            return ""
+        marker = path / SMART_SHARE_PROFILE
+        if marker.is_symlink() or not marker.is_file():
+            return ""
+        with marker.open("rb") as handle:
+            raw = handle.read(8193)
+        if len(raw) > 8192:
+            return ""
+        data = json.loads(raw.decode("utf-8"))
+        if not isinstance(data, dict) or data.get("schema") != "xstage-smart-share-v1":
+            return ""
+        value = data.get("root")
+        if not isinstance(value, str) or not ID.fullmatch(value):
+            return ""
+        return drive_folder_id(value)
+    except (ValueError, OSError, UnicodeError):
+        return ""
+
+
+def sharing_browser_url(folder_id):
+    """Use the existing Online invitation route; never embed tokens or emails."""
+    return "https://webbase-x.github.io/xstage/karaoke.html?" + urlencode(
+        {"sharedLibrary": drive_folder_id(folder_id)})
