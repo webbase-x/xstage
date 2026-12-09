@@ -107,7 +107,7 @@ jobs:
       - name: Validate Google TV OAuth credentials
         if: >-
           (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'karaoke/smart-share-invitation' || github.head_ref == 'fix/karaoke-share-once-permission-1254' || github.head_ref == 'fix/karaoke-invite-root-access-1255'))
+          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'karaoke/smart-share-invitation' || github.head_ref == 'fix/karaoke-share-once-permission-1254' || github.head_ref == 'fix/karaoke-invite-root-access-1255' || github.head_ref == 'fix/karaoke-invite-consent-1256'))
         shell: bash
         run: |
           set -euo pipefail
@@ -124,7 +124,7 @@ jobs:
       - name: Verify Google TV device-code endpoint
         if: >-
           (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'karaoke/smart-share-invitation' || github.head_ref == 'fix/karaoke-share-once-permission-1254' || github.head_ref == 'fix/karaoke-invite-root-access-1255'))
+          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'karaoke/smart-share-invitation' || github.head_ref == 'fix/karaoke-share-once-permission-1254' || github.head_ref == 'fix/karaoke-invite-root-access-1255' || github.head_ref == 'fix/karaoke-invite-consent-1256'))
         shell: bash
         run: |
           # A configured secret alone does not prove Google will issue QR codes.
@@ -164,7 +164,7 @@ jobs:
       - name: Verify deployed TV web OAuth readiness without credentials
         if: >-
           (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'karaoke/smart-share-invitation' || github.head_ref == 'fix/karaoke-share-once-permission-1254' || github.head_ref == 'fix/karaoke-invite-root-access-1255'))
+          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'karaoke/smart-share-invitation' || github.head_ref == 'fix/karaoke-share-once-permission-1254' || github.head_ref == 'fix/karaoke-invite-root-access-1255' || github.head_ref == 'fix/karaoke-invite-consent-1256'))
         shell: bash
         run: |
           python - <<'PY'
