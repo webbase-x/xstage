@@ -80,12 +80,12 @@ const {smartShareExistingPermission,shareLibraryWithEmail}=new Function(
 const page=(permissions,nextPageToken='')=>({ok:true,json:async()=>({permissions,nextPageToken})});
 const receiver={id:'p1',type:'user',role:'reader',emailAddress:'Reader@example.test'};
 permissionPages=[page([],'next'),page([receiver])];
-assert.deepEqual(await shareLibraryWithEmail('reader@example.test'),{alreadyShared:true});
+assert.deepEqual(await shareLibraryWithEmail('reader@example.test'),{alreadyShared:true,profilePersisted:true,invitation:'https://example.test/?sharedLibrary=root123'});
 assert.equal(permissionCalls.length,2);
 assert.ok(permissionCalls[1].url.includes('pageToken=next'));
 assert.equal(profileWrites,1);
 permissionCalls=[];permissionPages=[page([{...receiver,role:'writer'}])];
-assert.deepEqual(await shareLibraryWithEmail('reader@example.test'),{alreadyShared:true});
+assert.deepEqual(await shareLibraryWithEmail('reader@example.test'),{alreadyShared:true,profilePersisted:true,invitation:'https://example.test/?sharedLibrary=root123'});
 assert.ok(permissionCalls.every(c=>!c.opts.method));
 permissionCalls=[];permissionPages=[page([{...receiver,deleted:true}]),page([receiver])];
 assert.equal(await shareLibraryWithEmail('reader@example.test'),true);
@@ -130,7 +130,7 @@ grantStatus=0;profileStatus=0;permissionCalls=[];permissionPages=[page([]),page(
 await assert.rejects(()=>shareLibraryWithEmail('reader@example.test'),/ยังยืนยันสิทธิ์/);
 assert.equal(permissionCalls.filter(c=>c.opts.method==='POST').length,1);
 permissionCalls=[];permissionPages=[page([receiver])];
-assert.deepEqual(await shareLibraryWithEmail('reader@example.test'),{alreadyShared:true});
+assert.deepEqual(await shareLibraryWithEmail('reader@example.test'),{alreadyShared:true,profilePersisted:true,invitation:'https://example.test/?sharedLibrary=root123'});
 assert.ok(permissionCalls.every(c=>!c.opts.method));
 profileStatus=401;permissionCalls=[];permissionPages=[page([])];
 await assert.rejects(()=>shareLibraryWithEmail('reader@example.test'),/profile denied/);
@@ -245,3 +245,41 @@ const poll=app.slice(accessEnd,app.indexOf('setInterval(pollPublishedCatalog',ac
 assert.match(poll,/if\(!sameLibrary\(\)\)return;\s*if\(!allowed\)/);
 assert.match(poll,/resetPrivate\(\{revoke:false\}\)/);
 console.log('PASS: shared Drive root denial closes active session; transient errors do not simulate revocation');
+
+
+// Existing permissions must not be downgraded or re-created to send an invitation.
+assert.ok(!app.includes('คัดลอกลิงก์เชิญ'));
+const mailStart=app.indexOf('async function smartShareSendExistingInvitation(');
+const mailEnd=app.indexOf('async function manageSmartShareReaders(',mailStart);
+let mailCalls=[],mailActive=true,mailIdentity={sub:'owner-sub',email_verified:true},mailPermission=receiver;
+const mailScope='https://www.googleapis.com/auth/gmail.send';
+let mailReply={access_token:'mail-token',scope:'openid email '+mailScope};
+const sendMail=new Function('state','androidTvNativeBridgeReady','google','cfg','smartShareRootFromUrl','googleAccountResponse','smartShareExistingPermission','fetch',
+ app.slice(mailStart,mailEnd)+';return smartShareSendExistingInvitation;')(
+ {},()=>false,{accounts:{oauth2:{initTokenClient:options=>{
+   assert.equal(options.scope,'openid email '+mailScope);
+   assert.equal(options.include_granted_scopes,false);
+   return {requestAccessToken:()=>options.callback(mailReply)};
+ }}}},{googleClientId:'mock-client'},href=>new URL(href).searchParams.get('sharedLibrary'),
+ async()=>({ok:true,json:async()=>mailIdentity}),
+ async(root,token,recipient)=>{assert.equal(root,'root123');assert.equal(token,'owner-token');assert.equal(recipient,'reader@example.test');return mailPermission;},
+ async(url,opts)=>{mailCalls.push({url,opts});return {ok:true,json:async()=>({id:'sent123'})};}
+);
+const mailContext={rootId:'root123',account:'owner-sub',token:'owner-token',active:()=>mailActive};
+const mailLink=smartShareInvitation('root123',profile);
+assert.equal(await sendMail('reader@example.test',mailLink,mailContext),'sent123');
+assert.equal(mailCalls.length,1);
+assert.equal(mailCalls[0].url,'https://gmail.googleapis.com/gmail/v1/users/me/messages/send');
+assert.equal(mailCalls[0].opts.headers.Authorization,'Bearer mail-token');
+const mime=Buffer.from(JSON.parse(mailCalls[0].opts.body).raw,'base64url').toString('utf8');
+assert.match(mime,/To: reader@example.test/);
+assert.ok(Buffer.from(mime.split('\r\n\r\n')[1],'base64').toString('utf8').includes(mailLink));
+mailIdentity={sub:'wrong',email_verified:true};
+await assert.rejects(()=>sendMail('reader@example.test',mailLink,mailContext),/ไม่ตรง/);
+mailIdentity={sub:'owner-sub',email_verified:true};mailPermission=null;
+await assert.rejects(()=>sendMail('reader@example.test',mailLink,mailContext),/ไม่พบสิทธิ์/);
+mailPermission=receiver;mailReply={error:'access_denied'};
+await assert.rejects(()=>sendMail('reader@example.test',mailLink,mailContext),/ไม่อนุญาต/);
+await assert.rejects(()=>sendMail('reader@example.test','https://example.test/?sharedLibrary=root123',mailContext),/ไม่ถูกต้อง/);
+assert.equal(mailCalls.length,1);
+console.log('PASS: existing recipient Gmail invitation, safe MIME, verified owner and retained Drive permission');
