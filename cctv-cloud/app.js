@@ -13,3 +13,28 @@ $('cancel').onclick=()=>run?.abort();$('manualForm').onsubmit=e=>{e.preventDefau
 $('layout').onchange=()=>{$('grid').className='grid c'+$('layout').value};$('search').oninput=render;
 if(location.hash.startsWith('#lan=')){try{const raw=decodeURIComponent(location.hash.slice(5));history.replaceState(null,'',location.pathname+location.search);if(raw.length<5000){const a=JSON.parse(raw);if(Array.isArray(a)&&a.length<=254){const list=a.map(core.normalize).filter(Boolean);if(list.length&&confirm('นำเข้ารายการ '+list.length+' IP จากตัวค้นหาในเครื่องหรือไม่?')){for(const x of list)add(x);note('นำเข้ารายการแล้ว · ยังไม่ได้เชื่อม Cloud')}}}}catch{}}
 render();window.addEventListener('pagehide',()=>run?.abort());
+;(()=>{
+  const build=311,version='3.1.1',status=document.getElementById('updateStatus'),button=document.getElementById('checkUpdate');
+  let busy=false;
+  async function check(manual=false){
+    if(busy)return;busy=true;button.disabled=true;
+    if(manual)status.textContent='กำลังตรวจสอบรุ่นล่าสุด...';
+    try{
+      const u=new URL('./version.json',location.href);u.searchParams.set('_',String(Date.now()));
+      const response=await fetch(u,{cache:'no-store',credentials:'same-origin'});
+      if(!response.ok)throw Error('HTTP '+response.status);
+      const v=await response.json();
+      if(!Number.isInteger(v.build)||typeof v.version!=='string'||!/^\d+\.\d+\.\d+$/.test(v.version))throw Error('invalid version');
+      if(v.build>build){
+        status.textContent='พบรุ่น '+v.version+' · Build '+v.build+' — ';
+        const reload=document.createElement('button');reload.type='button';reload.className='version-button';reload.textContent='เปิดรุ่นใหม่';
+        reload.onclick=()=>{const page=new URL('./',location.href);page.searchParams.set('build',String(v.build));page.searchParams.set('_',String(Date.now()));location.assign(page.href)};
+        status.append(reload);
+      }else if(v.build===build&&v.version===version){status.textContent='เป็นรุ่นล่าสุดตามข้อมูลบนเว็บไซต์'}
+      else{status.textContent='ข้อมูลเวอร์ชันบนเซิร์ฟเวอร์ยังไม่ตรงกัน · ลองตรวจใหม่'}
+    }catch{status.textContent='ยังตรวจสอบรุ่นล่าสุดไม่ได้'}
+    finally{busy=false;button.disabled=false}
+  }
+  button.onclick=()=>check(true);check();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+})();
