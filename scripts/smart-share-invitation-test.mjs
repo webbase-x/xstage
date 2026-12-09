@@ -138,6 +138,66 @@ assert.ok(permissionCalls.every(c=>!c.opts.method));
 assert.ok(app.includes('(invitedRootId===root.id&&invitation?invitation.profile:null)||storedSharedProfile'));
 console.log('PASS: optional profile 403/404, fresh invitation, no duplicate grant, real permission denial and expired auth');
 
+// Explicit elevated consent is operation-local, never a player/session token.
+const elevatedScope='https://www.googleapis.com/auth/drive';
+const consentState={...rootState,authId:1,libraryRootOwnerEmail:'owner@example.test'};
+let native=false,activeConsent=true,identity={sub:'owner-sub',email_verified:true};
+let oauthReply={access_token:'elevated-token',scope:'openid email '+elevatedScope,expires_in:3600};
+let oauthCalls=0,shareCalls=0,tokenConfig,consentContext;
+let listings=[],listCalls=[];
+const folder=(id,parent,limited=false)=>({id,parents:[parent],mimeType:'application/vnd.google-apps.folder',inheritedPermissionsDisabled:limited});
+const {smartShareWithAdditionalConsent,smartShareAuditInheritance}=new Function(
+ 'state','isRetiredDriveRoot','validShareEmail','androidTvNativeBridgeReady','google','cfg','googleAccountResponse','shareLibraryWithEmail','googleFetch','requestHeaders',
+ app.slice(app.indexOf('async function smartShareWithAdditionalConsent('),permissionStart)+';return {smartShareWithAdditionalConsent,smartShareAuditInheritance};'
+)(consentState,()=>false,()=>true,()=>native,{accounts:{oauth2:{initTokenClient:cfg=>{
+ tokenConfig=cfg;return {requestAccessToken:opts=>{oauthCalls++;assert.equal(opts.prompt,'consent');cfg.callback(oauthReply);}};
+}}}},{googleClientId:'mock-client'},async t=>{assert.equal(t,'elevated-token');return {ok:true,json:async()=>identity};},
+ async(email,extra)=>{shareCalls++;assert.equal(email,'reader@example.test');assert.equal(extra.accessToken,'elevated-token');assert.ok(extra.active());assert.equal(consentState.token,'owner-token');return true;},
+ async(url,opts)=>{listCalls.push({url,opts});const next=listings.shift();if(!next)throw Error('unexpected list request');return {ok:true,json:async()=>next};},
+ token=>({Authorization:'Bearer '+token}));
+consentContext={rootId:'root123',account:'owner-sub',token:'owner-token',authId:1,active:()=>activeConsent};
+assert.equal(await smartShareWithAdditionalConsent('reader@example.test',consentContext),true);
+assert.equal(tokenConfig.include_granted_scopes,false);
+assert.equal(tokenConfig.scope,'openid email '+elevatedScope);
+assert.equal(consentState.token,'owner-token');assert.equal(shareCalls,1);
+oauthReply={error:'access_denied'};
+await assert.rejects(()=>smartShareWithAdditionalConsent('reader@example.test',consentContext),/ไม่อนุญาต/);
+oauthReply={access_token:'elevated-token',scope:'openid email',expires_in:3600};
+await assert.rejects(()=>smartShareWithAdditionalConsent('reader@example.test',consentContext),/ยังไม่ได้ให้สิทธิ์/);
+oauthReply={access_token:'elevated-token',scope:'openid email '+elevatedScope,expires_in:3600};
+identity={sub:'wrong-account',email_verified:true};
+await assert.rejects(()=>smartShareWithAdditionalConsent('reader@example.test',consentContext),/ไม่ตรง/);
+identity={sub:'owner-sub',email_verified:true};activeConsent=false;
+await assert.rejects(()=>smartShareWithAdditionalConsent('reader@example.test',consentContext),/เปลี่ยน/);
+activeConsent=true;native=true;
+await assert.rejects(()=>smartShareWithAdditionalConsent('reader@example.test',consentContext),/เบราว์เซอร์/);
+native=false;assert.equal(shareCalls,1);assert.equal(oauthCalls,4);
+listings=[{files:[folder('child123','root123')],nextPageToken:'next'},{files:[]},{files:[folder('deep123','child123')]},{files:[]}];
+await smartShareAuditInheritance('root123','elevated-token',()=>true);
+assert.equal(listCalls.length,4);assert.equal(new URL(listCalls[1].url).searchParams.get('pageToken'),'next');
+assert.ok(listCalls.every(c=>c.opts.headers.Authorization==='Bearer elevated-token'&&!c.opts.method));
+listings=[{files:[folder('limited123','root123',true)]}];
+await assert.rejects(()=>smartShareAuditInheritance('root123','elevated-token',()=>true),/จำกัดการเข้าถึง/);
+listings=[{files:[],incompleteSearch:true}];
+await assert.rejects(()=>smartShareAuditInheritance('root123','elevated-token',()=>true),/ไม่ครบ/);
+listings=[{files:[folder('child123','outside123')]}];
+await assert.rejects(()=>smartShareAuditInheritance('root123','elevated-token',()=>true),/ไม่ถูกต้อง/);
+await assert.rejects(()=>smartShareAuditInheritance('root123','elevated-token',()=>false),/เปลี่ยน/);
+// Actual root mutation path uses the temporary token, re-reads permissions,
+// and never grants children directly or writes when the audit fails.
+profileStatus=0;grantStatus=0;permissionCalls=[];permissionPages=[page([]),page([receiver])];
+let audited=0;
+assert.equal(await shareLibraryWithEmail('reader@example.test',{accessToken:'elevated-token',active:()=>true,audit:async(id,t,same)=>{assert.equal(id,'root123');assert.equal(t,'elevated-token');assert.ok(same());audited++;}}),true);
+assert.equal(audited,1);assert.equal(rootState.token,'owner-token');
+assert.ok(permissionCalls.every(c=>c.url.includes('/files/root123/permissions')&&c.opts.headers.Authorization==='Bearer elevated-token'));
+assert.equal(permissionCalls.filter(c=>c.opts.method==='POST').length,1);
+permissionCalls=[];
+await assert.rejects(()=>shareLibraryWithEmail('reader@example.test',{accessToken:'elevated-token',active:()=>true,audit:async()=>{throw Error('limited folder');}}),/limited folder/);
+assert.equal(permissionCalls.length,0);
+await assert.rejects(()=>shareLibraryWithEmail('reader@example.test',null,()=>false),/เปลี่ยน/);
+assert.equal(permissionCalls.length,0);
+console.log('PASS: explicit consent, scope/identity/session validation, inherited folder audit and root-only grant');
+
 const discoverStart=app.indexOf('async function smartShareDiscoverUnmarkedRoots(');
 const discoverEnd=app.indexOf('async function smartShareProfileFile(',discoverStart);
 let visibleFolders=[],verified=[],activeSession=true,changeDuringVerify=false;
