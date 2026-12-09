@@ -200,6 +200,10 @@
             <details class="xstage-menu-category" name="xstage-main-menu">
               <summary>09. ระบบและบัญชี</summary>
               <div class="xstage-menu-category-body">
+                <div id="mobile-current-account" hidden aria-live="polite" style="min-width:0;padding:8px 12px;text-align:start;overflow-wrap:anywhere">
+                  <div style="font-size:.8em;opacity:.8">บัญชี Google ที่เข้าสู่ระบบ</div>
+                  <strong id="mobile-current-account-email" style="display:block;line-height:1.4"></strong>
+                </div>
                 <button type="button" id="mobile-login-toggle">เชื่อมต่อ Google Drive</button>
                 <button type="button" id="mobile-logout-toggle" hidden>ออกจากระบบ Google</button>
                 <a id="android-tv-apk-download" class="android-tv-apk-download" hidden>ดาวน์โหลด Android APK สำหรับ TV/แท็บเล็ต</a>
@@ -639,5 +643,26 @@ document.addEventListener('DOMContentLoaded',function(){
   <script src="windows-volume-bridge.js?v=1215-auto-connect" defer></script>
   <script src="stage-ui.js?v=1164-bottom-menu" defer></script>
   <script src="stage-lighting.js?v=1257-audio-priority" defer></script>
+<script>
+(function(){
+  'use strict';
+  const source=document.getElementById('account');
+  const logout=document.getElementById('logout');
+  const row=document.getElementById('mobile-current-account');
+  const email=document.getElementById('mobile-current-account-email');
+  if(!source||!logout||!row||!email)return;
+  function syncAccount(){
+    const value=!source.hidden&&!logout.hidden ? source.textContent.trim() : '';
+    const visible=!!value;
+    const label=visible ? (value==='Google'?'ไม่พบอีเมลบัญชี':value) : '';
+    if(email.textContent!==label)email.textContent=label;
+    row.hidden=!visible;
+  }
+  const observer=new MutationObserver(syncAccount);
+  observer.observe(source,{attributes:true,attributeFilter:['hidden'],childList:true,characterData:true,subtree:true});
+  observer.observe(logout,{attributes:true,attributeFilter:['hidden']});
+  syncAccount();
+})();
+</script>
 </body>
 </html>
