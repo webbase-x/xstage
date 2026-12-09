@@ -1,0 +1,3 @@
+# X-Stage CCTV Cloud v3.0 Preview — GitHub Pages
+
+Public frontend preview only. No camera credentials, device IDs, personal camera names, backend secrets or private source archives are included. GitHub Pages cannot execute the Node.js API. The independently delivered backend preview must be deployed to an authorized HTTPS host and configured for owner-only Google OAuth, Tuya API permissions and verified device access before actual video playback. Tapo Cloud integration is pending an authorized API. No PC Gateway or router port forwarding is intended. The public page deliberately disables account connection and stream controls until backend availability is established.
