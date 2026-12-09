@@ -1,10 +1,10 @@
 {
   "name": "X-Stage Karaoke TV Test APK",
-  "version": "1.0.256",
-  "build": 1256,
-  "file": "X-Stage-Karaoke-Android-v1.0.256-build1256.apk",
-  "sha256": "4d510feaacab0f45c307013287a7d952ff362af90a250d388719293f19e48ba2",
+  "version": "1.0.257",
+  "build": 1257,
+  "file": "X-Stage-Karaoke-Android-v1.0.257-build1257.apk",
+  "sha256": "8fe8724f731d2fb615437714692642e37aad43e8707371abf744a56cd5ba2210",
   "signer_sha256": "41d6b32475cc9097300320f21ff16e8a2c2c713b40cac773ad6f2b1a6498a9bb",
-  "source_commit": "9225797813277123663474353bcd543742eaf1a5",
+  "source_commit": "9c296bdd7c45ede1dbd6d076e1705efcae7d0d7f",
   "note": "Android TV test APK signed with the stable public X-Stage test key for in-place sideload updates; production Google Play signing is separate."
 }
