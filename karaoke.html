@@ -116,7 +116,7 @@
             <button type="button" data-cmd="stage">จอร้องแยก</button>
             <button type="button" data-cmd="medley">เมดเลย์</button>
             <button type="button" data-cmd="tools">เครื่องมือและตั้งค่า</button>
-            <button type="button" data-cmd="share">แชร์โฟลเดอร์เพลง</button>
+            <button type="button" data-cmd="share">เชิญผู้ใช้งาน</button>
             <button type="button" data-cmd="fullscreen">เต็มหน้าจอ</button>
           </div>
           <nav id="mobile-stage-menu" class="mobile-stage-menu" aria-label="เมนูหน้าจอเล็ก" hidden>
@@ -178,7 +178,7 @@
               <summary>06. จัดการคลัง Google Drive</summary>
               <div class="xstage-menu-category-body">
                 <button type="button" id="cloud-import-open" hidden>☁ จัดการคลัง Google Drive</button>
-                <button type="button" id="mobile-share-library">แชร์โฟลเดอร์เพลง</button>
+                <button type="button" id="mobile-share-library">เชิญผู้ใช้งาน</button>
               </div>
             </details>
             <details class="xstage-menu-category" name="xstage-main-menu">
@@ -325,7 +325,7 @@
             </div>
             <p id="play-status" class="play-status" role="status"></p>
             <output id="xstage-midi-engine-status" class="xstage-midi-engine-status" role="status" hidden aria-live="polite"></output>
-            <nav class="pc-tools" aria-label="เครื่องมือ X-Stage"><button type="button" id="pc-find">⌕ ค้นหา F3</button><button type="button" id="pc-random">สุ่มเพลง</button><button type="button" id="pc-history">ประวัติ</button><button type="button" id="pc-loop-a">จุด A</button><button type="button" id="pc-loop-b">จุด B</button><button type="button" id="pc-loop-clear">เลิกวน</button><button type="button" id="pc-lyrics-settings">เนื้อร้อง / BG</button><button type="button" id="pc-eq">EQ Monitor</button><button type="button" id="pc-stage-pop">จอร้องแยก</button><button type="button" id="pc-other-tools">เครื่องมือ</button><button type="button" id="pc-share-library">⇄ แชร์โฟลเดอร์เพลง</button><button type="button" id="pc-clear-cache">เคลียร์แคช</button></nav>
+            <nav class="pc-tools" aria-label="เครื่องมือ X-Stage"><button type="button" id="pc-find">⌕ ค้นหา F3</button><button type="button" id="pc-random">สุ่มเพลง</button><button type="button" id="pc-history">ประวัติ</button><button type="button" id="pc-loop-a">จุด A</button><button type="button" id="pc-loop-b">จุด B</button><button type="button" id="pc-loop-clear">เลิกวน</button><button type="button" id="pc-lyrics-settings">เนื้อร้อง / BG</button><button type="button" id="pc-eq">EQ Monitor</button><button type="button" id="pc-stage-pop">จอร้องแยก</button><button type="button" id="pc-other-tools">เครื่องมือ</button><button type="button" id="pc-share-library">⇄ เชิญผู้ใช้งาน</button><button type="button" id="pc-clear-cache">เคลียร์แคช</button></nav>
           </div>
           <aside class="dock queue-dock" id="stage-queue-panel" aria-labelledby="queue-title"><div class="dock-head"><div><span class="overline">UP NEXT</span><h2 id="queue-title">คิวเพลง</h2></div><span id="queue-count" class="count-chip">0</span></div><div class="queue-hint">เพิ่มเพลงด้วย Enter หรือปุ่ม + จากผลค้นหา</div><label class="queue-hint" for="xstage-disk-preload-count">เก็บเพลงล่วงหน้าในเครื่อง <select id="xstage-disk-preload-count" aria-label="จำนวนเพลงที่โหลดลงเครื่องล่วงหน้า"><option value="0">ปิด</option><option value="1" selected>1 เพลง</option></select></label><output id="xstage-queue-memory" class="xstage-memory-indicator" data-level="low" role="status" aria-live="polite">คิว · งบหน่วยความจำกำลังประเมิน</output><ol id="queue" class="queue-list"><li class="empty-state">ยังไม่มีเพลงในคิว</li></ol><div class="queue-footer"><div class="pc-queue-files"><button type="button" id="pc-import">นำเข้าคิว</button><button type="button" id="pc-export">ส่งออกคิว</button><input type="file" id="pc-queue-file" accept="application/json,.json" hidden></div><button id="clear-queue" type="button" class="button button-ghost" disabled>ล้างคิวทั้งหมด</button><div class="shortcut-line">F5 เล่น/พัก · F6 ถัดไป</div></div></aside>
           <section id="xstage-eq-panel" class="xstage-eq-panel" data-monitor-only="true" hidden aria-label="แสดงระดับเสียง EQ ไม่ปรับเสียงลำโพง">
@@ -371,24 +371,24 @@
           </section>
           <dialog id="pc-dialog"><header><strong id="pc-dialog-title">เครื่องมือ X-Stage</strong><button id="pc-dialog-close" type="button" aria-label="ปิด">✕</button></header><div id="pc-dialog-body"></div></dialog>
           <dialog id="share-library-dialog" class="share-library-dialog" aria-labelledby="share-library-title">
-            <header><strong id="share-library-title">แชร์โฟลเดอร์เพลง X-Stage</strong><button id="share-library-close" type="button" aria-label="ปิด">✕</button></header>
+            <header><strong id="share-library-title">เชิญผู้ใช้งาน X-Stage</strong><button id="share-library-close" type="button" aria-label="ปิด">✕</button></header>
             <div class="share-library-warning">
               <strong>คำเตือนเรื่องลิขสิทธิ์</strong>
               <p>แชร์เฉพาะเพลง เนื้อร้อง SoundFont ภาพ และไฟล์ประกอบที่คุณมีสิทธิ์แบ่งปันหรือได้รับอนุญาตให้แบ่งปันเท่านั้น ผู้แชร์รับผิดชอบตามกฎหมายต่อการแชร์ของตน</p>
-              <p>ผู้รับจะได้รับสิทธิ์อ่านไฟล์ทั้งหมดในโฟลเดอร์คลังปัจจุบัน และอาจคัดลอกไฟล์ได้ ไม่สามารถแก้ไขหรือลบไฟล์ของเจ้าของผ่าน X-Stage ได้</p>
+              <p>ผู้ได้รับเชิญมีสิทธิ์อ่านคลังปัจจุบัน รวมถึงไฟล์และโฟลเดอร์ย่อยที่สืบทอดสิทธิ์จากโฟลเดอร์หลัก อาจคัดลอกไฟล์ได้ แต่ไม่มีสิทธิ์แก้ไขหรือลบต้นฉบับจากคำเชิญนี้</p>
             </div>
-            <label class="share-library-email">อีเมล Google ของผู้รับ
+            <label class="share-library-email">Gmail ของผู้ที่ต้องการเชิญ
               <input id="share-library-email" type="email" inputmode="email" autocomplete="email" placeholder="name@gmail.com">
             </label>
             <label class="share-library-ack"><input id="share-library-ack" type="checkbox"> ฉันยืนยันว่ามีสิทธิ์แชร์ไฟล์เหล่านี้ และรับผิดชอบเรื่องลิขสิทธิ์ของไฟล์ที่แชร์</label>
-            <button id="share-library-manage" type="button">จัดการผู้รับแชร์</button>
+            <button id="share-library-manage" type="button">จัดการผู้ใช้งาน</button>
             <div id="share-library-readers"></div>
             <div id="share-library-status" class="share-library-status" role="status" aria-live="polite"></div>
             <div class="share-library-actions">
               <button id="share-library-cancel" type="button">ยกเลิก</button>
-              <button id="share-library-submit" type="button" disabled>แชร์คลังเพลง</button>
+              <button id="share-library-submit" type="button" disabled>เชิญ</button>
             </div>
-            <small>การแชร์นี้ให้สิทธิ์ Google Drive แก่อีเมลที่ระบุโดยตรง · ผู้รับต้องใช้บัญชี Google เดียวกัน และการเปิดคลังใน X-Stage ต้องเป็นไฟล์/โฟลเดอร์ที่ผู้รับอนุญาตให้ X-Stage เข้าถึงตามนโยบาย drive.file</small>
+            <small>เชิญครั้งเดียว ใช้งานได้ทั้ง PC, WEB และ APK · ผู้รับเข้าสู่ระบบด้วย Gmail ที่ระบุและอนุญาต Google Drive</small>
           </dialog>
           <div id="gate" class="login-gate" role="dialog" aria-modal="false" aria-labelledby="gate-title"><div class="gate-panel"><button id="gate-close" class="gate-close" type="button" aria-label="ปิดหน้าต่างเข้าสู่ระบบและชมหน้าเวที" title="ชมหน้าเวทีก่อน">×</button><span class="gate-glow">✦ PRIVATE STAGE</span><h1 id="gate-title">เวทีส่วนตัวของคุณ<br><span>เริ่มร้องได้ในหน้าเดียว</span></h1><p id="gate-copy">เข้าสู่ระบบด้วย Google เพื่อค้นหา จัดคิว และเล่นเพลงที่คุณซิงก์ไว้ใน Drive ของบัญชีนี้</p><button id="gate-login" class="button button-primary" type="button"><span class="google-white-g" aria-hidden="true">G</span> เข้าสู่ระบบ Google</button><button id="gate-switch-google" class="button button-ghost" type="button" hidden title="เลือกบัญชี Google ใหม่แทนบัญชีที่จำไว้">ใช้บัญชีอื่น</button><button id="gate-shared-library" class="button button-primary gate-shared-library" type="button" hidden>ใช้คลังเพลงจากผู้แชร์</button><button id="cloud-import-open-gate" class="button button-primary" type="button" hidden>☁ นำเข้าเพลงจากเครื่อง</button><div id="gate-auth-status" class="gate-auth-status" role="status" aria-live="polite">พร้อมเชื่อมต่อ Google</div><small id="gate-footnote">ไฟล์เพลงอยู่ใน Google Drive ส่วนตัวของคุณเท่านั้น</small><small class="gate-preview-note">กด × เพื่อชมหน้าเวทีและเมนูก่อนได้ · การค้นหาและเล่นเพลงต้องเชื่อมต่อ Google Drive</small></div></div>
           <div id="native-catalog-setup" hidden role="status" style="position:absolute;z-index:59;left:50%;top:45%;transform:translate(-50%,-50%);width:min(85%,520px);padding:12px;border:1px solid #4c778d;border-radius:12px;background:#0b2238;color:#eef6ff;text-align:center;box-sizing:border-box">
