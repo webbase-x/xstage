@@ -3528,7 +3528,7 @@ async function smartShareExistingPermission(rootId,token,recipient,same){
   const target=recipient.trim().toLowerCase();
   do{
     if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
-    const params=new URLSearchParams({supportsAllDrives:'true',pageSize:'100',fields:'nextPageToken,permissions(id,type,role,emailAddress,deleted)'});
+    const params=new URLSearchParams({supportsAllDrives:'true',pageSize:'100',fields:'nextPageToken,permissions(id,type,role,emailAddress,deleted,view)'});
     if(page)params.set('pageToken',page);
     const response=await googleFetch(base+'?'+params,{headers:requestHeaders(token),cache:'no-store'},'ตรวจสิทธิ์แชร์เดิม');
     if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
@@ -3536,7 +3536,7 @@ async function smartShareExistingPermission(rootId,token,recipient,same){
     const body=await response.json();
     if(!Array.isArray(body.permissions))throw Error('รายการสิทธิ์ไม่ถูกต้อง');
     for(const permission of body.permissions){
-      if(permission.type==='user'&&!permission.deleted&&permission.id&&String(permission.emailAddress||'').trim().toLowerCase()===target){
+      if(permission.type==='user'&&!permission.deleted&&permission.view!=='metadata'&&permission.id&&String(permission.emailAddress||'').trim().toLowerCase()===target){
         if(!['owner','organizer','fileOrganizer','writer','commenter','reader'].includes(permission.role))throw Error('ไม่สามารถยืนยันสิทธิ์เดิมของผู้รับ');
         match=permission;
       }
@@ -3548,7 +3548,7 @@ async function smartShareExistingPermission(rootId,token,recipient,same){
   if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
   return match;
 }
-async function shareLibraryWithEmail(email,additional=null){
+async function shareLibraryWithEmail(email,additional=null,guard=()=>true){
   if(!state.token)throw Error('กรุณาเข้าสู่ระบบ Google ก่อนแชร์');
   if(!state.libraryRootId||!state.libraryRootOwnedByMe||!state.libraryRootCanShare)
     throw Error('บัญชีนี้ไม่มีสิทธิ์แชร์คลังเพลง');
@@ -3556,10 +3556,11 @@ async function shareLibraryWithEmail(email,additional=null){
   if(!validShareEmail(recipient))throw Error('กรุณากรอกอีเมล Google ของผู้รับให้ถูกต้อง');
   const rootId=state.libraryRootId,baseToken=state.token,token=additional?.accessToken||baseToken,account=state.accountSub;
   const profile=smartShareSafeProfile({volume:Number(ui.volume.value),speed:Number(ui.speed.value),repeat:ui.repeat.checked,visualScale:state.visualScale,fontId:window.XStageBrowserMidi?.fontStatus()?.selectedId,fontFolderId:window.XStageDriveFolders?.readSelections?.(account,rootId)?.soundfont?.id});
+  const same=()=>guard()&&state.libraryRootId===rootId&&state.token===baseToken&&state.accountSub===account&&(!additional||additional.active());
+  if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
   const root=await selectedDriveRootById(rootId,token);
-  if(!root.ownedByMe||!root.capabilities?.canShare)throw Error('ไม่มีสิทธิ์แชร์คลังนี้');
+  if(!same()||!root.ownedByMe||!root.capabilities?.canShare)throw Error('ไม่มีสิทธิ์แชร์คลังนี้');
   await verifyExistingWebLibrary(rootId,token);
-  const same=()=>state.libraryRootId===rootId&&state.token===baseToken&&state.accountSub===account&&(!additional||additional.active());
   if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
   if(additional)await additional.audit(rootId,token,same);
   const existing=await smartShareExistingPermission(rootId,token,recipient,same);
@@ -3660,7 +3661,13 @@ async function manageSmartShareReaders(){
           const r=await googleFetch(path,{method:'DELETE',headers:requestHeaders(token),cache:'no-store'},'ยกเลิกสิทธิ์');
           if(!r.ok)throw driveError(r.status,'ยกเลิกสิทธิ์');
           if(same()){row.remove();status.textContent='ยกเลิกสิทธิ์ Google Drive แล้ว · สิทธิ์จากช่องทางอื่นอาจยังมีอยู่';}
-        }catch(error){if(same())status.textContent=error.message||'ยกเลิกสิทธิ์ไม่สำเร็จ';}
+        }catch(error){if(same()){
+          status.textContent=error.message||'ยกเลิกสิทธิ์ไม่สำเร็จ';
+          if(error?.driveStatus===403||error?.driveStatus===404){
+            const link=document.createElement('a');link.href='https://drive.google.com/drive/folders/'+encodeURIComponent(rootId);link.target='_blank';link.rel='noopener noreferrer';link.textContent='จัดการสิทธิ์ใน Google Drive';
+            status.append(document.createTextNode(' · '),link);
+          }
+        }}
         finally{button.disabled=false;}
       };
       row.append(label,button);list.append(row);
@@ -3688,7 +3695,7 @@ function setupLibrarySharing(){
   submit.addEventListener('click',async()=>{
     if(submit.disabled)return;
     const recipient=email.value.trim(),rootId=state.libraryRootId,account=state.accountSub,token=state.token,authId=state.authId;
-    const active=()=>dialog.open&&ack.checked&&email.value.trim()===recipient;
+    const active=()=>dialog.open&&ack.checked&&email.value.trim()===recipient&&state.libraryRootId===rootId&&state.accountSub===account&&state.token===token&&state.authId===authId;
     submit.dataset.busy='1';submit.disabled=true;status.textContent='กำลังให้สิทธิ์ผู้ใช้งาน…';
     const showResult=result=>{
       if(!active())return;
@@ -3711,7 +3718,7 @@ function setupLibrarySharing(){
       if(error?.additionalConsent&&!androidTvNativeBridgeReady()){
         const authorize=document.createElement('button');authorize.type='button';
         authorize.textContent='อนุญาตเพิ่มเติมและเชิญ';
-        status.textContent='Google ต้องการสิทธิ์จัดการ Drive เพิ่มเติมเพื่อให้สิทธิ์ทั้งโฟลเดอร์ · X-Stage จะใช้สิทธิ์นี้เฉพาะคำเชิญปัจจุบัน';
+        status.textContent='Google ต้องการสิทธิ์จัดการ Drive ทั้งบัญชีเพิ่มเติม แต่ X-Stage จะใช้โทเค็นนี้เฉพาะคำเชิญปัจจุบันในคลังที่เลือก';
         authorize.onclick=async()=>{
           if(!active()||submit.dataset.busy)return;
           submit.dataset.busy='1';sync();authorize.disabled=true;
@@ -3721,8 +3728,8 @@ function setupLibrarySharing(){
         };
         status.append(document.createTextNode(' · '),authorize);
       }else if(error?.additionalConsent&&androidTvNativeBridgeReady()&&typeof window.XStageAndroid?.openInvitationBrowser==='function'){
-        const browser=document.createElement('button');browser.type='button';browser.textContent='เชิญผ่านเบราว์เซอร์';
-        browser.onclick=()=>{if(active()&&state.libraryRootId===rootId&&state.accountSub===account)window.XStageAndroid.openInvitationBrowser(rootId);};
+        const browser=document.createElement('button');browser.type='button';browser.textContent='เชิญผ่านเบราว์เซอร์ (กรอก Gmail อีกครั้ง)';
+        browser.onclick=()=>{if(active())window.XStageAndroid.openInvitationBrowser(rootId);};
         status.append(document.createTextNode(' · '),browser);
       }
       if(error?.shareDriveUrl){
@@ -3732,7 +3739,7 @@ function setupLibrarySharing(){
         status.append(document.createTextNode(' · '),open);
       }
     };
-    try{showResult(await shareLibraryWithEmail(recipient));}
+    try{showResult(await shareLibraryWithEmail(recipient,null,active));}
     catch(error){showError(error);}
     finally{
       delete submit.dataset.busy;sync();
