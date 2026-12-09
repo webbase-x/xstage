@@ -14,7 +14,7 @@ $('layout').onchange=()=>{$('grid').className='grid c'+$('layout').value};$('sea
 if(location.hash.startsWith('#lan=')){try{const raw=decodeURIComponent(location.hash.slice(5));history.replaceState(null,'',location.pathname+location.search);if(raw.length<5000){const a=JSON.parse(raw);if(Array.isArray(a)&&a.length<=254){const list=a.map(core.normalize).filter(Boolean);if(list.length&&confirm('นำเข้ารายการ '+list.length+' IP จากตัวค้นหาในเครื่องหรือไม่?')){for(const x of list)add(x);note('นำเข้ารายการแล้ว · ยังไม่ได้เชื่อม Cloud')}}}}catch{}}
 render();window.addEventListener('pagehide',()=>run?.abort());
 ;(()=>{
-  const build=311,version='3.1.1',status=document.getElementById('updateStatus'),button=document.getElementById('checkUpdate');
+  const build=312,version='3.1.2',status=document.getElementById('updateStatus'),button=document.getElementById('checkUpdate');
   let busy=false;
   async function check(manual=false){
     if(busy)return;busy=true;button.disabled=true;
