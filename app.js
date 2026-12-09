@@ -3655,7 +3655,21 @@ async function smartShareSendExistingInvitation(recipient,invitation,context){
   const raw=encode(mime).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   if(!active())throw Error('คำเชิญเปลี่ยน กรุณาเริ่มใหม่');
   const response=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{method:'POST',headers:{Authorization:'Bearer '+result.access_token,'Content-Type':'application/json'},body:JSON.stringify({raw}),cache:'no-store'});
-  if(!response.ok)throw Error('ยังส่ง Gmail ไม่สำเร็จ (HTTP '+response.status+') กรุณาตรวจสอบสิทธิ์หรือการเปิด Gmail API');
+  if(!response.ok){
+    let reasons=[];
+    try{
+      const failure=await response.json();
+      reasons=[...(failure?.error?.errors||[]).map(e=>e?.reason),...(failure?.error?.details||[]).map(e=>e?.reason)].filter(x=>typeof x==='string');
+    }catch{}
+    const has=(...codes)=>codes.some(code=>reasons.includes(code));
+    let message='ให้สิทธิ์เข้าใช้งานแล้ว แต่ยังส่งคำเชิญไม่ได้ (HTTP '+response.status+')';
+    if(has('SERVICE_DISABLED','accessNotConfigured'))message+=' · ผู้ดูแลระบบต้องเปิด Gmail API ในโครงการ X-Stage Karaoke';
+    else if(response.status===401||has('ACCESS_TOKEN_SCOPE_INSUFFICIENT','insufficientPermissions'))message+=' · กรุณาอนุญาตสิทธิ์ส่ง Gmail ใหม่';
+    else if(has('domainPolicy','ORG_RESTRICTION_VIOLATION'))message+=' · นโยบายบัญชี Google ไม่อนุญาตให้ส่งผ่านแอป';
+    else if(response.status===429||has('rateLimitExceeded','userRateLimitExceeded','dailyLimitExceeded'))message+=' · Google จำกัดการส่งชั่วคราว กรุณาตรวจสอบโควตาและลองใหม่ภายหลัง';
+    else if(response.status===403)message+=' · ตรวจสอบ Gmail API และสิทธิ์ gmail.send ใน Google Cloud';
+    throw Error(message);
+  }
   const sent=await response.json();
   if(!sent?.id)throw Error('Gmail ยังไม่ยืนยันการส่ง กรุณาตรวจสอบกล่องจดหมายที่ส่งแล้วก่อนลองใหม่');
   return sent.id;
