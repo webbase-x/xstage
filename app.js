@@ -2730,6 +2730,7 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
         state.libraryRootOwnedByMe=!!selectedRoot.ownedByMe;
         state.libraryRootCanShare=!!selectedRoot.capabilities?.canShare;
         state.libraryRootOwnerEmail=String(selectedRoot.owners?.[0]?.emailAddress||'');
+        syncLibraryUserMenu();
         setSharedLibraryGate(false);
         instant=rootCached;
         applyInstantCatalog(instant);
@@ -2779,6 +2780,7 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
       // reappear after a Google Drive permission grant or restored ownership.
       resetNativeCatalogClient();
       state.libraryRootId='';
+      syncLibraryUserMenu();
       if(ui.libraryDriveLink)ui.libraryDriveLink.hidden=true;
       state.catalogPointerId='';
       state.catalogGeneration='';
@@ -2810,6 +2812,7 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
       if(nativeCatalogBridgeAvailable())throw Object.assign(Error('พบหลายคลังเพลงหรือคลังเดิมเข้าไม่ได้ · ระบุโฟลเดอร์หลักในรีโมท Owner'),{code:'CATALOG_LOAD_FAILED'});
       resetNativeCatalogClient();
       state.libraryRootId='';state.manifest=null;state.songs=[];state.shown=[];state.queue=[];
+      syncLibraryUserMenu();
       releaseQueuePreload();renderSongs();renderQueue();hideCatalogLoading();
       setSearchAvailability(false);ui.songTotal.textContent='0 เพลง';
       ui.resultCount.textContent='กรุณาเลือกคลังหลัก';
@@ -3291,6 +3294,7 @@ function resetPrivate({revoke = false, keepAuth = false} = {}) {
   state.songs = [];state.shown = [];state.queue = [];state.history = [];
   state.catalogPointerId='';state.catalogDbDirId='';state.nativeCatalogGrant=null;state.catalogGeneration='';state.catalogCache.clear();
   state.libraryRootId='';state.libraryRootCanShare=false;state.libraryRootOwnedByMe=false;state.libraryRootOwnerEmail='';state.availableLibraries=[];
+  syncLibraryUserMenu();
   if(ui.librarySelect)ui.librarySelect.replaceChildren();
   if(ui.librarySwitcher)ui.librarySwitcher.hidden=true;
   if(ui.libraryDriveLink)ui.libraryDriveLink.hidden=true;
@@ -3464,7 +3468,18 @@ async function smartShareWriteProfile(rootId,token,profile,same){
 function validShareEmail(value){
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value||'').trim());
 }
-function openShareLibraryDialog(){
+function canManageLibraryUsers(){
+  return !!(state.token&&state.accountSub&&state.libraryRootId&&!isRetiredDriveRoot(state.libraryRootId)&&state.libraryRootOwnedByMe&&state.libraryRootCanShare);
+}
+function syncLibraryUserMenu(){
+  const allowed=canManageLibraryUsers();
+  for(const button of [$('pc-share-library'),$('mobile-share-library'),$('mobile-manage-users'),document.querySelector('#xstage-context-menu [data-cmd="share"]')]){
+    if(button){button.hidden=!allowed;button.disabled=!allowed;}
+  }
+  const dialog=$('share-library-dialog');
+  if(!allowed&&dialog?.open)dialog.close();
+}
+function openShareLibraryDialog(mode='invite'){
   const dialog=$('share-library-dialog');
   const email=$('share-library-email');
   const ack=$('share-library-ack');
@@ -3475,15 +3490,24 @@ function openShareLibraryDialog(){
   $('share-library-readers')?.replaceChildren();
   email.value='';
   ack.checked=false;
-  const canShare=!!(state.token&&state.libraryRootId&&state.libraryRootOwnedByMe&&state.libraryRootCanShare);
-  email.disabled=ack.disabled=!canShare;
+  const canShare=canManageLibraryUsers();
+  if(!canShare){syncLibraryUserMenu();setStatus('เฉพาะเจ้าของคลังที่มีสิทธิ์แชร์เท่านั้น','error');return;}
+  const manage=mode==='manage';
+  $('share-library-title').textContent=manage?'จัดการสิทธิ์ผู้ใช้งาน':'เชิญผู้ใช้งาน X-Stage';
+  for(const element of [dialog.querySelector('.share-library-warning'),dialog.querySelector('.share-library-email'),dialog.querySelector('.share-library-ack'),submit,dialog.querySelector(':scope > small')]){
+    if(element)element.hidden=manage;
+  }
+  $('share-library-manage').hidden=!manage;
+  $('share-library-cancel').textContent=manage?'ปิด':'ยกเลิก';
+  email.disabled=ack.disabled=manage||!canShare;
   if($('share-library-manage'))$('share-library-manage').disabled=!canShare;
   submit.disabled=true;
   if(!state.token)status.textContent='กรุณาเข้าสู่ระบบ Google ก่อนแชร์';
   else if(!state.libraryRootOwnedByMe)status.textContent='คลังนี้เป็นคลังที่ผู้อื่นแชร์ให้ จึงไม่สามารถแชร์ต่อจาก X-Stage ได้';
   else if(!state.libraryRootCanShare)status.textContent='บัญชีนี้ไม่มีสิทธิ์แชร์โฟลเดอร์ XStageKaraoke';
   dialog.showModal();
-  if(canShare)setTimeout(()=>email.focus(),30);
+  if(manage)void manageSmartShareReaders();
+  else if(canShare)setTimeout(()=>{if(dialog.open&&!email.hidden&&!email.disabled)email.focus();},30);
 }
 // One-off, explicit consent for invitation management only. Never replace the
 // player's limited token, persist the elevated token or send it to the remote.
@@ -3707,7 +3731,7 @@ async function manageSmartShareReaders(){
   if(!status||!list)return;
   list.replaceChildren();
   try{
-    if(!token||!sub||!rootId)throw Error('กรุณาเข้าสู่ระบบ Google ก่อน');
+    if(!canManageLibraryUsers()||!token||!sub||!rootId)throw Error('เฉพาะเจ้าของคลังที่มีสิทธิ์แชร์เท่านั้น');
     const root=await selectedDriveRootById(rootId,token);
     if(!same()||!root.ownedByMe||!root.capabilities?.canShare)throw Error('เฉพาะเจ้าของคลังเท่านั้น');
     const base='https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(rootId)+'/permissions';
@@ -3757,8 +3781,9 @@ async function manageSmartShareReaders(){
 }
 function setupLibrarySharing(){
   // Drive reader-permission sharing does not require a Google Picker API key.
-  for(const button of [$('pc-share-library'),$('mobile-share-library'),document.querySelector('#xstage-context-menu [data-cmd="share"]')]){
-    if(button){button.hidden=false;button.disabled=false;}
+  syncLibraryUserMenu();
+  for(const event of ['xstage:auth-ready','xstage:auth-cleared','xstage:auth-refreshed','xstage:librarychange']){
+    window.addEventListener(event,syncLibraryUserMenu);
   }
   const dialog=$('share-library-dialog');
   const email=$('share-library-email');
@@ -3773,6 +3798,7 @@ function setupLibrarySharing(){
   $('share-library-cancel')?.addEventListener('click',()=>dialog.close());
   $('pc-share-library')?.addEventListener('click',openShareLibraryDialog);
   $('mobile-share-library')?.addEventListener('click',openShareLibraryDialog);
+  $('mobile-manage-users')?.addEventListener('click',()=>openShareLibraryDialog('manage'));
   submit.addEventListener('click',async()=>{
     if(submit.disabled)return;
     const recipient=email.value.trim(),rootId=state.libraryRootId,account=state.accountSub,token=state.token,authId=state.authId;

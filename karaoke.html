@@ -31,6 +31,10 @@
   logo.onerror=function(){document.documentElement.classList.remove('xstage-uploaded-logo-ready')};
   logo.src='assets/xstage-stage-logo.png';
 })();</script><style>body.xstage-native-tv:not(.xstage-native-auth-pending) #catalog-loading,body.xstage-native-tv #native-catalog-setup{display:none!important}</style>
+<style>
+#mobile-share-library[hidden],#mobile-manage-users[hidden],#pc-share-library[hidden],#xstage-context-menu [data-cmd="share"][hidden],#share-library-dialog [hidden]{display:none!important}
+#mobile-stage-menu #cloud-import-open:not([hidden]){width:100%!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere;text-align:start}
+</style>
 </head>
 <body class="xstage-ui-v2">
   <div class="app-shell">
@@ -116,7 +120,7 @@
             <button type="button" data-cmd="stage">จอร้องแยก</button>
             <button type="button" data-cmd="medley">เมดเลย์</button>
             <button type="button" data-cmd="tools">เครื่องมือและตั้งค่า</button>
-            <button type="button" data-cmd="share">เชิญผู้ใช้งาน</button>
+            <button type="button" data-cmd="share" hidden>เชิญผู้ใช้งาน</button>
             <button type="button" data-cmd="fullscreen">เต็มหน้าจอ</button>
           </div>
           <nav id="mobile-stage-menu" class="mobile-stage-menu" aria-label="เมนูหน้าจอเล็ก" hidden>
@@ -178,7 +182,6 @@
               <summary>06. จัดการคลัง Google Drive</summary>
               <div class="xstage-menu-category-body">
                 <button type="button" id="cloud-import-open" hidden>☁ จัดการคลัง Google Drive</button>
-                <button type="button" id="mobile-share-library">เชิญผู้ใช้งาน</button>
               </div>
             </details>
             <details class="xstage-menu-category" name="xstage-main-menu">
@@ -198,13 +201,15 @@
               </div>
             </details>
             <details class="xstage-menu-category" name="xstage-main-menu">
-              <summary>09. ระบบและบัญชี</summary>
+              <summary>09. บัญชีและสิทธิ์การใช้งาน</summary>
               <div class="xstage-menu-category-body">
                 <div id="mobile-current-account" hidden aria-live="polite" style="min-width:0;padding:8px 12px;text-align:start;overflow-wrap:anywhere">
                   <div style="font-size:.8em;opacity:.8">บัญชี Google ที่เข้าสู่ระบบ</div>
                   <strong id="mobile-current-account-email" style="display:block;line-height:1.4"></strong>
                 </div>
                 <button type="button" id="mobile-login-toggle">เชื่อมต่อ Google Drive</button>
+                <button type="button" id="mobile-share-library" hidden>เชิญผู้ใช้งาน</button>
+                <button type="button" id="mobile-manage-users" hidden>จัดการสิทธิ์ผู้ใช้งาน</button>
                 <button type="button" id="mobile-switch-google">สลับบัญชี Google</button>
                 <button type="button" id="mobile-logout-toggle" hidden>ออกจากระบบ Google</button>
                 <a id="android-tv-apk-download" class="android-tv-apk-download" hidden>ดาวน์โหลด Android APK สำหรับ TV/แท็บเล็ต</a>
@@ -386,7 +391,7 @@
               <input id="share-library-email" type="email" inputmode="email" autocomplete="email" placeholder="name@gmail.com">
             </label>
             <label class="share-library-ack"><input id="share-library-ack" type="checkbox"> ฉันยืนยันว่ามีสิทธิ์แชร์ไฟล์เหล่านี้ และรับผิดชอบเรื่องลิขสิทธิ์ของไฟล์ที่แชร์</label>
-            <button id="share-library-manage" type="button">จัดการผู้ใช้งาน</button>
+            <button id="share-library-manage" type="button">รีเฟรชรายชื่อผู้ใช้งาน</button>
             <div id="share-library-readers"></div>
             <div id="share-library-status" class="share-library-status" role="status" aria-live="polite"></div>
             <div class="share-library-actions">
@@ -634,7 +639,7 @@ document.addEventListener('DOMContentLoaded',function(){
   <script src="cloud-import.js?v=1257-fixed-layout" defer></script>
   <script src="cloud-drive-folders.js?v=1257-recursive-songs-web-shared-library1" defer></script>
   <script src="tv-refresh.js?v=1257-auto-status" defer></script>
-  <script src="app.js?v=1257-shared-account-switch2" defer></script><script src="pc-extensions.js?v=1257-scoped-fx-mirror" defer></script>
+  <script src="app.js?v=1257-account-permission-menu3" defer></script><script src="pc-extensions.js?v=1257-scoped-fx-mirror" defer></script>
   <script src="midi-keyboard-ui.js?v=1257-manual-tv-fit1" defer></script>
   <script src="native-audio-meter.js?v=1257" defer></script>
   <script src="stage-controls.js?v=1257-inline-catalog-setup-1" defer></script>
