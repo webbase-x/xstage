@@ -3648,10 +3648,10 @@ async function smartShareSendExistingInvitation(recipient,invitation,context){
   if(!active()||!confirmed)throw Error('ไม่พบสิทธิ์ผู้รับ กรุณาเริ่มคำเชิญใหม่');
   const encode=text=>{const bytes=new TextEncoder().encode(text);return btoa(Array.from(bytes,b=>String.fromCharCode(b)).join(''));};
   const escapeHtml=value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-  const body='คุณได้รับเชิญให้เข้าใช้งาน X-Stage Karaoke ทั้ง PC, WEB และ APK\\r\\nเข้าสู่ระบบด้วยบัญชี Google ที่ได้รับสิทธิ์: '+recipient+'\\r\\n'+url.href;
+  const body='คุณได้รับเชิญให้เข้าใช้งาน X-Stage Karaoke ทั้ง PC, WEB และ APK\r\nเข้าสู่ระบบด้วยบัญชี Google ที่ได้รับสิทธิ์: '+recipient+'\r\n'+url.href;
   const html='<html><body><h2>คุณได้รับเชิญให้เข้าใช้งาน X-Stage Karaoke</h2><p>เข้าสู่ระบบด้วยบัญชี Google: '+escapeHtml(recipient)+'</p><p><a href="'+escapeHtml(url.href)+'">เปิดใช้งาน X-Stage Karaoke</a></p><p>รองรับ PC, WEB และ APK</p></body></html>';
   const boundary='xstage-invitation-alternative';
-  const mime=['To: '+recipient,'Subject: X-Stage Karaoke invitation','MIME-Version: 1.0','Content-Type: multipart/alternative; boundary="'+boundary+'"','','--'+boundary,'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',encode(body),'--'+boundary,'Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',encode(html),'--'+boundary+'--',''].join('\\r\\n');
+  const mime=['To: '+recipient,'Subject: X-Stage Karaoke invitation','MIME-Version: 1.0','Content-Type: multipart/alternative; boundary="'+boundary+'"','','--'+boundary,'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',encode(body),'--'+boundary,'Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',encode(html),'--'+boundary+'--',''].join('\r\n');
   const raw=encode(mime).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   if(!active())throw Error('คำเชิญเปลี่ยน กรุณาเริ่มใหม่');
   const response=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{method:'POST',headers:{Authorization:'Bearer '+result.access_token,'Content-Type':'application/json'},body:JSON.stringify({raw}),cache:'no-store'});
