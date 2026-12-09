@@ -933,6 +933,14 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void openInvitationBrowser(String rootId) {
+            if (!hostedAuthContractReady || rootId == null || !rootId.matches("[A-Za-z0-9_-]{5,256}")) return;
+            Uri uri = Uri.parse("https://webbase-x.github.io/xstage/karaoke.html")
+                    .buildUpon().appendQueryParameter("sharedLibrary", rootId).build();
+            runOnUiThread(() -> openExternal(uri));
+        }
+
+        @JavascriptInterface
         public boolean isAndroidTvApp() {
             return isTelevisionDevice();
         }
