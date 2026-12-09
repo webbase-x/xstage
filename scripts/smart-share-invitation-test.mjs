@@ -255,7 +255,7 @@ const mailStart=app.indexOf('async function smartShareSendExistingInvitation(');
 const mailEnd=app.indexOf('async function manageSmartShareReaders(',mailStart);
 let mailCalls=[],mailActive=true,mailIdentity={sub:'owner-sub',email_verified:true},mailPermission=receiver;
 const mailScope='https://www.googleapis.com/auth/gmail.send';
-let mailReply={access_token:'mail-token',scope:'openid email '+mailScope};
+let mailReply={access_token:'mail-token',scope:'openid email '+mailScope},mailFailure=null;
 const sendMail=new Function('state','androidTvNativeBridgeReady','google','cfg','smartShareRootFromUrl','googleAccountResponse','smartShareExistingPermission','fetch',
  app.slice(mailStart,mailEnd)+';return smartShareSendExistingInvitation;')(
  {},()=>false,{accounts:{oauth2:{initTokenClient:options=>{
@@ -265,7 +265,7 @@ const sendMail=new Function('state','androidTvNativeBridgeReady','google','cfg',
  }}}},{googleClientId:'mock-client'},href=>new URL(href).searchParams.get('sharedLibrary'),
  async()=>({ok:true,json:async()=>mailIdentity}),
  async(root,token,recipient)=>{assert.equal(root,'root123');assert.equal(token,'owner-token');assert.equal(recipient,'reader@example.test');return mailPermission;},
- async(url,opts)=>{mailCalls.push({url,opts});return {ok:true,json:async()=>({id:'sent123'})};}
+ async(url,opts)=>{mailCalls.push({url,opts});return mailFailure||{ok:true,json:async()=>({id:'sent123'})};}
 );
 const mailContext={rootId:'root123',account:'owner-sub',token:'owner-token',active:()=>mailActive};
 const mailLink=smartShareInvitation('root123',profile);
@@ -290,3 +290,12 @@ await assert.rejects(()=>sendMail('reader@example.test',mailLink,mailContext),/�
 await assert.rejects(()=>sendMail('reader@example.test','https://example.test/?sharedLibrary=root123',mailContext),/ไม่ถูกต้อง/);
 assert.equal(mailCalls.length,1);
 console.log('PASS: existing recipient Gmail invitation, safe MIME, verified owner and retained Drive permission');
+
+mailReply={access_token:'mail-token',scope:'openid email '+mailScope};
+for(const [reason,expected] of [['SERVICE_DISABLED',/เปิด Gmail API/],['accessNotConfigured',/เปิด Gmail API/],['ACCESS_TOKEN_SCOPE_INSUFFICIENT',/อนุญาตสิทธิ์ส่ง Gmail ใหม่/],['domainPolicy',/นโยบายบัญชี Google/],['rateLimitExceeded',/จำกัดการส่ง/]]){
+  mailFailure={ok:false,status:403,json:async()=>({error:{details:[{reason}]}})};
+  const before=mailCalls.length;
+  await assert.rejects(()=>sendMail('reader@example.test',mailLink,mailContext),expected);
+  assert.equal(mailCalls.length,before+1);
+}
+console.log('PASS: Gmail 403 diagnostic distinctions; no automatic retry');
