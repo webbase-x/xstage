@@ -26,14 +26,16 @@ class NsdServiceManager(private val ctx: Context) {
     @Volatile private var released = false
 
     fun acquireMulticastLock() {
-        val wifi = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         synchronized(stateLock) {
-            if (released || multicastLock != null) return
+            if (released) return
             try {
-                multicastLock = wifi.createMulticastLock("xstage_mirror_mdns").apply {
+                if (multicastLock?.isHeld == true) return
+                val wifi = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+                    ?: throw IllegalStateException("Wi-Fi service unavailable")
+                val lock = multicastLock ?: wifi.createMulticastLock("xstage_mirror_mdns").apply {
                     setReferenceCounted(false)
-                    acquire()
-                }
+                }.also { multicastLock = it }
+                lock.acquire()
             } catch (e: RuntimeException) {
                 Log.w(TAG, "Unable to acquire multicast lock", e)
             }
