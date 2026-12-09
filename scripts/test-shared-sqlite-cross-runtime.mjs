@@ -150,7 +150,7 @@ print('PASS: PC sees exactly the same 2 songs/IDs/paths as Online with no DB wri
       assert.equal(invitationFns.smartShareReadInvitation(pcUrl,null).profile,null);
     }
     assert.equal(await share(email),true);
-    assert.deepEqual(await share(email),{alreadyShared:true});
+    assert.deepEqual(await share(email),{alreadyShared:true,profilePersisted:true,invitation:invitationFns.smartShareInvitation(rootId,currentProfile)});
     assert.equal(grants,1);
     assert.deepEqual(storedProfile,currentProfile);
     const readerAccess=new Function('selectedDriveRootById',slice('async function smartShareRootAccess(','async function pollPublishedCatalog(')+';return smartShareRootAccess;')(getRoot);
