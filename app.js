@@ -3536,13 +3536,23 @@ async function shareLibraryWithEmail(email){
   );
   if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาตรวจสิทธิ์เดิมก่อนลองใหม่');
   if(!response.ok){
-    let message='';
-    try{const body=await response.json();message=String(body?.error?.message||'');}catch{}
-    if(response.status===403&&/sharingRateLimitExceeded/i.test(message))throw Error('Google จำกัดความถี่การแชร์ชั่วคราว กรุณาลองใหม่ภายหลัง');
-    if(response.status===403)throw Error(message||'บัญชี Google นี้ไม่อนุญาตให้แชร์โฟลเดอร์นี้');
-    if(response.status===400)throw Error(message||'อีเมลผู้รับหรือการตั้งค่าการแชร์ไม่ถูกต้อง');
-    throw Error(message||`แชร์ไม่สำเร็จ (HTTP ${response.status})`);
+    let message='',reason='';
+    try{const body=await response.json();message=String(body?.error?.message||'');reason=(body?.error?.errors||[]).map(e=>e.reason).join(' ');}catch{}
+    if(response.status===403&&/sharingRateLimitExceeded/i.test(reason+' '+message))throw Error('Google จำกัดความถี่การเชิญชั่วคราว กรุณาลองใหม่ภายหลัง');
+    if(response.status===403&&/appNotAuthorizedToFile|write access to the child file|affected by the operation on the parent/i.test(reason+' '+message)){
+      // drive.file cannot grant itself write access to unapproved descendants.
+      // Native Drive can apply inherited reader access; do not create direct
+      // grants on children (which would survive revocation of the root).
+      throw Object.assign(Error('ยังให้สิทธิ์ไม่สำเร็จ: Google ไม่อนุญาตให้แอปกำหนดสิทธิ์ไฟล์ย่อยบางรายการ กรุณาเปิดโฟลเดอร์หลักใน Google Drive ให้สิทธิ์ผู้ดูแก่ Gmail นี้ แล้วกลับมากดเชิญอีกครั้งเพื่อตรวจสอบ'),{shareDriveUrl:'https://drive.google.com/drive/folders/'+encodeURIComponent(rootId)});
+    }
+    if(response.status===403)throw Error('Google ไม่อนุญาตให้บัญชีนี้เชิญผู้ใช้งาน กรุณาตรวจสอบสิทธิ์ของเจ้าของคลัง');
+    if(response.status===400)throw Error('อีเมลหรือการตั้งค่าสิทธิ์ไม่ถูกต้อง กรุณาตรวจสอบแล้วลองใหม่');
+    throw Error('ยังให้สิทธิ์ไม่สำเร็จ กรุณาลองใหม่ (HTTP '+response.status+')');
   }
+  // A successful POST is not enough: read back the recipient's root grant.
+  // Never retry the mutation blindly if the verification is interrupted.
+  const confirmed=await smartShareExistingPermission(rootId,token,recipient,same);
+  if(!confirmed)throw Error('ยังยืนยันสิทธิ์ผู้ใช้งานไม่ได้ กรุณากดเชิญอีกครั้งเพื่อตรวจสอบสิทธิ์เดิม');
   return outcome(false);
 }
 async function manageSmartShareReaders(){
@@ -3614,10 +3624,10 @@ function setupLibrarySharing(){
   $('mobile-share-library')?.addEventListener('click',openShareLibraryDialog);
   submit.addEventListener('click',async()=>{
     if(submit.disabled)return;
-    submit.dataset.busy='1';submit.disabled=true;status.textContent='กำลังแชร์…';
+    submit.dataset.busy='1';submit.disabled=true;status.textContent='กำลังให้สิทธิ์ผู้ใช้งาน…';
     try{
       const result=await shareLibraryWithEmail(email.value);
-      status.textContent=result?.alreadyShared?'บัญชีนี้มีสิทธิ์อยู่แล้ว · ใช้คลังเดิมได้โดยไม่ต้องแชร์ซ้ำ':'แชร์สำเร็จ · Google Drive ส่งลิงก์เปิดคลังไปยังอีเมลที่ระบุ';
+      status.textContent=result?.alreadyShared?'ผู้ใช้งานมีสิทธิ์โฟลเดอร์หลักอยู่แล้ว · เข้าสู่ระบบด้วย Gmail ที่ระบุ':'ให้สิทธิ์โฟลเดอร์หลักสำเร็จ · ผู้รับเข้าใช้งาน X-Stage ด้วย Gmail ที่ระบุและอนุญาตการเข้าถึง Google Drive';
       if(result?.profilePersisted===false){
         status.append(document.createTextNode(' · ไม่สามารถบันทึกโปรไฟล์บน Drive ได้ แต่ลิงก์นี้มีค่าปัจจุบันของผู้แชร์ · '));
         const copy=document.createElement('button');
@@ -3630,7 +3640,13 @@ function setupLibrarySharing(){
       }
       email.value='';ack.checked=false;
     }catch(error){
-      status.textContent=error?.message||'แชร์ไม่สำเร็จ';
+      status.textContent=error?.message||'ยังให้สิทธิ์ไม่สำเร็จ';
+      if(error?.shareDriveUrl){
+        const open=document.createElement('a');
+        open.href=error.shareDriveUrl;open.target='_blank';open.rel='noopener noreferrer';
+        open.textContent='เปิดโฟลเดอร์ใน Google Drive';
+        status.append(document.createTextNode(' · '),open);
+      }
     }finally{
       delete submit.dataset.busy;sync();
     }
@@ -6106,7 +6122,7 @@ function ensureAndroidTvQrLibrary(){
     if(stale)stale.remove();
     const script=document.createElement('script');
     script.id='xstage-qrcode';
-    script.src='./assets/vendor/qrcode.min.js?v=1254';
+    script.src='./assets/vendor/qrcode.min.js?v=1255';
     script.async=true;
     let done=false;
     const finish=error=>{

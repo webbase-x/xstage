@@ -157,9 +157,9 @@
   async function ensureRemoteLibraries(){
     if(typeof Peer==='function'&&typeof QRCode!=='undefined')return;
     remoteLibrariesPromise ||= (async()=>{
-      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1254','xstage-peerjs',()=>typeof Peer==='function');
+      await loadRemoteScript('./assets/vendor/peerjs.min.js?v=1255','xstage-peerjs',()=>typeof Peer==='function');
       if(typeof window.XStageEnsureQrLibrary==='function')await window.XStageEnsureQrLibrary();
-      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1254','xstage-qrcode',()=>typeof QRCode!=='undefined');
+      else await loadRemoteScript('./assets/vendor/qrcode.min.js?v=1255','xstage-qrcode',()=>typeof QRCode!=='undefined');
     })();
     try{await remoteLibrariesPromise;}
     catch(error){remoteLibrariesPromise=null;throw error;}
@@ -657,7 +657,7 @@
       }else if(action==='share-library'){
         const email=String(value||'').trim();
         if(typeof shareLibraryWithEmail!=='function')throw Error('ระบบแชร์คลังยังไม่พร้อม');
-        await shareLibraryWithEmail(email);adminResult(entry,action,true,'แชร์คลังให้ '+email+' แล้ว');return;
+        const result=await shareLibraryWithEmail(email);adminResult(entry,action,true,result?.alreadyShared?'ผู้ใช้งานมีสิทธิ์โฟลเดอร์หลักอยู่แล้ว':'ให้สิทธิ์โฟลเดอร์หลักสำเร็จ · ผู้รับเข้าสู่ระบบด้วย Gmail ที่ระบุ');return;
       }else if(action==='qr-pause'){pausePairing();adminResult(entry,action,true,'พัก QR แล้ว · ผู้ใช้เดิมยังเชื่อมต่ออยู่');return;}
       else if(action==='qr-resume'){await resumePairing();adminResult(entry,action,true,'เปิด QR ใหม่แล้ว');return;}
       else {const message=applyOwnerSetting(action,value);if(!message)throw Error('ไม่รู้จักคำสั่งผู้ดูแล');adminResult(entry,action,true,message);broadcastStatus();return;}
