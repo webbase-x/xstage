@@ -2659,11 +2659,13 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
   if (!account.email_verified || !account.sub) throw Error('ไม่สามารถยืนยันบัญชี Google ได้');
   if (expectedSub && account.sub!==expectedSub) throw Error('บัญชี Google ไม่ตรงกับเซสชันเดิม กรุณาเข้าสู่ระบบอีกครั้ง');
   if (authId !== state.authId) return;
+  const invitation=smartShareReadInvitation(location.href,smartShareSessionStore());
+  const invitedRootId=invitation?.root||'';
 
   // A new short-lived token for the SAME account must not reset the player,
   // downloaded audio, search results or queue. Only the credential changes.
   if (androidTvCatalogRetryPending||state.nativeCatalogSetupRequired) reuseExistingSession=false;
-  if (reuseExistingSession && state.token && state.accountSub===account.sub && state.libraryRootId && !isRetiredDriveRoot(state.libraryRootId)) {
+  if (reuseExistingSession && !invitedRootId && state.token && state.accountSub===account.sub && state.libraryRootId && !isRetiredDriveRoot(state.libraryRootId)) {
     if(fullReadGranted){fullDriveReadToken=token;rememberFullDriveRead(account.sub);}
     state.token=token;
     state.tokenExpiresAt=tokenExpiresAt;
@@ -2679,7 +2681,7 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
     return;
   }
   // Switch account only after Google confirms the new immutable account ID.
-  if(state.accountSub && state.accountSub!==account.sub)resetPrivate({revoke:false,keepAuth:true});
+  if(state.accountSub && (state.accountSub!==account.sub||(invitedRootId&&state.libraryRootId&&state.libraryRootId!==invitedRootId)))resetPrivate({revoke:false,keepAuth:true});
   if(state.token && state.token!==token)state.catalogCache.clear();
   // Authentication is complete. Activate the account immediately.
   if(fullReadGranted){fullDriveReadToken=token;rememberFullDriveRead(account.sub);}
@@ -2703,8 +2705,6 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
   showCatalogLoading('เข้าสู่ระบบสำเร็จ','กำลังตรวจฐานเพลงในเครื่อง…',6);
 
   // Verify the remembered Folder ID before showing its account-scoped cache.
-  const invitation=smartShareReadInvitation(location.href,smartShareSessionStore());
-  const invitedRootId=invitation?.root||'';
   const preferredRootId=invitedRootId||readPreferredLibraryRoot(account.sub);
   let instant=null;
   if(authId!==state.authId)return;
@@ -2737,7 +2737,7 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
     }
     const discovered=await rootsTask;
     if(authId!==state.authId)return;
-    if(invitedRootId&&!selectedRoot)throw Error('บัญชีนี้ยังไม่ได้รับสิทธิ์เปิดคลังที่แชร์ · ตรวจบัญชี Google และสิทธิ์ Drive');
+    if(invitedRootId&&!selectedRoot)throw Object.assign(Error('บัญชี '+(account.email||'Google')+' ยังเปิดคลังที่ได้รับเชิญไม่ได้ · ตรวจว่าบัญชีนี้ได้รับสิทธิ์และอนุญาตการอ่าน Google Drive แล้ว'),{code:'SHARED_LIBRARY_ACCESS_REQUIRED'});
     if(discovered.error&&!selectedRoot)throw discovered.error;
     const defaultRoots=(discovered.roots||[]).filter(root=>!isRetiredDriveRoot(root.id));
     // Other devices can discover custom-named shared roots using the profile
@@ -2941,7 +2941,7 @@ async function openDrive(token, authId, tokenExpiresAt=0, expectedSub='', reuseE
     if(authId!==state.authId||state.libraryRootId!==root.id)return;
     if(sharedProfile&&!root.ownedByMe)smartShareApplyProfile(sharedProfile);
     if(!root.ownedByMe)void refreshSharedFonts(sharedProfile);
-    if(invitedRootId===root.id&&invitation)smartShareConsumeInvitation();
+    if(invitedRootId===root.id&&invitation)smartShareConsumeInvitation(invitation);
     if(nativeCatalogBridgeAvailable()){
       if(typeof window.XStageAndroid.catalogOpenCached==='function'){
         let cached=null;
@@ -3156,7 +3156,7 @@ function googleAuthErrorMessage(error){
   return 'เข้าสู่ระบบ Google ไม่สำเร็จ · กรุณาตรวจอินเทอร์เน็ต การอนุญาต Pop-up และการตั้งค่า OAuth แล้วลองอีกครั้ง';
 }
 
-function login({automatic=false,remembered=false} = {}) {
+function login({automatic=false,remembered=false,switchAccount=false} = {}) {
   if(webGoogleAuthFlow?.phase==='verifying'){
     setStatus('ได้รับสิทธิ์จาก Google แล้ว · กำลังตรวจสอบบัญชีและคลังเพลง…');
     return;
@@ -3197,7 +3197,10 @@ function login({automatic=false,remembered=false} = {}) {
   },12_000);
   try {
     const knownAccount=(automatic||remembered)?rememberedGoogleAccount():null;
-    const restoreRead=rememberedFullDriveRead(knownAccount?.sub)||(!automatic&&!!smartShareReadInvitation(location.href,smartShareSessionStore()));
+    const sharedInvitation=smartShareReadInvitation(location.href,smartShareSessionStore());
+    // Invitees need access to existing files, not only files created by this app.
+    // Request the existing read-only scope on deliberate login, never via timer.
+    const restoreRead=rememberedFullDriveRead(knownAccount?.sub)||(!automatic&&(!!sharedInvitation||switchAccount));
     const client = google.accounts.oauth2.initTokenClient({
       client_id:cfg.googleClientId,
       scope:'openid email https://www.googleapis.com/auth/drive.file'+(restoreRead?' '+DRIVE_READ_SCOPE:''),
@@ -3220,9 +3223,14 @@ function login({automatic=false,remembered=false} = {}) {
         if(restoreRead&&!String(result.scope||'').split(/\s+/).includes(DRIVE_FILE_SCOPE)){
           finish();setStatus('Google ยังไม่ได้ให้สิทธิ์ไฟล์ของแอป · กรุณาเข้าสู่ระบบด้วยบัญชีเดิมและอนุญาตสิทธิ์ที่จำเป็น','error');return;
         }
+        if(sharedInvitation&&!fullReadGranted){
+          finish();setStatus('กรุณาอนุญาตสิทธิ์อ่าน Google Drive เพื่อเปิดคลังที่ได้รับเชิญ · ไม่ต้องสร้างฐานหรือเลือกโฟลเดอร์ใหม่','error');return;
+        }
         // Never persist a broad-scope token in the pending login store.
         if(!restoreRead)savePendingAuth(result.access_token,expiresAt);
         const known=knownAccount;
+        const previousSub=state.accountSub;
+        const previousToken=state.token;
         try { await openDrive(result.access_token,authId,expiresAt,known?.sub||'',true,fullReadGranted); }
         catch (e) {
           if (authId === state.authId) {
@@ -3231,7 +3239,11 @@ function login({automatic=false,remembered=false} = {}) {
               setStatus('เข้าสู่ระบบบัญชีผู้รับเชิญแล้ว · กรุณาเปิดคลังที่แชร์','success');
               return;
             }
-            if(state.token&&state.accountSub&&state.tokenExpiresAt>Date.now()+AUTH_EXPIRY_MARGIN_MS){
+            if(sharedInvitation&&state.token===result.access_token&&state.accountSub){
+              clearPendingAuth();hideCatalogLoading();setSearchAvailability(false);
+              setStatus('เข้าสู่ระบบ '+ui.account.textContent+' แล้ว แต่เปิดคลังที่ได้รับเชิญไม่สำเร็จ: '+e.message,'error');return;
+            }
+            if(state.token&&state.token===previousToken&&state.accountSub===previousSub&&state.tokenExpiresAt>Date.now()+AUTH_EXPIRY_MARGIN_MS){
               clearPendingAuth();setStatus('การเชื่อมต่อ Google ใหม่ไม่สำเร็จ · เพลงและคิวเดิมยังอยู่: '+e.message,'error');return;
             }
             clearActiveAuth();resetPrivate({keepAuth:true});
@@ -3351,7 +3363,21 @@ function smartShareApplyProfile(profile){
   if(profile.repeat!==undefined){ui.repeat.checked=profile.repeat;player.loop=profile.repeat;}
   if(profile.visualScale!==undefined){state.visualScale=profile.visualScale;ui.stage.style.setProperty('--xstage-visual-scale',String(profile.visualScale));}
 }
-function smartShareConsumeInvitation(){
+function smartShareRememberSwitchTarget(root,profile=null){
+  if(!/^[A-Za-z0-9_-]{5,256}$/.test(String(root||''))||isRetiredDriveRoot(root))return;
+  try{sessionStorage.setItem('xstage-smart-share-switch-target',JSON.stringify({root,profile:profile?smartShareSafeProfile(profile):null}));}catch{}
+}
+function smartShareRestoreSwitchTarget(){
+  const storage=smartShareSessionStore();
+  if(smartShareReadInvitation(location.href,storage))return;
+  try{
+    const target=JSON.parse(storage.getItem('xstage-smart-share-switch-target')||'null');
+    if(target&&/^[A-Za-z0-9_-]{5,256}$/.test(target.root)&&!isRetiredDriveRoot(target.root))
+      storage.setItem('xstage-smart-share-pending',JSON.stringify({root:target.root,profile:target.profile?smartShareSafeProfile(target.profile):null,at:Date.now()}));
+  }catch{}
+}
+function smartShareConsumeInvitation(invitation){
+  if(invitation)smartShareRememberSwitchTarget(invitation.root,invitation.profile);
   try{sessionStorage.removeItem('xstage-smart-share-pending');}catch{}
   try{const url=new URL(location.href);url.searchParams.delete('sharedLibrary');url.searchParams.delete('profile');history.replaceState(history.state,'',url.href);}catch{}
 }
@@ -6822,6 +6848,7 @@ function startManualGoogleLogin(){
   }
   // Explicit tap: reuse the last verified Google account and existing Drive
   // consent. Sign out first to deliberately choose a different account.
+  if(!state.token)smartShareRestoreSwitchTarget();
   login({remembered:!!rememberedGoogleAccount()});
 }
 ui.login.addEventListener('click',startManualGoogleLogin);ui.gateLogin.addEventListener('click',startManualGoogleLogin);
@@ -6834,7 +6861,16 @@ googleSwitchButton?.addEventListener('click',()=>{
   // A different Google account is never selected as part of silent renewal.
   rememberLogin(false);clearActiveAuth();clearPendingAuth();
   syncRememberedAccountChooser();
-  login({remembered:false});
+  smartShareRestoreSwitchTarget();
+  login({remembered:false,switchAccount:true});
+});
+$('mobile-switch-google')?.addEventListener('click',()=>{
+  if(androidTvNativeBridgeReady()){
+    setStatus('กรุณาออกจากระบบ Google แล้วเข้าสู่ระบบด้วยบัญชีผู้รับเชิญ','error');return;
+  }
+  if(state.libraryRootId)smartShareRememberSwitchTarget(state.libraryRootId);
+  smartShareRestoreSwitchTarget();
+  login({remembered:false,switchAccount:true});
 });
 window.addEventListener('xstage:auth-ready',syncRememberedAccountChooser);
 window.addEventListener('xstage:auth-cleared',syncRememberedAccountChooser);
@@ -6848,6 +6884,7 @@ ui.logout.addEventListener('click',()=>{
     setAndroidTvStageAccess(false);
     try{window.XStageAndroid.logoutGoogle?.();}catch{}
   }
+  if(state.libraryRootId&&!state.libraryRootOwnedByMe)smartShareRememberSwitchTarget(state.libraryRootId);
   resetPrivate({revoke:true});
   window.dispatchEvent(new Event('xstage:auth-cleared'));
   syncLoginGateState();
