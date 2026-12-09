@@ -130,6 +130,8 @@ print('PASS: PC sees exactly the same 2 songs/IDs/paths as Online with no DB wri
       assert.equal(opts.headers.Authorization,'Bearer owner-token');
       if(opts.method==='POST'){
         assert.equal(permission,null,'one grant per recipient');
+        assert.equal(new URL(url).searchParams.get('sendNotificationEmail'),'false');
+        assert.equal(new URL(url).searchParams.has('emailMessage'),false);
         const body=JSON.parse(opts.body);
         assert.deepEqual(body,{type:'user',role:'reader',emailAddress:email});
         permission={id:'reader1',...body};grants++;
@@ -149,7 +151,7 @@ print('PASS: PC sees exactly the same 2 songs/IDs/paths as Online with no DB wri
       assert.equal(invitationFns.smartShareReadInvitation(pcUrl,null).root,rootId);
       assert.equal(invitationFns.smartShareReadInvitation(pcUrl,null).profile,null);
     }
-    assert.equal(await share(email),true);
+    assert.deepEqual(await share(email),{alreadyShared:false,profilePersisted:true,invitation:invitationFns.smartShareInvitation(rootId,currentProfile)});
     assert.deepEqual(await share(email),{alreadyShared:true,profilePersisted:true,invitation:invitationFns.smartShareInvitation(rootId,currentProfile)});
     assert.equal(grants,1);
     assert.deepEqual(storedProfile,currentProfile);
