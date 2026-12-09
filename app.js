@@ -3459,6 +3459,68 @@ function openShareLibraryDialog(){
   dialog.showModal();
   if(canShare)setTimeout(()=>email.focus(),30);
 }
+// One-off, explicit consent for invitation management only. Never replace the
+// player's limited token, persist the elevated token or send it to the remote.
+async function smartShareWithAdditionalConsent(email,context,progress=()=>{}){
+  const {rootId,account,token,authId,active}=context;
+  const same=()=>active()&&state.libraryRootId===rootId&&state.accountSub===account&&state.token===token&&state.authId===authId&&state.libraryRootOwnedByMe&&state.libraryRootCanShare&&!isRetiredDriveRoot(rootId);
+  if(!same()||!validShareEmail(email))throw Error('บัญชี คลัง หรือคำเชิญเปลี่ยน กรุณาเริ่มใหม่');
+  if(androidTvNativeBridgeReady())throw Error('กรุณาอนุญาตผ่าน X-Stage บนเบราว์เซอร์ปกติ');
+  if(typeof google==='undefined'||!google.accounts?.oauth2?.initTokenClient||!cfg.googleClientId)throw Error('Google Sign-In ยังไม่พร้อม');
+  const scope='https://www.googleapis.com/auth/drive';
+  const result=await new Promise((resolve,reject)=>{
+    let done=false;
+    const finish=(err,value)=>{if(done)return;done=true;clearTimeout(timer);err?reject(err):resolve(value);};
+    const timer=setTimeout(()=>finish(Error('ยังไม่ได้รับการอนุญาตจาก Google กรุณาลองใหม่')),90000);
+    try{
+      const client=google.accounts.oauth2.initTokenClient({
+        client_id:cfg.googleClientId,scope:'openid email '+scope,include_granted_scopes:false,
+        callback:r=>r?.error||!r?.access_token?finish(Error('Google ยังไม่อนุญาตสิทธิ์เพิ่มเติม')):finish(null,r),
+        error_callback:()=>finish(Error('ยกเลิกหรือเปิดหน้าต่างอนุญาต Google ไม่สำเร็จ'))
+      });
+      client.requestAccessToken({prompt:'consent',...(state.libraryRootOwnerEmail?{login_hint:state.libraryRootOwnerEmail}:{})});
+    }catch{finish(Error('เปิดหน้าต่างอนุญาต Google ไม่สำเร็จ'));}
+  });
+  if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาเริ่มใหม่');
+  if(!String(result.scope||'').split(/\s+/).includes(scope))throw Error('Google ยังไม่ได้ให้สิทธิ์จัดการ Drive เพิ่มเติม');
+  const expiresIn=Number(result.expires_in);
+  if(!Number.isFinite(expiresIn)||expiresIn<120)throw Error('สิทธิ์เพิ่มเติมมีอายุไม่เพียงพอ');
+  const expiresAt=Date.now()+Math.min(expiresIn,3600)*1000;
+  const current=()=>same()&&Date.now()<expiresAt-15000;
+  const response=await googleAccountResponse(result.access_token);
+  if(!response.ok)throw Error('ตรวจบัญชี Google ที่อนุญาตเพิ่มเติมไม่สำเร็จ');
+  const identity=await response.json();
+  if(!current()||identity.sub!==account||identity.email_verified!==true)throw Error('บัญชี Google ไม่ตรงกับเจ้าของคลังหรือคำเชิญถูกยกเลิก');
+  progress('กำลังตรวจสอบโฟลเดอร์และสิทธิ์ที่สืบทอด…');
+  return shareLibraryWithEmail(email,{accessToken:result.access_token,active:current,audit:smartShareAuditInheritance});
+}
+// Audit only folders below the selected root. Drive inheritance is normally
+// automatic; never disable a limited-access policy or follow shortcut targets.
+async function smartShareAuditInheritance(rootId,token,same){
+  const todo=[rootId],seen=new Set([rootId]);
+  for(let i=0;i<todo.length;i++){
+    const parent=todo[i],pages=new Set();let page='';
+    do{
+      if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาเริ่มใหม่');
+      const params=new URLSearchParams({q:"'"+parent+"' in parents and trashed=false and mimeType='application/vnd.google-apps.folder'",fields:'nextPageToken,incompleteSearch,files(id,parents,mimeType,inheritedPermissionsDisabled)',pageSize:'1000'});
+      if(page)params.set('pageToken',page);
+      const r=await googleFetch('https://www.googleapis.com/drive/v3/files?'+params,{headers:requestHeaders(token),cache:'no-store'},'ตรวจสิทธิ์โฟลเดอร์ย่อย');
+      if(!same()||!r.ok)throw Error('ยังตรวจสอบโฟลเดอร์ย่อยไม่ครบ กรุณาลองใหม่');
+      const body=await r.json();
+      if(body.incompleteSearch||!Array.isArray(body.files))throw Error('Google ส่งรายการโฟลเดอร์ไม่ครบ');
+      for(const folder of body.files){
+        if(!/^[A-Za-z0-9_-]{5,256}$/.test(folder.id)||!folder.parents?.includes(parent)||folder.mimeType!=='application/vnd.google-apps.folder'||seen.has(folder.id))throw Error('โครงสร้างโฟลเดอร์ไม่ถูกต้อง');
+        if(folder.inheritedPermissionsDisabled===true)throw Error('พบโฟลเดอร์จำกัดการเข้าถึง กรุณาตรวจสอบสิทธิ์เฉพาะโฟลเดอร์นี้ใน Google Drive ก่อนเชิญ');
+        seen.add(folder.id);todo.push(folder.id);
+        if(todo.length>300000)throw Error('มีโฟลเดอร์มากเกินขีดจำกัดการตรวจสอบ');
+      }
+      page=body.nextPageToken||'';
+      if(typeof page!=='string'||(page&&pages.has(page)))throw Error('Google ส่งหน้ารายการไม่ถูกต้อง');
+      if(page)pages.add(page);
+    }while(page);
+  }
+  if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาเริ่มใหม่');
+}
 // Drive permissions are the shared source of truth for WEB and Android.
 async function smartShareExistingPermission(rootId,token,recipient,same){
   const base='https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(rootId)+'/permissions';
@@ -3486,23 +3548,24 @@ async function smartShareExistingPermission(rootId,token,recipient,same){
   if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
   return match;
 }
-async function shareLibraryWithEmail(email){
+async function shareLibraryWithEmail(email,additional=null){
   if(!state.token)throw Error('กรุณาเข้าสู่ระบบ Google ก่อนแชร์');
   if(!state.libraryRootId||!state.libraryRootOwnedByMe||!state.libraryRootCanShare)
     throw Error('บัญชีนี้ไม่มีสิทธิ์แชร์คลังเพลง');
   const recipient=String(email||'').trim();
   if(!validShareEmail(recipient))throw Error('กรุณากรอกอีเมล Google ของผู้รับให้ถูกต้อง');
-  const rootId=state.libraryRootId,token=state.token,account=state.accountSub;
+  const rootId=state.libraryRootId,baseToken=state.token,token=additional?.accessToken||baseToken,account=state.accountSub;
   const profile=smartShareSafeProfile({volume:Number(ui.volume.value),speed:Number(ui.speed.value),repeat:ui.repeat.checked,visualScale:state.visualScale,fontId:window.XStageBrowserMidi?.fontStatus()?.selectedId,fontFolderId:window.XStageDriveFolders?.readSelections?.(account,rootId)?.soundfont?.id});
   const root=await selectedDriveRootById(rootId,token);
   if(!root.ownedByMe||!root.capabilities?.canShare)throw Error('ไม่มีสิทธิ์แชร์คลังนี้');
   await verifyExistingWebLibrary(rootId,token);
-  if(state.libraryRootId!==rootId||state.token!==token||state.accountSub!==account)throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
-  const same=()=>state.libraryRootId===rootId&&state.token===token&&state.accountSub===account;
+  const same=()=>state.libraryRootId===rootId&&state.token===baseToken&&state.accountSub===account&&(!additional||additional.active());
+  if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
+  if(additional)await additional.audit(rootId,token,same);
   const existing=await smartShareExistingPermission(rootId,token,recipient,same);
   let profilePersisted=true;
   try{
-    await smartShareWriteProfile(rootId,token,profile,same);
+    await smartShareWriteProfile(rootId,baseToken,profile,same);
   }catch(error){
     if(!same())throw Error('บัญชีหรือคลังเปลี่ยน กรุณาลองใหม่');
     // A readable/shared root can reject an optional profile write under drive.file.
@@ -3543,7 +3606,7 @@ async function shareLibraryWithEmail(email){
       // drive.file cannot grant itself write access to unapproved descendants.
       // Native Drive can apply inherited reader access; do not create direct
       // grants on children (which would survive revocation of the root).
-      throw Object.assign(Error('ยังให้สิทธิ์ไม่สำเร็จ: Google ไม่อนุญาตให้แอปกำหนดสิทธิ์ไฟล์ย่อยบางรายการ กรุณาเปิดโฟลเดอร์หลักใน Google Drive ให้สิทธิ์ผู้ดูแก่ Gmail นี้ แล้วกลับมากดเชิญอีกครั้งเพื่อตรวจสอบ'),{shareDriveUrl:'https://drive.google.com/drive/folders/'+encodeURIComponent(rootId)});
+      throw Object.assign(Error('ยังให้สิทธิ์ไม่สำเร็จ: Google ไม่อนุญาตให้แอปกำหนดสิทธิ์ไฟล์ย่อยบางรายการ กรุณาเปิดโฟลเดอร์หลักใน Google Drive ให้สิทธิ์ผู้ดูแก่ Gmail นี้ แล้วกลับมากดเชิญอีกครั้งเพื่อตรวจสอบ'),{shareDriveUrl:'https://drive.google.com/drive/folders/'+encodeURIComponent(rootId),additionalConsent:!additional});
     }
     if(response.status===403)throw Error('Google ไม่อนุญาตให้บัญชีนี้เชิญผู้ใช้งาน กรุณาตรวจสอบสิทธิ์ของเจ้าของคลัง');
     if(response.status===400)throw Error('อีเมลหรือการตั้งค่าสิทธิ์ไม่ถูกต้อง กรุณาตรวจสอบแล้วลองใหม่');
@@ -3624,9 +3687,11 @@ function setupLibrarySharing(){
   $('mobile-share-library')?.addEventListener('click',openShareLibraryDialog);
   submit.addEventListener('click',async()=>{
     if(submit.disabled)return;
+    const recipient=email.value.trim(),rootId=state.libraryRootId,account=state.accountSub,token=state.token,authId=state.authId;
+    const active=()=>dialog.open&&ack.checked&&email.value.trim()===recipient;
     submit.dataset.busy='1';submit.disabled=true;status.textContent='กำลังให้สิทธิ์ผู้ใช้งาน…';
-    try{
-      const result=await shareLibraryWithEmail(email.value);
+    const showResult=result=>{
+      if(!active())return;
       status.textContent=result?.alreadyShared?'ผู้ใช้งานมีสิทธิ์โฟลเดอร์หลักอยู่แล้ว · เข้าสู่ระบบด้วย Gmail ที่ระบุ':'ให้สิทธิ์โฟลเดอร์หลักสำเร็จ · ผู้รับเข้าใช้งาน X-Stage ด้วย Gmail ที่ระบุและอนุญาตการเข้าถึง Google Drive';
       if(result?.profilePersisted===false){
         status.append(document.createTextNode(' · ไม่สามารถบันทึกโปรไฟล์บน Drive ได้ แต่ลิงก์นี้มีค่าปัจจุบันของผู้แชร์ · '));
@@ -3639,15 +3704,37 @@ function setupLibrarySharing(){
         status.append(copy);
       }
       email.value='';ack.checked=false;
-    }catch(error){
+    };
+    const showError=error=>{
+      if(!active())return;
       status.textContent=error?.message||'ยังให้สิทธิ์ไม่สำเร็จ';
+      if(error?.additionalConsent&&!androidTvNativeBridgeReady()){
+        const authorize=document.createElement('button');authorize.type='button';
+        authorize.textContent='อนุญาตเพิ่มเติมและเชิญ';
+        status.textContent='Google ต้องการสิทธิ์จัดการ Drive เพิ่มเติมเพื่อให้สิทธิ์ทั้งโฟลเดอร์ · X-Stage จะใช้สิทธิ์นี้เฉพาะคำเชิญปัจจุบัน';
+        authorize.onclick=async()=>{
+          if(!active()||submit.dataset.busy)return;
+          submit.dataset.busy='1';sync();authorize.disabled=true;
+          try{showResult(await smartShareWithAdditionalConsent(recipient,{rootId,account,token,authId,active},message=>{if(active())status.textContent=message;}));}
+          catch(e){showError(e);}
+          finally{delete submit.dataset.busy;sync();}
+        };
+        status.append(document.createTextNode(' · '),authorize);
+      }else if(error?.additionalConsent&&androidTvNativeBridgeReady()&&typeof window.XStageAndroid?.openInvitationBrowser==='function'){
+        const browser=document.createElement('button');browser.type='button';browser.textContent='เชิญผ่านเบราว์เซอร์';
+        browser.onclick=()=>{if(active()&&state.libraryRootId===rootId&&state.accountSub===account)window.XStageAndroid.openInvitationBrowser(rootId);};
+        status.append(document.createTextNode(' · '),browser);
+      }
       if(error?.shareDriveUrl){
         const open=document.createElement('a');
         open.href=error.shareDriveUrl;open.target='_blank';open.rel='noopener noreferrer';
         open.textContent='เปิดโฟลเดอร์ใน Google Drive';
         status.append(document.createTextNode(' · '),open);
       }
-    }finally{
+    };
+    try{showResult(await shareLibraryWithEmail(recipient));}
+    catch(error){showError(error);}
+    finally{
       delete submit.dataset.busy;sync();
     }
   });
