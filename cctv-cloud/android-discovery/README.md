@@ -1,0 +1,1 @@
+Android-only local RTSP discovery; explicit consent, private Wi-Fi /24, no password, no cloud binding. Select matching IPs and open web with an import fragment. Debug APK only until built and verified. iOS not provided. No gateway runs in background.
