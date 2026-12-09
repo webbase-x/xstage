@@ -6892,7 +6892,11 @@ googleSwitchButton?.addEventListener('click',()=>{
 });
 $('mobile-switch-google')?.addEventListener('click',()=>{
   if(androidTvNativeBridgeReady()){
-    setStatus('กรุณาออกจากระบบ Google แล้วเข้าสู่ระบบด้วยบัญชีผู้รับเชิญ','error');return;
+    if(state.libraryRootId)smartShareRememberSwitchTarget(state.libraryRootId);
+    smartShareRestoreSwitchTarget();
+    if(state.token||androidTvHasStoredGoogleSession())ui.logout.click();
+    else startAndroidTvDeviceLogin(false);
+    return;
   }
   if(state.libraryRootId)smartShareRememberSwitchTarget(state.libraryRootId);
   smartShareRestoreSwitchTarget();

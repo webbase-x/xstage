@@ -363,12 +363,6 @@
        </div>
        
       </details></section>
-      <section class="admin-section">
-       <details><summary>เชิญผู้ใช้งาน (เพิ่มเติม)</summary>
-       <div class="admin-inline"><input id="owner-share-email" type="email" placeholder="Gmail ผู้ที่ต้องการเชิญ"><button id="owner-share" type="button">เชิญ</button></div>
-       <p id="owner-share-status" class="remote-state"></p>
-       </details>
-      </section>
 
       <section class="admin-section">
        <details><summary>การเชื่อมต่อ QR</summary>
@@ -381,7 +375,14 @@
       </details></section>
 
       <section class="admin-section">
-       <details><summary>ระบบและบัญชี</summary>
+       <details><summary>บัญชีและสิทธิ์การใช้งาน</summary>
+       <p id="owner-current-account" class="remote-state" style="overflow-wrap:anywhere"></p>
+       <div id="owner-user-permissions" hidden style="display:none">
+         <button id="owner-share" type="button">เชิญผู้ใช้งาน</button>
+         <button id="owner-manage-users" type="button">จัดการสิทธิ์ผู้ใช้งาน</button>
+         <p id="owner-share-status" class="remote-state"></p>
+       </div>
+       <button id="owner-switch-google" type="button">สลับบัญชี Google บน TV</button>
        <button id="owner-logout-mobile" class="admin-danger" type="button">ออกจากบัญชีบนมือถือ (กลับเป็น Guest)</button>
        <div class="admin-grid">
         <button data-admin="clear-cache" type="button">เคลียร์แคช</button>
@@ -393,9 +394,9 @@
   </section>
   
  </main>
- <script src="config.js?v=1257"></script>
+ <script src="config.js?v=1258"></script>
  <script src="https://accounts.google.com/gsi/client" defer></script>
- <script src="assets/vendor/peerjs.min.js?v=1257" defer></script>
- <script src="remote.js?v=1257-remote-clean1" defer></script>
+ <script src="assets/vendor/peerjs.min.js?v=1258" defer></script>
+ <script src="remote.js?v=1258-remote-clean1" defer></script>
 </body>
 </html>

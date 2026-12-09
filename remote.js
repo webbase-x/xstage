@@ -308,6 +308,8 @@
     document.body.dataset.remoteRole=role;
     ownerGate.hidden=role==='owner';
     ownerPanel.hidden=role!=='owner';
+    const accountLabel=$('owner-current-account');if(accountLabel)accountLabel.textContent=role==='owner'&&email?'บัญชี Google บนจอ: '+email:'';
+    const userPermissions=$('owner-user-permissions');if(userPermissions){userPermissions.hidden=true;userPermissions.style.display='none';}
     roleNote.textContent=role==='owner'
       ? 'เจ้าของเครื่อง'
       : 'ผู้ใช้ทั่วไป';
@@ -639,7 +641,7 @@
         }else{grantAccepted=true;grantStatus('ทีวีรับคำสั่งแล้ว · กำลังเปิดฐานเพลง…');send({type:'refresh'});}
       }
       if(data.action==='export-queue'&&Array.isArray(data.data))downloadQueue(data.data);
-      if(data.action==='share-library')$('owner-share-status').textContent=message;
+      if(['share-library','open-user-invite','open-user-permissions'].includes(data.action))$('owner-share-status').textContent=message;
       else if(data.action==='history'){
         const box=$('owner-history-list');box.replaceChildren();
         const items=Array.isArray(data.data)?data.data:[];
@@ -696,6 +698,11 @@
       if(!ready&&search.value.trim())results.textContent='รอจอหลักเปิดคลังเพลงก่อนค้นหา';
       if(data.role==='owner'&&role!=='owner')setRole('owner',String(data.ownerEmail||''));
       if(data.role!=='owner'&&role==='owner')setRole('guest');
+      const accountLabel=$('owner-current-account');if(accountLabel)accountLabel.textContent=role==='owner'&&data.ownerEmail?'บัญชี Google บนจอ: '+String(data.ownerEmail):'';
+      const userPermissions=$('owner-user-permissions');if(userPermissions){
+        const allowed=role==='owner'&&data.canManageLibraryUsers===true;
+        userPermissions.hidden=!allowed;userPermissions.style.display=allowed?'grid':'none';
+      }
       for(const [id,visible,available] of [['owner-stage-keyboard',data.keyboardVisible,true],['owner-midi-keyboard',data.midiKeyboardEnabled??data.midiKeyboardVisible,data.midiKeyboardAvailable]]){
         const b=$(id);if(!b)continue;
         b.disabled=role!=='owner'||!available;
@@ -884,9 +891,10 @@
     }catch{report('ไฟล์คิวไม่ถูกต้อง','error');}
     $('owner-import-file').value='';
   });
-  $('owner-share').addEventListener('click',()=>{
-    const email=String($('owner-share-email').value||'').trim();
-    $('owner-share-status').textContent='กำลังแชร์…';admin('share-library',email);
+  $('owner-share').addEventListener('click',()=>{admin('open-user-invite');});
+  $('owner-manage-users').addEventListener('click',()=>{admin('open-user-permissions');});
+  $('owner-switch-google').addEventListener('click',()=>{
+    if(confirm('สลับบัญชี Google บน TV และยืนยันบัญชีใหม่ผ่าน QR หรือไม่?'))admin('switch-google-account');
   });
 
   $('owner-about').addEventListener('click',()=>{

@@ -338,6 +338,7 @@
     const eq=byId('xstage-eq-preset');
     return {type:'status',...remoteCatalogStatus(),role:entry?.role==='owner'?'owner':'guest',
       ownerEmail:entry?.role==='owner'?String(ui.account?.textContent||''):'',
+      canManageLibraryUsers:entry?.role==='owner'&&typeof canManageLibraryUsers==='function'&&canManageLibraryUsers(),
       catalogSetupRequired:!!state.nativeCatalogSetupRequired,
       catalogMessage:entry?.role==='owner'?String(ui.libraryState?.textContent||'').slice(0,500):'',
       libraryRoot:entry?.role==='owner'?String(state.libraryRootId||''):'',
@@ -654,6 +655,15 @@
       }else if(action==='favorite-current'){
         const result=typeof window.XStageToggleCurrentFavorite==='function'?window.XStageToggleCurrentFavorite():{ok:false,message:'ระบบเพลงโปรดยังไม่พร้อม'};
         adminResult(entry,action,result?.ok!==false,String(result?.message||'อัปเดตเพลงโปรดแล้ว'),result);return;
+      }else if(['open-user-invite','open-user-permissions','switch-google-account'].includes(action)){
+        if(!state.accountSub||entry.ownerSub!==String(state.accountSub)||!state.token||state.tokenExpiresAt<=Date.now())throw Error('ต้องยืนยันบัญชี Owner เดิมอีกครั้ง');
+        if(action==='switch-google-account'){
+          const button=byId('mobile-switch-google');if(!button)throw Error('จอหลักยังไม่รองรับการสลับบัญชี');
+          adminResult(entry,action,true,'เปิดขั้นตอนสลับบัญชีบนจอหลักแล้ว');button.click();return;
+        }
+        if(typeof canManageLibraryUsers!=='function'||!canManageLibraryUsers())throw Error('เฉพาะเจ้าของคลังที่มีสิทธิ์แชร์เท่านั้น');
+        openShareLibraryDialog(action==='open-user-permissions'?'manage':'invite');
+        adminResult(entry,action,true,'เปิดหน้าต่างบนจอหลักแล้ว');return;
       }else if(action==='share-library'){
         const email=String(value||'').trim();
         if(typeof shareLibraryWithEmail!=='function')throw Error('ระบบแชร์คลังยังไม่พร้อม');
