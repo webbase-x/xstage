@@ -3581,12 +3581,12 @@ async function shareLibraryWithEmail(email,additional=null,guard=()=>true){
   const invitation=smartShareInvitation(rootId,profile);
   const outcome=alreadyShared=>profilePersisted?(alreadyShared?{alreadyShared:true}:true):
     {alreadyShared,profilePersisted:false,invitation};
-  // Do not create another permission, downgrade a writer, or send duplicate invitations.
-  if(existing)return outcome(true);
+  // Preserve existing permissions; send repeat invitations separately through Gmail.
+  if(existing)return {alreadyShared:true,profilePersisted,invitation};
   const params=new URLSearchParams({
     sendNotificationEmail:'true',
     supportsAllDrives:'true',
-    emailMessage:'X-Stage Karaoke: เปิดคลังเพลงที่แชร์ด้วยบัญชี Google ที่ได้รับสิทธิ์: '+invitation
+    emailMessage:'X-Stage Karaoke: คุณได้รับเชิญให้เข้าใช้งาน PC, WEB และ APK ด้วยบัญชี Google ที่ได้รับสิทธิ์: '+invitation
   });
   const response=await googleFetch(
     `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(rootId)}/permissions?${params}`,
@@ -3618,6 +3618,46 @@ async function shareLibraryWithEmail(email,additional=null,guard=()=>true){
   const confirmed=await smartShareExistingPermission(rootId,token,recipient,same);
   if(!confirmed)throw Error('ยังยืนยันสิทธิ์ผู้ใช้งานไม่ได้ กรุณากดเชิญอีกครั้งเพื่อตรวจสอบสิทธิ์เดิม');
   return outcome(false);
+}
+// Explicit, operation-local Gmail send consent; never modify a pre-existing Drive grant.
+async function smartShareSendExistingInvitation(recipient,invitation,context){
+  const {account,active}=context;
+  const scope='https://www.googleapis.com/auth/gmail.send';
+  if(!active()||!/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(recipient))throw Error('อีเมลหรือคำเชิญไม่ถูกต้อง');
+  if(androidTvNativeBridgeReady())throw Error('กรุณาส่งคำเชิญผ่านเบราว์เซอร์ปกติ');
+  if(typeof google==='undefined'||!google.accounts?.oauth2?.initTokenClient||!cfg.googleClientId)throw Error('Google Sign-In ยังไม่พร้อม');
+  const url=new URL(invitation);
+  if(url.origin!=='https://webbase-x.github.io'||url.pathname!=='/xstage/karaoke.html'||smartShareRootFromUrl(url.href)!==context.rootId)throw Error('ลิงก์คำเชิญไม่ถูกต้อง');
+  const result=await new Promise((resolve,reject)=>{
+    let done=false;
+    const finish=(err,value)=>{if(done)return;done=true;clearTimeout(timer);err?reject(err):resolve(value);};
+    const timer=setTimeout(()=>finish(Error('ยังไม่ได้รับอนุญาตให้ส่ง Gmail กรุณาลองใหม่')),90000);
+    try{
+      const client=google.accounts.oauth2.initTokenClient({
+        client_id:cfg.googleClientId,scope:'openid email '+scope,include_granted_scopes:false,
+        callback:r=>r?.error||!r?.access_token?finish(Error('Google ยังไม่อนุญาตให้ส่ง Gmail')):finish(null,r),
+        error_callback:()=>finish(Error('เปิดหน้าต่างอนุญาต Gmail ไม่สำเร็จหรือถูกยกเลิก'))
+      });
+      client.requestAccessToken({prompt:'consent',...(state.libraryRootOwnerEmail?{login_hint:state.libraryRootOwnerEmail}:{})});
+    }catch{finish(Error('เปิดหน้าต่างอนุญาต Gmail ไม่สำเร็จ'));}
+  });
+  if(!active()||!String(result.scope||'').split(/\s+/).includes(scope))throw Error('ยังไม่ได้รับสิทธิ์ส่ง Gmail หรือคำเชิญเปลี่ยน');
+  const identityResponse=await googleAccountResponse(result.access_token);
+  if(!identityResponse.ok)throw Error('ตรวจบัญชีผู้ส่งไม่สำเร็จ');
+  const identity=await identityResponse.json();
+  if(!active()||identity.sub!==account||identity.email_verified!==true)throw Error('บัญชีผู้ส่งไม่ตรงกับเจ้าของหรือคำเชิญเปลี่ยน');
+  const confirmed=await smartShareExistingPermission(context.rootId,context.token,recipient,active);
+  if(!active()||!confirmed)throw Error('ไม่พบสิทธิ์ผู้รับ กรุณาเริ่มคำเชิญใหม่');
+  const encode=text=>{const bytes=new TextEncoder().encode(text);return btoa(Array.from(bytes,b=>String.fromCharCode(b)).join(''));};
+  const body='คุณได้รับเชิญให้เข้าใช้งาน X-Stage Karaoke ทั้ง PC, WEB และ APK\r\nเข้าสู่ระบบด้วยบัญชี Google ที่ได้รับสิทธิ์: '+recipient+'\r\n'+url.href;
+  const mime=['To: '+recipient,'Subject: X-Stage Karaoke invitation','MIME-Version: 1.0','Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',encode(body)].join('\r\n');
+  const raw=encode(mime).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  if(!active())throw Error('คำเชิญเปลี่ยน กรุณาเริ่มใหม่');
+  const response=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{method:'POST',headers:{Authorization:'Bearer '+result.access_token,'Content-Type':'application/json'},body:JSON.stringify({raw}),cache:'no-store'});
+  if(!response.ok)throw Error('ยังส่ง Gmail ไม่สำเร็จ (HTTP '+response.status+') กรุณาตรวจสอบสิทธิ์หรือการเปิด Gmail API');
+  const sent=await response.json();
+  if(!sent?.id)throw Error('Gmail ยังไม่ยืนยันการส่ง กรุณาตรวจสอบกล่องจดหมายที่ส่งแล้วก่อนลองใหม่');
+  return sent.id;
 }
 async function manageSmartShareReaders(){
   const rootId=state.libraryRootId,token=state.token,sub=state.accountSub;
@@ -3699,17 +3739,32 @@ function setupLibrarySharing(){
     submit.dataset.busy='1';submit.disabled=true;status.textContent='กำลังให้สิทธิ์ผู้ใช้งาน…';
     const showResult=result=>{
       if(!active())return;
-      status.textContent=result?.alreadyShared?'ผู้ใช้งานมีสิทธิ์โฟลเดอร์หลักอยู่แล้ว · เข้าสู่ระบบด้วย Gmail ที่ระบุ':'ให้สิทธิ์โฟลเดอร์หลักสำเร็จ · ผู้รับเข้าใช้งาน X-Stage ด้วย Gmail ที่ระบุและอนุญาตการเข้าถึง Google Drive';
-      if(result?.profilePersisted===false){
-        status.append(document.createTextNode(' · ไม่สามารถบันทึกโปรไฟล์บน Drive ได้ แต่ลิงก์นี้มีค่าปัจจุบันของผู้แชร์ · '));
-        const copy=document.createElement('button');
-        copy.type='button';copy.textContent='คัดลอกลิงก์เชิญ';
-        copy.addEventListener('click',async()=>{
-          try{await navigator.clipboard.writeText(result.invitation);copy.textContent='คัดลอกแล้ว';}
-          catch{copy.replaceWith(document.createTextNode(result.invitation));}
-        });
-        status.append(copy);
+      if(result?.alreadyShared){
+        const finish=()=>{if(!active())return;status.textContent='ส่งคำเชิญทาง Gmail แล้ว: '+recipient;email.value='';ack.checked=false;};
+        const offer=message=>{
+          if(!active())return;
+          status.textContent=message+' ';
+          const send=document.createElement('button');send.type='button';send.textContent='ส่งคำเชิญทาง Gmail';
+          send.onclick=async()=>{
+            if(!active()||submit.dataset.busy)return;
+            if(androidTvNativeBridgeReady()){
+              if(typeof window.XStageAndroid?.openInvitationBrowser==='function')window.XStageAndroid.openInvitationBrowser(rootId);
+              return;
+            }
+            submit.dataset.busy='1';sync();send.disabled=true;
+            try{await smartShareSendExistingInvitation(recipient,result.invitation,{rootId,account,token,active});finish();}
+            catch(e){offer(e?.message||'ยังส่ง Gmail ไม่สำเร็จ');}
+            finally{delete submit.dataset.busy;sync();}
+          };
+          status.append(send);
+        };
+        if(androidTvNativeBridgeReady()){offer('ผู้รับมีสิทธิ์แล้ว · เปิดเบราว์เซอร์เพื่อส่งคำเชิญ');return;}
+        status.textContent='ผู้รับมีสิทธิ์แล้ว · กำลังส่งคำเชิญทาง Gmail…';
+        // If the browser blocks the asynchronous OAuth popup, retry from a user click.
+        return smartShareSendExistingInvitation(recipient,result.invitation,{rootId,account,token,active})
+          .then(finish,e=>offer(e?.message||'ยังส่ง Gmail ไม่สำเร็จ'));
       }
+      status.textContent='ให้สิทธิ์และขอให้ Google ส่งคำเชิญไปยัง '+recipient+' แล้ว · ผู้รับเข้าสู่ระบบด้วย Gmail นี้ได้ทั้ง PC, WEB และ APK';
       email.value='';ack.checked=false;
     };
     const showError=error=>{
@@ -3722,7 +3777,7 @@ function setupLibrarySharing(){
         authorize.onclick=async()=>{
           if(!active()||submit.dataset.busy)return;
           submit.dataset.busy='1';sync();authorize.disabled=true;
-          try{showResult(await smartShareWithAdditionalConsent(recipient,{rootId,account,token,authId,active},message=>{if(active())status.textContent=message;}));}
+          try{await showResult(await smartShareWithAdditionalConsent(recipient,{rootId,account,token,authId,active},message=>{if(active())status.textContent=message;}));}
           catch(e){showError(e);}
           finally{delete submit.dataset.busy;sync();}
         };
@@ -3739,7 +3794,7 @@ function setupLibrarySharing(){
         status.append(document.createTextNode(' · '),open);
       }
     };
-    try{showResult(await shareLibraryWithEmail(recipient,null,active));}
+    try{await showResult(await shareLibraryWithEmail(recipient,null,active));}
     catch(error){showError(error);}
     finally{
       delete submit.dataset.busy;sync();
