@@ -24,7 +24,7 @@ jobs:
           gradle-version: '8.11.1'
       - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - run: gradle -p cctv-cloud/android-discovery assembleDebug
-      - run: test -s cctv-cloud/android-discovery/build/outputs/apk/debug/android-discovery-debug.apk
+      - run: find cctv-cloud/android-discovery/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -size +0c | grep -q .
       - uses: actions/upload-artifact@v4
         with:
           name: cctv-lan-discovery-preview-apk
