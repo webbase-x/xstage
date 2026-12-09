@@ -67,7 +67,7 @@ console.log('PASS: mocked Drive profile create, read, update, collision and sess
 const permissionStart=app.indexOf('async function smartShareExistingPermission(');
 const permissionEnd=app.indexOf('async function manageSmartShareReaders(',permissionStart);
 const rootState={token:'owner-token',libraryRootId:'root123',accountSub:'owner-sub',libraryRootOwnedByMe:true,libraryRootCanShare:true};
-let permissionPages=[],permissionCalls=[],profileWrites=0,failProfile=false,swapProfile=false,profileStatus=0,grantStatus=0;
+let permissionPages=[],permissionCalls=[],profileWrites=0,failProfile=false,swapProfile=false,profileStatus=0,grantStatus=0,grantMessage='grant denied',grantReason='';
 const {smartShareExistingPermission,shareLibraryWithEmail}=new Function(
   'state','ui','window','validShareEmail','smartShareSafeProfile','selectedDriveRootById','verifyExistingWebLibrary','smartShareWriteProfile','smartShareInvitation','googleFetch','requestHeaders','driveError',
   app.slice(permissionStart,permissionEnd)+';return {smartShareExistingPermission,shareLibraryWithEmail};'
@@ -75,7 +75,7 @@ const {smartShareExistingPermission,shareLibraryWithEmail}=new Function(
   async()=>({ownedByMe:true,capabilities:{canShare:true}}),async()=>{},
   async()=>{profileWrites++;if(failProfile)throw Error('profile failed');if(swapProfile)rootState.accountSub='other-sub';if(profileStatus)throw Object.assign(Error('profile denied'),{driveStatus:profileStatus});},
   ()=>'https://example.test/?sharedLibrary=root123',
-  async(url,opts,label,retries)=>{permissionCalls.push({url,opts,retries});if(opts.method==='POST')return grantStatus?{ok:false,status:grantStatus,json:async()=>({error:{message:'grant denied'}})}:{ok:true};const p=permissionPages.shift();if(!p)throw Error('Unexpected permission request');return p;},
+  async(url,opts,label,retries)=>{permissionCalls.push({url,opts,retries});if(opts.method==='POST')return grantStatus?{ok:false,status:grantStatus,json:async()=>({error:{message:grantMessage,errors:[{reason:grantReason}]}})}:{ok:true};const p=permissionPages.shift();if(!p)throw Error('Unexpected permission request');return p;},
   token=>({Authorization:'Bearer '+token}),status=>Error(String(status)));
 const page=(permissions,nextPageToken='')=>({ok:true,json:async()=>({permissions,nextPageToken})});
 const receiver={id:'p1',type:'user',role:'reader',emailAddress:'Reader@example.test'};
@@ -87,10 +87,10 @@ assert.equal(profileWrites,1);
 permissionCalls=[];permissionPages=[page([{...receiver,role:'writer'}])];
 assert.deepEqual(await shareLibraryWithEmail('reader@example.test'),{alreadyShared:true});
 assert.ok(permissionCalls.every(c=>!c.opts.method));
-permissionCalls=[];permissionPages=[page([{...receiver,deleted:true}])];
+permissionCalls=[];permissionPages=[page([{...receiver,deleted:true}]),page([receiver])];
 assert.equal(await shareLibraryWithEmail('reader@example.test'),true);
 assert.equal(permissionCalls.filter(c=>c.opts.method==='POST').length,1);
-assert.equal(JSON.parse(permissionCalls.at(-1).opts.body).role,'reader');
+assert.equal(JSON.parse(permissionCalls.find(c=>c.opts.method==='POST').opts.body).role,'reader');
 permissionCalls=[];permissionPages=[page([],'repeat'),page([],'repeat')];
 await assert.rejects(()=>shareLibraryWithEmail('reader@example.test'),/ซ้ำ/);
 assert.ok(permissionCalls.every(c=>!c.opts.method));
@@ -109,19 +109,30 @@ console.log('PASS: shared permission reuse, no writer downgrade, pagination, fai
 // Real screenshot regression: optional profile denial is not a failed grant.
 failProfile=false;
 for(const status of [403,404]){
-  profileStatus=status;permissionCalls=[];permissionPages=[page([])];
+  profileStatus=status;permissionCalls=[];permissionPages=[page([]),page([receiver])];
   assert.deepEqual(await shareLibraryWithEmail('reader@example.test'),{alreadyShared:false,profilePersisted:false,invitation:'https://example.test/?sharedLibrary=root123'});
   assert.equal(permissionCalls.filter(c=>c.opts.method==='POST').length,1);
-  assert.equal(permissionCalls.at(-1).retries,0);
-  assert.match(new URL(permissionCalls.at(-1).url).searchParams.get('emailMessage'),/sharedLibrary=root123/);
+  assert.equal(permissionCalls.find(c=>c.opts.method==='POST').retries,0);
+  assert.match(new URL(permissionCalls.find(c=>c.opts.method==='POST').url).searchParams.get('emailMessage'),/sharedLibrary=root123/);
   permissionCalls=[];permissionPages=[page([receiver])];
   assert.equal((await shareLibraryWithEmail('reader@example.test')).alreadyShared,true);
   assert.ok(permissionCalls.every(c=>!c.opts.method));
 }
 profileStatus=403;grantStatus=403;permissionCalls=[];permissionPages=[page([])];
-await assert.rejects(()=>shareLibraryWithEmail('reader@example.test'),/grant denied/);
+await assert.rejects(()=>shareLibraryWithEmail('reader@example.test'),/Google ไม่อนุญาต/);
 assert.equal(permissionCalls.filter(c=>c.opts.method==='POST').length,1);
-grantStatus=0;profileStatus=401;permissionCalls=[];permissionPages=[page([])];
+grantMessage='The user has not granted the app write access to the child file, which would be affected by the operation on the parent.';
+grantReason='appNotAuthorizedToFile';permissionCalls=[];permissionPages=[page([])];
+await assert.rejects(()=>shareLibraryWithEmail('reader@example.test'),e=>e.shareDriveUrl==='https://drive.google.com/drive/folders/root123'&&/ไฟล์ย่อย/.test(e.message));
+assert.equal(permissionCalls.filter(c=>c.opts.method==='POST').length,1);
+assert.ok(permissionCalls.every(c=>c.url.includes('/files/root123/permissions')));
+grantStatus=0;profileStatus=0;permissionCalls=[];permissionPages=[page([]),page([])];
+await assert.rejects(()=>shareLibraryWithEmail('reader@example.test'),/ยังยืนยันสิทธิ์/);
+assert.equal(permissionCalls.filter(c=>c.opts.method==='POST').length,1);
+permissionCalls=[];permissionPages=[page([receiver])];
+assert.deepEqual(await shareLibraryWithEmail('reader@example.test'),{alreadyShared:true});
+assert.ok(permissionCalls.every(c=>!c.opts.method));
+profileStatus=401;permissionCalls=[];permissionPages=[page([])];
 await assert.rejects(()=>shareLibraryWithEmail('reader@example.test'),/profile denied/);
 assert.ok(permissionCalls.every(c=>!c.opts.method));
 assert.ok(app.includes('(invitedRootId===root.id&&invitation?invitation.profile:null)||storedSharedProfile'));
