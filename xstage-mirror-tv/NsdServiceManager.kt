@@ -13,7 +13,7 @@ data class MdnsService(val name: String, val type: String, val port: Int, val tx
 /**
  * NsdManager registration is asynchronous. A transient failure previously only
  * logged a warning and left iPhones unable to discover this device until restart.
- * Retry failed registrations on a capped backoff until teardown; never retry a live service.
+ * Retry transient failures with bounded backoff; never retry a live service.
  * release() cancels pending retries and unregisters all active listeners.
  */
 class NsdServiceManager(private val ctx: Context) {
@@ -81,7 +81,7 @@ class NsdServiceManager(private val ctx: Context) {
         val listener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(actual: NsdServiceInfo) {
                 if (released) {
-                    try { manager.unregisterService(this) } catch (_: RuntimeException) { }
+                    try { manager.unregisterService(this) } catch (e: RuntimeException) { Log.w(TAG, "Late registration cleanup failed", e) }
                     return
                 }
                 Log.i(TAG, "${service.type} ready as '${actual.serviceName}' (attempt ${attempt + 1})")
@@ -112,7 +112,8 @@ class NsdServiceManager(private val ctx: Context) {
             } catch (e: RuntimeException) {
                 listeners.remove(listener)
                 Log.w(TAG, "${service.type} registerService threw", e)
-                scheduleRetry(service, attempt)
+                if (e is SecurityException) requested.remove(service)
+                else scheduleRetry(service, attempt)
             }
         }
     }
@@ -120,10 +121,15 @@ class NsdServiceManager(private val ctx: Context) {
     private fun scheduleRetry(service: MdnsService, attempt: Int) {
         synchronized(stateLock) {
             if (released) return
-            val next = (attempt + 1).coerceAtMost(RETRY_DELAYS_MS.lastIndex)
+            if (attempt >= RETRY_DELAYS_MS.size) {
+                requested.remove(service)
+                Log.w(TAG, "${service.type} registration retry limit reached")
+                return
+            }
+            val next = attempt + 1
             if (!handler.postDelayed({
                 if (!released) registerAttempt(service, next)
-            }, RETRY_DELAYS_MS[attempt.coerceAtMost(RETRY_DELAYS_MS.lastIndex)])) {
+            }, RETRY_DELAYS_MS[attempt])) {
                 requested.remove(service)
                 Log.w(TAG, "${service.type} retry rejected by handler")
             }
@@ -136,6 +142,7 @@ class NsdServiceManager(private val ctx: Context) {
         synchronized(stateLock) {
             if (released) return
             released = true
+            multicastRetryPending = false
             existing = listeners.toList()
             listeners.clear()
             requested.clear()
