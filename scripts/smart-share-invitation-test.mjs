@@ -8,7 +8,7 @@ assert.equal(smartShareRootFromUrl(smartShareInvitation('root123')), 'root123');
 assert.equal(smartShareRootFromUrl('https://example.com/?sharedLibrary=../bad'),'');
 assert.equal(smartShareRootFromUrl('https://example.com/?sharedLibrary=retired123'),'');
 assert.throws(()=>smartShareInvitation('retired123'));
-assert.ok(app.includes('if(invitedRootId&&!selectedRoot)throw Error'));
+assert.match(app,/if\(invitedRootId&&!selectedRoot\)throw Object\.assign\(Error\([^\n]+\),\{code:'SHARED_LIBRARY_ACCESS_REQUIRED'\}\);/);
 assert.ok(app.includes('await verifyExistingWebLibrary(rootId,token)'));
 assert.ok(app.includes("role:'reader',emailAddress:recipient"));
 console.log('PASS: invitation URL and fail-closed source contracts');
