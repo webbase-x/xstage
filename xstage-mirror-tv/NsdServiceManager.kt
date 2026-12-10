@@ -20,14 +20,17 @@ class NsdServiceManager(private val ctx: Context) {
     private val manager = ctx.getSystemService(Context.NSD_SERVICE) as NsdManager
     private val handler = Handler(Looper.getMainLooper())
     private val stateLock = Any()
+    private var multicastRetryPending = false
     private var multicastLock: WifiManager.MulticastLock? = null
     private val requested = mutableSetOf<MdnsService>()
     private val listeners = mutableSetOf<NsdManager.RegistrationListener>()
     @Volatile private var released = false
 
-    fun acquireMulticastLock() {
+    fun acquireMulticastLock() = acquireMulticastLock(0)
+
+    private fun acquireMulticastLock(attempt: Int) {
         synchronized(stateLock) {
-            if (released) return
+            if (released || multicastRetryPending) return
             try {
                 if (multicastLock?.isHeld == true) return
                 val wifi = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
@@ -38,6 +41,15 @@ class NsdServiceManager(private val ctx: Context) {
                 lock.acquire()
             } catch (e: RuntimeException) {
                 Log.w(TAG, "Unable to acquire multicast lock", e)
+                if (attempt < RETRY_DELAYS_MS.size && e !is SecurityException) {
+                    multicastRetryPending = handler.postDelayed({
+                        synchronized(stateLock) {
+                            multicastRetryPending = false
+                            acquireMulticastLock(attempt + 1)
+                        }
+                    }, RETRY_DELAYS_MS[attempt])
+                    if (!multicastRetryPending) Log.w(TAG, "Multicast retry rejected by handler")
+                }
             }
         }
     }
@@ -109,9 +121,12 @@ class NsdServiceManager(private val ctx: Context) {
         synchronized(stateLock) {
             if (released) return
             val next = (attempt + 1).coerceAtMost(RETRY_DELAYS_MS.lastIndex)
-            handler.postDelayed({
+            if (!handler.postDelayed({
                 if (!released) registerAttempt(service, next)
-            }, RETRY_DELAYS_MS[attempt.coerceAtMost(RETRY_DELAYS_MS.lastIndex)])
+            }, RETRY_DELAYS_MS[attempt.coerceAtMost(RETRY_DELAYS_MS.lastIndex)])) {
+                requested.remove(service)
+                Log.w(TAG, "${service.type} retry rejected by handler")
+            }
         }
     }
 
@@ -129,7 +144,7 @@ class NsdServiceManager(private val ctx: Context) {
         }
         handler.removeCallbacksAndMessages(null)
         existing.forEach { listener ->
-            try { manager.unregisterService(listener) } catch (_: Exception) { }
+            try { manager.unregisterService(listener) } catch (e: RuntimeException) { Log.w(TAG, "Unable to unregister mDNS service during teardown", e) }
         }
         try {
             if (lock?.isHeld == true) lock.release()
