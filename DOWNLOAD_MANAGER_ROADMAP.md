@@ -133,3 +133,8 @@ The long-term target is an IDM / aria2 / yt-dlp / JDownloader-class application 
 ### Development checkpoint — 2026-12-05
 - Base main `66ce761d1944ee13dd792dc767506cd01ae4cb8f`: commit-scoped Actions queries for push, workflow_dispatch and pull_request returned no runs. Historical milestone 03 integration evidence remains above; current Windows gate is unverified.
 - Development workflow now includes main and dev/download-manager-* pushes to this roadmap, with cancel-in-progress false. This checkpoint intentionally requests a fresh development CI via the existing path trigger; no version/build, release or source changes. Confirm the resulting run before another push. Milestone 04.1–04.5 remains pending; preserve manual pause, SQLite recovery and existing range tests. Physical Windows and authorized Drive tests remain outstanding.
+
+### Development checkpoint — 2026-12-10
+- Main inspected at `367333cb4521bbaec1548dc3ad2b567deb6ac26e`; commit-scoped push, workflow_dispatch and pull_request queries returned no runs. Historical milestone 03 evidence is retained; current Windows integration gate remains pending.
+- Request development-only Windows CI through the existing roadmap path trigger. Do not repeat checkpoint pushes while a run is active or queued; inspect the resulting commit and job logs first. No version/build or release changes.
+- Milestone 04 remains gated: inspect existing queue persistence and recovery before adding scheduling, synthetic power/network events, manual-pause protection and SQLite reopen/partial SHA-256 tests. Physical Windows and authorized Drive verification remain pending.
