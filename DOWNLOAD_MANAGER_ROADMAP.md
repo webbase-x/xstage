@@ -138,3 +138,8 @@ The long-term target is an IDM / aria2 / yt-dlp / JDownloader-class application 
 - Main inspected at `367333cb4521bbaec1548dc3ad2b567deb6ac26e`; commit-scoped push, workflow_dispatch and pull_request queries returned no runs. Historical milestone 03 evidence is retained; current Windows integration gate remains pending.
 - Request development-only Windows CI through the existing roadmap path trigger. Do not repeat checkpoint pushes while a run is active or queued; inspect the resulting commit and job logs first. No version/build or release changes.
 - Milestone 04 remains gated: inspect existing queue persistence and recovery before adding scheduling, synthetic power/network events, manual-pause protection and SQLite reopen/partial SHA-256 tests. Physical Windows and authorized Drive verification remain pending.
+
+
+### Development checkpoint — 2026-12-11
+- Rechecked all three milestone 03 branch heads and successful runs 45571047914, 45571321221, 45571909086. Main dd8e59e5 development run 48561022800 failed fetching the expired FFmpeg asset.
+- Development-only workflow pins upstream autobuild-2026-12-10-05-04, N-129784-gdbae3e20a8, Windows x64 static GPL ZIP, SHA-256 e5333b1cd7f8c679b68c6e4ffd1302df247130d9fffc04b511bde19403ae929f from upstream GitHub release asset metadata. Source commit dbae3e20a89aeec522d9aecb2fdf7c859acef516 resolved upstream. Updated notices and license URL consistently; actual binary hash and smoke tests remain pending Windows CI. No version/build/release changes. Do not begin milestone 04 until current gate passes.

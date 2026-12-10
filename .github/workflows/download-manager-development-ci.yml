@@ -150,8 +150,8 @@ jobs:
             },
             @{
               Key='ffmpeg'; Filename='ffmpeg-windows-x64.zip'
-              Url='https://github.com/yt-dlp/FFmpeg-Builds/releases/download/autobuild-2026-11-16-23-35/ffmpeg-N-128970-g11337618b2-win64-gpl.zip'
-              Sha256='66789a599f9b6606036f29980ee054abe75201f18a24ca24c623a78c9be3f7c0'
+              Url='https://github.com/yt-dlp/FFmpeg-Builds/releases/download/autobuild-2026-12-10-05-04/ffmpeg-N-129784-gdbae3e20a8-win64-gpl.zip'
+              Sha256='e5333b1cd7f8c679b68c6e4ffd1302df247130d9fffc04b511bde19403ae929f'
             }
           )
           foreach ($item in $packages) {
@@ -180,10 +180,10 @@ jobs:
 
           yt-dlp 2026.10.26 | Unlicense | https://github.com/yt-dlp/yt-dlp/tree/2026.10.26
           Deno 2.9.8 | MIT | https://github.com/denoland/deno/tree/v2.9.8
-          FFmpeg N-128970-g11337618b2 | GPL build supplied by yt-dlp/FFmpeg-Builds
+          FFmpeg N-129784-gdbae3e20a8 | GPL build supplied by yt-dlp/FFmpeg-Builds
           FFmpeg build scripts, matching source revision and notices:
-          https://github.com/yt-dlp/FFmpeg-Builds/tree/autobuild-2026-11-16-23-35
-          https://github.com/FFmpeg/FFmpeg/tree/11337618b2
+          https://github.com/yt-dlp/FFmpeg-Builds/tree/autobuild-2026-12-10-05-04
+          https://github.com/FFmpeg/FFmpeg/tree/dbae3e20a8
           https://www.gnu.org/licenses/gpl-3.0.html
 
           These are separate, independently maintained subprocess executables.
@@ -195,7 +195,7 @@ jobs:
           $licenses = @(
             @{ Filename='yt-dlp-UNLICENSE.txt'; Url='https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.10.26/LICENSE' },
             @{ Filename='Deno-MIT.txt'; Url='https://raw.githubusercontent.com/denoland/deno/v2.9.8/LICENSE.md' },
-            @{ Filename='FFmpeg-GPLv3.txt'; Url='https://raw.githubusercontent.com/FFmpeg/FFmpeg/11337618b2/COPYING.GPLv3' }
+            @{ Filename='FFmpeg-GPLv3.txt'; Url='https://raw.githubusercontent.com/FFmpeg/FFmpeg/dbae3e20a8/COPYING.GPLv3' }
           )
           foreach ($license in $licenses) {
             $dest = Join-Path $licenseDir $license.Filename
