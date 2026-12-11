@@ -648,3 +648,36 @@ class BufferedDiagnosticsTests(unittest.TestCase):
     def test_spreadsheet_formula_escaped(self):
         self.assertEqual(direct.csv_cell("=1+1"),"'=1+1")
         self.assertEqual(direct.csv_cell("ชื่อเพลง"),"ชื่อเพลง")
+
+
+class InterruptedNCNResumeTests(unittest.TestCase):
+    def test_folders_are_persisted_and_replaced(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            self.assertEqual(direct.load_folder_selection(root),{})
+            direct.save_folder_selection(root,"NCN เพลง","XMID เพลง")
+            self.assertEqual(direct.load_folder_selection(root),{"source":"NCN เพลง","destination":"XMID เพลง"})
+            direct.save_folder_selection(root,"another","out")
+            self.assertEqual(direct.load_folder_selection(root)["source"],"another")
+
+    def test_resume_after_interrupted_progress(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/"in";out=Path(d)/"out"
+            midi=fixture(root,["title","artist","C",""],body="abc")
+            for code in ("10001","20001"):
+                for ext in (".mid",".lyr",".cur"):
+                    (root/(code+ext)).write_bytes(midi.with_suffix(ext).read_bytes())
+            def interrupt(stats,message):
+                if stats.get("done")==1:
+                    raise RuntimeError("simulated crash")
+            with self.assertRaisesRegex(RuntimeError,"simulated crash"):
+                direct.convert_folder(str(root),str(out),interrupt,mode="resume")
+            existing=out/"0"/"00001.xmid"
+            self.assertTrue(existing.exists())
+            before=existing.read_bytes()
+            result=direct.convert_folder(str(root),str(out),mode="resume")
+            self.assertEqual(result["resumed_attempts"],1,result)
+            self.assertEqual((result["done"],result["total"],result["converted"]),(3,3,3),result)
+            self.assertEqual(existing.read_bytes(),before)
+            self.assertEqual(len(list(out.rglob("*.xmid"))),3)
+            self.assertEqual(len(Path(result["report"]).read_text(encoding="utf-8").splitlines()),3)
