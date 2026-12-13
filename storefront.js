@@ -96,6 +96,16 @@
       note:"Preview v0.2.1 Build 4 · ส่วนขยาย Chrome/Edge ต้องเปิดใช้งานและจับคู่จากในแอปก่อน · ดาวน์โหลดเฉพาะไฟล์ที่เข้าถึงได้โดยชอบและไม่ข้าม DRM · Windows ยังไม่ได้ลงลายเซ็น Code Signing และยังไม่ได้ทดสอบเบราว์เซอร์จริงครบทุกเครื่อง",
       fallback:"กำลังสร้างตัวติดตั้ง Windows Preview"
     },
+    "timeasset":{
+      title:"X-Stage TimeAsset",category:"WINDOWS · ATTENDANCE",
+      subtitle:"ระบบบริหารจัดการข้อมูลลงเวลาปฏิบัติงาน",
+      description:"โปรแกรมสำหรับ Windows x64 จัดการเครื่องบันทึกเวลา HIP และ ZKTeco ข้อมูลบุคลากร การลงเวลา การลา และรายงาน โดยจัดเก็บข้อมูลใน SQLite บนเครื่อง",
+      features:["ค้นหาและเชื่อมต่อเครื่องบันทึกเวลาผ่าน LAN / Wi-Fi ตามรุ่นและโปรโตคอลที่รองรับ","ตรวจหา SDK ที่จำเป็นและนำเข้าจากโฟลเดอร์หรือเปิดหน้าดาวน์โหลดของผู้ผลิต","อัปเดตข้อมูลต่อจากล่าสุด ป้องกันรายการซ้ำ และแสดงผู้ที่ยังไม่ได้ลงเวลา","ตรวจสอบแก้ไขเวลา หมายเหตุและการลา โดยเก็บประวัติการแก้ไข","จัดทำรายงาน พิมพ์ PDF และส่งออกข้อมูล","ตรวจรุ่นใหม่จาก Stable Release เมื่อเปิดโปรแกรม"],
+      hero:"บริหารเวลาปฏิบัติงานอย่างเป็นระบบ",blurb:"Attendance · Personnel · Reports",preview:"TIMEASSET · WINDOWS",
+      type:"manifest",manifest:"https://api.github.com/repos/webbase-x/xstage/releases/tags/timeasset-stable",
+      note:"Windows x64 · EXE ไม่รวม SDK ของผู้ผลิต · หากเครื่องต้องใช้ SDK ให้จัดการจากหน้าเครื่องบันทึกเวลา · ตรวจสอบ SHA-256 ของไฟล์เผยแพร่แล้ว แต่ยังไม่รับรองการลงลายเซ็นดิจิทัล การอัปเดตจริง หรือเครื่องสแกนทุกรุ่น",
+      fallback:"ยังไม่มี EXE TimeAsset ที่ตรวจสอบได้"
+    },
     "ag06-studio":{
       title:"X-Stage Audio Studio",category:"WEB · WINDOWS · ANDROID · AUDIO",
       subtitle:"มิกเซอร์เสียงและบันทึกเสียงสำหรับ USB Audio",
@@ -242,6 +252,23 @@
   }
   function getRelease(id,data){
     if(!data||typeof data!=="object")throw Error("invalid release data");
+    if(id==="timeasset"){
+      const pending={available:false,url:"",status:"ยังไม่มี EXE TimeAsset ที่ตรวจสอบได้",kind:"pending"};
+      if(data.tag_name!=="timeasset-stable"||data.draft!==false||data.prerelease!==false||!Array.isArray(data.assets))return pending;
+      let meta;
+      try{meta=JSON.parse(data.body);}catch{return pending;}
+      if(!meta||typeof meta!=="object"||typeof meta.version!=="string"||
+        !/^\d+\.\d+\.\d+$/.test(meta.version)||!SHA256.test(meta.sha256||"")||
+        !Number.isSafeInteger(meta.size)||meta.size<=0)return pending;
+      const file="X-Stage-TimeAsset-v"+meta.version+".exe";
+      const expected=REPO+"/releases/download/timeasset-stable/"+file;
+      const matching=data.assets.filter(a=>a&&a.name===file);
+      const asset=matching.length===1?matching[0]:null;
+      if(!asset||asset.state!=="uploaded"||asset.size!==meta.size||
+        asset.browser_download_url!==expected||typeof asset.digest!=="string"||
+        asset.digest.toLowerCase()!=="sha256:"+meta.sha256.toLowerCase())return pending;
+      return {available:true,url:expected,status:"Windows EXE v"+meta.version+" · Stable",kind:"download",version:meta.version};
+    }
     if(id==="touchpad"){
       const version=String(data.version||"");
       const file="X-Stage-TouchPad-Setup-v"+version+".exe";
@@ -387,6 +414,7 @@
           id==="touchpad"||id==="download-manager"||id==="mirror-pc"||id==="mirror-ios-pc"||id==="mirror-android-pc"?
           "⬇ ดาวน์โหลด Setup EXE v"+states[id].version+
             (Number.isSafeInteger(states[id].build)?" (Build "+states[id].build+")":""):
+          id==="timeasset"?"⬇ ดาวน์โหลด EXE v"+states[id].version:
           "⬇ ดาวน์โหลด EXE สำหรับ Windows"):
           (id==="mirror-tv"&&states[id].direct?"⬇ ดาวน์โหลด APK สำหรับ TV":"⬇ ดาวน์โหลด APK รุ่นทดสอบ");
         attachDownloadIcon(quick,id);
@@ -479,6 +507,7 @@
       container.appendChild(disabled);
     }else if(state.available && isInstallableDownload(state.url)){
       const label=id==="download-manager"?"ดาวน์โหลด Setup EXE v"+state.version+" (Build "+state.build+") ↗":
+        id==="timeasset"?"ดาวน์โหลด Windows EXE v"+state.version+" ↗":
         id==="touchpad"?"ดาวน์โหลด Setup EXE v"+state.version+" · Preview ↗":
         id==="studio-pro"?"ดาวน์โหลดตัวติดตั้ง Song Studio Pro ↗":
         (id==="mirror-pc"||id==="mirror-ios-pc"||id==="mirror-android-pc")?"ดาวน์โหลด Setup EXE พร้อมใช้ ↗":
@@ -554,7 +583,7 @@
       preview.appendChild(cardArt.firstElementChild.cloneNode(true));
     }else{
       const img=document.createElement("img");
-      img.src=({ "karaoke-web":"./assets/xstage-app-icon.svg","karaoke-pc":"./assets/app-icons/karaoke-pc.svg","touchpad":"./assets/app-icons/touchpad.svg","download-manager":"./assets/app-icons/download-manager.svg","studio-pro":"./songstudio-plus/web/icon.svg","ag06-studio":"./ag06/icon.svg","karaoke-android":"./assets/app-icons/karaoke-android.svg","mirror-tv":"./assets/app-icons/mirror-tv.svg","mirror-pc":"./assets/app-icons/mirror-pc.svg","mirror-ios-pc":"./assets/app-icons/mirror-ios-pc.svg","mirror-android-pc":"./assets/app-icons/mirror-android-pc.svg","file-share":"./assets/app-icons/file-share.svg" })[id]||"./assets/xstage-stage-logo.png";
+      img.src=({ "karaoke-web":"./assets/xstage-app-icon.svg","karaoke-pc":"./assets/app-icons/karaoke-pc.svg","touchpad":"./assets/app-icons/touchpad.svg","download-manager":"./assets/app-icons/download-manager.svg","timeasset":"./assets/app-icons/timeasset.svg","studio-pro":"./songstudio-plus/web/icon.svg","ag06-studio":"./ag06/icon.svg","karaoke-android":"./assets/app-icons/karaoke-android.svg","mirror-tv":"./assets/app-icons/mirror-tv.svg","mirror-pc":"./assets/app-icons/mirror-pc.svg","mirror-ios-pc":"./assets/app-icons/mirror-ios-pc.svg","mirror-android-pc":"./assets/app-icons/mirror-android-pc.svg","file-share":"./assets/app-icons/file-share.svg" })[id]||"./assets/xstage-stage-logo.png";
       img.alt="";
       preview.appendChild(img);
     }
