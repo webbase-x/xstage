@@ -730,8 +730,83 @@ def save_resume(out,cached):
         if stage is not None:
             stage.unlink(missing_ok=True)
 
+def load_folder_selection(workspace):
+    target=Path(workspace)/"ncn-folders.json"
+    try:
+        if target.is_symlink() or target.stat().st_size>262144:
+            return {}
+        data=json.loads(target.read_text(encoding="utf-8"))
+        return {k:data[k] for k in ("source","destination") if isinstance(data.get(k),str)}
+    except (OSError,ValueError,TypeError,AttributeError):
+        return {}
+
+
+def save_folder_selection(workspace,source,destination):
+    if any(not isinstance(v,str) or len(v)>32768 or "\x00" in v for v in (source,destination)):
+        raise ValueError("Invalid NCN folder selection")
+    target=Path(workspace)/"ncn-folders.json"
+    if target.is_symlink():
+        raise ValueError("NCN folder settings cannot be a symlink")
+    data={"source":source,"destination":destination}
+    fd,name=tempfile.mkstemp(prefix=".ncn-folders-",suffix=".tmp",dir=workspace)
+    stage=Path(name)
+    try:
+        with os.fdopen(fd,"w",encoding="utf-8") as stream:
+            json.dump(data,stream,ensure_ascii=False)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(stage,target)
+    finally:
+        stage.unlink(missing_ok=True)
+    return data
+
+
+def interrupted_prefix(out,mids,codes,outputs,index,cancel=None):
+    """Recover only complete, verified historical rows from one journal read."""
+    rows=[]
+    try:
+        reports=[p for p in out.glob("ncn-conversion-*.jsonl") if not p.is_symlink() and p.is_file()]
+        if not reports:
+            return None,[]
+        latest=max(reports,key=lambda p:p.stat().st_mtime_ns)
+        if latest.stat().st_size>RESUME_LIMIT:
+            return None,[]
+        with latest.open("rb") as stream:
+            for line in stream:
+                if cancel is not None and cancel.is_set():
+                    raise VerificationCancelled()
+                if not line.endswith(b"\n") or len(rows)>=len(mids):
+                    break
+                try:
+                    decoded=line.decode("utf-8")
+                    row=json.loads(decoded)
+                    midi=mids[len(rows)]
+                    if resume_key(row["source"])!=resume_key(midi):
+                        break
+                    status=row.get("status")
+                    if status not in ("converted","skipped"):
+                        break
+                    category="existing" if status=="skipped" else "converted"
+                    if row.get("category",category)!=category:
+                        break
+                    code=codes.get(midi)
+                    matches=outputs.get(code,[])
+                    dest=Path(row["destination"])
+                    if code is None or row.get("code")!=code or len(matches)!=1 or matches[0]!=dest:
+                        break
+                    stamp=row.get("resume",{}).get("stamp")
+                    if not isinstance(stamp,dict) or stamp!=resume_stamp(companions(midi,index),dest,code,cancel):
+                        break
+                    rows.append((decoded,row))
+                except (OSError,ValueError,TypeError,KeyError,AttributeError,IndexError):
+                    break
+        return (latest,rows) if 0<len(rows)<len(mids) else (None,[])
+    except (OSError,ValueError):
+        return None,[]
+
+
 def convert_folder(source,destination,progress=None,cancel=None,mode="retry"):
-    if mode not in ("retry","failed_only","verify"):
+    if mode not in ("resume","retry","failed_only","verify"):
         raise ValueError("Unknown NCN conversion mode")
     if not isinstance(source,str) or not source.strip() or not isinstance(destination,str) or not destination.strip():
         raise ValueError("Select source and destination folders")
@@ -792,6 +867,9 @@ def _convert_locked(root,out,mids,index,progress,cancel,mode="retry"):
            "fast_resumed":0,"report_skipped":0,"previous_report":prior_path,"errors":{},"error_codes":{}}
     outputs,buckets=output_index(out)
     codes=plan_codes(root,out,mids,outputs)
+    previous,recovered=interrupted_prefix(out,mids,codes,outputs,index,cancel) if mode=="resume" else (None,[])
+    stats["resumed_attempts"]=0
+    stats["continued_from"]=str(previous) if previous else None
     last_progress=0.0
     fields = ("source", "original_code", "code", "destination", "status", "error_code", "error", "title", "artist", "encoding", "warnings")
     with ExitStack() as stack:
@@ -805,7 +883,37 @@ def _convert_locked(root,out,mids,index,progress,cancel,mode="retry"):
             writer.writerow(fields)
             writers[category] = writer
         last_flush = time.monotonic()
-        for midi in mids:
+        # Copy only complete, matching historical rows into the new report.
+        # The current report is self-contained for further interruption recovery.
+        if previous:
+            for line,row in recovered:
+                if cancel is not None and cancel.is_set():
+                    break
+                status=row["status"]
+                category=row.get("category") or ("existing" if status=="skipped" else "converted")
+                log.write(line)
+                writers[category].writerow(csv_cell(row.get(field)) for field in fields)
+                stats[status]+=1
+                stats["done"]+=1
+                stats["resumed_attempts"]+=1
+                stats["fast_resumed"]+=bool(row.get("fast_resume"))
+                stats["report_skipped"]+=bool(row.get("report_only"))
+                stats["with_credits"]+=bool(row.get("header_credit") or row.get("footer_credit") or row.get("cached_with_credits"))
+                stats["with_warnings"]+=bool(row.get("warnings") or row.get("unused_cursor_values") or row.get("cached_with_warnings"))
+                if status=="failed":
+                    stats["rejected"]+=category=="rejected"
+                    error_code=row.get("error_code") or "UNKNOWN"
+                    stats["error_codes"][error_code]=stats["error_codes"].get(error_code,0)+1
+                    reason=row.get("error") or error_code
+                    if reason not in stats["errors"] and len(stats["errors"])>=20:
+                        reason="Other errors"
+                    stats["errors"][reason]=stats["errors"].get(reason,0)+1
+            for stream in streams:
+                stream.flush()
+            os.fsync(log.fileno())
+            if progress:
+                progress(dict(stats,errors=dict(stats["errors"]),error_codes=dict(stats["error_codes"])),"Resuming saved attempts")
+        for midi in mids[stats["resumed_attempts"]:]:
             if cancel is not None and cancel.is_set():
                 break
             row={"source":str(midi),"original_code":midi.stem}
@@ -885,6 +993,7 @@ def _convert_locked(root,out,mids,index,progress,cancel,mode="retry"):
             if stats["done"] % 256 == 0 or now - last_flush >= 1:
                 for stream in streams:
                     stream.flush()
+                os.fsync(log.fileno())
                 last_flush = now
             if progress and (now-last_progress>=.2 or stats["done"]==stats["total"]):
                 progress(dict(stats, errors=dict(stats["errors"]), error_codes=dict(stats["error_codes"])),midi.name)
