@@ -41,13 +41,13 @@ class NsdServiceManager(private val ctx: Context) {
                 lock.acquire()
             } catch (e: RuntimeException) {
                 Log.w(TAG, "Unable to acquire multicast lock", e)
-                if (attempt < RETRY_DELAYS_MS.size && e !is SecurityException) {
+                if (e !is SecurityException) {
                     multicastRetryPending = handler.postDelayed({
                         synchronized(stateLock) {
                             multicastRetryPending = false
-                            acquireMulticastLock(attempt + 1)
+                            acquireMulticastLock((attempt + 1).coerceAtMost(RETRY_DELAYS_MS.lastIndex))
                         }
-                    }, RETRY_DELAYS_MS[attempt])
+                    }, RETRY_DELAYS_MS[attempt.coerceAtMost(RETRY_DELAYS_MS.lastIndex)])
                     if (!multicastRetryPending) Log.w(TAG, "Multicast retry rejected by handler")
                 }
             }
@@ -121,15 +121,10 @@ class NsdServiceManager(private val ctx: Context) {
     private fun scheduleRetry(service: MdnsService, attempt: Int) {
         synchronized(stateLock) {
             if (released) return
-            if (attempt >= RETRY_DELAYS_MS.size) {
-                requested.remove(service)
-                Log.w(TAG, "${service.type} registration retry limit reached")
-                return
-            }
-            val next = attempt + 1
+            val next = (attempt + 1).coerceAtMost(RETRY_DELAYS_MS.lastIndex)
             if (!handler.postDelayed({
                 if (!released) registerAttempt(service, next)
-            }, RETRY_DELAYS_MS[attempt])) {
+            }, RETRY_DELAYS_MS[attempt.coerceAtMost(RETRY_DELAYS_MS.lastIndex)])) {
                 requested.remove(service)
                 Log.w(TAG, "${service.type} retry rejected by handler")
             }
