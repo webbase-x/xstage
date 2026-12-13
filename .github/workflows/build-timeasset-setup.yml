@@ -1,0 +1,29 @@
+name: Build and publish X-Stage TimeAsset Setup EXE
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'timeasset-installer/**'
+      - '.github/workflows/build-timeasset-setup.yml'
+  release:
+    types: [published, edited]
+permissions:
+  contents: write
+concurrency:
+  group: timeasset-stable-setup
+  cancel-in-progress: false
+jobs:
+  setup:
+    if: github.event_name != 'release' || github.event.release.tag_name == 'timeasset-stable'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Build and test installer from verified published EXE
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./timeasset-installer/build-publish.ps1

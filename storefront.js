@@ -103,7 +103,7 @@
       features:["ค้นหาและเชื่อมต่อเครื่องบันทึกเวลาผ่าน LAN / Wi-Fi ตามรุ่นและโปรโตคอลที่รองรับ","ตรวจหา SDK ที่จำเป็นและนำเข้าจากโฟลเดอร์หรือเปิดหน้าดาวน์โหลดของผู้ผลิต","อัปเดตข้อมูลต่อจากล่าสุด ป้องกันรายการซ้ำ และแสดงผู้ที่ยังไม่ได้ลงเวลา","ตรวจสอบแก้ไขเวลา หมายเหตุและการลา โดยเก็บประวัติการแก้ไข","จัดทำรายงาน พิมพ์ PDF และส่งออกข้อมูล","ตรวจรุ่นใหม่จาก Stable Release เมื่อเปิดโปรแกรม"],
       hero:"บริหารเวลาปฏิบัติงานอย่างเป็นระบบ",blurb:"Attendance · Personnel · Reports",preview:"TIMEASSET · WINDOWS",
       type:"manifest",manifest:"https://api.github.com/repos/webbase-x/xstage/releases/tags/timeasset-stable",
-      note:"Windows x64 · EXE ไม่รวม SDK ของผู้ผลิต · หากเครื่องต้องใช้ SDK ให้จัดการจากหน้าเครื่องบันทึกเวลา · ตรวจสอบ SHA-256 ของไฟล์เผยแพร่แล้ว แต่ยังไม่รับรองการลงลายเซ็นดิจิทัล การอัปเดตจริง หรือเครื่องสแกนทุกรุ่น",
+      note:"Windows x64 · Setup EXE ติดตั้งสำหรับบัญชี Windows ปัจจุบันและสร้างทางลัด · ไม่รวม SDK ของผู้ผลิต · หากเครื่องต้องใช้ SDK ให้จัดการจากหน้าเครื่องบันทึกเวลา · ตรวจสอบ SHA-256 ของไฟล์เผยแพร่แล้ว แต่ยังไม่รับรองการลงลายเซ็นดิจิทัล การอัปเดตจริง หรือเครื่องสแกนทุกรุ่น",
       fallback:"ยังไม่มี EXE TimeAsset ที่ตรวจสอบได้"
     },
     "ag06-studio":{
@@ -267,7 +267,17 @@
       if(!asset||asset.state!=="uploaded"||asset.size!==meta.size||
         asset.browser_download_url!==expected||typeof asset.digest!=="string"||
         asset.digest.toLowerCase()!=="sha256:"+meta.sha256.toLowerCase())return pending;
-      return {available:true,url:expected,status:"Windows EXE v"+meta.version+" · Stable",kind:"download",version:meta.version};
+      const setup=meta.setup;
+      const setupFile="X-Stage-TimeAsset-v"+meta.version+"-Setup.exe";
+      const setupUrl=REPO+"/releases/download/timeasset-stable/"+setupFile;
+      const setups=data.assets.filter(a=>a&&a.name===setupFile);
+      const sa=setups.length===1?setups[0]:null;
+      if(!setup||setup.file!==setupFile||!SHA256.test(setup.sha256||"")||
+        !Number.isSafeInteger(setup.size)||setup.size<=0||
+        !sa||sa.state!=="uploaded"||sa.size!==setup.size||sa.browser_download_url!==setupUrl||
+        typeof sa.digest!=="string"||sa.digest.toLowerCase()!=="sha256:"+setup.sha256.toLowerCase())
+        return {...pending,status:"v"+meta.version+" · รอตัวติดตั้ง Setup EXE ที่ตรวจสอบแล้ว",version:meta.version};
+      return {available:true,url:setupUrl,status:"Setup EXE v"+meta.version+" · Stable",kind:"download",version:meta.version,installer:true};
     }
     if(id==="touchpad"){
       const version=String(data.version||"");
@@ -414,7 +424,7 @@
           id==="touchpad"||id==="download-manager"||id==="mirror-pc"||id==="mirror-ios-pc"||id==="mirror-android-pc"?
           "⬇ ดาวน์โหลด Setup EXE v"+states[id].version+
             (Number.isSafeInteger(states[id].build)?" (Build "+states[id].build+")":""):
-          id==="timeasset"?"⬇ ดาวน์โหลด EXE v"+states[id].version:
+          id==="timeasset"?"⬇ ดาวน์โหลด Setup EXE v"+states[id].version:
           "⬇ ดาวน์โหลด EXE สำหรับ Windows"):
           (id==="mirror-tv"&&states[id].direct?"⬇ ดาวน์โหลด APK สำหรับ TV":"⬇ ดาวน์โหลด APK รุ่นทดสอบ");
         attachDownloadIcon(quick,id);
@@ -507,7 +517,7 @@
       container.appendChild(disabled);
     }else if(state.available && isInstallableDownload(state.url)){
       const label=id==="download-manager"?"ดาวน์โหลด Setup EXE v"+state.version+" (Build "+state.build+") ↗":
-        id==="timeasset"?"ดาวน์โหลด Windows EXE v"+state.version+" ↗":
+        id==="timeasset"?"ดาวน์โหลด Setup EXE v"+state.version+" ↗":
         id==="touchpad"?"ดาวน์โหลด Setup EXE v"+state.version+" · Preview ↗":
         id==="studio-pro"?"ดาวน์โหลดตัวติดตั้ง Song Studio Pro ↗":
         (id==="mirror-pc"||id==="mirror-ios-pc"||id==="mirror-android-pc")?"ดาวน์โหลด Setup EXE พร้อมใช้ ↗":
