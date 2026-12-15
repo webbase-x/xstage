@@ -45,6 +45,14 @@
     }
   }
   const appInfo={
+    "cctv-cloud":{
+      title:"X-Stage CCTV Cloud",category:"WEB · CCTV · EXPERIMENTAL",
+      subtitle:"จัดการกล้องและทดลองค้นหาในเครือข่าย",
+      description:"เว็บรุ่นทดลองสำหรับจัดการกล้องวงจรปิดและค้นหาอุปกรณ์ใน LAN การเชื่อมกล้องผ่าน Cloud ยังไม่พร้อมให้บริการทั่วไป",
+      features:["จัดการรายการกล้อง","ทดลองค้นหาอุปกรณ์ในเครือข่าย","ตรวจสอบสถานะการเชื่อมต่อก่อนใช้งาน"],
+      hero:"รวมรายการกล้องไว้ที่เดียว",blurb:"ทดลองใช้งานเว็บจัดการกล้อง",preview:"CCTV CLOUD · EXPERIMENTAL",
+      type:"web",url:"./cctv-cloud/",note:"เว็บรุ่นทดลอง ไม่รับรองการดูภาพจากอินเทอร์เน็ตหรือกล้องทุกรุ่น ห้ามเปิดพอร์ตกล้องโดยไม่มีการรักษาความปลอดภัย"
+    },
     "apps-portal":{
       title:"X-Stage Apps Portal",category:"ANDROID · APP CENTER",
       subtitle:"รวมแอป X-Stage ไว้ในแอปเดียว",
@@ -612,6 +620,7 @@
       detail.hidden=true;home.hidden=false;
       document.title="X-Stage Apps | เวทีของคุณ เริ่มที่นี่";
     }
+    window.dispatchEvent(new CustomEvent("xstage:app-route"));
   }
   document.addEventListener("click",function(event){
     const anchor=event.target.closest && event.target.closest('a[href^="?app="]');

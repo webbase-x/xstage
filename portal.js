@@ -27,6 +27,28 @@
   const appIds=()=>Array.from(document.querySelectorAll(".app-card[data-app]")).map(c=>c.dataset.app);
   let client=null,user=null,isAdmin=false,activeApp=null,latestReviews=[],backendReady=false;
   let accountView="overview",accountLastFocus=null;
+  // Anonymous per-tab token; do not store email, device ID or IP in view events.
+  const viewAttempts=new Set();let viewToken=null;
+  function sessionToken(){
+    if(viewToken)return viewToken;
+    try{viewToken=sessionStorage.getItem("xstage-view-token");}catch(_){}
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(viewToken||"")){
+      if(!globalThis.crypto?.randomUUID)return null;
+      viewToken=crypto.randomUUID();try{sessionStorage.setItem("xstage-view-token",viewToken);}catch(_){}
+    }
+    return viewToken;
+  }
+  async function refreshPublicStats(){
+    if(!client)return;
+    try{const {data,error}=await client.from("xstage_app_stats").select("app_id,view_count,download_clicks");if(!error&&Array.isArray(data))window.dispatchEvent(new CustomEvent("xstage:app-stats",{detail:data}));}catch(_){}
+  }
+  async function recordPublicView(id){
+    if(!client||!id||!appIds().includes(id))return;
+    const token=sessionToken();if(!token)return;
+    const key=id+":"+new Date().toISOString().slice(0,10);if(viewAttempts.has(key))return;
+    viewAttempts.add(key);
+    try{const {error}=await client.from("xstage_app_view_events").insert({app_id:id,session_token:token});if(error&&error.code!=="23505")viewAttempts.delete(key);else await refreshPublicStats();}catch(_){viewAttempts.delete(key);}
+  }
   // Storefront-only visibility rule; download files hosted publicly are not protected by this UI.
   const downloadOwnerEmail="teacher.phairat@gmail.com";
   function publishDownloadAccess(){
@@ -494,7 +516,7 @@
     const anchor=event.target.closest?.("a[href]");
     if(!anchor||!user)return;
     // Download clicks are not proof that an installer was opened or installed.
-    const inDetail=!!anchor.closest("#detail-actions")&&anchor.classList.contains("primary");
+    const inDetail=!!anchor.closest("#detail-actions")&&anchor.classList.contains("detail-action");
     const inCard=anchor.matches(".app-card-download");
     if(!inDetail&&!inCard)return;
     const appId=inDetail?currentApp():anchor.closest("[data-app]")?.dataset.app;
@@ -504,16 +526,18 @@
     let version="";
     const match=href.match(/-v(\d+\.\d+\.\d+(?:-preview\.\d+)?)/);
     if(match)version=match[1];
-    void saveEvent(appId,"download_clicked",version).then(loadHistory);
+    void saveEvent(appId,"download_clicked",version).then(ok=>{if(ok)void refreshPublicStats();return loadHistory();});
   },true);
   // The storefront routes internally without page reload. Recheck on the next event loop.
   const updateRoute=()=>{
     const id=currentApp();
+    if(id)void recordPublicView(id);
     if(id===activeApp)return;
     activeApp=id;
     if(id)void loadReviews(id);
   };
   window.addEventListener("popstate",updateRoute);
+  window.addEventListener("xstage:app-route",updateRoute);
   document.addEventListener("click",event=>{
     if(event.target.closest?.('a[href^="?app="],#detail-back'))setTimeout(updateRoute,0);
   });
@@ -533,6 +557,7 @@
   });
   login.disabled=true;
   refreshAccount();
+  void refreshPublicStats();
   updateRoute();
   // Fail closed: do not enable account/review features until REST + RLS schema exists.
   void client.from("xstage_reviews").select("app_id").limit(0).then(async ({error})=>{

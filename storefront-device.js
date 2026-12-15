@@ -27,6 +27,7 @@
     return {kind,label:NAME[kind],certain:kind!=="unknown"};
   }
   const catalog={
+    "cctv-cloud":{target:"เว็บเบราว์เซอร์สมัยใหม่ · ระบบ Cloud ยังเป็นรุ่นทดลอง",fallback:[]},
     "apps-portal":{target:"มือถือและแท็บเล็ต Android, Android TV / Google TV ที่มี WebView และเบราว์เซอร์",fallback:["karaoke-web"]},
     "karaoke-web":{target:"เว็บเบราว์เซอร์สมัยใหม่บน iPhone, iPad, Android, Windows หรือ Mac",fallback:[]},
     "karaoke-pc":{target:"คอมพิวเตอร์ Windows 10/11 แบบ x64",fallback:["karaoke-web"]},
@@ -46,7 +47,7 @@
     const p=profile||{kind:"unknown",label:NAME.unknown};
     const info=catalog[id];
     if(!info)return {level:"unknown",text:"ยังไม่ทราบแพลตฟอร์มที่รองรับ",target:"",fallback:[]};
-    const kind=p.kind,web=id==="karaoke-web";
+    const kind=p.kind,web=id==="karaoke-web"||id==="cctv-cloud";
     if(id==="ag06-studio")return {level:"unknown",text:"เว็บใช้งานได้เมื่ออนุญาตไมโครโฟน ส่วน AG06 ผ่าน USB ต้องให้ระบบรู้จักอุปกรณ์ก่อน และ EXE/APK ยังเป็น Preview",target:info.target,fallback:[]};
     if(web){
       return {level:"supported",text:"เปิดเว็บไซต์บนอุปกรณ์นี้ได้",target:info.target,fallback:info.fallback};

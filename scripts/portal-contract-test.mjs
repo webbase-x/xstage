@@ -86,4 +86,20 @@ if(feed.available){
     'Published Apps Portal APK must have an app download URL');
 }else assert.equal(feed.download_url??null,null,
   'Unpublished Apps Portal APK must not expose a stale download URL');
-console.log('PASS: X-Stage portal UI, Google auth PKCE, RLS table prefix, Android identity, signed APK feed.');
+const gallery=read('storefront-gallery.js');
+assert.doesNotThrow(()=>new vm.Script(gallery));
+for(const match of html.matchAll(/data-app="([^"]+)"/g)){
+  assert(gallery.includes('"'+match[1]+'":['),'missing screen preview '+match[1]);
+}
+assert.match(html,/id="detail-gallery"/);
+assert.match(gallery,/ภาพจำลองหน้าจอ/);
+assert.match(gallery,/showModal/);
+assert.match(portal,/xstage_app_view_events/);
+assert.match(portal,/xstage_app_stats/);
+assert.match(portal,/sessionStorage/);
+const statsMigration=read('supabase/xstage_app_stats.sql');
+assert.match(statsMigration,/enable row level security/);
+assert.match(statsMigration,/grant select on public.xstage_app_stats to anon,authenticated/);
+assert.match(statsMigration,/grant insert\(app_id,session_token\)/);
+assert(!/grant select on public.xstage_app_view_events/i.test(statsMigration));
+console.log('PASS: X-Stage portal UI, previews, public aggregates, Google auth PKCE, RLS, Android identity, signed APK feed.');
