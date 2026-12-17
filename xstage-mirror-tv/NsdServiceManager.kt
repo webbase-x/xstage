@@ -24,6 +24,7 @@ class NsdServiceManager(private val ctx: Context) {
     private var multicastLock: WifiManager.MulticastLock? = null
     private val requested = mutableSetOf<MdnsService>()
     private val listeners = mutableSetOf<NsdManager.RegistrationListener>()
+    private val unregistering = mutableSetOf<NsdManager.RegistrationListener>()
     @Volatile private var released = false
 
     fun acquireMulticastLock() = acquireMulticastLock(0)
@@ -80,9 +81,11 @@ class NsdServiceManager(private val ctx: Context) {
         }
         val listener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(actual: NsdServiceInfo) {
-                if (released) {
-                    try { manager.unregisterService(this) } catch (e: RuntimeException) { Log.w(TAG, "Late registration cleanup failed", e) }
-                    return
+                synchronized(stateLock) {
+                    if (released) {
+                        if (listeners.contains(this)) unregisterAttempt(this)
+                        return
+                    }
                 }
                 Log.i(TAG, "${service.type} ready as '${actual.serviceName}' (attempt ${attempt + 1})")
                 if (actual.serviceName != service.name) {
@@ -90,17 +93,26 @@ class NsdServiceManager(private val ctx: Context) {
                 }
             }
             override fun onRegistrationFailed(info: NsdServiceInfo, code: Int) {
-                val wasPending = synchronized(stateLock) { listeners.remove(this) }
+                val wasPending = synchronized(stateLock) {
+                    unregistering.remove(this)
+                    listeners.remove(this)
+                }
                 if (!wasPending || released) return
                 Log.w(TAG, "${service.type} registration failed: $code")
                 scheduleRetry(service, attempt)
             }
             override fun onServiceUnregistered(info: NsdServiceInfo) {
-                synchronized(stateLock) { listeners.remove(this) }
+                synchronized(stateLock) {
+                    unregistering.remove(this)
+                    listeners.remove(this)
+                }
                 Log.i(TAG, "${service.type} unregistered")
             }
             override fun onUnregistrationFailed(info: NsdServiceInfo, code: Int) {
-                synchronized(stateLock) { listeners.remove(this) }
+                synchronized(stateLock) {
+                    unregistering.remove(this)
+                    // Retain the listener so a subsequent release can retry cleanup.
+                }
                 Log.w(TAG, "${service.type} unregister failed: $code")
             }
         }
@@ -131,27 +143,33 @@ class NsdServiceManager(private val ctx: Context) {
         }
     }
 
-    fun release() {
-        val existing: List<NsdManager.RegistrationListener>
-        val lock: WifiManager.MulticastLock?
-        synchronized(stateLock) {
-            if (released) return
-            released = true
-            multicastRetryPending = false
-            existing = listeners.toList()
-            listeners.clear()
-            requested.clear()
-            lock = multicastLock
-            multicastLock = null
-        }
-        handler.removeCallbacksAndMessages(null)
-        existing.forEach { listener ->
-            try { manager.unregisterService(listener) } catch (e: RuntimeException) { Log.w(TAG, "Unable to unregister mDNS service during teardown", e) }
-        }
+    // Called under stateLock. Keep ownership until Android confirms cleanup.
+    private fun unregisterAttempt(listener: NsdManager.RegistrationListener) {
+        if (!listeners.contains(listener) || !unregistering.add(listener)) return
         try {
-            if (lock?.isHeld == true) lock.release()
+            manager.unregisterService(listener)
         } catch (e: RuntimeException) {
-            Log.w(TAG, "Unable to release multicast lock", e)
+            unregistering.remove(listener)
+            Log.w(TAG, "Unable to unregister mDNS service during teardown", e)
+        }
+    }
+
+    fun release() {
+        synchronized(stateLock) {
+            if (!released) {
+                released = true
+                multicastRetryPending = false
+                requested.clear()
+                handler.removeCallbacksAndMessages(null)
+            }
+            listeners.toList().forEach { unregisterAttempt(it) }
+            try {
+                if (multicastLock?.isHeld == true) multicastLock?.release()
+                multicastLock = null
+            } catch (e: RuntimeException) {
+                // Preserve the reference for a later release() attempt.
+                Log.w(TAG, "Unable to release multicast lock", e)
+            }
         }
     }
 
