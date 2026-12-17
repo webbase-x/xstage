@@ -147,3 +147,8 @@ The long-term target is an IDM / aria2 / yt-dlp / JDownloader-class application 
 ### Development checkpoint — 2026-12-11 07:55 ICT
 - Main `f5c0de9fb1d78aa398870ad3ba7340d80396577d` Windows development CI [48677483425](https://github.com/webbase-x/xstage/actions/runs/48677483425), job 149619283348, completed successfully. Verified dependency bundle, actual HTTP range resume/fallback, mixed native HTTP + yt-dlp loopback bandwidth, six-viewport UI smoke, desktop contracts, updater readiness, synthetic MP4/FFprobe, live audio silence detection and installer verification. Installer uploaded as CI artifact only; no release/tag/version change. Milestone 03 integration gate passed at this tested commit.
 - Next: inspect existing queue scheduler and recovery code, then implement missing 04.1–04.5 tests and behavior in development branch. Physical Windows and authorized Drive tests remain pending. This documentation checkpoint may trigger development CI; inspect it before further pushes.
+
+
+### Development checkpoint — 2026-12-17
+- Main inspected at `af537fe80c7583289d0906180b3930185d1d215a`; push runs include four unrelated failed workflows and one successful cloud-folder E2E; no Download Manager development run for this head, and workflow_dispatch query returned none. Prior milestone 03 integration evidence remains valid for its tested commit only.
+- Request fresh Windows development CI via the existing roadmap path trigger (no release). Check this checkpoint commit's run before any further push. Milestone 04 remains pending; do not merge or advance implementation until the integration gate passes. Preserve existing tests, manual pause, SQLite recovery and user data. No version/build change or physical-device claim.
