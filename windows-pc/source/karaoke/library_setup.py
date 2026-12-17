@@ -28,6 +28,17 @@ def drive_roots():
             continue
     return roots
 
+def validate_discovered_drive_library(path, root_id):
+    """Recheck a discovered identity and its actual read-only SQLite snapshot."""
+    from .drive_online_catalog import validate_snapshot
+    if not root_id or shared_profile_folder_id(path) != root_id:
+        raise ValueError("โปรไฟล์คลังเปลี่ยน กรุณาค้นหาใหม่")
+    root = validate_snapshot(path)
+    if shared_profile_folder_id(root) != root_id:
+        raise ValueError("โปรไฟล์คลังเปลี่ยน กรุณาค้นหาใหม่")
+    return root
+
+
 def discover_shared_drive_libraries(*, max_entries=256, max_depth=2):
     """Find marked libraries in mounted Drive Desktop, without selecting one.
 
@@ -35,7 +46,6 @@ def discover_shared_drive_libraries(*, max_entries=256, max_depth=2):
     content, follow links, or create shortcuts. A marker is an identity hint,
     not proof of a live Google account or permission.
     """
-    from .drive_online_catalog import shared_root
     found = {}
     visited = set()
     examined = 0
@@ -44,7 +54,7 @@ def discover_shared_drive_libraries(*, max_entries=256, max_depth=2):
             mount = volume.resolve(strict=True)
         except OSError:
             continue
-        if volume.is_symlink():
+        if volume.is_symlink() or getattr(volume, "is_junction", lambda: False)():
             continue
         pending = [(mount, 0)]
         while pending:
@@ -63,19 +73,22 @@ def discover_shared_drive_libraries(*, max_entries=256, max_depth=2):
                         path = Path(entry.path)
                         if path.name.upper() in ("SONGS", "DB", "SOUNDFONT", "FX", "BACKUP", "CACHE", "LOGS"):
                             continue
+                        # Reject redirected/junction directories before reading their marker.
+                        if (getattr(path, "is_junction", lambda: False)()
+                                or path.resolve(strict=True).parent != parent):
+                            continue
                         root_id = shared_profile_folder_id(path)
                         if root_id:
-                            try:
-                                root = shared_root(path)
-                                if mount in root.parents:
-                                    found[str(root)] = root_id
-                            except (ValueError, OSError):
-                                pass
+                            # Do not present an incomplete set as a unique choice when
+                            # a marked library is corrupt or still syncing.
+                            root = validate_discovered_drive_library(path, root_id)
+                            if mount not in root.parents:
+                                raise ValueError("คลังที่แชร์อยู่นอก Google Drive ที่ตรวจพบ")
+                            found[str(root)] = root_id
                             continue
                         if depth + 1 < max_depth and not (path / "SONGS").is_dir():
                             # Never walk the contents of an unmarked song library.
-                            if path.resolve(strict=True).parent == parent:
-                                pending.append((path, depth + 1))
+                            pending.append((path, depth + 1))
             except OSError:
                 # Do not present a partial set as a unique automatic choice.
                 raise ValueError("Google Drive ยังอ่านรายการไม่ครบ · ตรวจการเชื่อมต่อแล้วลองใหม่")

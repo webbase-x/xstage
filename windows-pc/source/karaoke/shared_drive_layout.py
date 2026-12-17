@@ -70,7 +70,7 @@ def setup(root):
 SMART_SHARE_PROFILE = "xstage-smart-share-profile-v1.json"
 
 
-def shared_profile_folder_id(root):
+def shared_profile_folder_id(root, *, reject_retired=False):
     """Read an identity hint from the selected Drive Desktop root only.
 
     This file is not proof of cloud authorization. The browser must verify the
@@ -94,9 +94,13 @@ def shared_profile_folder_id(root):
         value = data.get("root")
         if not isinstance(value, str) or not ID.fullmatch(value):
             return ""
-        return drive_folder_id(value)
     except (ValueError, OSError, UnicodeError):
         return ""
+    if value in RETIRED_IDS:
+        if reject_retired:
+            raise ValueError("คลังนี้ถูกยกเลิกแล้ว · กรุณาเลือกคลังที่ยังได้รับอนุญาต")
+        return ""
+    return drive_folder_id(value)
 
 
 def sharing_browser_url(folder_id):

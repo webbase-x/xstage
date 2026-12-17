@@ -134,16 +134,9 @@ def open_shared_drive_catalog(app, *, parent=None):
                         parent=window, default="no"):
                     summary.set("ยังไม่ได้เปลี่ยนคลัง")
                     return
-                try:
-                    if shared_profile_folder_id(path) != root_id:
-                        raise ValueError("โปรไฟล์คลังเปลี่ยน กรุณาค้นหาใหม่")
-                    catalog.shared_root(path)
-                    _, root = remember_drive_library(app, path)
-                    selected_root.set(str(root))
-                    drive_id.set(root_id)
-                    load()
-                except (ValueError, OSError) as exc:
-                    report_error(exc)
+                # Revalidate off the UI thread after the user's confirmation.
+                # Save the remembered root only after the snapshot loads successfully.
+                load(discovered=(path, root_id))
             try:
                 app.after(0, finish)
             except RuntimeError:
@@ -153,10 +146,11 @@ def open_shared_drive_catalog(app, *, parent=None):
     def report_error(error):
         summary.set("ไม่สามารถอ่านฐานร่วมได้: " + str(error))
 
-    def load():
+    def load(discovered=None):
         if closing[0]:
             return
-        root_text = selected_root.get().strip()
+        original = selected_root.get().strip()
+        root_text = discovered[0] if discovered else original
         revision[0] += 1
         current = revision[0]
         lookup = query.get().strip()
@@ -166,8 +160,12 @@ def open_shared_drive_catalog(app, *, parent=None):
         summary.set("กำลังอ่าน SQLite จาก Google Drive PC (อ่านอย่างเดียว)…")
         def work():
             try:
+                if discovered and shared_profile_folder_id(root_text) != discovered[1]:
+                    raise ValueError("โปรไฟล์คลังเปลี่ยน กรุณาค้นหาใหม่")
                 info = catalog.summary(root_text)
                 rows = catalog.search(info["root"], lookup, 150)
+                if discovered and shared_profile_folder_id(info["root"]) != discovered[1]:
+                    raise ValueError("โปรไฟล์คลังเปลี่ยน กรุณาค้นหาใหม่")
                 error = None
             except Exception as exc:
                 info, rows, error = None, None, str(exc)
@@ -178,6 +176,18 @@ def open_shared_drive_catalog(app, *, parent=None):
                 if error:
                     report_error(error)
                     return
+                if discovered:
+                    if selected_root.get().strip() != original or getattr(app, "_shared_build_busy", False):
+                        summary.set("คลังหรือสถานะการสร้างฐานเปลี่ยน กรุณาค้นหาใหม่")
+                        return
+                    try:
+                        if shared_profile_folder_id(info["root"]) != discovered[1]:
+                            raise ValueError("โปรไฟล์คลังเปลี่ยน กรุณาค้นหาใหม่")
+                        remember_drive_library(app, info["root"])
+                        drive_id.set(discovered[1])
+                    except (ValueError, OSError) as exc:
+                        report_error(exc)
+                        return
                 selected_root.set(info["root"])
                 # Browsing does not change the active PC library root.
                 results.clear()

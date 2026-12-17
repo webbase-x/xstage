@@ -10,24 +10,32 @@ import json
 from contextlib import closing
 import sqlite3
 from pathlib import Path, PurePosixPath
+from .shared_drive_layout import shared_profile_folder_id
 
 ROOT_NAME = "XStageKaraoke"
 FORMAT = "xstage-sqlite3-v1"
 MAX_ROWS = 200
 
 
+def _linked(path):
+    return path.is_symlink() or getattr(path, "is_junction", lambda: False)()
+
+
 def shared_root(value):
     root = Path(value).expanduser()
     if root.name == "DB":
         root = root.parent
-    if not root.is_dir() or root.is_symlink() or root.name in ("", ".", ".."):
+    if not root.is_dir() or _linked(root) or root.name in ("", ".", ".."):
         raise ValueError("เลือกโฟลเดอร์หลักที่ใช้งานจริงบน Google Drive for desktop")
     root = root.resolve(strict=True)
+    # A known retired identity must never be opened, even on manual selection.
+    shared_profile_folder_id(root, reject_retired=True)
     required = ("SONGS", "DB")
-    if any(not (root / item).is_dir() or (root / item).is_symlink() for item in required):
+    if any(not (root / item).is_dir() or _linked(root / item)
+           or (root / item).resolve(strict=True).parent != root for item in required):
         raise ValueError("คลังที่เลือกต้องมีโครงสร้าง SONGS และ DB; ตั้งค่าโฟลเดอร์ก่อน")
     db = root / "DB" / "songs.sqlite3"
-    if not db.is_file() or db.is_symlink():
+    if not db.is_file() or _linked(db) or db.resolve(strict=True).parent != root / "DB":
         raise ValueError("ยังไม่มี DB/songs.sqlite3 บน Google Drive PC ห้ามสร้างฐานว่างแทน")
     return root
 
@@ -37,9 +45,13 @@ def _open_read_only(root, database=None):
     # Online publishes complete single-file snapshots; immutable read-only mode
     # prevents SQLite from creating -wal/-shm files in the shared Drive folder.
     db = sqlite3.connect(db_path.as_uri() + "?mode=ro&immutable=1", uri=True, timeout=5)
-    db.row_factory = sqlite3.Row
-    db.execute("PRAGMA query_only=ON")
-    db.execute("PRAGMA trusted_schema=OFF")
+    try:
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA query_only=ON")
+        db.execute("PRAGMA trusted_schema=OFF")
+    except BaseException:
+        db.close()
+        raise
     return db
 
 
@@ -54,6 +66,17 @@ def _validate(db):
         raise ValueError("SQLite Online ไม่มีคอลัมน์จำเป็นครบ ไม่เปลี่ยนโครงสร้างฐาน")
     if db.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok":
         raise ValueError("ฐานเพลง SQLite ไม่ผ่านการตรวจความสมบูรณ์")
+
+
+def validate_snapshot(root_value):
+    """Confirm the existing snapshot without creating a DB or SQLite sidecars."""
+    root = shared_root(root_value)
+    try:
+        with closing(_open_read_only(root)) as db:
+            _validate(db)
+    except sqlite3.Error as exc:
+        raise ValueError("ฐาน SQLite ยังไม่พร้อมหรือไม่ถูกต้อง · ตรวจการซิงก์ Google Drive") from exc
+    return root
 
 
 def summary(root_value):
