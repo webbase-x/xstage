@@ -186,6 +186,29 @@ class SharedDriveDiscoveryTests(unittest.TestCase):
                     summary(root)
                 reader.assert_not_called()
 
+    def test_retired_marker_prevents_selection_and_copy_setup(self):
+        from karaoke.shared_drive_layout import RETIRED_IDS, setup
+        with tempfile.TemporaryDirectory() as temp:
+            mount = Path(temp) / "My Drive"
+            root = self.make_library(mount / "Retired", next(iter(RETIRED_IDS)))
+            source = Path(temp) / "Local"
+            source.mkdir()
+            (source / "new.xmid").write_bytes(b"local test package")
+            before = {p.relative_to(root): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+            folders = {p.relative_to(root) for p in root.rglob("*") if p.is_dir()}
+            app = SimpleNamespace(settings={}, save_settings=Mock())
+            with patch("karaoke.library_setup.drive_roots", return_value=[mount]):
+                with self.assertRaises(ValueError):
+                    remember_drive_library(app, root)
+                with self.assertRaises(ValueError):
+                    setup(root)
+                with self.assertRaises(ValueError):
+                    prepare_online(source, mount, root.name, target_root=root)
+            app.save_settings.assert_not_called()
+            self.assertEqual(app.settings, {})
+            self.assertEqual({p.relative_to(root): p.read_bytes() for p in root.rglob("*") if p.is_file()}, before)
+            self.assertEqual({p.relative_to(root) for p in root.rglob("*") if p.is_dir()}, folders)
+
     def test_changed_profile_during_validation_is_rejected(self):
         import json
         from karaoke.library_setup import validate_discovered_drive_library
@@ -228,3 +251,4 @@ class SharedDriveDiscoveryTests(unittest.TestCase):
                     patch("karaoke.library_setup.shared_profile_folder_id") as marker:
                 self.assertEqual(discover_shared_drive_libraries(), ())
                 marker.assert_not_called()
+

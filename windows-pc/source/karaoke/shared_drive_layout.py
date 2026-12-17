@@ -44,6 +44,9 @@ def inspect(root):
         actual = path.resolve(strict=True)
         if actual != path.absolute() and path.is_symlink():
             raise ValueError("ไม่อนุญาต symbolic link ไปนอกคลัง")
+        # Selection and setup must reject the same retired identity as the
+        # read-only catalog. Never create DB/SONGS or copy media into it.
+        shared_profile_folder_id(path, reject_retired=True)
     for part in FOLDERS:
         child = path / part
         if child.is_symlink() or (child.exists() and not child.is_dir()):
@@ -107,3 +110,4 @@ def sharing_browser_url(folder_id):
     """Use the existing Online invitation route; never embed tokens or emails."""
     return "https://webbase-x.github.io/xstage/karaoke.html?" + urlencode(
         {"sharedLibrary": drive_folder_id(folder_id)})
+
