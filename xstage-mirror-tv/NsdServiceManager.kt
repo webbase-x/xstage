@@ -21,6 +21,8 @@ class NsdServiceManager(private val ctx: Context) {
     private val handler = Handler(Looper.getMainLooper())
     private val stateLock = Any()
     private var multicastRetryPending = false
+    private var cleanupRetryPending = false
+    private var cleanupAttempt = 0
     private var multicastLock: WifiManager.MulticastLock? = null
     private val requested = mutableSetOf<MdnsService>()
     private val listeners = mutableSetOf<NsdManager.RegistrationListener>()
@@ -114,6 +116,7 @@ class NsdServiceManager(private val ctx: Context) {
                     // Retain the listener so a subsequent release can retry cleanup.
                 }
                 Log.w(TAG, "${service.type} unregister failed: $code")
+                synchronized(stateLock) { scheduleCleanupRetry() }
             }
         }
         synchronized(stateLock) {
@@ -151,7 +154,22 @@ class NsdServiceManager(private val ctx: Context) {
         } catch (e: RuntimeException) {
             unregistering.remove(listener)
             Log.w(TAG, "Unable to unregister mDNS service during teardown", e)
+            scheduleCleanupRetry()
         }
+    }
+
+    // Retry explicit failures only; an outstanding Android callback retains ownership.
+    // Do not issue overlapping unregister requests when a callback is delayed.
+    private fun scheduleCleanupRetry() {
+        if (!released || cleanupRetryPending || cleanupAttempt >= RETRY_DELAYS_MS.size) return
+        val delay = RETRY_DELAYS_MS[cleanupAttempt++]
+        cleanupRetryPending = handler.postDelayed({
+            synchronized(stateLock) {
+                cleanupRetryPending = false
+                release()
+            }
+        }, delay)
+        if (!cleanupRetryPending) Log.w(TAG, "Cleanup retry rejected by handler")
     }
 
     fun release() {
@@ -169,6 +187,7 @@ class NsdServiceManager(private val ctx: Context) {
             } catch (e: RuntimeException) {
                 // Preserve the reference for a later release() attempt.
                 Log.w(TAG, "Unable to release multicast lock", e)
+                scheduleCleanupRetry()
             }
         }
     }
