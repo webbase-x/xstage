@@ -31,8 +31,50 @@ for(const [name,source] of [['app',app],['midi',midi],['importer',importer],['me
   assert.doesNotThrow(()=>new Function(source),name+' JavaScript must parse');
 }
 assert.match(app,/controller\?\.abort\(\);\s*\},seconds\*1000/,'Media timeout must abort work');
-assert.match(app,/if \(reuseExistingSession && state\.token && state\.accountSub===account\.sub && state\.libraryRootId && !isRetiredDriveRoot\(state\.libraryRootId\)\)/,
-  'Same-account refresh must bypass catalog and playback reset');
+assert.match(app,/if \(reuseExistingSession && !invitedRootId && state\.token && state\.accountSub===account\.sub && state\.libraryRootId && !isRetiredDriveRoot\(state\.libraryRootId\)\)/,
+  'Same-account refresh without an invitation must bypass catalog and playback reset');
+// Exercise the production renewal fast path with the actual account verification
+// and invitation guards. Stop immediately before the full library-opening path:
+// reaching it means the selected library still needs permission verification.
+{
+  const from=app.indexOf('async function openDrive(');
+  const to=app.indexOf('  // Switch account only after Google confirms',from);
+  assert.ok(from>=0&&to>from);
+  async function renew({invitation=null,sub='same',verified=true,root='current',
+      retry=false,expected='same',reuse=true,authId=7}={}){
+    const queue=[{id:'song-1'}],current={id:'song-2'},calls=[];
+    const state={token:'old',tokenExpiresAt:100,accountSub:'same',libraryRootId:root,
+      authId:7,queue,current};
+    const ctx={state,androidTvCatalogRetryPending:retry,androidTvVerifiedConnectionSub:'same',
+      location:{href:'https://example.test/karaoke.html'},setStatus(){},
+      googleAccountResponse:async()=>({ok:true,json:async()=>({sub,email_verified:verified})}),
+      smartShareReadInvitation:()=>invitation,smartShareSessionStore:()=>({}),
+      isRetiredDriveRoot:root=>root==='retired',
+      rememberVerifiedGoogleAccount(){},saveActiveAuth(){calls.push('saved');},
+      clearPendingAuth(){},window:{dispatchEvent:()=>calls.push('event')},
+      CustomEvent:class {},setAndroidTvStageAccess:()=>calls.push('stage')};
+    vm.createContext(ctx);
+    const open=vm.runInContext(app.slice(from,to)+"return 'verify-library';\n};openDrive",ctx);
+    const result=await open('new',authId,200,expected,reuse,false);
+    assert.equal(state.queue,queue);assert.equal(state.current,current);
+    return {result,token:state.token,calls};
+  }
+  const normal=await renew();
+  assert.equal(normal.result,undefined);
+  assert.equal(normal.token,'new');
+  assert.deepEqual(normal.calls,['saved','event','stage']);
+  for(const args of [{invitation:{root:'other'}},{invitation:{root:'current'}},
+      {root:'retired'},{retry:true},{reuse:false},{sub:'different',expected:''}]){
+    const next=await renew(args);
+    assert.equal(next.result,'verify-library','New invitation or changed identity must not bypass authorization');
+    assert.equal(next.token,'old');
+    assert.deepEqual(next.calls,[]);
+  }
+  assert.equal((await renew({authId:8})).token,'old','Stale OAuth attempt must not replace credentials');
+  await assert.rejects(renew({verified:false}),/ยืนยันบัญชี/);
+  await assert.rejects(renew({sub:'different'}),/บัญชี Google ไม่ตรง/);
+  console.log('PASS: same-account token renewal preserves playback; invitations, retired roots and identity changes use verified library path');
+}
 assert.match(app,/openDrive\(result\.access_token,authId,expiresAt,known\?\.sub\|\|'',true,fullReadGranted\)/,
   'OAuth renewal must reuse the session only for the verified same Google account');
 assert.match(app,/await openDrive\(token,id,state\.tokenExpiresAt\);/,'Importer must force catalog reload after publishing');
@@ -200,3 +242,4 @@ console.log('PASS: Web reliability, SQLite cursor, Drive root guard, audio meter
      assert.ok(labels['karaoke-release-label'].textContent.endsWith(running));
    }
  }
+
