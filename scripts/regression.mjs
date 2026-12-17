@@ -234,16 +234,19 @@ const expectedPlatformCards={
   'karaoke-pc':'windows',
   'touchpad':'windows',
   'download-manager':'windows',
+  'timeasset':'windows',
   'ag06-studio':'website windows android',
   'studio-pro':'windows',
   'karaoke-android':'android',
   'mirror-ios-pc':'windows',
   'mirror-android-pc':'windows',
   'mirror-tv':'android',
+  'cctv-cloud':'website',
   'file-share':'android'
 };
 const platformCards=[...storefront.matchAll(/<article class="app-card[^"]*" data-app="([^"]+)" data-category="([^"]+)" data-platform="([^"]+)" data-name="/g)];
 assert.equal(platformCards.length,Object.keys(expectedPlatformCards).length,'all catalog apps must declare a platform');
+assert.equal(new Set(platformCards.map(card=>card[1])).size,platformCards.length,'catalog app identities must be unique');
 for(const card of platformCards){
   assert.equal(card[3],expectedPlatformCards[card[1]],'wrong platform classification: '+card[1]);
 }
