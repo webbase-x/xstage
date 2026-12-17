@@ -5,6 +5,8 @@ on:
       - 'windows-pc/source/karaoke/**'
       - 'drive-sqlite.js'
       - 'scripts/test-shared-sqlite-pc-builder.mjs'
+      - 'scripts/test-karaoke-share-matrix.mjs'
+      - 'app.js'
       - '.github/workflows/test-karaoke-portable-library.yml'
   workflow_dispatch:
 permissions:
@@ -35,3 +37,8 @@ jobs:
           PYTHON: python
           PYTHONUTF8: '1'
         run: node scripts/test-shared-sqlite-pc-builder.mjs
+      - name: Run nine mock Drive sharing paths with real SQLite
+        env:
+          PYTHON: python
+          PYTHONUTF8: '1'
+        run: node scripts/test-karaoke-share-matrix.mjs

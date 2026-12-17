@@ -44,6 +44,9 @@ def inspect(root):
         actual = path.resolve(strict=True)
         if actual != path.absolute() and path.is_symlink():
             raise ValueError("ไม่อนุญาต symbolic link ไปนอกคลัง")
+        # Selection and setup must reject the same retired identity as the
+        # read-only catalog. Never create DB/SONGS or copy media into it.
+        shared_profile_folder_id(path, reject_retired=True)
     for part in FOLDERS:
         child = path / part
         if child.is_symlink() or (child.exists() and not child.is_dir()):
@@ -70,7 +73,7 @@ def setup(root):
 SMART_SHARE_PROFILE = "xstage-smart-share-profile-v1.json"
 
 
-def shared_profile_folder_id(root):
+def shared_profile_folder_id(root, *, reject_retired=False):
     """Read an identity hint from the selected Drive Desktop root only.
 
     This file is not proof of cloud authorization. The browser must verify the
@@ -94,12 +97,17 @@ def shared_profile_folder_id(root):
         value = data.get("root")
         if not isinstance(value, str) or not ID.fullmatch(value):
             return ""
-        return drive_folder_id(value)
     except (ValueError, OSError, UnicodeError):
         return ""
+    if value in RETIRED_IDS:
+        if reject_retired:
+            raise ValueError("คลังนี้ถูกยกเลิกแล้ว · กรุณาเลือกคลังที่ยังได้รับอนุญาต")
+        return ""
+    return drive_folder_id(value)
 
 
 def sharing_browser_url(folder_id):
     """Use the existing Online invitation route; never embed tokens or emails."""
     return "https://webbase-x.github.io/xstage/karaoke.html?" + urlencode(
         {"sharedLibrary": drive_folder_id(folder_id)})
+

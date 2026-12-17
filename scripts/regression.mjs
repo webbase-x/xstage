@@ -234,16 +234,19 @@ const expectedPlatformCards={
   'karaoke-pc':'windows',
   'touchpad':'windows',
   'download-manager':'windows',
+  'timeasset':'windows',
   'ag06-studio':'website windows android',
   'studio-pro':'windows',
   'karaoke-android':'android',
   'mirror-ios-pc':'windows',
   'mirror-android-pc':'windows',
   'mirror-tv':'android',
+  'cctv-cloud':'website',
   'file-share':'android'
 };
 const platformCards=[...storefront.matchAll(/<article class="app-card[^"]*" data-app="([^"]+)" data-category="([^"]+)" data-platform="([^"]+)" data-name="/g)];
 assert.equal(platformCards.length,Object.keys(expectedPlatformCards).length,'all catalog apps must declare a platform');
+assert.equal(new Set(platformCards.map(card=>card[1])).size,platformCards.length,'catalog app identities must be unique');
 for(const card of platformCards){
   assert.equal(card[3],expectedPlatformCards[card[1]],'wrong platform classification: '+card[1]);
 }
@@ -459,6 +462,14 @@ assert.ok(androidWorkflow.includes('assembleDebug assembleRelease bundleRelease'
 assert.ok(androidWorkflow.includes('actions/upload-artifact@v4'),'CI must publish Android TV build artifacts');
 assert.ok(androidWorkflow.includes('Validate Google TV OAuth credentials'),'CI must block publishing Android APKs without Google TV OAuth configuration');
 assert.ok(androidWorkflow.includes('XSTAGE_TV_OAUTH_CLIENT_ID')&&androidWorkflow.includes('XSTAGE_TV_OAUTH_CLIENT_SECRET'),'CI must require both Google TV OAuth secrets');
+// New Karaoke release-blocker branches must execute real OAuth preflight in
+// same-repo PR CI, not only after main has already been merged.
+for(const step of ['Validate Google TV OAuth credentials','Verify Google TV device-code endpoint','Verify deployed TV web OAuth readiness without credentials']){
+  const gate=androidWorkflow.split('- name: '+step)[1]?.split('shell: bash')[0]||'';
+  assert.ok(gate.includes("github.event_name == 'push' && github.ref == 'refs/heads/main'"),step+' must remain mandatory on main');
+  assert.ok(gate.includes("github.event.pull_request.head.repo.full_name == github.repository"),step+' must exclude untrusted fork PRs');
+  assert.ok(gate.includes("startsWith(github.head_ref, 'fix/karaoke-')")&&gate.includes("startsWith(github.head_ref, 'karaoke/')"),step+' must run on current and future Karaoke candidate PRs');
+}
 assert.ok(app.includes('ยังไม่ได้ตั้งค่า Google OAuth สำหรับ APK รุ่นนี้'),'Android login UI must clearly explain a missing OAuth configuration instead of looking frozen');
 assert.ok(androidWorkflow.includes('APK_NAME="X-Stage-Karaoke-Android-v${VERSION}-build${BUILD}.apk"'),'CI must publish a versioned TV/tablet Android APK filename on main');
 assert.ok(androidWorkflow.includes("git push origin HEAD:main"),'CI must commit the latest test APK back to main after a successful main build');
