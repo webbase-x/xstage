@@ -90,3 +90,55 @@ assert.equal(fetches,before+2,'same size but new revision must fetch again');
 await assert.rejects(request('owner:portable-bad',{media:portable,fetcher:async()=>new Response(bytes.slice(0,2))}),/size mismatch/);
 assert.equal(await request('owner:portable-unknown',{media:{...portable,modifiedTime:''},cacheOnly:true}),null);
 console.log('PASS: path/revision cache, no MD5, reuse, revision invalidation and truncated response rejection');
+
+// Reserve in-flight media bytes before downloading a different part. The
+// simulated free storage permits just one part, including the 32 MiB reserve.
+const MiB=1024**2;
+context.navigator.storage.estimate=async()=>({quota:40*MiB,usage:8*MiB-bytes.length-1});
+let startFirst,finishFirst;
+const startedFirst=new Promise(resolve=>{startFirst=resolve;});
+const firstGate=new Promise(resolve=>{finishFirst=resolve;});
+let firstDownloads=0,secondDownloads=0;
+const owner='owner:concurrent-quota';
+const pendingFirst=request(owner,{cacheOnly:true,fetcher:async()=>{
+  firstDownloads++;startFirst();await firstGate;return new Response(bytes);
+}});
+await startedFirst;
+const samePart=request(owner,{cacheOnly:true,fetcher:async()=>{
+  firstDownloads++;return new Response(bytes);
+}});
+const otherPart=await request(owner,{cacheOnly:true,media:{...media,fileId:'file0002'},
+  fetcher:async()=>{secondDownloads++;return new Response(bytes);}});
+assert.equal(otherPart,null,'speculative second part must not overcommit in-flight reservation');
+assert.equal(secondDownloads,0,'quota refusal must happen before network download');
+finishFirst();
+const results=await Promise.all([pendingFirst,samePart]);
+assert.deepEqual(await Promise.all(results.map(r=>r.text())),['MIDI test payload','MIDI test payload']);
+assert.equal(firstDownloads,1,'same-file concurrent requests must share one transfer');
+context.navigator.storage.estimate=async()=>({quota:10*1024**3,usage:0});
+assert.equal(await (await request(owner,{cacheOnly:true,media:{...media,fileId:'file0002'}})).text(),'MIDI test payload',
+  'reservation must release after transfer so future parts can download');
+console.log('PASS: concurrent media quota reservation, same-part deduplication and capacity recovery');
+
+// Fetch without a cache key, then change the selected account/root while
+// the network response is pending. No stale response may reach playback.
+let current=true,completeResponse;
+const waiting=new Promise(resolve=>{completeResponse=resolve;});
+const uncached=request('owner:stale',{media:{...media,md5Checksum:''},
+  current:()=>current,fetcher:()=>waiting});
+current=false;
+completeResponse(new Response(bytes));
+await assert.rejects(uncached,{name:'AbortError'});
+console.log('PASS: stale uncached media response rejected after account/root switch');
+
+// CacheStorage may disappear after opening (for example during storage
+// pressure). Speculative requests stop; interactive playback uses Drive.
+const originalOpen=context.caches.open;
+context.caches.open=async name=>({...await originalOpen(name),keys:async()=>{throw Error('storage temporarily unavailable');}});
+const fallbackBefore=fetches;
+assert.equal(await request('owner:storage-fault',{cacheOnly:true}),null);
+assert.equal(fetches,fallbackBefore);
+assert.equal(await (await request('owner:storage-fault')).text(),'MIDI test payload');
+assert.equal(fetches,fallbackBefore+1);
+context.caches.open=originalOpen;
+console.log('PASS: cache quota/list failure safely falls back to direct playback');

@@ -70,29 +70,52 @@ class QueueWarmup:
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="xstage-pc-warm")
         self._future = None
         self._paths = ()
+        self._desired_paths = ()
         self._headers = {}
         self._closed = False
         self._generation = 0
 
+    def _discard_locked(self):
+        """Invalidate in-flight reads and permit rewarming the same queue."""
+        self._generation += 1
+        self._paths = ()
+        self._headers.clear()
+        if self._future is not None:
+            self._future.cancel()
+
+    def _schedule_locked(self, normalized, level):
+        if self._closed:
+            return
+        if level == "high":
+            if self._paths:
+                self._discard_locked()
+            return
+        if self._paths == normalized:
+            return
+        self._generation += 1
+        generation = self._generation
+        self._paths = normalized
+        self._headers = {p: data for p, data in self._headers.items()
+                         if p in normalized}
+        if self._future is not None and not self._future.done():
+            self._future.cancel()
+        if normalized:
+            self._future = self._pool.submit(self._warm, normalized, generation)
+
     def request(self, paths):
         normalized = tuple(str(Path(p)) for p in paths[:MAX_ITEMS])
+        level = memory_level(physical_memory())
         with self._lock:
-            if self._closed or self._paths == normalized:
+            if self._closed:
                 return
-            self._generation += 1
-            generation = self._generation
-            self._paths = normalized
-            self._headers = {p: data for p, data in self._headers.items()
-                             if p in normalized}
-            if self._future is not None and not self._future.done():
-                self._future.cancel()
-            self._future = self._pool.submit(self._warm, normalized, generation)
+            self._desired_paths = normalized
+            self._schedule_locked(normalized, level)
 
     def _warm(self, paths, generation):
         if memory_level(physical_memory()) == "high":
             with self._lock:
                 if generation == self._generation:
-                    self._headers.clear()
+                    self._discard_locked()
             return
         for path in paths:
             with self._lock:
@@ -116,18 +139,23 @@ class QueueWarmup:
                     self._headers[path] = head
 
     def snapshot(self):
+        ram = physical_memory()
+        level = memory_level(ram)
         with self._lock:
+            # The regular UI memory poll also resumes the same queue after
+            # pressure falls; no reorder or manual action is required.
+            self._schedule_locked(self._desired_paths, level)
             bytes_held = sum(map(len, self._headers.values()))
             count = len(self._headers)
-        ram = physical_memory()
         return {"count": count, "bytes": bytes_held, "ram": ram,
-                "level": memory_level(ram)}
+                "level": level}
 
     def close(self):
         with self._lock:
             self._closed = True
             self._generation += 1
             self._paths = ()
+            self._desired_paths = ()
             self._headers.clear()
             if self._future is not None:
                 self._future.cancel()
