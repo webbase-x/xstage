@@ -6,6 +6,11 @@ on:
     paths:
       - "xstage-mirror-tv/**"
       - ".github/workflows/test-xstage-mirror-tv-compile.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "xstage-mirror-tv/**"
+      - ".github/workflows/test-xstage-mirror-tv-compile.yml"
   workflow_dispatch:
 
 permissions:
@@ -17,7 +22,10 @@ concurrency:
 
 jobs:
   compile-only:
-    if: github.ref == 'refs/heads/main'
+    # Same-repository PRs can compile without signing keys before merging.
+    if: >-
+      github.ref == 'refs/heads/main' ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 95
     steps:
@@ -54,3 +62,4 @@ jobs:
           ./gradlew :app:assembleDebug -Pabis=arm64-v8a,armeabi-v7a --stacktrace --no-daemon
           test -s app/build/outputs/apk/debug/app-debug.apk
           echo "PASS: Mirror TV Kotlin/native code compiled. This ephemeral debug APK is intentionally not a distributable update."
+

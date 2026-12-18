@@ -448,6 +448,10 @@ subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "auto_qual
 # Correct stalled AirPlay VOD/HLS independently of real-time screen mirroring.
 subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "video_playback_recovery.py"),
                 str(ROOT)], check=True)
+# Release the receiver and close the task after the selected idle interval.
+subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "idle_exit_tuning.py"),
+                str(ROOT)], check=True)
+
 # Preserve original attribution and build a distinctive launcher/TV banner.
 font_paths = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
@@ -531,3 +535,4 @@ banner((640,360)).save(APP / "src/main/res/drawable-xhdpi/banner.png")
     encoding="utf-8",
 )
 print("Prepared X-Stage Mirror TV:", PKG)
+

@@ -131,6 +131,27 @@ assert "installedVersion" in cleanup
 assert "mirrorUpdates.checkOnLaunch()" in activity
 assert "mirrorUpdates.onResume()" in activity
 assert "mirrorUpdates.close()" in activity
+# Receiver-owned timeout: persisted selection, active connection protection,
+# actual foreground service shutdown, and Activity finish in the background.
+assert 'str("idle_exit_minutes", "10")' in prefs
+assert 'it in setOf("5", "10", "15", "30", "60")' in prefs
+assert 'viewModel.set(Prefs.IDLE_EXIT_MINUTES, it)' in settings
+assert 'options = listOf("5", "10", "15", "30", "60")' in settings
+assert '_watchIdleExit()' in service
+assert 'val timeoutMs = minutes.toLong() * 60_000L' in service
+assert '.collectLatest { (minutes, active, revision)' in service
+assert service.count('_idleConnectionRevision.update { it + 1 }') == 2
+assert service.count('synchronized(_idleStateLock)') == 3
+assert '_idleConnectionRevision.value != revision' in service
+assert 'connectionCount.value > 0 || videoPlaybackActive.value' in service
+assert '_lastVideoPollAt != 0L && videoSessionPending()' in service
+assert 'prefs[Prefs.IDLE_EXIT_MINUTES] != minutes' in service
+assert '_idleExitRequested.value = true' in service
+assert 'stopServer()\n                    return@collectLatest' in service
+assert 'if (_idleExitRequested.value) return' in service
+assert 'svc.idleExitRequested.collect' in activity
+assert 'finishAndRemoveTask()' in activity
+assert 'idleExitJob?.cancel()' in activity
 assert 'BackHandler(enabled = !confirmExit.value)' in activity
 assert 'title = { Text("ปิด X-Stage Mirror TV?") }' in activity
 assert 'Text("ปิด")' in activity and 'Text("ไม่ปิด")' in activity
@@ -224,3 +245,4 @@ assert any(x.attrib.get("{http://schemas.android.com/apk/res/android}name") == "
 assert (root / "LICENSE").exists()
 assert (root / "NOTICE").exists()
 print("PASS: Mirror TV minimal auto-ready UI, Back confirmation, quality, mDNS, updater")
+
