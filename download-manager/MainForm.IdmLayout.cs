@@ -191,6 +191,8 @@ public sealed partial class MainForm
                 (_, _) => WithSelectedJob(CreateJobQueue)),
             Action("เปลี่ยนชื่อคิวปัจจุบัน...",
                 (_, _) => WithSelectedJob(RenameJobQueue)),
+            Action("ตั้งเวลาเริ่ม–หยุดคิว...",
+                (_, _) => WithSelectedJob(ConfigureQueueSchedule)),
             new ToolStripSeparator(),
             Action("จำกัดความเร็ว HTTP รายไฟล์...",
                 (_, _) => WithSelectedJob(ConfigureFileSpeed)),

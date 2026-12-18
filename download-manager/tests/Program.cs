@@ -756,6 +756,137 @@ try
     if (pausedFromNetwork.Status != "Paused" || pausedFromNetwork.ResumeWhenNetworkReturns)
         throw new Exception("Explicit Pause must cancel network auto-resume.");
 
+    // Milestone 04: simulated local clock, actual loopback bytes and SQLite.
+    // Avoid wall-clock schedule boundaries or externally hosted servers.
+    var scheduledRoot = Path.Combine(folder, "schedule-recovery");
+    Directory.CreateDirectory(scheduledRoot);
+    var virtualTime = new DateTimeOffset(2026, 12, 19, 21, 59, 0, TimeSpan.FromHours(7));
+    var night = new QueueSchedule("Night", 22 * 60, 6 * 60).Validated();
+    if (night.IsOpen(virtualTime) || !night.IsOpen(virtualTime.AddMinutes(1)) ||
+        !night.IsOpen(virtualTime.AddHours(3)) || night.IsOpen(virtualTime.AddHours(8).AddMinutes(1)))
+        throw new Exception("Overnight schedule boundaries are incorrect.");
+    var day = new QueueSchedule("Day", 8 * 60, 18 * 60).Validated();
+    if (!day.IsOpen(virtualTime.AddHours(-13)) || day.IsOpen(virtualTime.AddHours(-3)) ||
+        !day.IsOpen(virtualTime.AddHours(-4)))
+        throw new Exception("Daytime schedule boundaries are incorrect.");
+    var invalidScheduleRejected = false;
+    try { _ = new QueueSchedule("Night", 600, 600).Validated(); }
+    catch (ArgumentException) { invalidScheduleRejected = true; }
+    if (!invalidScheduleRejected) throw new Exception("Ambiguous zero-length window accepted.");
+
+    var scheduleBytes = new byte[2 * 1024 * 1024];
+    new Random(4104).NextBytes(scheduleBytes);
+    using var scheduleServer = new FileServer(scheduleBytes);
+    var scheduleStore = new DownloadStateStore(scheduledRoot);
+    scheduleStore.SaveSnapshot(new[]
+    {
+        new DownloadJob { Id = "scheduled", Url = scheduleServer.Url + "range/measured-schedule.bin",
+            Folder = scheduledRoot, QueueName = "Night", Status = "Paused", Parts = 8 },
+        new DownloadJob { Id = "manual", Url = scheduleServer.Url + "range/manual.bin",
+            Folder = scheduledRoot, QueueName = "Night", Status = "Paused", Parts = 1 }
+    });
+    var queueEngine = new DownloadEngine(scheduledRoot, () => virtualTime);
+    queueEngine.ConfigurePerformance(1, 1, 256);
+    queueEngine.SetQueueSchedule("Night", night);
+    var scheduled = queueEngine.Jobs.Single(j => j.Id == "scheduled");
+    var manual = queueEngine.Jobs.Single(j => j.Id == "manual");
+    queueEngine.Start(scheduled);
+    queueEngine.Start(manual);
+    queueEngine.Pause(manual); // Explicit Pause must win over a deferred start.
+    if (scheduled.Status != "Paused" || !scheduled.ResumeWhenScheduled ||
+        scheduled.Cancellation is not null || manual.ResumeWhenScheduled ||
+        scheduleServer.MeasuredRequests != 0)
+        throw new Exception("Closed queue started work or lost a manual Pause.");
+    if (queueEngine.RenameQueue("Night", "Overnight") != 2)
+        throw new Exception("Scheduled queue rename did not update both jobs.");
+    queueEngine = new DownloadEngine(scheduledRoot, () => virtualTime);
+    scheduled = queueEngine.Jobs.Single(j => j.Id == "scheduled");
+    manual = queueEngine.Jobs.Single(j => j.Id == "manual");
+    if (queueEngine.GetQueueSchedule("Night") is not null ||
+        queueEngine.GetQueueSchedule("overnight")?.StartMinute != 22 * 60 ||
+        !scheduled.ResumeWhenScheduled || manual.ResumeWhenScheduled ||
+        queueEngine.InterruptedJobCount != 0)
+        throw new Exception("SQLite reopen lost renamed schedule or manual pause state.");
+
+    // Fail a settings update inside the same SQLite transaction. The existing
+    // queue schedule and job assignments must survive with no partial write.
+    using (var db = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=" + queueEngine.DatabasePath))
+    {
+        db.Open();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = """
+            CREATE TRIGGER fail_queue_schedule BEFORE UPDATE ON xstage_download_settings
+            WHEN NEW.key='queue_schedules' BEGIN SELECT RAISE(ABORT,'simulated schedule write failure'); END;
+            """;
+        cmd.ExecuteNonQuery();
+        try
+        {
+            var rejected = false;
+            try { queueEngine.SetQueueSchedule("Overnight", day); }
+            catch (IOException) { rejected = true; }
+            if (!rejected || queueEngine.GetQueueSchedule("Overnight")?.StartMinute != 22 * 60 ||
+                scheduleStore.ReadQueueSchedules().Single().StartMinute != 22 * 60)
+                throw new Exception("Failed SQLite schedule update leaked into live or persisted state.");
+        }
+        finally
+        {
+            cmd.CommandText = "DROP TRIGGER fail_queue_schedule;";
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    // Synthetic resume from suspend/offline must not start outside the window.
+    queueEngine.PauseForNetworkOutage();
+    virtualTime = virtualTime.AddMinutes(1);
+    queueEngine.ApplyQueueSchedules();
+    if (scheduled.Cancellation is not null) throw new Exception("Offline queue started.");
+    queueEngine.TryResumeNetworkInterrupted();
+    queueEngine.ApplyQueueSchedules();
+    await WaitFor(() => scheduled.Status == "Running" &&
+        Interlocked.Read(ref scheduled.DownloadedBytes) >= 32768);
+    virtualTime = virtualTime.AddHours(8);
+    queueEngine.ApplyQueueSchedules();
+    await WaitFor(() => scheduled.Status == "Paused" && scheduled.Cancellation is null);
+    var partialDir = Path.Combine(scheduledRoot, ".xstage-downloads", scheduled.Id);
+    var partialBytes = Directory.EnumerateFiles(partialDir, "*.part")
+        .Sum(file => new FileInfo(file).Length);
+    if (!scheduled.ResumeWhenScheduled || partialBytes <= 0 || partialBytes >= scheduleBytes.Length ||
+        manual.Status != "Paused" || manual.Cancellation is not null)
+        throw new Exception("Scheduled stop did not preserve partial bytes and manual Pause.");
+    queueEngine = new DownloadEngine(scheduledRoot, () => virtualTime);
+    scheduled = queueEngine.Jobs.Single(j => j.Id == "scheduled");
+    manual = queueEngine.Jobs.Single(j => j.Id == "manual");
+    queueEngine.ApplyQueueSchedules();
+    if (scheduled.Cancellation is not null || !scheduled.ResumeWhenScheduled)
+        throw new Exception("SQLite reopen ignored the closed queue window.");
+    virtualTime = virtualTime.AddHours(16);
+    queueEngine.ApplyQueueSchedules();
+    await WaitFor(() => scheduled.Status == "Running" &&
+        Interlocked.Read(ref scheduled.DownloadedBytes) > partialBytes);
+    // Same production path the Windows Suspend event invokes.
+    queueEngine.PauseForNetworkOutage();
+    await WaitFor(() => scheduled.Status == "Paused" && scheduled.Cancellation is null);
+    if (!scheduled.ResumeWhenNetworkReturns || scheduled.ResumeWhenScheduled)
+        throw new Exception("Synthetic suspend lost network recovery intent.");
+    queueEngine.TryResumeNetworkInterrupted();
+    await WaitFor(() => scheduled.Status == "Running");
+    queueEngine.PauseAllForShutdown();
+    await WaitFor(() => scheduled.Status == "Paused" && scheduled.Cancellation is null);
+    queueEngine = new DownloadEngine(scheduledRoot, () => virtualTime);
+    scheduled = queueEngine.Jobs.Single(j => j.Id == "scheduled");
+    manual = queueEngine.Jobs.Single(j => j.Id == "manual");
+    if (queueEngine.InterruptedJobCount != 1 || !scheduled.ResumeAfterRestart ||
+        manual.InterruptedOnStartup)
+        throw new Exception("Shutdown snapshot lost consent or enrolled manually paused job.");
+    queueEngine.RecoverInterruptedJobs(true);
+    await WaitFor(() => (scheduled.Status is "Completed" or "Failed") && scheduled.Cancellation is null, 60000);
+    if (scheduled.Status != "Completed" ||
+        !SHA256.HashData(await File.ReadAllBytesAsync(scheduled.CompletedPath))
+            .SequenceEqual(SHA256.HashData(scheduleBytes)) ||
+        manual.Status != "Paused" || manual.Cancellation is not null)
+        throw new Exception("Reopened scheduled Range recovery failed SHA-256/manual-Pause check: " + scheduled.Error);
+    Console.WriteLine("PASS: daily/overnight queue window, atomic SQLite rename and rollback, synthetic outage/suspend, shutdown consent, manual Pause and SHA-256");
+
     // Persist a 32-range near-long.MaxValue checkpoint: SQLite boundaries
     // must not overflow even when no physical .part files exist yet.
     var hugeStateFolder = Path.Combine(folder, "huge-range-checkpoint");

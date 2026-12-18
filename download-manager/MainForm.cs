@@ -25,7 +25,6 @@ public sealed partial class MainForm : Form
     private readonly Font _normalFileFont = new("Segoe UI", 10, FontStyle.Regular);
     private readonly CancellationTokenSource _browserStop = new();
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 800 };
-    private bool _networkAvailable = System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable();
     private volatile bool _sleeping;
     private long _lastSpeedMeasurementTick;
     private bool _uiSmokeMode;
@@ -142,6 +141,8 @@ public sealed partial class MainForm : Form
             // CI smoke renders the actual WinForms controls, but must not
             // start browser IPC, recovery or update calls against an account.
             if (_uiSmokeMode) return;
+            // Initialize the recovery gate before accepting startup consent.
+            CheckNetworkRecovery();
             if (_engine.InterruptedJobCount > 0)
             {
                 var count = _engine.InterruptedJobCount;
@@ -188,11 +189,18 @@ public sealed partial class MainForm : Form
 
     private void CheckNetworkRecovery()
     {
-        var available = System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable();
-        if (_networkAvailable && !available)
-            _engine.PauseForNetworkOutage();
-        _networkAvailable = available;
-        if (available && !_sleeping) _engine.TryResumeNetworkInterrupted();
+        try
+        {
+            var available = System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable();
+            if (!available || _sleeping) _engine.PauseForNetworkOutage();
+            else _engine.TryResumeNetworkInterrupted();
+            _engine.ApplyQueueSchedules();
+        }
+        catch (Exception ex) when (ex is IOException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            // Preserve the pending recovery intent and retry on the next tick.
+            _details.Text = "กู้คืนคิวไม่สำเร็จ: " + ex.Message;
+        }
     }
 
     private void UpdateVideoOptionVisibility()
@@ -687,6 +695,8 @@ public sealed partial class MainForm : Form
         queues.DropDownItems.Add("สร้างคิวใหม่...", null, (_, _) => CreateJobQueue(job));
         queues.DropDownItems.Add("เปลี่ยนชื่อคิวปัจจุบัน...", null,
             (_, _) => RenameJobQueue(job));
+        queues.DropDownItems.Add("ตั้งเวลาเริ่ม–หยุดคิว...", null,
+            (_, _) => ConfigureQueueSchedule(job));
         _completedMenu.Items.Add(queues);
         _completedMenu.Items.Add("จำกัดความเร็ว HTTP รายไฟล์...", null,
             (_, _) => ConfigureFileSpeed(job));
@@ -1128,6 +1138,9 @@ public sealed partial class MainForm : Form
                     ? job.VideoPhase : job.TransferPhase.Length > 0
                     ? job.TransferPhase : "กำลังดาวน์โหลด",
                 "Queued" => "รอคิว",
+                "Paused" when job.InterruptedOnStartup => "รอยืนยันการกู้คืน",
+                "Paused" when job.ResumeWhenNetworkReturns => "รอเครือข่าย",
+                "Paused" when job.ResumeWhenScheduled => "รอตามกำหนดเวลา",
                 "Paused" => "หยุดชั่วคราว",
                 "Completed" => "สำเร็จ",
                 "Failed" => "เกิดข้อผิดพลาด",

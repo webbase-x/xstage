@@ -156,14 +156,54 @@ public sealed class DownloadStateStore
         }
     }
 
-    public void SaveSnapshot(IReadOnlyList<DownloadJob> jobs)
+    public void SaveSnapshot(IReadOnlyList<DownloadJob> jobs,
+        IReadOnlyList<QueueSchedule>? schedules = null)
     {
         lock (_gate)
         {
             using var db = Open();
             using var tx = db.BeginTransaction();
             InsertSnapshot(db, tx, jobs);
+            if (schedules is not null)
+            {
+                using var cmd = db.CreateCommand();
+                cmd.Transaction = tx;
+                cmd.CommandText = """
+                    INSERT INTO xstage_download_settings(key,value)
+                    VALUES('queue_schedules',$value)
+                    ON CONFLICT(key) DO UPDATE SET value=excluded.value
+                    """;
+                cmd.Parameters.AddWithValue("$value", JsonSerializer.Serialize(schedules, Json));
+                cmd.ExecuteNonQuery();
+            }
             tx.Commit();
+        }
+    }
+
+    public IReadOnlyList<QueueSchedule> ReadQueueSchedules()
+    {
+        lock (_gate)
+        {
+            using var db = Open();
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = "SELECT value FROM xstage_download_settings WHERE key='queue_schedules';";
+            if (cmd.ExecuteScalar() is not string raw) return Array.Empty<QueueSchedule>();
+            try
+            {
+                var schedules = (JsonSerializer.Deserialize<QueueSchedule[]>(raw, Json)
+                    ?? throw new InvalidDataException("Missing queue schedules"))
+                    .Select(s => s?.Validated() ?? throw new InvalidDataException("Null queue schedule"))
+                    .ToArray();
+                if (schedules.Select(s => s.QueueName).Distinct(StringComparer.OrdinalIgnoreCase).Count()
+                    != schedules.Length)
+                    throw new InvalidDataException("Duplicate queue schedules");
+                return schedules;
+            }
+            catch (Exception ex) when (ex is JsonException or ArgumentException)
+            {
+                // Do not silently discard the user's existing schedule configuration.
+                throw new InvalidDataException("Invalid persisted queue schedules", ex);
+            }
         }
     }
 

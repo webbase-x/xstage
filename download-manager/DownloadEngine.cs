@@ -16,6 +16,9 @@ public sealed class DownloadEngine
     }) { Timeout = Timeout.InfiniteTimeSpan };
 
     private readonly object _saveLock = new();
+    private readonly Func<DateTimeOffset> _clock;
+    private readonly Dictionary<string, QueueSchedule> _queueSchedules;
+    private bool _networkBlocked;
     private readonly TransferSlotQueue _slots = new();
     private readonly TransferRateGate _globalSpeed = new();
     private readonly TransferRateGate _nativePool = new();
@@ -40,8 +43,9 @@ public sealed class DownloadEngine
     public int GlobalLimitKib => _globalSpeed.LimitKibPerSecond;
     public List<DownloadJob> Jobs { get; }
 
-    public DownloadEngine(string? dataDirectory = null)
+    public DownloadEngine(string? dataDirectory = null, Func<DateTimeOffset>? clock = null)
     {
+        _clock = clock ?? (() => DateTimeOffset.Now);
         var data = dataDirectory ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "X-Stage", "Download Manager");
@@ -49,6 +53,8 @@ public sealed class DownloadEngine
         _index = Path.Combine(data, "downloads.json");
         _settings = Path.Combine(data, "settings.json");
         _state = new DownloadStateStore(data);
+        _queueSchedules = _state.ReadQueueSchedules()
+            .ToDictionary(s => s.QueueName, StringComparer.OrdinalIgnoreCase);
         // Keep both historical JSON files untouched as migration backups.
         var legacyParts = DefaultParts;
         try
@@ -109,7 +115,7 @@ public sealed class DownloadEngine
         {
             try
             {
-                _state.SaveSnapshot(Jobs.ToArray());
+                _state.SaveSnapshot(Jobs.ToArray(), _queueSchedules.Values.ToArray());
                 Interlocked.Exchange(ref _lastProgressSave, Environment.TickCount64);
                 LastStorageError = "";
                 return "";
@@ -143,6 +149,7 @@ public sealed class DownloadEngine
             job.Error = "ไม่พบไฟล์ปลายทาง หรือไดรฟ์ไม่พร้อม — กด เริ่ม / ต่อ เพื่อดาวน์โหลดใหม่";
             job.ResumeAfterRestart = false;
             job.ResumeWhenNetworkReturns = false;
+            job.ResumeWhenScheduled = false;
             job.DownloadedBytes = 0;
             job.PreviousBytes = 0;
             job.VideoPercent = 0;
@@ -229,19 +236,22 @@ public sealed class DownloadEngine
 
     public void SetJobQueue(DownloadJob job, string queueName)
     {
-        if (!Jobs.Contains(job))
-            throw new ArgumentException("Unknown job.", nameof(job));
-        var normalized = queueName?.Trim();
-        if (string.IsNullOrWhiteSpace(normalized) || normalized.Length > 64 ||
-            normalized.Any(char.IsControl))
-            throw new ArgumentException("Queue name must be 1–64 printable characters.", nameof(queueName));
-        var previous = job.QueueName;
-        job.QueueName = normalized;
-        var storageError = Save();
-        if (storageError.Length > 0)
+        lock (_saveLock)
         {
-            job.QueueName = previous;
-            throw new IOException(storageError);
+            if (!Jobs.Contains(job))
+                throw new ArgumentException("Unknown job.", nameof(job));
+            var normalized = queueName?.Trim();
+            if (string.IsNullOrWhiteSpace(normalized) || normalized.Length > 64 ||
+                normalized.Any(char.IsControl))
+                throw new ArgumentException("Queue name must be 1–64 printable characters.", nameof(queueName));
+            var previous = job.QueueName;
+            job.QueueName = normalized;
+            var storageError = Save();
+            if (storageError.Length > 0)
+            {
+                job.QueueName = previous;
+                throw new IOException(storageError);
+            }
         }
     }
 
@@ -249,37 +259,102 @@ public sealed class DownloadEngine
     // or transfer state. Restore every assignment if SQLite persistence fails.
     public int RenameQueue(string oldName, string newName)
     {
-        var source = oldName?.Trim();
-        var target = newName?.Trim();
-        if (string.IsNullOrWhiteSpace(source) || source.Length > 64 ||
-            source.Any(char.IsControl) || string.IsNullOrWhiteSpace(target) ||
-            target.Length > 64 || target.Any(char.IsControl))
-            throw new ArgumentException("Queue names must be 1–64 printable characters.");
-        // Treat legacy blank queue names as the default queue shown in the UI.
-        static string EffectiveQueue(DownloadJob job) =>
-            string.IsNullOrWhiteSpace(job.QueueName) ? "ทั่วไป" : job.QueueName.Trim();
-        var affected = Jobs.Where(j => string.Equals(EffectiveQueue(j), source,
-            StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (affected.Length == 0) return 0;
-        if (Jobs.Any(j => !affected.Contains(j) &&
-            string.Equals(EffectiveQueue(j), target, StringComparison.OrdinalIgnoreCase)))
-            throw new ArgumentException("Destination queue already exists.", nameof(newName));
-        var originals = affected.Select(j => j.QueueName).ToArray();
-        for (var i = 0; i < affected.Length; i++) affected[i].QueueName = target;
-        var storageError = Save();
-        if (storageError.Length > 0)
+        lock (_saveLock)
         {
-            for (var i = 0; i < affected.Length; i++) affected[i].QueueName = originals[i];
-            throw new IOException(storageError);
+            var source = oldName?.Trim();
+            var target = newName?.Trim();
+            if (string.IsNullOrWhiteSpace(source) || source.Length > 64 ||
+                source.Any(char.IsControl) || string.IsNullOrWhiteSpace(target) ||
+                target.Length > 64 || target.Any(char.IsControl))
+                throw new ArgumentException("Queue names must be 1–64 printable characters.");
+            // Treat legacy blank queue names as the default queue shown in the UI.
+            static string EffectiveQueue(DownloadJob job) =>
+                string.IsNullOrWhiteSpace(job.QueueName) ? "ทั่วไป" : job.QueueName.Trim();
+            var affected = Jobs.Where(j => string.Equals(EffectiveQueue(j), source,
+                StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (affected.Length == 0) return 0;
+            if (Jobs.Any(j => !affected.Contains(j) &&
+                string.Equals(EffectiveQueue(j), target, StringComparison.OrdinalIgnoreCase)))
+                throw new ArgumentException("Destination queue already exists.", nameof(newName));
+            if (_queueSchedules.ContainsKey(target) &&
+                !string.Equals(source, target, StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Destination queue already has a schedule.", nameof(newName));
+            var originals = affected.Select(j => j.QueueName).ToArray();
+            _queueSchedules.Remove(source, out var schedule);
+            if (schedule is not null) _queueSchedules[target] = schedule with { QueueName = target };
+            for (var i = 0; i < affected.Length; i++) affected[i].QueueName = target;
+            var storageError = Save();
+            if (storageError.Length > 0)
+            {
+                for (var i = 0; i < affected.Length; i++) affected[i].QueueName = originals[i];
+                if (schedule is not null)
+                {
+                    _queueSchedules.Remove(target);
+                    _queueSchedules[source] = schedule;
+                }
+                throw new IOException(storageError);
+            }
+            return affected.Length;
         }
-        return affected.Length;
     }
 
-    public IReadOnlyList<string> GetQueueNames() => Jobs
-        .Select(j => string.IsNullOrWhiteSpace(j.QueueName) ? "ทั่วไป" : j.QueueName.Trim())
-        .Distinct(StringComparer.OrdinalIgnoreCase)
-        .OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase)
-        .ToArray();
+    private static string EffectiveQueueName(DownloadJob job) =>
+        string.IsNullOrWhiteSpace(job.QueueName) ? "ทั่วไป" : job.QueueName.Trim();
+
+    public IReadOnlyList<string> GetQueueNames()
+    {
+        lock (_saveLock)
+            return Jobs.Select(EffectiveQueueName).Concat(_queueSchedules.Keys)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToArray();
+    }
+
+    public QueueSchedule? GetQueueSchedule(string queueName)
+    {
+        lock (_saveLock)
+            return _queueSchedules.GetValueOrDefault(QueueSchedule.NormalizeName(queueName));
+    }
+
+    public void SetQueueSchedule(string queueName, QueueSchedule? schedule)
+    {
+        var name = QueueSchedule.NormalizeName(queueName);
+        if (schedule is not null)
+            schedule = (schedule with { QueueName = name }).Validated();
+        lock (_saveLock)
+        {
+            _queueSchedules.TryGetValue(name, out var previous);
+            if (schedule is null) _queueSchedules.Remove(name);
+            else _queueSchedules[name] = schedule;
+            var error = Save();
+            if (error.Length > 0)
+            {
+                if (previous is null) _queueSchedules.Remove(name);
+                else _queueSchedules[name] = previous;
+                throw new IOException(error);
+            }
+            // The caller/UI tick applies the persisted schedule. Closing this
+            // window or changing it never enrolls manually paused jobs.
+        }
+    }
+
+    private bool IsQueueOpen(DownloadJob job, DateTimeOffset now) =>
+        !_queueSchedules.TryGetValue(EffectiveQueueName(job), out var schedule) || schedule.IsOpen(now);
+
+    public void ApplyQueueSchedules()
+    {
+        lock (_saveLock)
+        {
+            var now = _clock();
+            var closed = Jobs.Where(j => j.Status is "Running" or "Queued")
+                .Where(j => !IsQueueOpen(j, now)).ToArray();
+            PauseBatch(closed, restart: false, network: false, scheduled: true);
+            if (_networkBlocked) return;
+            foreach (var job in Jobs.Where(j => j.Status == "Paused" &&
+                j.ResumeWhenScheduled && !j.InterruptedOnStartup &&
+                !j.ResumeAfterRestart && !_active.ContainsKey(j.Id) && IsQueueOpen(j, now)).ToArray())
+                Start(job);
+        }
+    }
 
     public void SetJobPriority(DownloadJob job, int priority)
     {
@@ -449,45 +524,48 @@ public sealed class DownloadEngine
 
     public DownloadJob Add(string url, string folder, int? parts = null, string videoQuality = "Best", string outputFormat = "mp4", bool separateCopy = false)
     {
-        if (!TryParseUrl(url, out var uri) || uri is null)
-            throw new ArgumentException("รองรับลิงก์ HTTP/HTTPS ที่ถูกต้องเท่านั้น");
-        // Protected subscription player pages are not downloadable files.
-        // Reject before inserting a job or writing SQLite; the Media menu
-        // opens the provider's official browser player instead.
-        var host = uri.IdnHost.TrimEnd('.');
-        if (new[] { "netflix.com", "disneyplus.com", "primevideo.com" }
-            .Any(domain => host.Equals(domain, StringComparison.OrdinalIgnoreCase) ||
-                           host.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase)))
-            throw new ArgumentException(
-                "บริการสตรีมมิงนี้ต้องรับชมผ่านเว็บไซต์หรือแอปทางการ ไม่สามารถดาวน์โหลดเนื้อหาที่ป้องกัน DRM ได้");
-        uri = NormalizeDriveFileUrl(uri);
-        var selectedParts = parts ?? DefaultParts;
-        ValidateParts(selectedParts);
-        var video = SocialVideoDownloader.IsVideoUrl(uri.ToString());
-        if (video && !SocialVideoDownloader.AllowedQualities.Contains(videoQuality))
-            throw new ArgumentException("กรุณาเลือกคุณภาพวิดีโอที่รองรับ");
-        if (video && !SocialVideoDownloader.AllowedOutputFormats.Contains(outputFormat))
-            throw new ArgumentException("กรุณาเลือกรูปแบบปลายทาง MP4 / MKV / WEBM / MP3");
-        var name = video ? SocialVideoDownloader.Platform(uri.ToString()) + " video" :
-            DownloadFileNaming.UrlFileName(uri.ToString());
-        var job = new DownloadJob
+        lock (_saveLock)
         {
-            Url = uri.ToString(), Name = name, Folder = folder, Parts = selectedParts,
-            Kind = video ? "Video" : "File", VideoQuality = video ? videoQuality : "Best",
-            OutputFormat = video ? outputFormat : "mp4",
-            IsRedownload = video && separateCopy
-        };
-        Jobs.Insert(0, job);
-        // A new transfer must not start unless its record is durable. Otherwise
-        // a crash can leave downloaded bytes with no recoverable job history.
-        var storageError = Save();
-        if (storageError.Length > 0)
-        {
-            Jobs.Remove(job);
-            throw new IOException(storageError);
+            if (!TryParseUrl(url, out var uri) || uri is null)
+                throw new ArgumentException("รองรับลิงก์ HTTP/HTTPS ที่ถูกต้องเท่านั้น");
+            // Protected subscription player pages are not downloadable files.
+            // Reject before inserting a job or writing SQLite; the Media menu
+            // opens the provider's official browser player instead.
+            var host = uri.IdnHost.TrimEnd('.');
+            if (new[] { "netflix.com", "disneyplus.com", "primevideo.com" }
+                .Any(domain => host.Equals(domain, StringComparison.OrdinalIgnoreCase) ||
+                               host.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase)))
+                throw new ArgumentException(
+                    "บริการสตรีมมิงนี้ต้องรับชมผ่านเว็บไซต์หรือแอปทางการ ไม่สามารถดาวน์โหลดเนื้อหาที่ป้องกัน DRM ได้");
+            uri = NormalizeDriveFileUrl(uri);
+            var selectedParts = parts ?? DefaultParts;
+            ValidateParts(selectedParts);
+            var video = SocialVideoDownloader.IsVideoUrl(uri.ToString());
+            if (video && !SocialVideoDownloader.AllowedQualities.Contains(videoQuality))
+                throw new ArgumentException("กรุณาเลือกคุณภาพวิดีโอที่รองรับ");
+            if (video && !SocialVideoDownloader.AllowedOutputFormats.Contains(outputFormat))
+                throw new ArgumentException("กรุณาเลือกรูปแบบปลายทาง MP4 / MKV / WEBM / MP3");
+            var name = video ? SocialVideoDownloader.Platform(uri.ToString()) + " video" :
+                DownloadFileNaming.UrlFileName(uri.ToString());
+            var job = new DownloadJob
+            {
+                Url = uri.ToString(), Name = name, Folder = folder, Parts = selectedParts,
+                Kind = video ? "Video" : "File", VideoQuality = video ? videoQuality : "Best",
+                OutputFormat = video ? outputFormat : "mp4",
+                IsRedownload = video && separateCopy
+            };
+            Jobs.Insert(0, job);
+            // A new transfer must not start unless its record is durable. Otherwise
+            // a crash can leave downloaded bytes with no recoverable job history.
+            var storageError = Save();
+            if (storageError.Length > 0)
+            {
+                Jobs.Remove(job);
+                throw new IOException(storageError);
+            }
+            Start(job);
+            return job;
         }
-        Start(job);
-        return job;
     }
 
     /// <summary>
@@ -510,103 +588,147 @@ public sealed class DownloadEngine
 
     public void Start(DownloadJob job)
     {
-        // Never transfer an arbitrary/untracked job: it has no durable recovery
-        // record and could overwrite a file without appearing in history.
-        if (!Jobs.Contains(job))
-            throw new ArgumentException("Unknown download job.", nameof(job));
-        if (job.Status == "Completed" || !_active.TryAdd(job.Id, 0)) return;
-        // Keep the damaged file as a backup, but remove its original name
-        // so yt-dlp cannot mistake it for a valid completed download.
-        if (job.Kind == "Video" && job.CompletedPath.Length > 0 &&
-            Path.GetExtension(job.CompletedPath).Equals(".mp4", StringComparison.OrdinalIgnoreCase) &&
-            File.Exists(job.CompletedPath) &&
-            !MediaIntegrity.HasCompleteMp4Boxes(job.CompletedPath))
+        lock (_saveLock)
         {
-            try
+            // Never transfer an arbitrary/untracked job: it has no durable recovery
+            // record and could overwrite a file without appearing in history.
+            if (!Jobs.Contains(job))
+                throw new ArgumentException("Unknown download job.", nameof(job));
+            if (job.Status == "Completed" || _active.ContainsKey(job.Id)) return;
+            var outsideWindow = !IsQueueOpen(job, _clock());
+            if (_networkBlocked || outsideWindow)
             {
-                var backupFolder = WorkDir(job);
-                Directory.CreateDirectory(backupFolder);
-                var backup = Path.Combine(backupFolder,
-                    "invalid-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss") + "-" +
-                    Path.GetFileName(job.CompletedPath) + ".broken");
-                File.Move(job.CompletedPath, backup);
-                job.CompletedPath = "";
-            }
-            catch (IOException ex)
-            {
-                _active.TryRemove(job.Id, out _);
-                job.Status = "Failed";
-                job.Error = "ไม่สามารถเก็บไฟล์ MP4 ที่เสียไว้ก่อนลองใหม่: " + ex.Message;
-                Save();
-                return;
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                _active.TryRemove(job.Id, out _);
-                job.Status = "Failed";
-                job.Error = "ไม่สามารถเก็บไฟล์ MP4 ที่เสียไว้ก่อนลองใหม่: " + ex.Message;
-                Save();
-                return;
-            }
-        }
-        var previousStatus = job.Status;
-        var previousError = job.Error;
-        var previousRestart = job.ResumeAfterRestart;
-        var previousNetwork = job.ResumeWhenNetworkReturns;
-        var previousInterrupted = job.InterruptedOnStartup;
-        job.ResumeAfterRestart = false;
-        job.ResumeWhenNetworkReturns = false;
-        job.InterruptedOnStartup = false;
-        job.Status = "Queued";
-        job.Error = "";
-        var cts = new CancellationTokenSource();
-        job.Cancellation = cts;
-        var checkpointError = Save();
-        if (checkpointError.Length > 0)
-        {
-            job.Status = previousStatus;
-            job.Error = previousError;
-            job.ResumeAfterRestart = previousRestart;
-            job.ResumeWhenNetworkReturns = previousNetwork;
-            job.InterruptedOnStartup = previousInterrupted;
-            job.Cancellation = null;
-            _active.TryRemove(job.Id, out _);
-            cts.Dispose();
-            throw new IOException(checkpointError);
-        }
-        _ = Task.Run(async () =>
-        {
-            IDisposable? slot = null;
-            try
-            {
-                var host = new Uri(job.Url).Host;
-                slot = await _slots.EnterAsync(job.Id, host, job.Priority, cts.Token);
-                cts.Token.ThrowIfCancellationRequested();
-                job.Status = "Running";
-                await DownloadAsync(job, cts.Token);
-                cts.Token.ThrowIfCancellationRequested();
-                job.Status = "Completed";
-                job.Error = "";
-            }
-            catch (OperationCanceledException)
-            {
+                // Start is explicit consent; defer durably rather than launching
+                // a transfer outside its allowed window or while disconnected.
+                var previous = (job.Status, job.ResumeAfterRestart,
+                    job.ResumeWhenNetworkReturns, job.ResumeWhenScheduled, job.InterruptedOnStartup);
                 job.Status = "Paused";
+                job.ResumeAfterRestart = false;
+                job.ResumeWhenNetworkReturns = _networkBlocked;
+                job.ResumeWhenScheduled = outsideWindow;
+                job.InterruptedOnStartup = false;
+                var deferredError = Save();
+                if (deferredError.Length > 0)
+                {
+                    (job.Status, job.ResumeAfterRestart, job.ResumeWhenNetworkReturns,
+                        job.ResumeWhenScheduled, job.InterruptedOnStartup) = previous;
+                    throw new IOException(deferredError);
+                }
+                return;
             }
-            catch (Exception ex)
+            if (!_active.TryAdd(job.Id, 0)) return;
+            // Keep the damaged file as a backup, but remove its original name
+            // so yt-dlp cannot mistake it for a valid completed download.
+            if (job.Kind == "Video" && job.CompletedPath.Length > 0 &&
+                Path.GetExtension(job.CompletedPath).Equals(".mp4", StringComparison.OrdinalIgnoreCase) &&
+                File.Exists(job.CompletedPath) &&
+                !MediaIntegrity.HasCompleteMp4Boxes(job.CompletedPath))
             {
-                job.Status = "Failed";
-                job.Error = ex.Message.Length > 350 ? ex.Message[..350] : ex.Message;
+                try
+                {
+                    var backupFolder = WorkDir(job);
+                    Directory.CreateDirectory(backupFolder);
+                    var backup = Path.Combine(backupFolder,
+                        "invalid-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss") + "-" +
+                        Path.GetFileName(job.CompletedPath) + ".broken");
+                    File.Move(job.CompletedPath, backup);
+                    job.CompletedPath = "";
+                }
+                catch (IOException ex)
+                {
+                    _active.TryRemove(job.Id, out _);
+                    job.Status = "Failed";
+                    job.Error = "ไม่สามารถเก็บไฟล์ MP4 ที่เสียไว้ก่อนลองใหม่: " + ex.Message;
+                    Save();
+                    return;
+                }
+                catch (UnauthorizedAccessException ex)
+                {
+                    _active.TryRemove(job.Id, out _);
+                    job.Status = "Failed";
+                    job.Error = "ไม่สามารถเก็บไฟล์ MP4 ที่เสียไว้ก่อนลองใหม่: " + ex.Message;
+                    Save();
+                    return;
+                }
             }
-            finally
+            var previousStatus = job.Status;
+            var previousError = job.Error;
+            var previousRestart = job.ResumeAfterRestart;
+            var previousNetwork = job.ResumeWhenNetworkReturns;
+            var previousScheduled = job.ResumeWhenScheduled;
+            var previousInterrupted = job.InterruptedOnStartup;
+            job.ResumeAfterRestart = false;
+            job.ResumeWhenNetworkReturns = false;
+            job.ResumeWhenScheduled = false;
+            job.InterruptedOnStartup = false;
+            job.Status = "Queued";
+            job.Error = "";
+            var cts = new CancellationTokenSource();
+            job.Cancellation = cts;
+            var checkpointError = Save();
+            if (checkpointError.Length > 0)
             {
-                slot?.Dispose();
-                _fileSpeed.TryRemove(job.Id, out _);
+                job.Status = previousStatus;
+                job.Error = previousError;
+                job.ResumeAfterRestart = previousRestart;
+                job.ResumeWhenNetworkReturns = previousNetwork;
+                job.ResumeWhenScheduled = previousScheduled;
+                job.InterruptedOnStartup = previousInterrupted;
+                job.Cancellation = null;
                 _active.TryRemove(job.Id, out _);
-                if (ReferenceEquals(job.Cancellation, cts)) job.Cancellation = null;
                 cts.Dispose();
-                Save();
+                throw new IOException(checkpointError);
             }
-        });
+            _ = Task.Run(async () =>
+            {
+                IDisposable? slot = null;
+                try
+                {
+                    var host = new Uri(job.Url).Host;
+                    slot = await _slots.EnterAsync(job.Id, host, job.Priority, cts.Token);
+                    lock (_saveLock)
+                    {
+                        cts.Token.ThrowIfCancellationRequested();
+                        job.Status = "Running";
+                    }
+                    await DownloadAsync(job, cts.Token);
+                    lock (_saveLock)
+                    {
+                        cts.Token.ThrowIfCancellationRequested();
+                        job.Status = "Completed";
+                        job.Error = "";
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    lock (_saveLock) job.Status = "Paused";
+                }
+                catch (Exception ex)
+                {
+                    lock (_saveLock)
+                    {
+                        if (cts.IsCancellationRequested) job.Status = "Paused";
+                        else
+                        {
+                            job.Status = "Failed";
+                            job.Error = ex.Message.Length > 350 ? ex.Message[..350] : ex.Message;
+                        }
+                    }
+                }
+                finally
+                {
+                    slot?.Dispose();
+                    lock (_saveLock)
+                    {
+                        _fileSpeed.TryRemove(job.Id, out _);
+                        _active.TryRemove(job.Id, out _);
+                        Save();
+                        if (ReferenceEquals(job.Cancellation, cts)) job.Cancellation = null;
+                        cts.Dispose();
+                    }
+                }
+            });
+        }
     }
 
     /// <summary>
@@ -655,43 +777,55 @@ public sealed class DownloadEngine
         return destination;
     }
 
+    private static bool HasRecoveryIntent(DownloadJob job) =>
+        job.ResumeAfterRestart || job.ResumeWhenNetworkReturns ||
+        job.ResumeWhenScheduled || job.InterruptedOnStartup;
+
+    // Every pause reason is persisted with the new status in one snapshot.
+    // A crash between snapshot and cancellation retains the correct intent.
+    // On storage failure still stop the worker for safety and expose LastStorageError.
+    private void PauseBatch(DownloadJob[] jobs, bool restart, bool network, bool scheduled)
+    {
+        if (jobs.Length == 0) return;
+        foreach (var job in jobs)
+        {
+            job.Status = "Paused";
+            job.ResumeAfterRestart = restart;
+            job.ResumeWhenNetworkReturns = network;
+            job.ResumeWhenScheduled = scheduled;
+            job.InterruptedOnStartup = false;
+        }
+        Save();
+        foreach (var job in jobs)
+            try { job.Cancellation?.Cancel(); } catch (ObjectDisposedException) { }
+    }
+
     public void Pause(DownloadJob job)
     {
-        if (job.Status == "Paused")
+        lock (_saveLock)
         {
-            // Manual Stop while offline explicitly opts out of automatic recovery.
-            if (job.ResumeWhenNetworkReturns || job.ResumeAfterRestart ||
-                job.InterruptedOnStartup)
-            {
-                job.ResumeWhenNetworkReturns = false;
-                job.ResumeAfterRestart = false;
-                job.InterruptedOnStartup = false;
-                Save();
-            }
-            return;
+            if (!Jobs.Contains(job)) return;
+            if (job.Status is "Running" or "Queued" ||
+                (job.Status == "Paused" && HasRecoveryIntent(job)))
+                PauseBatch(new[] { job }, restart: false, network: false, scheduled: false);
         }
-        if (job.Status is not ("Running" or "Queued")) return;
-        job.Status = "Paused";
-        job.ResumeAfterRestart = false;
-        job.ResumeWhenNetworkReturns = false;
-        job.InterruptedOnStartup = false;
-        try { job.Cancellation?.Cancel(); } catch (ObjectDisposedException) { }
-        Save();
     }
 
     public void PauseAll()
     {
-        foreach (var job in Jobs.ToArray()) Pause(job);
+        lock (_saveLock)
+            PauseBatch(Jobs.Where(j => j.Status is "Running" or "Queued" ||
+                (j.Status == "Paused" && HasRecoveryIntent(j))).ToArray(),
+                restart: false, network: false, scheduled: false);
     }
 
     // Only previously active jobs are eligible for consent-based recovery.
+    // Already paused schedule/network jobs retain their original intent.
     public void PauseAllForShutdown()
     {
-        var toRecover = Jobs.Where(job => job.Status is "Running" or "Queued").ToArray();
-        foreach (var job in toRecover) Pause(job);
-        foreach (var job in toRecover)
-            if (job.Status == "Paused") job.ResumeAfterRestart = true;
-        Save();
+        lock (_saveLock)
+            PauseBatch(Jobs.Where(j => j.Status is "Running" or "Queued").ToArray(),
+                restart: true, network: false, scheduled: false);
     }
 
     public int InterruptedJobCount =>
@@ -699,56 +833,62 @@ public sealed class DownloadEngine
 
     public void RecoverInterruptedJobs(bool resume)
     {
-        var interrupted = Jobs.Where(job => job.InterruptedOnStartup &&
-            job.Status == "Paused").ToArray();
-        foreach (var job in interrupted)
+        lock (_saveLock)
         {
-            job.InterruptedOnStartup = false;
-            job.ResumeAfterRestart = false;
-            job.ResumeWhenNetworkReturns = false;
+            var interrupted = Jobs.Where(job => job.InterruptedOnStartup &&
+                job.Status == "Paused").ToArray();
+            if (!resume)
+            {
+                PauseBatch(interrupted, restart: false, network: false, scheduled: false);
+                return;
+            }
+            // Start atomically changes durable intent into Queued (or defers
+            // while a queue window/network is closed). Do not pre-clear it.
+            foreach (var job in interrupted) Start(job);
         }
-        Save();
-        if (resume)
-            foreach (var job in interrupted)
-                Start(job);
     }
 
     // Network recovery never includes items the user explicitly paused.
     // Wait for canceled workers to relinquish their slot before restarting.
     public void PauseForNetworkOutage()
     {
-        var interrupted = Jobs.Where(job => job.Status is "Running" or "Queued").ToArray();
-        foreach (var job in interrupted) Pause(job);
-        foreach (var job in interrupted)
-            if (job.Status == "Paused") job.ResumeWhenNetworkReturns = true;
-        if (interrupted.Length > 0) Save();
+        lock (_saveLock)
+        {
+            _networkBlocked = true;
+            PauseBatch(Jobs.Where(job => job.Status is "Running" or "Queued").ToArray(),
+                restart: false, network: true, scheduled: false);
+        }
     }
 
     public void TryResumeNetworkInterrupted()
     {
-        var ready = Jobs.Where(job => job.ResumeWhenNetworkReturns &&
-            job.Status == "Paused" && !_active.ContainsKey(job.Id)).ToArray();
-        foreach (var job in ready)
+        lock (_saveLock)
         {
-            job.ResumeWhenNetworkReturns = false;
-            Start(job);
+            _networkBlocked = false;
+            var ready = Jobs.Where(job => job.ResumeWhenNetworkReturns &&
+                !job.InterruptedOnStartup && !job.ResumeAfterRestart &&
+                job.Status == "Paused" && !_active.ContainsKey(job.Id)).ToArray();
+            foreach (var job in ready) Start(job);
         }
     }
 
     public bool Remove(DownloadJob job)
     {
-        if (_active.ContainsKey(job.Id)) { Pause(job); return false; }
-        Jobs.Remove(job);
-        // Remove only this application's temporary segments, never a completed user file.
-        try
+        lock (_saveLock)
         {
-            var work = WorkDir(job);
-            if (Directory.Exists(work)) Directory.Delete(work, true);
+            if (_active.ContainsKey(job.Id)) { Pause(job); return false; }
+            Jobs.Remove(job);
+            // Remove only this application's temporary segments, never a completed user file.
+            try
+            {
+                var work = WorkDir(job);
+                if (Directory.Exists(work)) Directory.Delete(work, true);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            Save();
+            return true;
         }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-        Save();
-        return true;
     }
 
     private static string WorkDir(DownloadJob job) =>

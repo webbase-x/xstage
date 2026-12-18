@@ -7,6 +7,8 @@ on:
       - 'download-manager/**'
       - '.github/workflows/build-xstage-download-manager.yml'
   push:
+    # Development branches run the isolated no-release Windows workflow instead.
+    branches-ignore: ['dev/download-manager-*']
     paths:
       - 'download-manager/**'
       - '.github/workflows/build-xstage-download-manager.yml'

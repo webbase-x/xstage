@@ -207,6 +207,79 @@ public sealed partial class MainForm
         }
     }
 
+    private void ConfigureQueueSchedule(DownloadJob job)
+    {
+        if (!_engine.Jobs.Contains(job)) return;
+        var queue = string.IsNullOrWhiteSpace(job.QueueName) ? "ทั่วไป" : job.QueueName.Trim();
+        var current = _engine.GetQueueSchedule(queue);
+        using var dialog = new Form
+        {
+            Text = "ตั้งเวลาคิว · " + queue,
+            ClientSize = new Size(460, 265), FormBorderStyle = FormBorderStyle.FixedDialog,
+            StartPosition = FormStartPosition.CenterParent,
+            MaximizeBox = false, MinimizeBox = false, BackColor = Color.White,
+            Font = new Font("Segoe UI", 10), AutoScaleMode = AutoScaleMode.Dpi
+        };
+        var enabled = new CheckBox
+        {
+            Text = "เปิดใช้กำหนดเวลาทุกวัน", AutoSize = true, Left = 20, Top = 18,
+            Checked = current is not null
+        };
+        static DateTimePicker Time(int minute, int top) => new()
+        {
+            Format = DateTimePickerFormat.Custom, CustomFormat = "HH:mm", ShowUpDown = true,
+            Value = DateTime.Today.AddMinutes(minute), Left = 230, Top = top, Width = 150
+        };
+        var start = Time(current?.StartMinute ?? 8 * 60, 58);
+        var stop = Time(current?.StopMinute ?? 18 * 60, 96);
+        void EnableTimes() { start.Enabled = stop.Enabled = enabled.Checked; }
+        enabled.CheckedChanged += (_, _) => EnableTimes();
+        EnableTimes();
+        var note = new Label
+        {
+            Text = "ใช้เวลาท้องถิ่นของเครื่อง รองรับช่วงข้ามเที่ยงคืน\n" +
+                "เริ่มเฉพาะงานที่รอตามเวลา ไม่เริ่มงานที่ผู้ใช้สั่งหยุด\nปิดกำหนดเวลาเพื่อให้คิวทำงานได้ตลอดวัน",
+            Left = 20, Top = 139, Width = 420, Height = 74
+        };
+        var save = new Button { Text = "บันทึก", Left = 325, Top = 218, Width = 110, Height = 35 };
+        var cancel = new Button
+        {
+            Text = "ยกเลิก", Left = 205, Top = 218, Width = 110, Height = 35,
+            DialogResult = DialogResult.Cancel
+        };
+        save.Click += (_, _) =>
+        {
+            try
+            {
+                var schedule = enabled.Checked
+                    ? new QueueSchedule(queue, start.Value.Hour * 60 + start.Value.Minute,
+                        stop.Value.Hour * 60 + stop.Value.Minute)
+                    : null;
+                _engine.SetQueueSchedule(queue, schedule);
+                if (!_uiSmokeMode) CheckNetworkRecovery();
+                RefreshRows();
+                dialog.DialogResult = DialogResult.OK;
+            }
+            catch (Exception ex) when (ex is ArgumentException or IOException or
+                                       Microsoft.Data.Sqlite.SqliteException)
+            {
+                MessageBox.Show(dialog, ex.Message, "บันทึกกำหนดเวลาไม่สำเร็จ",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        };
+        dialog.Controls.AddRange(new Control[]
+        {
+            enabled,
+            new Label { Text = "เวลาเริ่ม", Left = 20, Top = 58, Width = 190 },
+            start,
+            new Label { Text = "เวลาหยุด", Left = 20, Top = 96, Width = 190 },
+            stop, note, save, cancel
+        });
+        dialog.AcceptButton = save;
+        dialog.CancelButton = cancel;
+        dialog.ShowDialog(this);
+    }
+
     private void SetPriority(DownloadJob job, int priority)
     {
         try
