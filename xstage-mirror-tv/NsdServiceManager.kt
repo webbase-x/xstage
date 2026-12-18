@@ -27,6 +27,7 @@ class NsdServiceManager(private val ctx: Context) {
     private val requested = mutableSetOf<MdnsService>()
     private val listeners = mutableSetOf<NsdManager.RegistrationListener>()
     private val unregistering = mutableSetOf<NsdManager.RegistrationListener>()
+    private val registrationWatchdogs = mutableMapOf<NsdManager.RegistrationListener, Runnable>()
     @Volatile private var released = false
 
     fun acquireMulticastLock() = acquireMulticastLock(0)
@@ -84,6 +85,7 @@ class NsdServiceManager(private val ctx: Context) {
         val listener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(actual: NsdServiceInfo) {
                 synchronized(stateLock) {
+                    registrationWatchdogs.remove(this)?.let { handler.removeCallbacks(it) }
                     if (released) {
                         if (listeners.contains(this)) unregisterAttempt(this)
                         return
@@ -96,6 +98,7 @@ class NsdServiceManager(private val ctx: Context) {
             }
             override fun onRegistrationFailed(info: NsdServiceInfo, code: Int) {
                 val wasPending = synchronized(stateLock) {
+                    registrationWatchdogs.remove(this)?.let { handler.removeCallbacks(it) }
                     unregistering.remove(this)
                     listeners.remove(this)
                 }
@@ -123,8 +126,18 @@ class NsdServiceManager(private val ctx: Context) {
             if (released) return
             listeners.add(listener)
             try {
+                val watchdog = Runnable {
+                    synchronized(stateLock) {
+                        if (registrationWatchdogs.remove(listener) != null && !released) {
+                            Log.w(TAG, "${service.type} registration callback timed out; retaining listener ownership")
+                        }
+                    }
+                }
+                registrationWatchdogs[listener] = watchdog
+                if (!handler.postDelayed(watchdog, 15_000L)) registrationWatchdogs.remove(listener)
                 manager.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
             } catch (e: RuntimeException) {
+                registrationWatchdogs.remove(listener)?.let { handler.removeCallbacks(it) }
                 listeners.remove(listener)
                 Log.w(TAG, "${service.type} registerService threw", e)
                 if (e is SecurityException) requested.remove(service)
@@ -178,6 +191,7 @@ class NsdServiceManager(private val ctx: Context) {
                 released = true
                 multicastRetryPending = false
                 requested.clear()
+                registrationWatchdogs.clear()
                 handler.removeCallbacksAndMessages(null)
             }
             listeners.toList().forEach { unregisterAttempt(it) }
