@@ -6,6 +6,10 @@
 'use strict';
 const MiB=1048576,MAX_CACHE=512*MiB,RESERVE=32*MiB;
 const pending=new Map();
+// Serialize only the quota check, not the network transfers. Outstanding
+// writers reserve their bytes so concurrent media parts cannot overcommit
+// the same cache or evict each other's incomplete entries.
+const reservations=new Map(),reservationTails=new Map();
 function revision(media){
   const modified=String(media?.modifiedTime||'');
   if(media?.cacheMode==='path-size-v1'){
@@ -48,7 +52,7 @@ function mediaKey(media){
 function cachedBytes(key){
   try{return Math.max(0,Number(new URL(key.url||key).searchParams.get('bytes'))||0);}catch{return 0;}
 }
-async function reserve(cache,bytes,protectedKeys){
+async function reserve(cache,bytes,protectedKeys,active,signal,current){
   let quota=MAX_CACHE,free=Infinity;
   try{
     const info=await scope.navigator?.storage?.estimate?.();
@@ -59,16 +63,47 @@ async function reserve(cache,bytes,protectedKeys){
   }catch{}
   if(bytes>quota)return false;
   const keys=await cache.keys();
+  const listed=new Set(keys.map(key=>key.url||String(key)));
+  const inFlight=[...active].filter(([key])=>!listed.has(key))
+    .reduce((sum,[,size])=>sum+size,0);
+  if(bytes+inFlight>quota)return false;
   let total=keys.reduce((sum,key)=>sum+cachedBytes(key),0);
   for(const key of keys){
-    if(total+bytes<=quota&&bytes<=free)break;
+    check(signal,current);
+    if(total+bytes+inFlight<=quota&&bytes+inFlight<=free)break;
     const href=key.url||String(key);
-    if(protectedKeys.has(href))continue;
+    if(protectedKeys.has(href)||active.has(href))continue;
     if(await cache.delete(key)){
       const n=cachedBytes(key);total-=n;free+=n;
     }
   }
-  return total+bytes<=quota&&bytes<=free;
+  return total+bytes+inFlight<=quota&&bytes+inFlight<=free;
+}
+async function claim(name,cache,key,bytes,protectedKeys,signal,current){
+  const previous=reservationTails.get(name)||Promise.resolve();
+  const task=previous.catch(()=>{}).then(async()=>{
+    check(signal,current);
+    const active=reservations.get(name)||new Map();
+    try{
+      if(!await reserve(cache,bytes,protectedKeys,active,signal,current))return false;
+    }catch(error){
+      // Storage can become unavailable between open() and keys()/delete().
+      // Keep playback usable via the uncached network path.
+      check(signal,current);return false;
+    }
+    check(signal,current);
+    active.set(key,bytes);reservations.set(name,active);
+    return true;
+  });
+  reservationTails.set(name,task);
+  try{return await task;}
+  finally{if(reservationTails.get(name)===task)reservationTails.delete(name);}
+}
+function release(name,key){
+  const active=reservations.get(name);
+  if(!active)return;
+  active.delete(key);
+  if(!active.size)reservations.delete(name);
 }
 // Preserve a partial raw file on OPFS when a verified range transport is available.
 // Cross-tab lock scopes the writer to the account/root and content revision.
@@ -144,10 +179,15 @@ async function resumeRaw(owner,media,rangeFetcher,signal,current){
     }
   });
 }
-async function fill(cache,key,media,fetcher,signal,current,protectedKeys,owner,rangeFetcher){
+async function fill(cache,key,media,fetcher,signal,current,protectedKeys,owner,rangeFetcher,name){
   const size=Number(media.size),rev=revision(media),expected=rev.startsWith('md5:')?rev.slice(4):'';
   if(expected&&!scope.XStageImportCore?.MD5)return false;
-  if(!await reserve(cache,size,protectedKeys))return false;
+  if(!await claim(name,cache,key,size,protectedKeys,signal,current))return false;
+  try{
+    return await fillReserved(cache,key,media,fetcher,signal,current,owner,rangeFetcher,size,rev,expected);
+  }finally{release(name,key);}
+}
+async function fillReserved(cache,key,media,fetcher,signal,current,owner,rangeFetcher,size,rev,expected){
   check(signal,current);
   // Only legacy hash-verified files may resume a partial transfer. The
   // revision path streams a fresh complete file without calculating MD5.
@@ -192,9 +232,20 @@ async function fill(cache,key,media,fetcher,signal,current,protectedKeys,owner,r
 }
 async function getOrFetch({owner,media,fetcher,rangeFetcher,signal,current=()=>true,pinned=[],cacheOnly=false}){
   check(signal,current);
+  const fallback=async()=>{
+    if(cacheOnly)return null;
+    check(signal,current);
+    const response=await fetcher();
+    try{check(signal,current);}
+    catch(error){
+      try{void response?.body?.cancel?.().catch(()=>{});}catch{}
+      throw error;
+    }
+    return response;
+  };
   // Keep the key and expected revision immutable while the asynchronous fill runs.
   media={...media};
-  if(!owner||!available()||!cacheable(media))return cacheOnly?null:fetcher();
+  if(!owner||!available()||!cacheable(media))return fallback();
   let name,cache,key;
   try{
     name=await cacheName(owner);cache=await scope.caches.open(name);key=mediaKey(media);
@@ -207,13 +258,13 @@ async function getOrFetch({owner,media,fetcher,rangeFetcher,signal,current=()=>t
     if(hit)await cache.delete(key);
   }catch(error){
     check(signal,current);
-    return cacheOnly?null:fetcher();
+    return fallback();
   }
   const protect=new Set(pinned.filter(cacheable).map(mediaKey));protect.add(key);
   const workKey=name+':'+key;
   let job=pending.get(workKey);
   if(!job){
-    job=fill(cache,key,media,fetcher,signal,current,protect,owner,rangeFetcher);
+    job=fill(cache,key,media,fetcher,signal,current,protect,owner,rangeFetcher,name);
     pending.set(workKey,job);
   }
   try{
@@ -224,10 +275,10 @@ async function getOrFetch({owner,media,fetcher,rangeFetcher,signal,current=()=>t
       check(signal,current);
       if(hit)return hit;
     }
-    return cacheOnly?null:fetcher();
+    return fallback();
   }catch(error){
     check(signal,current);
-    if(error?.name==='AbortError')return cacheOnly?null:fetcher();
+    if(error?.name==='AbortError')return fallback();
     throw error;
   }finally{
     if(pending.get(workKey)===job)pending.delete(workKey);

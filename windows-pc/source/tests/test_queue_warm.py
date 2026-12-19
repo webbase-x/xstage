@@ -1,6 +1,7 @@
 """Karaoke PC queue memory regression (works without a Windows audio device)."""
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -60,9 +61,66 @@ class LocalQueueWarmupTests(unittest.TestCase):
                     "used_percent": 91,
                 }):
                     manager.request([source])
-                    manager._future.result(timeout=3)
+                    self.assertIsNone(manager._future, "No worker should be queued under pressure")
                     self.assertEqual(manager.snapshot()["count"], 0)
             finally:
+                manager.close()
+
+    def test_same_queue_recovers_after_memory_pressure(self):
+        low = {"total": 8 * 1024 * MiB, "available": 4 * 1024 * MiB}
+        high = {"total": 8 * 1024 * MiB, "available": 100 * MiB}
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "song.xmid"
+            source.write_bytes(b"x" * MAX_HEADER)
+            manager = QueueWarmup()
+            try:
+                with patch("karaoke.queue_warm.physical_memory", return_value=low):
+                    manager.request([source])
+                    manager._future.result(timeout=3)
+                    self.assertEqual(manager.snapshot()["bytes"], MAX_HEADER)
+                with patch("karaoke.queue_warm.physical_memory", return_value=high):
+                    self.assertEqual(manager.snapshot()["bytes"], 0)
+                    previous = manager._future
+                    manager.request([source])
+                    self.assertIs(manager._future, previous)
+                with patch("karaoke.queue_warm.physical_memory", return_value=low):
+                    manager.snapshot()  # recovery via regular UI poll, no queue change
+                    manager._future.result(timeout=3)
+                    self.assertEqual(manager.snapshot()["bytes"], MAX_HEADER)
+            finally:
+                manager.close()
+
+    def test_inflight_read_discarded_after_pressure(self):
+        low = {"total": 8 * 1024 * MiB, "available": 4 * 1024 * MiB}
+        high = {"total": 8 * 1024 * MiB, "available": 100 * MiB}
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "song.xmid"
+            source.write_bytes(b"x" * MAX_HEADER)
+            manager = QueueWarmup()
+            entered, release = threading.Event(), threading.Event()
+            real_open = Path.open
+
+            def delayed_open(path, *args, **kwargs):
+                entered.set()
+                if not release.wait(3):
+                    raise OSError("test read timed out")
+                return real_open(path, *args, **kwargs)
+
+            try:
+                with patch("karaoke.queue_warm.physical_memory", return_value=low), patch.object(Path, "open", delayed_open):
+                    manager.request([source])
+                    self.assertTrue(entered.wait(3))
+                    with patch("karaoke.queue_warm.physical_memory", return_value=high):
+                        self.assertEqual(manager.snapshot()["bytes"], 0)
+                        release.set()
+                        manager._future.result(timeout=3)
+                        self.assertEqual(manager.snapshot()["bytes"], 0)
+                with patch("karaoke.queue_warm.physical_memory", return_value=low):
+                    manager.snapshot()
+                    manager._future.result(timeout=3)
+                    self.assertEqual(manager.snapshot()["bytes"], MAX_HEADER)
+            finally:
+                release.set()
                 manager.close()
 
     def test_ram_color_thresholds_are_actual_windows_metrics(self):
