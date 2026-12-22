@@ -42,6 +42,7 @@ small{font-size:13px;font-weight:400}
 .brand-title{font-size:15px;border-left:1px solid #d3ddeb;padding-left:20px;line-height:24px;color:#4d627e}
 .actions{margin-left:auto}
 footer{justify-content:space-between;font-size:13px;color:#647792;min-height:70px;padding:12px 0 max(12px,env(safe-area-inset-bottom));margin-top:auto}
+.version{display:inline-block;margin-left:5px;padding:1px 6px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:10px;line-height:1.5;vertical-align:middle}
 .powered{gap:7px}
 .powered .ico{color:#6385a9}
 #welcome{position:relative;flex:1;display:grid;place-items:center;padding:clamp(32px,5.4vh,86px) 4.5vw}
