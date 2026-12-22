@@ -11,6 +11,7 @@
  "touchpad":[["ทัชแพด iPhone","TouchPad · Wi-Fi","คลิกซ้าย|คลิกขวา|เลื่อนหน้าจอ","touch"],["แป้นตัวเลข","NumPad","7 8 9|4 5 6|1 2 3|0 . Enter","keys"]],
  "download-manager":[["คิวดาวน์โหลด","Download Manager","ไฟล์ตัวอย่าง.zip|วิดีโอตัวอย่าง.mp4|ไฟล์เสียงตัวอย่าง.mp3","progress"],["เลือกคุณภาพและจำนวนช่วง","เพิ่มรายการดาวน์โหลด","URL|1080p / 720p / MP3|1–32 ช่วง","form"]],
  "timeasset":[["ตรวจสอบข้อมูลลงเวลา","อัปเดตข้อมูล / DB","บุคลากร A / 07:30 / 16:30|บุคลากร B / 07:45 / 17:00|บุคลากร C / ลาป่วย|บุคลากร D / ลืมลงเวลา","attendance"],["รายงานและสำรองข้อมูล","ศูนย์ออกรายงาน","รายงานรายวัน|สรุปวันลา / มาสาย|ส่งออก CSV / PDF","report"]],
+ "timeflow":[["ภาพรวมการลงเวลา","X-Stage TimeFlow","บุคลากรปฏิบัติงาน|เวลาเข้า–ออก|รายการลา|รายงานประจำวัน","attendance"],["รายงานและการจัดการ","X-Stage TimeFlow","ประวัติลงเวลา|ประเภทการลา|สรุปเวลารายวัน|ตั้งค่าโรงเรียน","report"]],
  "ag06-studio":[["มิกเซอร์เสียง","Audio Studio","Input L|Input R|EQ / Compressor|Reverb","mixer"],["บันทึกเสียง","USB Audio · Recording","เลือกอุปกรณ์เสียง|เริ่มบันทึก|บันทึกไฟล์ลงเครื่อง","wave"]],
  "mirror-ios-pc":[["หน้ารอ AirPlay","X-Stage Mirror PC No.XXXX","เชื่อม Wi-Fi เดียวกัน|เปิด Screen Mirroring|เลือกชื่อเครื่องรับ","mirror"],["แสดงภาพ iPhone / iPad","AirPlay","ภาพตัวอย่างจากอุปกรณ์ส่ง","display"]],
  "mirror-android-pc":[["หน้ารอ Miracast","ชื่อคอมพิวเตอร์ Windows","เปิด Smart View / Cast|เลือก Wireless Display|เชื่อมต่อเครื่องรับ","mirror"],["แสดงภาพ Android","Windows Wireless Display","ภาพตัวอย่างจากอุปกรณ์ส่ง","display"]],
