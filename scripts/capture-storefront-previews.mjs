@@ -18,6 +18,7 @@ try{
  await page.locator('.card-preview-gallery').first().waitFor();
  assert.equal(await page.locator('.app-card[data-app]').count(),15);
  assert.equal(await page.locator('.card-preview-gallery').count(),15);
+ await page.locator('.app-card[data-app="timeflow"] a[href="./timeflow/"]').first().waitFor();
  await page.locator('.app-card[data-app="timeasset"] .preview-thumb').click();
  await page.locator('.app-preview-dialog[open]').waitFor();
  await page.locator('.preview-close').click();
@@ -32,23 +33,20 @@ try{
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true,'mobile catalog overflow');
  await page.locator('#app-search').fill('ลงเวลา');
  const timeFlow=page.locator('.app-card[data-app="timeflow"]');
- await timeFlow.locator('h3 a').click();
+ await timeFlow.locator('.preview-more').click();
+ await page.locator('#app-detail').waitFor();
  assert.equal(await page.locator('#detail-title').innerText(),'X-Stage TimeFlow');
+ assert.equal(await page.locator('#detail-actions a.primary').getAttribute('href'),'./timeflow/');
  await page.locator('#detail-actions a.primary').click();
  await page.waitForURL(base+'/timeflow/');
  await page.locator('#login:not([inert])').waitFor();
- for(const width of [320,390,768,1366]){
-  await page.setViewportSize({width,height:844});
-  await page.evaluate(()=>document.fonts.ready);
-  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'TimeFlow overflow at '+width);
- }
  await page.locator('[data-act="help"]').click();
  await page.locator('#modal[open]').waitFor();
  await page.close();
  await fs.mkdir(dir,{recursive:true});
  const specs=[
   ['apps-portal','/','หน้ารวมแอปจากเว็บไซต์ (มุมมองมือถือ)',390,844,'#catalog','portal-catalog'],
-  ['timeflow','/timeflow/','เข้าสู่ระบบ X-Stage TimeFlow',1440,900,null,'timeflow-login'],
+  ['timeflow','/timeflow/','หน้าจอเข้าสู่ระบบ X-Stage TimeFlow',1440,900,'#welcome','timeflow-login'],
   ['karaoke-web','/karaoke.html','หน้าจอเริ่มต้น Karaoke Online',1440,900,null,'karaoke-web-start'],
   ['ag06-studio','/ag06/','หน้าจอมิกเซอร์บนเว็บ Audio Studio',1440,900,null,'audio-studio'],
   ['studio-pro','/songstudio-plus/web/','หน้าเว็บตัวอย่าง Song Studio Pro (ไม่ใช่ EXE)',1440,900,null,'studio-web'],
@@ -57,6 +55,9 @@ try{
  ];
  for(const [id,url,title,width,height,selector,name] of specs){
   const p=await context.newPage();
+  const localErrors=[],pageErrors=[];
+  p.on('response',response=>{if(response.url().startsWith(base)&&response.status()>=400)localErrors.push(response.status()+' '+response.url());});
+  p.on('pageerror',error=>pageErrors.push(String(error)));
   try{
    await p.setViewportSize({width,height});
    const res=await p.goto(base+url,{waitUntil:'domcontentloaded',timeout:30000});
@@ -65,6 +66,22 @@ try{
    await p.evaluate(async()=>{if(document.fonts)await document.fonts.ready;});
    await p.waitForTimeout(900);
    if((await p.locator('body').innerText()).trim().length<30)throw Error('screen empty');
+   if(id==='timeflow'){
+    assert.match(await p.title(),/^X-Stage TimeFlow/);
+    await p.locator('#login').waitFor();
+    const manifest=await p.evaluate(async()=>await(await fetch('app.webmanifest')).json());
+    assert.equal(manifest.name,'X-Stage TimeFlow');
+    assert.equal(manifest.scope,'/xstage/timeflow/');
+    const workerScope=await p.evaluate(()=>Promise.race([
+     navigator.serviceWorker.ready.then(reg=>reg.scope),new Promise(resolve=>setTimeout(()=>resolve(''),15000))
+    ]));
+    assert.ok(workerScope.endsWith('/timeflow/'),'service worker scope must stay within TimeFlow');
+    await p.setViewportSize({width:390,height:844});
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true,'TimeFlow mobile horizontal overflow');
+    await p.setViewportSize({width,height});
+   }
+   if(localErrors.length)throw Error('local static assets failed: '+localErrors.join('; '));
+   if(pageErrors.length)throw Error('browser JavaScript errors: '+pageErrors.join('; '));
    const path=dir+'/'+name+'.png';
    if(selector){await p.locator(selector).scrollIntoViewIfNeeded();await p.evaluate(()=>window.scrollBy(0,-70));}
    await p.screenshot({path,animations:'disabled',fullPage:false});

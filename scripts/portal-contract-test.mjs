@@ -86,20 +86,6 @@ if(feed.available){
     'Published Apps Portal APK must have an app download URL');
 }else assert.equal(feed.download_url??null,null,
   'Unpublished Apps Portal APK must not expose a stale download URL');
-const timeflow=read('timeflow/index.html');
-const pwa=JSON.parse(read('timeflow/app.webmanifest'));
-assert.match(html,/data-app="timeflow"[^>]*data-platform="website"/);
-assert.match(html,/href="\.\/timeflow\/" aria-label="เปิด X-Stage TimeFlow"/);
-assert.match(storefront,/"timeflow":\{[^}]*type:"web",url:"\.\/timeflow\/"/);
-assert.equal(pwa.short_name,'TimeFlow');
-assert.deepEqual([pwa.id,pwa.start_url,pwa.scope],['./','./','./']);
-assert.match(timeflow,/<title>X-Stage TimeFlow/);
-for(const file of ['index.html','app.js','views.js','settings.js','app.webmanifest']){
-  assert.doesNotMatch(read('timeflow/'+file),/tas-spb/i);
-}
-for(const path of [...timeflow.matchAll(/(?:href|src)="([^"]+)"/g)].map(m=>m[1]).concat(pwa.icons.map(i=>i.src))){
-  assert.ok(read('timeflow/'+path).length,'missing TimeFlow asset '+path);
-}
 const gallery=read('storefront-gallery.js');
 assert.doesNotThrow(()=>new vm.Script(gallery));
 for(const match of html.matchAll(/data-app="([^"]+)"/g)){

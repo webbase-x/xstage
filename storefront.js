@@ -105,12 +105,12 @@
       fallback:"กำลังสร้างตัวติดตั้ง Windows Preview"
     },
     "timeflow":{
-      title:"X-Stage TimeFlow",category:"WEB · ATTENDANCE",
-      subtitle:"ระบบลงเวลาบุคลากร",
-      description:"ตรวจเวลาเข้าออกและวันลาของตนเองจากมือถือหรือคอมพิวเตอร์ ผู้ดูแลดูภาพรวมรายวันและพิมพ์รายงานได้ตามสิทธิ์",
-      features:["ตรวจเวลาเข้าออกและประวัติการลาบนปฏิทิน พ.ศ.","รับการแจ้งเตือนจาก BioHub ขณะเปิดแอป","ดูรายงานรายวัน สรุปวันลา และพิมพ์เป็น PDF ตามสิทธิ์"],
+      title:"X-Stage TimeFlow",category:"ระบบบริหารจัดการบุคลากร",
+      subtitle:"ตรวจเวลาเข้าออกและวันลา",
+      description:"ตรวจสอบการลงเวลาจากมือถือหรือคอมพิวเตอร์ ผู้ดูแลดูภาพรวมรายวันและจัดทำรายงานได้ตามสิทธิ์",
+      features:["ตรวจเวลาเข้าออกและประวัติการลาบนปฏิทิน พ.ศ.","ดูรายการแจ้งเตือนจาก BioHub ขณะเปิดแอป","ดูรายงานรายวัน สรุปวันลา และพิมพ์เป็น PDF ตามสิทธิ์"],
       hero:"ตรวจเวลาของฉัน",blurb:"เวลาเข้าออก · วันลา · รายงาน",preview:"TIMEFLOW · WEB",
-      type:"web",url:"./timeflow/",note:"ใช้รหัสบุคลากร 5 หลักและรหัสผ่านของคุณ ต้องเชื่อมต่ออินเทอร์เน็ตเพื่อดูข้อมูลล่าสุด"
+      type:"web",url:"./timeflow/",note:"ใช้รหัสบุคลากร 5 หลักและรหัสผ่านเดิม ต้องเชื่อมต่ออินเทอร์เน็ตเพื่อดูข้อมูลล่าสุด"
     },
     "timeasset":{
       title:"X-Stage TimeAsset",category:"WINDOWS · ATTENDANCE",
@@ -609,7 +609,7 @@
       preview.appendChild(cardArt.firstElementChild.cloneNode(true));
     }else{
       const img=document.createElement("img");
-      img.src=({ "karaoke-web":"./assets/xstage-app-icon.svg","karaoke-pc":"./assets/app-icons/karaoke-pc.svg","touchpad":"./assets/app-icons/touchpad.svg","download-manager":"./assets/app-icons/download-manager.svg","timeflow":"./timeflow/assets/mark.svg","timeasset":"./assets/app-icons/timeasset.svg","studio-pro":"./songstudio-plus/web/icon.svg","ag06-studio":"./ag06/icon.svg","karaoke-android":"./assets/app-icons/karaoke-android.svg","mirror-tv":"./assets/app-icons/mirror-tv.svg","mirror-pc":"./assets/app-icons/mirror-pc.svg","mirror-ios-pc":"./assets/app-icons/mirror-ios-pc.svg","mirror-android-pc":"./assets/app-icons/mirror-android-pc.svg","file-share":"./assets/app-icons/file-share.svg" })[id]||"./assets/xstage-stage-logo.png";
+      img.src=({ "karaoke-web":"./assets/xstage-app-icon.svg","karaoke-pc":"./assets/app-icons/karaoke-pc.svg","touchpad":"./assets/app-icons/touchpad.svg","download-manager":"./assets/app-icons/download-manager.svg","timeflow":"./timeflow/assets/icon-192.png","timeasset":"./assets/app-icons/timeasset.svg","studio-pro":"./songstudio-plus/web/icon.svg","ag06-studio":"./ag06/icon.svg","karaoke-android":"./assets/app-icons/karaoke-android.svg","mirror-tv":"./assets/app-icons/mirror-tv.svg","mirror-pc":"./assets/app-icons/mirror-pc.svg","mirror-ios-pc":"./assets/app-icons/mirror-ios-pc.svg","mirror-android-pc":"./assets/app-icons/mirror-android-pc.svg","file-share":"./assets/app-icons/file-share.svg" })[id]||"./assets/xstage-stage-logo.png";
       img.alt="";
       preview.appendChild(img);
     }

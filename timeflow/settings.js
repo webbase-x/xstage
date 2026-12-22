@@ -13,7 +13,7 @@ const list=value=>String(value||'').split(',').map(t=>t.trim()).filter(Boolean);
 const pairs=raw=>new Map(list(raw).map(pair=>{
   const i=pair.lastIndexOf(':');
   const type=pair.slice(0,i).trim(),n=pair.slice(i+1).trim();
-  if(i<1||!type||!/^\d{1,4}$/.test(n))throw new Error('รูปแบบอัตรากำลังเดิมไม่ถูกต้อง กรุณาตรวจข้อมูลอัตรากำลังในระบบลงเวลาเดิม');
+  if(i<1||!type||!/^\d{1,4}$/.test(n))throw new Error('รูปแบบอัตรากำลังเดิมไม่ถูกต้อง กรุณาตรวจข้อมูล TimeFlow');
   return [type,n];
 }));
 function staffing(d){
@@ -57,7 +57,7 @@ export function settingsView(d){
       <div class="setting-info"><span class="tile">${icon('print')}</span><div><strong>กระดาษ A4 · TH Sarabun New</strong>
       <small>รายวันแนวตั้ง · สรุปวันลาแนวนอน</small></div></div>
       </section>
-    </div><p class="hint">การแก้ข้อมูลโรงเรียน เวลา ประเภทลา อัตรากำลัง และสิทธิ์ มีผลกับระบบลงเวลาเดิมด้วย การแจ้งบนอุปกรณ์ใช้เฉพาะบัญชีและเครื่องนี้</p>`;
+    </div><p class="hint">การแก้ข้อมูลโรงเรียน เวลา ประเภทลา อัตรากำลัง และสิทธิ์ มีผลต่อข้อมูล TimeFlow ที่ใช้ร่วมกัน การแจ้งบนอุปกรณ์ใช้เฉพาะบัญชีและเครื่องนี้</p>`;
 }
 const field=(key,caption,value,attrs='type="text" maxlength="250"')=>
   `<label for="cfg-${key}">${caption}</label><input id="cfg-${key}" name="${key}" value="${e(value)}" ${attrs}>`;

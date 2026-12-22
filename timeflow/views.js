@@ -182,7 +182,7 @@ export function access(d) {
     options([['',eligible.length?'เลือกชื่อบุคลากร':'ไม่มีผู้จัดการที่รอรับสิทธิ์'],...candidates],'')+'</select></div>'+
     '<div><label for="pageSelect">2. หน้าที่อนุญาต</label><select id="pageSelect" name="page"><option value="absent_report.html">ผู้ไม่มีข้อมูลการลงเวลา</option></select></div>'+
     '<button type="submit" class="button primary" '+(candidates.length?'':'disabled')+'>'+icon('lock')+' บันทึกสิทธิ์</button></form>';
-  return heading('กำหนดสิทธิ์เข้าถึง','TimeFlow ใช้ระดับบัญชีและสิทธิ์รายบุคคลร่วมกับระบบลงเวลาเดิม',btn('go','ทะเบียนบุคลากร','users','','data-page="people"'))+
+  return heading('กำหนดสิทธิ์เข้าถึง','ใช้ระดับบัญชีและสิทธิ์รายบุคคลของ TimeFlow',btn('go','ทะเบียนบุคลากร','users','','data-page="people"'))+
     box('สิทธิ์รายบุคคล',form)+
     box('รายการสิทธิ์ที่บันทึกไว้',table(['ชื่อบุคลากร','หน้าที่อนุญาต','สถานะ','จัดการ'],items,'ยังไม่ได้กำหนดสิทธิ์รายบุคคล'))+
     '<p class="hint">ระดับ 1 เข้าถึงทุกหน้าได้อยู่แล้ว ระดับ 2 ต้องได้รับสิทธิ์สำหรับรายงานนี้ ระดับ 3 ดูได้เฉพาะข้อมูลของตนเอง เปลี่ยนระดับบัญชีได้ในทะเบียนบุคลากร</p>';

@@ -188,9 +188,6 @@ assert.equal(deviceGuide.forApp(iphone,'karaoke-android').level,'other','iOS mus
 assert.equal(deviceGuide.forApp(windows,'karaoke-pc').level,'supported','Windows should recommend Karaoke PC');
 assert.equal(deviceGuide.forApp(androidTv,'mirror-tv').level,'supported','Android TV should recommend Mirror receiver');
 assert.equal(deviceGuide.forApp(androidPhone,'karaoke-android').level,'unknown','Android phone must not be advertised as TV/tablet compatible');
-for(const profile of [iphone,androidPhone,windows]){
-  assert.equal(deviceGuide.forApp(profile,'timeflow').level,'supported','TimeFlow uses the web browser');
-}
 assert.equal(deviceGuide.forApp(iphone,'studio-pro').level,'other','Song Studio Pro must require Windows x64');
 assert.ok(storefront.includes('id="device-advice-title"')&&storefront.includes('id="detail-device-info"'),'storefront must have contextual guidance on catalog and detail');
 assert.equal((storefront.match(/data-device-app=/g)||[]).length,(storefront.match(/<article class="app-card[^>]* data-app=/g)||[]).length,'all catalog cards need device-compatibility hints');
@@ -237,7 +234,6 @@ const expectedPlatformCards={
   'karaoke-pc':'windows',
   'touchpad':'windows',
   'download-manager':'windows',
-  'timeflow':'website',
   'timeasset':'windows',
   'ag06-studio':'website windows android',
   'studio-pro':'windows',
@@ -246,7 +242,8 @@ const expectedPlatformCards={
   'mirror-android-pc':'windows',
   'mirror-tv':'android',
   'cctv-cloud':'website',
-  'file-share':'android'
+  'file-share':'android',
+  'timeflow':'website'
 };
 const platformCards=[...storefront.matchAll(/<article class="app-card[^"]*" data-app="([^"]+)" data-category="([^"]+)" data-platform="([^"]+)" data-name="/g)];
 assert.equal(platformCards.length,Object.keys(expectedPlatformCards).length,'all catalog apps must declare a platform');

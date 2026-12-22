@@ -7,13 +7,12 @@ import {icon} from './icons.js';
 import {escape as e,today,thai,shift,monthBounds,parseMapping,csv,unread,news,isActive} from './logic.js';
 import {btn,circular,options,navigation,content,manager,admin,notifications,titleFor,exportRows,roles,canOpen} from './views.js';
 
-// The static host cannot supply the original X-Frame-Options header.
+// Pages cannot send the legacy host's X-Frame-Options header.
 if(window.self!==window.top){
   document.body.replaceChildren();
-  throw new Error('เปิด TimeFlow ในหน้าต่างของเบราว์เซอร์โดยตรง');
+  throw new Error('โปรดเปิด TimeFlow โดยตรงในเบราว์เซอร์');
 }
 const $=selector=>document.querySelector(selector);
-$('#login').inert=false;
 const modal=$('#modal');
 const originalTitle=document.title;
 const directPages=['report','access','gaps','settings','device'];
@@ -47,6 +46,7 @@ function loginDefaults(){
   if(saved){$('#pid').value=saved;$('#remember').checked=true;}
 }
 loginDefaults();
+$('#login').inert=false;
 function toast(text){
   clearTimeout(toastId);
   $('#toast').textContent=text;$('#toast').hidden=false;
@@ -128,7 +128,7 @@ async function alertActivity(previous){
     try {
       const reg=await navigator.serviceWorker.getRegistration('./');
       if(reg?.scope!==new URL('./',location.href).href)return;
-      await reg.showNotification('TimeFlow',{body:'มีข้อมูลลงเวลา การลา หรือสถานะเครื่องใหม่ เปิดแอปเพื่อตรวจสอบ',tag:'timeflow',icon:'./assets/icon-192.png'});
+      await reg.showNotification('X-Stage TimeFlow',{body:'มีข้อมูลลงเวลา การลา หรือสถานะเครื่องใหม่ เปิดแอปเพื่อตรวจสอบ',tag:'timeflow',icon:'./assets/icon-192.png'});
     } catch { /* The in-app inbox works independently. */ }
   }
 }
@@ -154,6 +154,7 @@ async function load(patch={},automatic=false){
     const res=await rpc(pulse?'pulse':'board',{from,to,view:pending.page,scope:pending.page==='history'?'self':'team',device:pending.page==='device'},token);
     if(id!==requestId)return false;
     const previous=data;
+    // Keep the notification destination through login and history.replaceState.
     const openInbox=!previous&&location.hash==='#inbox';
     if(previous&&previous.me.level!==res.me.level){off('สิทธิ์เปลี่ยนแปลง กรุณาเข้าสู่ระบบใหม่');return false;}
     if(!previous){close();loginDefaults();}
@@ -241,7 +242,7 @@ async function install(){
     const prompt=installEvent;installEvent=null;
     await prompt.prompt();await prompt.userChoice;return;
   }
-  open('ติดตั้ง TimeFlow','<h3>iPhone หรือ iPad</h3><p>เปิดหน้านี้ใน Safari แตะปุ่มแชร์ แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”</p><h3>Android หรือคอมพิวเตอร์</h3><p>เปิดเมนูใน Chrome หรือ Edge เลือก “ติดตั้งแอป” หรือ “เพิ่มไปยังหน้าจอหลัก” หากไม่มีตัวเลือกนี้ ให้บันทึกหน้านี้เป็นรายการโปรด</p>');
+  open('ติดตั้ง X-Stage TimeFlow','<h3>iPhone หรือ iPad</h3><p>เปิดหน้านี้ใน Safari แตะปุ่มแชร์ แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”</p><h3>Android หรือคอมพิวเตอร์</h3><p>เปิดเมนูใน Chrome หรือ Edge เลือก “ติดตั้งแอป” หรือ “เพิ่มไปยังหน้าจอหลัก” หากไม่มีตัวเลือกนี้ ให้บันทึกหน้านี้เป็นรายการโปรด</p>');
 }
 function activate(){
   open('เปิดใช้งานบัญชี','<p>ขอรหัสใช้ครั้งเดียวจากผู้ดูแลระบบ ใช้ได้ 15 นาที รหัสผ่านที่ตั้งใช้สำหรับ TimeFlow เท่านั้น</p>'+
@@ -341,13 +342,13 @@ function editRole(pid){
     form('role','<label for="level">ระดับสิทธิ์ใหม่</label><select id="level" name="level" required>'+
     options([['','เลือกระดับ'],...[1,2,3].filter(v=>v!==person.level).map(v=>[v,v+' · '+roles(v)])],'')+'</select>'+
     '<p class="note">ระดับ 1 จัดการได้ทุกหน้า ระดับ 2 ดูรายงานและจัดการลา ระดับ 3 ดูเฉพาะข้อมูลตนเอง</p>'+
-    '<label class="option"><input type="checkbox" required>ยืนยันการเปลี่ยนระดับใน TimeFlow และระบบลงเวลาเดิม ผู้ใช้ต้องเข้าสู่ TimeFlow ใหม่</label>','ยืนยันการเปลี่ยนระดับ'));
+    '<label class="option"><input type="checkbox" required>ยืนยันการเปลี่ยนระดับสิทธิ์ บัญชีนี้จะต้องเข้าสู่ TimeFlow ใหม่</label>','ยืนยันการเปลี่ยนระดับ'));
   modal.dataset.pid=pid;modal.dataset.before=person.level;
 }
 function revoke(pid){
   if(!admin(data))return;
   const p=data.people.find(x=>x.pid===pid);
-  open('ถอนสิทธิ์การเข้าถึง','<h3>'+e(p?.name||pid)+'</h3><p>ถอนสิทธิ์รายบุคคลสำหรับหน้า “ผู้ไม่มีข้อมูลการลงเวลา” ทั้งใน TimeFlow และระบบลงเวลาเดิม</p>'+
+  open('ถอนสิทธิ์การเข้าถึง','<h3>'+e(p?.name||pid)+'</h3><p>ถอนสิทธิ์รายบุคคลสำหรับหน้า “ผู้ไม่มีข้อมูลการลงเวลา” ใน TimeFlow</p>'+
     form('revoke','','ถอนสิทธิ์'));
   modal.dataset.pid=pid;
 }
@@ -359,7 +360,7 @@ function invite(pid){
 }
 function editConfig(section){
   const {title,html}=configForm(data,section);
-  open(title,form('config',html+'<p class="note">การตั้งค่าหมวดนี้มีผลทั้งใน TimeFlow และระบบลงเวลาเดิม</p>','บันทึกการตั้งค่า'),'config');
+  open(title,form('config',html+'<p class="note">บันทึกหมวดนี้ของ TimeFlow</p>','บันทึกการตั้งค่า'),'config');
   modal.dataset.section=section;
 }
 function hubLogin(){
