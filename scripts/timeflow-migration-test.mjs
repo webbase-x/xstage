@@ -31,6 +31,9 @@ const home = read('index.html');
 const storefront = read('storefront.js');
 const deviceGuide = read('storefront-device.js');
 const gallery = read('storefront-gallery.js');
+const views = read('timeflow/views.js');
+const day = read('timeflow/day.js');
+const settings = read('timeflow/settings.js');
 
 assert.match(html, /<title>X-Stage TimeFlow/);
 assert.match(html, /<html lang="th">/);
@@ -44,9 +47,18 @@ for (const icon of manifest.icons || []) {
   assert.ok(icon.src && !icon.src.startsWith('/'), 'manifest icon path must be relative');
   assert.ok(exists(path.join('timeflow', icon.src)), 'manifest icon is missing: ' + icon.src);
 }
-assert.ok(sw.includes("const cacheKey = prefix+'1.2.1';"), 'service worker cache version must be bumped');
+assert.ok(sw.includes("const cacheKey = prefix+'1.2.2';"), 'service worker cache version must be bumped');
 assert.match(app, /showNotification\('X-Stage TimeFlow'/);
 assert.match(app, /ติดตั้ง X-Stage TimeFlow/);
+assert.doesNotMatch(views, /leave:\['leave','การลา'\]|data-page="leave"|function leaves\(/,
+  'leave page and homepage leave shortcut must be removed');
+assert.doesNotMatch(app, /function editLeave|rpc\('leave'|data-act="edit-leave"/,
+  'the app must not create or edit leave records');
+assert.doesNotMatch(day, /ประเภทลา|row\.types|base\.type/,
+  'day editor must not provide leave classification');
+assert.doesNotMatch(settings, /section\('leaves'|case 'leaves'|leave_types/,
+  'leave type administration must be removed');
+
 
 // Check every local HTML reference resolves under /xstage/timeflow/, never at the site root.
 const checkRelative = (baseDir, reference, context) => {
