@@ -34,6 +34,7 @@
     "touchpad":{target:"Windows 10/11 x64 สำหรับติดตั้ง; iPhone ใช้ Safari ผ่าน Wi-Fi วงเดียวกัน",fallback:[]},
     "download-manager":{target:"Windows 10/11 x64 สำหรับดาวน์โหลดไฟล์ HTTP/HTTPS",fallback:["karaoke-web"]},
     "timeasset":{target:"Windows 10/11 x64 · เครื่องบันทึกเวลา HIP หรือ ZKTeco ที่รองรับ",fallback:[]},
+    "timeflow":{target:"เว็บเบราว์เซอร์สมัยใหม่บน Windows, Android, iPhone และ iPad",fallback:[]},
     "ag06-studio":{target:"เว็บสมัยใหม่ที่รองรับไมโครโฟน หรือ Windows 10/11 x64 และ Android 10+ ที่รองรับ USB Audio",fallback:[]},
     "studio-pro":{target:"คอมพิวเตอร์ Windows 10/11 x64 (EXE Pro Preview)",fallback:["karaoke-web"]},
     "karaoke-android":{target:"Android TV, Google TV หรือแท็บเล็ต Android (APK สำหรับติดตั้งเอง)",fallback:["karaoke-web"]},
@@ -47,7 +48,7 @@
     const p=profile||{kind:"unknown",label:NAME.unknown};
     const info=catalog[id];
     if(!info)return {level:"unknown",text:"ยังไม่ทราบแพลตฟอร์มที่รองรับ",target:"",fallback:[]};
-    const kind=p.kind,web=id==="karaoke-web"||id==="cctv-cloud";
+    const kind=p.kind,web=id==="karaoke-web"||id==="cctv-cloud"||id==="timeflow";
     if(id==="ag06-studio")return {level:"unknown",text:"เว็บใช้งานได้เมื่ออนุญาตไมโครโฟน ส่วน AG06 ผ่าน USB ต้องให้ระบบรู้จักอุปกรณ์ก่อน และ EXE/APK ยังเป็น Preview",target:info.target,fallback:[]};
     if(web){
       return {level:"supported",text:"เปิดเว็บไซต์บนอุปกรณ์นี้ได้",target:info.target,fallback:info.fallback};
