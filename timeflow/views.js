@@ -183,7 +183,6 @@ function history(d,s,rows){
     printHeading(d,'ประวัติการลงเวลา '+d.me.name+' · '+thai(d.from,'month'))+
     box(thai(d.from,'month'),scanStrip(d,s,records)+times(d,records,true),'<div class="buttons">'+
       (manager(d)?btn('pick-day','จัดการวันที่','calendar','quiet','aria-haspopup="dialog"'):'')+reportActions()+'</div>')+
-    leavePanel(d,s,true)+
     '<p class="hint">แสดงวันที่มีบันทึกเวลา รายการลงเวลาและหมายเหตุ'+(manager(d)?' · ใช้ “จัดการวันที่” เพื่อเลือกวันที่ยังไม่มีรายการ':'')+'</p>';
 }
 function people(d,s){
