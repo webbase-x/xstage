@@ -23,12 +23,6 @@
       "path": "assets/app-previews/audio-studio.png"
     }
   ],
-  "studio-pro": [
-    {
-      "title": "หน้าเว็บตัวอย่าง Song Studio Pro (ไม่ใช่ EXE)",
-      "path": "assets/app-previews/studio-web.png"
-    }
-  ],
   "cctv-cloud": [
     {
       "title": "หน้าเว็บทดลอง CCTV Cloud",
