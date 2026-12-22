@@ -4,12 +4,10 @@ import {icon} from './icons.js';
 const sections={
   identity:['school_name','signer_name','signer_position'],
   work:['Late','early_leave'],
-  leaves:['leave_types'],
   staffing:['vacant_position','government_service']
 };
-const titles={identity:'โรงเรียนและผู้ลงนาม',work:'เกณฑ์เวลาปฏิบัติงาน',leaves:'ประเภทการลาและภารกิจ',staffing:'อัตรากำลังในรายงาน'};
+const titles={identity:'โรงเรียนและผู้ลงนาม',work:'เกณฑ์เวลาปฏิบัติงาน',staffing:'อัตรากำลังในรายงาน'};
 const time=(raw,fallback)=>/^\d{1,2}:\d\d(:\d\d)?$/.test(raw)?raw.split(':').slice(0,2).join(':').padStart(5,'0'):fallback;
-const list=value=>String(value||'').split(',').map(t=>t.trim()).filter(Boolean);
 const pairs=raw=>new Map(list(raw).map(pair=>{
   const i=pair.lastIndexOf(':');
   const type=pair.slice(0,i).trim(),n=pair.slice(i+1).trim();
@@ -37,9 +35,8 @@ export function settingsView(d){
     <p class="muted">${e(cfg.school_name)} · ผู้ดูแลระบบ</p></div>
     <button type="button" data-act="go" data-page="report" class="button quiet">${icon('print')} สรุปรายงาน</button></div>
     <div class="settings-grid">
-      <section class="panel"><div class="head"><h2>การลงเวลาและการลา</h2></div>
+      <section class="panel"><div class="head"><h2>การลงเวลา</h2></div>
       ${section('work','clock',`มาสายหลัง ${late} น. · กลับก่อน ${early} น.`)}
-      ${section('leaves','leave',list(cfg.leave_types).length+' ประเภท · ใช้ในทะเบียนการลา','violet')}
       ${setting('device','เครื่องสแกน Cloud ADMS',`${online?'ออนไลน์':hub?.enabled?'ออฟไลน์':'หยุดรับข้อมูล'} · สถานะเครื่องและการจับคู่ PIN`,'data-act="go" data-page="device"','teal')}
       </section>
       <section class="panel"><div class="head"><h2>หัวรายงานและข้อมูลบุคลากร</h2></div>
@@ -76,10 +73,6 @@ export function configForm(d,section){
         field('early_leave','กลับก่อนเวลา',time(c.early_leave,'16:30'),'type="time" required')+'</div></div>'+
         '<p class="note">เกณฑ์นี้ใช้ตรวจสถานะทั้งปัจจุบันและย้อนหลัง แต่ละวันใช้สแกนครั้งแรกเป็นเวลาเข้าและครั้งสุดท้ายเป็นเวลาออก หากสแกนครั้งเดียวจะมีเฉพาะเวลาเข้า</p>';
       break;
-    case 'leaves':
-      html='<label for="cfg-list">หนึ่งประเภทต่อบรรทัด</label><textarea id="cfg-list" name="types" rows="10" required>'+
-        e(list(c.leave_types).join('\n'))+'</textarea><p class="note">รายการที่นำออกจะไม่แสดงในตัวเลือกสำหรับบันทึกใหม่ ประวัติการลาเดิมยังคงอยู่</p>';
-      break;
     case 'staffing':{
       const {types,vacant,borrowed}=staffing(d);
       const input=(key,i,caption,num)=>`<label>${caption}<input aria-label="${e(types[i])} ${caption}" type="number" name="${key}${i}" min="0" max="9999" step="1" inputmode="numeric" value="${e(num||0)}" required></label>`;
@@ -105,11 +98,6 @@ export function configInput(d,section,p){
       return type+':'+Number(n);
     }).join(',');
     values.vacant_position=format('v');values.government_service=format('b');
-  }else if(section==='leaves'){
-    const items=p.types.split(/[\r\n,]+/).map(x=>x.trim()).filter(Boolean);
-    if(!items.length||items.length>100||items.some(x=>x.length>200))throw new Error('ใส่ 1 ถึง 100 ประเภท ประเภทละไม่เกิน 200 ตัวอักษร');
-    if(new Set(items).size!==items.length)throw new Error('มีประเภทซ้ำ กรุณาตรวจสอบรายการ');
-    values.leave_types=items.join(',');
   }else{
     for(const k of sections[section])values[k]=p[k].trim();
     if(section==='work'&&(!values.Late||!values.early_leave||values.Late>=values.early_leave))
