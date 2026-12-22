@@ -16,8 +16,9 @@ try{
  const page=await context.newPage();
  await page.goto(base+'/',{waitUntil:'domcontentloaded'});
  await page.locator('.card-preview-gallery').first().waitFor();
- assert.equal(await page.locator('.app-card[data-app]').count(),14);
- assert.equal(await page.locator('.card-preview-gallery').count(),14);
+ assert.equal(await page.locator('.app-card[data-app]').count(),15);
+ assert.equal(await page.locator('.card-preview-gallery').count(),15);
+ await page.locator('.app-card[data-app="timeflow"] a[href="./timeflow/"]').first().waitFor();
  await page.locator('.app-card[data-app="timeasset"] .preview-thumb').click();
  await page.locator('.app-preview-dialog[open]').waitFor();
  await page.locator('.preview-close').click();
