@@ -27,10 +27,11 @@ const name=p=>'<div class="name"><strong>'+e(p.name||p.pid)+'</strong><small>'+e
 function box(title,body,tools=''){
   return '<section class="panel"><div class="head"><h2>'+e(title)+'</h2>'+tools+'</div>'+body+'</section>';
 }
-function table(head,rows,placeholder) {
+function table(head,rows,placeholder,compactColumns=[]) {
   if(!rows.length)return empty(placeholder);
-  return '<table><thead><tr>'+head.map(h=>'<th scope="col">'+e(h)+'</th>').join('')+
-    '</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((x,i)=>'<td data-label="'+e(head[i])+'">'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+  const cls=i=>compactColumns.includes(i)?' class="time-extra"':'';
+  return '<table><thead><tr>'+head.map((h,i)=>'<th scope="col"'+cls(i)+'>'+e(h)+'</th>').join('')+
+    '</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((x,i)=>'<td'+cls(i)+' data-label="'+e(head[i])+'">'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
 }
 function hub(d) {
   if(!d.hub)return badge('ไม่พบเครื่อง','partial');
@@ -80,7 +81,7 @@ function times(data,rows,personal=false) {
     if(editable)cells.push(btn('manage-day','จัดการ','edit','quiet manage-day',
       'data-pid="'+e(r.pid)+'" data-date="'+e(r.date)+'" aria-haspopup="dialog" aria-label="จัดการ '+e(r.person.name)+' '+e(thai(r.date))+'"'));
     return cells;
-  }),personal?'ยังไม่มีประวัติการลงเวลาหรือการลาในเดือนนี้':'ไม่พบรายการที่ตรงกัน');
+  }),personal?'ยังไม่มีประวัติการลงเวลาหรือการลาในเดือนนี้':'ไม่พบรายการที่ตรงกัน',[3,4]);
 }
 function filtered(s,rows) {
   return rows.filter(r=>match(r.person,s.q)&&(!s.filter||r.kind===s.filter||s.filter==='late'&&r.late||s.filter==='early'&&r.early));
