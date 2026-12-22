@@ -1,0 +1,21 @@
+name: TimeFlow migration regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'timeflow/**'
+      - 'scripts/timeflow-migration-test.mjs'
+      - '.github/workflows/timeflow-migration-test.yml'
+permissions:
+  contents: read
+jobs:
+  migration-regression:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify TimeFlow migration and GitHub Pages base paths
+        run: node scripts/timeflow-migration-test.mjs
