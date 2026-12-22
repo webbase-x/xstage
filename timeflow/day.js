@@ -1,4 +1,4 @@
-import {escape as e,thai,short,isActive} from './logic.js';
+import {escape as e,thai,short,isActive,leaveStatus} from './logic.js';
 import {manager,admin,btn,options} from './views.js';
 
 // Capture the row selected in the day or month table. All revisions belong to that exact day.
@@ -10,27 +10,33 @@ export function dayRecord(d,page,pid,date){
   const person=d.people.find(x=>x.pid===pid);
   if(!person||!isActive(person,date))throw new Error('วันที่เลือกอยู่นอกช่วงปฏิบัติงาน');
   const same=x=>x.pid===pid&&x.date===date;
-  return {pid,date,actor:d.me.pid,person,stamp:d.times.find(same),note:d.notes?.find(same),mayTime:admin(d)&&date<=d.today};
+  return {pid,date,actor:d.me.pid,person,stamp:d.times.find(same),leave:d.leaves.find(same),
+    note:d.notes?.find(same),mayTime:admin(d)&&date<=d.today,types:(d.cfg.leave_types||'').split(',').map(t=>t.trim()).filter(Boolean)};
 }
 const buttons=save=>`<div class="buttons">${btn('close','ยกเลิก')}<button type="submit" class="button primary">${save}</button></div>`;
 export function dayEditor(row){
-  const {person,date,stamp,note,mayTime}=row;
+  const {person,date,stamp,leave,note,mayTime,types}=row;
+  const current=leave?'คงเดิม · '+leave.type+' ('+leaveStatus(leave.status)+')':'ไม่ระบุประเภทลา';
+  const label='หมายเหตุ / ประเภทลา';
+  const tabs=mayTime?`<div class="day-modes" role="group" aria-label="เลือกสิ่งที่ต้องการจัดการ">
+    ${btn('edit-note',label,'leave','mode','aria-controls="annotation" aria-pressed="true"')}
+    ${btn('edit-time','แก้ไขเวลา','clock','mode','aria-controls="time" aria-pressed="false"')}
+  </div>`:`<h3 class="day-only">${label}</h3>`;
   const timeForm=mayTime?`<form id="time" hidden>
     <div class="grid2"><div><label for="f-in">เวลาเข้า</label><input type="time" id="f-in" name="in" step="1" value="${e(stamp?.in)}"></div>
       <div><label for="f-out">เวลาออก</label><input type="time" id="f-out" name="out" step="1" value="${e(stamp?.out)}"></div></div>
     <p class="note">บันทึกเฉพาะเวลาเข้าและออก เมื่อยืนยันแล้ว BioHub จะคงเวลานี้ไว้ และส่งรายการใหม่ของวันนี้ให้ตรวจสอบ</p>
     ${buttons('ยืนยันเวลา')}</form>`:'';
-  const tabs=mayTime?`<div class="day-modes" role="group" aria-label="เลือกสิ่งที่ต้องการจัดการ">
-    ${btn('edit-note','แก้ไขหมายเหตุ','file','mode','aria-controls="annotation" aria-pressed="true"')}
-    ${btn('edit-time','แก้ไขเวลา','clock','mode','aria-controls="time" aria-pressed="false"')}
-  </div>`:'<h3 class="day-only">หมายเหตุ</h3>';
   return `<section class="day-context"><h3>${e(person.name)}</h3><p>${thai(date,'full')}</p>
       <div><span>เข้า <b>${short(stamp?.in)}</b></span><span>ออก <b>${short(stamp?.out)}</b></span></div></section>
     ${tabs}
     <form id="annotation">
+      <label for="day-type">ประเภทลา / ภารกิจ</label>
+      <select id="day-type" name="type">${options([['',current],...types.map(t=>[t,t])],'')}</select>
       <label for="day-note">หมายเหตุ</label>
       <textarea id="day-note" name="note" rows="3" maxlength="240" placeholder="ระบุข้อความได้สูงสุด 240 ตัวอักษร">${e(note?.note)}</textarea>
       <p class="note">เจ้าของรายการเห็นข้อความใน “เวลาของฉัน” และข้อความจะแสดงในรายงานรายวัน</p>
+      <p id="type-hint" class="note" role="status">บันทึกเฉพาะหมายเหตุจะคงเวลาและรายการลาเดิมไว้</p>
       ${buttons('บันทึกหมายเหตุ')}
     </form>${timeForm}`;
 }
@@ -50,6 +56,11 @@ export function dayCommand(d,row,op,p){
     base.note=note;
     base.noteVersion=row.note?.version||null;
   }
-  if(!Object.hasOwn(base,'note'))throw new Error('กรุณาระบุหมายเหตุใหม่');
+  if(p.type){
+    if(!row.types.includes(p.type))throw new Error('กรุณาเลือกประเภทลาในรายการ');
+    base.type=p.type;
+    base.id=row.leave?.id||null;
+    base.version=row.leave?.version||null;
+  }else if(!Object.hasOwn(base,'note'))throw new Error('กรุณาระบุหมายเหตุใหม่หรือเลือกประเภทลา');
   return base;
 }
