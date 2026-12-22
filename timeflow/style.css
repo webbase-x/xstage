@@ -289,6 +289,13 @@ hr{border:0;border-top:1px solid var(--line);margin:20px 0}
   #desk:not([hidden])~#toast{bottom:calc(90px + env(safe-area-inset-bottom))}
   #nav{position:fixed;inset:auto 0 0;z-index:5;justify-content:space-around;background:white;padding:7px 5px calc(7px + env(safe-area-inset-bottom));border-top:1px solid var(--line);box-shadow:0 -3px 18px #20437908;gap:2px}
   #nav .button{flex:1;gap:3px;flex-direction:column;font-size:clamp(11px,2.95vw,13px);padding:7px 0 6px;line-height:1.5}
+  /* Keep the mobile attendance cards focused on names and punch times. */
+  .time-extra{display:none!important}
+  #nav .button[data-page="leave"]{display:none!important}
+  tr:has(.time-extra){padding:13px 14px;gap:8px 12px}
+  tr:has(.time-extra) td{font-size:14px}
+  tr:has(.time-extra) td::before{font-size:11px;margin-bottom:1px}
+
   .title{margin-bottom:18px}
   .title .muted{font-size:14px}
   .title .button{padding:9px 13px;font-size:14px}
