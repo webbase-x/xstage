@@ -444,6 +444,23 @@ function dayMode(time){
   $('#modal [data-act="edit-time"]').setAttribute('aria-pressed',String(time));
   message('#modal-error','');
 }
+function editLeave(id){
+  if(!manager(data))return toast('ไม่มีสิทธิ์จัดการการลา');
+  const leave=data.leaves.find(x=>x.id===id);
+  const types=(data.cfg.leave_types||'').split(',').map(x=>x.trim()).filter(Boolean);
+  const date=leave?.date||(s.page==='history'?data.today.slice(0,7)===s.month?data.today:data.from:s.day);
+  const ownOnly=s.page==='history';
+  const list=data.people.filter(p=>!leave&&(ownOnly?p.pid===data.me.pid:true)||leave&&p.pid===leave.pid)
+    .map(p=>[p.pid,p.pid+' · '+p.name]);
+  const fixedPid=leave?.pid||(ownOnly?data.me.pid:'');
+  open(leave?'ตรวจสอบการลา':'บันทึกการลา',form('leave',
+    '<label for="leave-pid">บุคลากร</label><select required id="leave-pid" name="pid" '+(leave||ownOnly?'disabled':'')+'>'+
+    options([['','เลือกรายชื่อ'],...list],fixedPid)+'</select>'+
+    field('วันที่','date',date,'date','required '+(leave?'readonly':''))+
+    '<label for="category">ประเภท</label><select required id="category" name="type">'+options([['','เลือกประเภท'],...types.map(t=>[t,t])],leave?.type)+
+    '</select><p class="note">รายการนี้จะบันทึกในทะเบียนการลาในสถานะอนุมัติแล้ว</p>','บันทึกและอนุมัติ'));
+  modal.dataset.leave=leave?.id||'';modal.dataset.version=leave?.version||'';modal.dataset.pid=fixedPid;
+}
 function editPerson(pid){
   const p=data.people.find(x=>x.pid===pid);
   const types=[...new Set(data.people.map(x=>x.type).filter(Boolean))];
@@ -548,13 +565,17 @@ async function submit(id,p){
       if(row!==managed)return;
       break;
     }
+    case 'leave':
+      if(!manager(data))throw new Error('ไม่มีสิทธิ์จัดการการลา');
+      await rpc('leave',{...p,pid:modal.dataset.pid||p.pid,id:modal.dataset.leave||null,version:modal.dataset.version||null},token);
+      break;
     case 'person':
       await rpc('person',{...p,create:!modal.dataset.pid,before:data.people.find(x=>x.pid===modal.dataset.pid)},token);
       break;
     default:return;
   }
   close();toast('บันทึกแล้ว');
-  await load({});
+  await load(id==='leave'?{day:p.date,month:p.date.slice(0,7),filter:'',q:''}:{});
 }
 document.addEventListener('submit',async ev=>{
   ev.preventDefault();
@@ -621,7 +642,7 @@ const actions={
   confirmPush:()=>scanPush($('#scanPush')),
   help:()=>open('วิธีใช้งาน TimeFlow','<ol><li>เข้าสู่ระบบด้วยรหัสบุคลากร 5 หลักและรหัสผ่านเดิม หรือขอรหัสเปิดใช้งานจากผู้ดูแล</li><li>สแกนที่เครื่องของโรงเรียน แล้วตรวจเวลาเข้าออกในเมนู “ของฉัน”</li><li>แตะรูปกระดิ่งเพื่อดูรายการใหม่และทำเครื่องหมายว่าอ่านแล้ว</li><li>หากเวลาคลาดเคลื่อน แจ้งผู้ดูแลพร้อมวันที่และเวลาที่สแกน</li></ol>'),
   forgot:()=>open('ลืมรหัสผ่าน','<p>ติดต่อผู้ดูแลระบบของโรงเรียนเพื่อยืนยันตัวตนและขอรหัสเปิดใช้งานใหม่สำหรับบัญชีบุคลากร จากนั้นตั้งรหัสผ่าน TimeFlow ใหม่ได้ที่นี่</p>'+btn('activate','เปิดใช้งานบัญชี','lock','primary wide')),
-  activate,install,close,profile,bell,person:x=>editPerson(x.pid),
+  activate,install,close,profile,bell,person:x=>editPerson(x.pid),'edit-leave':x=>editLeave(x.id),
   'recent-scans':()=>open('ประวัติสแกนล่าสุด','<div id="scan-history">'+scanHistory(data,s)+'</div>','scans'),
   'manage-day':x=>manageDay(x.pid,x.date),'pick-day':pickDay,'edit-time':()=>dayMode(true),'edit-note':()=>dayMode(false),
   invite:x=>invite(x.pid),hub:hubLogin,role:x=>editRole(x.pid),revoke:x=>revoke(x.pid),config:x=>editConfig(x.key),
