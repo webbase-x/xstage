@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f5f8fe">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://tdcmbskmlrwhbjrjyjkk.supabase.co; base-uri 'self'; form-action 'none'; object-src 'none'">
+  <title>X-Stage TimeFlow · ระบบลงเวลาบุคลากร</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="manifest" href="app.webmanifest">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="reports.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="mast">
+  <div class="bar">
+    <div class="brand"><img src="assets/mark.svg" width="43" height="43" alt=""><span>Time<b>Flow</b></span></div>
+    <span class="brand-title">ระบบลงเวลาบุคลากร</span>
+    <div class="actions" id="public-actions">
+      <button class="button quiet" data-act="install"><i data-icon="install"></i>ติดตั้งแอป</button>
+      <button class="button circle" data-act="help" aria-label="ช่วยเหลือ" title="ช่วยเหลือ"><i data-icon="help"></i></button>
+    </div>
+    <div class="actions" id="private-actions" hidden>
+      <button class="button circle" data-act="refresh" aria-label="อัปเดตข้อมูล" title="อัปเดตข้อมูล"><i data-icon="refresh"></i></button>
+      <button class="button circle" data-act="bell" aria-label="การแจ้งเตือน" title="การแจ้งเตือน"><i data-icon="bell"></i><span id="count" hidden></span></button>
+      <button class="avatar" id="avatar" data-act="profile" aria-label="บัญชีของฉัน"></button>
+    </div>
+  </div>
+</header>
+<main id="welcome">
+  <div class="login-card">
+    <section class="scene" aria-label="เวลาในประเทศไทย">
+      <div class="school"><i data-icon="school"></i>โรงเรียนเทศบาล ๑ (ถนนนครนอก)</div>
+      <div class="clock"><span id="hours">--:--</span><span id="seconds">:--</span></div>
+      <div id="calendar"></div>
+      <img class="art" src="assets/songkhla.svg" alt="" fetchpriority="high">
+    </section>
+    <section class="login-side">
+      <form id="login">
+        <h1>เข้าสู่ระบบ</h1>
+        <p class="muted">ใช้บัญชีบุคลากรเดิม หรือบัญชี TimeFlow</p>
+        <label for="pid">รหัสบุคลากร</label>
+        <div class="field"><i data-icon="user"></i><input id="pid" name="pid" required autocomplete="username" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" placeholder="รหัสบุคลากร 5 หลัก" title="กรอกตัวเลข 5 หลัก"></div>
+        <label for="password">รหัสผ่าน</label>
+        <div class="field"><i data-icon="lock"></i><input id="password" name="password" type="password" required maxlength="256" autocomplete="current-password" placeholder="กรอกรหัสผ่าน"><button class="button circle" type="button" data-act="reveal" aria-label="แสดงรหัสผ่าน"><i data-icon="eye"></i></button></div>
+        <div class="remember"><label><input id="remember" type="checkbox">จำรหัสบุคลากร</label><button type="button" class="link" data-act="forgot">ลืมรหัสผ่าน?</button></div>
+        <p class="error" id="login-error" role="alert" hidden></p>
+        <button class="button primary wide" type="submit" id="login-button">เข้าสู่ระบบ<i data-icon="arrow"></i></button>
+        <div class="first">เข้าใช้งานครั้งแรก? <button class="link" type="button" data-act="activate">เปิดใช้งานบัญชี</button></div>
+      </form>
+    </section>
+  </div>
+  <noscript>กรุณาเปิด JavaScript เพื่อใช้งาน TimeFlow</noscript>
+</main>
+<div id="desk" hidden>
+  <nav id="nav" aria-label="เมนูหลัก"></nav>
+  <div class="stage">
+    <div id="warning" role="alert" hidden></div>
+    <main id="content"></main>
+  </div>
+</div>
+<footer>
+  <span>© <span id="year">2026</span> X-Stage TimeFlow</span>
+  <span class="powered"><i data-icon="finger"></i> X-Stage BioHub v1.6.5</span>
+</footer>
+<dialog id="modal" aria-labelledby="modal-title"></dialog>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

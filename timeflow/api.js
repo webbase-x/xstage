@@ -1,0 +1,46 @@
+const endpoint = 'https://tdcmbskmlrwhbjrjyjkk.supabase.co/rest/v1/rpc/';
+const anon = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRkY21ic2ttbHJ3aGJqcmp5amtrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjI2MTY4NTYsImV4cCI6MjA3ODE5Mjg1Nn0.FeYe75J8X_2LoQgG_JWyPNCKcuCL_otsmSW0s5bijAg';
+const messages = {
+  login:'รหัสบุคลากร รหัสผ่าน หรือรหัสเปิดใช้งานไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง',
+  slow:'ลองหลายครั้งเกินไป กรุณารอ 10 นาทีแล้วลองใหม่',
+  length:'ใช้รหัสผ่านอย่างน้อย 8 ตัวอักษรและยาวไม่เกิน 72 ไบต์',
+  expired:'หมดเวลาใช้งาน กรุณาเข้าสู่ระบบอีกครั้ง',
+  forbidden:'บัญชีนี้ไม่มีสิทธิ์ทำรายการดังกล่าว',
+  invalid:'ข้อมูลไม่ถูกต้อง กรุณาตรวจวันที่ เวลา และช่องที่กรอก',
+  inactive:'วันที่เลือกอยู่นอกช่วงปฏิบัติงานของบุคลากร',
+  conflict:'พบข้อมูลซ้ำหรือมีการแก้ไขจากที่อื่น กรุณาปิดหน้าต่างแล้วโหลดข้อมูลใหม่',
+  range:'เลือกช่วงวันที่ต่อเนื่องไม่เกิน 366 วัน',
+  network:'เชื่อมต่อไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่',
+  server:'โหลดข้อมูลไม่สำเร็จ โปรดลองใหม่อีกครั้ง',
+  reload:'มีการแก้ไขค่าจากที่อื่น กรุณาปิดหน้าต่างแล้วโหลดใหม่',
+  bad_mapping:'ไม่พบรหัสบุคลากรในทะเบียน กรุณาตรวจรายการจับคู่',
+  denied:'กรุณาตรวจรหัสตั้งค่า BioHub อีกครั้ง',
+};
+function failure(code) {
+  return Object.assign(new Error(messages[code] || messages.server), {code});
+}
+async function post(name, body) {
+  const controller = new AbortController();
+  const timeout = setTimeout(()=>controller.abort(),16000);
+  try {
+    const res = await fetch(endpoint+name,{
+      method:'POST',cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal,
+      headers:{'Content-Type':'application/json',apikey:anon,Authorization:'Bearer '+anon},
+      body:JSON.stringify(body)
+    });
+    if(!res.ok) throw failure('server');
+    const result = await res.json();
+    if(result?.error) throw failure(result.error);
+    return result;
+  } catch(err) {
+    if(typeof err.code==='string') throw err;
+    throw failure('network');
+  } finally { clearTimeout(timeout); }
+}
+
+export const rpc = (op,p,token) => post('timeflow',{op,p,token});
+export async function settings(code,payload={op:'read'}) {
+  const value=await post('biohub_sync',{code,payload});
+  if(!Number.isInteger(value?.revision)) throw failure(typeof value==='string'?value:'denied');
+  return value;
+}

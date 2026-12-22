@@ -1,0 +1,24 @@
+{
+  "name": "X-Stage TimeFlow",
+  "short_name": "TimeFlow",
+  "description": "ระบบตรวจสอบการลงเวลา การลา และรายงานการปฏิบัติงานแบบเรียลไทม์",
+  "lang": "th",
+  "id": "/xstage/timeflow/",
+  "start_url": "/xstage/timeflow/",
+  "scope": "/xstage/timeflow/",
+  "display": "standalone",
+  "background_color": "#f5f8fe",
+  "theme_color": "#f5f8fe",
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ]
+}

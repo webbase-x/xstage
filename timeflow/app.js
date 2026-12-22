@@ -1,0 +1,514 @@
+import {rpc,settings} from './api.js';
+import {dayRecord,dayEditor,dayCommand} from './day.js';
+import {defaults,period,preview,toggleScale,printReport} from './reports.js';
+import {mountCalendars} from './buddhist.js';
+import {configForm,configInput} from './settings.js';
+import {icon} from './icons.js';
+import {escape as e,today,thai,shift,monthBounds,parseMapping,csv,unread,news,isActive} from './logic.js';
+import {btn,circular,options,navigation,content,manager,admin,notifications,titleFor,exportRows,roles,canOpen} from './views.js';
+
+const $=selector=>document.querySelector(selector);
+const modal=$('#modal');
+const originalTitle=document.title;
+const directPages=['report','access','gaps','settings','device'];
+const prefix='xstage.timeflow.';
+function pref(key,value,tab=false){
+  try {
+    const storage=tab?sessionStorage:localStorage;
+    if(value===undefined)return storage.getItem(prefix+key);
+    if(value===null)storage.removeItem(prefix+key);
+    else storage.setItem(prefix+key,value);
+  } catch { return null; }
+}
+const initial=()=>({page:'home',day:today(),month:today().slice(0,7),range:monthBounds(today().slice(0,7)),q:'',filter:''});
+let s=initial(), token=pref('session',undefined,true), data=null, requestId=0, busy=false;
+let installEvent, toastId, hubRevision, managed;
+document.querySelectorAll('i[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon));
+function tick(){
+  const now=new Date(), t=thai(now,'clock');
+  $('#hours').textContent=t.slice(0,5);
+  $('#seconds').textContent=t.slice(5);
+  $('#calendar').textContent=thai(now,'full');
+  $('#year').textContent=today(now).slice(0,4);
+}
+tick();setInterval(()=>{if(!data&&!document.hidden)tick();},1000);
+function loginDefaults(){
+  $('#login').reset();
+  $('#password').type='password';
+  const eye=$('[data-act="reveal"]');
+  eye.innerHTML=icon('eye');eye.setAttribute('aria-label','แสดงรหัสผ่าน');
+  const saved=pref('pid');
+  if(saved){$('#pid').value=saved;$('#remember').checked=true;}
+}
+loginDefaults();
+function toast(text){
+  clearTimeout(toastId);
+  $('#toast').textContent=text;$('#toast').hidden=false;
+  toastId=setTimeout(()=>$('#toast').hidden=true,4500);
+}
+function message(id,text){
+  const el=$(id);
+  if(el){el.textContent=text;el.hidden=!text;}
+}
+function open(title,body,id=''){
+  modal.innerHTML='<div class="head"><h2 id="modal-title">'+e(title)+'</h2>'+circular('close','close','ปิด')+'</div><div class="body">'+body+'<div role="alert" class="error" id="modal-error" hidden></div></div>';
+  if(id!=='manage')managed=undefined;
+  modal.dataset.view=id;
+  mountCalendars(modal);
+  if(!modal.open)modal.showModal();
+  modal.scrollTop=0;
+}
+function close(){managed=undefined;if(modal.open)modal.close();}
+modal.addEventListener('close',()=>{if(!modal.open){modal.replaceChildren();hubRevision=undefined;managed=undefined;}});
+function form(id,fields,save='บันทึก'){
+  return '<form id="'+id+'">'+fields+'<div class="buttons">'+btn('close','ยกเลิก')+'<button type="submit" class="button primary">'+e(save)+'</button></div></form>';
+}
+const field=(label,key,value='',type='text',attrs='')=>'<label for="f-'+key+'">'+e(label)+'</label><input id="f-'+key+'" name="'+key+'" type="'+type+'" value="'+e(value)+'" '+attrs+'>';
+function off(reason=''){
+  requestId++;busy=false;
+  token=null;data=null;s=initial();
+  pref('session',null,true);
+  document.querySelector('dialog.be-dialog[open]')?.close?.();
+  close();loginDefaults();tick();
+  $('#desk').hidden=$('#private-actions').hidden=true;
+  $('#public-actions').hidden=$('#welcome').hidden=false;
+  $('#nav').replaceChildren();$('#content').replaceChildren();preview($('#content'));
+  $('#avatar').textContent='';$('#toast').hidden=true;
+  document.title=originalTitle;
+  message('#login-error',reason);
+}
+function fail(error){
+  if(error.code==='expired'){off(error.message);return;}
+  if(modal.open){
+    message('#modal-error',error.message);
+    $('#modal-error')?.scrollIntoView({block:'nearest'});
+  }else if(data)message('#warning',error.message);
+  else message('#login-error',error.message);
+}
+function tabState(){
+  $('#desk').hidden=$('#private-actions').hidden=!data;
+  $('#welcome').hidden=$('#public-actions').hidden=Boolean(data);
+  $('#avatar').textContent=data.me.name?.trim()[0]||'T';
+  $('#avatar').title=data.me.name||data.me.pid;
+  $('#nav').innerHTML=navigation(data,s.page);
+}
+function render(){
+  const root=$('#content');
+  root.innerHTML=content(data,s);
+  mountCalendars(root);
+  preview(root);
+}
+function badge(){
+  const n=unread(data).length;
+  $('#count').hidden=n===0;$('#count').textContent=n;
+  document.title=(n?'('+n+') ':'')+originalTitle;
+  if(modal.open&&modal.dataset.view==='bell'){
+    $('#inbox').innerHTML=notifications(data);
+    $('#modal [data-act="read"]').disabled=!n;
+  }
+}
+function wantNative(){
+  return 'Notification' in window&&Notification.permission==='granted'&&pref('notify.'+data.me.pid)==='1';
+}
+async function alertActivity(previous){
+  const recent=news(previous,data);
+  if(!previous)return;
+  let text='';
+  if(recent.length)text=recent.length>1?'มี '+recent.length+' การแจ้งเตือนใหม่':titleFor(recent[0]);
+  if(previous.hub?.online!==data.hub?.online&&admin(data))text=data.hub?.online?'เครื่องสแกนกลับมาออนไลน์':'ไม่ได้รับสัญญาณเครื่องสแกน';
+  if(!text)return;
+  toast(text);
+  if(wantNative()&&'serviceWorker' in navigator){
+    try {
+      const reg=await navigator.serviceWorker.getRegistration('./');
+      if(reg?.scope!==new URL('./',location.href).href)return;
+      await reg.showNotification('X-Stage TimeFlow',{body:'มีข้อมูลลงเวลา การลา หรือสถานะเครื่องใหม่ เปิดแอปเพื่อตรวจสอบ',tag:'timeflow',icon:'./assets/icon-192.png'});
+    } catch { /* The in-app inbox works independently. */ }
+  }
+}
+function bounds(state){
+  switch(state.page){
+    case 'history':case 'leave':return monthBounds(state.month);
+    case 'report':return state.range;
+    case 'home':return [state.day,state.day];
+    default:return [today(),today()];
+  }
+}
+async function load(patch={},automatic=false){
+  if(!token||automatic&&(busy||document.hidden||$('dialog.be-dialog[open]')?.open===true||modal.open&&modal.dataset.view!=='bell'))return false;
+  // Keep the board associated with the open editor until it is closed.
+  if(automatic&&$('#content').contains(document.activeElement)&&document.activeElement.matches('input:not(#search),select'))return false;
+  const id=++requestId;
+  const pending={...s,...patch};
+  const [from,to]=bounds(pending);
+  const pulse=automatic&&!['home','device'].includes(pending.page);
+  busy=true;
+  $('#private-actions [data-act="refresh"]').classList.add('spinning');
+  try{
+    const res=await rpc(pulse?'pulse':'board',{from,to,view:pending.page,scope:pending.page==='history'?'self':'team',device:pending.page==='device'},token);
+    if(id!==requestId)return false;
+    const previous=data;
+    if(previous&&previous.me.level!==res.me.level){off('สิทธิ์เปลี่ยนแปลง กรุณาเข้าสู่ระบบใหม่');return false;}
+    if(!previous){close();loginDefaults();}
+    if(pulse){
+      data={...data,...res};
+    }else{
+      if(!canOpen(res,pending.page))return go('home');
+      data=res;
+      s={...s,...patch,sync:new Date()};
+      if(!previous){
+        const page=location.hash.slice(1);
+        if(directPages.includes(page)&&canOpen(res,page)){
+          if(page!=='report'){tabState();render();return go(page);}
+          s={...s,page,ready:false,report:defaults(res.today),range:[res.today,res.today]};
+        }
+      }
+      if(window.history?.replaceState){
+        const hash=directPages.includes(s.page)?'#'+s.page:'';
+        if(location.hash!==hash)window.history.replaceState(null,'',location.pathname+location.search+hash);
+      }
+      if(s.page==='home'&&!manager(data)&&s.day!==res.today)return load({day:res.today});
+      if(!automatic||!previous)tabState();
+      if(!automatic||!$('#content').contains(document.activeElement)||document.activeElement.tagName==='BUTTON')render();
+      else if(document.activeElement.id==='search')updateResults();
+    }
+    badge();alertActivity(previous);
+    message('#warning','');message('#login-error','');
+    if(patch.page)window.scrollTo(0,0);
+    return true;
+  }catch(error){
+    if(id!==requestId)return false;
+    if(error.code==='forbidden'&&data){off('สิทธิ์เข้าถึงหน้านี้เปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่');return false;}
+    if(error.code==='expired')off(error.message);
+    else if(!data)off(error.message);
+    else{
+      message('#warning',error.message+' · กำลังแสดงข้อมูลที่โหลดครั้งล่าสุด');
+      if(!automatic)render();
+    }
+    return false;
+  }finally{
+    if(id===requestId){
+      busy=false;$('#private-actions [data-act="refresh"]').classList.remove('spinning');
+    }
+  }
+}
+async function login(p){
+  const response=await rpc('login',p,null);
+  if(!response.token)throw new Error('เข้าสู่ระบบไม่ได้');
+  token=response.token;
+  pref('session',token,true);
+  pref('pid',$('#remember').checked?p.pid:null);
+  $('#password').value='';
+  close();s=initial();
+  await load();
+}
+function go(page,patch={}){
+  if(!data||!canOpen(data,page))return toast('ไม่มีสิทธิ์เข้าถึงหน้านี้');
+  close();
+  const now=today();
+  return load({page,q:'',filter:page==='people'?'active':'',day:now,month:now.slice(0,7),ack:false,
+    ...(page==='report'?{range:[now,now],report:defaults(now),ready:false}:{}),...patch});
+}
+function automatic(){
+  const rollover=data&&s.page==='home'&&s.day===data.today&&s.day!==today();
+  load(rollover?{day:today()}:{},true);
+}
+setInterval(automatic,20000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();automatic();}});
+window.addEventListener('online',automatic);
+window.addEventListener('hashchange',()=>{
+  if(!data)return;
+  const page=location.hash.slice(1);
+  if(directPages.includes(page))go(canOpen(data,page)?page:'home');
+  else if(!page)go('home');
+});
+window.addEventListener('pageshow',evt=>{if(evt.persisted&&data)load();});
+window.addEventListener('offline',()=>{if(data)message('#warning','ออฟไลน์ · กำลังแสดงข้อมูลล่าสุดที่โหลดไว้');});
+window.addEventListener('beforeinstallprompt',evt=>{evt.preventDefault();installEvent=evt;});
+window.addEventListener('appinstalled',()=>{installEvent=null;toast('ติดตั้ง TimeFlow แล้ว');});
+function installed(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone;}
+async function install(){
+  if(installed())return open('TimeFlow','<p>คุณกำลังใช้งานแอปที่ติดตั้งแล้ว</p>');
+  if(installEvent){
+    const prompt=installEvent;installEvent=null;
+    await prompt.prompt();await prompt.userChoice;return;
+  }
+  open('ติดตั้ง X-Stage TimeFlow','<h3>iPhone หรือ iPad</h3><p>เปิดหน้านี้ใน Safari แตะปุ่มแชร์ แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”</p><h3>Android หรือคอมพิวเตอร์</h3><p>เปิดเมนูใน Chrome หรือ Edge เลือก “ติดตั้งแอป” หรือ “เพิ่มไปยังหน้าจอหลัก” หากไม่มีตัวเลือกนี้ ให้บันทึกหน้านี้เป็นรายการโปรด</p>');
+}
+function activate(){
+  open('เปิดใช้งานบัญชี','<p>ขอรหัสใช้ครั้งเดียวจากผู้ดูแลระบบ ใช้ได้ 15 นาที รหัสผ่านที่ตั้งใช้สำหรับ TimeFlow เท่านั้น</p>'+
+    form('activate',field('รหัสบุคลากร','pid',$('#pid').value,'text','inputmode="numeric" maxlength="5" pattern="[0-9]{5}" required autocomplete="username"')+
+    field('รหัสเปิดใช้งาน','invite','','text','required autocomplete="one-time-code" maxlength="24" autocapitalize="off"')+
+    field('รหัสผ่านใหม่อย่างน้อย 8 ตัวอักษร','password','','password','required minlength="8" autocomplete="new-password"')+
+    field('ยืนยันรหัสผ่าน','confirm','','password','required minlength="8" autocomplete="new-password"'),'เปิดใช้งาน'));
+}
+function profile(){
+  open('บัญชีของฉัน','<h3>'+e(data.me.name)+'</h3><p>'+e(data.me.pid)+' · '+roles(data.me.level)+'</p><p>'+e(data.cfg.school_name)+'</p>'+
+    '<div class="stack">'+(admin(data)?btn('go','ตั้งค่าระบบ','gear','quiet','data-page="settings"')+btn('go','จัดการสิทธิ์','lock','','data-page="access"'):'')+btn('bell','ตั้งค่าการแจ้งเตือน','bell')+btn('install','ติดตั้งแอป','install')+btn('help','วิธีใช้งาน','help')+btn('logout','ออกจากระบบ','exit','danger')+'</div>');
+}
+function bell(){
+  const enabled=wantNative();
+  const optIn='Notification' in window&&'serviceWorker' in navigator;
+  open('การแจ้งเตือน','<p>รายการล่าสุดใน 7 วัน อัปเดตขณะเปิดแอป และตรวจอีกครั้งเมื่อกลับเข้ามา</p>'+
+    (optIn?'<label class="option"><input type="checkbox" id="notify" '+(enabled?'checked':'')+'>แจ้งบนอุปกรณ์นี้ขณะเปิดแอป</label>':'')+
+    '<div class="row inbox-tools"><small>สูงสุด 60 รายการ</small>'+btn('read','อ่านทั้งหมด','check','quiet',unread(data).length?'':'disabled')+
+    '</div><div id="inbox">'+notifications(data)+'</div>','bell');
+}
+async function mark(ids){
+  if(!ids.length||!data)return;
+  const userToken=token;
+  const result=await rpc('read',{ids},userToken);
+  if(userToken!==token)return;
+  data.seen=result.seen;badge();
+  if(!manager(data)&&s.page==='home')render();
+}
+async function notice(id){
+  const row=data.feed.find(x=>x.id===id);
+  if(!row)return;
+  if(!data.seen.includes(id))await mark([id]);
+  close();
+  const date=row.kind==='leave'?row.detail.split(' · ')[1]:row.at.slice(0,10);
+  if(row.kind==='leave')return go('leave',{month:date.slice(0,7),q:row.pid});
+  if(manager(data))return go('home',{day:date,q:row.pid});
+  return go('history',{month:date.slice(0,7)});
+}
+function exportCSV(){
+  const matrix=exportRows(data,s);
+  if(matrix.length<2)return toast('ไม่พบข้อมูลที่จะส่งออก');
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([csv(matrix)],{type:'text/csv;charset=utf-8'}));
+  link.download='TimeFlow-'+s.page+'-'+data.from+(data.to!==data.from?'_'+data.to:'')+'.csv';
+  document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+function manageDay(pid,date){
+  const row=dayRecord(data,s.page,pid,date);
+  open('จัดการการลงเวลา',dayEditor(row),'manage');
+  managed=row;
+}
+function pickDay(){
+  if(!manager(data)||s.page!=='history')return;
+  const day=data.today.slice(0,7)===s.month?data.today:data.from;
+  open('จัดการวันที่',form('pick-day',field('เลือกวันที่ของฉัน','date',day,'date','required'),'ถัดไป'));
+}
+function dayMode(time){
+  if(!managed||!admin(data)||!managed.mayTime||modal.dataset.view!=='manage')return;
+  $('#annotation').hidden=time;
+  $('#time').hidden=!time;
+  $('#modal [data-act="edit-note"]').setAttribute('aria-pressed',String(!time));
+  $('#modal [data-act="edit-time"]').setAttribute('aria-pressed',String(time));
+  message('#modal-error','');
+}
+function editLeave(id){
+  const leave=data.leaves.find(x=>x.id===id);
+  const types=(data.cfg.leave_types||'').split(',').map(x=>x.trim()).filter(Boolean);
+  const date=leave?.date||(data.today.slice(0,7)===s.month?data.today:data.from);
+  const list=data.people.filter(p=>!leave||p.pid===leave.pid).map(p=>[p.pid,p.pid+' · '+p.name]);
+  open(leave?'ตรวจสอบการลา':'บันทึกการลา',form('leave',
+    '<label for="leave-pid">บุคลากร</label><select required id="leave-pid" name="pid" '+(leave?'disabled':'')+'>'+
+    options([['','เลือกรายชื่อ'],...list],leave?.pid)+'</select>'+
+    field('วันที่','date',date,'date','required '+(leave?'readonly':''))+
+    '<label for="category">ประเภท</label><select required id="category" name="type">'+options([['','เลือกประเภท'],...types.map(t=>[t,t])],leave?.type)+
+    '</select><p class="note">รายการนี้จะบันทึกในทะเบียนการลาในสถานะอนุมัติแล้ว</p>','บันทึกและอนุมัติ'));
+  modal.dataset.leave=leave?.id||'';modal.dataset.version=leave?.version||'';modal.dataset.pid=leave?.pid||'';
+}
+function editPerson(pid){
+  const p=data.people.find(x=>x.pid===pid);
+  const types=[...new Set(data.people.map(x=>x.type).filter(Boolean))];
+  open(p?'แก้ไขข้อมูลบุคลากร':'เพิ่มบุคลากร',form('person',
+    field('รหัสบุคลากร','pid',p?.pid,'text','required inputmode="numeric" pattern="[0-9]{5}" maxlength="5" '+(p?'readonly':''))+
+    field('ชื่อและนามสกุล','name',p?.name,'text','required minlength="2" maxlength="100"')+
+    field('ประเภทบุคลากร','type',p?.type,'text','list="types" required maxlength="240"')+
+    '<datalist id="types">'+options(types.map(t=>[t,t]))+'</datalist>'+
+    '<div class="grid2"><div>'+field('วันเริ่มงาน','start',p?.start||data.today,'date','required')+'</div><div>'+
+    field('วันสิ้นสุด (ถ้ามี)','end',p?.end||'','date')+'</div></div>')+
+    (p&&p.pid!==data.me.pid?'<hr><div class="stack">'+btn('role','เปลี่ยนระดับสิทธิ์ · ระดับ '+e(p.level??3),'lock','quiet','data-pid="'+e(pid)+'"'):'')+
+    (p&&p.pid!==data.me.pid&&p.level===3&&isActive(p,data.today)?btn('invite','ออกรหัสเปิดใช้ให้บุคลากร','lock','quiet','data-pid="'+e(pid)+'"'):'')+(p&&p.pid!==data.me.pid?'</div>':''));
+  modal.dataset.pid=p?.pid||'';
+}
+function editRole(pid){
+  if(!admin(data)||pid===data.me.pid)return;
+  const person=data.people.find(x=>x.pid===pid);
+  open('เปลี่ยนระดับสิทธิ์','<h3>'+e(person.name)+'</h3><p>รหัส '+e(pid)+' · ปัจจุบันระดับ '+e(person.level)+' '+roles(person.level)+'</p>'+
+    form('role','<label for="level">ระดับสิทธิ์ใหม่</label><select id="level" name="level" required>'+
+    options([['','เลือกระดับ'],...[1,2,3].filter(v=>v!==person.level).map(v=>[v,v+' · '+roles(v)])],'')+'</select>'+
+    '<p class="note">ระดับ 1 จัดการได้ทุกหน้า ระดับ 2 ดูรายงานและจัดการลา ระดับ 3 ดูเฉพาะข้อมูลตนเอง</p>'+
+    '<label class="option"><input type="checkbox" required>ยืนยันการเปลี่ยนระดับสิทธิ์ บัญชีนี้จะต้องเข้าสู่ TimeFlow ใหม่</label>','ยืนยันการเปลี่ยนระดับ'));
+  modal.dataset.pid=pid;modal.dataset.before=person.level;
+}
+function revoke(pid){
+  if(!admin(data))return;
+  const p=data.people.find(x=>x.pid===pid);
+  open('ถอนสิทธิ์การเข้าถึง','<h3>'+e(p?.name||pid)+'</h3><p>ถอนสิทธิ์รายบุคคลสำหรับหน้า “ผู้ไม่มีข้อมูลการลงเวลา” ใน TimeFlow</p>'+
+    form('revoke','','ถอนสิทธิ์'));
+  modal.dataset.pid=pid;
+}
+function invite(pid){
+  const p=data.people.find(x=>x.pid===pid);
+  open('ออกรหัสใช้ครั้งเดียว','<h3>'+e(p.name)+'</h3><p>รหัสบุคลากร '+e(pid)+'</p><p>ตรวจสอบตัวตนก่อนออกรหัส ส่งให้เจ้าของบัญชีโดยตรง เมื่อใช้รหัสแล้ว รหัสผ่าน TimeFlow เดิมและเซสชันเดิมของบัญชีนี้จะสิ้นผล ใช้ได้เฉพาะบัญชีบุคลากรทั่วไป</p>'+
+    form('invite','','ออกรหัส'));
+  modal.dataset.pid=pid;
+}
+function editConfig(section){
+  const {title,html}=configForm(data,section);
+  open(title,form('config',html+'<p class="note">บันทึกหมวดนี้ของ TimeFlow</p>','บันทึกการตั้งค่า'),'config');
+  modal.dataset.section=section;
+}
+function hubLogin(){
+  open('ตั้งค่า BioHub','<p>ใช้รหัสตั้งค่า admin_code ของโครงการ รหัสนี้จะถูกล้างเมื่อปิดหน้าต่าง</p>'+
+    form('hub-read',field('รหัสตั้งค่า','code','','password','required autocomplete="off"'),'โหลดการตั้งค่า'));
+}
+function configure(c,code){
+  hubRevision=c.revision;
+  open('ตั้งค่า BioHub',form('hub-save',
+    field('รหัสตั้งค่า','code','','password','required autocomplete="off"')+
+    field('หมายเลขเครื่อง (SN)','serial',c.serial,'text','required maxlength="48" pattern="[a-zA-Z0-9_\\-]{3,48}"')+
+    field('เริ่มนับเป็นเวลาออก','boundary',c.boundary.slice(0,5),'time','required')+
+    '<label class="option"><input type="checkbox" name="enabled" '+(c.enabled?'checked':'')+'>เปิดรับรายการลงเวลา</label>'+
+    '<label for="mapping">จับคู่ PIN กับรหัสบุคลากร</label><textarea id="mapping" name="mapping" rows="5" placeholder="1=10001">'+
+    e(Object.entries(c.mapping).map(x=>x.join('=')).join('\n'))+
+    '</textarea><p>หนึ่งคู่ต่อบรรทัด หาก PIN ตรงกับรหัสบุคลากรอยู่แล้วให้เว้นว่าง เกณฑ์นี้มีผลกับรายการที่รับใหม่เท่านั้น</p>'+
+    '<label class="option"><input type="checkbox" required>ตรวจสอบหมายเลขเครื่องและการจับคู่แล้ว</label>','บันทึกการตั้งค่า'));
+  $('#f-code').value=code;
+}
+async function submit(id,p){
+  switch(id){
+    case 'login':return login(p);
+    case 'activate':
+      if(p.password!==p.confirm)throw new Error('รหัสผ่านทั้งสองช่องไม่ตรงกัน');
+      delete p.confirm;return login(p);
+    case 'reportForm':
+      return load({range:period(p),report:p,ready:true,q:'',filter:''});
+    case 'role':
+      await rpc('role',{pid:modal.dataset.pid,before:modal.dataset.before,level:p.level},token);
+      break;
+    case 'grant':case 'revoke':
+      await rpc('permission',{pid:id==='grant'?p.pid:modal.dataset.pid,allow:id==='grant'},token);
+      break;
+    case 'config':
+      await rpc('settings',configInput(data,modal.dataset.section,p),token);
+      break;
+    case 'hub-read':return configure(await settings(p.code.trim()),p.code.trim());
+    case 'hub-save':
+      await settings(p.code.trim(),{op:'save',revision:hubRevision,serial:p.serial.trim(),boundary:p.boundary,
+        mapping:parseMapping(p.mapping),enabled:p.enabled==='on'});
+      break;
+    case 'invite': {
+      const result=await rpc('invite',{pid:modal.dataset.pid},token);
+      open('รหัสเปิดใช้งาน','<p>สำหรับรหัสบุคลากร '+e(modal.dataset.pid)+' · ใช้ได้ครั้งเดียวภายใน 15 นาที</p>'+
+        field('รหัสใช้ครั้งเดียว','invite',result.invite,'text','readonly')+
+        btn('copy','คัดลอกรหัส','copy','wide quiet')+'<p class="note">หลังปิดหน้าต่างจะไม่สามารถดูรหัสนี้ได้อีก</p>');
+      return;
+    }
+    case 'pick-day':{
+      if(!manager(data)||s.page!=='history'||!p.date)return;
+      const month=p.date.slice(0,7);
+      if(month!==s.month&&!await load({month}))return;
+      return manageDay(data.me.pid,p.date);
+    }
+    case 'time':case 'annotation':{
+      if(!managed||modal.dataset.view!=='manage')return;
+      const row=managed;
+      const payload=dayCommand(data,row,id,p);
+      await rpc(id,payload,token);
+      if(row!==managed)return;
+      break;
+    }
+    case 'leave':
+      await rpc('leave',{...p,pid:modal.dataset.pid||p.pid,id:modal.dataset.leave||null,version:modal.dataset.version||null},token);
+      break;
+    case 'person':
+      await rpc('person',{...p,create:!modal.dataset.pid,before:data.people.find(x=>x.pid===modal.dataset.pid)},token);
+      break;
+    default:return;
+  }
+  close();toast('บันทึกแล้ว');
+  await load(id==='leave'?{month:p.date.slice(0,7),filter:'',q:''}:{});
+}
+document.addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const f=ev.target;
+  const button=f.querySelector('button[type="submit"],button:not([type])');
+  if(!button||button.disabled)return;
+  button.disabled=true;
+  const old=button.innerHTML;
+  button.textContent='กำลังดำเนินการ…';
+  message(modal.open?'#modal-error':data?'#warning':'#login-error','');
+  try{await submit(f.id,Object.fromEntries(new FormData(f)));}
+  catch(error){fail(error);}
+  finally{button.innerHTML=old;button.disabled=false;}
+});
+function updateResults(){
+  const template=document.createElement('template');
+  template.innerHTML=content(data,s);
+  const results=template.content.querySelector('.results');
+  if(results&&$('.results'))$('.results').replaceChildren(...results.childNodes);
+}
+document.addEventListener('input',ev=>{
+  if(ev.target.id==='search'){s.q=ev.target.value;updateResults();}
+});
+document.addEventListener('change',async ev=>{
+  const el=ev.target;
+  const report=el.closest?.('#reportForm');
+  if(report&&s.page==='report'){
+    // An in-flight preview must never re-enable print for an obsolete selection.
+    if(busy){requestId++;busy=false;$('#private-actions [data-act="refresh"]').classList.remove('spinning');}
+    s={...s,report:Object.fromEntries(new FormData(report)),ready:false,q:'',filter:''};
+    message('#warning','');
+    render();
+    document.getElementById(el.dataset.calendar?el.id+'-picker':el.id)?.focus({preventScroll:true});
+    return;
+  }
+  if(el.id==='day-type'){
+    $('#annotation button[type="submit"]').textContent=el.value?'บันทึกและอนุมัติการลา':'บันทึกหมายเหตุ';
+    $('#type-hint').textContent=el.value?'ประเภทที่เลือกจะบันทึกลงทะเบียนการลาในสถานะอนุมัติแล้ว':'บันทึกเฉพาะหมายเหตุจะคงเวลาและรายการลาเดิมไว้';
+    return;
+  }
+  if(el.id==='ack'){s.ack=el.checked;updateResults();return;}
+  if(el.id==='day'&&el.value)await load({day:el.value});
+  if(el.id==='month'&&/^\d{4}-\d\d$/.test(el.value))await load({month:el.value});
+  if(el.id==='filter'){s.filter=el.value;render();}
+  if(el.id==='notify'&&data){
+    const key='notify.'+data.me.pid;
+    try{
+      if(el.checked&&await Notification.requestPermission()!=='granted'){
+        el.checked=false;message('#modal-error','ยังไม่ได้รับอนุญาตให้แจ้งบนอุปกรณ์ คุณยังอ่านการแจ้งเตือนในแอปได้');
+      }
+      pref(key,el.checked?'1':null);
+    }catch{el.checked=false;message('#modal-error','อุปกรณ์นี้ใช้การแจ้งเตือนภายในแอปได้');}
+  }
+});
+const actions={
+  help:()=>open('วิธีใช้งาน TimeFlow','<ol><li>เข้าสู่ระบบด้วยรหัสบุคลากร 5 หลักและรหัสผ่านเดิม หรือขอรหัสเปิดใช้งานจากผู้ดูแล</li><li>สแกนที่เครื่องของโรงเรียน แล้วตรวจเวลาเข้าออกในเมนู “ของฉัน”</li><li>แตะรูปกระดิ่งเพื่อดูรายการใหม่และทำเครื่องหมายว่าอ่านแล้ว</li><li>หากเวลาคลาดเคลื่อน แจ้งผู้ดูแลพร้อมวันที่และเวลาที่สแกน</li></ol>'),
+  forgot:()=>open('ลืมรหัสผ่าน','<p>ติดต่อผู้ดูแลระบบของโรงเรียนเพื่อยืนยันตัวตนและขอรหัสเปิดใช้งานใหม่สำหรับบัญชีบุคลากร จากนั้นตั้งรหัสผ่าน TimeFlow ใหม่ได้ที่นี่</p>'+btn('activate','เปิดใช้งานบัญชี','lock','primary wide')),
+  activate,install,close,profile,bell,person:x=>editPerson(x.pid),'edit-leave':x=>editLeave(x.id),
+  'manage-day':x=>manageDay(x.pid,x.date),'pick-day':pickDay,'edit-time':()=>dayMode(true),'edit-note':()=>dayMode(false),
+  invite:x=>invite(x.pid),hub:hubLogin,role:x=>editRole(x.pid),revoke:x=>revoke(x.pid),config:x=>editConfig(x.key),
+  'day-detail':x=>go('home',{day:x.date,q:x.pid}),
+  copy:async()=>{try{await navigator.clipboard.writeText($('#f-invite').value);$('#modal [data-act="copy"]').textContent='คัดลอกแล้ว';}
+    catch{$('#f-invite').select();message('#modal-error','เลือกข้อความแล้ว กรุณาคัดลอกรหัส');}},
+  reveal:()=>{
+    const input=$('#password'),show=input.type==='password',button=$('[data-act="reveal"]');
+    input.type=show?'text':'password';button.innerHTML=icon(show?'hidden':'eye');button.setAttribute('aria-label',show?'ซ่อนรหัสผ่าน':'แสดงรหัสผ่าน');
+  },
+  logout:async()=>{const current=token;off();try{await rpc('logout',{},current);}catch{message('#login-error','ออกจากเครื่องนี้แล้ว แต่เซิร์ฟเวอร์ยังไม่ยืนยันการปิดเซสชัน');}},
+  refresh:async()=>{if(await load())toast('อัปเดตข้อมูลแล้ว');},
+  go:x=>go(x.page),next:()=>load({day:shift(s.day,1)}),prev:()=>load({day:shift(s.day,-1)}),today:()=>load({day:today()}),
+  filter:x=>{s.filter=s.filter===x.filter?'':x.filter;s.q='';render();},
+  read:()=>mark(unread(data).map(x=>x.id)),notice:x=>notice(x.id),
+  csv:exportCSV,print:printReport,zoom:(_,button)=>toggleScale(button),
+  'daily-print':()=>go('report',{report:defaults(s.day),range:[s.day,s.day],ready:true,q:s.q,filter:s.filter})
+};
+document.addEventListener('click',async ev=>{
+  const button=ev.target.closest('[data-act]');
+  if(!button||button.disabled)return;
+  try{await actions[button.dataset.act]?.(button.dataset,button);}catch(error){fail(error);}
+});
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{});
+  navigator.serviceWorker.addEventListener('message',event=>{if(event.data==='open-inbox'&&data)bell();});
+}
+if(token){
+  $('#login-button').disabled=true;
+  load().then(()=>{if(data&&location.hash==='#inbox')bell();}).finally(()=>$('#login-button').disabled=false);
+}
