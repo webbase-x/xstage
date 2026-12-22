@@ -44,7 +44,7 @@ for (const icon of manifest.icons || []) {
   assert.ok(icon.src && !icon.src.startsWith('/'), 'manifest icon path must be relative');
   assert.ok(exists(path.join('timeflow', icon.src)), 'manifest icon is missing: ' + icon.src);
 }
-assert.match(sw, /prefix\\+'1\\.2\\.1'/, 'service worker cache version must be bumped');
+assert.ok(sw.includes("const cacheKey = prefix+'1.2.1';"), 'service worker cache version must be bumped');
 assert.match(app, /showNotification\('X-Stage TimeFlow'/);
 assert.match(app, /ติดตั้ง X-Stage TimeFlow/);
 
