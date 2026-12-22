@@ -47,7 +47,9 @@ for (const icon of manifest.icons || []) {
   assert.ok(icon.src && !icon.src.startsWith('/'), 'manifest icon path must be relative');
   assert.ok(exists(path.join('timeflow', icon.src)), 'manifest icon is missing: ' + icon.src);
 }
-assert.ok(sw.includes("const cacheKey = prefix+'1.2.4';"), 'service worker cache version must be bumped');
+assert.ok(sw.includes("const cacheKey = prefix+'1.2.5';"), 'service worker cache version must be bumped');
+assert.match(views, /const flagged=d\.scans\.filter\(x=>x\.result!=='ok'\)/, 'device page must surface scans flagged for review');
+assert.match(views, /ไม่ใช่การยืนยันว่าทุกรายการในเครื่องถูกบันทึกลงทะเบียนเวลาแล้ว/, 'device page must distinguish receipt from ledger persistence');
 assert.match(app, /showNotification\('X-Stage TimeFlow'/);
 assert.match(app, /ติดตั้ง X-Stage TimeFlow/);
 assert.doesNotMatch(views, /leave:\['leave','การลา'\]|data-page="leave"|function leaves\(/,
