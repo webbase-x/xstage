@@ -204,6 +204,16 @@ td:has(.circle){width:72px;text-align:center}
 .name strong{color:var(--ink);font-weight:400}
 .job{max-width:315px;font-size:14px}
 .time{font-variant-numeric:tabular-nums}
+.recent-scan{display:flex;align-items:center;gap:10px;width:100%;padding:12px clamp(14px,3vw,23px);text-align:left;color:var(--deep);background:#f1f7ff;border-block:1px solid #deebfc;font-size:14px}
+.recent-scan:hover,.recent-scan:focus-visible{background:#e4efff}
+.recent-scan span,.scan-entry>span:first-child{min-width:0;overflow-wrap:anywhere}
+.recent-scan b,.recent-scan strong,.scan-entry .badge{white-space:nowrap}
+.recent-scan strong{margin-left:auto}
+.recent-scan strong .ico{width:16px}
+.scan-entry{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.scan-entry small{display:block;color:var(--muted)}
+#scan-history .note{margin-bottom:16px}
+@media print{.recent-scan{display:none!important}}
 .badge{display:inline-flex;align-items:center;border-radius:7px;min-height:26px;padding:4px 10px;line-height:1.35;font-size:13px;background:#eef2f8;color:#52657f}
 .badge.complete,.complete .tile{color:#067250;background:#ddf7ee}
 .badge.leave,.leave .tile{color:#7048b7;background:#f0eaff}

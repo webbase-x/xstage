@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 
 const base = 'https://webbase-x.github.io/xstage/timeflow/';
@@ -33,8 +34,12 @@ try {
   let main = null;
   let ready = false;
   let lastNavigationError = null;
-  for (let attempt = 0; attempt < 36; attempt++) {
+  const expectedWorker = readFileSync('timeflow/sw.js','utf8').trim();
+  for (let attempt = 0; attempt < 60; attempt++) {
     try {
+      const deployed = await context.request.get(base+'sw.js', {headers:{'Cache-Control':'no-cache'},timeout:10000});
+      if (!deployed.ok() || (await deployed.text()).trim() !== expectedWorker)
+        throw new Error('Waiting for the current TimeFlow version on Pages');
       main = await page.goto(base, { waitUntil: 'networkidle', timeout: 30000 });
       ready = main?.status() === 200 && /^X-Stage TimeFlow/.test(await page.title());
       if (ready) break;
@@ -135,6 +140,48 @@ try {
   assert.ok(!pageErrors.length, 'no uncaught JavaScript errors: ' + pageErrors.join('; '));
   assert.ok(!failures.length, 'no same-origin 4xx/5xx static responses: ' + failures.join('; '));
   console.log('PASS: deployed TimeFlow HTTP 200, 24/24 files, manifest, active scoped Service Worker, Supabase RPC CORS fail-closed probe, desktop/tablet/mobile layout, no uncaught JS errors.');
+
+  // Separate browser with a synthetic ledger. Only static assets may reach the network.
+  const isolated = await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});
+  await isolated.route('**/*', route => route.request().method()==='GET' && route.request().url().startsWith(base)
+    ? route.continue() : route.abort());
+  const test = await isolated.newPage();
+  test.on('pageerror',error=>pageErrors.push(String(error)));
+  await test.addInitScript(()=>{
+    sessionStorage.setItem('xstage.timeflow.session','fixture');
+    const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok'}).format(new Date());
+    const me={pid:'99001',name:'บุคลากรทดสอบ',level:1,type:'ครู'};
+    const pid=me.pid;
+    window.punches=['08:31:02','10:40:19','11:32:41'];
+    window.fetch=async(url,init)=>{
+      const {op,p}=JSON.parse(init.body);
+      if(op!=='board'||(p.view==='history'&&p.scope!=='self'))throw Error('Expected board refresh');
+      const feed=window.punches.map(time=>({pid,kind:'scan',name:me.name,at:date+'T'+time,id:time}));
+      return Response.json({today:date,from:p.from,to:p.to,me,people:[me],feed,seen:[],leaves:[],notes:[],
+        cfg:{Late:'08:30'},times:[{pid,date,in:window.punches[0],out:window.punches.at(-1)}]});
+    };
+  });
+  await test.goto(base);
+  await test.locator('.recent-scan').filter({hasText:'11:32:41'}).click();
+  assert.equal(await test.locator('.scan-entry').count(),3);
+  await test.locator('#modal [data-act="close"]').click();
+  await test.locator('#nav [data-page="history"]').click();
+  await test.locator('#content h1').filter({hasText:'เวลาของฉัน'}).waitFor();
+  await test.evaluate(()=>{
+    window.punches.push('16:45:22');
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await test.locator('.recent-scan').filter({hasText:'16:45:22'}).waitFor();
+  assert.equal(await test.locator('td[data-label="ออก"]').innerText(),'16:45');
+  assert.ok(await test.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+  await test.locator('#nav [data-page="home"]').click();
+  await test.locator('[data-act="daily-print"]').click();
+  await test.locator('.rpt-note').filter({hasText:'มาสาย'}).waitFor();
+  assert.equal(await test.locator('.daily-table tbody tr').count(),1);
+  assert.equal(await test.locator('.daily-table tbody td').nth(3).innerText(),'16:45');
+  assert.deepEqual(pageErrors,[]);
+  await isolated.close();
+  console.log('PASS: deployed mobile scan history, personal refresh after a new scan, and daily report with lateness (synthetic data only).');
 } finally {
   await browser.close();
 }

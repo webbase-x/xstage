@@ -40,7 +40,7 @@ export function settingsView(d){
       <section class="panel"><div class="head"><h2>การลงเวลาและการลา</h2></div>
       ${section('work','clock',`มาสายหลัง ${late} น. · กลับก่อน ${early} น.`)}
       ${section('leaves','leave',list(cfg.leave_types).length+' ประเภท · ใช้ในทะเบียนการลา','violet')}
-      ${setting('device','เครื่องสแกน BioHub',`${online?'ออนไลน์':hub?.enabled?'ออฟไลน์':'หยุดรับข้อมูล'} · จับคู่ PIN และกำหนดเวลาเข้าออก`,'data-act="go" data-page="device"','teal')}
+      ${setting('device','เครื่องสแกน BioHub',`${online?'ออนไลน์':hub?.enabled?'ออฟไลน์':'หยุดรับข้อมูล'} · สถานะเครื่องและการจับคู่ PIN`,'data-act="go" data-page="device"','teal')}
       </section>
       <section class="panel"><div class="head"><h2>หัวรายงานและข้อมูลบุคลากร</h2></div>
       ${section('identity','file',cfg.signer_name?'ผู้ลงนาม · '+cfg.signer_name:'ชื่อโรงเรียน ชื่อและตำแหน่งผู้ลงนาม','teal')}
@@ -74,7 +74,7 @@ export function configForm(d,section){
     case 'work':
       html='<div class="grid2"><div>'+field('Late','มาสายหลัง',time(c.Late,'08:30'),'type="time" required')+'</div><div>'+
         field('early_leave','กลับก่อนเวลา',time(c.early_leave,'16:30'),'type="time" required')+'</div></div>'+
-        '<p class="note">ใช้ตรวจสถานะจากเวลาเข้าและออก รวมถึงวันที่ผ่านมา เวลาที่ใช้แยกการสแกนเข้าและออกกำหนดใน BioHub</p>';
+        '<p class="note">เกณฑ์นี้ใช้ตรวจสถานะทั้งปัจจุบันและย้อนหลัง แต่ละวันใช้สแกนครั้งแรกเป็นเวลาเข้าและครั้งสุดท้ายเป็นเวลาออก หากสแกนครั้งเดียวจะมีเฉพาะเวลาเข้า</p>';
       break;
     case 'leaves':
       html='<label for="cfg-list">หนึ่งประเภทต่อบรรทัด</label><textarea id="cfg-list" name="types" rows="10" required>'+

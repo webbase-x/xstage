@@ -26,6 +26,19 @@ export const short = time=>time?.slice(0,5)||'—';
 export const isActive = (person,date)=>(!person.start||person.start<=date)&&(!person.end||person.end>=date);
 export const states={complete:'ลงเวลาครบ',partial:'เวลาไม่ครบ',empty:'ยังไม่ลงเวลา',leave:'ลา / ภารกิจ',except:'ยกเว้น'};
 export const leaveStatus = status=>({approved:'อนุมัติแล้ว',pending:'รออนุมัติ',rejected:'ไม่อนุมัติ'})[status] || status;
+// Derived labels never change a saved note or create a leave or absence record.
+export function attendanceRemark(row){
+  const {l,t,late}=row;
+  if(l?.status==='approved'&&l.type&&l.type!=='ลืมลงเวลา')return l.type;
+  const parts=[];
+  if(l?.status==='pending'&&l.type!=='ยกเว้น')parts.push(l.type+' (รออนุมัติ)');
+  if(late)parts.push('มาสาย');
+  if(!t?.in&&!t?.out)parts.push('ไม่ลงเวลามา/กลับ');
+  else if(!t.in)parts.push('ไม่ลงเวลามา');
+  else if(!t.out)parts.push('ไม่ลงเวลากลับ');
+  else if(l?.status==='approved'&&l.type==='ลืมลงเวลา')parts.push(l.type);
+  return parts.join(' · ');
+}
 export function evaluated(person,date,t,l,lateLimit,earlyLimit) {
   const leave=l?.status==='approved'&&l.type;
   const recorded=!!(t?.in||t?.out);

@@ -69,7 +69,7 @@
 .paper .rpt-table tr td.rpt-note{font-size:14pt}
 .daily-table th:first-child{width:45px}
 .daily-table th:nth-child(3),.daily-table th:nth-child(4){width:80px}
-.daily-table th:last-child{width:110px}
+.daily-table th:last-child{width:155px}
 .paper .footer-area{margin-top:26px;flex-grow:1;display:flex;flex-direction:column;gap:8mm;break-inside:avoid}
 .summary-block{font-size:16pt;line-height:1.3;margin-top:10px;padding-left:10px}
 .summary-row{display:grid;grid-template-columns:65% 35%;gap:4px;margin-bottom:2px;overflow-wrap:anywhere}

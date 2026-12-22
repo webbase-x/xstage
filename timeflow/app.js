@@ -5,7 +5,7 @@ import {mountCalendars} from './buddhist.js';
 import {configForm,configInput} from './settings.js';
 import {icon} from './icons.js';
 import {escape as e,today,thai,shift,monthBounds,parseMapping,csv,unread,news,isActive} from './logic.js';
-import {btn,circular,options,navigation,content,manager,admin,notifications,titleFor,exportRows,roles,canOpen} from './views.js';
+import {btn,circular,options,navigation,content,manager,admin,notifications,titleFor,exportRows,roles,canOpen,scanHistory} from './views.js';
 
 // Pages cannot send the legacy host's X-Frame-Options header.
 if(window.self!==window.top){
@@ -112,6 +112,7 @@ function badge(){
     $('#inbox').innerHTML=notifications(data);
     $('#modal [data-act="read"]').disabled=!n;
   }
+  if(modal.open&&modal.dataset.view==='scans')$('#scan-history').innerHTML=scanHistory(data,s);
 }
 function wantNative(){
   return 'Notification' in window&&Notification.permission==='granted'&&pref('notify.'+data.me.pid)==='1';
@@ -141,13 +142,13 @@ function bounds(state){
   }
 }
 async function load(patch={},automatic=false){
-  if(!token||automatic&&(busy||document.hidden||$('dialog.be-dialog[open]')?.open===true||modal.open&&modal.dataset.view!=='bell'))return false;
+  if(!token||automatic&&(busy||document.hidden||$('dialog.be-dialog[open]')?.open===true||modal.open&&!['bell','scans'].includes(modal.dataset.view)))return false;
   // Keep the board associated with the open editor until it is closed.
   if(automatic&&$('#content').contains(document.activeElement)&&document.activeElement.matches('input:not(#search),select'))return false;
   const id=++requestId;
   const pending={...s,...patch};
   const [from,to]=bounds(pending);
-  const pulse=automatic&&!['home','device'].includes(pending.page);
+  const pulse=automatic&&!['home','history','device'].includes(pending.page);
   busy=true;
   $('#private-actions [data-act="refresh"]').classList.add('spinning');
   try{
@@ -372,7 +373,9 @@ function configure(c,code){
   open('ตั้งค่า BioHub',form('hub-save',
     field('รหัสตั้งค่า','code','','password','required autocomplete="off"')+
     field('หมายเลขเครื่อง (SN)','serial',c.serial,'text','required maxlength="48" pattern="[a-zA-Z0-9_\\-]{3,48}"')+
-    field('เริ่มนับเป็นเวลาออก','boundary',c.boundary.slice(0,5),'time','required')+
+    // Preserve the required legacy RPC parameter without offering an inactive cutoff setting.
+    '<input type="hidden" name="boundary" value="'+e(c.boundary.slice(0,5))+'">'+
+    '<p class="note">ใช้เวลาแรกและเวลาสุดท้ายของวันตามเวลาประเทศไทย สแกนครั้งเดียวจะบันทึกเฉพาะเวลาเข้า</p>'+
     '<label class="option"><input type="checkbox" name="enabled" '+(c.enabled?'checked':'')+'>เปิดรับรายการลงเวลา</label>'+
     '<label for="mapping">จับคู่ PIN กับรหัสบุคลากร</label><textarea id="mapping" name="mapping" rows="5" placeholder="1=10001">'+
     e(Object.entries(c.mapping).map(x=>x.join('=')).join('\n'))+
@@ -491,6 +494,7 @@ const actions={
   help:()=>open('วิธีใช้งาน TimeFlow','<ol><li>เข้าสู่ระบบด้วยรหัสบุคลากร 5 หลักและรหัสผ่านเดิม หรือขอรหัสเปิดใช้งานจากผู้ดูแล</li><li>สแกนที่เครื่องของโรงเรียน แล้วตรวจเวลาเข้าออกในเมนู “ของฉัน”</li><li>แตะรูปกระดิ่งเพื่อดูรายการใหม่และทำเครื่องหมายว่าอ่านแล้ว</li><li>หากเวลาคลาดเคลื่อน แจ้งผู้ดูแลพร้อมวันที่และเวลาที่สแกน</li></ol>'),
   forgot:()=>open('ลืมรหัสผ่าน','<p>ติดต่อผู้ดูแลระบบของโรงเรียนเพื่อยืนยันตัวตนและขอรหัสเปิดใช้งานใหม่สำหรับบัญชีบุคลากร จากนั้นตั้งรหัสผ่าน TimeFlow ใหม่ได้ที่นี่</p>'+btn('activate','เปิดใช้งานบัญชี','lock','primary wide')),
   activate,install,close,profile,bell,person:x=>editPerson(x.pid),'edit-leave':x=>editLeave(x.id),
+  'recent-scans':()=>open('ประวัติสแกนล่าสุด','<div id="scan-history">'+scanHistory(data,s)+'</div>','scans'),
   'manage-day':x=>manageDay(x.pid,x.date),'pick-day':pickDay,'edit-time':()=>dayMode(true),'edit-note':()=>dayMode(false),
   invite:x=>invite(x.pid),hub:hubLogin,role:x=>editRole(x.pid),revoke:x=>revoke(x.pid),config:x=>editConfig(x.key),
   'day-detail':x=>go('home',{day:x.date,q:x.pid}),

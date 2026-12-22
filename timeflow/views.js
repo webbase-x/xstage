@@ -1,4 +1,4 @@
-import {escape as e,thai,short,isActive,states,leaveStatus,ledger,summary,unread} from './logic.js';
+import {escape as e,thai,short,isActive,states,leaveStatus,ledger,summary,unread,attendanceRemark} from './logic.js';
 import {icon} from './icons.js';
 import {reportView} from './reports.js';
 import {settingsView} from './settings.js';
@@ -55,8 +55,11 @@ function match(p,q) {
 }
 function info(r){
   const notes=[];
-  if(r.l)notes.push(e(r.l.type)+(r.l.status==='approved'?'':' · '+e(leaveStatus(r.l.status))));
-  if(r.note)notes.push('<span class="day-note">'+e(r.note)+'</span>');
+  const automatic=attendanceRemark(r);
+  if(automatic)notes.push(e(automatic));
+  if(r.l?.status==='rejected'||(r.l?.type==='ยกเว้น'&&r.l.status==='pending'))
+    notes.push(e(r.l.type)+' · '+e(leaveStatus(r.l.status)));
+  if(r.note&&r.note!==automatic)notes.push('<span class="day-note">'+e(r.note)+'</span>');
   if(r.t?.verified)notes.push('ยืนยันแล้ว');
   return notes.join('<br>')||'—';
 }
@@ -82,6 +85,40 @@ function times(data,rows,personal=false) {
 function filtered(s,rows) {
   return rows.filter(r=>match(r.person,s.q)&&(!s.filter||r.kind===s.filter||s.filter==='late'&&r.late||s.filter==='early'&&r.early));
 }
+const scanRule='แต่ละวันใช้ครั้งแรกเป็นเวลาเข้า และครั้งสุดท้ายเป็นเวลาออก หากสแกนครั้งเดียวจะมีเฉพาะเวลาเข้า';
+// This limited activity feed is for display only. The full ledger supplies the times.
+function recentScans(d,s,rows){
+  const team=s.page==='home'&&admin(d);
+  const visible=new Map(rows.filter(r=>team||r.pid===d.me.pid).map(r=>[r.pid+'|'+r.date,r]));
+  const items=[];
+  for(const x of d.feed||[]){
+    if(!['scan','review'].includes(x.kind)||!x.at)continue;
+    const r=visible.get(x.pid+'|'+x.at.slice(0,10));
+    if(!r)continue;
+    const clock=thai(x.at,'clock');
+    const status=x.kind==='review'?'รอตรวจสอบ':clock===r.t?.in?.slice(0,8)?'เวลาเข้า':
+      clock===r.t?.out?.slice(0,8)?'เวลาออก':'รับแล้ว';
+    items.push({at:x.at,person:r.person.name||r.pid,status});
+  }
+  return items.sort((a,b)=>b.at.localeCompare(a.at));
+}
+function scanStrip(d,s,rows){
+  const item=recentScans(d,s,rows)[0];
+  if(!item)return '';
+  const team=s.page==='home'&&admin(d);
+  const label=team?'สแกนล่าสุด':'สแกนล่าสุดของฉัน';
+  return '<button type="button" class="recent-scan" data-act="recent-scans" aria-haspopup="dialog">'+icon('finger')+
+    '<span>'+label+' <b class="time">'+thai(item.at,s.page==='history'?'stamp':'clock')+' น.</b>'+
+    (team?' · '+e(item.person):'')+' · '+item.status+'</span><strong>ดูประวัติ '+icon('next')+'</strong></button>';
+}
+export function scanHistory(d,s){
+  const rows=ledger(d,s.page==='home');
+  const scans=recentScans(d,s,s.page==='home'?filtered(s,rows):rows);
+  return '<p>'+scanRule+'</p><p class="note">แสดงเฉพาะรายการที่ตรงกับหน้าที่เปิด จากประวัติสแกนล่าสุดสูงสุด 30 ครั้งใน 7 วัน</p>'+
+    (scans.length?scans.map(x=>'<div class="scan-entry"><span><b class="time">'+thai(x.at,'stamp')+' น.</b>'+
+      '<small>'+e(x.person)+'</small></span>'+badge(x.status,x.status==='รอตรวจสอบ'?'partial':'complete')+'</div>').join(''):
+      empty('ไม่มีรายการสแกนล่าสุดที่ตรงกับหน้านี้'));
+}
 function dateNav(s) {
   return '<div class="dates">'+circular('prev','back','วันก่อนหน้า')+
     '<input type="date" aria-label="วันที่ลงเวลา" id="day" value="'+e(s.day)+'">'+circular('next','next','วันถัดไป')+'</div>';
@@ -101,7 +138,7 @@ function overview(d,s,rows) {
     (canSeeGaps(d)?btn('go','ผู้ไม่มีข้อมูลการลงเวลา','users','link','data-page="gaps"'):'')+'</div>'+
     stats(rows,s)+printHeading(d,'บัญชีลงเวลา '+thai(d.from,'full'))+
     box('รายการลงเวลา',find(s,[['','ทุกสถานะ'],...Object.entries(states),['late','มาสาย'],['early','กลับก่อนเวลา']])+
-      '<div class="results">'+times(d,selected)+'</div>',
+      '<div class="results">'+scanStrip(d,s,selected)+times(d,selected)+'</div>',
       '<div class="buttons">'+reportActions(true)+'</div>')+
     '<p class="hint">นับเฉพาะบุคลากรที่ปฏิบัติงานในวันที่เลือก'+(except?' · ยกเว้น '+except+' คน':'')+' · มาสายหลัง '+e(d.cfg.Late||'08:30')+' น. · กลับก่อน '+e(d.cfg.early_leave||'16:30')+' น. · รายการรออนุมัติยังไม่นับเป็นวันลา</p>'+sign(d);
 }
@@ -113,7 +150,7 @@ function personal(d,s,rows){
     '<div class="punches"><span>เวลาเข้า<b>'+short(r?.t?.in)+'</b></span><span>เวลาออก<b>'+short(r?.t?.out)+'</b></span></div>'+
     '<p>'+(r?.l||r?.note?info(r):'อัปเดต '+thai(s.sync,'clock')+' น.')+'</p></section>'+
     box('บัญชีของฉัน','<div class="shortcuts">'+btn('go','ดูประวัติลงเวลา','clock','quiet','data-page="history"')+btn('go','ตรวจสอบวันลา','leave','','data-page="leave"')+'</div>')+'</div>'+
-    box('ความเคลื่อนไหวล่าสุด',notifications(d,recent),btn('bell','ดูทั้งหมด','bell','quiet'));
+    box('ความเคลื่อนไหวล่าสุด',scanStrip(d,s,rows)+notifications(d,recent),btn('bell','ดูทั้งหมด','bell','quiet'));
 }
 function history(d,s,rows){
   const records=rows.filter(r=>r.pid===d.me.pid);
@@ -121,7 +158,7 @@ function history(d,s,rows){
   return heading('เวลาของฉัน',e(d.me.name)+' · '+e(d.me.pid),monthNav(s))+
     '<div class="line mini-totals">ลงเวลา '+(counts?.days||0)+' วัน · เวลาไม่ครบ '+(counts?.partial||0)+' วัน · มาสาย '+(counts?.late||0)+' วัน</div>'+
     printHeading(d,'ประวัติการลงเวลา '+d.me.name+' · '+thai(d.from,'month'))+
-    box(thai(d.from,'month'),times(d,records,true),'<div class="buttons">'+
+    box(thai(d.from,'month'),scanStrip(d,s,records)+times(d,records,true),'<div class="buttons">'+
       (manager(d)?btn('pick-day','จัดการวันที่','calendar','quiet','aria-haspopup="dialog"'):'')+reportActions()+'</div>')+
     '<p class="hint">แสดงวันที่มีบันทึกเวลา รายการลา หรือหมายเหตุ'+(manager(d)?' · ใช้ “จัดการวันที่” เพื่อเลือกวันที่ยังไม่มีรายการ':'')+'</p>';
 }
@@ -208,7 +245,7 @@ function gaps(d,s){
 function device(d){
   const h=d.hub;
   const cards='<div class="cards">'+box('สถานะ Cloud ADMS','<dl><dt>หมายเลขเครื่อง</dt><dd>•••• '+e(h?.suffix)+'</dd><dt>ติดต่อครั้งล่าสุด</dt><dd>'+thai(h?.seen,'stamp')+'</dd><dt>เริ่มรับข้อมูล</dt><dd>'+thai(h?.start)+'</dd></dl>',hub(d))+
-    box('เกณฑ์รับเวลา','<div class="textblock">ใช้ครั้งแรกก่อน '+short(h?.boundary)+' น. เป็นเวลาเข้า และครั้งสุดท้ายตั้งแต่ '+short(h?.boundary)+' น. เป็นเวลาออก</div>',btn('hub','ตั้งค่าและจับคู่ PIN','device','quiet'))+'</div>';
+    box('เกณฑ์รับเวลา','<div class="textblock">'+scanRule+'</div>',btn('hub','ตั้งค่าและจับคู่ PIN','device','quiet'))+'</div>';
   const scanRows=d.scans.map(x=>[thai(x.scanned,'stamp'),e(x.pin),e(d.people.find(p=>p.pid===x.pid)?.name||x.pid),x.result==='ok'?badge('รับแล้ว','complete'):badge('ต้องตรวจสอบ','partial')]);
   return heading('X-Stage BioHub','Cloud ADMS · v1.6.5',btn('go','ตั้งค่าระบบ','gear','','data-page="settings"'))+cards+
     box('ประวัติสแกนล่าสุด',table(['วันและเวลา','PIN','ชื่อบุคลากร','ผลการรับ'],scanRows,'ยังไม่มีรายการจากเครื่องนี้'),'<small>สูงสุด 30 รายการ</small>')+
@@ -231,8 +268,8 @@ export function exportRows(d,s){
   const rows=ledger(d,s.page==='home'||dayReport);
   if(s.page==='report'&&!dayReport)return [['รหัส',...headings],...summary(d,rows).map(x=>[x.person.pid,x.person.name,...values(x)])];
   if(s.page==='leave')return [['วันที่','รหัส','ชื่อ','ประเภท','สถานะ'],...leaveRows(d,s).map(l=>[l.date,l.pid,d.people.find(p=>p.pid===l.pid)?.name,l.type,leaveStatus(l.status)])];
-  return [['วันที่','รหัส','ชื่อ','เข้า','ออก','สถานะ','มาสาย','กลับก่อนเวลา','การลา','สถานะการลา','ยืนยันแล้ว','หมายเหตุ'],
-    ...filtered(s,s.page==='history'?rows.filter(r=>r.pid===d.me.pid):rows).map(r=>[r.date,r.pid,r.person.name,r.t?.in,r.t?.out,states[r.kind],r.late?'ใช่':'',r.early?'ใช่':'',r.l?.type,leaveStatus(r.l?.status),r.t?.verified?'ใช่':'',r.note])];
+  return [['วันที่','รหัส','ชื่อ','เข้า','ออก','สถานะ','มาสาย','กลับก่อนเวลา','การลา','สถานะการลา','ยืนยันแล้ว','หมายเหตุ','หมายเหตุที่บันทึกเอง'],
+    ...filtered(s,s.page==='history'?rows.filter(r=>r.pid===d.me.pid):rows).map(r=>[r.date,r.pid,r.person.name,r.t?.in,r.t?.out,states[r.kind],r.late?'ใช่':'',r.early?'ใช่':'',r.l?.type,leaveStatus(r.l?.status),r.t?.verified?'ใช่':'',attendanceRemark(r),r.note])];
 }
 export function titleFor(item){
   if(item.kind==='leave'){

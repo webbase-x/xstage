@@ -1,4 +1,4 @@
-import {escape as e,monthBounds,ledger} from './logic.js';
+import {escape as e,monthBounds,ledger,attendanceRemark} from './logic.js';
 import {months,weekdays,label,stepMonth} from './buddhist.js';
 import {icon} from './icons.js';
 
@@ -98,9 +98,7 @@ function sortKey(r){
   return r.t?.in||r.t?.out||(r.kind==='leave'?r.l.type:'');
 }
 function remark(row) {
-  const leave=row.kind==='except'?'ยกเว้น':row.kind==='leave'?row.l.type:
-    row.l?.status==='pending'&&row.l.type!=='ยกเว้น'?'รออนุมัติ':'';
-  return [leave,row.note].filter(Boolean).join(' · ');
+  return [...new Set([attendanceRemark(row),row.note].filter(Boolean))].join(' · ');
 }
 function daily(d,rows,scope){
   const byType=new Map();
