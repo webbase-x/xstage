@@ -36,9 +36,22 @@ self.addEventListener('notificationclick',event=>{
 });
 
 self.addEventListener('push',event=>{
-  event.waitUntil(self.registration.showNotification('X-Stage TimeFlow',{
-    body:'บันทึกการสแกนแล้ว แตะเพื่อตรวจสอบเวลาของฉัน',
-    icon:new URL('assets/icon-192.png',base).href,
-    lang:'th'
-  }));
+  event.waitUntil((async()=>{
+    let name='';
+    try{
+      const cacheName='timeflow-personal-'+new URL(base).pathname;
+      if(await caches.has(cacheName)){
+        const cache=await caches.open(cacheName);
+        const detail=await (await cache.match(new URL('personal-notification',base))).json();
+        const sub=await self.registration.pushManager.getSubscription();
+        const id=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint)))).join('-');
+        if(detail.id===id)name=detail.name||'';
+      }
+    }catch{}
+    const stamp=new Date().toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+    await self.registration.showNotification('ลงเวลาสำเร็จ',{
+      body:(name?name+'\n':'')+'แจ้งเมื่อ '+stamp+' น.\nแตะเพื่อดูเวลาสแกนจริง',
+      icon:new URL('assets/icon-192.png',base).href,lang:'th'
+    });
+  })());
 });

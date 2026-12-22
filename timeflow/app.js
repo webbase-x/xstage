@@ -184,6 +184,12 @@ async function load(patch={},automatic=false){
     }
     badge();alertActivity(previous);
     if(openInbox)bell();
+    else if(!previous){
+
+      if(!modal.open&&window.Notification?.permission==='default'&&'PushManager' in window&&!pref('pushChoice.'+data.me.pid)&&!pref('pushAsked.'+data.me.pid)){
+        pref('pushAsked.'+data.me.pid,'1');bell();
+      }
+    }
     message('#warning','');message('#login-error','');
     if(patch.page)window.scrollTo(0,0);
     return true;
@@ -284,6 +290,7 @@ async function pushRegistration(){
   return reg;
 }
 async function stopPush(session){
+  await clearDetail().catch(()=>{});
   const reg=await pushRegistration();
   const sub=await reg.pushManager.getSubscription();
   if(sub){
@@ -292,6 +299,23 @@ async function stopPush(session){
     try{if(!await sub.unsubscribe()&&!removed)throw Error();}catch(err){if(!removed)throw err;}
   }
   pref('pushOwner',null);
+}
+const detailCache='timeflow-personal-'+location.pathname.replace(/index\.html$/,'');
+async function clearDetail(){await caches.delete(detailCache);}
+async function setDetail(el){
+  const session=token;
+  try{
+    await clearDetail();
+    if(el.checked){
+      const reg=await pushRegistration(), sub=await reg.pushManager.getSubscription();
+      if(!sub||session!==token||!data||pref('pushOwner')!==data.me.pid)throw Error();
+      const id=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint)))).join('-');
+      if(session!==token)throw Error();
+      const cache=await caches.open(detailCache);
+      await cache.put(new URL('personal-notification',reg.scope),new Response(JSON.stringify({name:data.me.name,id})));
+      if(session!==token)await clearDetail();
+    }
+  }catch{el.checked=false;toast('บันทึกการแสดงชื่อไม่สำเร็จ');}
 }
 async function prepareScanPush(){
   const el=$('#scanPush'), status=$('#pushStatus'), session=token;
@@ -305,9 +329,14 @@ async function prepareScanPush(){
     const key=result.key;
     const bytes=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
     el.pushConfig={reg,bytes};
-    el.checked=!!(sub&&result.registered&&Notification.permission==='granted');
-    pref('pushOwner',el.checked?data.me.pid:null);
-    status.textContent=el.checked?'ลงทะเบียนเครื่องนี้แล้ว รับแจ้งเตือนได้แม้ปิดแอป':Notification.permission==='denied'?'เปิดสิทธิ์ที่ การตั้งค่า → การแจ้งเตือน → TimeFlow แล้วกลับมาเปิดอีกครั้ง':'ยังไม่ได้ลงทะเบียน แตะช่องด้านบนแล้วเลือกอนุญาต';
+    const active=!!(sub&&result.registered&&Notification.permission==='granted');
+    el.checked=active||(pref('pushChoice.'+data.me.pid)!=='off'&&Notification.permission!=='denied');
+    $('#confirmPush').hidden=active||!el.checked;
+    const detail=$('#pushDetail');
+    detail.disabled=!active;
+    if(active&&window.caches)caches.has(detailCache).then(has=>detail.checked=has).catch(()=>{});
+    pref('pushOwner',active?data.me.pid:null);
+    status.textContent=active?'ลงทะเบียนเครื่องนี้แล้ว รับแจ้งเตือนได้แม้ปิดแอป':Notification.permission==='denied'?'เปิดสิทธิ์ที่ การตั้งค่า → การแจ้งเตือน → TimeFlow แล้วกลับมาเปิดอีกครั้ง':el.checked?'ยังไม่ได้ลงทะเบียน กดยืนยันแล้วเลือกอนุญาต':'ปิดรับการแจ้งเตือนแล้ว';
     el.disabled=false;
   }catch(err){
     status.textContent=err.code==='expired'?'กรุณาเข้าสู่ระบบอีกครั้ง':'ตรวจสถานะไม่ได้ โปรดตรวจอินเทอร์เน็ตแล้วเปิดกระดิ่งอีกครั้ง';
@@ -315,6 +344,8 @@ async function prepareScanPush(){
 }
 async function scanPush(el){
   const session=token, pid=data.me.pid, on=el.checked, status=$('#pushStatus');
+  const confirm=$('#confirmPush');
+  confirm.hidden=true;
   el.disabled=true;
   try{
     if(on){
@@ -326,10 +357,14 @@ async function scanPush(el){
       const result=await pushDevice(session,sub.endpoint,true);
       if(token!==session){await sub.unsubscribe();return;}
       if(!result.registered)throw Error();
+      pref('pushChoice.'+pid,'on');
       pref('pushOwner',pid);
+      if($('#pushDetail'))$('#pushDetail').disabled=false;
       status.textContent='ลงทะเบียนเครื่องนี้แล้ว รับแจ้งเตือนได้แม้ปิดแอป';
     }else{
       await stopPush(session);
+      pref('pushChoice.'+pid,'off');
+      if($('#pushDetail')){$('#pushDetail').disabled=true;$('#pushDetail').checked=false;}
       status.textContent='ปิดรับการแจ้งเตือนแล้ว';
     }
   }catch(err){
@@ -342,7 +377,7 @@ function bell(){
   const optIn='Notification' in window&&'serviceWorker' in navigator;
   const canPush=optIn&&('PushManager' in window||'pushManager' in (window.ServiceWorkerRegistration?.prototype||{}));
   open('การแจ้งเตือน','<p>รายการล่าสุดใน 7 วัน อัปเดตขณะเปิดแอป และตรวจอีกครั้งเมื่อกลับเข้ามา</p>'+
-    (canPush?'<label class="option"><input type="checkbox" id="scanPush" disabled>แจ้งเมื่อฉันสแกน แม้ล็อกหน้าจอหรือปิดแอป</label><p id="pushStatus" role="status">กำลังตรวจการลงทะเบียน…</p><p>ใช้กับเครื่องส่วนตัวเท่านั้น รับต่อจนกว่าจะปิดหรือกดออกจากระบบ</p>':'<p>บน iPhone/iPad ให้เปิดผ่าน Safari เลือกแชร์ → เพิ่มไปยังหน้าจอโฮม แล้วเปิดจากไอคอนเพื่อรับแจ้งเตือน</p>')+
+    (canPush?'<label class="option"><input type="checkbox" id="scanPush" disabled>แจ้งเมื่อฉันสแกน แม้ล็อกหน้าจอหรือปิดแอป</label><p id="pushStatus" role="status">กำลังตรวจการลงทะเบียน…</p><button type="button" class="button" id="confirmPush" data-act="confirmPush" hidden>ยืนยันเปิดแจ้งเตือน</button><label class="option"><input type="checkbox" id="pushDetail" disabled>แสดงชื่อ–นามสกุลบนหน้าจอล็อก</label><p>บันทึกชื่อไว้ในเบราว์เซอร์ของเครื่องนี้จนกว่าจะปิดหรือออกจากระบบ ใช้เฉพาะเครื่องส่วนตัว</p>':'<p>บน iPhone/iPad ให้เปิดผ่าน Safari เลือกแชร์ → เพิ่มไปยังหน้าจอโฮม แล้วเปิดจากไอคอนเพื่อรับแจ้งเตือน</p>')+
     (optIn&&!canPush?'<label class="option"><input type="checkbox" id="notify" '+(enabled?'checked':'')+'>แจ้งบนอุปกรณ์นี้ขณะเปิดแอป</label>':'')+
     '<div class="row inbox-tools"><small>สูงสุด 60 รายการ</small>'+btn('read','อ่านทั้งหมด','check','quiet',unread(data).length?'':'disabled')+
     '</div><div id="inbox">'+notifications(data)+'</div>','bell');
@@ -564,6 +599,7 @@ document.addEventListener('change',async ev=>{
   if(el.id==='day'&&el.value)await load({day:el.value});
   if(el.id==='month'&&/^\d{4}-\d\d$/.test(el.value))await load({month:el.value});
   if(el.id==='filter'){s.filter=el.value;render();}
+  if(el.id==='pushDetail'&&data)return setDetail(el);
   if(el.id==='scanPush'&&data)return scanPush(el);
   if(el.id==='notify'&&data){
     const key='notify.'+data.me.pid;
@@ -576,6 +612,7 @@ document.addEventListener('change',async ev=>{
   }
 });
 const actions={
+  confirmPush:()=>scanPush($('#scanPush')),
   help:()=>open('วิธีใช้งาน TimeFlow','<ol><li>เข้าสู่ระบบด้วยรหัสบุคลากร 5 หลักและรหัสผ่านเดิม หรือขอรหัสเปิดใช้งานจากผู้ดูแล</li><li>สแกนที่เครื่องของโรงเรียน แล้วตรวจเวลาเข้าออกในเมนู “ของฉัน”</li><li>แตะรูปกระดิ่งเพื่อดูรายการใหม่และทำเครื่องหมายว่าอ่านแล้ว</li><li>หากเวลาคลาดเคลื่อน แจ้งผู้ดูแลพร้อมวันที่และเวลาที่สแกน</li></ol>'),
   forgot:()=>open('ลืมรหัสผ่าน','<p>ติดต่อผู้ดูแลระบบของโรงเรียนเพื่อยืนยันตัวตนและขอรหัสเปิดใช้งานใหม่สำหรับบัญชีบุคลากร จากนั้นตั้งรหัสผ่าน TimeFlow ใหม่ได้ที่นี่</p>'+btn('activate','เปิดใช้งานบัญชี','lock','primary wide')),
   activate,install,close,profile,bell,person:x=>editPerson(x.pid),'edit-leave':x=>editLeave(x.id),
