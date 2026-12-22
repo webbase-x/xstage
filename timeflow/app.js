@@ -1,4 +1,4 @@
-import {rpc,settings} from './api.js';
+import {rpc,settings,pushDevice} from './api.js';
 import {dayRecord,dayEditor,dayCommand} from './day.js';
 import {defaults,period,preview,toggleScale,printReport} from './reports.js';
 import {mountCalendars} from './buddhist.js';
@@ -125,7 +125,7 @@ async function alertActivity(previous){
   if(previous.hub?.online!==data.hub?.online&&admin(data))text=data.hub?.online?'เครื่องสแกนกลับมาออนไลน์':'ไม่ได้รับสัญญาณเครื่องสแกน';
   if(!text)return;
   toast(text);
-  if(wantNative()&&'serviceWorker' in navigator){
+  if(wantNative()&&pref('pushOwner')!==data.me.pid&&'serviceWorker' in navigator){
     try {
       const reg=await navigator.serviceWorker.getRegistration('./');
       if(reg?.scope!==new URL('./',location.href).href)return;
@@ -164,6 +164,7 @@ async function load(patch={},automatic=false){
     }else{
       if(!canOpen(res,pending.page))return go('home');
       data=res;
+      if(!previous && pref('pushOwner') && pref('pushOwner')!==res.me.pid) stopPush(null).catch(()=>{});
       s={...s,...patch,sync:new Date()};
       if(!previous){
         const page=location.hash.slice(1);
@@ -256,11 +257,49 @@ function profile(){
   open('บัญชีของฉัน','<h3>'+e(data.me.name)+'</h3><p>'+e(data.me.pid)+' · '+roles(data.me.level)+'</p><p>'+e(data.cfg.school_name)+'</p>'+
     '<div class="stack">'+(admin(data)?btn('go','ตั้งค่าระบบ','gear','quiet','data-page="settings"')+btn('go','จัดการสิทธิ์','lock','','data-page="access"'):'')+btn('bell','ตั้งค่าการแจ้งเตือน','bell')+btn('install','ติดตั้งแอป','install')+btn('help','วิธีใช้งาน','help')+btn('logout','ออกจากระบบ','exit','danger')+'</div>');
 }
+async function pushRegistration(){
+  const reg=await navigator.serviceWorker.ready;
+  if(reg.scope!==new URL('./',location.href).href||!reg.pushManager)throw Error();
+  return reg;
+}
+async function stopPush(session){
+  const reg=await pushRegistration();
+  const sub=await reg.pushManager.getSubscription();
+  if(sub){
+    let removed=false;
+    try{if(session){await pushDevice(session,sub.endpoint,false);removed=true;}}catch{}
+    try{if(!await sub.unsubscribe()&&!removed)throw Error();}catch(err){if(!removed)throw err;}
+  }
+  pref('pushOwner',null);
+}
+async function scanPush(el){
+  const session=token, pid=data.me.pid, on=el.checked;
+  el.disabled=true;
+  try{
+    if(on){
+      if(await Notification.requestPermission()!=='granted')throw Error();
+      const reg=await pushRegistration();
+      const {key}=await pushDevice(session);
+      if(!key||token!==session)throw Error();
+      const bytes=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+      const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+      if(token!==session){await sub.unsubscribe();return;}
+      await pushDevice(session,sub.endpoint,true);
+      if(token!==session){await sub.unsubscribe();return;}
+      pref('pushOwner',pid);
+    }else await stopPush(session);
+    toast(on?'เปิดแจ้งเตือนการสแกนแล้ว':'ปิดแจ้งเตือนการสแกนแล้ว');
+  }catch{
+    el.checked=!on;
+    if(el.isConnected)message('#modal-error','ตั้งค่าไม่สำเร็จ ตรวจอินเทอร์เน็ตและสิทธิ์การแจ้งเตือน แล้วลองอีกครั้ง');
+  }finally{el.disabled=false;}
+}
 function bell(){
   const enabled=wantNative();
   const optIn='Notification' in window&&'serviceWorker' in navigator;
   open('การแจ้งเตือน','<p>รายการล่าสุดใน 7 วัน อัปเดตขณะเปิดแอป และตรวจอีกครั้งเมื่อกลับเข้ามา</p>'+
-    (optIn?'<label class="option"><input type="checkbox" id="notify" '+(enabled?'checked':'')+'>แจ้งบนอุปกรณ์นี้ขณะเปิดแอป</label>':'')+
+    (optIn&&'PushManager' in window?'<label class="option"><input type="checkbox" id="scanPush" '+(pref('pushOwner')===data.me.pid&&Notification.permission==='granted'?'checked':'')+'>แจ้งเมื่อฉันสแกน แม้ล็อกหน้าจอหรือปิดแอป</label><p>ใช้กับเครื่องส่วนตัวเท่านั้น รับต่อจนกว่าจะปิดหรือกดออกจากระบบ</p>':'<p>บน iPhone/iPad ให้เปิดผ่าน Safari เลือกแชร์ → เพิ่มไปยังหน้าจอโฮม แล้วเปิดจากไอคอนเพื่อรับแจ้งเตือน</p>')+
+    (optIn&& !('PushManager' in window)?'<label class="option"><input type="checkbox" id="notify" '+(enabled?'checked':'')+'>แจ้งบนอุปกรณ์นี้ขณะเปิดแอป</label>':'')+
     '<div class="row inbox-tools"><small>สูงสุด 60 รายการ</small>'+btn('read','อ่านทั้งหมด','check','quiet',unread(data).length?'':'disabled')+
     '</div><div id="inbox">'+notifications(data)+'</div>','bell');
 }
@@ -480,6 +519,7 @@ document.addEventListener('change',async ev=>{
   if(el.id==='day'&&el.value)await load({day:el.value});
   if(el.id==='month'&&/^\d{4}-\d\d$/.test(el.value))await load({month:el.value});
   if(el.id==='filter'){s.filter=el.value;render();}
+  if(el.id==='scanPush'&&data)return scanPush(el);
   if(el.id==='notify'&&data){
     const key='notify.'+data.me.pid;
     try{
@@ -504,7 +544,7 @@ const actions={
     const input=$('#password'),show=input.type==='password',button=$('[data-act="reveal"]');
     input.type=show?'text':'password';button.innerHTML=icon(show?'hidden':'eye');button.setAttribute('aria-label',show?'ซ่อนรหัสผ่าน':'แสดงรหัสผ่าน');
   },
-  logout:async()=>{const current=token;off();try{await rpc('logout',{},current);}catch{message('#login-error','ออกจากเครื่องนี้แล้ว แต่เซิร์ฟเวอร์ยังไม่ยืนยันการปิดเซสชัน');}},
+  logout:async()=>{const current=token;const pending=pref('pushOwner')?stopPush(current):Promise.resolve();off();try{await pending;}catch{message('#login-error','กรุณาปิดสิทธิ์แจ้งเตือนในเครื่อง เพราะยกเลิกการรับแจ้งเตือนไม่สำเร็จ');}try{await rpc('logout',{},current);}catch{message('#login-error','ออกจากเครื่องนี้แล้ว แต่เซิร์ฟเวอร์ยังไม่ยืนยันการปิดเซสชัน');}},
   refresh:async()=>{if(await load())toast('อัปเดตข้อมูลแล้ว');},
   go:x=>go(x.page),next:()=>load({day:shift(s.day,1)}),prev:()=>load({day:shift(s.day,-1)}),today:()=>load({day:today()}),
   filter:x=>{s.filter=s.filter===x.filter?'':x.filter;s.q='';render();},
