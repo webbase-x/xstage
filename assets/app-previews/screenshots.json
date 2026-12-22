@@ -1,1 +1,38 @@
-{}
+{
+  "apps-portal": [
+    {
+      "title": "หน้ารวมแอปจากเว็บไซต์ (มุมมองมือถือ)",
+      "path": "assets/app-previews/portal-catalog.png"
+    }
+  ],
+  "karaoke-web": [
+    {
+      "title": "หน้าจอเริ่มต้น Karaoke Online",
+      "path": "assets/app-previews/karaoke-web-start.png"
+    }
+  ],
+  "ag06-studio": [
+    {
+      "title": "หน้าจอมิกเซอร์บนเว็บ Audio Studio",
+      "path": "assets/app-previews/audio-studio.png"
+    }
+  ],
+  "studio-pro": [
+    {
+      "title": "หน้าเว็บตัวอย่าง Song Studio Pro (ไม่ใช่ EXE)",
+      "path": "assets/app-previews/studio-web.png"
+    }
+  ],
+  "cctv-cloud": [
+    {
+      "title": "หน้าเว็บทดลอง CCTV Cloud",
+      "path": "assets/app-previews/cctv-web.png"
+    }
+  ],
+  "file-share": [
+    {
+      "title": "หน้าเว็บ File Share (ไม่ใช่ APK)",
+      "path": "assets/app-previews/file-share-web.png"
+    }
+  ]
+}
