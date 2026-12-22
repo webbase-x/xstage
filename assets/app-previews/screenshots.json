@@ -5,6 +5,12 @@
       "path": "assets/app-previews/portal-catalog.png"
     }
   ],
+  "timeflow": [
+    {
+      "title": "หน้าจอเข้าสู่ระบบ X-Stage TimeFlow",
+      "path": "assets/app-previews/timeflow-login.png"
+    }
+  ],
   "karaoke-web": [
     {
       "title": "หน้าจอเริ่มต้น Karaoke Online",
