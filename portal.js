@@ -44,6 +44,8 @@
   }
   async function recordPublicView(id){
     if(!client||!id||!appIds().includes(id))return;
+    // Some apps are published without an entry in the portal's counter table.
+    if(document.querySelector('.app-card[data-app="'+id+'"][data-view-stats="off"]'))return;
     const token=sessionToken();if(!token)return;
     const key=id+":"+new Date().toISOString().slice(0,10);if(viewAttempts.has(key))return;
     viewAttempts.add(key);

@@ -1,0 +1,119 @@
+/* Screen controls share the TimeFlow dashboard theme. Only the paper uses report typography. */
+@font-face{font-family:ReportThai;src:url(assets/thsarabunnew.ttf) format('truetype');font-weight:400;font-display:swap}
+@font-face{font-family:ReportThai;src:url(assets/thsarabunnew-bold.ttf) format('truetype');font-weight:700;font-display:swap}
+#reportWrapper{min-width:0;max-width:100%}
+@media screen{
+  .reports{container-type:inline-size}
+  .report-filters{display:grid;align-items:end;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) auto;gap:16px;padding:20px 23px 23px}
+  .report-filters:has(#cg-range:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) auto}
+  .report-filters label{margin:0 0 7px}
+  .report-filters .date-picker{width:100%;font-size:15px;min-height:46px;text-overflow:ellipsis}
+  .report-filters .button.primary{min-height:46px;font-size:15px;padding-inline:20px}
+  .report-filters .range-field{min-width:0}
+  #cg-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .sheet-tools{background:white;border-bottom:1px solid var(--line)}
+  .sheet-tools .line{gap:9px;font-size:14px}
+  .sheet-tools .report-size{color:var(--deep);background:var(--soft)}
+  .sheet-tools .button .ico{width:17px;height:17px}
+  .report-preview:has(.paper){background:#edf2f9}
+  #reportWrapper{overflow:auto;overscroll-behavior-inline:contain}
+  #reportWrapper:focus-visible{outline-offset:-3px}
+  #reportWrapper:has(.paper){margin-inline:clamp(8px,2%,24px);padding-block:clamp(10px,2%,24px)}
+  .sheet-space{width:var(--display-width,100%);height:var(--display-height,auto);margin:0 auto;position:relative;box-shadow:0 2px 12px #1329451c;overflow:clip}
+  .sheet-space+.sheet-space{margin-top:clamp(16px,3vw,10mm)}
+  .paper{transform-origin:top left;transform:scale(var(--paper-scale,1))}
+  @container (max-width:980px){
+    .report-filters{padding:18px;gap:14px}
+    .report-filters:has(#cg-range:not([hidden])){grid-template-columns:minmax(0,1fr) auto}
+    .report-filters:has(#cg-range:not([hidden]))>.control-group:first-child{grid-column:1/-1}
+  }
+  @container (max-width:735px){
+    .report-filters,.report-filters:has(#cg-range:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    .report-filters .button.primary{grid-column:1/-1}
+    #cg-range{grid-column:1/-1}
+    .sheet-tools .buttons{gap:6px}
+  }
+  @container (max-width:590px){
+    .report-filters,.report-filters:has(#cg-range:not([hidden])),#cg-range{grid-template-columns:minmax(0,1fr);gap:12px}
+    .report-filters,.report-preview .sheet-tools{padding:15px}
+    .report-filters label{margin-bottom:5px}
+    .report-preview .sheet-tools:has([data-act="zoom"]) .buttons{width:100%}
+    .report-preview .sheet-tools .buttons .button{flex:1;min-height:40px}
+  }
+  @container (max-width:385px){
+    .report-preview .sheet-tools .buttons .button{font-size:13px;gap:5px;padding-inline:6px}
+    .sheet-tools [data-act="zoom"] .ico{display:none}
+    .report-preview .sheet-tools:has([data-act="zoom"]) .btn-print{flex-basis:100%}
+  }
+}
+
+/* The same A4 layout is used for the scaled preview and the printed document. */
+.paper{width:210mm;height:297mm;padding:15mm 15mm 1mm 30mm;display:flex;flex-direction:column;position:relative;background:white;color:black;font:400 16pt/1.15 ReportThai,Thai,sans-serif;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.paper-landscape{width:297mm;height:210mm}
+.paper>*{flex-shrink:0}
+.paper .page-num{position:absolute;right:15mm;top:9mm;font-size:14pt}
+.rpt-header{text-align:center;margin-bottom:5mm;line-height:1.2;overflow-wrap:anywhere}
+.rpt-header .rpt-title,.rpt-header .rpt-sub{font-size:18pt;line-height:1.2;letter-spacing:normal}
+.rpt-header .rpt-title{font-weight:700}
+.paper-landscape .rpt-header{min-height:20mm;display:flex;flex-direction:column;justify-content:center;margin-bottom:2mm}
+.rpt-header .rpt-caption{font-size:13pt}
+.paper .rpt-table{display:table;width:100%;font:inherit;color:inherit;background:white;table-layout:fixed;border:1px solid #000;border-collapse:collapse;text-align:center}
+.rpt-table thead{display:table-header-group}
+.rpt-table tbody{display:table-row-group}
+.rpt-table tr{display:table-row;border:0;padding:0;break-inside:avoid}
+.rpt-table tbody tr:hover{background:inherit}
+.paper .rpt-table tr :is(th,td){display:table-cell;vertical-align:middle;border:1px solid black;text-align:center;line-height:1.04;font-size:16pt;padding:0 5px;height:26px;color:inherit;overflow-wrap:anywhere;word-break:normal;font-weight:400;background:none}
+.paper .rpt-table tr :is(td,th)::before{display:none}
+.paper .rpt-table tr th{height:35px;font-weight:700;padding:2px 3px}
+.paper .rpt-table tr td.rpt-name{text-align:left;padding-left:8px}
+.paper .rpt-table tr td.rpt-note{font-size:14pt}
+.daily-table th:first-child{width:45px}
+.daily-table th:nth-child(3),.daily-table th:nth-child(4){width:80px}
+.daily-table th:last-child{width:110px}
+.paper .footer-area{margin-top:26px;flex-grow:1;display:flex;flex-direction:column;gap:8mm;break-inside:avoid}
+.summary-block{font-size:16pt;line-height:1.3;margin-top:10px;padding-left:10px}
+.summary-row{display:grid;grid-template-columns:65% 35%;gap:4px;margin-bottom:2px;overflow-wrap:anywhere}
+.signature-area{margin-top:auto;text-align:center;line-height:1.4;font-size:16pt;padding-bottom:16mm;overflow-wrap:anywhere}
+.leave-table thead tr:first-child th:first-child{width:40px}
+.leave-table thead tr:first-child th:nth-child(2),.leave-table thead tr:first-child th:nth-child(3){width:150px}
+.leave-table thead tr:first-child th:last-child{width:90px}
+.paper .leave-table thead tr:nth-child(2) th,.paper .year-stats thead tr th{font-size:13pt}
+.paper .year-stats{width:94%;margin:14px auto 0}
+.year-stats th:first-child{width:155px}
+.year-stats th:last-child{width:95px}
+.year-stats th small{font-size:11pt;color:inherit}
+.paper .year-stats tr.total-row td,.paper .year-stats tr th{background:#edf0f3;font-weight:700}
+.paper .year-stats tr td.sum{color:#087450;font-weight:700}
+.paper .year-stats tr.total-row td.sum{color:#a22121}
+.paper .rpt-explain{margin-top:28px;text-align:center;font-size:14pt}
+.range-table thead tr:first-child th:first-child{width:34px}
+.range-table thead tr:first-child th:nth-child(2){width:190px}
+.paper .range-table tr td,.paper .range-table thead tr th{font-size:12pt;padding:1px 2px}
+.paper .range-table tr td.rpt-name{font-size:13pt;padding-left:8px}
+.paper .range-table thead tr:nth-child(2) th{font-size:10pt}
+.paper .range-totals{width:84%;margin:0 auto}
+.range-totals th:first-child{width:55px}
+.range-totals th:nth-child(n+3){width:148px}
+.paper .unique{width:84%;margin:22px auto 0;text-align:right}
+.paper.compact .footer-area{margin-top:12px;gap:4mm}
+.paper.compact .rpt-header{margin-bottom:3mm;line-height:1.06}
+.paper.compact .summary-block{line-height:1.1;margin-top:5px}
+.paper.compact .signature-area{line-height:1.2;padding-bottom:11mm}
+.paper.compact .rpt-table tr td{height:23px}
+.paper.tight .rpt-table tr td{height:21px;font-size:14pt}
+.paper.tight .rpt-header .rpt-title{font-size:16pt}
+.paper.tight .signature-area,.paper.tight .summary-block{font-size:14pt}
+@page tfDay{size:A4 portrait;margin:0}
+@page tfLeave{size:A4 landscape;margin:0}
+@media print{
+  html:has(.reports),body:has(.reports),#desk:has(.reports),.reports,.paper{page:tfDay}
+  html:has(.paper-landscape),body:has(.paper-landscape),#desk:has(.paper-landscape),.reports:has(.paper-landscape),.paper-landscape{page:tfLeave}
+  body:has(.reports),#desk:has(.reports){display:block;width:auto;margin:0;padding:0;min-height:0;background:#fff}
+  .reports :is(.report-filters,.sheet-tools,.empty),.be-dialog{display:none!important}
+  .reports .report-preview{margin:0;padding:0;overflow:visible;border:0;box-shadow:none}
+  #reportWrapper,.sheet-space{display:block;margin:0;padding:0;overflow:visible;width:100%}
+  .sheet-space{break-inside:avoid;page-break-inside:avoid}
+  .sheet-space:not(:last-child){break-after:page;page-break-after:always}
+  .paper{width:209.8mm;height:296.4mm}
+  .paper-landscape{width:296.8mm;height:209.4mm}
+}

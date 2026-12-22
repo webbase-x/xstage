@@ -16,8 +16,8 @@ try{
  const page=await context.newPage();
  await page.goto(base+'/',{waitUntil:'domcontentloaded'});
  await page.locator('.card-preview-gallery').first().waitFor();
- assert.equal(await page.locator('.app-card[data-app]').count(),14);
- assert.equal(await page.locator('.card-preview-gallery').count(),14);
+ assert.equal(await page.locator('.app-card[data-app]').count(),15);
+ assert.equal(await page.locator('.card-preview-gallery').count(),15);
  await page.locator('.app-card[data-app="timeasset"] .preview-thumb').click();
  await page.locator('.app-preview-dialog[open]').waitFor();
  await page.locator('.preview-close').click();
@@ -30,10 +30,25 @@ try{
  await page.goto(base+'/',{waitUntil:'domcontentloaded'});
  await page.locator('.card-preview-gallery').first().waitFor();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true,'mobile catalog overflow');
+ await page.locator('#app-search').fill('ลงเวลา');
+ const timeFlow=page.locator('.app-card[data-app="timeflow"]');
+ await timeFlow.locator('h3 a').click();
+ assert.equal(await page.locator('#detail-title').innerText(),'X-Stage TimeFlow');
+ await page.locator('#detail-actions a.primary').click();
+ await page.waitForURL(base+'/timeflow/');
+ await page.locator('#login:not([inert])').waitFor();
+ for(const width of [320,390,768,1366]){
+  await page.setViewportSize({width,height:844});
+  await page.evaluate(()=>document.fonts.ready);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'TimeFlow overflow at '+width);
+ }
+ await page.locator('[data-act="help"]').click();
+ await page.locator('#modal[open]').waitFor();
  await page.close();
  await fs.mkdir(dir,{recursive:true});
  const specs=[
   ['apps-portal','/','หน้ารวมแอปจากเว็บไซต์ (มุมมองมือถือ)',390,844,'#catalog','portal-catalog'],
+  ['timeflow','/timeflow/','เข้าสู่ระบบ X-Stage TimeFlow',1440,900,null,'timeflow-login'],
   ['karaoke-web','/karaoke.html','หน้าจอเริ่มต้น Karaoke Online',1440,900,null,'karaoke-web-start'],
   ['ag06-studio','/ag06/','หน้าจอมิกเซอร์บนเว็บ Audio Studio',1440,900,null,'audio-studio'],
   ['studio-pro','/songstudio-plus/web/','หน้าเว็บตัวอย่าง Song Studio Pro (ไม่ใช่ EXE)',1440,900,null,'studio-web'],
@@ -58,7 +73,7 @@ try{
   }catch(e){console.warn('No real screenshot for',id,String(e));}
   finally{await p.close();}
  }
- assert.ok(shots['apps-portal']&&shots['ag06-studio']&&shots['cctv-cloud'],'expected actual web previews missing');
+ assert.ok(shots['apps-portal']&&shots['timeflow']&&shots['ag06-studio']&&shots['cctv-cloud'],'expected actual web previews missing');
  await fs.writeFile(dir+'/screenshots.json',JSON.stringify(shots,null,2)+'\n');
  console.log('PASS: responsive preview gallery and guest download gate');
 }finally{if(browser)await browser.close();server.kill();}
