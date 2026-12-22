@@ -44,14 +44,14 @@ try{
  ];
  for(const [id,url,title,width,height,selector,name] of specs){
   const p=await context.newPage();
+  const localErrors=[],pageErrors=[];
+  p.on('response',response=>{if(response.url().startsWith(base)&&response.status()>=400)localErrors.push(response.status()+' '+response.url());});
+  p.on('pageerror',error=>pageErrors.push(String(error)));
   try{
    await p.setViewportSize({width,height});
    const res=await p.goto(base+url,{waitUntil:'domcontentloaded',timeout:30000});
    if(!res?.ok())throw Error('HTTP '+res?.status());
    await p.locator('body').waitFor({state:'visible'});
-   const localErrors=[],pageErrors=[];
-   p.on('response',response=>{if(response.url().startsWith(base)&&response.status()>=400)localErrors.push(response.status()+' '+response.url());});
-   p.on('pageerror',error=>pageErrors.push(String(error)));
    await p.evaluate(async()=>{if(document.fonts)await document.fonts.ready;});
    await p.waitForTimeout(900);
    if((await p.locator('body').innerText()).trim().length<30)throw Error('screen empty');
