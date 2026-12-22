@@ -44,7 +44,7 @@ for (const icon of manifest.icons || []) {
   assert.ok(icon.src && !icon.src.startsWith('/'), 'manifest icon path must be relative');
   assert.ok(exists(path.join('timeflow', icon.src)), 'manifest icon is missing: ' + icon.src);
 }
-assert.match(sw, /prefix\+'1\.1\.4'/, 'service worker cache version must be bumped');
+assert.match(sw, /prefix\+'1\.2\.0'/, 'service worker cache version must be bumped');
 assert.match(app, /showNotification\('X-Stage TimeFlow'/);
 assert.match(app, /ติดตั้ง X-Stage TimeFlow/);
 
@@ -155,3 +155,8 @@ assert.match(report,/มาสาย · ไม่ลงเวลากลับ 
 assert.doesNotMatch(report,/ลาป่วย · ไม่ลงเวลา|ยกเว้น · ไม่ลงเวลา|สแกนล่าสุด|<ข้อความ>/);
 for(const remark of expected.slice(2))assert.ok(report.includes('class="rpt-note">'+remark+'</td>'));
 console.log('PASS: filtered and personal scan visibility, daily times, leave, lateness, missing scans, escaped notes and CSV.');
+
+assert.ok(sw.includes("addEventListener('push'"));
+assert.ok(sw.includes("self.registration.showNotification("));
+assert.ok(app.includes("pushManager.subscribe("));
+assert.ok(api.includes("post('tf_device'"));
