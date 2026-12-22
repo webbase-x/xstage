@@ -37,6 +37,7 @@ small{font-size:13px;font-weight:400}
 .bar{min-height:83px;padding-top:env(safe-area-inset-top)}
 .brand,.actions,.powered,.school,.remember,.remember label,.row,.tools,.head,.line,.buttons,.status,.option{display:flex;align-items:center;gap:10px}
 .brand{gap:11px;font:750 27px/1 "Segoe UI",Arial,sans-serif;letter-spacing:-1.3px;color:#0e2750}
+.brand small{display:block;margin-bottom:3px;font:700 12px/1 "Segoe UI",Arial,sans-serif;letter-spacing:.45px;color:#4d627e}
 .brand b{color:var(--blue)}
 .brand-title{font-size:15px;border-left:1px solid #d3ddeb;padding-left:20px;line-height:24px;color:#4d627e}
 .actions{margin-left:auto}

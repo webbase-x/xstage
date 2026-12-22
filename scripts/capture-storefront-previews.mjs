@@ -31,6 +31,17 @@ try{
  await page.goto(base+'/',{waitUntil:'domcontentloaded'});
  await page.locator('.card-preview-gallery').first().waitFor();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true,'mobile catalog overflow');
+ await page.locator('#app-search').fill('ลงเวลา');
+ const timeFlow=page.locator('.app-card[data-app="timeflow"]');
+ await timeFlow.locator('.preview-more').click();
+ await page.locator('#app-detail').waitFor();
+ assert.equal(await page.locator('#detail-title').innerText(),'X-Stage TimeFlow');
+ assert.equal(await page.locator('#detail-actions a.primary').getAttribute('href'),'./timeflow/');
+ await page.locator('#detail-actions a.primary').click();
+ await page.waitForURL(base+'/timeflow/');
+ await page.locator('#login:not([inert])').waitFor();
+ await page.locator('[data-act="help"]').click();
+ await page.locator('#modal[open]').waitFor();
  await page.close();
  await fs.mkdir(dir,{recursive:true});
  const specs=[
@@ -61,7 +72,9 @@ try{
     const manifest=await p.evaluate(async()=>await(await fetch('app.webmanifest')).json());
     assert.equal(manifest.name,'X-Stage TimeFlow');
     assert.equal(manifest.scope,'/xstage/timeflow/');
-    const workerScope=await p.evaluate(async()=>await navigator.serviceWorker.ready.then(reg=>reg.scope));
+    const workerScope=await p.evaluate(()=>Promise.race([
+     navigator.serviceWorker.ready.then(reg=>reg.scope),new Promise(resolve=>setTimeout(()=>resolve(''),15000))
+    ]));
     assert.ok(workerScope.endsWith('/timeflow/'),'service worker scope must stay within TimeFlow');
     await p.setViewportSize({width:390,height:844});
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true,'TimeFlow mobile horizontal overflow');
@@ -77,7 +90,7 @@ try{
   }catch(e){console.warn('No real screenshot for',id,String(e));}
   finally{await p.close();}
  }
- assert.ok(shots['apps-portal']&&shots['ag06-studio']&&shots['cctv-cloud'],'expected actual web previews missing');
+ assert.ok(shots['apps-portal']&&shots['timeflow']&&shots['ag06-studio']&&shots['cctv-cloud'],'expected actual web previews missing');
  await fs.writeFile(dir+'/screenshots.json',JSON.stringify(shots,null,2)+'\n');
  console.log('PASS: responsive preview gallery and guest download gate');
 }finally{if(browser)await browser.close();server.kill();}

@@ -7,6 +7,11 @@ import {icon} from './icons.js';
 import {escape as e,today,thai,shift,monthBounds,parseMapping,csv,unread,news,isActive} from './logic.js';
 import {btn,circular,options,navigation,content,manager,admin,notifications,titleFor,exportRows,roles,canOpen} from './views.js';
 
+// Pages cannot send the legacy host's X-Frame-Options header.
+if(window.self!==window.top){
+  document.body.replaceChildren();
+  throw new Error('โปรดเปิด TimeFlow โดยตรงในเบราว์เซอร์');
+}
 const $=selector=>document.querySelector(selector);
 const modal=$('#modal');
 const originalTitle=document.title;
@@ -41,6 +46,7 @@ function loginDefaults(){
   if(saved){$('#pid').value=saved;$('#remember').checked=true;}
 }
 loginDefaults();
+$('#login').inert=false;
 function toast(text){
   clearTimeout(toastId);
   $('#toast').textContent=text;$('#toast').hidden=false;
@@ -148,6 +154,8 @@ async function load(patch={},automatic=false){
     const res=await rpc(pulse?'pulse':'board',{from,to,view:pending.page,scope:pending.page==='history'?'self':'team',device:pending.page==='device'},token);
     if(id!==requestId)return false;
     const previous=data;
+    // Keep the notification destination through login and history.replaceState.
+    const openInbox=!previous&&location.hash==='#inbox';
     if(previous&&previous.me.level!==res.me.level){off('สิทธิ์เปลี่ยนแปลง กรุณาเข้าสู่ระบบใหม่');return false;}
     if(!previous){close();loginDefaults();}
     if(pulse){
@@ -173,6 +181,7 @@ async function load(patch={},automatic=false){
       else if(document.activeElement.id==='search')updateResults();
     }
     badge();alertActivity(previous);
+    if(openInbox)bell();
     message('#warning','');message('#login-error','');
     if(patch.page)window.scrollTo(0,0);
     return true;
@@ -510,5 +519,5 @@ if('serviceWorker' in navigator){
 }
 if(token){
   $('#login-button').disabled=true;
-  load().then(()=>{if(data&&location.hash==='#inbox')bell();}).finally(()=>$('#login-button').disabled=false);
+  load().finally(()=>$('#login-button').disabled=false);
 }

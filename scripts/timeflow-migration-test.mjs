@@ -28,6 +28,7 @@ const sw = read('timeflow/sw.js');
 const app = read('timeflow/app.js');
 const api = read('timeflow/api.js');
 const home = read('index.html');
+const storefront = read('storefront.js');
 const deviceGuide = read('storefront-device.js');
 const gallery = read('storefront-gallery.js');
 
@@ -88,6 +89,7 @@ assert.doesNotMatch(api + app + html, /github_pat_[A-Za-z0-9_]{20,}/,
   'public client files must not contain GitHub personal access tokens');
 
 assert.match(home, /data-app="timeflow"/);
+assert.match(storefront, /"timeflow":\{[^}]*type:"web",url:"\.\/timeflow\/"/, 'TimeFlow gallery must lead to a working web app');
 assert.match(home, /href="\.\/timeflow\//);
 assert.match(home, /\.\/timeflow\/assets\/icon-192\.png/);
 assert.match(home, /ระบบบริหารจัดการบุคลากร/);

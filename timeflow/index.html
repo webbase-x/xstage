@@ -17,7 +17,7 @@
 <body>
 <header class="mast">
   <div class="bar">
-    <div class="brand"><img src="assets/mark.svg" width="43" height="43" alt=""><span>Time<b>Flow</b></span></div>
+    <div class="brand"><img src="assets/mark.svg" width="43" height="43" alt=""><span><small>X-Stage</small> Time<b>Flow</b></span></div>
     <span class="brand-title">ระบบลงเวลาบุคลากร</span>
     <div class="actions" id="public-actions">
       <button class="button quiet" data-act="install"><i data-icon="install"></i>ติดตั้งแอป</button>
@@ -39,9 +39,9 @@
       <img class="art" src="assets/songkhla.svg" alt="" fetchpriority="high">
     </section>
     <section class="login-side">
-      <form id="login">
+      <form id="login" inert>
         <h1>เข้าสู่ระบบ</h1>
-        <p class="muted">ใช้บัญชีบุคลากรเดิม หรือบัญชี TimeFlow</p>
+        <p class="muted">ใช้รหัสบุคลากร 5 หลักและรหัสผ่านของคุณ</p>
         <label for="pid">รหัสบุคลากร</label>
         <div class="field"><i data-icon="user"></i><input id="pid" name="pid" required autocomplete="username" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" placeholder="รหัสบุคลากร 5 หลัก" title="กรอกตัวเลข 5 หลัก"></div>
         <label for="password">รหัสผ่าน</label>
