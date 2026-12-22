@@ -27,7 +27,7 @@ function pref(key,value,tab=false){
 }
 const initial=()=>({page:'home',day:today(),month:today().slice(0,7),range:monthBounds(today().slice(0,7)),q:'',filter:''});
 let s=initial(), token=pref('session',undefined,true), data=null, requestId=0, busy=false;
-let installEvent, toastId, hubRevision, managed;
+let installEvent, toastId, hubRevision, managed, saving=false;
 document.querySelectorAll('i[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon));
 function tick(){
   const now=new Date(), t=thai(now,'clock');
@@ -577,6 +577,10 @@ async function submit(id,p){
   close();toast('บันทึกแล้ว');
   await load(id==='leave'?{day:p.date,month:p.date.slice(0,7),filter:'',q:''}:{});
 }
+window.addEventListener('beforeunload',ev=>{
+  if(!saving)return;
+  ev.preventDefault();ev.returnValue='';
+});
 document.addEventListener('submit',async ev=>{
   ev.preventDefault();
   const f=ev.target;
@@ -586,9 +590,10 @@ document.addEventListener('submit',async ev=>{
   const old=button.innerHTML;
   button.textContent='กำลังดำเนินการ…';
   message(modal.open?'#modal-error':data?'#warning':'#login-error','');
+  saving=true;
   try{await submit(f.id,Object.fromEntries(new FormData(f)));}
   catch(error){fail(error);}
-  finally{button.innerHTML=old;button.disabled=false;}
+  finally{saving=false;button.innerHTML=old;button.disabled=false;}
 });
 function updateResults(){
   const template=document.createElement('template');
