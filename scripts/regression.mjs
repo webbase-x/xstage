@@ -242,7 +242,8 @@ const expectedPlatformCards={
   'mirror-android-pc':'windows',
   'mirror-tv':'android',
   'cctv-cloud':'website',
-  'file-share':'android'
+  'file-share':'android',
+  'timeflow':'website'
 };
 const platformCards=[...storefront.matchAll(/<article class="app-card[^"]*" data-app="([^"]+)" data-category="([^"]+)" data-platform="([^"]+)" data-name="/g)];
 assert.equal(platformCards.length,Object.keys(expectedPlatformCards).length,'all catalog apps must declare a platform');
