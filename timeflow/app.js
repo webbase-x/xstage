@@ -235,9 +235,30 @@ window.addEventListener('hashchange',()=>{
 });
 window.addEventListener('pageshow',evt=>{if(evt.persisted&&data)load();});
 window.addEventListener('offline',()=>{if(data)message('#warning','ออฟไลน์ · กำลังแสดงข้อมูลล่าสุดที่โหลดไว้');});
-window.addEventListener('beforeinstallprompt',evt=>{evt.preventDefault();installEvent=evt;});
-window.addEventListener('appinstalled',()=>{installEvent=null;toast('ติดตั้ง TimeFlow แล้ว');});
-function installed(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone;}
+const appMode=window.matchMedia?.('(display-mode: standalone)');
+let justInstalled=false;
+function installed(){return !!(appMode?.matches||navigator.standalone||justInstalled||pref('installed')==='1');}
+function syncInstall(){
+  if(appMode?.matches||navigator.standalone||justInstalled)pref('installed','1');
+  document.querySelectorAll('[data-act="install"]').forEach(el=>{el.hidden=installed();});
+}
+window.addEventListener('beforeinstallprompt',evt=>{
+  evt.preventDefault();
+  installEvent=evt;
+  justInstalled=false;
+  pref('installed',null);
+  syncInstall();
+});
+window.addEventListener('appinstalled',()=>{
+  installEvent=null;
+  justInstalled=true;
+  syncInstall();
+  toast('ติดตั้ง TimeFlow แล้ว');
+});
+window.addEventListener('pageshow',syncInstall);
+window.addEventListener('storage',syncInstall);
+appMode?.addEventListener?.('change',syncInstall);
+syncInstall();
 async function install(){
   if(installed())return open('TimeFlow','<p>คุณกำลังใช้งานแอปที่ติดตั้งแล้ว</p>');
   if(installEvent){
@@ -255,7 +276,7 @@ function activate(){
 }
 function profile(){
   open('บัญชีของฉัน','<h3>'+e(data.me.name)+'</h3><p>'+e(data.me.pid)+' · '+roles(data.me.level)+'</p><p>'+e(data.cfg.school_name)+'</p>'+
-    '<div class="stack">'+(admin(data)?btn('go','ตั้งค่าระบบ','gear','quiet','data-page="settings"')+btn('go','จัดการสิทธิ์','lock','','data-page="access"'):'')+btn('bell','ตั้งค่าการแจ้งเตือน','bell')+btn('install','ติดตั้งแอป','install')+btn('help','วิธีใช้งาน','help')+btn('logout','ออกจากระบบ','exit','danger')+'</div>');
+    '<div class="stack">'+(admin(data)?btn('go','ตั้งค่าระบบ','gear','quiet','data-page="settings"')+btn('go','จัดการสิทธิ์','lock','','data-page="access"'):'')+btn('bell','ตั้งค่าการแจ้งเตือน','bell')+(installed()?'':btn('install','ติดตั้งแอป','install'))+btn('help','วิธีใช้งาน','help')+btn('logout','ออกจากระบบ','exit','danger')+'</div>');
 }
 async function pushRegistration(){
   const reg=await navigator.serviceWorker.ready;
