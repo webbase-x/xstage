@@ -184,12 +184,6 @@ async function load(patch={},automatic=false){
     }
     badge();alertActivity(previous);
     if(openInbox)bell();
-    else if(!previous){
-
-      if(!modal.open&&window.Notification?.permission==='default'&&'PushManager' in window&&!pref('pushChoice.'+data.me.pid)&&!pref('pushAsked.'+data.me.pid)){
-        pref('pushAsked.'+data.me.pid,'1');bell();
-      }
-    }
     message('#warning','');message('#login-error','');
     if(patch.page)window.scrollTo(0,0);
     return true;
@@ -218,6 +212,7 @@ async function login(p){
   $('#password').value='';
   close();s=initial();
   await load();
+  if(data&&token===response.token&&!modal.open)askFirstPush();
 }
 function go(page,patch={}){
   if(!data||!canOpen(data,page))return toast('ไม่มีสิทธิ์เข้าถึงหน้านี้');
@@ -317,6 +312,21 @@ async function setDetail(el){
     }
   }catch{el.checked=false;toast('บันทึกการแสดงชื่อไม่สำเร็จ');}
 }
+function askFirstPush(){
+  const pid=data.me.pid;
+  if(pref('pushChoice.'+pid)||pref('pushOwner')===pid||pref('firstPush.'+pid)||
+    !('serviceWorker' in navigator)||!window.Notification||Notification.permission==='denied'||
+    !('PushManager' in window||'pushManager' in (window.ServiceWorkerRegistration?.prototype||{})))return;
+  open('เปิดแจ้งเตือนการลงเวลาไหม?',
+    '<p>เมื่อสแกนสำเร็จ TimeFlow จะแจ้งเตือนบนเครื่องนี้ แม้ปิดแอปหรือล็อกหน้าจอ</p>'+
+    '<p>เปลี่ยนใจได้ที่เมนูกระดิ่ง และเลือกแสดงชื่อบนหน้าจอล็อกได้ที่นั่น</p>'+
+    '<input hidden type="checkbox" id="scanPush" checked disabled>'+
+    '<p id="pushStatus" role="status">กำลังตรวจสอบอุปกรณ์…</p>'+
+    '<div class="stack"><button type="button" class="button" id="confirmPush" data-act="firstEnable" disabled>เปิดแจ้งเตือน</button>'+
+    '<button type="button" class="button quiet" id="firstSkip" data-act="firstSkip">ยังไม่เปิด</button></div>','firstPush');
+  pref('firstPush.'+pid,'1');
+  prepareScanPush();
+}
 async function prepareScanPush(){
   const el=$('#scanPush'), status=$('#pushStatus'), session=token;
   if(!el)return;
@@ -330,6 +340,13 @@ async function prepareScanPush(){
     const bytes=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
     el.pushConfig={reg,bytes};
     const active=!!(sub&&result.registered&&Notification.permission==='granted');
+    if(modal.dataset.view==='firstPush'){
+      if(active){pref('pushOwner',data.me.pid);pref('pushChoice.'+data.me.pid,'on');close();return;}
+      status.textContent=Notification.permission==='default'?'เมื่อเครื่องขอสิทธิ์ ให้เลือก “อนุญาต”':'';
+      el.disabled=false;
+      $('#confirmPush').disabled=false;
+      return;
+    }
     el.checked=active||(pref('pushChoice.'+data.me.pid)!=='off'&&Notification.permission!=='denied');
     $('#confirmPush').hidden=active||!el.checked;
     const detail=$('#pushDetail');
@@ -612,6 +629,17 @@ document.addEventListener('change',async ev=>{
   }
 });
 const actions={
+  firstSkip:()=>{if(data){pref('pushChoice.'+data.me.pid,'off');close();}},
+  firstEnable:async()=>{
+    const el=$('#scanPush'),skip=$('#firstSkip');
+    if(!data||!el?.pushConfig||el.disabled)return;
+    skip.disabled=true;
+    await scanPush(el);
+    if(!el.isConnected)return;
+    if(el.checked&&data&&pref('pushOwner')===data.me.pid){close();toast('เปิดแจ้งเตือนการลงเวลาแล้ว');return;}
+    skip.disabled=false;
+    if(Notification.permission!=='denied'){$('#confirmPush').hidden=false;el.checked=true;}
+  },
   confirmPush:()=>scanPush($('#scanPush')),
   help:()=>open('วิธีใช้งาน TimeFlow','<ol><li>เข้าสู่ระบบด้วยรหัสบุคลากร 5 หลักและรหัสผ่านเดิม หรือขอรหัสเปิดใช้งานจากผู้ดูแล</li><li>สแกนที่เครื่องของโรงเรียน แล้วตรวจเวลาเข้าออกในเมนู “ของฉัน”</li><li>แตะรูปกระดิ่งเพื่อดูรายการใหม่และทำเครื่องหมายว่าอ่านแล้ว</li><li>หากเวลาคลาดเคลื่อน แจ้งผู้ดูแลพร้อมวันที่และเวลาที่สแกน</li></ol>'),
   forgot:()=>open('ลืมรหัสผ่าน','<p>ติดต่อผู้ดูแลระบบของโรงเรียนเพื่อยืนยันตัวตนและขอรหัสเปิดใช้งานใหม่สำหรับบัญชีบุคลากร จากนั้นตั้งรหัสผ่าน TimeFlow ใหม่ได้ที่นี่</p>'+btn('activate','เปิดใช้งานบัญชี','lock','primary wide')),
