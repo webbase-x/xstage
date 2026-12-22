@@ -293,36 +293,60 @@ async function stopPush(session){
   }
   pref('pushOwner',null);
 }
+async function prepareScanPush(){
+  const el=$('#scanPush'), status=$('#pushStatus'), session=token;
+  if(!el)return;
+  const timeout=setTimeout(()=>{if(el.disabled&&el.isConnected)status.textContent='ยังเชื่อมระบบแจ้งเตือนไม่ได้ โปรดปิดแอปแล้วเปิดจากไอคอน TimeFlow อีกครั้ง';},12000);
+  try{
+    const reg=await pushRegistration();
+    const sub=await reg.pushManager.getSubscription();
+    const result=await pushDevice(session,sub?.endpoint||null,null);
+    if(!el.isConnected||token!==session)return;
+    const key=result.key;
+    const bytes=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+    el.pushConfig={reg,bytes};
+    el.checked=!!(sub&&result.registered&&Notification.permission==='granted');
+    pref('pushOwner',el.checked?data.me.pid:null);
+    status.textContent=el.checked?'ลงทะเบียนเครื่องนี้แล้ว รับแจ้งเตือนได้แม้ปิดแอป':Notification.permission==='denied'?'เปิดสิทธิ์ที่ การตั้งค่า → การแจ้งเตือน → TimeFlow แล้วกลับมาเปิดอีกครั้ง':'ยังไม่ได้ลงทะเบียน แตะช่องด้านบนแล้วเลือกอนุญาต';
+    el.disabled=false;
+  }catch(err){
+    status.textContent=err.code==='expired'?'กรุณาเข้าสู่ระบบอีกครั้ง':'ตรวจสถานะไม่ได้ โปรดตรวจอินเทอร์เน็ตแล้วเปิดกระดิ่งอีกครั้ง';
+  }finally{clearTimeout(timeout);}
+}
 async function scanPush(el){
-  const session=token, pid=data.me.pid, on=el.checked;
+  const session=token, pid=data.me.pid, on=el.checked, status=$('#pushStatus');
   el.disabled=true;
   try{
     if(on){
-      if(await Notification.requestPermission()!=='granted')throw Error();
-      const reg=await pushRegistration();
-      const {key}=await pushDevice(session);
-      if(!key||token!==session)throw Error();
-      const bytes=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+      const {reg,bytes}=el.pushConfig;
+      status.textContent='กำลังขอรับแจ้งเตือนจากอุปกรณ์…';
       const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
       if(token!==session){await sub.unsubscribe();return;}
-      await pushDevice(session,sub.endpoint,true);
+      status.textContent='กำลังลงทะเบียนกับ TimeFlow…';
+      const result=await pushDevice(session,sub.endpoint,true);
       if(token!==session){await sub.unsubscribe();return;}
+      if(!result.registered)throw Error();
       pref('pushOwner',pid);
-    }else await stopPush(session);
-    toast(on?'เปิดแจ้งเตือนการสแกนแล้ว':'ปิดแจ้งเตือนการสแกนแล้ว');
-  }catch{
+      status.textContent='ลงทะเบียนเครื่องนี้แล้ว รับแจ้งเตือนได้แม้ปิดแอป';
+    }else{
+      await stopPush(session);
+      status.textContent='ปิดรับการแจ้งเตือนแล้ว';
+    }
+  }catch(err){
     el.checked=!on;
-    if(el.isConnected)message('#modal-error','ตั้งค่าไม่สำเร็จ ตรวจอินเทอร์เน็ตและสิทธิ์การแจ้งเตือน แล้วลองอีกครั้ง');
+    status.textContent=Notification.permission==='denied'?'เปิดสิทธิ์ที่ การตั้งค่า → การแจ้งเตือน → TimeFlow แล้วลองอีกครั้ง':err.code==='expired'?'กรุณาเข้าสู่ระบบใหม่':err.code?'เซิร์ฟเวอร์ลงทะเบียนไม่สำเร็จ ('+err.code+') โปรดลองอีกครั้ง':'อุปกรณ์ไม่อนุญาตให้ลงทะเบียน ('+err.name+') เปิดจากไอคอนบนหน้าจอโฮมแล้วลองอีกครั้ง';
   }finally{el.disabled=false;}
 }
 function bell(){
   const enabled=wantNative();
   const optIn='Notification' in window&&'serviceWorker' in navigator;
+  const canPush=optIn&&('PushManager' in window||'pushManager' in (window.ServiceWorkerRegistration?.prototype||{}));
   open('การแจ้งเตือน','<p>รายการล่าสุดใน 7 วัน อัปเดตขณะเปิดแอป และตรวจอีกครั้งเมื่อกลับเข้ามา</p>'+
-    (optIn&&'PushManager' in window?'<label class="option"><input type="checkbox" id="scanPush" '+(pref('pushOwner')===data.me.pid&&Notification.permission==='granted'?'checked':'')+'>แจ้งเมื่อฉันสแกน แม้ล็อกหน้าจอหรือปิดแอป</label><p>ใช้กับเครื่องส่วนตัวเท่านั้น รับต่อจนกว่าจะปิดหรือกดออกจากระบบ</p>':'<p>บน iPhone/iPad ให้เปิดผ่าน Safari เลือกแชร์ → เพิ่มไปยังหน้าจอโฮม แล้วเปิดจากไอคอนเพื่อรับแจ้งเตือน</p>')+
-    (optIn&& !('PushManager' in window)?'<label class="option"><input type="checkbox" id="notify" '+(enabled?'checked':'')+'>แจ้งบนอุปกรณ์นี้ขณะเปิดแอป</label>':'')+
+    (canPush?'<label class="option"><input type="checkbox" id="scanPush" disabled>แจ้งเมื่อฉันสแกน แม้ล็อกหน้าจอหรือปิดแอป</label><p id="pushStatus" role="status">กำลังตรวจการลงทะเบียน…</p><p>ใช้กับเครื่องส่วนตัวเท่านั้น รับต่อจนกว่าจะปิดหรือกดออกจากระบบ</p>':'<p>บน iPhone/iPad ให้เปิดผ่าน Safari เลือกแชร์ → เพิ่มไปยังหน้าจอโฮม แล้วเปิดจากไอคอนเพื่อรับแจ้งเตือน</p>')+
+    (optIn&&!canPush?'<label class="option"><input type="checkbox" id="notify" '+(enabled?'checked':'')+'>แจ้งบนอุปกรณ์นี้ขณะเปิดแอป</label>':'')+
     '<div class="row inbox-tools"><small>สูงสุด 60 รายการ</small>'+btn('read','อ่านทั้งหมด','check','quiet',unread(data).length?'':'disabled')+
     '</div><div id="inbox">'+notifications(data)+'</div>','bell');
+  prepareScanPush();
 }
 async function mark(ids){
   if(!ids.length||!data)return;
