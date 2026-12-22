@@ -47,18 +47,22 @@ for (const icon of manifest.icons || []) {
   assert.ok(icon.src && !icon.src.startsWith('/'), 'manifest icon path must be relative');
   assert.ok(exists(path.join('timeflow', icon.src)), 'manifest icon is missing: ' + icon.src);
 }
-assert.ok(sw.includes("const cacheKey = prefix+'1.2.3';"), 'service worker cache version must be bumped');
+assert.ok(sw.includes("const cacheKey = prefix+'1.2.4';"), 'service worker cache version must be bumped');
 assert.match(app, /showNotification\('X-Stage TimeFlow'/);
 assert.match(app, /ติดตั้ง X-Stage TimeFlow/);
 assert.doesNotMatch(views, /leave:\['leave','การลา'\]|data-page="leave"|function leaves\(/,
   'leave must not create a separate bottom-navigation page');
 assert.match(views, /function leavePanel\(/, 'leave management must be embedded in the main pages');
 assert.match(views, /leavePanel\(d,s\)/, 'overview must show leave management');
-assert.match(views, /leavePanel\(d,s,true\)/, 'My Time must show personal leave records');
+const myTime = views.slice(views.indexOf('function history(d,s,rows){'), views.indexOf('function people(d,s){'));
+assert.doesNotMatch(myTime, /leavePanel|บันทึกการลา|ระบุวันลา/, 'My Time must not include self leave entry');
+assert.match(views.slice(views.indexOf('function overview(d,s,rows) {'), views.indexOf('function personal(d,s,rows)')), /leavePanel\(d,s\)/, 'Overview must retain leave management');
 assert.match(app, /function editLeave\(|rpc\('leave'/, 'leave creation and editing must remain available');
 assert.match(day, /ประเภทลา|base\.type/, 'daily management must retain leave classification');
 assert.match(settings, /section\('leaves'|case 'leaves'|leave_types/, 'leave type settings must remain available');
-assert.match(html, /class="version">v1\.1\.3/, 'visible app version must be present');
+assert.match(html, /class="version">v1\.1\.4/, 'visible app version must be present');
+assert.match(app, /window\.addEventListener\('beforeunload'/, 'warn before navigation while a save is in flight');
+assert.match(app, /saving=true;[\s\S]*?saving=false;/, 'track in-flight saves');
 
 
 // Check every local HTML reference resolves under /xstage/timeflow/, never at the site root.
