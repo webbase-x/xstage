@@ -1,7 +1,7 @@
 // Only cache this app's static files. No RPC, account data or shared parent caches.
 const base = self.registration.scope;
 const prefix = 'timeflow-' + new URL(base).pathname + '-';
-const cacheKey = prefix+'1.2.1';
+const cacheKey = prefix+'1.2.2';
 const shell = ['','index.html','app.webmanifest','style.css','app.js','views.js','logic.js','icons.js','api.js',
   'reports.js','reports.css','buddhist.js','settings.js','day.js','assets/thsarabunnew.ttf','assets/thsarabunnew-bold.ttf',
   'assets/mark.svg','assets/songkhla.svg','assets/NotoSansThai-Regular.ttf','assets/NotoSansThai-Bold.ttf','assets/icon-192.png','assets/icon-512.png']
