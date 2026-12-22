@@ -44,3 +44,5 @@ export async function settings(code,payload={op:'read'}) {
   if(!Number.isInteger(value?.revision)) throw failure(typeof value==='string'?value:'denied');
   return value;
 }
+
+export const pushDevice=(token,endpoint=null,enable=false)=>post('tf_device',{token,endpoint,enable});
