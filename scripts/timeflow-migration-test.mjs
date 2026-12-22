@@ -47,17 +47,18 @@ for (const icon of manifest.icons || []) {
   assert.ok(icon.src && !icon.src.startsWith('/'), 'manifest icon path must be relative');
   assert.ok(exists(path.join('timeflow', icon.src)), 'manifest icon is missing: ' + icon.src);
 }
-assert.ok(sw.includes("const cacheKey = prefix+'1.2.2';"), 'service worker cache version must be bumped');
+assert.ok(sw.includes("const cacheKey = prefix+'1.2.3';"), 'service worker cache version must be bumped');
 assert.match(app, /showNotification\('X-Stage TimeFlow'/);
 assert.match(app, /ติดตั้ง X-Stage TimeFlow/);
 assert.doesNotMatch(views, /leave:\['leave','การลา'\]|data-page="leave"|function leaves\(/,
-  'leave page and homepage leave shortcut must be removed');
-assert.doesNotMatch(app, /function editLeave|rpc\('leave'|data-act="edit-leave"/,
-  'the app must not create or edit leave records');
-assert.doesNotMatch(day, /ประเภทลา|row\.types|base\.type/,
-  'day editor must not provide leave classification');
-assert.doesNotMatch(settings, /section\('leaves'|case 'leaves'|leave_types/,
-  'leave type administration must be removed');
+  'leave must not create a separate bottom-navigation page');
+assert.match(views, /function leavePanel\(/, 'leave management must be embedded in the main pages');
+assert.match(views, /leavePanel\(d,s\)/, 'overview must show leave management');
+assert.match(views, /leavePanel\(d,s,true\)/, 'My Time must show personal leave records');
+assert.match(app, /function editLeave\(|rpc\('leave'/, 'leave creation and editing must remain available');
+assert.match(day, /ประเภทลา|base\.type/, 'daily management must retain leave classification');
+assert.match(settings, /section\('leaves'|case 'leaves'|leave_types/, 'leave type settings must remain available');
+assert.match(html, /class="version">v1\.1\.3/, 'visible app version must be present');
 
 
 // Check every local HTML reference resolves under /xstage/timeflow/, never at the site root.
