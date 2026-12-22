@@ -18,6 +18,26 @@ export function canOpen(d,page){
 export const roles = level=>({1:'ผู้ดูแลระบบ',2:'ผู้จัดการ'})[level]||'บุคลากร';
 export const btn=(act,label,symbol='',type='',extra='')=>
   '<button type="button" class="button '+type+'" data-act="'+act+'" '+extra+'>'+(symbol?icon(symbol):'')+e(label)+'</button>';
+function leaveRows(d,s,own=false){
+  return d.leaves.filter(l=>(!own||l.pid===d.me.pid)&&
+    (s.page!=='home'||l.date===d.from)&&
+    (!s.q||match(d.people.find(p=>p.pid===l.pid),s.q)));
+}
+function leavePanel(d,s,own=false){
+  const items=leaveRows(d,s,own);
+  const editable=manager(d);
+  const head=own?['วันที่','ประเภท','สถานะ']:['วันที่','ชื่อบุคลากร','ประเภท','สถานะ'];
+  if(editable)head.push('จัดการ');
+  const rows=items.map(l=>{
+    const person=d.people.find(p=>p.pid===l.pid);
+    const cells=own?[thai(l.date),e(l.type),badge(leaveStatus(l.status),l.status==='approved'?'complete':l.status==='pending'?'partial':'late')]:
+      [thai(l.date),e(person?.name||l.pid),e(l.type),badge(leaveStatus(l.status),l.status==='approved'?'complete':l.status==='pending'?'partial':'late')];
+    if(editable)cells.push(circular('edit-leave','edit','แก้ไขรายการลา','data-id="'+e(l.id)+'"'));
+    return cells;
+  });
+  const actions=editable?btn('edit-leave','บันทึกการลา','plus','primary'):'';
+  return box(own?'การลาของฉัน':'การลาและภารกิจ',table(head,rows,'ไม่มีรายการลาในช่วงนี้'),actions);
+}
 export const circular=(act,name,label,extra='')=>btn(act,'',name,'circle','aria-label="'+e(label)+'" title="'+e(label)+'" '+extra);
 export const badge=(value,color='')=>'<span class="badge '+color+'">'+e(value)+'</span>';
 export const options=(items,v)=>items.map(([k,x])=>'<option value="'+e(k)+'" '+(v===k?'selected':'')+'>'+e(x)+'</option>').join('');
@@ -126,7 +146,7 @@ function dateNav(s) {
 }
 const monthNav=s=>'<input class="month" aria-label="เลือกเดือน" id="month" type="month" value="'+e(s.month)+'">';
 function stats(rows,s){
-  return '<div class="stats">'+[['','บุคลากร','users'],['complete','ลงเวลาครบ','check'],['partial','เวลาไม่ครบ','clock'],['empty','ยังไม่ลงเวลา','user']]
+  return '<div class="stats">'+[['','บุคลากร','users'],['complete','ลงเวลาครบ','check'],['partial','เวลาไม่ครบ','clock'],['empty','ยังไม่ลงเวลา','user'],['leave','ลา / ภารกิจ','leave']]
     .map(([k,label,i])=>'<button class="stat '+(k||'all')+' '+check(s.filter,k)+'" data-act="filter" data-filter="'+k+'" aria-pressed="'+(s.filter===k)+'"><span class="tile">'+icon(i)+'</span><span>'+label+'<strong>'+(k?rows.filter(r=>r.kind===k).length:rows.length)+'</strong></span></button>').join('')+'</div>';
 }
 const printHeading=(d,title)=>'<div class="print-title"><h2>'+e(d.cfg.school_name)+'</h2>'+e(title)+'</div>';
@@ -138,9 +158,10 @@ function overview(d,s,rows) {
     '<div class="line summary-line">'+hub(d)+'<small>อัปเดต '+thai(s.sync,'clock')+' น.</small>'+
     (canSeeGaps(d)?btn('go','ผู้ไม่มีข้อมูลการลงเวลา','users','link','data-page="gaps"'):'')+'</div>'+
     stats(rows,s)+printHeading(d,'บัญชีลงเวลา '+thai(d.from,'full'))+
-    box('รายการลงเวลา',find(s,[['','ทุกสถานะ'],...Object.entries(states).filter(([key])=>key!=='leave'),['late','มาสาย'],['early','กลับก่อนเวลา']])+
+    box('รายการลงเวลา',find(s,[['','ทุกสถานะ'],...Object.entries(states),['late','มาสาย'],['early','กลับก่อนเวลา']])+
       '<div class="results">'+scanStrip(d,s,selected)+times(d,selected)+'</div>',
       '<div class="buttons">'+reportActions(true)+'</div>')+
+    leavePanel(d,s)+
     '<p class="hint">นับเฉพาะบุคลากรที่ปฏิบัติงานในวันที่เลือก'+(except?' · ยกเว้น '+except+' คน':'')+' · มาสายหลัง '+e(d.cfg.Late||'08:30')+' น. · กลับก่อน '+e(d.cfg.early_leave||'16:30')+' น. · สถานะเดิมยังคงแสดงในประวัติย้อนหลัง</p>'+sign(d);
 }
 function personal(d,s,rows){
@@ -151,6 +172,7 @@ function personal(d,s,rows){
     '<div class="punches"><span>เวลาเข้า<b>'+short(r?.t?.in)+'</b></span><span>เวลาออก<b>'+short(r?.t?.out)+'</b></span></div>'+
     '<p>'+(r?.l||r?.note?info(r):'อัปเดต '+thai(s.sync,'clock')+' น.')+'</p></section>'+
     box('บัญชีของฉัน','<div class="shortcuts">'+btn('go','ดูประวัติลงเวลา','clock','quiet','data-page="history"')+'</div>')+'</div>'+
+    leavePanel(d,s,true)+
     box('ความเคลื่อนไหวล่าสุด',scanStrip(d,s,rows)+notifications(d,recent),btn('bell','ดูทั้งหมด','bell','quiet'));
 }
 function history(d,s,rows){
@@ -161,6 +183,7 @@ function history(d,s,rows){
     printHeading(d,'ประวัติการลงเวลา '+d.me.name+' · '+thai(d.from,'month'))+
     box(thai(d.from,'month'),scanStrip(d,s,records)+times(d,records,true),'<div class="buttons">'+
       (manager(d)?btn('pick-day','จัดการวันที่','calendar','quiet','aria-haspopup="dialog"'):'')+reportActions()+'</div>')+
+    leavePanel(d,s,true)+
     '<p class="hint">แสดงวันที่มีบันทึกเวลา รายการลงเวลาและหมายเหตุ'+(manager(d)?' · ใช้ “จัดการวันที่” เพื่อเลือกวันที่ยังไม่มีรายการ':'')+'</p>';
 }
 function people(d,s){
