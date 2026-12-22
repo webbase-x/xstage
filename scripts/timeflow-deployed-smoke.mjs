@@ -30,8 +30,20 @@ try {
   });
   page.on('pageerror', error => pageErrors.push(String(error)));
 
-  const main = await page.goto(base, { waitUntil: 'networkidle', timeout: 90000 });
-  assert.equal(main?.status(), 200, 'TimeFlow public index must return HTTP 200');
+  let main = null;
+  let ready = false;
+  let lastNavigationError = null;
+  for (let attempt = 0; attempt < 36; attempt++) {
+    try {
+      main = await page.goto(base, { waitUntil: 'networkidle', timeout: 30000 });
+      ready = main?.status() === 200 && /^X-Stage TimeFlow/.test(await page.title());
+      if (ready) break;
+    } catch (error) {
+      lastNavigationError = String(error);
+    }
+    await page.waitForTimeout(5000);
+  }
+  assert.ok(ready, 'TimeFlow site must become HTTP 200 after Pages publish; last error: ' + (lastNavigationError || main?.status()));
   assert.match(await page.title(), /^X-Stage TimeFlow/);
   await page.locator('#login').waitFor({ state: 'visible' });
   await page.evaluate(async () => { if (document.fonts) await document.fonts.ready; });
