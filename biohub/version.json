@@ -1,0 +1,8 @@
+{
+  "product": "X-Stage BioHub",
+  "version": "1.6.9",
+  "download_url": "https://github.com/webbase-x/xstage/raw/refs/heads/main/biohub/downloads/X-Stage-BioHub-v1.6.9-Setup-x64.exe",
+  "sha256": "1e372589d17558bf7f5c7e3549d28b447c58b967ada41a181566325173d351bd",
+  "size_bytes": 10577149,
+  "notes": "เพิ่มวิธีรับรหัส Sender ในแอป คัดลอกคำสั่ง SQL เปิด Supabase SQL Editor และตรวจสอบอัปเดตแบบกดเอง"
+}
