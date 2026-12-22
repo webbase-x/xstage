@@ -14,7 +14,7 @@ const messages = {
   server:'โหลดข้อมูลไม่สำเร็จ โปรดลองใหม่อีกครั้ง',
   reload:'มีการแก้ไขค่าจากที่อื่น กรุณาปิดหน้าต่างแล้วโหลดใหม่',
   bad_mapping:'ไม่พบรหัสบุคลากรในทะเบียน กรุณาตรวจรายการจับคู่',
-  denied:'กรุณาตรวจรหัสตั้งค่า BioHub อีกครั้ง',
+  denied:'กรุณาตรวจรหัสตั้งค่า Cloud ADMS อีกครั้ง',
 };
 function failure(code) {
   return Object.assign(new Error(messages[code] || messages.server), {code});

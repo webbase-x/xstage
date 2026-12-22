@@ -4,7 +4,7 @@ import {reportView} from './reports.js';
 import {settingsView} from './settings.js';
 export const pages={
   home:['home','ภาพรวม'],history:['clock','ของฉัน'],leave:['leave','การลา'],
-  report:['report','รายงาน'],people:['users','บุคลากร'],device:['device','BioHub'],settings:['gear','ตั้งค่า']
+  report:['report','รายงาน'],people:['users','บุคลากร'],device:['device','Cloud ADMS'],settings:['gear','ตั้งค่า']
 };
 export const manager = d=>[1,2].includes(d.me.level);
 export const admin = d=>d.me.level===1;
@@ -244,10 +244,10 @@ function gaps(d,s){
 }
 function device(d){
   const h=d.hub;
-  const cards='<div class="cards">'+box('สถานะ Cloud ADMS','<dl><dt>หมายเลขเครื่อง</dt><dd>•••• '+e(h?.suffix)+'</dd><dt>ติดต่อครั้งล่าสุด</dt><dd>'+thai(h?.seen,'stamp')+'</dd><dt>เริ่มรับข้อมูล</dt><dd>'+thai(h?.start)+'</dd></dl>',hub(d))+
+  const cards='<div class="cards">'+box('สถานะ Cloud ADMS','<dl><dt>ช่องทางรับข้อมูล</dt><dd>HTTPS · Supabase</dd><dt>หมายเลขเครื่อง</dt><dd>•••• '+e(h?.suffix)+'</dd><dt>ติดต่อครั้งล่าสุด</dt><dd>'+thai(h?.seen,'stamp')+'</dd><dt>เริ่มรับข้อมูล</dt><dd>'+thai(h?.start)+'</dd></dl>',hub(d))+
     box('เกณฑ์รับเวลา','<div class="textblock">'+scanRule+'</div>',btn('hub','ตั้งค่าและจับคู่ PIN','device','quiet'))+'</div>';
   const scanRows=d.scans.map(x=>[thai(x.scanned,'stamp'),e(x.pin),e(d.people.find(p=>p.pid===x.pid)?.name||x.pid),x.result==='ok'?badge('รับแล้ว','complete'):badge('ต้องตรวจสอบ','partial')]);
-  return heading('X-Stage BioHub','Cloud ADMS · v1.6.5',btn('go','ตั้งค่าระบบ','gear','','data-page="settings"'))+cards+
+  return heading('เครื่องสแกน','Cloud ADMS · รับข้อมูลตรงจากเครื่องโดยไม่ต้องเปิดคอมพิวเตอร์',btn('go','ตั้งค่าระบบ','gear','','data-page="settings"'))+cards+
     box('ประวัติสแกนล่าสุด',table(['วันและเวลา','PIN','ชื่อบุคลากร','ผลการรับ'],scanRows,'ยังไม่มีรายการจากเครื่องนี้'),'<small>สูงสุด 30 รายการ</small>')+
     '<p class="hint">รายการที่ต้องตรวจสอบยังคงเวลาเดิมไว้ ตรวจเทียบได้ที่ภาพรวมรายวัน · รายงานฉบับเต็มใช้ข้อมูลจากทะเบียนลงเวลา</p>';
 }

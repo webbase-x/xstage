@@ -449,12 +449,12 @@ function editConfig(section){
   modal.dataset.section=section;
 }
 function hubLogin(){
-  open('ตั้งค่า BioHub','<p>ใช้รหัสตั้งค่า admin_code ของโครงการ รหัสนี้จะถูกล้างเมื่อปิดหน้าต่าง</p>'+
+  open('ตั้งค่า Cloud ADMS','<p>ใช้รหัสตั้งค่า admin_code ของโครงการ รหัสนี้จะถูกล้างเมื่อปิดหน้าต่าง</p>'+
     form('hub-read',field('รหัสตั้งค่า','code','','password','required autocomplete="off"'),'โหลดการตั้งค่า'));
 }
 function configure(c,code){
   hubRevision=c.revision;
-  open('ตั้งค่า BioHub',form('hub-save',
+  open('ตั้งค่า Cloud ADMS',form('hub-save',
     field('รหัสตั้งค่า','code','','password','required autocomplete="off"')+
     field('หมายเลขเครื่อง (SN)','serial',c.serial,'text','required maxlength="48" pattern="[a-zA-Z0-9_\\-]{3,48}"')+
     // Preserve the required legacy RPC parameter without offering an inactive cutoff setting.

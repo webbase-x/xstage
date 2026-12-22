@@ -40,7 +40,7 @@ export function settingsView(d){
       <section class="panel"><div class="head"><h2>การลงเวลาและการลา</h2></div>
       ${section('work','clock',`มาสายหลัง ${late} น. · กลับก่อน ${early} น.`)}
       ${section('leaves','leave',list(cfg.leave_types).length+' ประเภท · ใช้ในทะเบียนการลา','violet')}
-      ${setting('device','เครื่องสแกน BioHub',`${online?'ออนไลน์':hub?.enabled?'ออฟไลน์':'หยุดรับข้อมูล'} · สถานะเครื่องและการจับคู่ PIN`,'data-act="go" data-page="device"','teal')}
+      ${setting('device','เครื่องสแกน Cloud ADMS',`${online?'ออนไลน์':hub?.enabled?'ออฟไลน์':'หยุดรับข้อมูล'} · สถานะเครื่องและการจับคู่ PIN`,'data-act="go" data-page="device"','teal')}
       </section>
       <section class="panel"><div class="head"><h2>หัวรายงานและข้อมูลบุคลากร</h2></div>
       ${section('identity','file',cfg.signer_name?'ผู้ลงนาม · '+cfg.signer_name:'ชื่อโรงเรียน ชื่อและตำแหน่งผู้ลงนาม','teal')}
