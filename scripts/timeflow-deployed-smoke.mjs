@@ -160,7 +160,7 @@ try {
         const device={label:'Test',serial:'TEST123',enabled:true,since:date,revision:1,mapping:{},jobs:[],recent:0,online:true,info:{VOLUME:"23",WorkCode:"0",optionTimes:{VOLUME:new Date().toISOString(),WorkCode:new Date().toISOString()},optionsAt:new Date().toISOString()}};
         if(p.action==='plan')return Response.json({rev:0});
         if(p.action==='saveplan')return Response.json({rev:p.rev+1,plan:p.plan});
-        if(p.action==='users')return Response.json({complete:true,snapshot:123,synced:new Date().toISOString(),users:[{pin:'123',name:'Tester',role:0,hascard:false},{pin:'456',name:'Admin',role:14,selfAdmin:false},{pin:'789',name:'Owner',role:14,selfAdmin:true,hascard:false}]});
+        if(p.action==='users')return Response.json({complete:true,snapshot:123,synced:new Date().toISOString(),users:[{pin:'123',name:'Tester',role:0,hascard:false,fingers:[3,4,5,6]},{pin:'456',name:'Admin',role:14,selfAdmin:false},{pin:'789',name:'Owner',role:14,selfAdmin:true,hascard:false}]});
         if(p.action==='records')return Response.json({rows:[]});
         window.lastScanner=p;
         return Response.json(p.action==='list'?{devices:[device]}:device);
@@ -293,6 +293,15 @@ try {
         await pick.click();
         await test.locator('#device-tool').waitFor();
         assert.equal(await test.locator('#device-tool [name=pin]').inputValue(),'123');
+        if(kind==='enrollfp'){
+          assert.deepEqual(await test.locator('.fp-used input:disabled').evaluateAll(xs=>xs.map(x=>Number(x.value))),[3,4,5,6]);
+          assert.equal(await test.locator('.fp-slot-3 span').evaluate(x=>getComputedStyle(x).backgroundColor),'rgb(23, 128, 58)');
+          await test.locator('.fp-slot-0 input').click();
+          assert.equal(await test.locator('.fp-slot-0 span').evaluate(x=>getComputedStyle(x).backgroundColor),'rgb(21, 91, 196)');
+          assert.equal(await test.locator('#device-tool').evaluate(el=>new FormData(el).get('fid')),'0');
+          assert.equal(await test.locator('.fp-used input:disabled').count(),4);
+          console.log('PASS: enrolled slots green and locked, selected slot blue.');
+        }
         await test.locator('#scanner-page .title [data-act="scannerBack"]').click();
         await test.locator('#directory-filter').waitFor();
       }

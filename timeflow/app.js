@@ -687,7 +687,7 @@ async function remotePeople({index='0'}={}){
   const card=x=>x.hascard==null?'เครื่องยังไม่รายงานสถานะบัตร':x.hascard?'มีบัตร':'ไม่มีบัตร';
   $('#dir-export').onclick=()=>scannerCSV([['PIN','ชื่อบนเครื่อง','สิทธิ์','รหัสบุคลากร','ชื่อในทะเบียน','บัตร'],...rows.map(x=>[x.pin,x.name,deviceRoles[x.role]||'ไม่ระบุ',x.pid||'',x.person||'',card(x)])],'roster-'+sn);
   root.classList.toggle('mb-compact',pref('rosterLayout.'+sn)==='compact');
-  root.innerHTML='<p>'+rows.length+' รายการ</p>'+rows.map(x=>'<details class="mb-row"><summary><span class="mb-identity"><b>'+e(x.pin)+'</b><strong>'+e(x.name||'ไม่มีชื่อ')+'</strong></span></summary><p>'+e(deviceRoles[x.role]||'ไม่ระบุสิทธิ์')+'<br>'+e(x.pid?x.pid+' '+x.person:'ยังไม่พบในทะเบียน')+'<br>'+card(x)+'</p>'+
+  root.innerHTML='<p>'+rows.length+' รายการ</p>'+rows.map(x=>'<details class="mb-row"><summary><span class="mb-identity"><b>'+e(x.pin)+'</b><strong>'+e(x.name||'ไม่มีชื่อ')+'</strong></span></summary><p>'+e(deviceRoles[x.role]||'ไม่ระบุสิทธิ์')+'<br>'+e(x.pid?x.pid+' '+x.person:'ยังไม่พบในทะเบียน')+'<br>'+card(x)+'<br>ลายนิ้วมือ · '+e(fingerSummary(x))+'</p>'+
   (index==='0'?personActions(x,writable):'')+'</details>').join('');
  };
  filter.oninput=draw;view.onchange=draw;sort.onchange=()=>{pref('deviceOrder',sort.value);draw()};draw();
@@ -719,7 +719,7 @@ async function personOnScanner({pin}={}){
  '<input type="hidden" name="snapshot" value="'+e(directory.snapshot)+'"><input type="hidden" name="before" value="'+e(old?.name||'')+'">'+
  field('เลขที่ผู้ใช้ (PIN)','pin',pin||'','text','required inputmode="numeric" pattern="[0-9]{1,9}" '+(pin?'readonly':''))+
  field('ชื่อ','name',old?.name||'','text','required maxlength="17"')+
- '<dl class="mb-person-fields"><dt>กำหนดสิทธิ์</dt><dd>'+e(deviceRoles[old?.role??0])+'</dd><dt>แผนกใน TimeFlow</dt><dd>'+e(dept?.name||'ยังไม่กำหนด')+'</dd><dt>วิธีตรวจสอบ</dt><dd>ตรวจที่เครื่อง</dd><dt>ลายนิ้วมือ</dt><dd>ไม่มีข้อมูลจำนวนรายบุคคล</dd><dt>บัตร</dt><dd>'+(old?.hascard==null?'ยังไม่มีข้อมูล':old.hascard?'มีบัตร':'ไม่มีบัตร')+'</dd></dl>'+
+ '<dl class="mb-person-fields"><dt>กำหนดสิทธิ์</dt><dd>'+e(deviceRoles[old?.role??0])+'</dd><dt>แผนกใน TimeFlow</dt><dd>'+e(dept?.name||'ยังไม่กำหนด')+'</dd><dt>วิธีตรวจสอบ</dt><dd>ตรวจที่เครื่อง</dd><dt>ลายนิ้วมือ</dt><dd>'+e(pin?fingerSummary(old):'รอลงทะเบียน')+'</dd><dt>บัตร</dt><dd>'+(old?.hascard==null?'ยังไม่มีข้อมูล':old.hascard?'มีบัตร':'ไม่มีบัตร')+'</dd></dl>'+
  '<p>'+(pin?'ส่งเฉพาะการแก้ชื่อ เลือกลงทะเบียนนิ้ว ใบหน้า หรือบัตรจากหน้าผู้ใช้ทั้งหมด':'เพิ่มผู้ใช้แล้วให้อ่านรายชื่อใหม่ก่อนลงทะเบียนนิ้ว ใบหน้า หรือบัตร')+'</p>'+
  '<p>ใช้ภาษาไทย อังกฤษ ตัวเลข จุด ขีด และเว้นวรรค รวมไม่เกิน 17 ตัวอักษร การลงทะเบียนชีวมิติต้องใช้ตัวบุคคลที่เครื่อง</p>'+
  field('พิมพ์ SN เพื่อยืนยัน','confirm','','text','required autocomplete="off"'),'ตรวจสอบและส่งคำสั่ง'),{page:'devicePerson',sn,pin});
@@ -744,15 +744,22 @@ function toolButton(kind,pin=''){
  return btn('remoteTool',toolLabels[kind],kind==='enrollfp'?'finger':kind==='enrollface'?'user':'refresh','quiet','data-kind="'+kind+'" data-pin="'+e(pin)+'"');
 }
 const fingerNames=['นิ้วก้อยซ้าย','นิ้วนางซ้าย','นิ้วกลางซ้าย','นิ้วชี้ซ้าย','นิ้วโป้งซ้าย','นิ้วโป้งขวา','นิ้วชี้ขวา','นิ้วกลางขวา','นิ้วนางขวา','นิ้วก้อยขวา'];
-function fingerPicker(){
+function fingerSummary(x){
+ const ids=x?.fingers||[];
+ return ids.length?ids.length+' นิ้ว · หมายเลข '+ids.join(', '):'ยังไม่พบเลขนิ้วที่เครื่องรายงาน';
+}
+function fingerPicker(registered=[]){
+ const used=new Set(registered);
  const hand=right=>{
   const side=right?'มือขวา':'มือซ้าย';
   return '<div class="fp-hand"><div class="fp-drawing'+(right?' fp-right':'')+'"><div class="fp-palm" aria-hidden="true"></div>'+
    (right?[5,6,7,8,9]:[0,1,2,3,4]).map(id=>{
-    return '<label class="fp-digit fp-slot-'+id+'"><input type="radio" name="fid" required value="'+id+'" aria-label="'+id+' '+fingerNames[id]+'"><span aria-hidden="true"><b>'+id+'</b></span></label>';
+    const taken=used.has(id);
+    const title=id+' '+fingerNames[id]+(taken?' ลงทะเบียนแล้ว':'');
+    return '<label class="fp-digit fp-slot-'+id+(taken?' fp-used':'')+'" title="'+title+'"><input type="radio" name="fid" required '+(taken?'disabled ':'')+'value="'+id+'" aria-label="'+title+'"><span aria-hidden="true"><b>'+id+'</b></span></label>';
    }).join('')+'</div><strong>'+side+'</strong></div>';
  };
- return '<fieldset class="fp-pick"><legend>เลือกนิ้วที่ต้องการบันทึก</legend><div class="fp-hands">'+hand(false)+hand(true)+'</div><output id="fp-choice" aria-live="polite">แตะหมายเลขบนนิ้วที่ต้องการ</output><small>สีเขียวแสดงนิ้วที่เลือก โปรดตรวจที่เครื่องว่าช่องนี้ยังว่าง</small></fieldset>';
+ return '<fieldset class="fp-pick"><legend>เลือกนิ้วที่ต้องการบันทึก</legend><div class="fp-hands">'+hand(false)+hand(true)+'</div><div class="fp-key"><span>ลงทะเบียนแล้ว</span><span>กำลังเลือก</span></div><p class="fp-read">'+(used.size?'ลงทะเบียนแล้ว '+used.size+' นิ้ว · '+registered.join(', '):'ยังไม่พบเลขนิ้วที่เครื่องรายงาน')+'</p><output id="fp-choice" aria-live="polite">'+(used.size===10?'ลงทะเบียนครบทั้ง 10 นิ้วแล้ว':'แตะหมายเลขที่ต้องการลงทะเบียน')+'</output><small>สีขาวคือช่องที่ยังไม่พบข้อมูล กรุณาตรวจที่เครื่องก่อนบันทึก</small></fieldset>';
 }
 async function remoteTool({kind,pin}){
  const sn=selectedSN,c=await scanner('read',{serial:sn});
@@ -766,7 +773,7 @@ async function remoteTool({kind,pin}){
    if(!user||!roster.complete||(kind==='enrollcard'&&user.hascard!==false))throw Error('ต้องอ่านรายชื่อจากเครื่องใหม่');
    fields+='<div class="mb-row"><strong>'+e(user.name)+' · PIN '+e(pin)+'</strong><p>'+(kind==='enrollcard'?'ให้เจ้าของ PIN แตะบัตรที่เครื่องเมื่อขึ้นหน้าลงทะเบียน ตรวจว่าไม่มีบัตรเดิมก่อนส่ง คำสั่งนี้ไม่มีตัวเลือกป้องกันการเขียนทับ ระบบจะอ่านสถานะบัตรกลับโดยไม่เก็บเลขบัตร':'ให้เจ้าของ PIN อยู่หน้าเครื่องและพร้อมสแกน อุปกรณ์ต้องรองรับคำสั่งนี้ ระบบส่งคำสั่งโดยปิดการเขียนทับข้อมูลเดิม')+'</p></div>'+
     '<input type="hidden" name="snapshot" value="'+roster.snapshot+'"><input type="hidden" name="pin" value="'+e(pin)+'">'+
-    (kind==='enrollfp'?fingerPicker():'')+
+    (kind==='enrollfp'?fingerPicker(user.fingers):'')+
     '<label class="option"><input type="checkbox" required>ตรวจตัวบุคคลและรหัสตรงกันแล้ว</label>';
  }else if(kind==='auditday'){
    fields+=field('วันที่ตรวจสอบ','day',today(),'date','required min="'+c.since+'" max="'+today()+'"')+'<p>เปรียบเทียบจำนวนรายการทั้งวันกับข้อมูลที่รับแล้ว จำนวนเท่ากันยังไม่ยืนยันว่าครบทุกคน</p>';
@@ -777,6 +784,7 @@ async function remoteTool({kind,pin}){
  }else fields+='<p>ขอให้เครื่องตรวจและส่งข้อมูลใหม่ที่ยังค้างอยู่ ตรวจผลในประวัติคำสั่งและรายการลงเวลา</p>';
  if(!['auditday','sendnew'].includes(kind))fields+=field('พิมพ์ SN เพื่อยืนยัน','confirm','','text','required autocomplete="off"');
  scannerScreen(toolLabels[kind],form('device-tool',fields,'ส่งคำสั่ง'),{page:'remoteTool',sn,kind,pin});
+ if(kind==='enrollfp'&&!$('#device-tool [name=fid]:enabled'))$('#device-tool button[type=submit]').disabled=true;
  if(kind==='enrollfp')$('#device-tool .fp-pick').onchange=ev=>{
   const id=ev.target.value;
   $('#fp-choice').textContent='เลือก '+fingerNames[id]+' · หมายเลข '+id;
@@ -1154,7 +1162,7 @@ async function submit(id,p){
       if(!Object.hasOwn(toolLabels,kind))return;
       if(!['auditday','sendnew'].includes(kind)){
         if(p.confirm!==selectedSN)throw Error('SN ไม่ตรงกับเครื่องที่เลือก');
-        if(kind==='enrollfp'&&!/^[0-9]$/.test(p.fid))throw Error('กรุณาเลือกนิ้วที่ต้องการบันทึก');
+        if(kind==='enrollfp'&&(!/^[0-9]$/.test(p.fid)||!$('#device-tool [name=fid]:enabled:checked')))throw Error('กรุณาเลือกนิ้วที่ต้องการบันทึก');
         if(!reviewScanner('ยืนยัน'+toolLabels[kind]+(kind==='enrollfp'?' '+fingerNames[p.fid]+' (หมายเลข '+p.fid+')':'')+(p.pin?' สำหรับ PIN '+p.pin:'')+' ที่ '+selectedSN))return;
       }
       return queueScan(kind,p);

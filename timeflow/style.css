@@ -577,10 +577,11 @@ td .button.danger{white-space:normal}
 .fp-digit span{position:absolute;inset:0 6%;display:grid;place-items:center;border:2px solid #6385a9;border-radius:999px;color:#173d66;background:#f7fbff;font-size:17px;font-size:clamp(14px,4.3cqw,21px)}
 .fp-digit b{transform:rotate(calc(0deg - var(--tilt)));line-height:1}
 .fp-digit:hover span{background:#deeeff;border-color:#2964a7}
-.fp-digit input:checked+span{background:#17803a;color:white;border-color:#10642b;box-shadow:0 0 0 3px #19803c24}
+.fp-digit input:checked+span{background:#155bc4;color:white;border-color:#103e91;box-shadow:0 0 0 3px #175fc532}
+.fp-digit.fp-used input:disabled+span{background:#17803a;color:white;border-color:#10642b;box-shadow:0 0 0 3px #19803c24}
 .fp-digit input:focus-visible+span{outline:3px solid #165fc8;outline-offset:2px}
 #fp-choice{display:block;font-weight:600;padding:8px;color:#395671}
-.fp-pick:has(input:checked) #fp-choice{color:#116333;background:#e9f8ed;border-radius:10px}
+.fp-pick:has(input:checked) #fp-choice{color:#144f9b;background:#eaf3ff;border-radius:10px}
 .fp-pick small{display:block;margin-top:6px}
 .fp-digit.fp-slot-0{left:10%;top:30%;height:29%;--tilt:0deg}
 .fp-digit.fp-slot-1{left:29%;top:24%;height:37%;--tilt:3deg}
@@ -592,3 +593,11 @@ td .button.danger{white-space:normal}
 .fp-digit.fp-slot-7{left:52%;top:21%;height:41%;--tilt:-7deg}
 .fp-digit.fp-slot-8{left:71%;top:24%;height:37%;--tilt:-3deg}
 .fp-digit.fp-slot-9{left:90%;top:30%;height:29%;--tilt:0deg}
+
+#device-tool .fp-used input:disabled,#device-tool .fp-used{cursor:not-allowed}
+.fp-used span:after{content:'✓';position:absolute;top:68%;font-weight:bold;font-size:11px;line-height:1;transform:rotate(calc(0deg - var(--tilt)))}
+.fp-key{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;font-size:14px}
+.fp-key span{display:inline-flex;align-items:center;gap:6px}
+.fp-key span:before{content:'';width:12px;height:12px;border-radius:50%;background:#17803a}
+.fp-key span+span:before{background:#155bc4}
+.fp-pick .fp-read{color:#126435;font-weight:600;margin:9px auto 4px}
