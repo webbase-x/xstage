@@ -157,7 +157,8 @@ try {
     window.fetch=async(url,init)=>{
       const {op,p}=JSON.parse(init.body);
       if(op==='scanner'){
-        const device={label:'Test',serial:'TEST123',enabled:true,since:date,revision:1,mapping:{},jobs:[],recent:0};
+        const device={label:'Test',serial:'TEST123',enabled:true,since:date,revision:1,mapping:{},jobs:[],recent:0,online:true,info:{VOLUME:"23",optionsAt:new Date().toISOString()}};
+        if(p.action==='records')return Response.json({rows:[]});
         window.lastScanner=p;
         return Response.json(p.action==='list'?{devices:[device]}:device);
       }
@@ -182,7 +183,27 @@ try {
   assert.ok(await test.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
   await test.locator('#nav [data-page="device"]').click();
   await test.locator('#content [data-act="hub"]').click();
+  await test.locator('#modal [data-act="mbHome"]').click();
+  const tiles=test.locator('.mb-grid [data-act="mbPage"]');
+  await tiles.first().waitFor();
+  assert.equal(await tiles.count(),14);
+  for(let i=0;i<14;i++){
+    await tiles.nth(i).click();
+    await test.locator('#modal [data-act="mbHome"]').first().waitFor();
+    assert.ok(await test.locator('#modal').evaluate(m=>m.scrollWidth<=m.clientWidth+2));
+    if(i===4){
+      await test.locator('[data-key="VOLUME"]').click();
+      await test.locator('#mb-write').waitFor();
+      assert.equal(await test.locator('#mb-write input[name=value]').inputValue(),'23');
+      await test.locator('#modal .head [data-act="close"]').click();
+      await test.locator('#content [data-act="hub"]').click();
+    }
+    await test.locator('#modal [data-act="mbHome"]').first().click();
+  }
+  await tiles.first().waitFor();
+  await test.locator('#modal [data-act="hub"]').click();
   await test.locator('#modal [data-act="configure"]').click();
+  console.log('PASS: all 14 MB10-VL sections and read-before-write on mobile with a synthetic device.');
   await test.locator('#hub-save').waitFor();
   assert.equal(await test.locator('#hub-save input[type=password]').count(),0);
   assert.ok(await test.locator('#modal').evaluate(m=>m.scrollWidth<=m.clientWidth+2));

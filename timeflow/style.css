@@ -496,3 +496,16 @@ td .button.danger{white-space:normal}
 #modal[data-view=scanner] input,#modal[data-view=scanner] textarea{font-size:16px}
 #modal[data-view=scanner] h3{margin-top:16px}
 #modal[data-view=scanner] .buttons{gap:6px;display:flex;flex-wrap:wrap}
+
+#modal[data-view=scanner]{width:min(590px,95vw)}
+.mb-id{padding:15px 18px;background:#103c67;color:white;border-radius:16px}
+#modal .mb-id p{color:#e0f2ff;margin:2px 0}
+.mb-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:15px 0}
+.mb-grid .mb-tile{display:flex;flex-direction:column;justify-content:center;gap:9px;font-size:15px;font-weight:600;padding:12px 3px;min-width:0;min-height:100px;border-radius:15px;color:#163b63;background:#f3f8ff;border:1px solid #d8e7f6;white-space:normal;line-height:1.4}
+.mb-grid .mb-tile:hover,.mb-grid .mb-tile:focus-visible{background:#d8edff}
+.mb-tile .ico{width:27px;height:27px;color:#1266b8}
+.mb-tile:nth-child(3n+2) .ico{color:#007969}
+.mb-tile:nth-child(3n) .ico{color:#684dba}
+.mb-row{background:#f5f8fc;padding:12px;border-radius:12px;margin:9px 0}
+#modal .scanner small,#modal .mb-row small{color:#496381;line-height:1.6}
+@media(max-width:440px){.mb-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mb-grid .mb-tile{min-height:86px}}

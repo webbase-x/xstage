@@ -503,6 +503,98 @@ function editConfig(section){
   open(title,form('config',html+'<p class="note">บันทึกหมวดนี้ของ TimeFlow</p>','บันทึกการตั้งค่า'),'config');
   modal.dataset.section=section;
 }
+const deviceOptions={"VOLUME":["ระดับเสียง",0,100],"KeyPadBeep":["เสียงปุ่มกด",0,1],"IdleMinute":["พักหน้าจอ (นาที) · 0 ปิด",0,999],"AlarmReRec":["ช่วงป้องกันสแกนซ้ำ (นาที)",1,255],"AlarmAttLog":["เตือนเมื่อเหลือที่เก็บ (รายการ) · 0 ปิด",0,9999]};
+const deviceMenus=[
+ ['users','จัดการผู้ใช้','User Mgt.',23,[
+ ['New User','เพิ่มผู้ใช้','กำหนด ID ที่ไม่ซ้ำ ชื่อ แผนก สิทธิ์ และวิธียืนยันตัวตน ลงทะเบียนใบหน้าหรือนิ้วที่เครื่อง'],
+ ['All Users','ค้นหาและแก้ไข','ค้นหาด้วย ID หรือชื่อ เลือก Edit เพื่อแก้ข้อมูล หรือ Delete เฉพาะรายการที่ต้องการ ตรวจสอบ ID ก่อนลบ'],
+ ['Display Style','รูปแบบรายชื่อ','เลือกรูปแบบที่ต้องการให้แสดงในรายการผู้ใช้']]],
+ ['lock','สิทธิ์ผู้ใช้งาน','User Role',29,[
+ ['User Defined Role','กำหนดบทบาท','ลงทะเบียน Super Admin บนเครื่องก่อน เปิดบทบาท ตั้งชื่อ แล้วเลือกเมนูย่อยใน Define User Role'],
+ ['User Mgt. › All Users › Edit','มอบสิทธิ์','เลือก User Role ในข้อมูลผู้ใช้ สิทธิ์นี้แยกจากระดับบัญชี TimeFlow']]],
+ ['device','การเชื่อมต่อ','COMM.',31,[
+ ['Ethernet','เครือข่ายสาย LAN','ตรวจ IP, Subnet Mask, Gateway, DNS, DHCP และ TCP COMM. Port'],
+ ['PC Connection','เชื่อมต่อคอมพิวเตอร์','ตรวจ Device ID และ Comm Key เก็บรหัสไว้ที่เครื่อง'],
+ ['Wireless Network','Wi-Fi','เลือกเครือข่ายและตรวจสัญญาณ ตั้ง IP อัตโนมัติหรือกำหนดเอง'],
+ ['Cloud Server Setting','Cloud ADMS','ตรวจชื่อโดเมน ที่อยู่ พอร์ต Proxy และ HTTPS การเปลี่ยนปลายทางอาจตัดการเชื่อมต่อกับ TimeFlow'],
+ ['Network Diagnosis','ตรวจเครือข่าย','ตรวจการเชื่อมต่อจากเครื่อง แล้วเทียบเวลาติดต่อล่าสุดกับแอป']]],
+ ['gear','ระบบ','System',37,[
+ ['Date Time','วันที่และเวลา','เทียบกับเวลาไทยด้านบน ตรวจรูปแบบวันที่และการแสดง 24 ชั่วโมง'],
+ ['Attendance','การลงเวลา','ตั้งช่วงกันสแกนซ้ำ เตือนพื้นที่ใกล้เต็ม การลบแบบวนรอบ เวลาแสดงผลยืนยัน และช่วงเปรียบเทียบใบหน้า',['AlarmReRec','AlarmAttLog']],
+ ['Face','ใบหน้า','ตรวจเกณฑ์ 1:1 และ 1:N การลงทะเบียน มุมหน้า คุณภาพภาพ ขนาดใบหน้า LED ความไว การตรวจจับใบหน้าจริง และ NIR'],
+ ['Fingerprint','ลายนิ้วมือ','ตรวจเกณฑ์ 1:1 และ 1:N ความไวเซนเซอร์ จำนวนครั้งลองใหม่ และภาพลายนิ้วมือ'],
+ ['Reset','คืนค่าโรงงาน','สำรองข้อมูลและบันทึกการตั้งค่าเครือข่ายก่อนดำเนินการที่เครื่อง'],
+ ['USB Upgrade','ปรับปรุงเฟิร์มแวร์','ใช้ไฟล์สำหรับรุ่นย่อยที่ผู้ผลิตรับรอง และตรวจเวอร์ชันก่อนอัปเกรด']]],
+ ['bell','ปรับแต่ง','Personalize',43,[
+ ['User Interface','หน้าจอและภาษา','เลือกภาพพื้นหลัง ภาษา เวลาปิดเมนู ภาพสไลด์ พักหน้าจอ และหน้าหลัก',['IdleMinute']],
+ ['Voice','เสียง','ตรวจเสียงพูด เสียงกดปุ่ม และระดับเสียง',['VOLUME','KeyPadBeep']],
+ ['Bell Schedules','เสียงกริ่ง','เพิ่มตาราง ระบุเวลา วันที่ทำซ้ำ เสียง และสถานะเปิดใช้งาน'],
+ ['Punch State Options','สถานะการลงเวลา','เลือกโหมดปิด เลือกเอง อัตโนมัติ หรือใช้ร่วมกัน ตรวจเวลารอเลือกสถานะ'],
+ ['Shortcut Key Mappings','ปุ่มลัด','เลือกปุ่ม กำหนดหน้าที่และเวลาสลับสถานะอัตโนมัติ']]],
+ ['file','จัดการข้อมูล','Data Mgt.',49,[['Delete Data','ลบข้อมูล','เลือกข้อมูลลงเวลาและช่วงวัน ข้อมูลทั้งหมด สิทธิ์ผู้ดูแล ภาพพื้นหลัง หรือภาพพักหน้าจอ สำรองและตรวจสอบข้อมูลก่อนลบทุกครั้ง']]],
+ ['school','แผนก','Department',51,[['Add Department','เพิ่มแผนก','กำหนดชื่อและรหัสแผนก'],['All Departments','แก้ไขหรือลบ','ตรวจบุคลากรและตารางงานที่ผูกไว้ก่อนเปลี่ยนแผนก']]],
+ ['calendar','กะการทำงาน','Shift Set',55,[['Attendance Rule','กฎการลงเวลา','กำหนดวิธีคำนวณสายและกลับก่อนเวลา รวมถึงประเภทตาราง'],['Shift Setting','กำหนดกะ','ระบุเวลาเริ่มและเลิกงานแต่ละช่วง'],['Schedule','จัดตาราง','จัดกะตามแผนกหรือบุคคล ตรวจวันเริ่มใช้ก่อนบันทึก']]],
+ ['report','รายงาน','Report',63,[['Download Att. Report','รายงานลงเวลา','เสียบ USB และเลือกช่วงวันที่ต้องการ'],['Download Att. Setting Report','ส่งออกการตั้งค่า','เก็บไฟล์เดิมก่อนแก้กะหรือตารางงาน'],['Upload Att. Setting Report','นำเข้าการตั้งค่า','ตรวจรหัสและช่วงวันในไฟล์ก่อนนำเข้าด้วย USB'],['Setting','ตัวเลือกรายงาน','ตรวจการแยกหมายเลขเครื่องและรายงานบัตร']]],
+ ['lock','ควบคุมประตู','Access Control',69,[['Access Control Options','ตัวเลือกประตู','ตรวจเวลาหน่วงกลอน ชนิดและเวลาหน่วงเซนเซอร์ เวลาหน่วงเตือน และเสียงเตือน เฉพาะเครื่องที่ติดตั้งอุปกรณ์']]],
+ ['install','จัดการ USB','USB Manager',71,[['Download','ดาวน์โหลด','เลือกข้อมูลลงเวลาหรือข้อมูลผู้ใช้ เก็บสื่อในที่ปลอดภัย'],['Upload','อัปโหลด','ตรวจไฟล์ภาพพักหน้าจอ ภาพพื้นหลัง หรือข้อมูลผู้ใช้ก่อนนำเข้า'],['Download Options','ตัวเลือกดาวน์โหลด','ตรวจการเข้ารหัสและปิดการลบข้อมูลหลังดาวน์โหลดหากต้องการเก็บข้อมูลเดิม']]],
+ ['search','ค้นหาเวลา','Attendance Search',73,[['Attendance Record','ค้นหาที่เครื่อง','ระบุ User ID และช่วงวันที่ แล้วเทียบกับข้อมูลที่ TimeFlow รับไว้']]],
+ ['eye','ทดสอบอุปกรณ์','Auto Test',74,[['Test All','ทดสอบทั้งหมด','ทำตามคำแนะนำที่จอเครื่อง'],['Test LCD / Voice / Keyboard','จอ เสียง และปุ่ม','ตรวจสีจอ การเล่นเสียง และการตอบสนองของแต่ละปุ่ม'],['Test Fingerprint Sensor / Face / Clock RTC','เซนเซอร์ กล้อง และนาฬิกา','ตรวจภาพจากเซนเซอร์และกล้อง แล้วทดสอบนาฬิกา RTC']]],
+ ['help','ข้อมูลเครื่อง','System Info',75,[['Device Capacity','ความจุ','ตรวจจำนวนผู้ใช้ ผู้ดูแล รหัสผ่าน ลายนิ้วมือ ใบหน้า และบันทึกลงเวลา'],['Device Info','รายละเอียดเครื่อง','ตรวจรุ่น SN, MAC, แพลตฟอร์ม และอัลกอริทึม'],['Firmware Info','เฟิร์มแวร์','ตรวจเวอร์ชันเฟิร์มแวร์และซอฟต์แวร์ของเครื่อง']]]
+];
+function machineGrid(){
+ return '<div class="mb-grid">'+deviceMenus.map(([symbol,title],i)=>btn('mbPage',title,symbol,'mb-tile','data-index="'+i+'"')).join('')+'</div>';
+}
+const mbBack=()=>btn('mbHome','เมนูเครื่อง','back','quiet');
+const mbInfo=c=>'<dl>'+Object.entries(c.info||{}).filter(([k])=>k!=='optionsAt').map(([k,v])=>'<dt>'+e(deviceOptions[k]?.[0]||k)+'</dt><dd>'+e(v)+'</dd>').join('')+'</dl>';
+async function mbHome({sn=selectedSN}={}){
+ const c=await scanner('read',{serial:sn});
+ selectedSN=sn;hubRevision=c.revision;
+ open('เมนูเครื่อง MB10-VL',btn('hub','ทุกเครื่อง','back','quiet')+'<section class="mb-id"><strong>'+e(c.label)+'</strong><p>'+e(c.info?.['รุ่น']||'ยังไม่ได้รับรุ่น')+' · '+e(sn)+'</p><p>'+(c.online?'ออนไลน์':'รอสัญญาณ')+' · วันนี้ '+c.recent+' รายการ</p></section>'+
+ '<p>เลือกหมวดเพื่อดูค่าที่เครื่องรายงานและวิธีตั้งค่าที่ตัวเครื่อง</p>'+machineGrid()+
+ '<div class="buttons">'+scanBtn('inspect','คำสั่งและประวัติ',sn)+scanBtn('configure','ตั้งค่า TimeFlow',sn)+btn('mbRestart','รีสตาร์ต','refresh','quiet')+'</div>','scanner');
+}
+function mbOption(c,key){
+ const [label,min,max]=deviceOptions[key],v=c.info?.[key];
+ const fresh=Date.now()-Date.parse(c.info?.optionsAt)<600000;
+ const ready=c.enabled&&c.online&&fresh&&/^\d+$/.test(v)&&+v>=min&&+v<=max;
+ return '<div class="mb-row"><strong>'+e(label)+'</strong><p>'+(v==null?'เครื่องยังไม่รายงานค่านี้':'ล่าสุด '+e(v)+' · '+thai(c.info.optionsAt||c.updated,'stamp'))+'</p>'+
+ (ready?btn('mbEdit','แก้ไข','edit','quiet','data-key="'+key+'"'):'<small>อ่านข้อมูลใหม่ก่อนแก้ไข หากยังไม่มีค่าให้ตั้งที่เครื่อง</small>')+'</div>';
+}
+async function mbPage({index}){
+ const sn=selectedSN,c=await scanner('read',{serial:sn});
+ if(sn!==selectedSN)return;
+ hubRevision=c.revision;
+ const [symbol,title,path,page,rows]=deviceMenus[index];
+ let tools='';
+ if(index==='0'||index==='2')tools+=scanBtn('configure',index==='0'?'จับคู่ PIN ใน TimeFlow':'การรับข้อมูลของ TimeFlow',sn);
+ if(index==='3')tools+='<p>เวลาไทยขณะเปิดหน้า '+thai(new Date(),'stamp')+' น.</p>';
+ if(['8','11'].includes(index))tools+=btn('mbRecords','ค้นหาข้อมูลที่รับแล้ว','search','primary')+scanBtn('inspect','ขอข้อมูลย้อนหลัง',sn);
+ if(['0','2','13'].includes(index))tools+=mbInfo(c);
+ if(['0','2','3','4','13'].includes(index)&&c.enabled)tools+=btn('scanInfo','อ่านข้อมูลเครื่องใหม่','refresh','wide');
+ open(title,'<div class="buttons">'+mbBack()+'</div><p>'+e(sn)+' · คู่มือ MB10-VL หน้า '+page+'</p>'+tools+
+ rows.map(([en,th,desc,keys])=>'<section class="scanner"><h3>'+e(th)+'</h3><small>ที่เครื่อง · M/OK › '+e(path)+' › '+e(en)+'</small><p>'+e(desc)+'</p>'+(keys||[]).map(key=>mbOption(c,key)).join('')+'</section>').join(''),'scanner');
+}
+async function mbEdit({key}){
+ const sn=selectedSN,c=await scanner('read',{serial:sn});
+ if(!c.enabled||!c.online||sn!==selectedSN)throw Error('ต้องเปิดรับเวลาและเชื่อมต่อเครื่องก่อน');
+ const restart=key===undefined;
+ const [name,min,max]=restart?['รีสตาร์ตเครื่อง']:deviceOptions[key];
+ const before=c.info?.[key];
+ if(!restart&&(before==null||!(Date.now()-Date.parse(c.info.optionsAt)<600000)))throw Error('โปรดอ่านข้อมูลเครื่องใหม่');
+ hubRevision=c.revision;
+ open(name,form(restart?'mb-restart':'mb-write','<p>เครื่อง '+e(c.label)+' · '+e(sn)+'</p>'+
+ (restart?'<p>เครื่องจะหยุดรับสแกนชั่วคราว โปรดตรวจว่าไม่มีผู้ใช้งาน</p>':'<p>ค่าเดิม '+e(before)+' · เครื่องอาจไม่รองรับการเขียนค่านี้ ระบบจะขออ่านซ้ำหลังเครื่องตอบรับ</p><input type="hidden" name="key" value="'+e(key)+'"><input type="hidden" name="before" value="'+e(before)+'">'+field(name+' ('+min+'–'+max+')','value',before,'number','min="'+min+'" max="'+max+'" required'))+
+ field('พิมพ์ SN เพื่อยืนยัน','confirm','','text','required autocomplete="off"'),'ยืนยันส่งคำสั่ง'),'scanner');
+}
+function mbRecords(){
+ open('ค้นหารายการที่รับแล้ว',mbBack()+form('mb-records',field('วันที่','day',today(),'date','required')+field('PIN หรือรหัสบุคลากร (เว้นว่างเพื่อดูทั้งหมด)','pin','','text','inputmode="numeric" maxlength="20"'),'ค้นหา')+'<div id="mb-list" aria-live="polite"></div>','scanner');
+}
+async function mbFind(p){
+ const {rows}=await scanner('records',{...p,serial:selectedSN});
+ const target=$('#mb-list');
+ if(target)target.innerHTML='<p>'+ (rows.length>2000?'แสดง 2,000 รายการแรก กรุณากรองด้วย PIN':rows.length+' รายการ')+'</p>'+rows.slice(0,2000).map(x=>'<div class="mb-row">'+e(x.name||x.person)+' · PIN '+e(x.pin)+'<br>'+thai(x.scanned,'stamp')+' · '+(x.result==='ok'?'รับแล้ว':'ตรวจสอบ')+'</div>').join('');
+}
+
 let selectedSN;
 async function scanner(action,p={}){
   if(!data||!admin(data))throw new Error('เฉพาะผู้ดูแลระดับ 1');
@@ -514,7 +606,7 @@ async function scanner(action,p={}){
 const scanBtn=(act,label,serial)=>btn(act,label,'device','quiet','data-sn="'+e(serial)+'"');
 async function hubLogin(){
  const {devices}=await scanner('list');
- open('จัดการเครื่องสแกน',devices.map(x=>'<section class="scanner"><h3>'+e(x.label)+(x.primary?' · เครื่องหลัก':'')+'</h3><p>SN '+e(x.serial)+' · '+(x.online?'ออนไลน์':x.seen?'ออฟไลน์':'รอสัญญาณ')+' · '+(x.enabled?'เปิดรับเวลา':'หยุดรับเวลา')+'</p><p>ติดต่อล่าสุด '+thai(x.seen,'stamp')+'<br>สแกนล่าสุด '+thai(x.latest,'stamp')+'</p><div class="buttons">'+scanBtn('inspect','ข้อมูลและคำสั่ง',x.serial)+scanBtn('configure','ตั้งค่าและจับคู่ PIN',x.serial)+'</div></section>').join('')+
+ open('จัดการเครื่องสแกน',devices.map(x=>'<section class="scanner"><h3>'+e(x.label)+(x.primary?' · เครื่องหลัก':'')+'</h3><p>SN '+e(x.serial)+' · '+(x.online?'ออนไลน์':x.seen?'ออฟไลน์':'รอสัญญาณ')+' · '+(x.enabled?'เปิดรับเวลา':'หยุดรับเวลา')+'</p><p>ติดต่อล่าสุด '+thai(x.seen,'stamp')+'<br>สแกนล่าสุด '+thai(x.latest,'stamp')+'</p><div class="buttons">'+scanBtn('mbHome','เมนูเครื่อง MB10-VL',x.serial)+scanBtn('inspect','ข้อมูลและคำสั่ง',x.serial)+scanBtn('configure','ตั้งค่าและจับคู่ PIN',x.serial)+'</div></section>').join('')+
  '<p>สถานะหน้าแรกอ้างอิงเครื่องหลัก เครื่องเพิ่มเติมต้องใช้เซิร์ฟเวอร์ HTTPS และเครือข่ายต้นทางที่อนุญาต</p>'+btn('registerScanner','ลงทะเบียนเครื่องเพิ่ม','device','wide')+btn('hub','รีเฟรช','','wide quiet'),'scanner');
 }
 function registerScanner(){
@@ -523,20 +615,20 @@ function registerScanner(){
 async function inspect({sn}){
  const c=await scanner('read',{serial:sn});
  selectedSN=sn;hubRevision=c.revision;
- const names={save:'แก้การตั้งค่า',register:'ลงทะเบียน',cancel:'ยกเลิก',logs:'ขอเวลาย้อนหลัง',recover:'ทบทวนหลังขาดการติดต่อ',info:'ขอข้อมูลเครื่อง'};
+ const names={option:'ตั้งค่าเครื่อง',verify:'ตรวจค่าหลังบันทึก',reboot:'รีสตาร์ต',save:'แก้การตั้งค่า',register:'ลงทะเบียน',cancel:'ยกเลิก',logs:'ขอเวลาย้อนหลัง',recover:'ทบทวนหลังขาดการติดต่อ',info:'ขอข้อมูลเครื่อง'};
  const jobs=c.jobs.map(j=>{
- const task=['logs','recover','info'].includes(j.kind);
+ const task=['logs','recover','info','option','verify','reboot'].includes(j.kind);
  const wait=task&&!j.cancelled&&!j.sent&&!j.expired;
- const status=!task?'บันทึกแล้ว':j.cancelled?'ยกเลิกแล้ว':j.ack!=null?j.ack==='0'?'เครื่องตอบรับ (0)':'เครื่องตอบกลับ '+j.ack:j.expired?'หมดเวลา':j.sent?'รอผลตอบกลับ':'รอส่ง';
- return '<section class="scanner"><strong>#'+j.id+' '+e(names[j.kind])+'</strong><p>'+e(status)+' · '+thai(j.created,'stamp')+'<br>ผู้ดำเนินการ '+e(j.actor)+(j.first_day?'<br>'+thai(j.first_day)+' – '+thai(j.last_day):'')+'</p>'+(wait?btn('cancelScan','ยกเลิกคำสั่ง','','quiet','data-id="'+j.id+'"'):'')+'</section>';
+ const status=j.kind==='option'&&j.details?.checked?(j.details.actual===j.details.value?'ตรวจสอบค่าใหม่แล้ว':j.details.actual==null?'ยังยืนยันค่าไม่ได้':'ค่าอ่านกลับไม่ตรง') : !task?'บันทึกแล้ว':j.cancelled?'ยกเลิกแล้ว':j.ack!=null?j.ack==='0'?'เครื่องตอบรับ (0)':'เครื่องตอบกลับ '+j.ack:j.expired?'หมดเวลา':j.sent?'รอผลตอบกลับ':'รอส่ง';
+ return '<section class="scanner"><strong>#'+j.id+' '+e(names[j.kind])+(j.kind==='option'?' · '+e(deviceOptions[j.details.key]?.[0]||j.details.key)+' '+e(j.details.before)+' → '+e(j.details.value):'')+'</strong><p>'+e(status)+' · '+thai(j.created,'stamp')+'<br>ผู้ดำเนินการ '+e(j.actor)+(j.first_day?'<br>'+thai(j.first_day)+' – '+thai(j.last_day):'')+'</p>'+(wait?btn('cancelScan','ยกเลิกคำสั่ง','','quiet','data-id="'+j.id+'"'):'')+'</section>';
  }).join('');
- open(c.label,'<div class="buttons">'+btn('hub','ทุกเครื่อง')+scanBtn('inspect','รีเฟรช',sn)+'</div><p>SN '+e(sn)+' · วันนี้รับแล้ว '+c.recent+' รายการ</p>'+
- (c.updated?'<p>เครื่องรายงานเมื่อ '+thai(c.updated,'stamp')+'</p><dl>'+Object.entries(c.info).map(([k,v])=>'<dt>'+e(k)+'</dt><dd>'+e(v)+'</dd>').join('')+'</dl>':'<p>ยังไม่มีข้อมูลรุ่นหรือความจุที่เครื่องรายงาน</p>')+
+ open(c.label,'<div class="buttons">'+btn('hub','ทุกเครื่อง')+mbBack()+scanBtn('inspect','รีเฟรช',sn)+'</div><p>SN '+e(sn)+' · วันนี้รับแล้ว '+c.recent+' รายการ</p>'+
+ (c.updated?'<p>เครื่องรายงานเมื่อ '+thai(c.updated,'stamp')+'</p><dl>'+Object.entries(c.info).filter(([k])=>k!=='optionsAt').map(([k,v])=>'<dt>'+e(k)+'</dt><dd>'+e(v)+'</dd>').join('')+'</dl>':'<p>ยังไม่มีข้อมูลรุ่นหรือความจุที่เครื่องรายงาน</p>')+
  (c.enabled?btn('scanInfo','ขอข้อมูลเครื่อง','device','wide')+
  '<h3>ดึงรายการลงเวลาย้อนหลัง</h3><p>เลือกได้ครั้งละ 30 วัน ตั้งแต่ '+thai(c.since)+' ถึงวันนี้ คำสั่งรอส่งได้ 24 ชั่วโมง</p>'+
  form('scan-logs',field('เริ่มวันที่','from',today(),'date','required min="'+c.since+'" max="'+today()+'"')+field('ถึงวันที่','to',today(),'date','required min="'+c.since+'" max="'+today()+'"'),'ขอข้อมูลย้อนหลัง'):'<p>เปิดรับเวลาในการตั้งค่าเพื่อส่งคำสั่ง</p>')+
  '<h3>ประวัติล่าสุด</h3><p>เครื่องตอบรับเพียงยืนยันผลคำสั่ง กรุณาตรวจจำนวนสแกนในรายงานรายวัน</p>'+(jobs||'<p>ยังไม่มีคำสั่ง</p>')+
- '<p>การปรับเวลา เสียง เครือข่าย ผู้ใช้บนเครื่อง และรีสตาร์ตยังต้องทำที่ตัวเครื่องจนกว่าจะยืนยันการรองรับของเฟิร์มแวร์</p>','scanner');
+ '<p>เปิดเมนูเครื่องเพื่อดูตัวเลือกที่รองรับ หากคำสั่งหมดเวลา ตรวจสอบที่ตัวเครื่องก่อนสั่งซ้ำ</p>','scanner');
 }
 async function queueScan(action,p={}){
  const serial=selectedSN;
@@ -578,6 +670,14 @@ async function submit(id,p){
     case 'config':
       await rpc('settings',configInput(data,modal.dataset.section,p),token);
       break;
+    case 'mb-records':return mbFind(p);
+    case 'mb-restart':
+    case 'mb-write':{
+      if(p.confirm!==selectedSN)throw Error('หมายเลข SN ไม่ตรงกับเครื่องที่เลือก');
+      if(id==='mb-write'&&(!deviceOptions[p.key]||p.before===p.value))throw Error('เลือกค่าใหม่ที่ต่างจากเดิม');
+      if(!confirm(id==='mb-restart'?'ยืนยันรีสตาร์ต '+selectedSN+' ตอนนี้หรือไม่':'ส่งค่าใหม่ '+p.value+' ไปยัง '+selectedSN+' หรือไม่'))return;
+      return queueScan(id==='mb-restart'?'reboot':'option',p);
+    }
     case 'scanner-add':await scanner('register',{serial:p.serial.trim(),label:p.label});break;
     case 'scan-logs':return queueScan('logs',{from:p.from,to:p.to});
     case 'hub-save':
@@ -691,7 +791,7 @@ const actions={
   activate,install,close,profile,bell,person:x=>editPerson(x.pid),'edit-leave':x=>editLeave(x.id),
   'recent-scans':()=>open('ประวัติสแกนล่าสุด','<div id="scan-history">'+scanHistory(data,s)+'</div>','scans'),
   'manage-day':x=>manageDay(x.pid,x.date),'pick-day':pickDay,'edit-time':()=>dayMode(true),'edit-note':()=>dayMode(false),
-  invite:x=>invite(x.pid),hub:hubLogin,configure,inspect,registerScanner,scanInfo:()=>queueScan("info"),cancelScan:x=>queueScan("cancel",{id:x.id}),role:x=>editRole(x.pid),revoke:x=>revoke(x.pid),config:x=>editConfig(x.key),
+  invite:x=>invite(x.pid),hub:hubLogin,mbHome,mbPage,mbRecords,mbEdit:x=>{if(Object.hasOwn(deviceOptions,x.key))return mbEdit(x);},mbRestart:()=>mbEdit({}),configure,inspect,registerScanner,scanInfo:()=>queueScan("info"),cancelScan:x=>queueScan("cancel",{id:x.id}),role:x=>editRole(x.pid),revoke:x=>revoke(x.pid),config:x=>editConfig(x.key),
   'day-detail':x=>go('home',{day:x.date,q:x.pid}),
   copy:async()=>{try{await navigator.clipboard.writeText($('#f-invite').value);$('#modal [data-act="copy"]').textContent='คัดลอกแล้ว';}
     catch{$('#f-invite').select();message('#modal-error','เลือกข้อความแล้ว กรุณาคัดลอกรหัส');}},
