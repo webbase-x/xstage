@@ -20,7 +20,7 @@ const configured = !!(env.VITE_SUPABASE_URL && env.VITE_SUPABASE_KEY);
 const db = createClient(
   env.VITE_SUPABASE_URL || "https://example.invalid",
   env.VITE_SUPABASE_KEY || "unset",
-  { auth: { storage: sessionStorage } },
+  { auth: { storageKey: "wcs-auth-v1", storage: sessionStorage } },
 );
 const school = "โรงเรียนวรนารีเฉลิม จังหวัดสงขลา";
 const subtitle =
@@ -218,7 +218,7 @@ function App() {
     <>
       <header>
         <div>
-          <img src="/icon-192.png" alt="ว.ฉ." />
+          <img src={import.meta.env.BASE_URL + "icon-192.png"} alt="ว.ฉ." />
           <div>
             <strong>{school}</strong>
             <small>{subtitle}</small>
@@ -240,7 +240,7 @@ function App() {
                   }
                 }
                 await db.auth.signOut({ scope: "local" });
-                location.replace("/");
+                location.replace(import.meta.env.BASE_URL);
               }}
             >
               <LogOut />
