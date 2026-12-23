@@ -208,8 +208,15 @@ const values=x=>[x.days,x.partial,x.late,x.leave,x.duty,x.pending];
 export function access(d) {
   const roster=[...d.people].sort((a,b)=>String(a.name).localeCompare(String(b.name),'th'));
   const granted=new Set(d.grants||[]);
-  const eligible=roster.filter(p=>p.level===2&&!granted.has(p.pid));
+  const eligible=roster.filter(p=>p.pid!==d.me.pid);
   const candidates=eligible.map(p=>[p.pid,p.name+' ('+p.pid+')']);
+  const roleForm='<form id="role" class="access-form">'+
+    '<div><label for="rolePerson">ชื่อบุคลากร</label><select id="rolePerson" name="pid" required>'+
+    options([['','เลือกบุคลากร'],...candidates],'')+'</select></div>'+
+    '<div><label for="roleLevel">ระดับสิทธิ์</label><select id="roleLevel" name="level" required>'+
+    options([['','เลือกระดับสิทธิ์'],['1','ระดับ 1 · ผู้ดูแลระบบ'],['2','ระดับ 2 · ผู้จัดการ'],['3','ระดับ 3 · บุคลากร']],'')+'</select></div>'+
+    '<p class="note">ระดับ 1 จัดการได้ทุกหน้า · ระดับ 2 ดูรายงานและจัดการลา · ระดับ 3 ดูเฉพาะข้อมูลตนเอง</p>'+
+    '<button type="submit" class="button primary" '+(candidates.length?'':'disabled')+'>บันทึกระดับสิทธิ์</button></form>';
   const items=[...granted].map(pid=>{
     const p=roster.find(x=>x.pid===pid);
     const active=p?.level===2;
@@ -223,9 +230,11 @@ export function access(d) {
     '<div><label for="pageSelect">2. หน้าที่อนุญาต</label><select id="pageSelect" name="page"><option value="absent_report.html">ผู้ไม่มีข้อมูลการลงเวลา</option></select></div>'+
     '<button type="submit" class="button primary" '+(candidates.length?'':'disabled')+'>'+icon('lock')+' บันทึกสิทธิ์</button></form>';
   return heading('กำหนดสิทธิ์เข้าถึง','ใช้ระดับบัญชีและสิทธิ์รายบุคคลของ TimeFlow',btn('go','ทะเบียนบุคลากร','users','','data-page="people"'))+
+    box('กำหนดชื่อและระดับสิทธิ์',roleForm)+
     box('สิทธิ์รายบุคคล',form)+
     box('รายการสิทธิ์ที่บันทึกไว้',table(['ชื่อบุคลากร','หน้าที่อนุญาต','สถานะ','จัดการ'],items,'ยังไม่ได้กำหนดสิทธิ์รายบุคคล'))+
-    '<p class="hint">ระดับ 1 เข้าถึงทุกหน้าได้อยู่แล้ว ระดับ 2 ต้องได้รับสิทธิ์สำหรับรายงานนี้ ระดับ 3 ดูได้เฉพาะข้อมูลของตนเอง เปลี่ยนระดับบัญชีได้ในทะเบียนบุคลากร</p>';
+    box('ระดับสิทธิ์ของบุคลากร',table(['ชื่อบุคลากร','รหัส','ระดับสิทธิ์'],roster.map(p=>[name(p),e(p.pid),badge('ระดับ '+e(p.level??3)+' · '+roles(p.level),p.level===1?'complete':'')]),'ไม่มีรายชื่อบุคลากร'))+
+    '<p class="hint">การเปลี่ยนระดับมีผลต่อการเข้าถึงทั้งระบบ บัญชีที่เปลี่ยนระดับจะต้องเข้าสู่ระบบใหม่ ระดับ 1 ผู้ดูแลระบบ · ระดับ 2 ผู้จัดการ · ระดับ 3 บุคลากร</p>';
 }
 function gaps(d,s){
   const roster=new Map(d.people.map(p=>[p.pid,p]));
