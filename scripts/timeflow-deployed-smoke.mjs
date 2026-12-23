@@ -157,7 +157,7 @@ try {
     window.fetch=async(url,init)=>{
       const {op,p}=JSON.parse(init.body);
       if(op==='scanner'){
-        const device={label:'Test',serial:'TEST123',enabled:true,since:date,revision:1,mapping:{},jobs:[],recent:0,online:true,info:{VOLUME:"23",optionsAt:new Date().toISOString()}};
+        const device={label:'Test',serial:'TEST123',enabled:true,since:date,revision:1,mapping:{},jobs:[],recent:0,online:true,info:{VOLUME:"23",WorkCode:"0",optionTimes:{VOLUME:new Date().toISOString(),WorkCode:new Date().toISOString()},optionsAt:new Date().toISOString()}};
         if(p.action==='plan')return Response.json({rev:0});
         if(p.action==='saveplan')return Response.json({rev:p.rev+1,plan:p.plan});
         if(p.action==='users')return Response.json({complete:true,snapshot:123,synced:new Date().toISOString(),users:[{pin:'123',name:'Tester',role:0,hascard:false},{pin:'456',name:'Admin',role:14}]});
@@ -230,6 +230,14 @@ try {
     }
     if(i===0){
       assert.equal(await test.locator('[data-act="renameScannerUser"]').count(),1);
+      const remove=test.locator('[data-act="removePerson"]');
+      assert.equal(await remove.count(),1);
+      await remove.click();
+      await test.locator('#remove-one').waitFor();
+      assert.equal(await test.locator('#remove-one input[required]').count(),4);
+      assert.equal(await test.locator('dialog[open]').count(),0);
+      await test.goBack();
+      await test.locator('#directory-filter').waitFor();
       for(const kind of ['enrollfp','enrollface','enrollcard']){
         const pick=test.locator('[data-kind="'+kind+'"]');
         assert.equal(await pick.count(),1);
@@ -253,6 +261,7 @@ try {
       console.log('PASS: remote directory, search, protected admin and two user forms.');
     }
     if(i===3){
+      assert.equal(await test.locator('[data-key="WorkCode"]').count(),1);
       for(const kind of ['sendnew','auditday','resync','reloadoptions']){
         await test.locator('[data-kind="'+kind+'"]').click();
         await test.locator('#device-tool').waitFor();
