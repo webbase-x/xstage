@@ -3,6 +3,23 @@
 An independently branded GPLv3 Android TV AirPlay receiver for iPhone and iPad.
 No iOS app, accounts, or internet cloud service required for casting on the local network.
 
+## Pending improvement — configurable idle exit
+
+- Settings → ปิดแอปอัตโนมัติเมื่อไม่มีการเชื่อมต่อ: 5, 10 (default),
+  15, 30 or 60 minutes. The selection is persisted and does not restart AirPlay.
+- The receiver service owns the deadline, including when started at boot or
+  running in the background. A connection (including a paused or audio-only
+  session) or active video cancels the deadline; disconnect or a changed
+  selection starts a new interval. Pending AirPlay video requests are protected.
+- Expiry follows the existing receiver shutdown path and finishes the TV app's
+  task. Reopening the app starts a fresh interval. Normal connection and quality
+  settings are unchanged.
+- Hardware acceptance before release: verify the default/persisted selection;
+  connect before expiry; keep a paused session past expiry; disconnect and wait;
+  reconnect near expiry; change the timeout while idle; wait in the background;
+  confirm the receiver notification and AirPlay advertisement disappear and
+  reopening allows a new connection.
+
 ## Mirror TV receiver — v0.2.17 (Build 119)
 
 - Stability-first AUTO starts at 720p30 where supported; adaptive quality learns within 30 FPS profiles and can upgrade to 1080p30 after three stable sessions. Manual settings remain available; no forced disconnect to renegotiate.
@@ -273,3 +290,4 @@ app opens the Home screen; use the remote to select **Favorite Apps > Add app (+
 or sideloaded apps cannot be added automatically. The app cannot change
 Launcher Favorites without user approval. The Home action is disabled while a
 sender is connected to avoid interrupting active Screen Mirroring.
+
