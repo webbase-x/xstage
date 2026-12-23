@@ -201,7 +201,7 @@ try {
       await test.locator('[data-key="VOLUME"]').click();
       await test.locator('#mb-write').waitFor();
       assert.equal(await test.locator('#mb-write input[name=value]').inputValue(),'23');
-      await test.locator('#scanner-page [data-act="scannerBack"]').click();
+      await test.locator('#scanner-page .title [data-act="scannerBack"]').click();
       await test.locator('#scanner-page [data-act="mbHome"]').first().waitFor();
       assert.equal(await test.locator('dialog[open]').count(),0);
     }
@@ -224,7 +224,7 @@ try {
   await test.locator('#content [data-act="hub"]').click();
   await test.locator('#scanner-page [data-act="inspect"]').click();
   await test.locator('#scan-logs').waitFor();
-  await test.locator('#scanner-page [data-act="scannerBack"]').first().click();
+  await test.locator('#scanner-page .title [data-act="scannerBack"]').first().click();
   console.log('PASS: level 1 offline scanner settings and replay form.');
   await test.locator('#nav [data-page="home"]').click();
   await test.locator('[data-act="daily-print"]').click();
