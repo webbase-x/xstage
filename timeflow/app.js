@@ -530,8 +530,8 @@ async function submit(id,p){
       delete p.confirm;return login(p);
     case 'reportForm':
       return load({range:period(p),report:p,ready:true,q:'',filter:''});
-    case 'role':
-      const person=data.people.find(x=>x.pid===(modal.dataset.pid||p.pid));
+    case 'role':case 'role-access':
+      const person=data.people.find(x=>x.pid===(id==='role-access'?p.pid:modal.dataset.pid));
       if(!person)throw new Error('ไม่พบรายชื่อบุคลากร กรุณาโหลดข้อมูลใหม่');
       await rpc('role',{pid:person.pid,before:person.level,level:p.level},token);
       break;
