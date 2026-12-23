@@ -148,16 +148,22 @@ try {
   const test = await isolated.newPage();
   test.on('pageerror',error=>pageErrors.push(String(error)));
   await test.addInitScript(()=>{
-    sessionStorage.setItem('xstage.timeflow.session','fixture');
+    localStorage.setItem('xstage.timeflow.session','fixture');
+    localStorage.setItem('xstage.timeflow.pushChoice.99001','off');
     const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok'}).format(new Date());
     const me={pid:'99001',name:'บุคลากรทดสอบ',level:1,type:'ครู'};
     const pid=me.pid;
     window.punches=['08:31:02','10:40:19','11:32:41'];
     window.fetch=async(url,init)=>{
       const {op,p}=JSON.parse(init.body);
+      if(op==='scanner'){
+        const device={label:'Test',serial:'TEST123',enabled:true,since:date,revision:1,mapping:{},jobs:[],recent:0};
+        window.lastScanner=p;
+        return Response.json(p.action==='list'?{devices:[device]}:device);
+      }
       if(op!=='board'||(p.view==='history'&&p.scope!=='self'))throw Error('Expected board refresh');
       const feed=window.punches.map(time=>({pid,kind:'scan',name:me.name,at:date+'T'+time,id:time}));
-      return Response.json({today:date,from:p.from,to:p.to,me,people:[me],feed,seen:[],leaves:[],notes:[],
+      return Response.json({today:date,from:p.from,to:p.to,me,scans:[],people:[me],feed,seen:[],leaves:[],notes:[],
         cfg:{Late:'08:30'},times:[{pid,date,in:window.punches[0],out:window.punches.at(-1)}]});
     };
   });
@@ -174,6 +180,22 @@ try {
   await test.locator('.recent-scan').filter({hasText:'16:45:22'}).waitFor();
   assert.equal(await test.locator('td[data-label="ออก"]').innerText(),'16:45');
   assert.ok(await test.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+  await test.locator('#nav [data-page="device"]').click();
+  await test.locator('#content [data-act="hub"]').click();
+  await test.locator('#modal [data-act="configure"]').click();
+  await test.locator('#hub-save').waitFor();
+  assert.equal(await test.locator('#hub-save input[type=password]').count(),0);
+  assert.ok(await test.locator('#modal').evaluate(m=>m.scrollWidth<=m.clientWidth+2));
+  await test.locator('#hub-save input[required][type=checkbox]').check();
+  test.once('dialog',d=>d.accept());
+  await test.locator('#hub-save button[type=submit]').click();
+  await test.waitForFunction(()=>window.lastScanner.action==='save');
+  assert.equal(await test.evaluate(()=>window.lastScanner.serial),'TEST123');
+  await test.locator('#content [data-act="hub"]').click();
+  await test.locator('#modal [data-act="inspect"]').click();
+  await test.locator('#scan-logs').waitFor();
+  await test.locator('#modal .head [data-act="close"]').first().click();
+  console.log('PASS: level 1 offline scanner settings and replay form.');
   await test.locator('#nav [data-page="home"]').click();
   await test.locator('[data-act="daily-print"]').click();
   await test.locator('.rpt-note').filter({hasText:'มาสาย'}).waitFor();

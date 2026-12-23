@@ -47,7 +47,7 @@ for (const icon of manifest.icons || []) {
   assert.ok(icon.src && !icon.src.startsWith('/'), 'manifest icon path must be relative');
   assert.ok(exists(path.join('timeflow', icon.src)), 'manifest icon is missing: ' + icon.src);
 }
-assert.ok(sw.includes("const cacheKey = prefix+'1.2.6';"), 'service worker cache version must be bumped');
+assert.ok(sw.includes("const cacheKey = prefix+'1.3.1';"), 'service worker cache version must be bumped');
 assert.match(views, /const flagged=d\.scans\.filter\(x=>x\.result!=='ok'\)/, 'device page must surface scans flagged for review');
 assert.match(views, /ไม่ใช่การยืนยันว่าทุกรายการในเครื่องถูกบันทึกลงทะเบียนเวลาแล้ว/, 'device page must distinguish receipt from ledger persistence');
 assert.match(app, /showNotification\('X-Stage TimeFlow'/);
@@ -66,7 +66,7 @@ assert.match(views.slice(views.indexOf('function overview(d,s,rows) {'), views.i
 assert.match(app, /function editLeave\(|rpc\('leave'/, 'leave creation and editing must remain available');
 assert.match(day, /ประเภทลา|base\.type/, 'daily management must retain leave classification');
 assert.match(settings, /section\('leaves'|case 'leaves'|leave_types/, 'leave type settings must remain available');
-assert.match(html, /class="version">v1\.1\.5/, 'visible app version must be present');
+assert.match(html, /class="version">v1\.3\.1/, 'visible app version must be present');
 assert.match(app, /window\.addEventListener\('beforeunload'/, 'warn before navigation while a save is in flight');
 assert.match(app, /saving=true;[\s\S]*?saving=false;/, 'track in-flight saves');
 
@@ -183,3 +183,13 @@ assert.ok(sw.includes("addEventListener('push'"));
 assert.ok(sw.includes("self.registration.showNotification("));
 assert.ok(app.includes("pushManager.subscribe("));
 assert.ok(api.includes("post('tf_device'"));
+
+const {canOpen:scannerPageAllowed}=await import('../timeflow/views.js');
+for(const level of [0,1,2,3,null,undefined,'1']){
+  assert.equal(scannerPageAllowed({me:{level}},'device'),level===1);
+}
+assert.doesNotMatch(api+app,/admin_code|biohub_sync/);
+assert.match(app,/rpc\('scanner'/);
+assert.match(app,/parseMapping\(p.mapping\)/);
+assert.match(app,/queueScan\('logs'/);
+console.log('PASS: scanner access, session API, PIN mapping and replay controls.');
