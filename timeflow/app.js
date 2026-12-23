@@ -26,7 +26,7 @@ function pref(key,value,tab=false){
   } catch { return null; }
 }
 const initial=()=>({page:'home',day:today(),month:today().slice(0,7),range:monthBounds(today().slice(0,7)),q:'',filter:''});
-let s=initial(), token=pref('session',undefined,true), data=null, requestId=0, busy=false;
+let s=initial(), token=pref('session'), data=null, requestId=0, busy=false;
 let installEvent, toastId, hubRevision, managed, saving=false;
 document.querySelectorAll('i[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon));
 function tick(){
@@ -73,7 +73,7 @@ const field=(label,key,value='',type='text',attrs='')=>'<label for="f-'+key+'">'
 function off(reason=''){
   requestId++;busy=false;
   token=null;data=null;s=initial();
-  pref('session',null,true);
+  pref('session',null);
   document.querySelector('dialog.be-dialog[open]')?.close?.();
   close();loginDefaults();tick();
   $('#desk').hidden=$('#private-actions').hidden=true;
@@ -207,7 +207,7 @@ async function login(p){
   const response=await rpc('login',p,null);
   if(!response.token)throw new Error('เข้าสู่ระบบไม่ได้');
   token=response.token;
-  pref('session',token,true);
+  pref('session',token);
   pref('pid',$('#remember').checked?p.pid:null);
   $('#password').value='';
   close();s=initial();
@@ -531,7 +531,9 @@ async function submit(id,p){
     case 'reportForm':
       return load({range:period(p),report:p,ready:true,q:'',filter:''});
     case 'role':
-      await rpc('role',{pid:modal.dataset.pid,before:modal.dataset.before,level:p.level},token);
+      const person=data.people.find(x=>x.pid===(modal.dataset.pid||p.pid));
+      if(!person)throw new Error('ไม่พบรายชื่อบุคลากร กรุณาโหลดข้อมูลใหม่');
+      await rpc('role',{pid:person.pid,before:person.level,level:p.level},token);
       break;
     case 'grant':case 'revoke':
       await rpc('permission',{pid:id==='grant'?p.pid:modal.dataset.pid,allow:id==='grant'},token);
