@@ -743,6 +743,19 @@ const toolLabels={reloadoptions:'โหลดค่าตั้งใหม่�
 function toolButton(kind,pin=''){
  return btn('remoteTool',toolLabels[kind],kind==='enrollfp'?'finger':kind==='enrollface'?'user':'refresh','quiet','data-kind="'+kind+'" data-pin="'+e(pin)+'"');
 }
+const fingerNames=['นิ้วก้อยซ้าย','นิ้วนางซ้าย','นิ้วกลางซ้าย','นิ้วชี้ซ้าย','นิ้วโป้งซ้าย','นิ้วโป้งขวา','นิ้วชี้ขวา','นิ้วกลางขวา','นิ้วนางขวา','นิ้วก้อยขวา'];
+function fingerPicker(){
+ const positions=[[10,30,29,0],[29,24,37,3],[48,21,41,7],[68,32,35,17],[85,71,29,57]];
+ const hand=right=>{
+  const side=right?'มือขวา':'มือซ้าย';
+  return '<div class="fp-hand"><div class="fp-drawing'+(right?' fp-right':'')+'"><div class="fp-palm" aria-hidden="true"></div>'+
+   (right?[5,6,7,8,9]:[0,1,2,3,4]).map(id=>{
+    const [x,y,h,angle]=positions[right?9-id:id];
+    return '<label class="fp-digit" style="left:'+(right?100-x:x)+'%;top:'+y+'%;height:'+h+'%;--tilt:'+(right?-angle:angle)+'deg"><input type="radio" name="fid" required value="'+id+'" aria-label="'+id+' '+fingerNames[id]+'"><span aria-hidden="true"><b>'+id+'</b></span></label>';
+   }).join('')+'</div><strong>'+side+'</strong></div>';
+ };
+ return '<fieldset class="fp-pick"><legend>เลือกนิ้วที่ต้องการบันทึก</legend><div class="fp-hands">'+hand(false)+hand(true)+'</div><output id="fp-choice" aria-live="polite">แตะหมายเลขบนนิ้วที่ต้องการ</output><small>สีเขียวแสดงนิ้วที่เลือก โปรดตรวจที่เครื่องว่าช่องนี้ยังว่าง</small></fieldset>';
+}
 async function remoteTool({kind,pin}){
  const sn=selectedSN,c=await scanner('read',{serial:sn});
  if(!c.enabled||!c.online)throw Error('ต้องเปิดรับเวลาและรอให้เครื่องออนไลน์ก่อน');
@@ -755,7 +768,7 @@ async function remoteTool({kind,pin}){
    if(!user||!roster.complete||(kind==='enrollcard'&&user.hascard!==false))throw Error('ต้องอ่านรายชื่อจากเครื่องใหม่');
    fields+='<div class="mb-row"><strong>'+e(user.name)+' · PIN '+e(pin)+'</strong><p>'+(kind==='enrollcard'?'ให้เจ้าของ PIN แตะบัตรที่เครื่องเมื่อขึ้นหน้าลงทะเบียน ตรวจว่าไม่มีบัตรเดิมก่อนส่ง คำสั่งนี้ไม่มีตัวเลือกป้องกันการเขียนทับ ระบบจะอ่านสถานะบัตรกลับโดยไม่เก็บเลขบัตร':'ให้เจ้าของ PIN อยู่หน้าเครื่องและพร้อมสแกน อุปกรณ์ต้องรองรับคำสั่งนี้ ระบบส่งคำสั่งโดยปิดการเขียนทับข้อมูลเดิม')+'</p></div>'+
     '<input type="hidden" name="snapshot" value="'+roster.snapshot+'"><input type="hidden" name="pin" value="'+e(pin)+'">'+
-    (kind==='enrollfp'?field('ช่องลายนิ้วมือที่ว่าง (0–9)','fid','','number','min="0" max="9" required'):'')+
+    (kind==='enrollfp'?fingerPicker():'')+
     '<label class="option"><input type="checkbox" required>ตรวจตัวบุคคลและรหัสตรงกันแล้ว</label>';
  }else if(kind==='auditday'){
    fields+=field('วันที่ตรวจสอบ','day',today(),'date','required min="'+c.since+'" max="'+today()+'"')+'<p>เปรียบเทียบจำนวนรายการทั้งวันกับข้อมูลที่รับแล้ว จำนวนเท่ากันยังไม่ยืนยันว่าครบทุกคน</p>';
@@ -766,6 +779,10 @@ async function remoteTool({kind,pin}){
  }else fields+='<p>ขอให้เครื่องตรวจและส่งข้อมูลใหม่ที่ยังค้างอยู่ ตรวจผลในประวัติคำสั่งและรายการลงเวลา</p>';
  if(!['auditday','sendnew'].includes(kind))fields+=field('พิมพ์ SN เพื่อยืนยัน','confirm','','text','required autocomplete="off"');
  scannerScreen(toolLabels[kind],form('device-tool',fields,'ส่งคำสั่ง'),{page:'remoteTool',sn,kind,pin});
+ if(kind==='enrollfp')$('#device-tool .fp-pick').onchange=ev=>{
+  const id=ev.target.value;
+  $('#fp-choice').textContent='เลือก '+fingerNames[id]+' · หมายเลข '+id;
+ };
 }
 async function mbPage({index}){
  if(index==='0')return userMenu();
@@ -1139,7 +1156,8 @@ async function submit(id,p){
       if(!Object.hasOwn(toolLabels,kind))return;
       if(!['auditday','sendnew'].includes(kind)){
         if(p.confirm!==selectedSN)throw Error('SN ไม่ตรงกับเครื่องที่เลือก');
-        if(!reviewScanner('ยืนยัน'+toolLabels[kind]+(p.pin?' สำหรับ PIN '+p.pin:'')+' ที่ '+selectedSN))return;
+        if(kind==='enrollfp'&&!/^[0-9]$/.test(p.fid))throw Error('กรุณาเลือกนิ้วที่ต้องการบันทึก');
+        if(!reviewScanner('ยืนยัน'+toolLabels[kind]+(kind==='enrollfp'?' '+fingerNames[p.fid]+' (หมายเลข '+p.fid+')':'')+(p.pin?' สำหรับ PIN '+p.pin:'')+' ที่ '+selectedSN))return;
       }
       return queueScan(kind,p);
     }

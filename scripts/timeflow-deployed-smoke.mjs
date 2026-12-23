@@ -252,6 +252,27 @@ try {
         await own.locator('[data-kind="'+kind+'"]').click();
         await test.locator('#device-tool').waitFor();
         assert.equal(await test.locator('#device-tool [name=pin]').inputValue(),'789');
+        const digits=test.locator('#device-tool input[name=fid]');
+        assert.equal(await digits.count(),kind==='enrollfp'?10:0);
+        if(kind==='enrollfp'){
+          assert.equal(await test.locator('#device-tool input[name=fid]:checked').count(),0);
+          assert.ok(await test.locator('#scanner-page').evaluate(el=>el.scrollWidth<=el.clientWidth+2));
+          for(let i=0;i<10;i++){
+            await digits.nth(i).click();
+            assert.equal(await test.locator('#device-tool').evaluate(el=>new FormData(el).get('fid')),String(i));
+            assert.equal(await test.locator('#device-tool input[name=fid]:checked').count(),1);
+            assert.ok((await test.locator('#fp-choice').innerText()).includes(String(i)));
+          }
+          await digits.nth(3).click();
+          await test.locator('#device-tool input[type=checkbox]').check();
+          await test.locator('#device-tool [name=confirm]').fill('TEST123');
+          await test.locator('#device-tool button[type=submit]').click();
+          assert.match(await test.locator('#device-tool .scan-confirm').innerText(),/นิ้วชี้ซ้าย.*3/);
+          await digits.nth(6).click();
+          assert.equal(await test.locator('#device-tool .scan-confirm').count(),0);
+          assert.match(await test.locator('#fp-choice').innerText(),/นิ้วชี้ขวา.*6/);
+          console.log('PASS: all ten finger positions, selected slot and confirmation reset.');
+        }
         await test.goBack();
       }
       console.log('PASS: own super admin controls, protected peer and no administrator removal.');
