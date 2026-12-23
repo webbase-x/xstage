@@ -489,3 +489,11 @@ td .button.danger{white-space:normal}
 @media print{
   td:has(.manage-day),table:has(.manage-day) th:last-child{display:none!important}
 }
+
+#modal[data-view=scanner]{overflow:auto;max-height:92dvh}
+#modal[data-view=scanner] .scanner{padding:12px 0;border-bottom:1px solid var(--line)}
+#modal[data-view=scanner] form>.buttons{position:sticky;bottom:0;background:white;padding:12px 0 max(12px,env(safe-area-inset-bottom));z-index:1}
+#modal[data-view=scanner] .body{padding:12px 18px}
+#modal[data-view=scanner] input,#modal[data-view=scanner] textarea{font-size:16px}
+#modal[data-view=scanner] h3{margin-top:16px}
+#modal[data-view=scanner] .buttons{gap:6px;display:flex;flex-wrap:wrap}

@@ -14,7 +14,10 @@ const messages = {
   server:'โหลดข้อมูลไม่สำเร็จ โปรดลองใหม่อีกครั้ง',
   reload:'มีการแก้ไขค่าจากที่อื่น กรุณาปิดหน้าต่างแล้วโหลดใหม่',
   bad_mapping:'ไม่พบรหัสบุคลากรในทะเบียน กรุณาตรวจรายการจับคู่',
-  denied:'กรุณาตรวจรหัสตั้งค่า Cloud ADMS อีกครั้ง',
+  scanrange:'ตรวจวันเริ่มรับข้อมูลและเลือกช่วงไม่เกิน 30 วันจนถึงวันนี้',
+  paused:'เครื่องนี้ปิดรับรายการลงเวลาอยู่',
+  pending:'มีคำสั่งรอดำเนินการอยู่ โปรดตรวจสอบประวัติ',
+  timeout:'หมดเวลารอ โปรดตรวจประวัติก่อนส่งซ้ำ',
 };
 function failure(code) {
   return Object.assign(new Error(messages[code] || messages.server), {code});
@@ -28,21 +31,21 @@ async function post(name, body) {
       headers:{'Content-Type':'application/json',apikey:anon,Authorization:'Bearer '+anon},
       body:JSON.stringify(body)
     });
-    if(!res.ok) throw failure('server');
+    if(!res.ok) {
+      if(body.op==='scanner')throw Object.assign(new Error('จัดการเครื่องไม่สำเร็จ (HTTP '+res.status+') '+([401,403].includes(res.status)?'กรุณาตรวจสิทธิ์บัญชี':'โปรดตรวจประวัติก่อนลองใหม่')),{code:'http'});
+      throw failure('server');
+    }
     const result = await res.json();
     if(result?.error) throw failure(result.error);
     return result;
   } catch(err) {
+    if(err.name==='AbortError')throw failure('timeout');
     if(typeof err.code==='string') throw err;
     throw failure('network');
   } finally { clearTimeout(timeout); }
 }
 
 export const rpc = (op,p,token) => post('timeflow',{op,p,token});
-export async function settings(code,payload={op:'read'}) {
-  const value=await post('biohub_sync',{code,payload});
-  if(!Number.isInteger(value?.revision)) throw failure(typeof value==='string'?value:'denied');
-  return value;
-}
+
 
 export const pushDevice=(token,endpoint=null,enable=false)=>post('tf_device',{token,endpoint,enable});

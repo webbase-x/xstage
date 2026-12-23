@@ -1,4 +1,4 @@
-import {rpc,settings,pushDevice} from './api.js';
+import {rpc,pushDevice} from './api.js';
 import {dayRecord,dayEditor,dayCommand} from './day.js';
 import {defaults,period,preview,toggleScale,printReport} from './reports.js';
 import {mountCalendars} from './buddhist.js';
@@ -503,24 +503,61 @@ function editConfig(section){
   open(title,form('config',html+'<p class="note">บันทึกหมวดนี้ของ TimeFlow</p>','บันทึกการตั้งค่า'),'config');
   modal.dataset.section=section;
 }
-function hubLogin(){
-  open('ตั้งค่า Cloud ADMS','<p>ใช้รหัสตั้งค่า admin_code ของโครงการ รหัสนี้จะถูกล้างเมื่อปิดหน้าต่าง</p>'+
-    form('hub-read',field('รหัสตั้งค่า','code','','password','required autocomplete="off"'),'โหลดการตั้งค่า'));
+let selectedSN;
+async function scanner(action,p={}){
+  if(!data||!admin(data))throw new Error('เฉพาะผู้ดูแลระดับ 1');
+  const session=token;
+  const result=await rpc('scanner',{action,...p},session);
+  if(!data||!admin(data)||session!==token)throw new Error('กรุณาเข้าสู่ระบบใหม่');
+  return result;
 }
-function configure(c,code){
-  hubRevision=c.revision;
-  open('ตั้งค่า Cloud ADMS',form('hub-save',
-    field('รหัสตั้งค่า','code','','password','required autocomplete="off"')+
-    field('หมายเลขเครื่อง (SN)','serial',c.serial,'text','required maxlength="48" pattern="[a-zA-Z0-9_\\-]{3,48}"')+
-    // Preserve the required legacy RPC parameter without offering an inactive cutoff setting.
-    '<input type="hidden" name="boundary" value="'+e(c.boundary.slice(0,5))+'">'+
+const scanBtn=(act,label,serial)=>btn(act,label,'device','quiet','data-sn="'+e(serial)+'"');
+async function hubLogin(){
+ const {devices}=await scanner('list');
+ open('จัดการเครื่องสแกน',devices.map(x=>'<section class="scanner"><h3>'+e(x.label)+(x.primary?' · เครื่องหลัก':'')+'</h3><p>SN '+e(x.serial)+' · '+(x.online?'ออนไลน์':x.seen?'ออฟไลน์':'รอสัญญาณ')+' · '+(x.enabled?'เปิดรับเวลา':'หยุดรับเวลา')+'</p><p>ติดต่อล่าสุด '+thai(x.seen,'stamp')+'<br>สแกนล่าสุด '+thai(x.latest,'stamp')+'</p><div class="buttons">'+scanBtn('inspect','ข้อมูลและคำสั่ง',x.serial)+scanBtn('configure','ตั้งค่าและจับคู่ PIN',x.serial)+'</div></section>').join('')+
+ '<p>สถานะหน้าแรกอ้างอิงเครื่องหลัก เครื่องเพิ่มเติมต้องใช้เซิร์ฟเวอร์ HTTPS และเครือข่ายต้นทางที่อนุญาต</p>'+btn('registerScanner','ลงทะเบียนเครื่องเพิ่ม','device','wide')+btn('hub','รีเฟรช','','wide quiet'),'scanner');
+}
+function registerScanner(){
+ open('ลงทะเบียนเครื่อง',form('scanner-add',field('ชื่อเครื่อง','label','','text','required maxlength="60"')+field('หมายเลขเครื่อง (SN)','serial','','text','required maxlength="48"')+'<p>เริ่มต้นโดยปิดรับเวลา ตรวจสอบ SN และจับคู่ PIN ก่อนเปิดใช้งาน</p>','ลงทะเบียน'),'scanner');
+}
+async function inspect({sn}){
+ const c=await scanner('read',{serial:sn});
+ selectedSN=sn;hubRevision=c.revision;
+ const names={save:'แก้การตั้งค่า',register:'ลงทะเบียน',cancel:'ยกเลิก',logs:'ขอเวลาย้อนหลัง',recover:'ทบทวนหลังขาดการติดต่อ',info:'ขอข้อมูลเครื่อง'};
+ const jobs=c.jobs.map(j=>{
+ const task=['logs','recover','info'].includes(j.kind);
+ const wait=task&&!j.cancelled&&!j.sent&&!j.expired;
+ const status=!task?'บันทึกแล้ว':j.cancelled?'ยกเลิกแล้ว':j.ack!=null?j.ack==='0'?'เครื่องตอบรับ (0)':'เครื่องตอบกลับ '+j.ack:j.expired?'หมดเวลา':j.sent?'รอผลตอบกลับ':'รอส่ง';
+ return '<section class="scanner"><strong>#'+j.id+' '+e(names[j.kind])+'</strong><p>'+e(status)+' · '+thai(j.created,'stamp')+'<br>ผู้ดำเนินการ '+e(j.actor)+(j.first_day?'<br>'+thai(j.first_day)+' – '+thai(j.last_day):'')+'</p>'+(wait?btn('cancelScan','ยกเลิกคำสั่ง','','quiet','data-id="'+j.id+'"'):'')+'</section>';
+ }).join('');
+ open(c.label,'<div class="buttons">'+btn('hub','ทุกเครื่อง')+scanBtn('inspect','รีเฟรช',sn)+'</div><p>SN '+e(sn)+' · วันนี้รับแล้ว '+c.recent+' รายการ</p>'+
+ (c.updated?'<p>เครื่องรายงานเมื่อ '+thai(c.updated,'stamp')+'</p><dl>'+Object.entries(c.info).map(([k,v])=>'<dt>'+e(k)+'</dt><dd>'+e(v)+'</dd>').join('')+'</dl>':'<p>ยังไม่มีข้อมูลรุ่นหรือความจุที่เครื่องรายงาน</p>')+
+ (c.enabled?btn('scanInfo','ขอข้อมูลเครื่อง','device','wide')+
+ '<h3>ดึงรายการลงเวลาย้อนหลัง</h3><p>เลือกได้ครั้งละ 30 วัน ตั้งแต่ '+thai(c.since)+' ถึงวันนี้ คำสั่งรอส่งได้ 24 ชั่วโมง</p>'+
+ form('scan-logs',field('เริ่มวันที่','from',today(),'date','required min="'+c.since+'" max="'+today()+'"')+field('ถึงวันที่','to',today(),'date','required min="'+c.since+'" max="'+today()+'"'),'ขอข้อมูลย้อนหลัง'):'<p>เปิดรับเวลาในการตั้งค่าเพื่อส่งคำสั่ง</p>')+
+ '<h3>ประวัติล่าสุด</h3><p>เครื่องตอบรับเพียงยืนยันผลคำสั่ง กรุณาตรวจจำนวนสแกนในรายงานรายวัน</p>'+(jobs||'<p>ยังไม่มีคำสั่ง</p>')+
+ '<p>การปรับเวลา เสียง เครือข่าย ผู้ใช้บนเครื่อง และรีสตาร์ตยังต้องทำที่ตัวเครื่องจนกว่าจะยืนยันการรองรับของเฟิร์มแวร์</p>','scanner');
+}
+async function queueScan(action,p={}){
+ const serial=selectedSN;
+ const result=await scanner(action,{serial,revision:hubRevision,...p});
+ try{await inspect({sn:serial});}catch{close();toast('บันทึกแล้ว โปรดเปิดประวัติใหม่');return;}
+ toast(result.id?'เข้าคิว #'+result.id:'ยกเลิกแล้ว');
+}
+async function configure({sn}){
+ const c=await scanner('read',{serial:sn});
+ selectedSN=sn;
+ hubRevision=c.revision;
+ open('ตั้งค่า Cloud ADMS',form('hub-save',
+    '<p>SN '+e(c.serial)+' · บันทึกได้แม้เครื่องออฟไลน์</p>'+
+    field('ชื่อเครื่อง','label',c.label,'text','required maxlength="60"')+
+    '<label class="option"><input type="checkbox" name="recover" '+(c.recover?'checked':'')+'>ขอเวลาอัตโนมัติเมื่อกลับมาออนไลน์หลังขาดการติดต่อเกิน 5 นาที (ย้อนหลังสูงสุด 30 วัน)</label>'+
     '<p class="note">ใช้เวลาแรกและเวลาสุดท้ายของวันตามเวลาประเทศไทย สแกนครั้งเดียวจะบันทึกเฉพาะเวลาเข้า</p>'+
     '<label class="option"><input type="checkbox" name="enabled" '+(c.enabled?'checked':'')+'>เปิดรับรายการลงเวลา</label>'+
     '<label for="mapping">จับคู่ PIN กับรหัสบุคลากร</label><textarea id="mapping" name="mapping" rows="5" placeholder="1=10001">'+
     e(Object.entries(c.mapping).map(x=>x.join('=')).join('\n'))+
     '</textarea><p>หนึ่งคู่ต่อบรรทัด หาก PIN ตรงกับรหัสบุคลากรอยู่แล้วให้เว้นว่าง เกณฑ์นี้มีผลกับรายการที่รับใหม่เท่านั้น</p>'+
-    '<label class="option"><input type="checkbox" required>ตรวจสอบหมายเลขเครื่องและการจับคู่แล้ว</label>','บันทึกการตั้งค่า'));
-  $('#f-code').value=code;
+    '<label class="option"><input type="checkbox" required>ตรวจสอบหมายเลขเครื่องและการจับคู่แล้ว</label>','บันทึกการตั้งค่า'),'scanner');
 }
 async function submit(id,p){
   switch(id){
@@ -541,10 +578,12 @@ async function submit(id,p){
     case 'config':
       await rpc('settings',configInput(data,modal.dataset.section,p),token);
       break;
-    case 'hub-read':return configure(await settings(p.code.trim()),p.code.trim());
+    case 'scanner-add':await scanner('register',{serial:p.serial.trim(),label:p.label});break;
+    case 'scan-logs':return queueScan('logs',{from:p.from,to:p.to});
     case 'hub-save':
-      await settings(p.code.trim(),{op:'save',revision:hubRevision,serial:p.serial.trim(),boundary:p.boundary,
-        mapping:parseMapping(p.mapping),enabled:p.enabled==='on'});
+      if(!confirm('ยืนยันบันทึกการตั้งค่า '+selectedSN+' และยกเลิกคำสั่งที่ยังไม่ส่ง'+(!p.enabled?' พร้อมปิดรับเวลา':'')+' หรือไม่'))return;
+      await scanner('save',{revision:hubRevision,serial:selectedSN,label:p.label,
+        mapping:parseMapping(p.mapping),enabled:p.enabled==='on',recover:p.recover==='on'});
       break;
     case 'invite': {
       const result=await rpc('invite',{pid:modal.dataset.pid},token);
@@ -652,7 +691,7 @@ const actions={
   activate,install,close,profile,bell,person:x=>editPerson(x.pid),'edit-leave':x=>editLeave(x.id),
   'recent-scans':()=>open('ประวัติสแกนล่าสุด','<div id="scan-history">'+scanHistory(data,s)+'</div>','scans'),
   'manage-day':x=>manageDay(x.pid,x.date),'pick-day':pickDay,'edit-time':()=>dayMode(true),'edit-note':()=>dayMode(false),
-  invite:x=>invite(x.pid),hub:hubLogin,role:x=>editRole(x.pid),revoke:x=>revoke(x.pid),config:x=>editConfig(x.key),
+  invite:x=>invite(x.pid),hub:hubLogin,configure,inspect,registerScanner,scanInfo:()=>queueScan("info"),cancelScan:x=>queueScan("cancel",{id:x.id}),role:x=>editRole(x.pid),revoke:x=>revoke(x.pid),config:x=>editConfig(x.key),
   'day-detail':x=>go('home',{day:x.date,q:x.pid}),
   copy:async()=>{try{await navigator.clipboard.writeText($('#f-invite').value);$('#modal [data-act="copy"]').textContent='คัดลอกแล้ว';}
     catch{$('#f-invite').select();message('#modal-error','เลือกข้อความแล้ว กรุณาคัดลอกรหัส');}},
