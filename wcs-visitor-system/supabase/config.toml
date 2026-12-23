@@ -1,0 +1,7 @@
+project_id = "wcs-visitor-system"
+[functions.notify-visitor]
+verify_jwt = false
+[functions.cleanup-expired-visitors]
+verify_jwt = false
+[functions.line-webhook]
+verify_jwt = false
