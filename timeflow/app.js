@@ -65,12 +65,13 @@ function open(title,body,id=''){
   modal.scrollTop=0;
 }
 function close(){managed=undefined;if(modal.open)modal.close();}
-modal.addEventListener('close',()=>{if(!modal.open){modal.replaceChildren();hubRevision=undefined;managed=undefined;}});
+modal.addEventListener('close',()=>{if(!modal.open){modal.replaceChildren();if(!scannerRoute)hubRevision=undefined;managed=undefined;}});
 function form(id,fields,save='บันทึก'){
   return '<form id="'+id+'">'+fields+'<div class="buttons">'+btn('close','ยกเลิก')+'<button type="submit" class="button primary">'+e(save)+'</button></div></form>';
 }
 const field=(label,key,value='',type='text',attrs='')=>'<label for="f-'+key+'">'+e(label)+'</label><input id="f-'+key+'" name="'+key+'" type="'+type+'" value="'+e(value)+'" '+attrs+'>';
 function off(reason=''){
+  resetScanner();
   requestId++;busy=false;
   token=null;data=null;s=initial();
   pref('session',null);
@@ -84,6 +85,10 @@ function off(reason=''){
   message('#login-error',reason);
 }
 function fail(error){
+  if(error.code==='navigated')return;
+  if(!modal.open&&$('#scanner-error')&&error.code!=='expired'){
+    message('#scanner-error',error.message);$('#scanner-error').scrollIntoView({block:'nearest'});return;
+  }
   if(error.code==='expired'){off(error.message);return;}
   if(modal.open){
     message('#modal-error',error.message);
@@ -99,6 +104,7 @@ function tabState(){
   $('#nav').innerHTML=navigation(data,s.page);
 }
 function render(){
+  if(scannerRoute&&s.page==='device'&&admin(data))return;
   const root=$('#content');
   root.innerHTML=content(data,s);
   mountCalendars(root);
@@ -215,6 +221,7 @@ async function login(p){
   if(data&&token===response.token&&!modal.open)askFirstPush();
 }
 function go(page,patch={}){
+  resetScanner();
   if(!data||!canOpen(data,page))return toast('ไม่มีสิทธิ์เข้าถึงหน้านี้');
   close();
   const now=today();
@@ -546,12 +553,66 @@ function machineGrid(){
 }
 const mbBack=()=>btn('mbHome','เมนูเครื่อง','back','quiet');
 const mbInfo=c=>'<dl>'+Object.entries(c.info||{}).filter(([k])=>k!=='optionsAt').map(([k,v])=>'<dt>'+e(deviceOptions[k]?.[0]||k)+'</dt><dd>'+e(v)+'</dd>').join('')+'</dl>';
+let scannerEpoch=0, scannerRoute=null, restoring=false;
+const scannerSession=crypto.randomUUID();
+function resetScanner(){
+  scannerEpoch++;scannerRoute=null;restoring=false;
+  selectedSN=undefined;hubRevision=undefined;
+}
+function scannerScreen(title,body,route){
+  if(!data||!admin(data)||s.page!=='device')return;
+  const same=JSON.stringify(scannerRoute)===JSON.stringify(route);
+  const from=scannerRoute?.page;
+  scannerRoute=route;
+  if(!restoring&&!same)history.pushState({scannerSession,route,from},'',location.href);
+  restoring=false;
+  const root=$('#content');
+  root.innerHTML='<section id="scanner-page"><div class="title"><button class="button quiet" type="button" data-act="scannerBack">'+icon('back')+'ย้อนกลับ</button><h1 tabindex="-1">'+e(title)+'</h1></div><div class="panel body">'+body+'</div><div id="scanner-error" class="error" role="alert" hidden></div></section>';
+  root.querySelectorAll('[data-act="close"]').forEach(b=>b.dataset.act='scannerBack');
+  mountCalendars(root);
+  root.querySelector('h1').focus({preventScroll:true});
+  window.scrollTo(0,0);
+}
+function scannerBack(){
+  if(history.state?.scannerSession===scannerSession)history.back();
+  else go('device');
+}
+window.addEventListener('popstate',async ev=>{
+  if(!data||!admin(data)||s.page!=='device'||location.hash!=='#device')return;
+  resetScanner();
+  if(ev.state?.scannerSession!==scannerSession){render();window.scrollTo(0,0);return;}
+  const {page,sn,index,key}=ev.state.route;
+  selectedSN=sn;restoring=true;
+  const epoch=scannerEpoch;
+  try{
+    const screens={list:hubLogin,register:registerScanner,menu:mbHome,section:mbPage,
+      edit:mbEdit,records:mbRecords,commands:inspect,config:configure};
+    await screens[page]({sn,index,key});
+  }catch(error){if(epoch===scannerEpoch){render();fail(error);}}
+  finally{if(epoch===scannerEpoch)restoring=false;}
+});
+function reviewScanner(messageText){
+  const f=$('#scanner-page form');
+  if(f.querySelector('.scan-confirm input:checked'))return true;
+  let block=f.querySelector('.scan-confirm');
+  if(!block){
+    block=document.createElement('label');
+    block.className='option scan-confirm';
+    block.innerHTML='<input type="checkbox" required><span></span>';
+    f.querySelector('.buttons').before(block);
+    f.addEventListener('input',ev=>{if(!block.contains(ev.target))block.remove();},{capture:true});
+  }
+  block.querySelector('span').textContent=messageText;
+  block.querySelector('input').focus();
+  block.scrollIntoView({block:'center'});
+  return false;
+}
 async function mbHome({sn=selectedSN}={}){
  const c=await scanner('read',{serial:sn});
  selectedSN=sn;hubRevision=c.revision;
- open('เมนูเครื่อง MB10-VL',btn('hub','ทุกเครื่อง','back','quiet')+'<section class="mb-id"><strong>'+e(c.label)+'</strong><p>'+e(c.info?.['รุ่น']||'ยังไม่ได้รับรุ่น')+' · '+e(sn)+'</p><p>'+(c.online?'ออนไลน์':'รอสัญญาณ')+' · วันนี้ '+c.recent+' รายการ</p></section>'+
+ scannerScreen('เมนูเครื่อง MB10-VL',btn('hub','ทุกเครื่อง','back','quiet')+'<section class="mb-id"><strong>'+e(c.label)+'</strong><p>'+e(c.info?.['รุ่น']||'ยังไม่ได้รับรุ่น')+' · '+e(sn)+'</p><p>'+(c.online?'ออนไลน์':'รอสัญญาณ')+' · วันนี้ '+c.recent+' รายการ</p></section>'+
  '<p>เลือกหมวดเพื่อดูค่าที่เครื่องรายงานและวิธีตั้งค่าที่ตัวเครื่อง</p>'+machineGrid()+
- '<div class="buttons">'+scanBtn('inspect','คำสั่งและประวัติ',sn)+scanBtn('configure','ตั้งค่า TimeFlow',sn)+btn('mbRestart','รีสตาร์ต','refresh','quiet')+'</div>','scanner');
+ '<div class="buttons">'+scanBtn('inspect','คำสั่งและประวัติ',sn)+scanBtn('configure','ตั้งค่า TimeFlow',sn)+btn('mbRestart','รีสตาร์ต','refresh','quiet')+'</div>',{page:'menu',sn});
 }
 function mbOption(c,key){
  const [label,min,max]=deviceOptions[key],v=c.info?.[key];
@@ -571,8 +632,8 @@ async function mbPage({index}){
  if(['8','11'].includes(index))tools+=btn('mbRecords','ค้นหาข้อมูลที่รับแล้ว','search','primary')+scanBtn('inspect','ขอข้อมูลย้อนหลัง',sn);
  if(['0','2','13'].includes(index))tools+=mbInfo(c);
  if(['0','2','3','4','13'].includes(index)&&c.enabled)tools+=btn('scanInfo','อ่านข้อมูลเครื่องใหม่','refresh','wide');
- open(title,'<div class="buttons">'+mbBack()+'</div><p>'+e(sn)+' · คู่มือ MB10-VL หน้า '+page+'</p>'+tools+
- rows.map(([en,th,desc,keys])=>'<section class="scanner"><h3>'+e(th)+'</h3><small>ที่เครื่อง · M/OK › '+e(path)+' › '+e(en)+'</small><p>'+e(desc)+'</p>'+(keys||[]).map(key=>mbOption(c,key)).join('')+'</section>').join(''),'scanner');
+ scannerScreen(title,'<div class="buttons">'+mbBack()+'</div><p>'+e(sn)+' · คู่มือ MB10-VL หน้า '+page+'</p>'+tools+
+ rows.map(([en,th,desc,keys])=>'<section class="scanner"><h3>'+e(th)+'</h3><small>ที่เครื่อง · M/OK › '+e(path)+' › '+e(en)+'</small><p>'+e(desc)+'</p>'+(keys||[]).map(key=>mbOption(c,key)).join('')+'</section>').join(''),{page:'section',sn,index});
 }
 async function mbEdit({key}){
  const sn=selectedSN,c=await scanner('read',{serial:sn});
@@ -582,12 +643,12 @@ async function mbEdit({key}){
  const before=c.info?.[key];
  if(!restart&&(before==null||!(Date.now()-Date.parse(c.info.optionsAt)<600000)))throw Error('โปรดอ่านข้อมูลเครื่องใหม่');
  hubRevision=c.revision;
- open(name,form(restart?'mb-restart':'mb-write','<p>เครื่อง '+e(c.label)+' · '+e(sn)+'</p>'+
+ scannerScreen(name,form(restart?'mb-restart':'mb-write','<p>เครื่อง '+e(c.label)+' · '+e(sn)+'</p>'+
  (restart?'<p>เครื่องจะหยุดรับสแกนชั่วคราว โปรดตรวจว่าไม่มีผู้ใช้งาน</p>':'<p>ค่าเดิม '+e(before)+' · เครื่องอาจไม่รองรับการเขียนค่านี้ ระบบจะขออ่านซ้ำหลังเครื่องตอบรับ</p><input type="hidden" name="key" value="'+e(key)+'"><input type="hidden" name="before" value="'+e(before)+'">'+field(name+' ('+min+'–'+max+')','value',before,'number','min="'+min+'" max="'+max+'" required'))+
- field('พิมพ์ SN เพื่อยืนยัน','confirm','','text','required autocomplete="off"'),'ยืนยันส่งคำสั่ง'),'scanner');
+ field('พิมพ์ SN เพื่อยืนยัน','confirm','','text','required autocomplete="off"'),'ยืนยันส่งคำสั่ง'),{page:'edit',sn,key});
 }
 function mbRecords(){
- open('ค้นหารายการที่รับแล้ว',mbBack()+form('mb-records',field('วันที่','day',today(),'date','required')+field('PIN หรือรหัสบุคลากร (เว้นว่างเพื่อดูทั้งหมด)','pin','','text','inputmode="numeric" maxlength="20"'),'ค้นหา')+'<div id="mb-list" aria-live="polite"></div>','scanner');
+ scannerScreen('ค้นหารายการที่รับแล้ว',mbBack()+form('mb-records',field('วันที่','day',today(),'date','required')+field('PIN หรือรหัสบุคลากร (เว้นว่างเพื่อดูทั้งหมด)','pin','','text','inputmode="numeric" maxlength="20"'),'ค้นหา')+'<div id="mb-list" aria-live="polite"></div>',{page:'records',sn:selectedSN});
 }
 async function mbFind(p){
  const {rows}=await scanner('records',{...p,serial:selectedSN});
@@ -598,19 +659,20 @@ async function mbFind(p){
 let selectedSN;
 async function scanner(action,p={}){
   if(!data||!admin(data))throw new Error('เฉพาะผู้ดูแลระดับ 1');
-  const session=token;
+  const session=token,epoch=scannerEpoch;
   const result=await rpc('scanner',{action,...p},session);
+  if(epoch!==scannerEpoch)throw Object.assign(new Error(),{code:'navigated'});
   if(!data||!admin(data)||session!==token)throw new Error('กรุณาเข้าสู่ระบบใหม่');
   return result;
 }
 const scanBtn=(act,label,serial)=>btn(act,label,'device','quiet','data-sn="'+e(serial)+'"');
 async function hubLogin(){
  const {devices}=await scanner('list');
- open('จัดการเครื่องสแกน',devices.map(x=>'<section class="scanner"><h3>'+e(x.label)+(x.primary?' · เครื่องหลัก':'')+'</h3><p>SN '+e(x.serial)+' · '+(x.online?'ออนไลน์':x.seen?'ออฟไลน์':'รอสัญญาณ')+' · '+(x.enabled?'เปิดรับเวลา':'หยุดรับเวลา')+'</p><p>ติดต่อล่าสุด '+thai(x.seen,'stamp')+'<br>สแกนล่าสุด '+thai(x.latest,'stamp')+'</p><div class="buttons">'+scanBtn('mbHome','เมนูเครื่อง MB10-VL',x.serial)+scanBtn('inspect','ข้อมูลและคำสั่ง',x.serial)+scanBtn('configure','ตั้งค่าและจับคู่ PIN',x.serial)+'</div></section>').join('')+
- '<p>สถานะหน้าแรกอ้างอิงเครื่องหลัก เครื่องเพิ่มเติมต้องใช้เซิร์ฟเวอร์ HTTPS และเครือข่ายต้นทางที่อนุญาต</p>'+btn('registerScanner','ลงทะเบียนเครื่องเพิ่ม','device','wide')+btn('hub','รีเฟรช','','wide quiet'),'scanner');
+ scannerScreen('จัดการเครื่องสแกน',devices.map(x=>'<section class="scanner"><h3>'+e(x.label)+(x.primary?' · เครื่องหลัก':'')+'</h3><p>SN '+e(x.serial)+' · '+(x.online?'ออนไลน์':x.seen?'ออฟไลน์':'รอสัญญาณ')+' · '+(x.enabled?'เปิดรับเวลา':'หยุดรับเวลา')+'</p><p>ติดต่อล่าสุด '+thai(x.seen,'stamp')+'<br>สแกนล่าสุด '+thai(x.latest,'stamp')+'</p><div class="buttons">'+scanBtn('mbHome','เมนูเครื่อง MB10-VL',x.serial)+scanBtn('inspect','ข้อมูลและคำสั่ง',x.serial)+scanBtn('configure','ตั้งค่าและจับคู่ PIN',x.serial)+'</div></section>').join('')+
+ '<p>สถานะหน้าแรกอ้างอิงเครื่องหลัก เครื่องเพิ่มเติมต้องใช้เซิร์ฟเวอร์ HTTPS และเครือข่ายต้นทางที่อนุญาต</p>'+btn('registerScanner','ลงทะเบียนเครื่องเพิ่ม','device','wide')+btn('hub','รีเฟรช','','wide quiet'),{page:'list'});
 }
 function registerScanner(){
- open('ลงทะเบียนเครื่อง',form('scanner-add',field('ชื่อเครื่อง','label','','text','required maxlength="60"')+field('หมายเลขเครื่อง (SN)','serial','','text','required maxlength="48"')+'<p>เริ่มต้นโดยปิดรับเวลา ตรวจสอบ SN และจับคู่ PIN ก่อนเปิดใช้งาน</p>','ลงทะเบียน'),'scanner');
+ scannerScreen('ลงทะเบียนเครื่อง',form('scanner-add',field('ชื่อเครื่อง','label','','text','required maxlength="60"')+field('หมายเลขเครื่อง (SN)','serial','','text','required maxlength="48"')+'<p>เริ่มต้นโดยปิดรับเวลา ตรวจสอบ SN และจับคู่ PIN ก่อนเปิดใช้งาน</p>','ลงทะเบียน'),{page:'register'});
 }
 async function inspect({sn}){
  const c=await scanner('read',{serial:sn});
@@ -622,13 +684,13 @@ async function inspect({sn}){
  const status=j.kind==='option'&&j.details?.checked?(j.details.actual===j.details.value?'ตรวจสอบค่าใหม่แล้ว':j.details.actual==null?'ยังยืนยันค่าไม่ได้':'ค่าอ่านกลับไม่ตรง') : !task?'บันทึกแล้ว':j.cancelled?'ยกเลิกแล้ว':j.ack!=null?j.ack==='0'?'เครื่องตอบรับ (0)':'เครื่องตอบกลับ '+j.ack:j.expired?'หมดเวลา':j.sent?'รอผลตอบกลับ':'รอส่ง';
  return '<section class="scanner"><strong>#'+j.id+' '+e(names[j.kind])+(j.kind==='option'?' · '+e(deviceOptions[j.details.key]?.[0]||j.details.key)+' '+e(j.details.before)+' → '+e(j.details.value):'')+'</strong><p>'+e(status)+' · '+thai(j.created,'stamp')+'<br>ผู้ดำเนินการ '+e(j.actor)+(j.first_day?'<br>'+thai(j.first_day)+' – '+thai(j.last_day):'')+'</p>'+(wait?btn('cancelScan','ยกเลิกคำสั่ง','','quiet','data-id="'+j.id+'"'):'')+'</section>';
  }).join('');
- open(c.label,'<div class="buttons">'+btn('hub','ทุกเครื่อง')+mbBack()+scanBtn('inspect','รีเฟรช',sn)+'</div><p>SN '+e(sn)+' · วันนี้รับแล้ว '+c.recent+' รายการ</p>'+
+ scannerScreen(c.label,'<div class="buttons">'+btn('hub','ทุกเครื่อง')+mbBack()+scanBtn('inspect','รีเฟรช',sn)+'</div><p>SN '+e(sn)+' · วันนี้รับแล้ว '+c.recent+' รายการ</p>'+
  (c.updated?'<p>เครื่องรายงานเมื่อ '+thai(c.updated,'stamp')+'</p><dl>'+Object.entries(c.info).filter(([k])=>k!=='optionsAt').map(([k,v])=>'<dt>'+e(k)+'</dt><dd>'+e(v)+'</dd>').join('')+'</dl>':'<p>ยังไม่มีข้อมูลรุ่นหรือความจุที่เครื่องรายงาน</p>')+
  (c.enabled?btn('scanInfo','ขอข้อมูลเครื่อง','device','wide')+
  '<h3>ดึงรายการลงเวลาย้อนหลัง</h3><p>เลือกได้ครั้งละ 30 วัน ตั้งแต่ '+thai(c.since)+' ถึงวันนี้ คำสั่งรอส่งได้ 24 ชั่วโมง</p>'+
  form('scan-logs',field('เริ่มวันที่','from',today(),'date','required min="'+c.since+'" max="'+today()+'"')+field('ถึงวันที่','to',today(),'date','required min="'+c.since+'" max="'+today()+'"'),'ขอข้อมูลย้อนหลัง'):'<p>เปิดรับเวลาในการตั้งค่าเพื่อส่งคำสั่ง</p>')+
  '<h3>ประวัติล่าสุด</h3><p>เครื่องตอบรับเพียงยืนยันผลคำสั่ง กรุณาตรวจจำนวนสแกนในรายงานรายวัน</p>'+(jobs||'<p>ยังไม่มีคำสั่ง</p>')+
- '<p>เปิดเมนูเครื่องเพื่อดูตัวเลือกที่รองรับ หากคำสั่งหมดเวลา ตรวจสอบที่ตัวเครื่องก่อนสั่งซ้ำ</p>','scanner');
+ '<p>เปิดเมนูเครื่องเพื่อดูตัวเลือกที่รองรับ หากคำสั่งหมดเวลา ตรวจสอบที่ตัวเครื่องก่อนสั่งซ้ำ</p>',{page:'commands',sn});
 }
 async function queueScan(action,p={}){
  const serial=selectedSN;
@@ -640,7 +702,7 @@ async function configure({sn}){
  const c=await scanner('read',{serial:sn});
  selectedSN=sn;
  hubRevision=c.revision;
- open('ตั้งค่า Cloud ADMS',form('hub-save',
+ scannerScreen('ตั้งค่า Cloud ADMS',form('hub-save',
     '<p>SN '+e(c.serial)+' · บันทึกได้แม้เครื่องออฟไลน์</p>'+
     field('ชื่อเครื่อง','label',c.label,'text','required maxlength="60"')+
     '<label class="option"><input type="checkbox" name="recover" '+(c.recover?'checked':'')+'>ขอเวลาอัตโนมัติเมื่อกลับมาออนไลน์หลังขาดการติดต่อเกิน 5 นาที (ย้อนหลังสูงสุด 30 วัน)</label>'+
@@ -649,7 +711,7 @@ async function configure({sn}){
     '<label for="mapping">จับคู่ PIN กับรหัสบุคลากร</label><textarea id="mapping" name="mapping" rows="5" placeholder="1=10001">'+
     e(Object.entries(c.mapping).map(x=>x.join('=')).join('\n'))+
     '</textarea><p>หนึ่งคู่ต่อบรรทัด หาก PIN ตรงกับรหัสบุคลากรอยู่แล้วให้เว้นว่าง เกณฑ์นี้มีผลกับรายการที่รับใหม่เท่านั้น</p>'+
-    '<label class="option"><input type="checkbox" required>ตรวจสอบหมายเลขเครื่องและการจับคู่แล้ว</label>','บันทึกการตั้งค่า'),'scanner');
+    '<label class="option"><input type="checkbox" required>ตรวจสอบหมายเลขเครื่องและการจับคู่แล้ว</label>','บันทึกการตั้งค่า'),{page:'config',sn});
 }
 async function submit(id,p){
   switch(id){
@@ -675,13 +737,13 @@ async function submit(id,p){
     case 'mb-write':{
       if(p.confirm!==selectedSN)throw Error('หมายเลข SN ไม่ตรงกับเครื่องที่เลือก');
       if(id==='mb-write'&&(!deviceOptions[p.key]||p.before===p.value))throw Error('เลือกค่าใหม่ที่ต่างจากเดิม');
-      if(!confirm(id==='mb-restart'?'ยืนยันรีสตาร์ต '+selectedSN+' ตอนนี้หรือไม่':'ส่งค่าใหม่ '+p.value+' ไปยัง '+selectedSN+' หรือไม่'))return;
+      if(!reviewScanner(id==='mb-restart'?'ยืนยันรีสตาร์ต '+selectedSN+' ตอนนี้หรือไม่':'ส่งค่าใหม่ '+p.value+' ไปยัง '+selectedSN+' หรือไม่'))return;
       return queueScan(id==='mb-restart'?'reboot':'option',p);
     }
     case 'scanner-add':await scanner('register',{serial:p.serial.trim(),label:p.label});break;
     case 'scan-logs':return queueScan('logs',{from:p.from,to:p.to});
     case 'hub-save':
-      if(!confirm('ยืนยันบันทึกการตั้งค่า '+selectedSN+' และยกเลิกคำสั่งที่ยังไม่ส่ง'+(!p.enabled?' พร้อมปิดรับเวลา':'')+' หรือไม่'))return;
+      if(!reviewScanner('ยืนยันบันทึกการตั้งค่า '+selectedSN+' และยกเลิกคำสั่งที่ยังไม่ส่ง'+(!p.enabled?' พร้อมปิดรับเวลา':'')+' หรือไม่'))return;
       await scanner('save',{revision:hubRevision,serial:selectedSN,label:p.label,
         mapping:parseMapping(p.mapping),enabled:p.enabled==='on',recover:p.recover==='on'});
       break;
@@ -715,6 +777,9 @@ async function submit(id,p){
       break;
     default:return;
   }
+  if(id==='hub-save'||id==='scanner-add'){
+    resetScanner();history.replaceState(null,'',location.href);
+  }
   close();toast('บันทึกแล้ว');
   await load(id==='leave'?{day:p.date,month:p.date.slice(0,7),filter:'',q:''}:{});
 }
@@ -727,6 +792,7 @@ document.addEventListener('submit',async ev=>{
   const f=ev.target;
   const button=f.querySelector('button[type="submit"],button:not([type])');
   if(!button||button.disabled)return;
+  message('#scanner-error','');
   button.disabled=true;
   const old=button.innerHTML;
   button.textContent='กำลังดำเนินการ…';
@@ -774,6 +840,7 @@ document.addEventListener('change',async ev=>{
   }
 });
 const actions={
+  scannerBack,
   firstSkip:()=>{if(data){pref('pushChoice.'+data.me.pid,'off');close();}},
   firstEnable:async()=>{
     const el=$('#scanPush'),skip=$('#firstSkip');
@@ -810,6 +877,14 @@ const actions={
 document.addEventListener('click',async ev=>{
   const button=ev.target.closest('[data-act]');
   if(!button||button.disabled)return;
+  if(button.closest('#scanner-page')){
+    if(saving)return;
+    if((scannerRoute?.page==='section'&&button.dataset.act==='mbHome')||
+       (scannerRoute?.page==='menu'&&button.dataset.act==='hub'&&history.state?.from==='list')){
+      scannerBack();return;
+    }
+    scannerEpoch++;
+  }
   try{await actions[button.dataset.act]?.(button.dataset,button);}catch(error){fail(error);}
 });
 if('serviceWorker' in navigator){
