@@ -51,7 +51,7 @@ assert.ok(sw.includes("const cacheKey = prefix+'1.2.6';"), 'service worker cache
 assert.match(views, /const flagged=d\.scans\.filter\(x=>x\.result!=='ok'\)/, 'device page must surface scans flagged for review');
 assert.match(views, /ไม่ใช่การยืนยันว่าทุกรายการในเครื่องถูกบันทึกลงทะเบียนเวลาแล้ว/, 'device page must distinguish receipt from ledger persistence');
 assert.match(app, /showNotification\('X-Stage TimeFlow'/);
-assert.match(app, /pref\('session',undefined\)/);
+assert.match(app, /token=pref\('session'\)/, 'session token must persist across app launches');
 assert.match(views, /กำหนดชื่อและระดับสิทธิ์/);
 assert.match(views, /rolePerson/);
 assert.match(views, /roleLevel/);
