@@ -210,7 +210,7 @@ export function access(d) {
   const granted=new Set(d.grants||[]);
   const eligible=roster.filter(p=>p.pid!==d.me.pid);
   const candidates=eligible.map(p=>[p.pid,p.name+' ('+p.pid+')']);
-  const roleForm='<form id="role" class="access-form">'+
+  const roleForm='<form id="role-access" class="access-form">'+
     '<div><label for="rolePerson">ชื่อบุคลากร</label><select id="rolePerson" name="pid" required>'+
     options([['','เลือกบุคลากร'],...candidates],'')+'</select></div>'+
     '<div><label for="roleLevel">ระดับสิทธิ์</label><select id="roleLevel" name="level" required>'+
