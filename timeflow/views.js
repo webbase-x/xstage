@@ -4,7 +4,7 @@ import {reportView} from './reports.js';
 import {settingsView} from './settings.js';
 export const pages={
   home:['home','ภาพรวม'],history:['clock','ของฉัน'],
-  report:['report','รายงาน'],people:['users','บุคลากร'],device:['device','จัดการเครื่องสแกน'],settings:['gear','ตั้งค่า']
+  report:['report','รายงาน'],people:['users','บุคลากร'],device:['device','เครื่องสแกน'],settings:['gear','ตั้งค่า']
 };
 export const manager = d=>[1,2].includes(d.me.level);
 export const admin = d=>d.me.level===1;

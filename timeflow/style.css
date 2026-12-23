@@ -439,8 +439,7 @@ td .button.danger{white-space:normal}
 .staffing input{margin-top:6px}
 #cfg-list{font-size:15px;line-height:1.85}
 @media(max-width:970px){
-  #nav .button[data-page=device]{display:none}
-  #nav:has([data-page=device].active) [data-page=settings]{background:#e1ecff;color:var(--deep);font-weight:700}
+ #nav .button{min-width:0;white-space:normal;overflow-wrap:anywhere}
 }
 @media(max-width:830px){
   .settings-grid{grid-template-columns:1fr;gap:14px}
