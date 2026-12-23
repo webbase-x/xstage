@@ -17,10 +17,22 @@ import "./style.css";
 
 const env = import.meta.env;
 const configured = !!(env.VITE_SUPABASE_URL && env.VITE_SUPABASE_KEY);
+const params = new URLSearchParams(location.hash.slice(1));
+const recovering =
+  params.get("type") === "recovery" ||
+  params.has("error") ||
+  new URLSearchParams(location.search).has("error");
 const db = createClient(
   env.VITE_SUPABASE_URL || "https://example.invalid",
   env.VITE_SUPABASE_KEY || "unset",
-  { auth: { storageKey: "wcs-auth-v1", storage: sessionStorage } },
+  {
+    auth: {
+      persistSession: !recovering,
+      detectSessionInUrl: recovering,
+      storageKey: recovering ? "wcs-recovery" : "wcs-auth-v1",
+      storage: sessionStorage,
+    },
+  },
 );
 const school = "โรงเรียนวรนารีเฉลิม จังหวัดสงขลา";
 const subtitle =
@@ -114,7 +126,146 @@ function Photo({ v }: { v: Row }) {
   }, [v.visit_id, v.photo_path]);
   return url ? <img className="face" alt="ผู้มาติดต่อ" src={url} /> : null;
 }
+function Recovery({ back }: { back: () => void }) {
+  const [stage, setStage] = useState(recovering ? "checking" : "request");
+  const [busy, setBusy] = useState(false),
+    [note, setNote] = useState(""),
+    [email, setEmail] = useState("");
+  useEffect(() => {
+    if (!recovering) return;
+    db.auth
+      .getUser()
+      .then(({ data, error }) => {
+        if (error || !data.user?.email || params.get("type") !== "recovery") {
+          setStage("expired");
+          return;
+        }
+        setEmail(data.user.email);
+        setStage("reset");
+      })
+      .catch(() => setStage("expired"))
+      .finally(() => history.replaceState(null, "", env.BASE_URL));
+  }, []);
+  const reset = stage === "reset";
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    const form = new FormData(e.currentTarget);
+    setNote("");
+    setBusy(true);
+    try {
+      if (reset) {
+        const password = String(form.get("password"));
+        if (password !== form.get("repeat"))
+          return setNote("รหัสผ่านทั้งสองช่องไม่ตรงกัน");
+        const { error } = await db.auth.updateUser({ password });
+        if (error) {
+          if (error.status === 401 || error.status === 403) setStage("expired");
+          else setNote("เปลี่ยนรหัสผ่านไม่ได้ ลองใช้รหัสใหม่ที่รัดกุมขึ้น หรือขอลิงก์ใหม่");
+          return;
+        }
+        setStage("done");
+        await db.auth.signOut({ scope: "local" }).catch(() => {});
+      } else {
+        const { error } = await db.auth.resetPasswordForEmail(
+          String(form.get("email")).trim(),
+          { redirectTo: "https://webbase-x.github.io/xstage/wcs/" },
+        );
+        if (error && error.status === 429)
+          return setNote("ขออีเมลบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่");
+        if (error && error.status !== 400 && error.status !== 404) throw error;
+        setStage("sent");
+      }
+    } catch {
+      setNote("ติดต่อระบบไม่ได้ โปรดลองอีกครั้ง");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="login">
+      <ShieldCheck size={42} />
+      <h1>
+        {
+          {
+            checking: "กำลังตรวจสอบลิงก์",
+            expired: "ลิงก์ไม่ถูกต้องหรือหมดอายุ",
+            request: "ลืมรหัสผ่าน",
+            sent: "ตรวจสอบอีเมล",
+            reset: "ตั้งรหัสผ่านใหม่",
+            done: "เปลี่ยนรหัสผ่านแล้ว",
+          }[stage]
+        }
+      </h1>
+      {stage === "sent" && (
+        <p>
+          หากมีบัญชีนี้ในระบบ โปรดเปิดลิงก์ในอีเมลเพื่อตั้งรหัสผ่านใหม่ หากไม่พบให้ตรวจโฟลเดอร์สแปม
+        </p>
+      )}
+      {stage === "done" && <p>กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่</p>}
+      {(stage === "expired" || stage === "sent") && (
+        <button
+          onClick={() => {
+            setNote("");
+            setStage("request");
+          }}
+        >
+          ขอลิงก์ใหม่
+        </button>
+      )}
+      {(stage === "request" || reset) && (
+        <form onSubmit={submit}>
+          {reset ? (
+            <>
+              <p>{email}</p>
+              <p>รหัสผ่านใหม่จะใช้กับทุกแอปที่ใช้บัญชี Supabase นี้ร่วมกัน</p>
+              <label>
+                รหัสผ่านใหม่ อย่างน้อย 8 ตัวอักษร
+                <input
+                  name="password"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={8}
+                  required
+                />
+              </label>
+              <label>
+                ยืนยันรหัสผ่านใหม่
+                <input
+                  name="repeat"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={8}
+                  required
+                />
+              </label>
+            </>
+          ) : (
+            <label>
+              อีเมลที่ใช้เข้าสู่ระบบ
+              <input name="email" type="email" autoComplete="email" required />
+            </label>
+          )}
+          <button disabled={busy || !configured}>
+            {busy
+              ? "กำลังดำเนินการ…"
+              : reset
+                ? "บันทึกรหัสผ่านใหม่"
+                : "ส่งลิงก์ตั้งรหัสผ่านใหม่"}
+          </button>
+        </form>
+      )}
+      <p role="status">{note}</p>
+      <button className="light" disabled={busy} onClick={back}>
+        กลับไปเข้าสู่ระบบ
+      </button>
+    </section>
+  );
+}
+
 function App() {
+  const [forgot, F] = useState(recovering || location.search === "?forgot");
+
   const [p, P] = useState<Row>(),
     [msg, M] = useState(""),
     [busy, B] = useState(false),
@@ -182,7 +333,7 @@ function App() {
     P(profile);
   }
   useEffect(() => {
-    if (configured) run(load);
+    if (configured && !forgot) run(load);
   }, []);
   useEffect(() => {
     if (!p) return;
@@ -250,7 +401,9 @@ function App() {
         </div>
       </header>
       <main>
-        {!p ? (
+        {forgot ? (
+          <Recovery back={() => location.replace(env.BASE_URL)} />
+        ) : !p ? (
           <section className="login">
             <ShieldCheck size={42} />
             <h1>ระบบผู้มาติดต่อราชการ</h1>
@@ -290,6 +443,9 @@ function App() {
               </label>
               <button disabled={!configured || busy}>เข้าสู่ระบบ</button>
             </form>
+            <button className="light" disabled={busy} onClick={() => F(true)}>
+              ลืมรหัสผ่าน?
+            </button>
             {!configured && <p>รอตั้งค่า Supabase</p>}
           </section>
         ) : (
