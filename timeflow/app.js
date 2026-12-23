@@ -586,7 +586,7 @@ window.addEventListener('popstate',async ev=>{
   const epoch=scannerEpoch;
   try{
     const screens={list:hubLogin,register:registerScanner,menu:mbHome,section:mbPage,
-      edit:mbEdit,records:mbRecords,commands:inspect,config:configure};
+      directory:remotePeople,devicePerson:personOnScanner,edit:mbEdit,records:mbRecords,commands:inspect,config:configure};
     await screens[page]({sn,index,key});
   }catch(error){if(epoch===scannerEpoch){render();fail(error);}}
   finally{if(epoch===scannerEpoch)restoring=false;}
@@ -621,7 +621,64 @@ function mbOption(c,key){
  return '<div class="mb-row"><strong>'+e(label)+'</strong><p>'+(v==null?'เครื่องยังไม่รายงานค่านี้':'ล่าสุด '+e(v)+' · '+thai(c.info.optionsAt||c.updated,'stamp'))+'</p>'+
  (ready?btn('mbEdit','แก้ไข','edit','quiet','data-key="'+key+'"'):'<small>อ่านข้อมูลใหม่ก่อนแก้ไข หากยังไม่มีค่าให้ตั้งที่เครื่อง</small>')+'</div>';
 }
+const deviceRoles={0:'ผู้ใช้ทั่วไป',2:'ผู้ลงทะเบียน',6:'ผู้ดูแล',10:'สิทธิ์กำหนดเอง',14:'ผู้ดูแลสูงสุด'};
+function scannerCSV(rows,file){
+ if(!admin(data)||!rows.length)return;
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob([csv(rows)],{type:'text/csv;charset=utf-8'}));
+ link.download='TimeFlow-'+file+'.csv';link.click();
+ setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+async function remotePeople({index='0'}={}){
+ const sn=selectedSN;
+ const c=await scanner('read',{serial:sn});
+ const roster=await scanner('users',{serial:sn});
+ if(sn!==selectedSN)return;
+ hubRevision=c.revision;
+ const list=roster.users;
+ const writable=roster.complete&&c.enabled&&c.online;
+ const label=index==='1'?'สิทธิ์ผู้ใช้งาน':'จัดการผู้ใช้';
+ scannerScreen(label,mbBack()+'<div class="mb-id"><strong>'+e(c.label)+'</strong><p>อ่านได้ '+list.length+' จาก '+e(c.info?.['ผู้ใช้']??'—')+' คน · '+(roster.synced?thai(roster.synced,'stamp'):'ยังไม่ได้อ่านรายชื่อ')+'</p></div>'+
+ '<div class="buttons">'+(c.enabled?btn('requestRoster','อ่านรายชื่อจากเครื่อง','refresh','primary'):'')+btn('reloadRoster','ดูผลล่าสุด','users')+scanBtn('inspect','ประวัติคำสั่ง',sn)+'</div>'+
+ '<p id="directory-note" role="status">'+(writable?'ตรวจจำนวนครบแล้ว แก้ชื่อได้เฉพาะผู้ใช้ทั่วไป':'เปิดรับเวลาและอ่านรายชื่อให้ครบก่อนเพิ่มหรือแก้ไข รอเครื่องตอบกลับแล้วกดดูผลล่าสุด')+'</p>'+
+ (index==='1'?'<p>สิทธิ์บนเครื่องแยกจากบัญชี TimeFlow หน้านี้ตรวจสอบสิทธิ์ได้ แต่ไม่เปลี่ยนสิทธิ์ผู้ดูแลบนเครื่อง</p>':
+ '<div class="buttons">'+(writable?btn('newScannerUser','เพิ่มผู้ใช้','plus','primary'):'')+scanBtn('configure','จับคู่ PIN',sn)+'</div>')+
+ '<label for="directory-filter">ค้นหาชื่อ PIN หรือรหัสบุคลากร</label><input id="directory-filter" type="search" placeholder="ค้นหาในรายชื่อที่รับมา">'+
+ '<div class="directory-tools"><label>เรียงรายชื่อในแอป<select id="directory-sort"><option value="pin">PIN</option><option value="name">ชื่อ</option><option value="role">สิทธิ์</option></select></label><label>แสดง<select id="directory-view"><option value="all">ทุกคน</option><option value="missing">ยังไม่จับคู่</option><option value="admin">สิทธิ์พิเศษ</option></select></label></div>'+
+ '<div id="directory-list"></div>',{page:'directory',sn,index});
+ const sort=$('#directory-sort'),filter=$('#directory-filter'),view=$('#directory-view'),root=$('#directory-list');
+ sort.value=pref('deviceOrder')||'pin';
+ const draw=()=>{
+  const term=filter.value.trim().toLowerCase();
+  const rows=list.filter(x=>(view.value==='all'||(view.value==='missing'?!x.pid:x.role>0))&&[x.pin,x.name,x.pid,x.person].some(v=>String(v??'').toLowerCase().includes(term)))
+  .sort((a,b)=>String(a[sort.value]??'').localeCompare(String(b[sort.value]??''),'th',{numeric:true}));
+  root.innerHTML='<p>'+rows.length+' รายการ</p>'+rows.map(x=>'<div class="mb-row"><strong>'+e(x.name||'ไม่มีชื่อ')+'</strong><p>PIN '+e(x.pin)+' · '+e(deviceRoles[x.role]||'ไม่ระบุสิทธิ์')+'<br>'+e(x.pid?x.pid+' '+x.person:'ยังไม่พบในทะเบียน')+'</p>'+
+  (writable&&index==='0'&&x.role===0&&/^\d{1,9}$/.test(x.pin)?btn('renameScannerUser','แก้ชื่อบนเครื่อง','edit','quiet','data-pin="'+e(x.pin)+'"'):'')+'</div>').join('');
+ };
+ filter.oninput=draw;view.onchange=draw;sort.onchange=()=>{pref('deviceOrder',sort.value);draw()};draw();
+}
+async function personOnScanner({pin}={}){
+ const sn=selectedSN;
+ const c=await scanner('read',{serial:sn});
+ const directory=await scanner('users',{serial:sn});
+ const old=directory.users.find(x=>x.pin===pin);
+ if(!directory.complete||!c.enabled||!c.online||(pin&&old?.role!==0))throw Error('กรุณาอ่านรายชื่อใหม่ก่อนบันทึก');
+ hubRevision=c.revision;
+ scannerScreen(pin?'แก้ชื่อบนเครื่อง':'เพิ่มผู้ใช้ทั่วไป',form(pin?'rename-device-user':'add-device-user',
+ '<p>'+e(c.label)+' · '+e(sn)+'</p><p>ใช้รหัสบุคลากรหรือ PIN ที่จับคู่แล้ว ไม่ส่งรหัสผ่าน เลขบัตร ลายนิ้วมือ หรือใบหน้า</p>'+
+ '<input type="hidden" name="snapshot" value="'+e(directory.snapshot)+'"><input type="hidden" name="before" value="'+e(old?.name||'')+'">'+
+ field('PIN','pin',pin||'','text','required inputmode="numeric" pattern="[0-9]{1,9}" '+(pin?'readonly':''))+
+ field('ชื่อที่แสดงบนเครื่อง','name',old?.name||'','text','required maxlength="17"')+
+ '<p>ใช้ภาษาไทย อังกฤษ ตัวเลข จุด ขีด และเว้นวรรค รวมไม่เกิน 17 ตัวอักษร การลงทะเบียนชีวมิติต้องใช้ตัวบุคคลที่เครื่อง</p>'+
+ field('พิมพ์ SN เพื่อยืนยัน','confirm','','text','required autocomplete="off"'),'ตรวจสอบและส่งคำสั่ง'),{page:'devicePerson',sn,pin});
+}
+async function requestRoster(){
+ const result=await scanner('roster',{serial:selectedSN,revision:hubRevision});
+ const note=$('#directory-note');
+ if(note)note.textContent='เข้าคิว #'+result.id+' แล้ว รอประมาณ 30 วินาทีแล้วกดดูผลล่าสุด หากยังไม่ได้รายชื่อให้ตรวจประวัติคำสั่ง';
+}
 async function mbPage({index}){
+ if(index==='0'||index==='1')return remotePeople({index});
  const sn=selectedSN,c=await scanner('read',{serial:sn});
  if(sn!==selectedSN)return;
  hubRevision=c.revision;
@@ -629,11 +686,11 @@ async function mbPage({index}){
  let tools='';
  if(index==='0'||index==='2')tools+=scanBtn('configure',index==='0'?'จับคู่ PIN ใน TimeFlow':'การรับข้อมูลของ TimeFlow',sn);
  if(index==='3')tools+='<p>เวลาไทยขณะเปิดหน้า '+thai(new Date(),'stamp')+' น.</p>';
- if(['8','11'].includes(index))tools+=btn('mbRecords','ค้นหาข้อมูลที่รับแล้ว','search','primary')+scanBtn('inspect','ขอข้อมูลย้อนหลัง',sn);
- if(['0','2','13'].includes(index))tools+=mbInfo(c);
- if(['0','2','3','4','13'].includes(index)&&c.enabled)tools+=btn('scanInfo','อ่านข้อมูลเครื่องใหม่','refresh','wide');
+ if(['5','8','10','11'].includes(index))tools+=btn('mbRecords','ค้นหาข้อมูลที่รับแล้ว','search','primary')+scanBtn('inspect','ขอข้อมูลย้อนหลัง',sn);
+ if(['2','12','13'].includes(index))tools+='<p>การเชื่อมต่อ '+(c.online?'ออนไลน์':'รอสัญญาณ')+' · เครื่องรายงาน '+thai(c.updated,'stamp')+'</p>'+mbInfo(c);
+ if(['2','3','4','12','13'].includes(index)&&c.enabled)tools+=btn('scanInfo','อ่านข้อมูลเครื่องใหม่','refresh','wide');
  scannerScreen(title,'<div class="buttons">'+mbBack()+'</div><p>'+e(sn)+' · คู่มือ MB10-VL หน้า '+page+'</p>'+tools+
- rows.map(([en,th,desc,keys])=>'<section class="scanner"><h3>'+e(th)+'</h3><small>ที่เครื่อง · M/OK › '+e(path)+' › '+e(en)+'</small><p>'+e(desc)+'</p>'+(keys||[]).map(key=>mbOption(c,key)).join('')+'</section>').join(''),{page:'section',sn,index});
+ rows.map(([en,th,desc,keys])=>'<section class="scanner"><h3>'+e(th)+'</h3>'+(keys?'':'<small>ยังไม่มีคำสั่งระยะไกลที่ยืนยันได้</small><br>')+'<small>ที่เครื่อง · M/OK › '+e(path)+' › '+e(en)+'</small><p>'+e(desc)+'</p>'+(keys||[]).map(key=>mbOption(c,key)).join('')+'</section>').join(''),{page:'section',sn,index});
 }
 async function mbEdit({key}){
  const sn=selectedSN,c=await scanner('read',{serial:sn});
@@ -653,7 +710,9 @@ function mbRecords(){
 async function mbFind(p){
  const {rows}=await scanner('records',{...p,serial:selectedSN});
  const target=$('#mb-list');
- if(target)target.innerHTML='<p>'+ (rows.length>2000?'แสดง 2,000 รายการแรก กรุณากรองด้วย PIN':rows.length+' รายการ')+'</p>'+rows.slice(0,2000).map(x=>'<div class="mb-row">'+e(x.name||x.person)+' · PIN '+e(x.pin)+'<br>'+thai(x.scanned,'stamp')+' · '+(x.result==='ok'?'รับแล้ว':'ตรวจสอบ')+'</div>').join('');
+ if(target)target.innerHTML=(rows.length?btn('downloadScanRows','ดาวน์โหลด CSV','file','quiet'):'')+'<p>'+ (rows.length>2000?'แสดง 2,000 รายการแรก กรุณากรองด้วย PIN':rows.length+' รายการ')+'</p>'+rows.slice(0,2000).map(x=>'<div class="mb-row">'+e(x.name||x.person)+' · PIN '+e(x.pin)+'<br>'+thai(x.scanned,'stamp')+' · '+(x.result==='ok'?'รับแล้ว':'ตรวจสอบ')+'</div>').join('');
+ const exportButton=target?.querySelector('[data-act="downloadScanRows"]');
+ if(exportButton)exportButton.onclick=()=>scannerCSV([['เวลา','PIN','รหัสบุคลากร','ชื่อ','ผล'],...rows.slice(0,2000).map(x=>[x.scanned,x.pin,x.person,x.name,x.result])],p.day);
 }
 
 let selectedSN;
@@ -677,12 +736,12 @@ function registerScanner(){
 async function inspect({sn}){
  const c=await scanner('read',{serial:sn});
  selectedSN=sn;hubRevision=c.revision;
- const names={option:'ตั้งค่าเครื่อง',verify:'ตรวจค่าหลังบันทึก',reboot:'รีสตาร์ต',save:'แก้การตั้งค่า',register:'ลงทะเบียน',cancel:'ยกเลิก',logs:'ขอเวลาย้อนหลัง',recover:'ทบทวนหลังขาดการติดต่อ',info:'ขอข้อมูลเครื่อง'};
+ const names={roster:'อ่านรายชื่อ',adduser:'เพิ่มผู้ใช้',rename:'แก้ชื่อ',checkuser:'อ่านชื่อกลับ',option:'ตั้งค่าเครื่อง',verify:'ตรวจค่าหลังบันทึก',reboot:'รีสตาร์ต',save:'แก้การตั้งค่า',register:'ลงทะเบียน',cancel:'ยกเลิก',logs:'ขอเวลาย้อนหลัง',recover:'ทบทวนหลังขาดการติดต่อ',info:'ขอข้อมูลเครื่อง'};
  const jobs=c.jobs.map(j=>{
- const task=['logs','recover','info','option','verify','reboot'].includes(j.kind);
+ const task=['logs','recover','info','option','verify','reboot','roster','adduser','rename','checkuser'].includes(j.kind);
  const wait=task&&!j.cancelled&&!j.sent&&!j.expired;
- const status=j.kind==='option'&&j.details?.checked?(j.details.actual===j.details.value?'ตรวจสอบค่าใหม่แล้ว':j.details.actual==null?'ยังยืนยันค่าไม่ได้':'ค่าอ่านกลับไม่ตรง') : !task?'บันทึกแล้ว':j.cancelled?'ยกเลิกแล้ว':j.ack!=null?j.ack==='0'?'เครื่องตอบรับ (0)':'เครื่องตอบกลับ '+j.ack:j.expired?'หมดเวลา':j.sent?'รอผลตอบกลับ':'รอส่ง';
- return '<section class="scanner"><strong>#'+j.id+' '+e(names[j.kind])+(j.kind==='option'?' · '+e(deviceOptions[j.details.key]?.[0]||j.details.key)+' '+e(j.details.before)+' → '+e(j.details.value):'')+'</strong><p>'+e(status)+' · '+thai(j.created,'stamp')+'<br>ผู้ดำเนินการ '+e(j.actor)+(j.first_day?'<br>'+thai(j.first_day)+' – '+thai(j.last_day):'')+'</p>'+(wait?btn('cancelScan','ยกเลิกคำสั่ง','','quiet','data-id="'+j.id+'"'):'')+'</section>';
+ const status=['adduser','rename'].includes(j.kind)&&j.details?.checked?(j.details.name===j.details.actual?'ตรวจชื่อกลับตรงกัน':'ชื่ออ่านกลับไม่ตรง'):j.kind==='option'&&j.details?.checked?(j.details.actual===j.details.value?'ตรวจสอบค่าใหม่แล้ว':j.details.actual==null?'ยังยืนยันค่าไม่ได้':'ค่าอ่านกลับไม่ตรง') : !task?'บันทึกแล้ว':j.cancelled?'ยกเลิกแล้ว':j.ack!=null?j.ack==='0'?'เครื่องตอบรับ (0)':'เครื่องตอบกลับ '+j.ack:j.expired?'หมดเวลา':j.sent?'รอผลตอบกลับ':'รอส่ง';
+ return '<section class="scanner"><strong>#'+j.id+' '+e(names[j.kind])+(j.details?.pin?' · PIN '+e(j.details.pin):'')+(j.kind==='option'?' · '+e(deviceOptions[j.details.key]?.[0]||j.details.key)+' '+e(j.details.before)+' → '+e(j.details.value):'')+'</strong><p>'+e(status)+' · '+thai(j.created,'stamp')+'<br>ผู้ดำเนินการ '+e(j.actor)+(j.first_day?'<br>'+thai(j.first_day)+' – '+thai(j.last_day):'')+'</p>'+(wait?btn('cancelScan','ยกเลิกคำสั่ง','','quiet','data-id="'+j.id+'"'):'')+'</section>';
  }).join('');
  scannerScreen(c.label,'<div class="buttons">'+btn('hub','ทุกเครื่อง')+mbBack()+scanBtn('inspect','รีเฟรช',sn)+'</div><p>SN '+e(sn)+' · วันนี้รับแล้ว '+c.recent+' รายการ</p>'+
  (c.updated?'<p>เครื่องรายงานเมื่อ '+thai(c.updated,'stamp')+'</p><dl>'+Object.entries(c.info).filter(([k])=>k!=='optionsAt').map(([k,v])=>'<dt>'+e(k)+'</dt><dd>'+e(v)+'</dd>').join('')+'</dl>':'<p>ยังไม่มีข้อมูลรุ่นหรือความจุที่เครื่องรายงาน</p>')+
@@ -732,6 +791,13 @@ async function submit(id,p){
     case 'config':
       await rpc('settings',configInput(data,modal.dataset.section,p),token);
       break;
+    case 'add-device-user':
+    case 'rename-device-user':{
+      if(p.confirm!==selectedSN)throw Error('SN ไม่ตรงกับเครื่องที่เลือก');
+      if(!/^[a-zA-Z0-9ก-๙ ._-]{1,17}$/.test(p.name.trim())||p.name.trim()===p.before)throw Error('กรุณาตรวจชื่อใหม่');
+      if(!reviewScanner('ยืนยันส่งชื่อ '+p.name.trim()+' ไปยัง PIN '+p.pin+' บนเครื่อง '+selectedSN))return;
+      return queueScan(id==='add-device-user'?'adduser':'rename',p);
+    }
     case 'mb-records':return mbFind(p);
     case 'mb-restart':
     case 'mb-write':{
@@ -858,7 +924,7 @@ const actions={
   activate,install,close,profile,bell,person:x=>editPerson(x.pid),'edit-leave':x=>editLeave(x.id),
   'recent-scans':()=>open('ประวัติสแกนล่าสุด','<div id="scan-history">'+scanHistory(data,s)+'</div>','scans'),
   'manage-day':x=>manageDay(x.pid,x.date),'pick-day':pickDay,'edit-time':()=>dayMode(true),'edit-note':()=>dayMode(false),
-  invite:x=>invite(x.pid),hub:hubLogin,mbHome,mbPage,mbRecords,mbEdit:x=>{if(Object.hasOwn(deviceOptions,x.key))return mbEdit(x);},mbRestart:()=>mbEdit({}),configure,inspect,registerScanner,scanInfo:()=>queueScan("info"),cancelScan:x=>queueScan("cancel",{id:x.id}),role:x=>editRole(x.pid),revoke:x=>revoke(x.pid),config:x=>editConfig(x.key),
+  invite:x=>invite(x.pid),hub:hubLogin,requestRoster,reloadRoster:()=>remotePeople({index:scannerRoute.index}),newScannerUser:()=>personOnScanner(),renameScannerUser:personOnScanner,mbHome,mbPage,mbRecords,mbEdit:x=>{if(Object.hasOwn(deviceOptions,x.key))return mbEdit(x);},mbRestart:()=>mbEdit({}),configure,inspect,registerScanner,scanInfo:()=>queueScan("info"),cancelScan:x=>queueScan("cancel",{id:x.id}),role:x=>editRole(x.pid),revoke:x=>revoke(x.pid),config:x=>editConfig(x.key),
   'day-detail':x=>go('home',{day:x.date,q:x.pid}),
   copy:async()=>{try{await navigator.clipboard.writeText($('#f-invite').value);$('#modal [data-act="copy"]').textContent='คัดลอกแล้ว';}
     catch{$('#f-invite').select();message('#modal-error','เลือกข้อความแล้ว กรุณาคัดลอกรหัส');}},
@@ -879,7 +945,7 @@ document.addEventListener('click',async ev=>{
   if(!button||button.disabled)return;
   if(button.closest('#scanner-page')){
     if(saving)return;
-    if((scannerRoute?.page==='section'&&button.dataset.act==='mbHome')||
+    if((['section','directory'].includes(scannerRoute?.page)&&button.dataset.act==='mbHome')||
        (scannerRoute?.page==='menu'&&button.dataset.act==='hub'&&history.state?.from==='list')){
       scannerBack();return;
     }

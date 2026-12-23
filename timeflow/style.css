@@ -527,3 +527,9 @@ td .button.danger{white-space:normal}
  #scanner-page .mb-id{padding:14px}
  #scanner-page .buttons{gap:8px}
 }
+
+.directory-tools{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.directory-tools label,.directory-tools select{min-width:0;width:100%}
+#directory-note{padding:12px 14px;background:#edf6ff;color:#123e6f;border-radius:12px;margin:16px 0}
+#directory-list .mb-row{overflow-wrap:anywhere}
+#directory-list .button{margin-top:8px}

@@ -158,6 +158,7 @@ try {
       const {op,p}=JSON.parse(init.body);
       if(op==='scanner'){
         const device={label:'Test',serial:'TEST123',enabled:true,since:date,revision:1,mapping:{},jobs:[],recent:0,online:true,info:{VOLUME:"23",optionsAt:new Date().toISOString()}};
+        if(p.action==='users')return Response.json({complete:true,snapshot:123,synced:new Date().toISOString(),users:[{pin:'123',name:'Tester',role:0},{pin:'456',name:'Admin',role:14}]});
         if(p.action==='records')return Response.json({rows:[]});
         window.lastScanner=p;
         return Response.json(p.action==='list'?{devices:[device]}:device);
@@ -197,6 +198,21 @@ try {
     await test.locator('#scanner-page [data-act="mbHome"]').first().waitFor();
     assert.equal(await test.locator('dialog[open]').count(),0);
     assert.ok(await test.locator('#scanner-page').evaluate(m=>m.scrollWidth<=m.clientWidth+2));
+    if(i===0){
+      assert.equal(await test.locator('[data-act="renameScannerUser"]').count(),1);
+      await test.locator('#directory-filter').fill('123');
+      assert.equal(await test.locator('#directory-list .mb-row').count(),1);
+      await test.locator('[data-act="renameScannerUser"]').click();
+      await test.locator('#rename-device-user').waitFor();
+      assert.equal(await test.locator('#rename-device-user [name="pin"]').inputValue(),'123');
+      await test.locator('#scanner-page .title [data-act="scannerBack"]').click();
+      await test.locator('#directory-filter').waitFor();
+      await test.locator('[data-act="newScannerUser"]').click();
+      await test.locator('#add-device-user').waitFor();
+      await test.locator('#scanner-page .title [data-act="scannerBack"]').click();
+      await test.locator('#directory-filter').waitFor();
+      console.log('PASS: remote directory, search, protected admin and two user forms.');
+    }
     if(i===4){
       await test.locator('[data-key="VOLUME"]').click();
       await test.locator('#mb-write').waitFor();
