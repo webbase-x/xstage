@@ -533,3 +533,12 @@ td .button.danger{white-space:normal}
 #directory-note{padding:12px 14px;background:#edf6ff;color:#123e6f;border-radius:12px;margin:16px 0}
 #directory-list .mb-row{overflow-wrap:anywhere}
 #directory-list .button{margin-top:8px}
+
+.mb-guide,.mb-plan details{margin:12px 0;border:1px solid #d6e3f0;border-radius:14px;padding:12px;overflow-wrap:anywhere}
+.mb-guide summary,.mb-plan summary{cursor:pointer;color:#16477a;font-weight:700;min-height:36px;line-height:1.6}
+.mb-guide li{margin:8px 0}.mb-guide ul{padding-inline-start:20px}
+.mb-plan form{display:grid;gap:10px;padding:10px 0;grid-template-columns:minmax(0,1fr)}
+.mb-plan input:not([type=checkbox]),.mb-plan select{min-width:0;width:100%;max-width:100%;box-sizing:border-box}
+.mb-plan input[type=checkbox]{width:20px;height:20px;vertical-align:middle}
+.mb-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(118px,100%),1fr));gap:6px}
+.mb-plan label,.mb-plan details,.mb-plan{min-width:0}

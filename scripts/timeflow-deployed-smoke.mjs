@@ -158,6 +158,8 @@ try {
       const {op,p}=JSON.parse(init.body);
       if(op==='scanner'){
         const device={label:'Test',serial:'TEST123',enabled:true,since:date,revision:1,mapping:{},jobs:[],recent:0,online:true,info:{VOLUME:"23",optionsAt:new Date().toISOString()}};
+        if(p.action==='plan')return Response.json({rev:0});
+        if(p.action==='saveplan')return Response.json({rev:p.rev+1,plan:p.plan});
         if(p.action==='users')return Response.json({complete:true,snapshot:123,synced:new Date().toISOString(),users:[{pin:'123',name:'Tester',role:0},{pin:'456',name:'Admin',role:14}]});
         if(p.action==='records')return Response.json({rows:[]});
         window.lastScanner=p;
@@ -198,6 +200,16 @@ try {
     await test.locator('#scanner-page [data-act="mbHome"]').first().waitFor();
     assert.equal(await test.locator('dialog[open]').count(),0);
     assert.ok(await test.locator('#scanner-page').evaluate(m=>m.scrollWidth<=m.clientWidth+2));
+    assert.equal(await test.locator('.mb-guide').count(),1);
+    if(i===7){
+      const add=test.locator('#mb-plan details').filter({hasText:'เพิ่มกะ'}).first();
+      await add.locator('summary').click();
+      await add.locator('[name=name]').fill('Morning');
+      await add.locator('[name=a1]').fill('08:00');
+      await add.locator('[name=b1]').fill('16:00');
+      await add.locator('button[type=submit]').click();
+      await test.locator('#mb-plan summary').filter({hasText:'Morning'}).waitFor();
+    }
     if(i===0){
       assert.equal(await test.locator('[data-act="renameScannerUser"]').count(),1);
       for(const kind of ['enrollfp','enrollface']){

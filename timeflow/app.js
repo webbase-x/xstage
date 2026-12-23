@@ -539,7 +539,7 @@ const deviceMenus=[
  ['Punch State Options','สถานะการลงเวลา','เลือกโหมดปิด เลือกเอง อัตโนมัติ หรือใช้ร่วมกัน ตรวจเวลารอเลือกสถานะ'],
  ['Shortcut Key Mappings','ปุ่มลัด','เลือกปุ่ม กำหนดหน้าที่และเวลาสลับสถานะอัตโนมัติ']]],
  ['file','จัดการข้อมูล','Data Mgt.',49,[['Delete Data','ลบข้อมูล','เลือกข้อมูลลงเวลาและช่วงวัน ข้อมูลทั้งหมด สิทธิ์ผู้ดูแล ภาพพื้นหลัง หรือภาพพักหน้าจอ สำรองและตรวจสอบข้อมูลก่อนลบทุกครั้ง']]],
- ['school','แผนก','Department',51,[['Add Department','เพิ่มแผนก','กำหนดชื่อและรหัสแผนก'],['All Departments','แก้ไขหรือลบ','ตรวจบุคลากรและตารางงานที่ผูกไว้ก่อนเปลี่ยนแผนก']]],
+ ['school','แผนก','Department',51,[['Add Department','เพิ่มแผนก','กำหนดชื่อและกะ เครื่องออกเลขแผนกอัตโนมัติ'],['All Departments','แก้ไขหรือลบ','ตรวจบุคลากรและตารางงานที่ผูกไว้ก่อนเปลี่ยนแผนก']]],
  ['calendar','กะการทำงาน','Shift Set',55,[['Attendance Rule','กฎการลงเวลา','กำหนดวิธีคำนวณสายและกลับก่อนเวลา รวมถึงประเภทตาราง'],['Shift Setting','กำหนดกะ','ระบุเวลาเริ่มและเลิกงานแต่ละช่วง'],['Schedule','จัดตาราง','จัดกะตามแผนกหรือบุคคล ตรวจวันเริ่มใช้ก่อนบันทึก']]],
  ['report','รายงาน','Report',63,[['Download Att. Report','รายงานลงเวลา','เสียบ USB และเลือกช่วงวันที่ต้องการ'],['Download Att. Setting Report','ส่งออกการตั้งค่า','เก็บไฟล์เดิมก่อนแก้กะหรือตารางงาน'],['Upload Att. Setting Report','นำเข้าการตั้งค่า','ตรวจรหัสและช่วงวันในไฟล์ก่อนนำเข้าด้วย USB'],['Setting','ตัวเลือกรายงาน','ตรวจการแยกหมายเลขเครื่องและรายงานบัตร']]],
  ['lock','ควบคุมประตู','Access Control',69,[['Access Control Options','ตัวเลือกประตู','ตรวจเวลาหน่วงกลอน ชนิดและเวลาหน่วงเซนเซอร์ เวลาหน่วงเตือน และเสียงเตือน เฉพาะเครื่องที่ติดตั้งอุปกรณ์']]],
@@ -638,7 +638,7 @@ async function remotePeople({index='0'}={}){
  const list=roster.users;
  const writable=roster.complete&&c.enabled&&c.online;
  const label=index==='1'?'สิทธิ์ผู้ใช้งาน':'จัดการผู้ใช้';
- scannerScreen(label,mbBack()+'<div class="mb-id"><strong>'+e(c.label)+'</strong><p>อ่านได้ '+list.length+' จาก '+e(c.info?.['ผู้ใช้']??'—')+' คน · '+(roster.synced?thai(roster.synced,'stamp'):'ยังไม่ได้อ่านรายชื่อ')+'</p></div>'+
+ scannerScreen(label,mbBack()+guideFor(index)+'<div class="mb-id"><strong>'+e(c.label)+'</strong><p>อ่านได้ '+list.length+' จาก '+e(c.info?.['ผู้ใช้']??'—')+' คน · '+(roster.synced?thai(roster.synced,'stamp'):'ยังไม่ได้อ่านรายชื่อ')+'</p></div>'+
  '<div class="buttons">'+(c.enabled?btn('requestRoster','อ่านรายชื่อจากเครื่อง','refresh','primary'):'')+btn('reloadRoster','ดูผลล่าสุด','users')+scanBtn('inspect','ประวัติคำสั่ง',sn)+'</div>'+
  '<p id="directory-note" role="status">'+(writable?'ตรวจจำนวนครบแล้ว แก้ชื่อได้เฉพาะผู้ใช้ทั่วไป':'เปิดรับเวลาและอ่านรายชื่อให้ครบก่อนเพิ่มหรือแก้ไข รอเครื่องตอบกลับแล้วกดดูผลล่าสุด')+'</p>'+
  (index==='1'?'<p>สิทธิ์บนเครื่องแยกจากบัญชี TimeFlow หน้านี้ตรวจสอบสิทธิ์ได้ แต่ไม่เปลี่ยนสิทธิ์ผู้ดูแลบนเครื่อง</p>':
@@ -719,7 +719,9 @@ async function mbPage({index}){
  if(sn!==selectedSN)return;
  hubRevision=c.revision;
  const [symbol,title,path,page,rows]=deviceMenus[index];
- let tools='';
+ let tools=guideFor(index);
+ const planning=['6','7','8'].includes(index);
+ if(planning)tools+=planPanel(index);
  if(index==='2')tools+=scanBtn('configure','การรับข้อมูลของ TimeFlow',sn);
  if(['2','3','5','8','10','11','12','13'].includes(index)){
   tools+='<div class="buttons">'+(['2','3','12'].includes(index)?toolButton('resync'):'')+toolButton('sendnew')+toolButton('auditday')+'</div>';
@@ -731,6 +733,7 @@ async function mbPage({index}){
  if(['2','3','4','12','13'].includes(index)&&c.enabled)tools+=btn('scanInfo','อ่านข้อมูลเครื่องใหม่','refresh','wide');
  scannerScreen(title,'<div class="buttons">'+mbBack()+'</div><p>'+e(sn)+' · คู่มือ MB10-VL หน้า '+page+'</p>'+tools+
  rows.map(([en,th,desc,keys])=>'<section class="scanner"><h3>'+e(th)+'</h3>'+(keys?'':'<small>ยังไม่มีคำสั่งระยะไกลที่ยืนยันได้</small><br>')+'<small>ที่เครื่อง · M/OK › '+e(path)+' › '+e(en)+'</small><p>'+e(desc)+'</p>'+(keys||[]).map(key=>mbOption(c,key)).join('')+'</section>').join(''),{page:'section',sn,index});
+ if(planning)await mountPlan(index,sn);
 }
 async function mbEdit({key}){
  const sn=selectedSN,c=await scanner('read',{serial:sn});
@@ -744,17 +747,157 @@ async function mbEdit({key}){
  (restart?'<p>เครื่องจะหยุดรับสแกนชั่วคราว โปรดตรวจว่าไม่มีผู้ใช้งาน</p>':'<p>ค่าเดิม '+e(before)+' · เครื่องอาจไม่รองรับการเขียนค่านี้ ระบบจะขออ่านซ้ำหลังเครื่องตอบรับ</p><input type="hidden" name="key" value="'+e(key)+'"><input type="hidden" name="before" value="'+e(before)+'">'+field(name+' ('+min+'–'+max+')','value',before,'number','min="'+min+'" max="'+max+'" required'))+
  field('พิมพ์ SN เพื่อยืนยัน','confirm','','text','required autocomplete="off"'),'ยืนยันส่งคำสั่ง'),{page:'edit',sn,key});
 }
+const mbGuide=[
+ ['23–28','ID 1–9 หลัก ห้ามซ้ำ แก้ไม่ได้หลังลงทะเบียน|ชื่อไม่เกิน 17 ตัวอักษร · แผนก · บทบาท · รูปผู้ใช้|ยืนยันด้วยใบหน้า นิ้ว บัตร รหัสผ่าน หรือ ID และแบบผสมตามเครื่อง|ค้นด้วยรหัส นามสกุล หรือชื่อเต็ม|ลบทั้งผู้ใช้ หรือเลือกเฉพาะนิ้ว ใบหน้า หรือรหัสผ่าน|Display Style เลือกการแสดงรายชื่อ'],
+ ['29–30','Normal User ใช้ยืนยันตัวตน · Super Admin จัดการเครื่อง|กำหนดบทบาทเองได้ 3 แบบ และสิทธิ์ผู้ลงทะเบียน|เปิดใช้บทบาท → ตั้งชื่อ → เลือกเมนูและเมนูย่อย → มอบหมายใน All Users'],
+ ['31–36','Ethernet ตั้ง IP, Mask, Gateway, DNS, DHCP และพอร์ต TCP|PC Connection ตั้ง Device ID 1–254 และ Comm Key 1–6 หลักที่เครื่องเท่านั้น|Wi-Fi ค้นหาเครือข่ายหรือเพิ่ม SSID เอง ตั้ง DHCP หรือ IP คงที่|ADMS เลือกโดเมนหรือ IP พอร์ต และ Proxy คง HTTPS สำหรับ TimeFlow|Network Diagnosis ระบุ IP ปลายทางเพื่อทดสอบจากเครื่อง'],
+ ['37–42','ตั้งวันที่ เวลา รูปแบบวันที่ และระบบ 24 ชั่วโมง|กันบันทึกซ้ำ 1–999999 นาทีตามคู่มือ ขอบเขตทางไกลอาจแคบกว่า|เตือนพื้นที่คงเหลือ ปิดหรือ 1–9999 รายการ · ลบวนรอบ ปิดหรือ 1–999 รายการ|ข้อความยืนยัน 1–9 วินาที · เทียบใบหน้าทุก 0–9 วินาที|ใบหน้า 1:N และ 1:1 เกณฑ์ระดับกลาง 46 และ 40 · เกณฑ์ลงทะเบียนซ้ำ|มุมก้มเงย มุมหมุน คุณภาพ ขนาดขั้นต่ำ ไฟ LED และความไวต่อการเคลื่อนไหว|ตรวจใบหน้าจริง เกณฑ์การตรวจ NIR และอัลกอริทึม|นิ้ว 1:N และ 1:1 ระดับกลาง 35 และ 15 · ความไวต่ำ กลาง สูง · จำนวนครั้งที่ลองซ้ำ|ภาพนิ้ว แสดงตอนลงทะเบียน ตอนตรวจสอบ ทั้งสอง หรือซ่อน|รีเซ็ตคืนการตั้งค่า เก็บข้อมูลผู้ใช้และเวลาปัจจุบัน · อัปเกรดผ่าน USB'],
+ ['43–48','ภาษา ภาพพื้นหลัง รูปแบบจอหลัก|ออกจากเมนู 60–99999 วินาที · เริ่มและเปลี่ยนภาพสไลด์ 3–999 วินาที · พักเครื่อง 1–999 นาที หรือปิด|เสียงพูด เสียงปุ่ม และระดับเสียง|เพิ่ม แก้ ลบกริ่ง · เปิดใช้ เวลา วันซ้ำ เสียง และระยะเวลาดัง|สถานะลงเวลา ปิด เลือกเอง อัตโนมัติ ผสม คงค่าที่เลือก หรือล็อกค่า|แสดงสถานะ 5–999 วินาที · บังคับเลือกสถานะหลังยืนยัน|กำหนดปุ่มลัดเปิดเมนูหรือเปลี่ยนสถานะ และเวลาสลับ'],
+ ['49–50','ลบบันทึกเวลาตามช่วงหรือทั้งหมด|ลบข้อมูลทั้งหมด|ถอนสิทธิ์ผู้ดูแล|ลบภาพพื้นหลัง|ลบภาพพักหน้าจอ'],
+ ['51–54','เครื่องออกเลขแผนกตามลำดับ|เปลี่ยนชื่อและเลือกกะใน Dept. Lists|ลบได้เฉพาะแผนกที่เพิ่มจาก 8 แผนกแรก'],
+ ['55–62','ตั้งเกณฑ์สายและกลับก่อน กะเริ่มต้น เสาร์และอาทิตย์|แก้ชื่อและเวลาได้ 24 กะ รวม 2 กะเดิม กะละ 3 ช่วง|จัดตามแผนกหรือเพิ่ม แก้ และลบตารางรายบุคคล โดยคง ID เดิม'],
+ ['63–68','SSRTemplateS.xls รวมตาราง สถิติ รายการเวลา ข้อยกเว้น และบัตรลงเวลา|ดาวน์โหลด AttSettingE.xls จากเครื่อง แก้กะและตาราง 31 วัน แล้วนำกลับผ่าน USB|ตารางจากไฟล์มีลำดับความสำคัญสูงกว่า ตรวจรูปแบบเวลาก่อนนำเข้า|ตั้งค่ารายงานบัตรและแยก Device ID'],
+ ['69–70','ปลดกลอน 1–10 วินาที หรือ 0 เพื่อปิด|หน่วงเซนเซอร์ 1–255 วินาที|เซนเซอร์ ไม่มี ปกติเปิด หรือปกติปิด|หน่วงเตือน 1–999 วินาที และเสียงเตือนที่เครื่อง'],
+ ['71–72','ส่งออกเวลา หรือข้อมูลผู้ใช้รวมลายนิ้วมือและใบหน้า|นำเข้าผู้ใช้ ภาพหน้าจอพัก และภาพพื้นหลังทีละภาพหรือทั้งหมด|เข้ารหัสข้อมูลลงเวลา · ตรวจว่าไม่ได้เปิดลบข้อมูลหลังส่งออก'],
+ ['73','ค้นโดย User ID แล้วระบุช่วงเวลาเพื่อดูรายละเอียดรายการบนเครื่อง'],
+ ['74–75','Test All ทดสอบต่อเนื่อง|LCD ตรวจแถบสี ขาว ดำ|Voice ฟังเสียง|Keyboard กดเทียบปุ่มบนจอ|Fingerprint Sensor วางนิ้วดูภาพ|Face ตรวจความชัดกล้อง|Clock RTC เทียบนาฬิกาจับเวลา'],
+ ['75','ความจุผู้ใช้ ผู้ดูแล รหัสผ่าน นิ้ว ใบหน้า และรายการเวลา|รุ่น SN, MAC, แพลตฟอร์ม อัลกอริทึมใบหน้าและนิ้ว และ MCU|เวอร์ชันเฟิร์มแวร์']
+];
+function guideFor(i){
+ const [pages,items]=mbGuide[i];
+ return '<details class="mb-guide"><summary>ตัวเลือกบนเครื่อง · คู่มือหน้า '+pages+'</summary><ul>'+items.split('|').map(t=>'<li>'+e(t)+'</li>').join('')+'</ul><small>รายการที่ไม่มีปุ่มส่งคำสั่งต้องดำเนินการที่เครื่อง</small></details>';
+}
+function planPanel(index){
+ return '<section class="scanner mb-plan"><h2>ตารางงานใน TimeFlow</h2><p>บันทึกแยกตามเครื่อง ใช้ตรวจเวลาในรายงานเมนูนี้เท่านั้น ไม่มีการเขียนทับกะบนเครื่องหรือรายงานเดิม</p><div class="buttons">'+['6','7','8'].filter(i=>i!==index).map(i=>btn('mbPage',deviceMenus[i][1],deviceMenus[i][0],'quiet','data-index="'+i+'"')).join('')+'</div><div id="mb-plan">กำลังอ่านตาราง…</div></section>';
+}
+function validPlan(t){
+ if(!t||typeof t.rules!=='object'||Array.isArray(t.rules)||!['members','shifts','departments'].every(k=>Array.isArray(t[k])&&new Set(t[k].map(x=>x.id)).size===t[k].length&&t[k].every(x=>/^\d{1,20}$/.test(x.id)&&Object.values(x).every(y=>typeof y==='string'&&y.length<=80)))||!t.rules||Object.values(t.rules).some(x=>typeof x!=='string')||t.shifts.length>24)throw Error('รูปแบบตารางไม่ถูกต้อง');
+ for(const x of t.shifts){
+  let end='';
+  for(let j=1;j<=3;j++){
+   const a=x['a'+j],b=x['b'+j];
+   if(j>1&&!a&&!b)continue;
+   if(![a,b].every(v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v))||a>=b||a<end||(j===3&&!x.a2))throw Error('กรอกช่วงเวลาเรียงกันภายในวันเดียว เริ่มก่อนเลิก และไม่ซ้อนกัน');
+   end=b;
+  }
+ }
+ for(const m of [...t.members,...t.departments,t.rules]){
+  if(m.shift&&!t.shifts.some(x=>x.id===m.shift))throw Error('กะนี้ยังถูกใช้งาน หรือไม่พบในตาราง');
+  if(m.dept&&!t.departments.some(x=>x.id===m.dept))throw Error('แผนกนี้ยังมีสมาชิก หรือไม่พบในตาราง');
+ }
+ return t;
+}
+async function mountPlan(index,sn){
+ const root=$('#mb-plan');
+ let {plan,rev}=await scanner('plan',{serial:sn});
+ if(!root?.isConnected)return;
+ plan=validPlan(plan||{departments:[],members:[],shifts:[],rules:{}});
+ const people=index==='6'?[]:(await scanner('users',{serial:sn})).users;
+ const opts=(label,k,rows,v,none='ไม่กำหนด')=>'<label>'+label+'<select name="'+k+'"><option value="">'+none+'</option>'+rows.map(x=>'<option value="'+e(x.id)+'" '+(v===x.id?'selected':'')+'>'+e(x.id+' · '+x.name)+'</option>').join('')+'</select></label>';
+ const shift=x=>opts('กะ','shift',plan.shifts,x.shift);
+ const input=(l,k,x,ty='text',attrs='')=>'<label>'+l+'<input name="'+k+'" type="'+ty+'" value="'+e(x[k]||'')+'" '+attrs+'></label>';
+ const editor=(k,x={},label='เพิ่มรายการ')=>{
+  const fields=k==='rules'?opts('จัดตารางตาม','mode',[{id:'person',name:'รายบุคคล'}],x.mode,'แผนก')+'<p>กะเริ่มต้นสำหรับบุคคลที่ยังไม่ได้จัดกะ</p>'+shift(x)+input('ผ่อนผันมาสาย (นาที)','late',x,'number','min="0" max="1440"')+input('ผ่อนผันกลับก่อน (นาที)','early',x,'number','min="0" max="1440"')+['sat','sun'].map((d,i)=>'<label><input type="checkbox" name="'+d+'" '+(x[d]?'checked':'')+'> ทำงานวัน'+(i?'อาทิตย์':'เสาร์')+'</label>').join(''):
+  k==='members'?(x.id?'<p>PIN '+e(x.id)+'</p>':opts('ผู้ใช้บนเครื่อง','id',people.map(z=>({id:String(z.pin),name:z.name||z.person||''})),'','เลือก PIN'))+opts('แผนก','dept',plan.departments,x.dept)+shift(x):
+  input('ชื่อ','name',x,'text','required maxlength="48"')+(k==='departments'?shift(x):[1,2,3].map(j=>'<div class="mb-pair">'+input('เข้า '+j,'a'+j,x,'time',j===1?'required':'')+input('ออก '+j,'b'+j,x,'time',j===1?'required':'')+'</div>').join(''));
+  return '<details><summary>'+e(label)+'</summary><form data-group="'+k+'" data-id="'+e(x.id||'')+'">'+fields+'<button type="submit" class="button primary">บันทึกใน TimeFlow</button>'+(x.id&&!(k==='departments'&&Number(x.id)<=8)&&!(k==='shifts'&&Number(x.id)<=2)?'<label><input type="checkbox" name="remove"> ลบรายการนี้เมื่อบันทึก</label>':'')+'</form></details>';
+ };
+ function render(note=''){
+  const group=(k,title,add)=>'<h3>'+title+' · '+plan[k].length+'</h3>'+plan[k].map(x=>editor(k,x,(k==='members'?'PIN ':'')+x.id+' · '+(x.name||people.find(z=>String(z.pin)===x.id)?.name||'')+(x.a1?' '+x.a1+'–'+x.b1:'')+(x.shift?' · กะ '+x.shift:''))).join('')+editor(k,{},add);
+  root.innerHTML='<p role="status">'+e(note)+'</p>'+(index==='6'?'<p>ลำดับ 1–8 สงวนไว้ตามคู่มือ แก้ชื่อและกะได้</p>'+group('departments','แผนก','เพิ่มแผนก'):index==='7'?editor('rules',plan.rules,'กฎการลงเวลาและวันทำงาน')+'<p>สูงสุด 24 กะ กะละ 3 ช่วงภายในวันเดียว กะ 1–2 แก้ไขได้</p>'+group('shifts','กำหนดกะ','เพิ่มกะ')+group('members','จัดตารางบุคคล','จับคู่ PIN กับแผนกและกะ'):'<p>เลือกค้นหาข้อมูลที่รับแล้วเพื่อดูรายงานตามกะ</p>')+
+  '<details><summary>สำรองและนำเข้าตาราง TimeFlow</summary><button type="button" class="button" id="plan-export">ดาวน์โหลด JSON</button><form data-group="import"><label>ไฟล์จากเครื่องเดียวกัน<input required type="file" accept=".json"></label><label><input type="checkbox" required> ยืนยันแทนที่ตารางในแอป</label><button type="submit" class="button">นำเข้า</button></form></details>';
+  root.querySelector('#plan-export').onclick=()=>{
+   const l=document.createElement('a');l.download='TimeFlow-'+sn+'.json';l.href=URL.createObjectURL(new Blob([JSON.stringify({sn,plan})],{type:'application/json'}));l.click();setTimeout(()=>URL.revokeObjectURL(l.href),30000);
+  };
+ }
+ render();
+ root.onsubmit=async ev=>{
+  ev.preventDefault();ev.stopPropagation();
+  if(root.inert)return;
+  const f=ev.target,{group:k,id}=f.dataset,x=Object.fromEntries(new FormData(f));
+  root.inert=true;
+  try{
+   let next=structuredClone(plan);
+   if(k==='import'){
+    const file=f.querySelector('input').files[0];
+    if(file.size>200000)throw Error('ไฟล์ใหญ่เกินกำหนด');
+    const doc=JSON.parse(await file.text());
+    if(doc.sn!==sn)throw Error('หมายเลขเครื่องไม่ตรง');
+    next=doc.plan;
+   }else if(k==='rules')next.rules=x;
+   else{
+    const arr=next[k];
+    if(x.name!==undefined&&!(x.name=x.name.trim()))throw Error('ระบุชื่อ');
+    let num=1;while(arr.some(v=>v.id===String(num)))num++;
+    x.id=id||(k==='members'?x.id:String(num));
+    if(!x.id||(!id&&arr.some(v=>v.id===x.id)))throw Error('เลือก PIN ที่ยังไม่ได้จัดตาราง');
+    next[k]=id?arr.flatMap(v=>v.id!==id?[v]:x.remove?[]:[x]):[...arr,x];
+   }
+   if(!root.isConnected||selectedSN!==sn)return;
+   const result=await scanner('saveplan',{serial:sn,rev,plan:validPlan(next)});
+   if(result.rev!==rev+1)throw Error('อ่านตารางใหม่ก่อนบันทึก');
+   plan=result.plan;rev=result.rev;render('บันทึกใน TimeFlow แล้ว · รุ่น '+rev);
+  }catch(err){root.querySelector('[role=status]').textContent=err.message}
+  finally{root.inert=false;root.querySelector('[role=status]').scrollIntoView({block:'center'})}
+ };
+}
 function mbRecords(){
- scannerScreen('ค้นหารายการที่รับแล้ว',mbBack()+form('mb-records',field('วันที่','day',today(),'date','required')+field('PIN หรือรหัสบุคลากร (เว้นว่างเพื่อดูทั้งหมด)','pin','','text','inputmode="numeric" maxlength="20"'),'ค้นหา')+'<div id="mb-list" aria-live="polite"></div>',{page:'records',sn:selectedSN});
+ scannerScreen('ค้นหาและออกรายงาน',mbBack()+form('mb-records',field('ตั้งแต่วันที่','day',today(),'date','required')+field('ถึงวันที่ (เว้นว่างสำหรับวันเดียว สูงสุด 31 วัน)','until','','date')+field('PIN หรือรหัสบุคลากร (เว้นว่างเพื่อดูทั้งหมด)','pin','','text','inputmode="numeric" maxlength="20"')+'<label>รายงาน<select name="report"><option value="raw">รายการสแกน</option><option value="schedule">ตารางงาน</option><option value="stats">สถิติรายบุคคล</option><option value="exceptions">รายการผิดปกติ</option><option value="card">บัตรลงเวลา</option></select></label>','ค้นหา')+'<div id="mb-list" aria-live="polite"></div>',{page:'records',sn:selectedSN});
+}
+function shiftReport(p,rows,plan,users){
+ const map=new Map(users.filter(x=>!p.pin||String(x.pin)===p.pin||x.pid===p.pin).map(x=>[String(x.pin),x.person||x.name]));
+ const logs=new Map(),out=[],rules=plan.rules,stats=new Map();
+ for(const x of rows){
+  const id=String(x.pin),key=id+'_'+x.scanned.slice(0,10);
+  if(!map.has(id))map.set(id,x.name);
+  if(!logs.has(key))logs.set(key,[]);
+  if(x.result==='ok')logs.get(key).push(x.scanned.slice(11,16));
+ }
+ const mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+ const members=new Map(plan.members.map(x=>[x.id,x])),deps=new Map(plan.departments.map(x=>[x.id,x]));
+ for(let d=new Date(p.day);d<=new Date(p.until);d.setUTCDate(d.getUTCDate()+1)){
+  const day=d.toISOString().slice(0,10),week=d.getUTCDay(),off=week===6&&!rules.sat||week===0&&!rules.sun;
+  for(const [id,name] of map){
+   const m=members.get(id),dept=deps.get(m?.dept),sid=rules.mode==='person'?m?.shift||rules.shift:dept?.shift;
+   const work=plan.shifts.find(x=>x.id===sid),times=(logs.get(id+'_'+day)||[]).sort(),first=times[0],last=times.length>1?times.at(-1):'';
+   const ranges=work?[1,2,3].filter(j=>work['a'+j]).map(j=>[work['a'+j],work['b'+j]]):[];
+   const errors=[];
+   if(!times.length&&work&&!off)errors.push('ไม่มีรายการ');
+   if(times.length===1)errors.push('สแกนครั้งเดียว');
+   if(work&&!off&&first){
+    if(mins(first)>mins(work.a1)+Number(rules.late||0))errors.push('สาย');
+    if(last&&mins(last)<mins(ranges.at(-1)[1])-Number(rules.early||0))errors.push('กลับก่อน');
+   }
+   const stat=stats.get(id)||[id,name||'',0,0,0,0,0];
+   [!!first,...['สาย','กลับก่อน','สแกนครั้งเดียว','ไม่มีรายการ'].map(t=>errors.includes(t))].forEach((v,i)=>stat[i+2]+=Number(v));
+   stats.set(id,stat);
+   if(p.report==='stats'||p.report==='exceptions'&&!errors.length)continue;
+   const base=[id,name||'',day,dept?.name||'',off?'วันหยุด':work?.name||'ยังไม่จัดกะ',off?'':ranges.map(v=>v.join('–')).join(' / ')];
+   out.push(p.report==='schedule'?base:[...base,first||'',last,times.join(' '),errors.join(' ')]);
+  }
+ }
+ if(p.report==='stats')return [['PIN','ชื่อ','วันที่สแกน','สาย','กลับก่อน','ครั้งเดียว','ไม่มีรายการ'],...stats.values()];
+ return [['PIN','ชื่อ','วันที่','แผนก','กะ','ช่วงเวลา',...(p.report==='schedule'?[]:['เข้า','ออก','เวลาทั้งหมด','ตรวจสอบ'])],...out];
 }
 async function mbFind(p){
- const {rows}=await scanner('records',{...p,serial:selectedSN});
- const target=$('#mb-list');
- if(target)target.innerHTML=(rows.length?btn('downloadScanRows','ดาวน์โหลด CSV','file','quiet'):'')+'<p>'+ (rows.length>2000?'แสดง 2,000 รายการแรก กรุณากรองด้วย PIN':rows.length+' รายการ')+'</p>'+rows.slice(0,2000).map(x=>'<div class="mb-row">'+e(x.name||x.person)+' · PIN '+e(x.pin)+'<br>'+thai(x.scanned,'stamp')+' · '+(x.result==='ok'?'รับแล้ว':'ตรวจสอบ')+'</div>').join('');
- const exportButton=target?.querySelector('[data-act="downloadScanRows"]');
- if(exportButton)exportButton.onclick=()=>scannerCSV([['เวลา','PIN','รหัสบุคลากร','ชื่อ','ผล'],...rows.slice(0,2000).map(x=>[x.scanned,x.pin,x.person,x.name,x.result])],p.day);
+ p.until=p.until||p.day;p.pin=p.pin.trim();
+ if(p.until<p.day||new Date(p.until)-new Date(p.day)>30*86400000)throw Error('เลือกช่วงวันที่เรียงกันไม่เกิน 31 วัน');
+ const serial=selectedSN,target=$('#mb-list');
+ target.textContent='กำลังค้นหา…';
+ try{
+ const {rows}=await scanner('records',{...p,serial});
+ if(rows.length>2000)throw Error('เกิน 2,000 รายการ กรุณาลดช่วงวันหรือระบุ PIN เพื่อให้ได้ผลครบ');
+ let matrix;
+ if(p.report==='raw')matrix=[['เวลา','PIN','รหัสบุคลากร','ชื่อ','ผล'],...rows.map(x=>[x.scanned,x.pin,x.person,x.name,x.result])];
+ else{
+  const {plan}=await scanner('plan',{serial}),{users}=await scanner('users',{serial});
+  matrix=shiftReport(p,rows,validPlan(plan||{departments:[],members:[],shifts:[],rules:{}}),users);
+ }
+ if(!target.isConnected)return;
+ target.innerHTML=(p.report==='raw'?'':'<p>ใช้รายชื่อและกะปัจจุบันใน TimeFlow กับเวลาที่รับสำเร็จ เทียบเข้าแรกและออกสุดท้ายของวัน ไม่หักวันลา วันหยุดพิเศษ หรือกะข้ามคืน โปรดตรวจสอบก่อนสรุป</p>')+'<p>'+(matrix.length-1)+' รายการ'+(matrix.length>201?' · แสดง 200 รายการแรก':'')+'</p>'+(matrix.length>1?'<button type="button" id="report-export" class="button primary">ดาวน์โหลด CSV ทั้งหมด</button>':'')+matrix.slice(1,201).map(row=>'<div class="mb-row">'+row.map((v,i)=>v!==''&&v!=null?e(matrix[0][i])+' '+e(String(v)):'').filter(Boolean).join(' · ')+'</div>').join('');
+ if(matrix.length>1)target.querySelector('#report-export').onclick=()=>scannerCSV(matrix,p.report+'-'+p.day+'-'+p.until);
+ }catch(err){target.textContent=err.message;throw err}
 }
-
 let selectedSN;
 async function scanner(action,p={}){
   if(!data||!admin(data))throw new Error('เฉพาะผู้ดูแลระดับ 1');
@@ -994,7 +1137,7 @@ document.addEventListener('click',async ev=>{
   if(!button||button.disabled)return;
   if(button.closest('#scanner-page')){
     if(saving)return;
-    if((['section','directory'].includes(scannerRoute?.page)&&button.dataset.act==='mbHome')||
+    if((['section','directory'].includes(scannerRoute?.page)&&history.state?.from==='menu'&&button.dataset.act==='mbHome')||
        (scannerRoute?.page==='menu'&&button.dataset.act==='hub'&&history.state?.from==='list')){
       scannerBack();return;
     }
