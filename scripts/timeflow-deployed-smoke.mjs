@@ -190,6 +190,9 @@ try {
   const tiles=test.locator('.mb-grid [data-act="mbPage"]');
   await tiles.first().waitFor();
   assert.equal(await tiles.count(),14);
+  assert.deepEqual((await tiles.allTextContents()).map(x=>x.trim()),["การจัดการผู้ใช้","การกำหนดสิทธิ์","ตั้งค่าการสื่อสาร","ตั้งค่าระบบ","ตั้งค่าส่วนตัว","การจัดการข้อมูล","จัดการแผนก","ตั้งกะ","รายงาน","ควบคุมการเข้า-ออก","การจัดการ USB","ค้นหาบันทึกตารางเวลา","ทดสอบอัตโนมัติ","ข้อมูลระบบ"]);
+  assert.equal(await tiles.first().evaluate(x=>getComputedStyle(x.parentElement).gridTemplateColumns.split(' ').length),3);
+  assert.ok(await test.locator('#scanner-page').evaluate(m=>m.scrollWidth<=m.clientWidth+2));
   assert.equal(await test.locator('dialog[open]').count(),0);
   await tiles.first().click();
   await test.locator('#scanner-page [data-act="mbHome"]').first().waitFor();
@@ -229,6 +232,12 @@ try {
       await test.locator('#mb-plan summary').filter({hasText:'จัดกะหรือวันหยุดรายวัน · 1'}).waitFor();
     }
     if(i===0){
+      await test.locator('[data-act="displayStyle"]').click();
+      await test.locator('[name=roster-layout][value=compact]').check();
+      await test.locator('[data-act="allDeviceUsers"]').click();
+      await test.locator('#directory-list.mb-compact').waitFor();
+      const openPerson=async()=>test.locator('#directory-list details').filter({hasText:'Tester'}).locator('summary').click();
+      await openPerson();
       assert.equal(await test.locator('[data-act="renameScannerUser"]').count(),1);
       const remove=test.locator('[data-act="removePerson"]');
       assert.equal(await remove.count(),1);
@@ -239,6 +248,7 @@ try {
       await test.goBack();
       await test.locator('#directory-filter').waitFor();
       for(const kind of ['enrollfp','enrollface','enrollcard']){
+        await openPerson();
         const pick=test.locator('[data-kind="'+kind+'"]');
         assert.equal(await pick.count(),1);
         await pick.click();
@@ -249,6 +259,7 @@ try {
       }
       await test.locator('#directory-filter').fill('123');
       assert.equal(await test.locator('#directory-list .mb-row').count(),1);
+      await openPerson();
       await test.locator('[data-act="renameScannerUser"]').click();
       await test.locator('#rename-device-user').waitFor();
       assert.equal(await test.locator('#rename-device-user [name="pin"]').inputValue(),'123');
@@ -258,6 +269,10 @@ try {
       await test.locator('#add-device-user').waitFor();
       await test.locator('#scanner-page .title [data-act="scannerBack"]').click();
       await test.locator('#directory-filter').waitFor();
+      await test.goBack();
+      await test.locator('[name=roster-layout][value=compact]:checked').waitFor();
+      await test.goBack();
+      await test.locator('[data-act="displayStyle"]').waitFor();
       console.log('PASS: remote directory, search, protected admin and two user forms.');
     }
     if(i===3){

@@ -544,3 +544,23 @@ td .button.danger{white-space:normal}
 .mb-plan label,.mb-plan details,.mb-plan{min-width:0}
 
 .mb-check select,#audit-filter{width:100%;min-width:0;margin-bottom:12px} #audit-results .mb-row{overflow-wrap:anywhere}
+
+#scanner-page .mb-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#scanner-page .mb-grid .mb-tile{justify-content:flex-start;background:white;border-color:#dfe8ef;gap:8px;padding:12px 3px 8px;line-height:1.42;font-size:clamp(13px,3.3vw,16px);overflow-wrap:anywhere;text-wrap:balance;--tile:#0965bd}
+#scanner-page .mb-grid .mb-tile:is(:hover,:focus-visible),.mb-user-menu .button:focus-visible,#directory-list details[open] summary{background:#edf9d1;color:#203d10}
+#scanner-page .mb-tile .ico{width:48px;height:48px;padding:10px;box-sizing:border-box;background:linear-gradient(160deg,color-mix(in srgb,var(--tile),white 17%),var(--tile));background-color:var(--tile);color:white;border-radius:14px}
+#scanner-page .mb-grid .mb-tile:is(:nth-child(1),:nth-child(6),:nth-child(14)){--tile:#008ca1}
+#scanner-page .mb-grid .mb-tile:is(:nth-child(3),:nth-child(5)){--tile:#bc407e}
+#scanner-page .mb-grid .mb-tile:is(:nth-child(4),:nth-child(8),:nth-child(9)){--tile:#4b8619}
+#scanner-page .mb-grid .mb-tile:is(:nth-child(10),:nth-child(12)){--tile:#c34a27}
+#scanner-page .mb-user-menu{display:grid;gap:6px;margin:16px 0}
+#scanner-page .mb-user-menu :is(.button,.option){display:flex;justify-content:flex-start;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;padding:14px;min-height:54px}
+.mb-user-menu .option:has(input:checked){background:#edf9d1;color:#203d10}
+#directory-list .mb-row summary{cursor:pointer;min-height:46px;display:flex;align-items:center;justify-content:space-between;border-radius:10px;padding:8px}
+#directory-list summary::after{content:'›';font-size:23px;margin-left:8px}
+#directory-list details[open] summary::after{transform:rotate(90deg)}
+.mb-identity{display:flex;flex-direction:column;min-width:0;gap:3px}
+.mb-identity b{color:#11629c;font-variant-numeric:tabular-nums}
+#directory-list.mb-compact .mb-identity{flex-direction:row;align-items:baseline;gap:10px;flex-wrap:wrap}
+#directory-list [data-act=removePerson]{color:#a92c2c}
+@media(max-width:345px){#scanner-page .mb-grid{gap:4px}#scanner-page .mb-tile .ico{width:39px;height:39px;padding:7px}}

@@ -512,41 +512,43 @@ function editConfig(section){
 }
 const deviceOptions={"WorkCode":["ถามรหัสงานเมื่อสแกน · 0 ปิด 1 เปิด",0,1],"VOLUME":["ระดับเสียง",0,100],"KeyPadBeep":["เสียงปุ่มกด",0,1],"IdleMinute":["พักหน้าจอ (นาที) · 0 ปิด",0,999],"AlarmReRec":["ช่วงป้องกันสแกนซ้ำ (นาที)",1,255],"AlarmAttLog":["เตือนเมื่อเหลือที่เก็บ (รายการ) · 0 ปิด",0,9999]};
 const deviceMenus=[
- ['users','จัดการผู้ใช้','User Mgt.',23,[
- ['New User','เพิ่มผู้ใช้','กำหนด ID ที่ไม่ซ้ำ ชื่อ แผนก สิทธิ์ และวิธียืนยันตัวตน ลงทะเบียนใบหน้าหรือนิ้วที่เครื่อง'],
- ['All Users','ค้นหาและแก้ไข','ค้นหาด้วย ID หรือชื่อ เลือก Edit เพื่อแก้ข้อมูล หรือ Delete เฉพาะรายการที่ต้องการ ตรวจสอบ ID ก่อนลบ'],
- ['Display Style','รูปแบบรายชื่อ','เลือกรูปแบบที่ต้องการให้แสดงในรายการผู้ใช้']]],
- ['lock','สิทธิ์ผู้ใช้งาน','User Role',29,[
+ ['users','การจัดการผู้ใช้','User Mgt.',23,[
+ ['New User','ผู้ใช้ใหม่','กำหนด ID ที่ไม่ซ้ำ ชื่อ แผนก สิทธิ์ และวิธียืนยันตัวตน ลงทะเบียนใบหน้าหรือนิ้วที่เครื่อง'],
+ ['All Users','ผู้ใช้ทั้งหมด','ค้นหาด้วย ID หรือชื่อ เลือก Edit เพื่อแก้ข้อมูล หรือ Delete เฉพาะรายการที่ต้องการ ตรวจสอบ ID ก่อนลบ'],
+ ['Display Style','การแสดงผล','เลือกรูปแบบที่ต้องการให้แสดงในรายการผู้ใช้']]],
+ ['lock','การกำหนดสิทธิ์','User Role',29,[
  ['User Defined Role','กำหนดบทบาท','ลงทะเบียน Super Admin บนเครื่องก่อน เปิดบทบาท ตั้งชื่อ แล้วเลือกเมนูย่อยใน Define User Role'],
  ['User Mgt. › All Users › Edit','มอบสิทธิ์','เลือก User Role ในข้อมูลผู้ใช้ สิทธิ์นี้แยกจากระดับบัญชี TimeFlow']]],
- ['device','การเชื่อมต่อ','COMM.',31,[
+ ['device','ตั้งค่าการสื่อสาร','COMM.',31,[
  ['Ethernet','เครือข่ายสาย LAN','ตรวจ IP, Subnet Mask, Gateway, DNS, DHCP และ TCP COMM. Port'],
  ['PC Connection','เชื่อมต่อคอมพิวเตอร์','ตรวจ Device ID และ Comm Key เก็บรหัสไว้ที่เครื่อง'],
  ['Wireless Network','Wi-Fi','เลือกเครือข่ายและตรวจสัญญาณ ตั้ง IP อัตโนมัติหรือกำหนดเอง'],
  ['Cloud Server Setting','Cloud ADMS','ตรวจชื่อโดเมน ที่อยู่ พอร์ต Proxy และ HTTPS การเปลี่ยนปลายทางอาจตัดการเชื่อมต่อกับ TimeFlow'],
  ['Network Diagnosis','ตรวจเครือข่าย','ตรวจการเชื่อมต่อจากเครื่อง แล้วเทียบเวลาติดต่อล่าสุดกับแอป']]],
- ['gear','ระบบ','System',37,[
- ['Date Time','วันที่และเวลา','เทียบกับเวลาไทยด้านบน ตรวจรูปแบบวันที่และการแสดง 24 ชั่วโมง'],
- ['Attendance','การลงเวลา','ตั้งช่วงกันสแกนซ้ำ เตือนพื้นที่ใกล้เต็ม การลบแบบวนรอบ เวลาแสดงผลยืนยัน และช่วงเปรียบเทียบใบหน้า',['AlarmReRec','AlarmAttLog','WorkCode']],
- ['Face','ใบหน้า','ตรวจเกณฑ์ 1:1 และ 1:N การลงทะเบียน มุมหน้า คุณภาพภาพ ขนาดใบหน้า LED ความไว การตรวจจับใบหน้าจริง และ NIR'],
- ['Fingerprint','ลายนิ้วมือ','ตรวจเกณฑ์ 1:1 และ 1:N ความไวเซนเซอร์ จำนวนครั้งลองใหม่ และภาพลายนิ้วมือ'],
+ ['gear','ตั้งค่าระบบ','System',37,[
+ ['Date Time','เวลาและวันที่','เทียบกับเวลาไทยด้านบน ตรวจรูปแบบวันที่และการแสดง 24 ชั่วโมง'],
+ ['Attendance','รายละเอียดการบันทึก','ตั้งช่วงกันสแกนซ้ำ เตือนพื้นที่ใกล้เต็ม การลบแบบวนรอบ เวลาแสดงผลยืนยัน และช่วงเปรียบเทียบใบหน้า',['AlarmReRec','AlarmAttLog','WorkCode']],
+ ['Face','รูปหน้า','ตรวจเกณฑ์ 1:1 และ 1:N การลงทะเบียน มุมหน้า คุณภาพภาพ ขนาดใบหน้า LED ความไว การตรวจจับใบหน้าจริง และ NIR'],
+ ['Fingerprint','รายละเอียดลายนิ้วมือ','ตรวจเกณฑ์ 1:1 และ 1:N ความไวเซนเซอร์ จำนวนครั้งลองใหม่ และภาพลายนิ้วมือ'],
+ ['Device Mode','ตั้งค่ารูปแบบเครื่อง','ตรวจรูปแบบการทำงานในเมนูนี้บนตัวเครื่องก่อนเปลี่ยน'],
+ ['Security','ตั้งค่าความปลอดภัย','ตรวจการตั้งค่าบนตัวเครื่อง ไม่กรอกรหัสลับลงใน TimeFlow'],
  ['Reset','คืนค่าโรงงาน','สำรองข้อมูลและบันทึกการตั้งค่าเครือข่ายก่อนดำเนินการที่เครื่อง'],
  ['USB Upgrade','ปรับปรุงเฟิร์มแวร์','ใช้ไฟล์สำหรับรุ่นย่อยที่ผู้ผลิตรับรอง และตรวจเวอร์ชันก่อนอัปเกรด']]],
- ['bell','ปรับแต่ง','Personalize',43,[
+ ['bell','ตั้งค่าส่วนตัว','Personalize',43,[
  ['User Interface','หน้าจอและภาษา','เลือกภาพพื้นหลัง ภาษา เวลาปิดเมนู ภาพสไลด์ พักหน้าจอ และหน้าหลัก',['IdleMinute']],
  ['Voice','เสียง','ตรวจเสียงพูด เสียงกดปุ่ม และระดับเสียง',['VOLUME','KeyPadBeep']],
  ['Bell Schedules','เสียงกริ่ง','เพิ่มตาราง ระบุเวลา วันที่ทำซ้ำ เสียง และสถานะเปิดใช้งาน'],
  ['Punch State Options','สถานะการลงเวลา','เลือกโหมดปิด เลือกเอง อัตโนมัติ หรือใช้ร่วมกัน ตรวจเวลารอเลือกสถานะ'],
  ['Shortcut Key Mappings','ปุ่มลัด','เลือกปุ่ม กำหนดหน้าที่และเวลาสลับสถานะอัตโนมัติ']]],
- ['file','จัดการข้อมูล','Data Mgt.',49,[['Delete Data','ลบข้อมูล','เลือกข้อมูลลงเวลาและช่วงวัน ข้อมูลทั้งหมด สิทธิ์ผู้ดูแล ภาพพื้นหลัง หรือภาพพักหน้าจอ สำรองและตรวจสอบข้อมูลก่อนลบทุกครั้ง']]],
- ['school','แผนก','Department',51,[['Add Department','เพิ่มแผนก','กำหนดชื่อและกะ เครื่องออกเลขแผนกอัตโนมัติ'],['All Departments','แก้ไขหรือลบ','ตรวจบุคลากรและตารางงานที่ผูกไว้ก่อนเปลี่ยนแผนก']]],
- ['calendar','กะการทำงาน','Shift Set',55,[['Attendance Rule','กฎการลงเวลา','กำหนดวิธีคำนวณสายและกลับก่อนเวลา รวมถึงประเภทตาราง'],['Shift Setting','กำหนดกะ','ระบุเวลาเริ่มและเลิกงานแต่ละช่วง'],['Schedule','จัดตาราง','จัดกะตามแผนกหรือบุคคล ตรวจวันเริ่มใช้ก่อนบันทึก']]],
+ ['file','การจัดการข้อมูล','Data Mgt.',49,[['Delete Data','ลบข้อมูล','เลือกข้อมูลลงเวลาและช่วงวัน ข้อมูลทั้งหมด สิทธิ์ผู้ดูแล ภาพพื้นหลัง หรือภาพพักหน้าจอ สำรองและตรวจสอบข้อมูลก่อนลบทุกครั้ง']]],
+ ['school','จัดการแผนก','Department',51,[['Add Department','เพิ่มแผนก','กำหนดชื่อและกะ เครื่องออกเลขแผนกอัตโนมัติ'],['All Departments','แก้ไขหรือลบ','ตรวจบุคลากรและตารางงานที่ผูกไว้ก่อนเปลี่ยนแผนก']]],
+ ['calendar','ตั้งกะ','Shift Set',55,[['Attendance Rule','กฎการลงเวลา','กำหนดวิธีคำนวณสายและกลับก่อนเวลา รวมถึงประเภทตาราง'],['Shift Setting','กำหนดกะ','ระบุเวลาเริ่มและเลิกงานแต่ละช่วง'],['Schedule','จัดตาราง','จัดกะตามแผนกหรือบุคคล ตรวจวันเริ่มใช้ก่อนบันทึก']]],
  ['report','รายงาน','Report',63,[['Download Att. Report','รายงานลงเวลา','เสียบ USB และเลือกช่วงวันที่ต้องการ'],['Download Att. Setting Report','ส่งออกการตั้งค่า','เก็บไฟล์เดิมก่อนแก้กะหรือตารางงาน'],['Upload Att. Setting Report','นำเข้าการตั้งค่า','ตรวจรหัสและช่วงวันในไฟล์ก่อนนำเข้าด้วย USB'],['Setting','ตัวเลือกรายงาน','ตรวจการแยกหมายเลขเครื่องและรายงานบัตร']]],
- ['lock','ควบคุมประตู','Access Control',69,[['Access Control Options','ตัวเลือกประตู','ตรวจเวลาหน่วงกลอน ชนิดและเวลาหน่วงเซนเซอร์ เวลาหน่วงเตือน และเสียงเตือน เฉพาะเครื่องที่ติดตั้งอุปกรณ์']]],
- ['install','จัดการ USB','USB Manager',71,[['Download','ดาวน์โหลด','เลือกข้อมูลลงเวลาหรือข้อมูลผู้ใช้ เก็บสื่อในที่ปลอดภัย'],['Upload','อัปโหลด','ตรวจไฟล์ภาพพักหน้าจอ ภาพพื้นหลัง หรือข้อมูลผู้ใช้ก่อนนำเข้า'],['Download Options','ตัวเลือกดาวน์โหลด','ตรวจการเข้ารหัสและปิดการลบข้อมูลหลังดาวน์โหลดหากต้องการเก็บข้อมูลเดิม']]],
- ['search','ค้นหาเวลา','Attendance Search',73,[['Attendance Record','ค้นหาที่เครื่อง','ระบุ User ID และช่วงวันที่ แล้วเทียบกับข้อมูลที่ TimeFlow รับไว้']]],
- ['eye','ทดสอบอุปกรณ์','Auto Test',74,[['Test All','ทดสอบทั้งหมด','ทำตามคำแนะนำที่จอเครื่อง'],['Test LCD / Voice / Keyboard','จอ เสียง และปุ่ม','ตรวจสีจอ การเล่นเสียง และการตอบสนองของแต่ละปุ่ม'],['Test Fingerprint Sensor / Face / Clock RTC','เซนเซอร์ กล้อง และนาฬิกา','ตรวจภาพจากเซนเซอร์และกล้อง แล้วทดสอบนาฬิกา RTC']]],
- ['help','ข้อมูลเครื่อง','System Info',75,[['Device Capacity','ความจุ','ตรวจจำนวนผู้ใช้ ผู้ดูแล รหัสผ่าน ลายนิ้วมือ ใบหน้า และบันทึกลงเวลา'],['Device Info','รายละเอียดเครื่อง','ตรวจรุ่น SN, MAC, แพลตฟอร์ม และอัลกอริทึม'],['Firmware Info','เฟิร์มแวร์','ตรวจเวอร์ชันเฟิร์มแวร์และซอฟต์แวร์ของเครื่อง']]]
+ ['lock','ควบคุมการเข้า-ออก','Access Control',69,[['Access Control Options','ตัวเลือกประตู','ตรวจเวลาหน่วงกลอน ชนิดและเวลาหน่วงเซนเซอร์ เวลาหน่วงเตือน และเสียงเตือน เฉพาะเครื่องที่ติดตั้งอุปกรณ์']]],
+ ['install','การจัดการ USB','USB Manager',71,[['Download','ดาวน์โหลด','เลือกข้อมูลลงเวลาหรือข้อมูลผู้ใช้ เก็บสื่อในที่ปลอดภัย'],['Upload','อัปโหลด','ตรวจไฟล์ภาพพักหน้าจอ ภาพพื้นหลัง หรือข้อมูลผู้ใช้ก่อนนำเข้า'],['Download Options','ตัวเลือกดาวน์โหลด','ตรวจการเข้ารหัสและปิดการลบข้อมูลหลังดาวน์โหลดหากต้องการเก็บข้อมูลเดิม']]],
+ ['search','ค้นหาบันทึกตารางเวลา','Attendance Search',73,[['Attendance Record','ค้นหาที่เครื่อง','ระบุ User ID และช่วงวันที่ แล้วเทียบกับข้อมูลที่ TimeFlow รับไว้']]],
+ ['eye','ทดสอบอัตโนมัติ','Auto Test',74,[['Test All','ทดสอบทั้งหมด','ทำตามคำแนะนำที่จอเครื่อง'],['Test LCD / Voice / Keyboard','จอ เสียง และปุ่ม','ตรวจสีจอ การเล่นเสียง และการตอบสนองของแต่ละปุ่ม'],['Test Fingerprint Sensor / Face / Clock RTC','เซนเซอร์ กล้อง และนาฬิกา','ตรวจภาพจากเซนเซอร์และกล้อง แล้วทดสอบนาฬิกา RTC']]],
+ ['help','ข้อมูลระบบ','System Info',75,[['Device Capacity','ความจุ','ตรวจจำนวนผู้ใช้ ผู้ดูแล รหัสผ่าน ลายนิ้วมือ ใบหน้า และบันทึกลงเวลา'],['Device Info','รายละเอียดเครื่อง','ตรวจรุ่น SN, MAC, แพลตฟอร์ม และอัลกอริทึม'],['Firmware Info','เฟิร์มแวร์','ตรวจเวอร์ชันเฟิร์มแวร์และซอฟต์แวร์ของเครื่อง']]]
 ];
 function machineGrid(){
  return '<div class="mb-grid">'+deviceMenus.map(([symbol,title],i)=>btn('mbPage',title,symbol,'mb-tile','data-index="'+i+'"')).join('')+'</div>';
@@ -586,7 +588,7 @@ window.addEventListener('popstate',async ev=>{
   const epoch=scannerEpoch;
   try{
     const screens={list:hubLogin,register:registerScanner,menu:mbHome,section:mbPage,
-      audit:reconcile,recoverDate,directory:remotePeople,devicePerson:personOnScanner,removePerson,remoteTool:remoteTool,edit:mbEdit,records:mbRecords,commands:inspect,config:configure};
+      audit:reconcile,recoverDate,userMenu,displayStyle,directory:remotePeople,devicePerson:personOnScanner,removePerson,remoteTool:remoteTool,edit:mbEdit,records:mbRecords,commands:inspect,config:configure};
     await screens[page]({sn,index,key,pin,kind});
   }catch(error){if(epoch===scannerEpoch){render();fail(error);}}
   finally{if(epoch===scannerEpoch)restoring=false;}
@@ -622,13 +624,33 @@ function mbOption(c,key){
  return '<div class="mb-row"><strong>'+e(label)+'</strong><p>'+(v==null?'เครื่องยังไม่รายงานค่านี้':'ล่าสุด '+e(v)+' · '+(observed?thai(observed,'stamp'):'รออ่านค่าใหม่'))+'</p>'+
  (ready?btn('mbEdit','แก้ไข','edit','quiet','data-key="'+key+'"'):'<small>อ่านข้อมูลใหม่ก่อนแก้ไข หากยังไม่มีค่าให้ตั้งที่เครื่อง</small>')+'</div>';
 }
-const deviceRoles={0:'ผู้ใช้ทั่วไป',2:'ผู้ลงทะเบียน',6:'ผู้ดูแล',10:'สิทธิ์กำหนดเอง',14:'ผู้ดูแลสูงสุด'};
+const deviceRoles={0:'ผู้ใช้ธรรมดา',2:'ผู้ลงทะเบียน',6:'ผู้ดูแล',10:'สิทธิ์กำหนดเอง',14:'ผู้ดูแลสูงสุด'};
 function scannerCSV(rows,file){
  if(!admin(data)||!rows.length)return;
  const link=document.createElement('a');
  link.href=URL.createObjectURL(new Blob([csv(rows)],{type:'text/csv;charset=utf-8'}));
  link.download='TimeFlow-'+file+'.csv';link.click();
  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+async function userMenu(){
+ const sn=selectedSN,c=await scanner('read',{serial:sn}),roster=await scanner('users',{serial:sn});
+ hubRevision=c.revision;
+ const ready=c.enabled&&c.online&&roster.complete;
+ scannerScreen(deviceMenus[0][1],mbBack()+'<div class="mb-user-menu stack">'+
+ btn('newScannerUser','ผู้ใช้ใหม่','plus','wide',ready?'':'disabled')+
+ btn('allDeviceUsers','ผู้ใช้ทั้งหมด','users','wide')+btn('displayStyle','การแสดงผล','eye','wide')+
+ '</div><p id="directory-note" role="status">'+e(c.label)+' · '+roster.users.length+' คน'+(ready?' · พร้อมจัดการผู้ใช้ทั่วไป':' · เปิดรับเวลาและอ่านรายชื่อใหม่ให้ครบก่อนเพิ่มผู้ใช้')+'</p>'+
+ '<div class="buttons">'+(c.enabled?btn('requestRoster','อ่านรายชื่อจากเครื่อง','refresh','primary'):'')+scanBtn('inspect','ประวัติคำสั่ง',sn)+'</div>'+guideFor(0),{page:'userMenu',sn});
+}
+function displayStyle(){
+ const sn=selectedSN,compact=pref('rosterLayout.'+sn)==='compact';
+ scannerScreen('การแสดงผล','<p>ใช้กับรายชื่อใน TimeFlow บนเบราว์เซอร์นี้เท่านั้น</p><div class="mb-user-menu stack">'+
+ ['หลายบรรทัด','รวมบรรทัด'].map((name,i)=>'<label class="option"><input type="radio" name="roster-layout" value="'+(i?'compact':'multi')+'" '+(Boolean(i)===compact?'checked':'')+'>'+name+'</label>').join('')+
+ '</div><p role="status" id="layout-status"></p>'+btn('allDeviceUsers','ผู้ใช้ทั้งหมด','users','primary'),{page:'displayStyle',sn});
+ document.querySelectorAll('[name="roster-layout"]').forEach(x=>x.onchange=()=>{
+  pref('rosterLayout.'+sn,x.value);
+  $('#layout-status').textContent=pref('rosterLayout.'+sn)===x.value?'บันทึกแล้ว':'เบราว์เซอร์ไม่อนุญาตให้บันทึก';
+ });
 }
 async function remotePeople({index='0'}={}){
  const sn=selectedSN;
@@ -638,12 +660,12 @@ async function remotePeople({index='0'}={}){
  hubRevision=c.revision;
  const list=roster.users;
  const writable=roster.complete&&c.enabled&&c.online;
- const label=index==='1'?'สิทธิ์ผู้ใช้งาน':'จัดการผู้ใช้';
+ const label=index==='1'?deviceMenus[1][1]:'ผู้ใช้ทั้งหมด';
  scannerScreen(label,mbBack()+guideFor(index)+'<div class="mb-id"><strong>'+e(c.label)+'</strong><p>อ่านได้ '+list.length+' จาก '+e(c.info?.['ผู้ใช้']??'—')+' คน · '+(roster.synced?thai(roster.synced,'stamp'):'ยังไม่ได้อ่านรายชื่อ')+'</p></div>'+
  '<div class="buttons">'+(c.enabled?btn('requestRoster','อ่านรายชื่อจากเครื่อง','refresh','primary'):'')+btn('reloadRoster','ดูผลล่าสุด','users')+scanBtn('inspect','ประวัติคำสั่ง',sn)+'</div>'+
  '<p id="directory-note" role="status">'+(writable?'ตรวจจำนวนครบแล้ว แก้ชื่อได้เฉพาะผู้ใช้ทั่วไป':'เปิดรับเวลาและอ่านรายชื่อให้ครบก่อนเพิ่มหรือแก้ไข รอเครื่องตอบกลับแล้วกดดูผลล่าสุด')+'</p>'+
  (index==='1'?'<p>สิทธิ์บนเครื่องแยกจากบัญชี TimeFlow หน้านี้ตรวจสอบสิทธิ์ได้ แต่ไม่เปลี่ยนสิทธิ์ผู้ดูแลบนเครื่อง</p>':
- '<div class="buttons">'+(writable?btn('newScannerUser','เพิ่มผู้ใช้','plus','primary'):'')+scanBtn('configure','จับคู่ PIN',sn)+'</div>')+
+ '<div class="buttons">'+(writable?btn('newScannerUser','ผู้ใช้ใหม่','plus','primary'):'')+scanBtn('configure','จับคู่ PIN',sn)+'</div>')+
  '<label for="directory-filter">ค้นหาชื่อ PIN หรือรหัสบุคลากร</label><input id="directory-filter" type="search" placeholder="ค้นหาในรายชื่อที่รับมา">'+
  '<div class="directory-tools"><label>เรียงรายชื่อในแอป<select id="directory-sort"><option value="pin">PIN</option><option value="name">ชื่อ</option><option value="role">สิทธิ์</option></select></label><label>แสดง<select id="directory-view"><option value="all">ทุกคน</option><option value="missing">ยังไม่จับคู่</option><option value="admin">สิทธิ์พิเศษ</option><option value="card">มีบัตร</option><option value="nocard">ไม่มีบัตร</option><option value="unknown">ไม่มีข้อมูลบัตร</option></select></label></div>'+
  '<button type="button" class="button quiet" id="dir-export">ส่งออกรายชื่อที่เลือก CSV</button><div id="directory-list"></div>',{page:'directory',sn,index});
@@ -655,8 +677,9 @@ async function remotePeople({index='0'}={}){
   .sort((a,b)=>String(a[sort.value]??'').localeCompare(String(b[sort.value]??''),'th',{numeric:true}));
   const card=x=>x.hascard==null?'เครื่องยังไม่รายงานสถานะบัตร':x.hascard?'มีบัตร':'ไม่มีบัตร';
   $('#dir-export').onclick=()=>scannerCSV([['PIN','ชื่อบนเครื่อง','สิทธิ์','รหัสบุคลากร','ชื่อในทะเบียน','บัตร'],...rows.map(x=>[x.pin,x.name,deviceRoles[x.role]||'ไม่ระบุ',x.pid||'',x.person||'',card(x)])],'roster-'+sn);
-  root.innerHTML='<p>'+rows.length+' รายการ</p>'+rows.map(x=>'<div class="mb-row"><strong>'+e(x.name||'ไม่มีชื่อ')+'</strong><p>PIN '+e(x.pin)+' · '+e(deviceRoles[x.role]||'ไม่ระบุสิทธิ์')+'<br>'+e(x.pid?x.pid+' '+x.person:'ยังไม่พบในทะเบียน')+'<br>'+card(x)+'</p>'+
-  (writable&&index==='0'&&x.role===0&&/^\d{1,9}$/.test(x.pin)?'<div class="buttons">'+btn('renameScannerUser','แก้ชื่อบนเครื่อง','edit','quiet','data-pin="'+e(x.pin)+'"')+toolButton('enrollfp',x.pin)+toolButton('enrollface',x.pin)+(x.hascard===false?toolButton('enrollcard',x.pin):'')+(/^[1-9]\d{0,8}$/.test(x.pin)?btn('removePerson','ลบจากเครื่อง','user','quiet','data-pin="'+e(x.pin)+'"'):'')+'</div>':'')+'</div>').join('');
+  root.classList.toggle('mb-compact',pref('rosterLayout.'+sn)==='compact');
+  root.innerHTML='<p>'+rows.length+' รายการ</p>'+rows.map(x=>'<details class="mb-row"><summary><span class="mb-identity"><b>'+e(x.pin)+'</b><strong>'+e(x.name||'ไม่มีชื่อ')+'</strong></span></summary><p>'+e(deviceRoles[x.role]||'ไม่ระบุสิทธิ์')+'<br>'+e(x.pid?x.pid+' '+x.person:'ยังไม่พบในทะเบียน')+'<br>'+card(x)+'</p>'+
+  (writable&&index==='0'&&x.role===0&&/^\d{1,9}$/.test(x.pin)?'<div class="buttons">'+btn('renameScannerUser','แก้ไข','edit','quiet','data-pin="'+e(x.pin)+'"')+toolButton('enrollfp',x.pin)+toolButton('enrollface',x.pin)+(x.hascard===false?toolButton('enrollcard',x.pin):'')+(/^[1-9]\d{0,8}$/.test(x.pin)?btn('removePerson','ลบ','user','quiet','data-pin="'+e(x.pin)+'"'):'')+'</div>':'')+'</details>').join('');
  };
  filter.oninput=draw;view.onchange=draw;sort.onchange=()=>{pref('deviceOrder',sort.value);draw()};draw();
 }
@@ -678,13 +701,17 @@ async function personOnScanner({pin}={}){
  const c=await scanner('read',{serial:sn});
  const directory=await scanner('users',{serial:sn});
  const old=directory.users.find(x=>x.pin===pin);
+ const {plan}=await scanner('plan',{serial:sn});
+ const dept=plan?.departments.find(z=>z.id===plan.members.find(x=>x.id===pin)?.dept);
  if(!directory.complete||!c.enabled||!c.online||(pin&&old?.role!==0))throw Error('กรุณาอ่านรายชื่อใหม่ก่อนบันทึก');
  hubRevision=c.revision;
- scannerScreen(pin?'แก้ชื่อบนเครื่อง':'เพิ่มผู้ใช้ทั่วไป',form(pin?'rename-device-user':'add-device-user',
+ scannerScreen(pin?'แก้ไข · '+pin:'ผู้ใช้ใหม่',form(pin?'rename-device-user':'add-device-user',
  '<p>'+e(c.label)+' · '+e(sn)+'</p><p>ใช้รหัสบุคลากรหรือ PIN ที่จับคู่แล้ว ไม่ส่งรหัสผ่าน เลขบัตร ลายนิ้วมือ หรือใบหน้า</p>'+
  '<input type="hidden" name="snapshot" value="'+e(directory.snapshot)+'"><input type="hidden" name="before" value="'+e(old?.name||'')+'">'+
- field('PIN','pin',pin||'','text','required inputmode="numeric" pattern="[0-9]{1,9}" '+(pin?'readonly':''))+
- field('ชื่อที่แสดงบนเครื่อง','name',old?.name||'','text','required maxlength="17"')+
+ field('เลขที่ผู้ใช้ (PIN)','pin',pin||'','text','required inputmode="numeric" pattern="[0-9]{1,9}" '+(pin?'readonly':''))+
+ field('ชื่อ','name',old?.name||'','text','required maxlength="17"')+
+ '<dl class="mb-person-fields"><dt>กำหนดสิทธิ์</dt><dd>ผู้ใช้ธรรมดา</dd><dt>แผนกใน TimeFlow</dt><dd>'+e(dept?.name||'ยังไม่กำหนด')+'</dd><dt>วิธีตรวจสอบ</dt><dd>ตรวจที่เครื่อง</dd><dt>ลายนิ้วมือ</dt><dd>ไม่มีข้อมูลจำนวนรายบุคคล</dd><dt>บัตร</dt><dd>'+(old?.hascard==null?'ยังไม่มีข้อมูล':old.hascard?'มีบัตร':'ไม่มีบัตร')+'</dd></dl>'+
+ '<p>'+(pin?'ส่งเฉพาะการแก้ชื่อ เลือกลงทะเบียนนิ้ว ใบหน้า หรือบัตรจากหน้าผู้ใช้ทั้งหมด':'เพิ่มผู้ใช้แล้วให้อ่านรายชื่อใหม่ก่อนลงทะเบียนนิ้ว ใบหน้า หรือบัตร')+'</p>'+
  '<p>ใช้ภาษาไทย อังกฤษ ตัวเลข จุด ขีด และเว้นวรรค รวมไม่เกิน 17 ตัวอักษร การลงทะเบียนชีวมิติต้องใช้ตัวบุคคลที่เครื่อง</p>'+
  field('พิมพ์ SN เพื่อยืนยัน','confirm','','text','required autocomplete="off"'),'ตรวจสอบและส่งคำสั่ง'),{page:'devicePerson',sn,pin});
 }
@@ -698,7 +725,7 @@ async function requestRoster(){
   await new Promise(resolve=>setTimeout(resolve,4000));
   if(epoch!==scannerEpoch||!note.isConnected||document.hidden)return;
   const x=await scanner('users',{serial:sn});
-  if(String(x.snapshot)===String(result.id)&&x.complete)return remotePeople({index:scannerRoute.index});
+  if(String(x.snapshot)===String(result.id)&&x.complete)return scannerRoute.page==='userMenu'?userMenu():remotePeople({index:scannerRoute.index});
   if(String(x.snapshot)===String(result.id))note.textContent='อ่านได้ '+x.users.length+' คน กำลังรอผลตอบกลับจากเครื่อง';
  }
  note.textContent='ยังไม่ยืนยันรายชื่อครบ โปรดตรวจประวัติคำสั่งและกดดูผลล่าสุด';
@@ -732,7 +759,8 @@ async function remoteTool({kind,pin}){
  scannerScreen(toolLabels[kind],form('device-tool',fields,'ส่งคำสั่ง'),{page:'remoteTool',sn,kind,pin});
 }
 async function mbPage({index}){
- if(index==='0'||index==='1')return remotePeople({index});
+ if(index==='0')return userMenu();
+ if(index==='1')return remotePeople({index});
  const sn=selectedSN,c=await scanner('read',{serial:sn});
  if(sn!==selectedSN)return;
  hubRevision=c.revision;
@@ -1250,7 +1278,7 @@ const actions={
   activate,install,close,profile,bell,person:x=>editPerson(x.pid),'edit-leave':x=>editLeave(x.id),
   'recent-scans':()=>open('ประวัติสแกนล่าสุด','<div id="scan-history">'+scanHistory(data,s)+'</div>','scans'),
   'manage-day':x=>manageDay(x.pid,x.date),'pick-day':pickDay,'edit-time':()=>dayMode(true),'edit-note':()=>dayMode(false),
-  invite:x=>invite(x.pid),hub:hubLogin,removePerson,reconcile,recoverDate,compareDate:({key})=>queueScan('auditday',{day:key}),remoteTool,requestRoster,reloadRoster:()=>remotePeople({index:scannerRoute.index}),newScannerUser:()=>personOnScanner(),renameScannerUser:personOnScanner,mbHome,mbPage,mbRecords,mbEdit:x=>{if(Object.hasOwn(deviceOptions,x.key))return mbEdit(x);},mbRestart:()=>mbEdit({}),configure,inspect,registerScanner,scanInfo:()=>queueScan("info"),cancelScan:x=>queueScan("cancel",{id:x.id}),role:x=>editRole(x.pid),revoke:x=>revoke(x.pid),config:x=>editConfig(x.key),
+  invite:x=>invite(x.pid),hub:hubLogin,userMenu,displayStyle,allDeviceUsers:()=>remotePeople(),removePerson,reconcile,recoverDate,compareDate:({key})=>queueScan('auditday',{day:key}),remoteTool,requestRoster,reloadRoster:()=>remotePeople({index:scannerRoute.index}),newScannerUser:()=>personOnScanner(),renameScannerUser:personOnScanner,mbHome,mbPage,mbRecords,mbEdit:x=>{if(Object.hasOwn(deviceOptions,x.key))return mbEdit(x);},mbRestart:()=>mbEdit({}),configure,inspect,registerScanner,scanInfo:()=>queueScan("info"),cancelScan:x=>queueScan("cancel",{id:x.id}),role:x=>editRole(x.pid),revoke:x=>revoke(x.pid),config:x=>editConfig(x.key),
   'day-detail':x=>go('home',{day:x.date,q:x.pid}),
   copy:async()=>{try{await navigator.clipboard.writeText($('#f-invite').value);$('#modal [data-act="copy"]').textContent='คัดลอกแล้ว';}
     catch{$('#f-invite').select();message('#modal-error','เลือกข้อความแล้ว กรุณาคัดลอกรหัส');}},
@@ -1271,7 +1299,7 @@ document.addEventListener('click',async ev=>{
   if(!button||button.disabled)return;
   if(button.closest('#scanner-page')){
     if(saving)return;
-    if((['section','directory'].includes(scannerRoute?.page)&&history.state?.from==='menu'&&button.dataset.act==='mbHome')||
+    if((['section','directory','userMenu'].includes(scannerRoute?.page)&&history.state?.from==='menu'&&button.dataset.act==='mbHome')||
        (scannerRoute?.page==='menu'&&button.dataset.act==='hub'&&history.state?.from==='list')){
       scannerBack();return;
     }
