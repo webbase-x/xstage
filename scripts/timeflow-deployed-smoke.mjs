@@ -160,7 +160,7 @@ try {
         const device={label:'Test',serial:'TEST123',enabled:true,since:date,revision:1,mapping:{},jobs:[],recent:0,online:true,info:{VOLUME:"23",optionsAt:new Date().toISOString()}};
         if(p.action==='plan')return Response.json({rev:0});
         if(p.action==='saveplan')return Response.json({rev:p.rev+1,plan:p.plan});
-        if(p.action==='users')return Response.json({complete:true,snapshot:123,synced:new Date().toISOString(),users:[{pin:'123',name:'Tester',role:0},{pin:'456',name:'Admin',role:14}]});
+        if(p.action==='users')return Response.json({complete:true,snapshot:123,synced:new Date().toISOString(),users:[{pin:'123',name:'Tester',role:0,hascard:false},{pin:'456',name:'Admin',role:14}]});
         if(p.action==='records')return Response.json({rows:[]});
         window.lastScanner=p;
         return Response.json(p.action==='list'?{devices:[device]}:device);
@@ -212,7 +212,7 @@ try {
     }
     if(i===0){
       assert.equal(await test.locator('[data-act="renameScannerUser"]').count(),1);
-      for(const kind of ['enrollfp','enrollface']){
+      for(const kind of ['enrollfp','enrollface','enrollcard']){
         const pick=test.locator('[data-kind="'+kind+'"]');
         assert.equal(await pick.count(),1);
         await pick.click();
@@ -235,7 +235,7 @@ try {
       console.log('PASS: remote directory, search, protected admin and two user forms.');
     }
     if(i===3){
-      for(const kind of ['sendnew','auditday','resync']){
+      for(const kind of ['sendnew','auditday','resync','reloadoptions']){
         await test.locator('[data-kind="'+kind+'"]').click();
         await test.locator('#device-tool').waitFor();
         assert.equal(await test.locator('dialog[open]').count(),0);
@@ -243,6 +243,12 @@ try {
         await test.locator('#scanner-page [data-act="mbHome"]').first().waitFor();
       }
       console.log('PASS: remote clock, attendance checks and enrollment forms.');
+    }
+    if(i===9||i===12){
+      await test.locator('#mb-local summary').click();
+      assert.equal(await test.locator('#mb-local select').count(),i===9?4:6);
+      await test.locator('#mb-local select').first().selectOption({label:'ผ่าน'});
+      assert.ok(await test.locator('#scanner-page').evaluate(m=>m.scrollWidth<=m.clientWidth+2));
     }
     if(i===4){
       await test.locator('[data-key="VOLUME"]').click();

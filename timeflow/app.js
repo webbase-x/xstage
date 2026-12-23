@@ -644,16 +644,18 @@ async function remotePeople({index='0'}={}){
  (index==='1'?'<p>สิทธิ์บนเครื่องแยกจากบัญชี TimeFlow หน้านี้ตรวจสอบสิทธิ์ได้ แต่ไม่เปลี่ยนสิทธิ์ผู้ดูแลบนเครื่อง</p>':
  '<div class="buttons">'+(writable?btn('newScannerUser','เพิ่มผู้ใช้','plus','primary'):'')+scanBtn('configure','จับคู่ PIN',sn)+'</div>')+
  '<label for="directory-filter">ค้นหาชื่อ PIN หรือรหัสบุคลากร</label><input id="directory-filter" type="search" placeholder="ค้นหาในรายชื่อที่รับมา">'+
- '<div class="directory-tools"><label>เรียงรายชื่อในแอป<select id="directory-sort"><option value="pin">PIN</option><option value="name">ชื่อ</option><option value="role">สิทธิ์</option></select></label><label>แสดง<select id="directory-view"><option value="all">ทุกคน</option><option value="missing">ยังไม่จับคู่</option><option value="admin">สิทธิ์พิเศษ</option></select></label></div>'+
- '<div id="directory-list"></div>',{page:'directory',sn,index});
+ '<div class="directory-tools"><label>เรียงรายชื่อในแอป<select id="directory-sort"><option value="pin">PIN</option><option value="name">ชื่อ</option><option value="role">สิทธิ์</option></select></label><label>แสดง<select id="directory-view"><option value="all">ทุกคน</option><option value="missing">ยังไม่จับคู่</option><option value="admin">สิทธิ์พิเศษ</option><option value="card">มีบัตร</option><option value="nocard">ไม่มีบัตร</option><option value="unknown">ไม่มีข้อมูลบัตร</option></select></label></div>'+
+ '<button type="button" class="button quiet" id="dir-export">ส่งออกรายชื่อที่เลือก CSV</button><div id="directory-list"></div>',{page:'directory',sn,index});
  const sort=$('#directory-sort'),filter=$('#directory-filter'),view=$('#directory-view'),root=$('#directory-list');
  sort.value=pref('deviceOrder')||'pin';
  const draw=()=>{
   const term=filter.value.trim().toLowerCase();
-  const rows=list.filter(x=>(view.value==='all'||(view.value==='missing'?!x.pid:x.role>0))&&[x.pin,x.name,x.pid,x.person].some(v=>String(v??'').toLowerCase().includes(term)))
+  const rows=list.filter(x=>(view.value==='all'||(view.value==='missing'?!x.pid:view.value==='card'?x.hascard===true:view.value==='nocard'?x.hascard===false:view.value==='unknown'?x.hascard==null:x.role>0))&&[x.pin,x.name,x.pid,x.person].some(v=>String(v??'').toLowerCase().includes(term)))
   .sort((a,b)=>String(a[sort.value]??'').localeCompare(String(b[sort.value]??''),'th',{numeric:true}));
-  root.innerHTML='<p>'+rows.length+' รายการ</p>'+rows.map(x=>'<div class="mb-row"><strong>'+e(x.name||'ไม่มีชื่อ')+'</strong><p>PIN '+e(x.pin)+' · '+e(deviceRoles[x.role]||'ไม่ระบุสิทธิ์')+'<br>'+e(x.pid?x.pid+' '+x.person:'ยังไม่พบในทะเบียน')+'</p>'+
-  (writable&&index==='0'&&x.role===0&&/^\d{1,9}$/.test(x.pin)?'<div class="buttons">'+btn('renameScannerUser','แก้ชื่อบนเครื่อง','edit','quiet','data-pin="'+e(x.pin)+'"')+toolButton('enrollfp',x.pin)+toolButton('enrollface',x.pin)+'</div>':'')+'</div>').join('');
+  const card=x=>x.hascard==null?'เครื่องยังไม่รายงานสถานะบัตร':x.hascard?'มีบัตร':'ไม่มีบัตร';
+  $('#dir-export').onclick=()=>scannerCSV([['PIN','ชื่อบนเครื่อง','สิทธิ์','รหัสบุคลากร','ชื่อในทะเบียน','บัตร'],...rows.map(x=>[x.pin,x.name,deviceRoles[x.role]||'ไม่ระบุ',x.pid||'',x.person||'',card(x)])],'roster-'+sn);
+  root.innerHTML='<p>'+rows.length+' รายการ</p>'+rows.map(x=>'<div class="mb-row"><strong>'+e(x.name||'ไม่มีชื่อ')+'</strong><p>PIN '+e(x.pin)+' · '+e(deviceRoles[x.role]||'ไม่ระบุสิทธิ์')+'<br>'+e(x.pid?x.pid+' '+x.person:'ยังไม่พบในทะเบียน')+'<br>'+card(x)+'</p>'+
+  (writable&&index==='0'&&x.role===0&&/^\d{1,9}$/.test(x.pin)?'<div class="buttons">'+btn('renameScannerUser','แก้ชื่อบนเครื่อง','edit','quiet','data-pin="'+e(x.pin)+'"')+toolButton('enrollfp',x.pin)+toolButton('enrollface',x.pin)+(x.hascard===false?toolButton('enrollcard',x.pin):'')+'</div>':'')+'</div>').join('');
  };
  filter.oninput=draw;view.onchange=draw;sort.onchange=()=>{pref('deviceOrder',sort.value);draw()};draw();
 }
@@ -687,7 +689,7 @@ async function requestRoster(){
  }
  note.textContent='ยังไม่ยืนยันรายชื่อครบ โปรดตรวจประวัติคำสั่งและกดดูผลล่าสุด';
 }
-const toolLabels={enrollfp:'เริ่มลงทะเบียนนิ้ว',enrollface:'เริ่มลงทะเบียนใบหน้า',sendnew:'ขอรายการใหม่',auditday:'เทียบจำนวนสแกน',resync:'ขอซิงก์เวลาและข้อมูล'};
+const toolLabels={reloadoptions:'โหลดค่าตั้งใหม่จากเครื่อง',enrollcard:'เริ่มลงทะเบียนบัตร',enrollfp:'เริ่มลงทะเบียนนิ้ว',enrollface:'เริ่มลงทะเบียนใบหน้า',sendnew:'ขอรายการใหม่',auditday:'เทียบจำนวนสแกน',resync:'ขอซิงก์เวลาและข้อมูล'};
 function toolButton(kind,pin=''){
  return btn('remoteTool',toolLabels[kind],kind==='enrollfp'?'finger':kind==='enrollface'?'user':'refresh','quiet','data-kind="'+kind+'" data-pin="'+e(pin)+'"');
 }
@@ -697,16 +699,18 @@ async function remoteTool({kind,pin}){
  if(!Object.hasOwn(toolLabels,kind))return;
  hubRevision=c.revision;
  let fields='<p>'+e(c.label)+' · SN '+e(sn)+'</p>';
- if(kind==='enrollfp'||kind==='enrollface'){
+ if(['enrollfp','enrollface','enrollcard'].includes(kind)){
    const roster=await scanner('users',{serial:sn});
    const user=roster.users.find(x=>x.pin===pin&&x.role===0);
-   if(!user||!roster.complete)throw Error('ต้องอ่านรายชื่อจากเครื่องใหม่');
-   fields+='<div class="mb-row"><strong>'+e(user.name)+' · PIN '+e(pin)+'</strong><p>ให้เจ้าของ PIN อยู่หน้าเครื่องและพร้อมสแกน อุปกรณ์ต้องรองรับคำสั่งนี้ ระบบส่งคำสั่งโดยปิดการเขียนทับข้อมูลเดิม</p></div>'+
+   if(!user||!roster.complete||(kind==='enrollcard'&&user.hascard!==false))throw Error('ต้องอ่านรายชื่อจากเครื่องใหม่');
+   fields+='<div class="mb-row"><strong>'+e(user.name)+' · PIN '+e(pin)+'</strong><p>'+(kind==='enrollcard'?'ให้เจ้าของ PIN แตะบัตรที่เครื่องเมื่อขึ้นหน้าลงทะเบียน ตรวจว่าไม่มีบัตรเดิมก่อนส่ง คำสั่งนี้ไม่มีตัวเลือกป้องกันการเขียนทับ ระบบจะอ่านสถานะบัตรกลับโดยไม่เก็บเลขบัตร':'ให้เจ้าของ PIN อยู่หน้าเครื่องและพร้อมสแกน อุปกรณ์ต้องรองรับคำสั่งนี้ ระบบส่งคำสั่งโดยปิดการเขียนทับข้อมูลเดิม')+'</p></div>'+
     '<input type="hidden" name="snapshot" value="'+roster.snapshot+'"><input type="hidden" name="pin" value="'+e(pin)+'">'+
     (kind==='enrollfp'?field('ช่องลายนิ้วมือที่ว่าง (0–9)','fid','','number','min="0" max="9" required'):'')+
     '<label class="option"><input type="checkbox" required>ตรวจตัวบุคคลและรหัสตรงกันแล้ว</label>';
  }else if(kind==='auditday'){
    fields+=field('วันที่ตรวจสอบ','day',today(),'date','required min="'+c.since+'" max="'+today()+'"')+'<p>เปรียบเทียบจำนวนรายการทั้งวันกับข้อมูลที่รับแล้ว จำนวนเท่ากันยังไม่ยืนยันว่าครบทุกคน</p>';
+ }else if(kind==='reloadoptions'){
+   fields+='<p>ขอให้เครื่องโหลดการตั้งค่าที่มีอยู่ใหม่ (RELOAD OPTIONS) เมื่อเครื่องตอบรับ ระบบจะอ่านข้อมูลด้วย INFO อีกครั้ง ไม่มีการคืนค่าโรงงาน</p>';
  }else if(kind==='resync'){
    fields+='<p>ขอให้เครื่องโหลดค่าการส่งข้อมูลใหม่และรับเวลาเซิร์ฟเวอร์เขตไทย เครื่องอาจส่งประวัติซ้ำ ระบบตรวจข้อมูลซ้ำก่อนบันทึก โปรดตรวจเวลาบนจอหลังดำเนินการ</p>';
  }else fields+='<p>ขอให้เครื่องตรวจและส่งข้อมูลใหม่ที่ยังค้างอยู่ ตรวจผลในประวัติคำสั่งและรายการลงเวลา</p>';
@@ -722,11 +726,15 @@ async function mbPage({index}){
  let tools=guideFor(index);
  const planning=['6','7','8'].includes(index);
  if(planning)tools+=planPanel(index);
+ if(['2','3','4','13'].includes(index)&&c.enabled)tools+='<div class="buttons">'+toolButton('reloadoptions')+scanBtn('inspect','ติดตามคำสั่ง',sn)+'</div>';
+ if(['5','10'].includes(index))tools+=btn('mbPage','ส่งออกรายชื่อและสิทธิ์ CSV','users','wide','data-index="1"');
+ if(['2','12','13'].includes(index))tools+=deviceHealth(c);
+ if(index==='9'||index==='12')tools+=localTest(index);
  if(index==='2')tools+=scanBtn('configure','การรับข้อมูลของ TimeFlow',sn);
  if(['2','3','5','8','10','11','12','13'].includes(index)){
   tools+='<div class="buttons">'+(['2','3','12'].includes(index)?toolButton('resync'):'')+toolButton('sendnew')+toolButton('auditday')+'</div>';
  }
- if(index==='3')tools+=btn('mbPage','เลือกบุคลากรเพื่อลงทะเบียนใบหน้าหรือนิ้ว','users','wide','data-index="0"');
+ if(index==='3')tools+=btn('mbPage','เลือกบุคลากรเพื่อลงทะเบียนบัตร ใบหน้า หรือนิ้ว','users','wide','data-index="0"');
  if(index==='3')tools+='<p>เวลาไทยขณะเปิดหน้า '+thai(new Date(),'stamp')+' น.</p>';
  if(['5','8','10','11'].includes(index))tools+=btn('mbRecords','ค้นหาข้อมูลที่รับแล้ว','search','primary')+scanBtn('inspect','ขอข้อมูลย้อนหลัง',sn);
  if(['2','12','13'].includes(index))tools+='<p>การเชื่อมต่อ '+(c.online?'ออนไลน์':'รอสัญญาณ')+' · เครื่องรายงาน '+thai(c.updated,'stamp')+'</p>'+mbInfo(c);
@@ -734,6 +742,8 @@ async function mbPage({index}){
  scannerScreen(title,'<div class="buttons">'+mbBack()+'</div><p>'+e(sn)+' · คู่มือ MB10-VL หน้า '+page+'</p>'+tools+
  rows.map(([en,th,desc,keys])=>'<section class="scanner"><h3>'+e(th)+'</h3>'+(keys?'':'<small>ยังไม่มีคำสั่งระยะไกลที่ยืนยันได้</small><br>')+'<small>ที่เครื่อง · M/OK › '+e(path)+' › '+e(en)+'</small><p>'+e(desc)+'</p>'+(keys||[]).map(key=>mbOption(c,key)).join('')+'</section>').join(''),{page:'section',sn,index});
  if(planning)await mountPlan(index,sn);
+ if($('#mb-health-export'))$('#mb-health-export').onclick=()=>scannerCSV([['รายการ','ค่าที่อ่านได้'],['SN',sn],['วันที่',today()],...Object.entries(c.info||{})],'device-'+sn);
+ if($('#mb-check-export'))$('#mb-check-export').onclick=()=>scannerCSV([['เครื่อง','วันที่','ตรวจที่ตัวเครื่อง','ผลตรวจ'],...Array.from(document.querySelectorAll('#mb-local select')).map(x=>[sn,today(),x.dataset.item,x.value])],'test-'+sn);
 }
 async function mbEdit({key}){
  const sn=selectedSN,c=await scanner('read',{serial:sn});
@@ -916,23 +926,56 @@ async function hubLogin(){
 function registerScanner(){
  scannerScreen('ลงทะเบียนเครื่อง',form('scanner-add',field('ชื่อเครื่อง','label','','text','required maxlength="60"')+field('หมายเลขเครื่อง (SN)','serial','','text','required maxlength="48"')+'<p>เริ่มต้นโดยปิดรับเวลา ตรวจสอบ SN และจับคู่ PIN ก่อนเปิดใช้งาน</p>','ลงทะเบียน'),{page:'register'});
 }
+function deviceHealth(c){
+ const last=c.jobs.find(j=>j.kind==='info'||j.kind==='verify');
+ const reported=Object.keys(deviceOptions).filter(k=>c.info?.[k]!=null).map(k=>deviceOptions[k][0]);
+ return '<section class="scanner"><h3>ตรวจการเชื่อมต่อ ADMS</h3><p>รับเวลา '+(c.enabled?'เปิด':'ปิด')+' · '+(c.online?'พบสัญญาณใน 45 วินาทีล่าสุด':'ขาดสัญญาณ')+'</p><p>อ่านข้อมูลล่าสุด '+(last?e(jobState(last)):'ยังไม่มีผล')+'</p><p>ค่าที่เครื่องรายงานสำหรับแก้ไข '+e(reported.join(' · ')||'ยังไม่พบ')+'</p><button type="button" class="button quiet" id="mb-health-export">ส่งออกข้อมูลเครื่อง CSV</button></section>';
+}
+function localTest(index){
+ const items=index==='9'?['กลอนเปิดและล็อกกลับ','เซนเซอร์สถานะประตู','การหน่วงเวลาเตือน','เสียงเตือน']:['สีจอ LCD','เสียงพูด','แป้นพิมพ์','ภาพจากเซนเซอร์นิ้ว','กล้องใบหน้า','นาฬิกา RTC'];
+ return '<details id="mb-local" class="mb-guide"><summary>บันทึกผลทดสอบที่ตัวเครื่อง</summary><p>ตรวจอุปกรณ์จริงแล้วเลือกผลแต่ละข้อ ดาวน์โหลดก่อนออกจากหน้านี้ ไม่มีการสั่งเปิดประตูหรือสั่งทดสอบจากระยะไกล</p>'+items.map(t=>'<label>'+t+'<select data-item="'+t+'"><option>ยังไม่ตรวจ</option><option>ผ่าน</option><option>ไม่ผ่าน</option><option>ไม่ได้ติดตั้ง</option></select></label>').join('')+'<button id="mb-check-export" type="button" class="button primary">ดาวน์โหลดผลตรวจ CSV</button></details>';
+}
+function jobState(j){
+ const task=Object.hasOwn(toolLabels,j.kind)||['logs','recover','info','option','verify','reboot','roster','adduser','rename','checkuser'].includes(j.kind);
+
+ if(j.kind==='enrollcard'&&j.details?.checked)return j.details.cardReadback===true?'อ่านกลับแล้ว พบการผูกบัตร':j.details.cardReadback===false?'อ่านกลับแล้ว ยังไม่มีบัตร':'เครื่องไม่รายงานผลบัตร';
+ if(j.kind==='reloadoptions'&&j.details?.readback!=null)return j.details.readback?'โหลดค่าและอ่านข้อมูลกลับแล้ว':'โหลดค่าแล้ว แต่อ่านกลับไม่ได้';
+ if(j.kind==='enrollcard'&&j.ack!=null)return ({'0':'รับคำสั่งแล้ว รอตรวจสถานะบัตร','-1':'พารามิเตอร์ไม่ถูกต้อง','-3':'เครื่องไม่อนุญาต','4':'ลงทะเบียนไม่สำเร็จ','5':'หมดเวลาที่เครื่อง','6':'ยกเลิกที่เครื่อง'})[j.ack]||'ผลจากเครื่อง '+j.ack;
+ return j.kind==='auditday'&&j.details?.device!=null?'เครื่อง '+j.details.device+' · Cloud '+j.details.cloud+' · '+(j.details.device===j.details.cloud?'จำนวนเท่ากัน':'จำนวนต่างกัน ควรดึงย้อนหลัง'):['adduser','rename'].includes(j.kind)&&j.details?.checked?(j.details.name===j.details.actual?'ตรวจชื่อกลับตรงกัน':'ชื่ออ่านกลับไม่ตรง'):j.kind==='option'&&j.details?.checked?(j.details.actual===j.details.value?'ตรวจสอบค่าใหม่แล้ว':j.details.actual==null?'ยังยืนยันค่าไม่ได้':'ค่าอ่านกลับไม่ตรง') : !task?'บันทึกแล้ว':j.cancelled?'ยกเลิกแล้ว':j.ack!=null?j.ack==='0'?'เครื่องตอบรับ (0)':'เครื่องตอบกลับ '+j.ack:j.expired?'หมดเวลา':j.sent?'รอผลตอบกลับ':'รอส่ง';
+}
 async function inspect({sn}){
  const c=await scanner('read',{serial:sn});
  selectedSN=sn;hubRevision=c.revision;
  const names={...toolLabels,roster:'อ่านรายชื่อ',adduser:'เพิ่มผู้ใช้',rename:'แก้ชื่อ',checkuser:'อ่านชื่อกลับ',option:'ตั้งค่าเครื่อง',verify:'ตรวจค่าหลังบันทึก',reboot:'รีสตาร์ต',save:'แก้การตั้งค่า',register:'ลงทะเบียน',cancel:'ยกเลิก',logs:'ขอเวลาย้อนหลัง',recover:'ทบทวนหลังขาดการติดต่อ',info:'ขอข้อมูลเครื่อง'};
- const jobs=c.jobs.map(j=>{
- const task=Object.hasOwn(toolLabels,j.kind)||['logs','recover','info','option','verify','reboot','roster','adduser','rename','checkuser'].includes(j.kind);
- const wait=task&&!j.cancelled&&!j.sent&&!j.expired;
- const status=j.kind==='auditday'&&j.details?.device!=null?'เครื่อง '+j.details.device+' · Cloud '+j.details.cloud+' · '+(j.details.device===j.details.cloud?'จำนวนเท่ากัน':'จำนวนต่างกัน ควรดึงย้อนหลัง'):['adduser','rename'].includes(j.kind)&&j.details?.checked?(j.details.name===j.details.actual?'ตรวจชื่อกลับตรงกัน':'ชื่ออ่านกลับไม่ตรง'):j.kind==='option'&&j.details?.checked?(j.details.actual===j.details.value?'ตรวจสอบค่าใหม่แล้ว':j.details.actual==null?'ยังยืนยันค่าไม่ได้':'ค่าอ่านกลับไม่ตรง') : !task?'บันทึกแล้ว':j.cancelled?'ยกเลิกแล้ว':j.ack!=null?j.ack==='0'?'เครื่องตอบรับ (0)':'เครื่องตอบกลับ '+j.ack:j.expired?'หมดเวลา':j.sent?'รอผลตอบกลับ':'รอส่ง';
+ const jobList=items=>items.map(j=>{
+ const wait=(Object.hasOwn(toolLabels,j.kind)||['logs','recover','info','option','verify','reboot','roster','adduser','rename','checkuser'].includes(j.kind))&&!j.cancelled&&!j.sent&&!j.expired;
+ const status=jobState(j);
  return '<section class="scanner"><strong>#'+j.id+' '+e(names[j.kind])+(j.details?.pin?' · PIN '+e(j.details.pin):'')+(j.kind==='option'?' · '+e(deviceOptions[j.details.key]?.[0]||j.details.key)+' '+e(j.details.before)+' → '+e(j.details.value):'')+'</strong><p>'+e(status)+' · '+thai(j.created,'stamp')+'<br>ผู้ดำเนินการ '+e(j.actor)+(j.first_day?'<br>'+thai(j.first_day)+' – '+thai(j.last_day):'')+'</p>'+(wait?btn('cancelScan','ยกเลิกคำสั่ง','','quiet','data-id="'+j.id+'"'):'')+'</section>';
  }).join('');
+ const jobs=jobList(c.jobs);
  scannerScreen(c.label,'<div class="buttons">'+btn('hub','ทุกเครื่อง')+mbBack()+scanBtn('inspect','รีเฟรช',sn)+'</div><p>SN '+e(sn)+' · วันนี้รับแล้ว '+c.recent+' รายการ</p>'+
  (c.updated?'<p>เครื่องรายงานเมื่อ '+thai(c.updated,'stamp')+'</p><dl>'+Object.entries(c.info).filter(([k])=>k!=='optionsAt').map(([k,v])=>'<dt>'+e(k)+'</dt><dd>'+e(v)+'</dd>').join('')+'</dl>':'<p>ยังไม่มีข้อมูลรุ่นหรือความจุที่เครื่องรายงาน</p>')+
  (c.enabled?btn('scanInfo','ขอข้อมูลเครื่อง','device','wide')+
  '<div class="buttons">'+toolButton('sendnew')+toolButton('auditday')+'</div><h3>ดึงรายการลงเวลาย้อนหลัง</h3><p>เลือกได้ครั้งละ 30 วัน ตั้งแต่ '+thai(c.since)+' ถึงวันนี้ คำสั่งรอส่งได้ 24 ชั่วโมง</p>'+
  form('scan-logs',field('เริ่มวันที่','from',today(),'date','required min="'+c.since+'" max="'+today()+'"')+field('ถึงวันที่','to',today(),'date','required min="'+c.since+'" max="'+today()+'"'),'ขอข้อมูลย้อนหลัง'):'<p>เปิดรับเวลาในการตั้งค่าเพื่อส่งคำสั่ง</p>')+
- '<h3>ประวัติล่าสุด</h3><p>เครื่องตอบรับเพียงยืนยันผลคำสั่ง กรุณาตรวจจำนวนสแกนในรายงานรายวัน</p>'+(jobs||'<p>ยังไม่มีคำสั่ง</p>')+
+ '<h3>ประวัติล่าสุด</h3><p>เครื่องตอบรับเพียงยืนยันผลคำสั่ง กรุณาตรวจจำนวนสแกนในรายงานรายวัน</p>'+'<div id="job-history" aria-live="polite">'+(jobs||'<p>ยังไม่มีคำสั่ง</p>')+'</div>'+
  '<p>เปิดเมนูเครื่องเพื่อดูตัวเลือกที่รองรับ หากคำสั่งหมดเวลา ตรวจสอบที่ตัวเครื่องก่อนสั่งซ้ำ</p>',{page:'commands',sn});
+ const box=$('#job-history'),epoch=scannerEpoch;
+ const pending=jobs=>jobs.some(j=>!j.cancelled&&!j.expired&&j.ack==null&&!['register','save','cancel'].includes(j.kind));
+ if(box&&pending(c.jobs)){
+  const tick=async n=>{
+   if(!box.isConnected||epoch!==scannerEpoch||sn!==selectedSN||n>36)return;
+   if(document.hidden){setTimeout(()=>tick(n+1),5000);return}
+   try{
+    const latest=await scanner('read',{serial:sn});
+    if(!box.isConnected||epoch!==scannerEpoch)return;
+    const html=jobList(latest.jobs);
+    if(box.innerHTML!==html)box.innerHTML=html;
+    if(pending(latest.jobs)||n<3)setTimeout(()=>tick(n+1),5000);
+   }catch{if(box.isConnected)box.insertAdjacentHTML('afterbegin','<p>ติดตามผลหยุดชั่วคราว กดรีเฟรชเพื่อตรวจอีกครั้ง</p>')}
+  };
+  setTimeout(()=>tick(1),5000);
+ }
 }
 async function queueScan(action,p={}){
  const serial=selectedSN;
