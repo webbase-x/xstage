@@ -200,6 +200,15 @@ try {
     assert.ok(await test.locator('#scanner-page').evaluate(m=>m.scrollWidth<=m.clientWidth+2));
     if(i===0){
       assert.equal(await test.locator('[data-act="renameScannerUser"]').count(),1);
+      for(const kind of ['enrollfp','enrollface']){
+        const pick=test.locator('[data-kind="'+kind+'"]');
+        assert.equal(await pick.count(),1);
+        await pick.click();
+        await test.locator('#device-tool').waitFor();
+        assert.equal(await test.locator('#device-tool [name=pin]').inputValue(),'123');
+        await test.locator('#scanner-page .title [data-act="scannerBack"]').click();
+        await test.locator('#directory-filter').waitFor();
+      }
       await test.locator('#directory-filter').fill('123');
       assert.equal(await test.locator('#directory-list .mb-row').count(),1);
       await test.locator('[data-act="renameScannerUser"]').click();
@@ -212,6 +221,16 @@ try {
       await test.locator('#scanner-page .title [data-act="scannerBack"]').click();
       await test.locator('#directory-filter').waitFor();
       console.log('PASS: remote directory, search, protected admin and two user forms.');
+    }
+    if(i===3){
+      for(const kind of ['sendnew','auditday','resync']){
+        await test.locator('[data-kind="'+kind+'"]').click();
+        await test.locator('#device-tool').waitFor();
+        assert.equal(await test.locator('dialog[open]').count(),0);
+        await test.locator('#scanner-page .title [data-act="scannerBack"]').click();
+        await test.locator('#scanner-page [data-act="mbHome"]').first().waitFor();
+      }
+      console.log('PASS: remote clock, attendance checks and enrollment forms.');
     }
     if(i===4){
       await test.locator('[data-key="VOLUME"]').click();
