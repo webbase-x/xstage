@@ -195,6 +195,17 @@ try {
   await test.locator('#scanner-page [data-act="mbHome"]').first().waitFor();
   await test.goBack();
   await tiles.first().waitFor();
+  await test.locator('[data-act="reconcile"]').first().click();
+  await test.locator('#audit-filter').selectOption({label:'ไม่มีรายการ'});
+  assert.equal(await test.locator('#audit-results .mb-row').count(),2);
+  await test.locator('[data-act="recoverDate"]').click();
+  await test.locator('#recover-one').waitFor();
+  assert.equal(await test.locator('dialog[open]').count(),0);
+  await test.goBack();
+  await test.locator('#audit-filter').waitFor();
+  await test.goBack();
+  await tiles.first().waitFor();
+  console.log('PASS: per-PIN audit, recovery review and back navigation.');
   for(let i=0;i<14;i++){
     await tiles.nth(i).click();
     await test.locator('#scanner-page [data-act="mbHome"]').first().waitFor();
@@ -209,6 +220,13 @@ try {
       await add.locator('[name=b1]').fill('16:00');
       await add.locator('button[type=submit]').click();
       await test.locator('#mb-plan summary').filter({hasText:'Morning'}).waitFor();
+      const dates=test.locator('#mb-plan details').filter({hasText:'จัดกะหรือวันหยุดรายวัน'}).first();
+      await dates.locator('summary').click();
+      await dates.locator('[name=id]').selectOption('123');
+      await dates.locator('[name=shift]').selectOption('off');
+      await dates.locator('input[type=checkbox]').check();
+      await dates.locator('button[type=submit]').click();
+      await test.locator('#mb-plan summary').filter({hasText:'จัดกะหรือวันหยุดรายวัน · 1'}).waitFor();
     }
     if(i===0){
       assert.equal(await test.locator('[data-act="renameScannerUser"]').count(),1);

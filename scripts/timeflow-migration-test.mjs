@@ -47,7 +47,7 @@ for (const icon of manifest.icons || []) {
   assert.ok(icon.src && !icon.src.startsWith('/'), 'manifest icon path must be relative');
   assert.ok(exists(path.join('timeflow', icon.src)), 'manifest icon is missing: ' + icon.src);
 }
-assert.ok(sw.includes("const cacheKey = prefix+'1.8.0';"), 'service worker cache version must be bumped');
+assert.ok(sw.includes("const cacheKey = prefix+'1.9.0';"), 'service worker cache version must be bumped');
 assert.match(views, /const flagged=d\.scans\.filter\(x=>x\.result!=='ok'\)/, 'device page must surface scans flagged for review');
 assert.match(views, /ไม่ใช่การยืนยันว่าทุกรายการในเครื่องถูกบันทึกลงทะเบียนเวลาแล้ว/, 'device page must distinguish receipt from ledger persistence');
 assert.match(app, /showNotification\('X-Stage TimeFlow'/);
@@ -66,7 +66,7 @@ assert.match(views.slice(views.indexOf('function overview(d,s,rows) {'), views.i
 assert.match(app, /function editLeave\(|rpc\('leave'/, 'leave creation and editing must remain available');
 assert.match(day, /ประเภทลา|base\.type/, 'daily management must retain leave classification');
 assert.match(settings, /section\('leaves'|case 'leaves'|leave_types/, 'leave type settings must remain available');
-assert.match(html, /class="version">v1\.8\.0/, 'visible app version must be present');
+assert.match(html, /class="version">v1\.9\.0/, 'visible app version must be present');
 assert.match(app, /window\.addEventListener\('beforeunload'/, 'warn before navigation while a save is in flight');
 assert.match(app, /saving=true;[\s\S]*?saving=false;/, 'track in-flight saves');
 

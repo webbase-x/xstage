@@ -586,7 +586,7 @@ window.addEventListener('popstate',async ev=>{
   const epoch=scannerEpoch;
   try{
     const screens={list:hubLogin,register:registerScanner,menu:mbHome,section:mbPage,
-      directory:remotePeople,devicePerson:personOnScanner,remoteTool:remoteTool,edit:mbEdit,records:mbRecords,commands:inspect,config:configure};
+      audit:reconcile,recoverDate,directory:remotePeople,devicePerson:personOnScanner,remoteTool:remoteTool,edit:mbEdit,records:mbRecords,commands:inspect,config:configure};
     await screens[page]({sn,index,key,pin,kind});
   }catch(error){if(epoch===scannerEpoch){render();fail(error);}}
   finally{if(epoch===scannerEpoch)restoring=false;}
@@ -611,7 +611,7 @@ async function mbHome({sn=selectedSN}={}){
  const c=await scanner('read',{serial:sn});
  selectedSN=sn;hubRevision=c.revision;
  scannerScreen('เมนูเครื่อง MB10-VL',btn('hub','ทุกเครื่อง','back','quiet')+'<section class="mb-id"><strong>'+e(c.label)+'</strong><p>'+e(c.info?.['รุ่น']||'ยังไม่ได้รับรุ่น')+' · '+e(sn)+'</p><p>'+(c.online?'ออนไลน์':'รอสัญญาณ')+' · วันนี้ '+c.recent+' รายการ</p></section>'+
- '<div class="buttons">'+toolButton('sendnew')+toolButton('auditday')+'</div>'+machineGrid()+
+ '<div class="buttons">'+toolButton('sendnew')+toolButton('auditday')+'</div>'+btn('reconcile','ตรวจผู้ที่ไม่มีรายการและดึงซ้ำ','search','wide')+machineGrid()+
  '<div class="buttons">'+scanBtn('inspect','คำสั่งและประวัติ',sn)+scanBtn('configure','ตั้งค่า TimeFlow',sn)+btn('mbRestart','รีสตาร์ต','refresh','quiet')+'</div>',{page:'menu',sn});
 }
 function mbOption(c,key){
@@ -725,6 +725,7 @@ async function mbPage({index}){
  const [symbol,title,path,page,rows]=deviceMenus[index];
  let tools=guideFor(index);
  const planning=['6','7','8'].includes(index);
+ if(['5','8','11'].includes(index))tools+=btn('reconcile','ตรวจผู้ที่ไม่มีรายการและดึงซ้ำ','search','wide');
  if(planning)tools+=planPanel(index);
  if(['2','3','4','13'].includes(index)&&c.enabled)tools+='<div class="buttons">'+toolButton('reloadoptions')+scanBtn('inspect','ติดตามคำสั่ง',sn)+'</div>';
  if(['5','10'].includes(index))tools+=btn('mbPage','ส่งออกรายชื่อและสิทธิ์ CSV','users','wide','data-index="1"');
@@ -782,6 +783,12 @@ function planPanel(index){
 }
 function validPlan(t){
  if(!t||typeof t.rules!=='object'||Array.isArray(t.rules)||!['members','shifts','departments'].every(k=>Array.isArray(t[k])&&new Set(t[k].map(x=>x.id)).size===t[k].length&&t[k].every(x=>/^\d{1,20}$/.test(x.id)&&Object.values(x).every(y=>typeof y==='string'&&y.length<=80)))||!t.rules||Object.values(t.rules).some(x=>typeof x!=='string')||t.shifts.length>24)throw Error('รูปแบบตารางไม่ถูกต้อง');
+ if(t.dates!==undefined){
+  if(!Array.isArray(t.dates)||new Set(t.dates.map(x=>x.id+'@'+x.day)).size!==t.dates.length)throw Error('ตารางรายวันซ้ำ');
+  for(const x of t.dates){
+   if(!/^\d{1,20}$/.test(x.id)||!/^\d{4}-\d\d-\d\d$/.test(x.day)||!Number.isFinite(Date.parse(x.day))||new Date(x.day).toISOString().slice(0,10)!==x.day||(x.shift!=='off'&&!t.shifts.some(s=>s.id===x.shift)))throw Error('ตรวจวันและกะรายบุคคลที่ผูกอยู่');
+  }
+ }
  for(const x of t.shifts){
   let end='';
   for(let j=1;j<=3;j++){
@@ -812,9 +819,13 @@ async function mountPlan(index,sn){
   input('ชื่อ','name',x,'text','required maxlength="48"')+(k==='departments'?shift(x):[1,2,3].map(j=>'<div class="mb-pair">'+input('เข้า '+j,'a'+j,x,'time',j===1?'required':'')+input('ออก '+j,'b'+j,x,'time',j===1?'required':'')+'</div>').join(''));
   return '<details><summary>'+e(label)+'</summary><form data-group="'+k+'" data-id="'+e(x.id||'')+'">'+fields+'<button type="submit" class="button primary">บันทึกใน TimeFlow</button>'+(x.id&&!(k==='departments'&&Number(x.id)<=8)&&!(k==='shifts'&&Number(x.id)<=2)?'<label><input type="checkbox" name="remove"> ลบรายการนี้เมื่อบันทึก</label>':'')+'</form></details>';
  };
+ function dateEditor(){
+  const lines=(plan.dates||[]).slice().sort((a,b)=>a.day.localeCompare(b.day));
+  return '<details><summary>จัดกะหรือวันหยุดรายวัน · '+lines.length+'</summary><p>เลือกได้ครั้งละ 31 วัน ค่าเฉพาะวันมีผลก่อนกะประจำและวันหยุดเสาร์อาทิตย์ในรายงาน TimeFlow</p><form data-group="dates">'+opts('ผู้ใช้','id',people.map(z=>({id:String(z.pin),name:z.name||z.person||''})),'','เลือก PIN')+input('เริ่ม','start',{start:today()},'date','required')+input('สิ้นสุด','end',{end:today()},'date','required')+opts('ใช้กะ','shift',[...plan.shifts,{id:'off',name:'หยุด'},{id:'reset',name:'กลับไปใช้กะประจำ'}],'','เลือกกะ')+'<label><input type="checkbox" required> ยืนยันแทนค่ารายวันในช่วงที่เลือก</label><button type="submit" class="button primary">บันทึกใน TimeFlow</button></form>'+lines.map(z=>'<div class="mb-row">'+e(z.day)+' · PIN '+e(z.id)+' · '+e(z.shift==='off'?'หยุด':plan.shifts.find(v=>v.id===z.shift)?.name||z.shift)+'</div>').join('')+'</details>';
+ }
  function render(note=''){
   const group=(k,title,add)=>'<h3>'+title+' · '+plan[k].length+'</h3>'+plan[k].map(x=>editor(k,x,(k==='members'?'PIN ':'')+x.id+' · '+(x.name||people.find(z=>String(z.pin)===x.id)?.name||'')+(x.a1?' '+x.a1+'–'+x.b1:'')+(x.shift?' · กะ '+x.shift:''))).join('')+editor(k,{},add);
-  root.innerHTML='<p role="status">'+e(note)+'</p>'+(index==='6'?'<p>ลำดับ 1–8 สงวนไว้ตามคู่มือ แก้ชื่อและกะได้</p>'+group('departments','แผนก','เพิ่มแผนก'):index==='7'?editor('rules',plan.rules,'กฎการลงเวลาและวันทำงาน')+'<p>สูงสุด 24 กะ กะละ 3 ช่วงภายในวันเดียว กะ 1–2 แก้ไขได้</p>'+group('shifts','กำหนดกะ','เพิ่มกะ')+group('members','จัดตารางบุคคล','จับคู่ PIN กับแผนกและกะ'):'<p>เลือกค้นหาข้อมูลที่รับแล้วเพื่อดูรายงานตามกะ</p>')+
+  root.innerHTML='<p role="status">'+e(note)+'</p>'+(index==='6'?'<p>ลำดับ 1–8 สงวนไว้ตามคู่มือ แก้ชื่อและกะได้</p>'+group('departments','แผนก','เพิ่มแผนก'):index==='7'?editor('rules',plan.rules,'กฎการลงเวลาและวันทำงาน')+'<p>สูงสุด 24 กะ กะละ 3 ช่วงภายในวันเดียว กะ 1–2 แก้ไขได้</p>'+group('shifts','กำหนดกะ','เพิ่มกะ')+group('members','จัดตารางบุคคล','จับคู่ PIN กับแผนกและกะ')+dateEditor():'<p>เลือกค้นหาข้อมูลที่รับแล้วเพื่อดูรายงานตามกะ</p>')+
   '<details><summary>สำรองและนำเข้าตาราง TimeFlow</summary><button type="button" class="button" id="plan-export">ดาวน์โหลด JSON</button><form data-group="import"><label>ไฟล์จากเครื่องเดียวกัน<input required type="file" accept=".json"></label><label><input type="checkbox" required> ยืนยันแทนที่ตารางในแอป</label><button type="submit" class="button">นำเข้า</button></form></details>';
   root.querySelector('#plan-export').onclick=()=>{
    const l=document.createElement('a');l.download='TimeFlow-'+sn+'.json';l.href=URL.createObjectURL(new Blob([JSON.stringify({sn,plan})],{type:'application/json'}));l.click();setTimeout(()=>URL.revokeObjectURL(l.href),30000);
@@ -834,6 +845,10 @@ async function mountPlan(index,sn){
     const doc=JSON.parse(await file.text());
     if(doc.sn!==sn)throw Error('หมายเลขเครื่องไม่ตรง');
     next=doc.plan;
+   }else if(k==='dates'){
+    if(!x.id||!x.shift||x.end<x.start||new Date(x.end)-new Date(x.start)>30*86400000)throw Error('เลือกผู้ใช้ กะ และช่วงวันที่ไม่เกิน 31 วัน');
+    next.dates=(plan.dates||[]).filter(z=>z.id!==x.id||z.day<x.start||z.day>x.end);
+    if(x.shift!=='reset')for(let dt=new Date(x.start);dt<=new Date(x.end);dt.setUTCDate(dt.getUTCDate()+1))next.dates.push({id:x.id,day:dt.toISOString().slice(0,10),shift:x.shift});
    }else if(k==='rules')next.rules=x;
    else{
     const arr=next[k];
@@ -851,6 +866,52 @@ async function mountPlan(index,sn){
   finally{root.inert=false;root.querySelector('[role=status]').scrollIntoView({block:'center'})}
  };
 }
+function rosterAudit(users,rows){
+ const map=new Map(users.map(x=>[String(x.pin),{name:x.person||x.name||'',pid:x.pid||'',n:0,review:0}]));
+ for(const r of rows){
+  const pin=String(r.pin);
+  if(!map.has(pin))map.set(pin,{name:r.name||'',pid:r.person||'',n:0,review:0});
+  const x=map.get(pin);
+  if(r.result==='ok')x.n++;else x.review++;
+ }
+ return [...map].map(([pin,x])=>[pin,x.pid,x.name,x.n,x.review,x.review?'รอตรวจข้อมูล':!x.n?'ไม่มีรายการ':x.n===1?'สแกนครั้งเดียว':'หลายรายการ']);
+}
+async function reconcile({key=today()}={}){
+ const sn=selectedSN,c=await scanner('read',{serial:sn});
+ hubRevision=c.revision;
+ const day=key||today();
+ const status=c.jobs.find(j=>j.kind==='auditday'&&j.first_day===day);
+ const portal=await scanner('records',{serial:sn,day});
+ const roster=await scanner('users',{serial:sn});
+ const rows=portal.rows;
+ const full=rows.length<=2000;
+ const matrix=full?rosterAudit(roster.users,rows):[];
+ const count=status?.details?.device;
+ const valid=Number.isInteger(count);
+ const missing=matrix.filter(x=>x[5]==='ไม่มีรายการ').length;
+ const header=['PIN','รหัส','ชื่อ','รับสำเร็จ','รอตรวจ','ผล'];
+ scannerScreen('ตรวจสอบรายการลงเวลา',mbBack()+form('mb-audit',field('วันที่ตรวจสอบ','day',day,'date','required min="'+c.since+'" max="'+today()+'"'),'ดูข้อมูล')+
+ '<div class="mb-id"><strong>'+thai(day)+' · '+e(sn)+'</strong><p>Cloud '+(full?rows.length:'เกิน 2,000')+' รายการ · เครื่อง '+(valid?count+' รายการ':'ยังไม่มีผลเทียบ')+'</p>'+
+ (status?'<p>'+e(thai(status.created,'stamp'))+' · '+e(valid&&full?(count===rows.length?'จำนวนเท่ากัน ยังต้องตรวจรายบุคคล':count>rows.length?'Cloud น้อยกว่า '+(count-rows.length)+' รายการ':'Cloud มากกว่า '+(rows.length-count)+' รายการ'):jobState(status))+'</p>':'')+'</div>'+
+ '<p>จำนวนจากเครื่องเป็นผลตรวจครั้งล่าสุดในประวัติ 30 คำสั่ง หากมีการสแกนเพิ่มให้เทียบใหม่</p>'+
+ (c.enabled&&c.online?'<div class="buttons">'+btn('compareDate','เทียบกับเครื่อง','refresh','primary','data-key="'+e(day)+'"')+btn('recoverDate','ดึงซ้ำวันที่เลือก','device','quiet','data-key="'+e(day)+'"')+'</div>':'<p>รอเครื่องออนไลน์และเปิดรับเวลาก่อนสั่งงาน</p>')+
+ '<div class="buttons">'+btn('reconcile','อ่านผลล่าสุด','refresh','quiet','data-key="'+e(day)+'"')+scanBtn('inspect','ประวัติคำสั่ง',sn)+'</div>'+
+ (full?'<h3>ตรวจเทียบกับรายชื่อปัจจุบัน</h3><p>'+e(roster.synced?thai(roster.synced,'stamp'):'ยังไม่มีรายชื่อ')+' · '+(roster.complete?'ตรวจจำนวนรายชื่อครบ':'รายชื่ออาจไม่ครบหรือเก่า โปรดอ่านใหม่')+'</p>'+btn('mbPage','ตรวจรายชื่อจากเครื่อง','users','quiet','data-index="0"')+
+ '<p>ไม่มีรายการ '+missing+' คน · สแกนครั้งเดียว '+matrix.filter(x=>x[5]==='สแกนครั้งเดียว').length+' คน · รอตรวจ '+matrix.filter(x=>x[4]>0).length+' คน</p><p>รวมผู้ดูแลและผู้ที่อาจหยุดงาน ใช้ตรวจข้อมูลเท่านั้น ไม่มีการบันทึกขาดงาน</p>'+
+ '<label>กรองผล<select id="audit-filter"><option>ทุกรายการ</option><option>ไม่มีรายการ</option><option>สแกนครั้งเดียว</option><option>รอตรวจข้อมูล</option><option>หลายรายการ</option></select></label><button id="audit-csv" class="button" type="button">ส่งออกผลที่กรอง CSV</button><div id="audit-results"></div>':'<p>เกินขอบเขตการตรวจ 2,000 รายการ กรุณาใช้เมนูค้นหาแยกตาม PIN</p>'),{page:'audit',sn,key:day});
+ if(!full)return;
+ const select=$('#audit-filter');
+ const paint=()=>{
+  const filtered=matrix.filter(x=>!select.selectedIndex||select.value===x[5]);
+  $('#audit-results').innerHTML='<p>'+filtered.length+' คน</p>'+filtered.map(x=>'<div class="mb-row"><strong>'+e(x[2]||'ไม่พบชื่อ')+'</strong> · PIN '+e(x[0])+'<br>'+e(x[5])+' · รับสำเร็จ '+x[3]+' · รอตรวจ '+x[4]+'</div>').join('');
+  $('#audit-csv').disabled=!filtered.length;
+  $('#audit-csv').onclick=()=>scannerCSV([header,...filtered],'audit-'+day);
+ };
+ select.onchange=paint;paint();
+}
+function recoverDate({key}){
+ scannerScreen('ขอรายการสแกนซ้ำ',mbBack()+form('recover-one','<p>'+e(selectedSN)+' · '+thai(key)+'</p><p>เครื่องจะส่งรายการทั้งวันอีกครั้ง ระบบตรวจรายการซ้ำก่อนบันทึก ไม่ลบประวัติบนเครื่อง</p><label class="option"><input type="checkbox" required>ยืนยันวันที่และเครื่องแล้ว</label>','ขอข้อมูลจากเครื่อง'),{page:'recoverDate',sn:selectedSN,key});
+}
 function mbRecords(){
  scannerScreen('ค้นหาและออกรายงาน',mbBack()+form('mb-records',field('ตั้งแต่วันที่','day',today(),'date','required')+field('ถึงวันที่ (เว้นว่างสำหรับวันเดียว สูงสุด 31 วัน)','until','','date')+field('PIN หรือรหัสบุคลากร (เว้นว่างเพื่อดูทั้งหมด)','pin','','text','inputmode="numeric" maxlength="20"')+'<label>รายงาน<select name="report"><option value="raw">รายการสแกน</option><option value="schedule">ตารางงาน</option><option value="stats">สถิติรายบุคคล</option><option value="exceptions">รายการผิดปกติ</option><option value="card">บัตรลงเวลา</option></select></label>','ค้นหา')+'<div id="mb-list" aria-live="polite"></div>',{page:'records',sn:selectedSN});
 }
@@ -864,11 +925,12 @@ function shiftReport(p,rows,plan,users){
   if(x.result==='ok')logs.get(key).push(x.scanned.slice(11,16));
  }
  const mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+ const overrides=new Map((plan.dates||[]).map(x=>[x.id+'@'+x.day,x.shift]));
  const members=new Map(plan.members.map(x=>[x.id,x])),deps=new Map(plan.departments.map(x=>[x.id,x]));
  for(let d=new Date(p.day);d<=new Date(p.until);d.setUTCDate(d.getUTCDate()+1)){
-  const day=d.toISOString().slice(0,10),week=d.getUTCDay(),off=week===6&&!rules.sat||week===0&&!rules.sun;
+  const day=d.toISOString().slice(0,10),week=d.getUTCDay(),rest=week===6&&!rules.sat||week===0&&!rules.sun;
   for(const [id,name] of map){
-   const m=members.get(id),dept=deps.get(m?.dept),sid=rules.mode==='person'?m?.shift||rules.shift:dept?.shift;
+   const m=members.get(id),dept=deps.get(m?.dept),override=overrides.get(id+'@'+day),off=override?override==='off':rest,sid=override||(rules.mode==='person'?m?.shift||rules.shift:dept?.shift);
    const work=plan.shifts.find(x=>x.id===sid),times=(logs.get(id+'_'+day)||[]).sort(),first=times[0],last=times.length>1?times.at(-1):'';
    const ranges=work?[1,2,3].filter(j=>work['a'+j]).map(j=>[work['a'+j],work['b'+j]]):[];
    const errors=[];
@@ -933,7 +995,7 @@ function deviceHealth(c){
 }
 function localTest(index){
  const items=index==='9'?['กลอนเปิดและล็อกกลับ','เซนเซอร์สถานะประตู','การหน่วงเวลาเตือน','เสียงเตือน']:['สีจอ LCD','เสียงพูด','แป้นพิมพ์','ภาพจากเซนเซอร์นิ้ว','กล้องใบหน้า','นาฬิกา RTC'];
- return '<details id="mb-local" class="mb-guide"><summary>บันทึกผลทดสอบที่ตัวเครื่อง</summary><p>ตรวจอุปกรณ์จริงแล้วเลือกผลแต่ละข้อ ดาวน์โหลดก่อนออกจากหน้านี้ ไม่มีการสั่งเปิดประตูหรือสั่งทดสอบจากระยะไกล</p>'+items.map(t=>'<label>'+t+'<select data-item="'+t+'"><option>ยังไม่ตรวจ</option><option>ผ่าน</option><option>ไม่ผ่าน</option><option>ไม่ได้ติดตั้ง</option></select></label>').join('')+'<button id="mb-check-export" type="button" class="button primary">ดาวน์โหลดผลตรวจ CSV</button></details>';
+ return '<details id="mb-local" class="mb-check"><summary>บันทึกผลทดสอบที่ตัวเครื่อง</summary><p>ตรวจอุปกรณ์จริงแล้วเลือกผลแต่ละข้อ ดาวน์โหลดก่อนออกจากหน้านี้ ไม่มีการสั่งเปิดประตูหรือสั่งทดสอบจากระยะไกล</p>'+items.map(t=>'<label>'+t+'<select data-item="'+t+'"><option>ยังไม่ตรวจ</option><option>ผ่าน</option><option>ไม่ผ่าน</option><option>ไม่ได้ติดตั้ง</option></select></label>').join('')+'<button id="mb-check-export" type="button" class="button primary">ดาวน์โหลดผลตรวจ CSV</button></details>';
 }
 function jobState(j){
  const task=Object.hasOwn(toolLabels,j.kind)||['logs','recover','info','option','verify','reboot','roster','adduser','rename','checkuser'].includes(j.kind);
@@ -950,7 +1012,7 @@ async function inspect({sn}){
  const jobList=items=>items.map(j=>{
  const wait=(Object.hasOwn(toolLabels,j.kind)||['logs','recover','info','option','verify','reboot','roster','adduser','rename','checkuser'].includes(j.kind))&&!j.cancelled&&!j.sent&&!j.expired;
  const status=jobState(j);
- return '<section class="scanner"><strong>#'+j.id+' '+e(names[j.kind])+(j.details?.pin?' · PIN '+e(j.details.pin):'')+(j.kind==='option'?' · '+e(deviceOptions[j.details.key]?.[0]||j.details.key)+' '+e(j.details.before)+' → '+e(j.details.value):'')+'</strong><p>'+e(status)+' · '+thai(j.created,'stamp')+'<br>ผู้ดำเนินการ '+e(j.actor)+(j.first_day?'<br>'+thai(j.first_day)+' – '+thai(j.last_day):'')+'</p>'+(wait?btn('cancelScan','ยกเลิกคำสั่ง','','quiet','data-id="'+j.id+'"'):'')+'</section>';
+ return '<section class="scanner"><strong>#'+j.id+' '+e(names[j.kind])+(j.details?.pin?' · PIN '+e(j.details.pin):'')+(j.kind==='option'?' · '+e(deviceOptions[j.details.key]?.[0]||j.details.key)+' '+e(j.details.before)+' → '+e(j.details.value):'')+'</strong><p>'+e(status)+' · '+thai(j.created,'stamp')+'<br>ผู้ดำเนินการ '+e(j.actor)+(j.first_day?'<br>'+thai(j.first_day)+' – '+thai(j.last_day):'')+'</p>'+(j.kind==='auditday'&&j.first_day?btn('reconcile','ดูผลรายบุคคล','search','quiet','data-key="'+e(j.first_day)+'"'):'')+(wait?btn('cancelScan','ยกเลิกคำสั่ง','','quiet','data-id="'+j.id+'"'):'')+'</section>';
  }).join('');
  const jobs=jobList(c.jobs);
  scannerScreen(c.label,'<div class="buttons">'+btn('hub','ทุกเครื่อง')+mbBack()+scanBtn('inspect','รีเฟรช',sn)+'</div><p>SN '+e(sn)+' · วันนี้รับแล้ว '+c.recent+' รายการ</p>'+
@@ -1032,6 +1094,12 @@ async function submit(id,p){
       if(!/^[a-zA-Z0-9ก-๙ ._-]{1,17}$/.test(p.name.trim())||p.name.trim()===p.before)throw Error('กรุณาตรวจชื่อใหม่');
       if(!reviewScanner('ยืนยันส่งชื่อ '+p.name.trim()+' ไปยัง PIN '+p.pin+' บนเครื่อง '+selectedSN))return;
       return queueScan(id==='add-device-user'?'adduser':'rename',p);
+    }
+    case 'mb-audit':return reconcile({key:p.day});
+    case 'recover-one':{
+      if(scannerRoute?.page!=='recoverDate'||scannerRoute.sn!==selectedSN)throw Error('กรุณาเลือกเครื่องอีกครั้ง');
+      const day=scannerRoute.key;
+      return queueScan('logs',{from:day,to:day});
     }
     case 'mb-records':return mbFind(p);
     case 'mb-restart':
@@ -1159,7 +1227,7 @@ const actions={
   activate,install,close,profile,bell,person:x=>editPerson(x.pid),'edit-leave':x=>editLeave(x.id),
   'recent-scans':()=>open('ประวัติสแกนล่าสุด','<div id="scan-history">'+scanHistory(data,s)+'</div>','scans'),
   'manage-day':x=>manageDay(x.pid,x.date),'pick-day':pickDay,'edit-time':()=>dayMode(true),'edit-note':()=>dayMode(false),
-  invite:x=>invite(x.pid),hub:hubLogin,remoteTool,requestRoster,reloadRoster:()=>remotePeople({index:scannerRoute.index}),newScannerUser:()=>personOnScanner(),renameScannerUser:personOnScanner,mbHome,mbPage,mbRecords,mbEdit:x=>{if(Object.hasOwn(deviceOptions,x.key))return mbEdit(x);},mbRestart:()=>mbEdit({}),configure,inspect,registerScanner,scanInfo:()=>queueScan("info"),cancelScan:x=>queueScan("cancel",{id:x.id}),role:x=>editRole(x.pid),revoke:x=>revoke(x.pid),config:x=>editConfig(x.key),
+  invite:x=>invite(x.pid),hub:hubLogin,reconcile,recoverDate,compareDate:({key})=>queueScan('auditday',{day:key}),remoteTool,requestRoster,reloadRoster:()=>remotePeople({index:scannerRoute.index}),newScannerUser:()=>personOnScanner(),renameScannerUser:personOnScanner,mbHome,mbPage,mbRecords,mbEdit:x=>{if(Object.hasOwn(deviceOptions,x.key))return mbEdit(x);},mbRestart:()=>mbEdit({}),configure,inspect,registerScanner,scanInfo:()=>queueScan("info"),cancelScan:x=>queueScan("cancel",{id:x.id}),role:x=>editRole(x.pid),revoke:x=>revoke(x.pid),config:x=>editConfig(x.key),
   'day-detail':x=>go('home',{day:x.date,q:x.pid}),
   copy:async()=>{try{await navigator.clipboard.writeText($('#f-invite').value);$('#modal [data-act="copy"]').textContent='คัดลอกแล้ว';}
     catch{$('#f-invite').select();message('#modal-error','เลือกข้อความแล้ว กรุณาคัดลอกรหัส');}},
