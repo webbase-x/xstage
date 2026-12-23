@@ -745,13 +745,11 @@ function toolButton(kind,pin=''){
 }
 const fingerNames=['นิ้วก้อยซ้าย','นิ้วนางซ้าย','นิ้วกลางซ้าย','นิ้วชี้ซ้าย','นิ้วโป้งซ้าย','นิ้วโป้งขวา','นิ้วชี้ขวา','นิ้วกลางขวา','นิ้วนางขวา','นิ้วก้อยขวา'];
 function fingerPicker(){
- const positions=[[10,30,29,0],[29,24,37,3],[48,21,41,7],[68,32,35,17],[85,71,29,57]];
  const hand=right=>{
   const side=right?'มือขวา':'มือซ้าย';
   return '<div class="fp-hand"><div class="fp-drawing'+(right?' fp-right':'')+'"><div class="fp-palm" aria-hidden="true"></div>'+
    (right?[5,6,7,8,9]:[0,1,2,3,4]).map(id=>{
-    const [x,y,h,angle]=positions[right?9-id:id];
-    return '<label class="fp-digit" style="left:'+(right?100-x:x)+'%;top:'+y+'%;height:'+h+'%;--tilt:'+(right?-angle:angle)+'deg"><input type="radio" name="fid" required value="'+id+'" aria-label="'+id+' '+fingerNames[id]+'"><span aria-hidden="true"><b>'+id+'</b></span></label>';
+    return '<label class="fp-digit fp-slot-'+id+'"><input type="radio" name="fid" required value="'+id+'" aria-label="'+id+' '+fingerNames[id]+'"><span aria-hidden="true"><b>'+id+'</b></span></label>';
    }).join('')+'</div><strong>'+side+'</strong></div>';
  };
  return '<fieldset class="fp-pick"><legend>เลือกนิ้วที่ต้องการบันทึก</legend><div class="fp-hands">'+hand(false)+hand(true)+'</div><output id="fp-choice" aria-live="polite">แตะหมายเลขบนนิ้วที่ต้องการ</output><small>สีเขียวแสดงนิ้วที่เลือก โปรดตรวจที่เครื่องว่าช่องนี้ยังว่าง</small></fieldset>';

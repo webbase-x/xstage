@@ -582,3 +582,13 @@ td .button.danger{white-space:normal}
 #fp-choice{display:block;font-weight:600;padding:8px;color:#395671}
 .fp-pick:has(input:checked) #fp-choice{color:#116333;background:#e9f8ed;border-radius:10px}
 .fp-pick small{display:block;margin-top:6px}
+.fp-digit.fp-slot-0{left:10%;top:30%;height:29%;--tilt:0deg}
+.fp-digit.fp-slot-1{left:29%;top:24%;height:37%;--tilt:3deg}
+.fp-digit.fp-slot-2{left:48%;top:21%;height:41%;--tilt:7deg}
+.fp-digit.fp-slot-3{left:68%;top:32%;height:35%;--tilt:17deg}
+.fp-digit.fp-slot-4{left:85%;top:71%;height:29%;--tilt:57deg}
+.fp-digit.fp-slot-5{left:15%;top:71%;height:29%;--tilt:-57deg}
+.fp-digit.fp-slot-6{left:32%;top:32%;height:35%;--tilt:-17deg}
+.fp-digit.fp-slot-7{left:52%;top:21%;height:41%;--tilt:-7deg}
+.fp-digit.fp-slot-8{left:71%;top:24%;height:37%;--tilt:-3deg}
+.fp-digit.fp-slot-9{left:90%;top:30%;height:29%;--tilt:0deg}
