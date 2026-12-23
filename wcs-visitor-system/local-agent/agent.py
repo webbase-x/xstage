@@ -59,6 +59,20 @@ def reader():
     return readers()[int(os.getenv("READER", "0"))]
 
 
+@app.get("/card-present")
+def card_present():
+    # Probe the slot without issuing an APDU or returning a card identifier.
+    from smartcard.Exceptions import NoCardException
+    with lock:
+        connection = reader().createConnection()
+        try:
+            connection.connect()
+        except NoCardException:
+            return {"present": False}
+        connection.disconnect()
+        return {"present": True}
+
+
 @app.get("/health")
 def health():
     result = dict(card=False, camera=False, printer=False)

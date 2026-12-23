@@ -263,7 +263,56 @@ function Recovery({ back }: { back: () => void }) {
   );
 }
 
+function Choices({
+  pick,
+  busy,
+  active,
+}: {
+  pick: (mode: string) => void;
+  busy: boolean;
+  active: boolean;
+}) {
+  return (
+    <div className="welcome">
+      <div className="eyebrow">W.C.S. • VISITOR</div>
+      <h1>ลงทะเบียนผู้มาติดต่อ</h1>
+      <p>เลือกวิธียืนยันตัวตนเพื่อรับใบผ่านเข้าโรงเรียน</p>
+      <div className="choices">
+        <button disabled={busy} onClick={() => pick("SMARTCARD")}>
+          <IdCard />
+          <strong>เสียบบัตรประชาชน</strong>
+          <small>ใส่บัตรในเครื่องอ่านชิป</small>
+        </button>
+        <button disabled={busy} onClick={() => pick("OCR_OTHER")}>
+          <Camera />
+          <strong>ถ่ายรูปบัตรอื่น</strong>
+          <small>ใช้บัตรที่มีชื่อและรูปใบหน้า</small>
+        </button>
+      </div>
+      <div className="route">
+        <b>1</b> อ่านบัตร <i /> <b>2</b> ตรวจข้อมูล <i /> <b>3</b> รับใบผ่าน
+      </div>
+      {!active && <small>เจ้าหน้าที่ลงชื่อเข้าใช้ครั้งเดียวเพื่อเปิดจุดบริการ</small>}
+    </div>
+  );
+}
 function App() {
+  const [login, Login] = useState(false),
+    [office, Office] = useState(false),
+    [choice, Choice] = useState("");
+  const desk = useRef(false);
+  function enterOffice() {
+    Choice("");
+    Login(true);
+  }
+  function kiosk() {
+    desk.current = false;
+    Office(false);
+    R([]);
+    Choice("");
+    Login(false);
+  }
+
   const [forgot, F] = useState(recovering || location.search === "?forgot");
 
   const [p, P] = useState<Row>(),
@@ -305,7 +354,7 @@ function App() {
     );
     if (!check(await db.rpc("wcs_role"))) throw Error();
     const list: Row[] = [];
-    for (let i = 0; ; i += 500) {
+    for (let i = 0; desk.current || profile.role === "teacher"; i += 500) {
       let q = db
         .from(logs)
         .select("*")
@@ -363,7 +412,7 @@ function App() {
       window.removeEventListener("focus", refresh);
       db.removeChannel(ch);
     };
-  }, [p?.id]);
+  }, [p?.id, office]);
   const props = { p, rows, teachers, cfg, load, run, toast, busy };
   return (
     <>
@@ -374,9 +423,19 @@ function App() {
             <strong>{school}</strong>
             <small>{subtitle}</small>
           </div>
-          {p && (
+          {!forgot && !login && p?.role !== "teacher" && (
             <button
               className="light"
+              disabled={busy}
+              onClick={office ? kiosk : enterOffice}
+            >
+              {office ? "หน้าบริการ" : "สำหรับเจ้าหน้าที่"}
+            </button>
+          )}
+          {p && !login && (
+            <button
+              className="light"
+              disabled={busy}
               title="ออกจากระบบ"
               onClick={async () => {
                 if (p.role === "teacher" && "serviceWorker" in navigator) {
@@ -395,7 +454,7 @@ function App() {
               }}
             >
               <LogOut />
-              {p.display_name}
+              {office || p.role === "teacher" ? p.display_name : "ออกจากระบบ"}
             </button>
           )}
         </div>
@@ -403,10 +462,20 @@ function App() {
       <main>
         {forgot ? (
           <Recovery back={() => location.replace(env.BASE_URL)} />
-        ) : !p ? (
+        ) : !login && !p ? (
+          <Choices
+            active={false}
+            busy={busy}
+            pick={(m) => {
+              Choice(m);
+              Login(true);
+            }}
+          />
+        ) : login ? (
           <section className="login">
             <ShieldCheck size={42} />
-            <h1>ระบบผู้มาติดต่อราชการ</h1>
+            <h1>{choice ? "เปิดจุดบริการ" : "เข้าสู่ระบบเจ้าหน้าที่"}</h1>
+            {choice && <p>ให้เจ้าหน้าที่ลงชื่อเข้าใช้ก่อนเริ่มบริการ ผู้มาติดต่อไม่ต้องมีบัญชี</p>}
             <p>ว.ฉ. • W.C.S. Visitor</p>
             <form
               onSubmit={(e) => {
@@ -419,7 +488,12 @@ function App() {
                       password: String(f.get("password")),
                     }),
                   );
+                  desk.current = !choice;
+                  Office(!choice);
+                  R([]);
+                  P(undefined);
                   await load();
+                  Login(false);
                 });
               }}
             >
@@ -446,9 +520,14 @@ function App() {
             <button className="light" disabled={busy} onClick={() => F(true)}>
               ลืมรหัสผ่าน?
             </button>
+            <button disabled={busy} className="light" onClick={kiosk}>
+              กลับหน้าบริการ
+            </button>
             {!configured && <p>รอตั้งค่า Supabase</p>}
           </section>
-        ) : (
+        ) : p && !office && p.role !== "teacher" ? (
+          <Guard key={p.id} {...props} service initial={choice} />
+        ) : p ? (
           <>
             <div className="bar">
               <h1>
@@ -472,7 +551,7 @@ function App() {
               <Admin {...props} />
             )}
           </>
-        )}
+        ) : null}
       </main>
       <footer>{credit}</footer>
       {msg && (
@@ -507,17 +586,61 @@ function channels(t?: Row) {
     )
   );
 }
-function Guard({ p, rows, teachers, cfg, run, load, busy, toast }: Props) {
-  const [mode, modeSet] = useState("SMARTCARD"),
+function Guard({
+  p,
+  rows,
+  teachers,
+  cfg,
+  run,
+  load,
+  busy,
+  toast,
+  service = false,
+  initial = "",
+}: Props & { service?: boolean; initial?: string }) {
+  const [mode, modeSet] = useState(initial),
     [d, D] = useState<Row>({}),
     [health, H] = useState<Row>({}),
-    [camera, K] = useState(false);
-  const video = useRef<HTMLVideoElement>(null);
-  const t = teachers.find(
-    (x) =>
-      x.full_name + " • " + x.department + " " + (x.room || "") ===
-      d.contact_person,
+    [camera, K] = useState(initial === "OCR_OTHER");
+  const [progress, Show] = useState(""),
+    [retry, Retry] = useState<Row>(),
+    [status, Status] = useState(""),
+    [cameraReady, Ready] = useState(false);
+  const video = useRef<HTMLVideoElement>(null),
+    latch = useRef(false),
+    reading = useRef(false),
+    saving = useRef(false),
+    attempt = useRef(""),
+    uploaded = useRef(false);
+  const label = (x: Row) =>
+    [x.full_name, x.department, x.room].filter(Boolean).join(" • ");
+  const t = teachers.find((x) => label(x) === d.contact_person);
+  const complete = !!(
+    d.full_name?.trim() &&
+    d.purpose?.trim() &&
+    d.contact_person?.trim() &&
+    (t || d.delivery) &&
+    (mode === "WEBCAM_MANUAL" || d.photo) &&
+    !camera
   );
+  function reset() {
+    D({});
+    K(false);
+    Ready(false);
+    modeSet("");
+    Show("");
+    Status("");
+    Retry(undefined);
+    attempt.current = "";
+    uploaded.current = false;
+  }
+  function pick(m: string) {
+    reset();
+    modeSet(m);
+    K(m === "OCR_OTHER");
+    if (m === "SMARTCARD" && latch.current)
+      Status("นำบัตรเดิมออกก่อน แล้วเสียบบัตรใหม่");
+  }
   useEffect(() => {
     const get = () =>
       agent("health")
@@ -528,9 +651,84 @@ function Guard({ p, rows, teachers, cfg, run, load, busy, toast }: Props) {
     return () => clearInterval(i);
   }, []);
   useEffect(() => {
+    if ((!mode && !retry) || busy) return;
+    let timeout: number;
+    const renew = () => {
+      clearTimeout(timeout);
+      timeout = window.setTimeout(() => {
+        reset();
+        toast("ล้างข้อมูลแล้วเนื่องจากไม่มีการใช้งาน");
+      }, 120000);
+    };
+    renew();
+    window.addEventListener("pointerdown", renew);
+    window.addEventListener("keydown", renew);
+    return () => {
+      clearTimeout(timeout);
+      window.removeEventListener("pointerdown", renew);
+      window.removeEventListener("keydown", renew);
+    };
+  }, [mode, busy, retry]);
+  async function read() {
+    if (reading.current || saving.current) return;
+    reading.current = true;
+    latch.current = true;
+    modeSet("SMARTCARD");
+    Status("กำลังอ่านบัตร กรุณาอย่าเพิ่งดึงบัตรออก");
+    try {
+      const result = await agent("read-idcard?address=" + cfg!.collect_address);
+      D(result);
+      Status("อ่านบัตรแล้ว กรุณานำบัตรออกและตรวจสอบชื่อ");
+    } catch {
+      Status("อ่านไม่สำเร็จ ตรวจเครื่องอ่านและเสียบบัตรใหม่ แล้วกดอ่านอีกครั้ง");
+    } finally {
+      reading.current = false;
+    }
+  }
+  useEffect(() => {
+    if (
+      (!service && !mode) ||
+      busy ||
+      retry ||
+      !health.card ||
+      d.photo ||
+      (mode && mode !== "SMARTCARD")
+    )
+      return;
+    let active = true,
+      timer: number;
+    async function poll() {
+      try {
+        const { present } = await agent("card-present");
+        if (!active) return;
+        if (!present) latch.current = false;
+        else if (!latch.current && !document.hidden) {
+          void run(read);
+          return;
+        }
+      } catch {
+        if (active && mode)
+          Status("กดอ่านบัตรด้านล่าง หรือติดตั้งโปรแกรมหน้าป้อมรุ่นที่รองรับการอ่านอัตโนมัติ");
+        return;
+      }
+      if (active) timer = window.setTimeout(poll, 1100);
+    }
+    poll();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [service, busy, mode, d.photo, health.card, retry]);
+  useEffect(() => {
     if (!camera) return;
     let stream: MediaStream | undefined,
       active = true;
+    Ready(false);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      K(false);
+      toast("อุปกรณ์นี้ไม่รองรับกล้อง");
+      return;
+    }
     navigator.mediaDevices
       .getUserMedia({ video: { width: 1280, height: 720 } })
       .then((s) => {
@@ -548,6 +746,7 @@ function Guard({ p, rows, teachers, cfg, run, load, busy, toast }: Props) {
     };
   }, [camera]);
   async function capture() {
+    if (!cameraReady) return;
     const v = video.current!,
       c = document.createElement("canvas");
     c.width = v.videoWidth;
@@ -583,6 +782,7 @@ function Guard({ p, rows, teachers, cfg, run, load, busy, toast }: Props) {
     );
   }
   async function save() {
+    if (!complete || saving.current) return;
     if (!t && !d.delivery) return toast("เลือกครูจากรายชื่อ");
     if (mode !== "WEBCAM_MANUAL" && !d.photo)
       return toast("กรุณาอ่านบัตรหรือถ่ายภาพก่อน");
@@ -592,18 +792,22 @@ function Guard({ p, rows, teachers, cfg, run, load, busy, toast }: Props) {
         .replace(/[^0-9๐-๙]/g, "").length >= 13
     )
       return toast("ตรวจข้อมูล ห้ามกรอกเลขประจำตัว");
-    const visit_id = crypto.randomUUID(),
-      photo_path = d.photo ? p!.id + "/" + visit_id + ".jpg" : null;
-    if (photo_path)
-      check(
-        await db.storage
+    saving.current = true;
+    const visit_id = (attempt.current ||= crypto.randomUUID());
+    const photo_path = d.photo ? p!.id + "/" + visit_id + ".jpg" : null;
+    try {
+      Show("กำลังบันทึกข้อมูล");
+      if (photo_path && !uploaded.current) {
+        const result = await db.storage
           .from("visitor-photos")
           .upload(photo_path, await (await fetch(image(d.photo))).blob(), {
             contentType: "image/jpeg",
-          }),
-      );
-    const v = check(
-      await db
+          });
+        if (result.error && String((result.error as any).statusCode) !== "409")
+          throw Error();
+        uploaded.current = true;
+      }
+      const result = await db
         .from(logs)
         .insert({
           visit_id,
@@ -617,147 +821,229 @@ function Guard({ p, rows, teachers, cfg, run, load, busy, toast }: Props) {
           vehicle_plate: d.vehicle_plate,
         })
         .select()
-        .single(),
-    );
-    D({});
-    K(false);
-    const results = ["บันทึก " + v.pass_no + " แล้ว"];
-    try {
-      const s = await call({ visit_id });
-      results.push(
-        "Push " + s.web_push_status + " • LINE " + s.line_notify_status,
-      );
+        .single();
+      const v =
+        result.error?.code === "23505"
+          ? check(
+              await db.from(logs).select("*").eq("visit_id", visit_id).single(),
+            )
+          : check(result);
+      D({});
+      K(false);
+      modeSet("");
+      attempt.current = "";
+      uploaded.current = false;
+      Show("บันทึกแล้ว • กำลังแจ้งผู้รับพบและสั่งพิมพ์");
+      const [notify, printed] = await Promise.allSettled([
+        call({ visit_id }),
+        print(v, d.photo),
+      ]);
+      const warn =
+        notify.status === "rejected" ||
+        ![
+          notify.value?.web_push_status,
+          notify.value?.line_notify_status,
+        ].includes("SENT");
+      if (printed.status === "rejected") {
+        Retry(v);
+        Show("บันทึกแล้ว • ยังยืนยันการพิมพ์ไม่ได้");
+      } else {
+        reset();
+        toast(
+          "ส่งคำสั่งพิมพ์ " +
+            v.pass_no +
+            " แล้ว กรุณารับใบผ่าน" +
+            (warn ? " • โปรดแจ้งผู้รับพบโดยตรง" : ""),
+        );
+      }
+      if (!service) await load().catch(() => toast("กรุณารีเฟรชรายการ"));
     } catch {
-      results.push("แจ้งเตือนไม่สำเร็จ");
+      Show("");
+      toast("ยังยืนยันการบันทึกไม่ได้ ตรวจอินเทอร์เน็ตแล้วกดซ้ำได้โดยใช้เลขรายการเดิม");
+    } finally {
+      saving.current = false;
     }
-    try {
-      await print(v, d.photo);
-    } catch {
-      results.push("พิมพ์ไม่สำเร็จ กดพิมพ์ซ้ำได้");
-    }
-    toast(results.join(" / "));
-    await load();
   }
-  return (
+  const devices = (
+    <div className="devices">
+      {[
+        ["card", "เครื่องอ่านบัตร"],
+        ["camera", "กล้อง"],
+        ["printer", "เครื่องพิมพ์"],
+      ].map(([k, title]) => (
+        <span key={k} className={health[k] ? "good" : ""}>
+          ● {title} {health[k] ? "พร้อม" : "รอตรวจสอบ"}
+        </span>
+      ))}
+    </div>
+  );
+  const serviceForm = retry ? (
+    <section className="flow">
+      <h2>{progress}</h2>
+      <p>
+        ใบผ่าน {retry.pass_no} • หากยังไม่ได้รับใบผ่าน ตรวจเครื่องพิมพ์และกระดาษก่อนกดพิมพ์ซ้ำ
+      </p>
+      <button
+        disabled={busy}
+        onClick={() =>
+          run(async () => {
+            try {
+              await print(retry);
+              reset();
+              toast("สั่งพิมพ์แล้ว กรุณารับใบผ่าน");
+            } catch {
+              toast("ตรวจโปรแกรมหน้าป้อมและเครื่องพิมพ์");
+            }
+          })
+        }
+      >
+        <Printer />
+        พิมพ์ใบเดิมอีกครั้ง
+      </button>
+      <button disabled={busy} className="light" onClick={reset}>
+        จบรายการและรับคนถัดไป
+      </button>
+    </section>
+  ) : progress ? (
+    <section className="flow" role="status">
+      <h2>{progress}</h2>
+    </section>
+  ) : !mode ? (
     <>
-      <div className="bar">
-        {[
-          ["card", "เครื่องอ่านบัตร"],
-          ["printer", "เครื่องพิมพ์"],
-          ["camera", "กล้อง"],
-        ].map(([k, label]) => (
-          <span key={k} className={health[k] ? "good" : ""}>
-            ● {label}
-          </span>
-        ))}
+      <Choices active busy={busy} pick={pick} />
+      <div className="devices">
+        <button
+          className="light"
+          onClick={() => pick("WEBCAM_MANUAL")}
+          disabled={busy}
+        >
+          <PenLine />
+          กรอกเอง / ส่งพัสดุ
+        </button>
       </div>
-      <div className="columns">
-        <section>
-          <div className="bar">
-            {[
-              ["SMARTCARD", "เสียบบัตร ปชช.", IdCard],
-              ["OCR_OTHER", "ถ่ายบัตรอื่น", Camera],
-              ["WEBCAM_MANUAL", "กรอกเอง / พัสดุ", PenLine],
-            ].map(([k, label, Icon]: any) => (
-              <button
-                key={k}
-                disabled={busy}
-                className={mode === k ? "" : "light"}
-                onClick={() => {
-                  modeSet(k);
-                  D({});
-                  K(false);
-                }}
-              >
-                <Icon />
-                {label}
-              </button>
-            ))}
-          </div>
-          <fieldset disabled={busy}>
-            {mode === "SMARTCARD" ? (
-              <button
-                className="light"
-                onClick={() =>
-                  run(async () =>
-                    D({
-                      ...d,
-                      ...(await agent(
-                        "read-idcard?address=" + cfg!.collect_address,
-                      )),
-                    }),
-                  )
-                }
-              >
+      {devices}
+    </>
+  ) : (
+    <section className="flow">
+      <fieldset disabled={busy}>
+        <div className="flowtop">
+          <h2>
+            {mode === "SMARTCARD"
+              ? "เสียบบัตรประชาชน"
+              : mode === "OCR_OTHER"
+                ? "ถ่ายรูปบัตรอื่น"
+                : "กรอกข้อมูลผู้มาติดต่อ"}
+          </h2>
+          <button className="light" onClick={reset}>
+            ยกเลิก
+          </button>
+        </div>
+        {mode === "SMARTCARD" ? (
+          <>
+            <p role="status">
+              {status || "เสียบบัตรที่เครื่องอ่าน ระบบจะอ่านข้อมูลอัตโนมัติ"}
+            </p>
+            {!d.photo && (
+              <button onClick={() => run(read)}>
                 <IdCard />
-                อ่านข้อมูลจากชิป
+                อ่านบัตรอีกครั้ง
               </button>
+            )}
+          </>
+        ) : (
+          <>
+            {camera && (
+              <video
+                ref={video}
+                autoPlay
+                muted
+                playsInline
+                onLoadedData={() => Ready(true)}
+              />
+            )}
+            {mode === "OCR_OTHER" ? (
+              <small>
+                ใช้บัตรอื่นที่มีรูปใบหน้าเท่านั้น วางบัตรให้ครบกรอบ ห้ามถ่ายบัตรประชาชน
+              </small>
             ) : (
-              <>
-                {camera && <video ref={video} muted autoPlay playsInline />}
-                <button
-                  className="light"
-                  onClick={() => (camera ? run(capture) : K(true))}
-                >
-                  <Camera />
-                  {camera ? "บันทึกภาพ" : "เปิดกล้อง"}
-                </button>
-                {mode === "OCR_OTHER" ? (
-                  <small>ใช้บัตรอื่นเท่านั้น ตรวจชื่อและภาพใบหน้าก่อนบันทึก</small>
-                ) : (
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={!!d.delivery}
-                      onChange={(e) => D({ ...d, delivery: e.target.checked })}
-                    />{" "}
-                    ส่งพัสดุ
-                  </label>
-                )}
-              </>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!!d.delivery}
+                  onChange={(e) => D({ ...d, delivery: e.target.checked })}
+                />{" "}
+                ส่งพัสดุ
+              </label>
             )}
-            {d.photo && (
-              <img className="face" src={image(d.photo)} alt="ตรวจสอบใบหน้า" />
-            )}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                run(save);
-              }}
-              autoComplete="off"
-            >
-              {field("full_name", "ชื่อ–สกุลผู้มาติดต่อ", true)}
-              {cfg!.collect_address && field("address", "ที่อยู่")}
-              {field("purpose", "เรื่องที่ติดต่อ", true)}
-              {field("contact_person", "ค้นหาครู / ผู้รับพบ", true)}
-              <datalist id="staff">
-                {teachers.map((x) => (
-                  <option
-                    key={x.id}
-                    value={
-                      x.full_name + " • " + x.department + " " + (x.room || "")
-                    }
-                  />
-                ))}
-              </datalist>
-              {channels(t)}
-              {field("vehicle_plate", "ทะเบียนรถ")}
-              <button>
-                <Printer />
-                บันทึก แจ้งเตือน และพิมพ์ใบผ่าน
-              </button>
-            </form>
             <button
               className="light"
-              onClick={() => {
-                D({});
-                K(false);
-              }}
+              disabled={camera && !cameraReady}
+              onClick={() =>
+                camera
+                  ? run(async () => {
+                      try {
+                        await capture();
+                      } catch {
+                        toast("อ่านภาพไม่ได้ ตรวจโปรแกรมหน้าป้อมและถ่ายใหม่ในที่สว่าง");
+                        K(false);
+                      }
+                    })
+                  : K(true)
+              }
             >
-              ล้างข้อมูล
+              <Camera />
+              {camera ? "ถ่ายภาพ" : d.photo ? "ถ่ายใหม่" : "เปิดกล้อง"}
             </button>
-          </fieldset>
-        </section>
+          </>
+        )}
+        {(d.photo || mode === "WEBCAM_MANUAL") && !camera && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              run(save);
+            }}
+            autoComplete="off"
+          >
+            {d.photo && (
+              <img
+                className="face"
+                src={image(d.photo)}
+                alt="รูปใบหน้าสำหรับตรวจสอบ"
+              />
+            )}
+            {field("full_name", "ตรวจสอบชื่อ–สกุล", true)}
+            {cfg!.collect_address && field("address", "ที่อยู่")}
+            {field("purpose", "เรื่องที่ติดต่อ", true)}
+            {field(
+              "contact_person",
+              d.delivery ? "ผู้รับพัสดุ" : "พิมพ์ชื่อแล้วเลือกครูผู้รับพบ",
+              true,
+            )}
+            <datalist id="staff">
+              {teachers.map((x) => (
+                <option key={x.id} value={label(x)} />
+              ))}
+            </datalist>
+            {channels(t)}
+            {!d.delivery && !t && d.contact_person && (
+              <small>กรุณาเลือกชื่อจากรายการ</small>
+            )}
+            {field("vehicle_plate", "ทะเบียนรถ (ถ้ามี)")}
+            <button disabled={!complete}>
+              <Printer />
+              บันทึกและพิมพ์ใบผ่าน
+            </button>
+            <small>ระบบจะแจ้งผู้รับพบและสั่งพิมพ์อัตโนมัติ</small>
+          </form>
+        )}
+      </fieldset>
+    </section>
+  );
+  if (service) return serviceForm;
+  return (
+    <>
+      <div className="columns">
+        <div>{serviceForm}</div>
         <div>
           <section>
             <h2>
