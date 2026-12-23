@@ -160,7 +160,7 @@ try {
         const device={label:'Test',serial:'TEST123',enabled:true,since:date,revision:1,mapping:{},jobs:[],recent:0,online:true,info:{VOLUME:"23",WorkCode:"0",optionTimes:{VOLUME:new Date().toISOString(),WorkCode:new Date().toISOString()},optionsAt:new Date().toISOString()}};
         if(p.action==='plan')return Response.json({rev:0});
         if(p.action==='saveplan')return Response.json({rev:p.rev+1,plan:p.plan});
-        if(p.action==='users')return Response.json({complete:true,snapshot:123,synced:new Date().toISOString(),users:[{pin:'123',name:'Tester',role:0,hascard:false},{pin:'456',name:'Admin',role:14}]});
+        if(p.action==='users')return Response.json({complete:true,snapshot:123,synced:new Date().toISOString(),users:[{pin:'123',name:'Tester',role:0,hascard:false},{pin:'456',name:'Admin',role:14,selfAdmin:false},{pin:'789',name:'Owner',role:14,selfAdmin:true,hascard:false}]});
         if(p.action==='records')return Response.json({rows:[]});
         window.lastScanner=p;
         return Response.json(p.action==='list'?{devices:[device]}:device);
@@ -200,7 +200,7 @@ try {
   await tiles.first().waitFor();
   await test.locator('[data-act="reconcile"]').first().click();
   await test.locator('#audit-filter').selectOption({label:'ไม่มีรายการ'});
-  assert.equal(await test.locator('#audit-results .mb-row').count(),2);
+  assert.equal(await test.locator('#audit-results .mb-row').count(),3);
   await test.locator('[data-act="recoverDate"]').click();
   await test.locator('#recover-one').waitFor();
   assert.equal(await test.locator('dialog[open]').count(),0);
@@ -237,8 +237,26 @@ try {
       await test.locator('[data-act="allDeviceUsers"]').click();
       await test.locator('#directory-list.mb-compact').waitFor();
       const openPerson=async()=>test.locator('#directory-list details').filter({hasText:'Tester'}).locator('summary').click();
+      const own=test.locator('#directory-list details').filter({hasText:'Owner'});
+      const other=test.locator('#directory-list details').filter({hasText:'Admin'});
+      assert.equal(await other.locator('button').count(),0);
+      assert.equal(await own.locator('[data-act="removePerson"]').count(),0);
+      await own.locator('summary').click();
+      await own.locator('[data-act="renameScannerUser"]').click();
+      await test.locator('#rename-device-user').waitFor();
+      assert.equal(await test.locator('#rename-device-user [name=pin]').inputValue(),'789');
+      assert.ok((await test.locator('#rename-device-user').innerText()).includes('ผู้ดูแลสูงสุด'));
+      await test.goBack();
+      for(const kind of ['enrollfp','enrollface','enrollcard']){
+        await own.locator('summary').click();
+        await own.locator('[data-kind="'+kind+'"]').click();
+        await test.locator('#device-tool').waitFor();
+        assert.equal(await test.locator('#device-tool [name=pin]').inputValue(),'789');
+        await test.goBack();
+      }
+      console.log('PASS: own super admin controls, protected peer and no administrator removal.');
       await openPerson();
-      assert.equal(await test.locator('[data-act="renameScannerUser"]').count(),1);
+      assert.equal(await test.locator('[data-act="renameScannerUser"]').count(),2);
       const remove=test.locator('[data-act="removePerson"]');
       assert.equal(await remove.count(),1);
       await remove.click();
@@ -249,7 +267,7 @@ try {
       await test.locator('#directory-filter').waitFor();
       for(const kind of ['enrollfp','enrollface','enrollcard']){
         await openPerson();
-        const pick=test.locator('[data-kind="'+kind+'"]');
+        const pick=test.locator('#directory-list details').filter({hasText:'Tester'}).locator('[data-kind="'+kind+'"]');
         assert.equal(await pick.count(),1);
         await pick.click();
         await test.locator('#device-tool').waitFor();

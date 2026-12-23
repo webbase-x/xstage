@@ -652,6 +652,15 @@ function displayStyle(){
   $('#layout-status').textContent=pref('rosterLayout.'+sn)===x.value?'บันทึกแล้ว':'เบราว์เซอร์ไม่อนุญาตให้บันทึก';
  });
 }
+const editablePerson=x=>x?.role===0||(x?.role===14&&x.selfAdmin===true);
+function personActions(x,writable){
+ if(!/^\d{1,9}$/.test(x.pin))return '<p>เลขที่ผู้ใช้นี้อยู่นอกช่วงที่ส่งคำสั่งได้</p>';
+ if(!editablePerson(x))return '<p>บัญชีสิทธิ์พิเศษนี้ดูได้อย่างเดียว ผู้ดูแลสูงสุดต้องเข้าสู่ระบบด้วยบัญชีระดับ 1 ที่มีรหัสตรงกับ PIN ของตนเอง</p>';
+ const adminRow=x.role===14;
+ const info=adminRow?'<p>บัญชีผู้ดูแลสูงสุดของคุณ · ป้องกันการลบและการเปลี่ยนสิทธิ์</p>':'';
+ if(!writable)return info+'<p>โปรดอ่านรายชื่อใหม่เมื่อเครื่องออนไลน์</p>'+btn('requestRoster','อ่านรายชื่อจากเครื่อง','refresh','quiet');
+ return info+'<div class="buttons">'+btn('renameScannerUser','แก้ไข','edit','quiet','data-pin="'+e(x.pin)+'"')+toolButton('enrollfp',x.pin)+toolButton('enrollface',x.pin)+(x.hascard===false?toolButton('enrollcard',x.pin):'')+(!adminRow&&/^[1-9]\d{0,8}$/.test(x.pin)?btn('removePerson','ลบ','user','quiet','data-pin="'+e(x.pin)+'"'):'')+'</div>';
+}
 async function remotePeople({index='0'}={}){
  const sn=selectedSN;
  const c=await scanner('read',{serial:sn});
@@ -663,7 +672,7 @@ async function remotePeople({index='0'}={}){
  const label=index==='1'?deviceMenus[1][1]:'ผู้ใช้ทั้งหมด';
  scannerScreen(label,mbBack()+guideFor(index)+'<div class="mb-id"><strong>'+e(c.label)+'</strong><p>อ่านได้ '+list.length+' จาก '+e(c.info?.['ผู้ใช้']??'—')+' คน · '+(roster.synced?thai(roster.synced,'stamp'):'ยังไม่ได้อ่านรายชื่อ')+'</p></div>'+
  '<div class="buttons">'+(c.enabled?btn('requestRoster','อ่านรายชื่อจากเครื่อง','refresh','primary'):'')+btn('reloadRoster','ดูผลล่าสุด','users')+scanBtn('inspect','ประวัติคำสั่ง',sn)+'</div>'+
- '<p id="directory-note" role="status">'+(writable?'ตรวจจำนวนครบแล้ว แก้ชื่อได้เฉพาะผู้ใช้ทั่วไป':'เปิดรับเวลาและอ่านรายชื่อให้ครบก่อนเพิ่มหรือแก้ไข รอเครื่องตอบกลับแล้วกดดูผลล่าสุด')+'</p>'+
+ '<p id="directory-note" role="status">'+(writable?'อ่านรายชื่อครบแล้ว เลือกผู้ใช้เพื่อดูคำสั่งที่ใช้ได้':'เปิดรับเวลาและอ่านรายชื่อให้ครบก่อนเพิ่มหรือแก้ไข รอเครื่องตอบกลับแล้วกดดูผลล่าสุด')+'</p>'+
  (index==='1'?'<p>สิทธิ์บนเครื่องแยกจากบัญชี TimeFlow หน้านี้ตรวจสอบสิทธิ์ได้ แต่ไม่เปลี่ยนสิทธิ์ผู้ดูแลบนเครื่อง</p>':
  '<div class="buttons">'+(writable?btn('newScannerUser','ผู้ใช้ใหม่','plus','primary'):'')+scanBtn('configure','จับคู่ PIN',sn)+'</div>')+
  '<label for="directory-filter">ค้นหาชื่อ PIN หรือรหัสบุคลากร</label><input id="directory-filter" type="search" placeholder="ค้นหาในรายชื่อที่รับมา">'+
@@ -679,7 +688,7 @@ async function remotePeople({index='0'}={}){
   $('#dir-export').onclick=()=>scannerCSV([['PIN','ชื่อบนเครื่อง','สิทธิ์','รหัสบุคลากร','ชื่อในทะเบียน','บัตร'],...rows.map(x=>[x.pin,x.name,deviceRoles[x.role]||'ไม่ระบุ',x.pid||'',x.person||'',card(x)])],'roster-'+sn);
   root.classList.toggle('mb-compact',pref('rosterLayout.'+sn)==='compact');
   root.innerHTML='<p>'+rows.length+' รายการ</p>'+rows.map(x=>'<details class="mb-row"><summary><span class="mb-identity"><b>'+e(x.pin)+'</b><strong>'+e(x.name||'ไม่มีชื่อ')+'</strong></span></summary><p>'+e(deviceRoles[x.role]||'ไม่ระบุสิทธิ์')+'<br>'+e(x.pid?x.pid+' '+x.person:'ยังไม่พบในทะเบียน')+'<br>'+card(x)+'</p>'+
-  (writable&&index==='0'&&x.role===0&&/^\d{1,9}$/.test(x.pin)?'<div class="buttons">'+btn('renameScannerUser','แก้ไข','edit','quiet','data-pin="'+e(x.pin)+'"')+toolButton('enrollfp',x.pin)+toolButton('enrollface',x.pin)+(x.hascard===false?toolButton('enrollcard',x.pin):'')+(/^[1-9]\d{0,8}$/.test(x.pin)?btn('removePerson','ลบ','user','quiet','data-pin="'+e(x.pin)+'"'):'')+'</div>':'')+'</details>').join('');
+  (index==='0'?personActions(x,writable):'')+'</details>').join('');
  };
  filter.oninput=draw;view.onchange=draw;sort.onchange=()=>{pref('deviceOrder',sort.value);draw()};draw();
 }
@@ -703,14 +712,14 @@ async function personOnScanner({pin}={}){
  const old=directory.users.find(x=>x.pin===pin);
  const {plan}=await scanner('plan',{serial:sn});
  const dept=plan?.departments.find(z=>z.id===plan.members.find(x=>x.id===pin)?.dept);
- if(!directory.complete||!c.enabled||!c.online||(pin&&old?.role!==0))throw Error('กรุณาอ่านรายชื่อใหม่ก่อนบันทึก');
+ if(!directory.complete||!c.enabled||!c.online||(pin&&!editablePerson(old)))throw Error('กรุณาอ่านรายชื่อใหม่ก่อนบันทึก');
  hubRevision=c.revision;
  scannerScreen(pin?'แก้ไข · '+pin:'ผู้ใช้ใหม่',form(pin?'rename-device-user':'add-device-user',
  '<p>'+e(c.label)+' · '+e(sn)+'</p><p>ใช้รหัสบุคลากรหรือ PIN ที่จับคู่แล้ว ไม่ส่งรหัสผ่าน เลขบัตร ลายนิ้วมือ หรือใบหน้า</p>'+
  '<input type="hidden" name="snapshot" value="'+e(directory.snapshot)+'"><input type="hidden" name="before" value="'+e(old?.name||'')+'">'+
  field('เลขที่ผู้ใช้ (PIN)','pin',pin||'','text','required inputmode="numeric" pattern="[0-9]{1,9}" '+(pin?'readonly':''))+
  field('ชื่อ','name',old?.name||'','text','required maxlength="17"')+
- '<dl class="mb-person-fields"><dt>กำหนดสิทธิ์</dt><dd>ผู้ใช้ธรรมดา</dd><dt>แผนกใน TimeFlow</dt><dd>'+e(dept?.name||'ยังไม่กำหนด')+'</dd><dt>วิธีตรวจสอบ</dt><dd>ตรวจที่เครื่อง</dd><dt>ลายนิ้วมือ</dt><dd>ไม่มีข้อมูลจำนวนรายบุคคล</dd><dt>บัตร</dt><dd>'+(old?.hascard==null?'ยังไม่มีข้อมูล':old.hascard?'มีบัตร':'ไม่มีบัตร')+'</dd></dl>'+
+ '<dl class="mb-person-fields"><dt>กำหนดสิทธิ์</dt><dd>'+e(deviceRoles[old?.role??0])+'</dd><dt>แผนกใน TimeFlow</dt><dd>'+e(dept?.name||'ยังไม่กำหนด')+'</dd><dt>วิธีตรวจสอบ</dt><dd>ตรวจที่เครื่อง</dd><dt>ลายนิ้วมือ</dt><dd>ไม่มีข้อมูลจำนวนรายบุคคล</dd><dt>บัตร</dt><dd>'+(old?.hascard==null?'ยังไม่มีข้อมูล':old.hascard?'มีบัตร':'ไม่มีบัตร')+'</dd></dl>'+
  '<p>'+(pin?'ส่งเฉพาะการแก้ชื่อ เลือกลงทะเบียนนิ้ว ใบหน้า หรือบัตรจากหน้าผู้ใช้ทั้งหมด':'เพิ่มผู้ใช้แล้วให้อ่านรายชื่อใหม่ก่อนลงทะเบียนนิ้ว ใบหน้า หรือบัตร')+'</p>'+
  '<p>ใช้ภาษาไทย อังกฤษ ตัวเลข จุด ขีด และเว้นวรรค รวมไม่เกิน 17 ตัวอักษร การลงทะเบียนชีวมิติต้องใช้ตัวบุคคลที่เครื่อง</p>'+
  field('พิมพ์ SN เพื่อยืนยัน','confirm','','text','required autocomplete="off"'),'ตรวจสอบและส่งคำสั่ง'),{page:'devicePerson',sn,pin});
@@ -742,7 +751,7 @@ async function remoteTool({kind,pin}){
  let fields='<p>'+e(c.label)+' · SN '+e(sn)+'</p>';
  if(['enrollfp','enrollface','enrollcard'].includes(kind)){
    const roster=await scanner('users',{serial:sn});
-   const user=roster.users.find(x=>x.pin===pin&&x.role===0);
+   const user=roster.users.find(x=>x.pin===pin&&editablePerson(x));
    if(!user||!roster.complete||(kind==='enrollcard'&&user.hascard!==false))throw Error('ต้องอ่านรายชื่อจากเครื่องใหม่');
    fields+='<div class="mb-row"><strong>'+e(user.name)+' · PIN '+e(pin)+'</strong><p>'+(kind==='enrollcard'?'ให้เจ้าของ PIN แตะบัตรที่เครื่องเมื่อขึ้นหน้าลงทะเบียน ตรวจว่าไม่มีบัตรเดิมก่อนส่ง คำสั่งนี้ไม่มีตัวเลือกป้องกันการเขียนทับ ระบบจะอ่านสถานะบัตรกลับโดยไม่เก็บเลขบัตร':'ให้เจ้าของ PIN อยู่หน้าเครื่องและพร้อมสแกน อุปกรณ์ต้องรองรับคำสั่งนี้ ระบบส่งคำสั่งโดยปิดการเขียนทับข้อมูลเดิม')+'</p></div>'+
     '<input type="hidden" name="snapshot" value="'+roster.snapshot+'"><input type="hidden" name="pin" value="'+e(pin)+'">'+
@@ -1048,6 +1057,7 @@ function jobState(j){
  if(j.kind==='enrollcard'&&j.details?.checked)return j.details.cardReadback===true?'อ่านกลับแล้ว พบการผูกบัตร':j.details.cardReadback===false?'อ่านกลับแล้ว ยังไม่มีบัตร':'เครื่องไม่รายงานผลบัตร';
  if(j.kind==='reloadoptions'&&j.details?.readback!=null)return j.details.readback?'โหลดค่าและอ่านข้อมูลกลับแล้ว':'โหลดค่าแล้ว แต่อ่านกลับไม่ได้';
  if(j.kind==='enrollcard'&&j.ack!=null)return ({'0':'รับคำสั่งแล้ว รอตรวจสถานะบัตร','-1':'พารามิเตอร์ไม่ถูกต้อง','-3':'เครื่องไม่อนุญาต','4':'ลงทะเบียนไม่สำเร็จ','5':'หมดเวลาที่เครื่อง','6':'ยกเลิกที่เครื่อง'})[j.ack]||'ผลจากเครื่อง '+j.ack;
+ if(j.kind==='rename'&&j.details?.expectedRole===14&&j.details.checked)return j.details.actualRole!==14?'ตรวจสิทธิ์ผู้ดูแลที่เครื่องทันที ยังยืนยันสิทธิ์เดิมไม่ได้':j.details.name===j.details.actual?'ชื่อและสิทธิ์ผู้ดูแลตรงกัน':'ชื่อไม่ตรง สิทธิ์ผู้ดูแลคงเดิม';
  return j.kind==='auditday'&&j.details?.device!=null?'เครื่อง '+j.details.device+' · Cloud '+j.details.cloud+' · '+(j.details.device===j.details.cloud?'จำนวนเท่ากัน':'จำนวนต่างกัน ควรดึงย้อนหลัง'):['adduser','rename'].includes(j.kind)&&j.details?.checked?(j.details.name===j.details.actual?'ตรวจชื่อกลับตรงกัน':'ชื่ออ่านกลับไม่ตรง'):j.kind==='option'&&j.details?.checked?(j.details.actual===j.details.value?'ตรวจสอบค่าใหม่แล้ว':j.details.actual==null?'ยังยืนยันค่าไม่ได้':'ค่าอ่านกลับไม่ตรง') : !task?'บันทึกแล้ว':j.cancelled?'ยกเลิกแล้ว':j.ack!=null?j.ack==='0'?'เครื่องตอบรับ (0)':'เครื่องตอบกลับ '+j.ack:j.expired?'หมดเวลา':j.sent?'รอผลตอบกลับ':'รอส่ง';
 }
 async function inspect({sn}){
