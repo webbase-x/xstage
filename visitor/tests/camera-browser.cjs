@@ -50,7 +50,7 @@ const server=http.createServer((req,res)=>{
   const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.goto("http://127.0.0.1:"+server.address().port+prefix);
   await page.locator('[data-action="service-start"][data-value="camera"]').waitFor();
-  const settings=async()=>{await page.locator("#menu-trigger").click();await page.locator('[data-action="tab"][data-value="camera-settings"]').click();await page.locator("#camera-settings-card option[value=usb-card]").waitFor({state:"attached"})};
+  const settings=async()=>{await page.locator("#menu-trigger").click();await page.locator('[data-action="tab"][data-value="settings"]').click();await page.locator("#camera-settings-card option[value=usb-card]").waitFor({state:"attached"})};
   await settings();await page.locator("#camera-settings-card").selectOption("usb-card");
   await page.locator("#camera-test-status").filter({hasText:"USB Camera"}).waitFor();assert.equal(await page.evaluate(()=>document.querySelector("#camera-test-video").srcObject.getVideoTracks()[0].getSettings().deviceId),"usb-card");
   await page.locator("#camera-settings-qr").selectOption("rear-qr");await page.locator("#camera-test-status").filter({hasText:"Rear Camera"}).waitFor();assert.equal(await page.evaluate(()=>document.querySelector("#camera-test-video").srcObject.getVideoTracks()[0].getSettings().deviceId),"rear-qr");assert.equal(await page.evaluate(()=>window.__streams.at(-2).readyState),"ended");
@@ -59,7 +59,7 @@ const server=http.createServer((req,res)=>{
   await page.reload();await page.locator('[data-action="service-start"][data-value="camera"]').waitFor();await settings();
   assert.equal(await page.locator("#camera-settings-card").inputValue(),"usb-card");assert.equal(await page.locator("#camera-settings-qr").inputValue(),"rear-qr");assert.equal(await page.locator("#camera-settings-mode").inputValue(),"auto");
   if(process.env.CAMERA_SCREENSHOT)await page.screenshot({path:process.env.CAMERA_SCREENSHOT,fullPage:true});
-  await page.getByRole("button",{name:"กลับหน้าบริการ",exact:true}).click();
+  await page.locator('#menu-trigger').click();await page.locator('[data-action="tab"][data-value="home"]').first().click();
   await page.locator('[data-action="service-start"][data-value="camera"]').click();
   await page.waitForFunction(()=>window.__captures===1,{timeout:15000});
   await page.locator('input[name="visitor_name"]').waitFor();
@@ -69,17 +69,12 @@ const server=http.createServer((req,res)=>{
   await page.evaluate(()=>window.__blank=true);
   await page.locator('[data-action="camera"]').click();await page.locator("#card-auto-status").waitFor();await page.waitForTimeout(1300);
   assert.equal(await page.evaluate(()=>window.__captures),1);
-  await page.locator("#card-capture-mode").selectOption("manual");
-  await page.evaluate(()=>window.__wrongCamera=true);
-  await page.locator("#card-camera-choice").selectOption("rear-qr");
-  await page.locator("#card-active-camera").filter({hasText:"กล้องไม่ตรงกับที่เลือก"}).waitFor();assert.equal(await page.locator('[data-action="capture"]').isDisabled(),true);assert.equal(await page.evaluate(()=>window.__streams.at(-1).readyState),"ended");
-  await page.evaluate(()=>window.__wrongCamera=false);
-  await page.locator("#card-camera-choice").selectOption("usb-card");await page.locator("#card-active-camera").filter({hasText:"USB Camera"}).waitFor();
-  await page.locator("#card-camera-choice").selectOption("rear-qr");await page.locator("#card-active-camera").filter({hasText:"Rear Camera"}).waitFor();
-  assert.equal(await page.evaluate(()=>document.querySelector("#camera-slot video").srcObject.getVideoTracks()[0].getSettings().deviceId),"rear-qr");
-  await page.waitForFunction(()=>window.__calls.at(-1).video.deviceId.exact==="rear-qr");
+  assert.equal(await page.locator("#card-capture-mode,#card-camera-choice").count(),0);
+  await page.locator('[data-action="camera-close"]').click();await settings();
+  await page.locator("#camera-settings-mode").selectOption("manual");await page.locator("#camera-settings-card").selectOption("rear-qr");
+  await page.locator('#menu-trigger').click();await page.locator('[data-action="tab"][data-value="home"]').first().click();
+  await page.locator('[data-action="service-start"][data-value="camera"]').click();await page.locator("#card-active-camera").filter({hasText:"Rear Camera"}).waitFor();
   await page.waitForFunction(()=>document.querySelector('[data-action="capture"]')?.disabled===false);
-  assert.equal(await page.evaluate(()=>window.__streams.at(-2).readyState),"ended");
   await page.evaluate(()=>window.__blank=false);
   await page.locator('[data-action="capture"]').click();
   await page.waitForFunction(()=>window.__captures===2);
@@ -89,11 +84,11 @@ const server=http.createServer((req,res)=>{
   await page.reload();await page.locator('[data-action="service-start"][data-value="camera"]').waitFor();
   await page.evaluate(()=>window.__blank=true);await page.locator('[data-action="service-start"][data-value="camera"]').click();
   await page.locator("#card-active-camera").filter({hasText:"Rear Camera"}).waitFor();
-  assert.equal(await page.locator("#card-camera-choice").inputValue(),"rear-qr");assert.equal(await page.locator("#card-capture-mode").inputValue(),"manual");
   assert.equal(await page.evaluate(()=>document.querySelector("#camera-slot video").srcObject.getVideoTracks()[0].getSettings().deviceId),"rear-qr");
-  // Automatic chooses the last actual camera on the next open, with no silent fallback for explicit selection.
-  await page.locator("#card-camera-choice").selectOption("");await page.locator("#card-active-camera").filter({hasText:"Rear Camera"}).waitFor();
-  await page.locator('[data-action="camera-close"]').click();await page.locator('[data-action="camera"]').click();await page.locator("#card-active-camera").filter({hasText:"Rear Camera"}).waitFor();
+  // Automatic (chosen in Settings) reuses the last actual camera on the next open.
+  await page.locator('[data-action="camera-close"]').click();await settings();await page.locator("#camera-settings-card").selectOption("");
+  await page.locator('#menu-trigger').click();await page.locator('[data-action="tab"][data-value="home"]').first().click();
+  await page.locator('[data-action="service-start"][data-value="camera"]').click();await page.locator("#card-active-camera").filter({hasText:"Rear Camera"}).waitFor();
   assert.equal(await page.evaluate(()=>window.__calls.at(-1).video.deviceId.exact),"rear-qr");
   await page.locator('[data-action="camera-close"]').click();assert.ok(await page.evaluate(()=>window.__streams.every(t=>t.readyState==="ended")));
   assert.deepEqual(errors,[]);

@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v1.7.1
+# X-Stage VISITOR · v1.8.0
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -68,3 +68,10 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 
 ## v1.7.1
 - ตั้งค่าการให้บริการ แยกเป็นเมนูของตัวเอง ใช้สวิตช์เปิด/ปิด และหน้าหลักแสดงขั้นตอนตามการตั้งค่า ไม่ต้องรัน SQL เพิ่ม
+
+## v1.8.0 — Card reader Bridge (Windows / macOS / Linux)
+- `bridge/` = X-Stage VISITOR Bridge, evolved from the previous local card agent (same port 8765, same chip read). Package: `downloads/X-Stage-VISITOR-Bridge.zip`.
+- Apply `backend/visitor_v180_bridge.sql` first. A device token is limited to reading service settings and registering a chip card as the staff member who paired it; logout, organization switch or unpair revokes it; it expires after 30 days.
+- Tests: `tests/card-bridge.test.mjs`, `bridge/test_core.py`, `backend/test_bridge.sql` (rollback-only, run by an operator).
+- **Not tested on Windows, macOS, a Linux desktop or with a physical reader/printer.** Android and iOS browsers cannot reach a card reader; that needs a native app, which does not exist yet. Safari is not supported.
+- การตั้งค่ากล้อง (บัตร, วิธีถ่าย, QR) อยู่ในเมนู ตั้งค่า ที่เดียว หน้าถ่ายบัตรและสแกน QR ไม่มีช่องเลือกกล้องแล้ว เจ้าหน้าที่ทุกคนเข้าเมนูตั้งค่าได้ ส่วนข้อมูลหน่วยงานเห็นเฉพาะผู้ดูแล
