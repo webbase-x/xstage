@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v1.5.0
+# X-Stage VISITOR · v1.5.1
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -30,3 +30,7 @@ Visitor check-in now uses one editable name field (120 characters) rather than r
 Portrait analysis combines native/CPU MediaPipe face detection, magnified candidate regions, local portrait structure and OCR word geometry to exclude text areas. It favors a portrait including head and shoulders; no facial identification is performed. Uncertain results leave the portrait blank. Administrative legends including registrar lines and their common OCR variants are rejected as names.
 
 Pixel-structure and text-exclusion regression: `node tests/portrait-structure.mjs`; single-capture/recrop and lifecycle regression: `node tests/gui-regression.cjs`, `node tests/portrait-regression.mjs`. Tests use synthetic cards and mocked detector responses, not real visitor records.
+
+Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpose is serialized as "ไม่ระบุ" (not specified) to remain compatible with the existing required nonempty database column and reporting/printing; no database migration is necessary. Visitor name and recipient remain required.
+
+- v1.5.1: ตรวจทิศทาง 0/90/180/270 องศาจากตำแหน่งตา จมูก ปาก โดยใช้ OCR และโครงสร้างรูปครึ่งตัวเป็นหลักฐานสำรอง หากรูปไม่ชัดสามารถหมุน 180 องศาจากรูปที่ครอปแล้วได้โดยไม่ถ่ายซ้ำ ไม่เก็บภาพบัตรต้นฉบับหรือส่งไปภายนอก

@@ -1,6 +1,6 @@
 import {CONFIG} from "./config.js";
-import * as Card from "./card-ocr.js?v=3";
-const APP_VERSION="v1.5.0";
+import * as Card from "./card-ocr.js?v=4";
+const APP_VERSION="v1.5.1";
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,entryMethod:null,focusVisit:null,pendingJoin:null,appReady:false};
 let client,toastTimer,pollTimer,authEpoch=0;
@@ -10,7 +10,7 @@ const roleNames={owner:"เจ้าของหน่วยงาน",admin:"�
 const kindNames={SCHOOL:"สถานศึกษา",GOVERNMENT:"หน่วยงานราชการ",COMPANY:"บริษัท / ธุรกิจ",HOSPITAL:"สถานพยาบาล",OTHER:"หน่วยงานอื่น"};
 const sourceNames={MANUAL:"กรอกเอง",OCR:"อ่านบัตรด้วย OCR",SMARTCARD:"อ่านชิปบัตร"};
 const statusNames={PENDING:"รอส่ง",SENT:"ส่งแล้ว",DISABLED:"ปิด",FAILED:"ส่งไม่สำเร็จ",NO_SUBSCRIPTION:"ยังไม่เปิดรับ",NO_LINK:"ยังไม่เชื่อม LINE",NOT_CONFIGURED:"ยังไม่ตั้งค่า",ALREADY_SENT_OR_CLOSED:"ส่งไปแล้วหรือปิดรายการ"};
-const errors={google_required:"กรุณาเข้าสู่ระบบด้วย Google",invalid_invite:"ลิงก์เชิญไม่ถูกต้อง หมดอายุ หรือถูกยกเลิก",invite_full:"ลิงก์เชิญถูกใช้ครบจำนวนแล้ว",membership_disabled:"สมาชิกถูกระงับ กรุณาติดต่อผู้ดูแล",forbidden:"คุณไม่มีสิทธิ์ดำเนินการนี้",not_a_member:"คุณไม่ได้เป็นสมาชิกของหน่วยงานนี้",invalid_org:"กรอกข้อมูลหน่วยงานให้ถูกต้อง",invalid_visitor_text:"กรอกชื่อและเรื่องที่ติดต่อให้ครบ และไม่ใส่เลขประจำตัว",recipient_not_found:"ไม่พบผู้รับพบที่ยังใช้งาน",invalid_pass:"เลขใบผ่านไม่ถูกต้อง",line_not_configured:"ผู้ดูแลยังไม่ได้ตั้งค่า LINE OA",line_token_invalid:"Channel access token ไม่ถูกต้อง",line_already_used:"LINE OA นี้ถูกใช้กับหน่วยงานอื่นแล้ว",invalid_line_config:"ตรวจสอบ Channel access token และ Channel secret",rate_limited:"มีการดำเนินการถี่เกินไป กรุณารอสักครู่",device_in_use:"อุปกรณ์นี้เชื่อมกับบัญชีอื่น กรุณาลงชื่อออกจากบัญชีเดิม",device_limit:"จำนวนอุปกรณ์ถึงขีดจำกัด",database_error:"ไม่สามารถดำเนินการกับฐานข้อมูลได้",request_failed:"ดำเนินการไม่สำเร็จ",sign_in_required:"กรุณาเข้าสู่ระบบใหม่",invite_limit:"มีลิงก์เชิญที่ใช้งานได้เต็มจำนวน",org_limit:"จำนวนหน่วยงานที่สร้างถึงขีดจำกัด"};
+const errors={google_required:"กรุณาเข้าสู่ระบบด้วย Google",invalid_invite:"ลิงก์เชิญไม่ถูกต้อง หมดอายุ หรือถูกยกเลิก",invite_full:"ลิงก์เชิญถูกใช้ครบจำนวนแล้ว",membership_disabled:"สมาชิกถูกระงับ กรุณาติดต่อผู้ดูแล",forbidden:"คุณไม่มีสิทธิ์ดำเนินการนี้",not_a_member:"คุณไม่ได้เป็นสมาชิกของหน่วยงานนี้",invalid_org:"กรอกข้อมูลหน่วยงานให้ถูกต้อง",invalid_visitor_text:"กรุณาระบุชื่อผู้มาติดต่อ และไม่ใส่เลขประจำตัวในข้อมูล",recipient_not_found:"ไม่พบผู้รับพบที่ยังใช้งาน",invalid_pass:"เลขใบผ่านไม่ถูกต้อง",line_not_configured:"ผู้ดูแลยังไม่ได้ตั้งค่า LINE OA",line_token_invalid:"Channel access token ไม่ถูกต้อง",line_already_used:"LINE OA นี้ถูกใช้กับหน่วยงานอื่นแล้ว",invalid_line_config:"ตรวจสอบ Channel access token และ Channel secret",rate_limited:"มีการดำเนินการถี่เกินไป กรุณารอสักครู่",device_in_use:"อุปกรณ์นี้เชื่อมกับบัญชีอื่น กรุณาลงชื่อออกจากบัญชีเดิม",device_limit:"จำนวนอุปกรณ์ถึงขีดจำกัด",database_error:"ไม่สามารถดำเนินการกับฐานข้อมูลได้",request_failed:"ดำเนินการไม่สำเร็จ",sign_in_required:"กรุณาเข้าสู่ระบบใหม่",invite_limit:"มีลิงก์เชิญที่ใช้งานได้เต็มจำนวน",org_limit:"จำนวนหน่วยงานที่สร้างถึงขีดจำกัด"};
 function msg(e){const x=e?.message||e?.error||String(e||"");return errors[x]||"ดำเนินการไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตหรือสิทธิ์การใช้งาน"}
 function toast(t){clearTimeout(toastTimer);toastEl.textContent=t;toastEl.classList.add("show");toastTimer=setTimeout(()=>toastEl.classList.remove("show"),5200)}
 function fmt(d){return d?new Intl.DateTimeFormat("th-TH",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Bangkok"}).format(new Date(d)):"—"}
@@ -174,12 +174,12 @@ function overview(){
 function portraitPanel(){
  const photo=state.face,original=!!state.cardCapture;
  const status=photo?(state.cardAnalysis?.method==="structure"?"ครอปตามโครงสร้างรูปจากบัตร":"พร้อมใช้บนใบผ่าน"):(original?"ยังไม่พบกรอบรูปจากภาพเดิม":"ยังไม่มีรูปจากบัตร");
- return `<div id="face-slot" class="portrait-panel"><div class="portrait-frame">${photo?`<img class="card-portrait" src="data:image/jpeg;base64,${V(photo)}" alt="รูปคนครึ่งตัวจากบัตร">`:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="3" width="38" height="42" rx="8"/><circle cx="24" cy="17" r="7"/><path d="M12 37v-2a12 12 0 0 1 24 0v2"/></svg>'}</div><div class="portrait-info"><strong>รูปจากบัตร</strong><p class="small muted">${status}</p><div class="portrait-actions">${original?button("portrait-recrop",photo?"ครอปอีกครั้ง":"ค้นหารูปจากภาพเดิม","subtle"):""}${photo?button("portrait-remove","ลบรูป","subtle"):""}</div></div></div>`;
+ return `<div id="face-slot" class="portrait-panel"><div class="portrait-frame">${photo?`<img class="card-portrait" src="data:image/jpeg;base64,${V(photo)}" alt="รูปคนครึ่งตัวจากบัตร">`:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="3" width="38" height="42" rx="8"/><circle cx="24" cy="17" r="7"/><path d="M12 37v-2a12 12 0 0 1 24 0v2"/></svg>'}</div><div class="portrait-info"><strong>รูปจากบัตร</strong><p class="small muted">${status}</p><div class="portrait-actions">${original?button("portrait-recrop",photo?"ครอปอีกครั้ง":"ค้นหารูปจากภาพเดิม","subtle"):""}${photo?button("portrait-rotate","หมุน 180°","subtle")+button("portrait-remove","ลบรูป","subtle"):""}</div></div></div>`;
 }
 function checkin(){
  const d=state.draft,recipients=state.data.members.filter(m=>m.active),method=state.entryMethod;
  const title=method==="smartcard"?"เสียบบัตรประชาชน":method==="camera"?"ถ่ายรูปบัตรอื่น":"กรอกข้อมูลผู้มาติดต่อ";
- return `<main class="shell flow-shell"><section class="card flow"><div class="flowtop"><h2>${title}</h2>${button("service-cancel","ยกเลิก","subtle")}</div><form class="form" id="checkin-form"><div class="method-bar">${button("manual","กรอกเอง",method==="manual"?"primary":"subtle")}${button("smartcard","อ่านบัตรอีกครั้ง",method==="smartcard"?"primary":"subtle")}${button("camera","ถ่ายบัตรอื่น",method==="camera"?"primary":"subtle")}</div><div id="camera-slot"></div><p class="small muted" id="ocr-status" role="status">${method==="smartcard"&&!d.visitor_name?"เสียบบัตรที่เครื่องอ่าน แล้วกดอ่านบัตรอีกครั้ง":"ใช้ภาพบัตรชั่วคราวบนอุปกรณ์ ไม่บันทึกภาพต้นฉบับหรือเลขประจำตัว"}</p>${portraitPanel()}<label>ชื่อ สกุล<input type="text" name="visitor_name" required maxlength="120" value="${V(d.visitor_name||"")}" placeholder="ระบุชื่อ สกุล" autocomplete="off" spellcheck="false" autocorrect="off"></label><label>เรื่องที่ติดต่อ<input name="purpose" required maxlength="200" value="${V(d.purpose||"")}" placeholder="ระบุเรื่องที่ติดต่อ"></label><label>เลือกสมาชิกผู้รับพบ<select name="recipient_id" required><option value="">เลือกผู้รับพบ</option>${recipients.map(m=>`<option value="${V(m.user_id)}" ${d.recipient_id===m.user_id?"selected":""}>${V(m.display_name)}</option>`).join("")}</select></label><label>ทะเบียนรถ (ถ้ามี)<input name="vehicle_plate" maxlength="40" value="${V(d.vehicle_plate||"")}"></label><button class="primary full submit-pass" ${!recipients.length?"disabled":""}>บันทึกและพิมพ์ใบผ่าน</button></form></section></main>`;
+ return `<main class="shell flow-shell"><section class="card flow"><div class="flowtop"><h2>${title}</h2>${button("service-cancel","ยกเลิก","subtle")}</div><form class="form" id="checkin-form"><div class="method-bar">${button("manual","กรอกเอง",method==="manual"?"primary":"subtle")}${button("smartcard","อ่านบัตรอีกครั้ง",method==="smartcard"?"primary":"subtle")}${button("camera","ถ่ายบัตรอื่น",method==="camera"?"primary":"subtle")}</div><div id="camera-slot"></div><p class="small muted" id="ocr-status" role="status">${method==="smartcard"&&!d.visitor_name?"เสียบบัตรที่เครื่องอ่าน แล้วกดอ่านบัตรอีกครั้ง":"ใช้ภาพบัตรชั่วคราวบนอุปกรณ์ ไม่บันทึกภาพต้นฉบับหรือเลขประจำตัว"}</p>${portraitPanel()}<label>ชื่อ สกุล<input type="text" name="visitor_name" required maxlength="120" value="${V(d.visitor_name||"")}" placeholder="ระบุชื่อ สกุล" autocomplete="off" spellcheck="false" autocorrect="off"></label><label>เรื่องที่ติดต่อ (ถ้ามี)<input name="purpose" maxlength="200" value="${V(d.purpose||"")}" placeholder="ระบุเรื่องที่ติดต่อ"></label><label>เลือกสมาชิกผู้รับพบ<select name="recipient_id" required><option value="">เลือกผู้รับพบ</option>${recipients.map(m=>`<option value="${V(m.user_id)}" ${d.recipient_id===m.user_id?"selected":""}>${V(m.display_name)}</option>`).join("")}</select></label><label>ทะเบียนรถ (ถ้ามี)<input name="vehicle_plate" maxlength="40" value="${V(d.vehicle_plate||"")}"></label><button class="primary full submit-pass" ${!recipients.length?"disabled":""}>บันทึกและพิมพ์ใบผ่าน</button></form></section></main>`;
 }
 function checkout(){
  return `<main class="shell flow-shell">${heading("บันทึกออกจากหน่วยงาน","สแกน QR บนใบผ่านด้วยเครื่องสแกน หรือกรอกเลขใบผ่าน")}<section class="card" style="max-width:620px"><form class="form" id="checkout-form"><label>เลขใบผ่าน<input name="pass_no" required maxlength="10" placeholder="สแกน QR หรือกรอกเลขใบผ่าน" autocomplete="off" autocapitalize="characters"></label><button class="primary full">บันทึกออก</button></form></section></main>`
@@ -247,9 +247,10 @@ async function capture(){
   let r={name:"",angle:undefined,boxes:[]},portrait={photo:"",method:"none"};
   progress("กำลังอ่านชื่อ–สกุลจากบัตร…");try{r=await Card.scanLocalText(card,progress)}catch{}
   if(state.cardCapture!==card)return;
-  try{portrait=await Card.scanCardPortrait(card,r.angle,progress,r.boxes||[])}catch{}
+  const reliable=!!r.name&&r.confidence>=65||r.confidence>=78&&(r.boxes||[]).length>=4;
+  try{portrait=await Card.scanCardPortrait(card,r.angle,progress,r.boxes||[],false,reliable)}catch{}
   if(state.cardCapture!==card)return;
-  state.cardAnalysis={angle:r.angle,boxes:r.boxes||[],method:portrait.method};
+  state.cardAnalysis={angle:r.angle,boxes:r.boxes||[],method:portrait.method,reliable};
   setDraft(r.name,portrait.photo,"OCR");
   toast(portrait.photo?(r.name?"อ่านชื่อและครอปรูปจากบัตรแล้ว":"ครอปรูปจากบัตรแล้ว · สามารถกรอกชื่อเองได้"):(r.name?"อ่านชื่อแล้ว · สามารถค้นหารูปจากภาพเดิมได้":"ไม่พบชื่อหรือรูปที่ชัดเจน สามารถกรอกชื่อเองได้"));
  }catch{stopCamera();if(state.cardCapture===card)clearCardCapture();else Card.release(card);toast("อ่านบัตรไม่สำเร็จ สามารถกรอกชื่อเองได้")}
@@ -257,7 +258,7 @@ async function capture(){
 async function recropPortrait(){
  const card=state.cardCapture;if(!card||!staff()||state.tab!=="checkin")return;
  currentDraft();const analysis=state.cardAnalysis||{},info=document.getElementById("ocr-status"),progress=t=>{if(info)info.textContent=t};
- const result=await Card.scanCardPortrait(card,analysis.angle,progress,analysis.boxes||[],true);
+ const result=await Card.scanCardPortrait(card,analysis.angle,progress,analysis.boxes||[],true,analysis.reliable);
  if(state.cardCapture!==card)return;
  if(result.photo){state.face=result.photo;state.cardAnalysis={...analysis,method:result.method};render();toast("ครอปรูปจากภาพเดิมแล้ว")}else{render();toast("ยังไม่พบกรอบรูปที่ชัดเจนจากภาพเดิม")}
 }
@@ -304,7 +305,7 @@ root.addEventListener("submit",e=>{
  case"create-org":{const o=await rpc("create_org",null,d);storeSet("visitor-pending-org",o.id);await bootstrap(state.session);toast("ลงทะเบียนหน่วยงานแล้ว");break}
  case"join-org":{const token=parseInvite(d.invite||"");if(!token){toast("ลิงก์เชิญไม่ถูกต้อง");return}const o=await rpc("join",null,{token,display_name:d.display_name});storeSet("visitor-pending-org",o.id);await bootstrap(state.session);toast("เข้าร่วมหน่วยงานแล้ว");break}
  case"checkin-form":{
- currentDraft();const name=Card.normalizeVisitorName(d.visitor_name);if(!Card.cardInputSafe(name)){toast("กรุณากรอกชื่อ สกุล โดยไม่ใส่เลขประจำตัวหรือข้อมูลอื่น");return}d.visitor_name=name;if(!state.draft.request_id)state.draft.request_id=crypto.randomUUID();const requestID=state.draft.request_id,face=state.face;
+ currentDraft();const name=Card.normalizeVisitorName(d.visitor_name);if(!Card.cardInputSafe(name)){toast("กรุณากรอกชื่อ สกุล โดยไม่ใส่เลขประจำตัวหรือข้อมูลอื่น");return}d.visitor_name=name;d.purpose=String(d.purpose??"").trim()||"ไม่ระบุ";if(!state.draft.request_id)state.draft.request_id=crypto.randomUUID();const requestID=state.draft.request_id,face=state.face;
  const r=await rpc("checkin",state.org,{...d,request_id:requestID,source:state.source});
  state.draft={};state.face="";state.source="MANUAL";stopCamera();clearCardCapture();
  let sent;try{sent=await api("notify",state.org,{visit_id:r.id})}catch{toast("บันทึกแล้ว แต่ยังไม่ยืนยันการแจ้งเตือน สามารถส่งซ้ำจากประวัติได้")}
@@ -350,6 +351,7 @@ root.addEventListener("click",e=>{
  case"smartcard":currentDraft();state.entryMethod="smartcard";render();await smartcard();break;
  case"camera":currentDraft();state.entryMethod="camera";render();await openCamera();break;
  case"portrait-recrop":await recropPortrait();break;
+ case"portrait-rotate":{currentDraft();const photo=state.face,rotated=await Card.rotatePortraitPhoto(photo,180);if(rotated&&state.face===photo&&state.tab==="checkin"){state.face=rotated;render();toast("หมุนรูป 180° แล้ว")}break}
  case"portrait-remove":currentDraft();state.face="";render();break;
  case"camera-close":stopCamera();break;
  case"camera-torch":{const t=state.camera?.getVideoTracks()[0];if(t?.getCapabilities?.().torch){const on=!t.getSettings().torch;try{await t.applyConstraints({advanced:[{torch:on}]});b.setAttribute("aria-pressed",String(on))}catch{toast("เปิดไฟฉายไม่ได้")}}break}

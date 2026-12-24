@@ -1,5 +1,5 @@
 // VISITOR — local card capture, privacy-conscious text extraction and OCR.
-import {findPortraitCandidates,wordGeometry,portraitRectFromFace,containsText,area} from "./portrait-crop.js?v=1";
+import {findPortraitCandidates,wordGeometry,portraitRectFromFace,containsText,area,faceDirection,intersection,portraitOrientationScore,chooseUprightPortrait} from "./portrait-crop.js?v=2";
 const thai="[\\p{L}\\p{M}]";
 const TITLE_LIST=[
  "นางสาว","เด็กชาย","เด็กหญิง","นาย","นาง","น.ส.","นส","ด.ช.","ด.ญ.","ดช","ดญ",
@@ -105,6 +105,15 @@ export async function normalizeCardPhoto(raw){
   const scale=Math.min(1,480/Math.max(w,h));out=canvas(w*scale,h*scale);out.getContext("2d").drawImage(img,0,0,out.width,out.height);return toPhoto(out)
  }catch{return ""}finally{if(img){img.onload=img.onerror=null;img.removeAttribute("src")}release(out)}
 }
+export async function rotatePortraitPhoto(raw,angle=180){
+ if(typeof raw!=="string"||!/^[/]9j[/][A-Za-z0-9+/=]+$/.test(raw)||![90,180,270].includes(angle))return "";
+ let img,base,out;
+ try{
+  img=new Image();await timeout(new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src="data:image/jpeg;base64,"+raw}),4000);
+  const w=img.naturalWidth,h=img.naturalHeight;if(!w||!h||Math.max(w,h)>480)return "";
+  base=canvas(w,h);base.getContext("2d").drawImage(img,0,0,w,h);out=rotate(base,angle);return toPhoto(out);
+ }catch{return ""}finally{if(img){img.onload=img.onerror=null;img.removeAttribute("src")}release(base);release(out)}
+}
 export function rotate(c,angle){const swap=angle%180!==0,r=canvas(swap?c.height:c.width,swap?c.width:c.height),ctx=r.getContext("2d");ctx.translate(r.width/2,r.height/2);ctx.rotate(angle*Math.PI/180);ctx.drawImage(c,-c.width/2,-c.height/2);return r}
 export const angles=c=>c.height>c.width?[90,270,0,180]:[0,180,90,270];
 function timeout(p,ms){let timer;return Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("timeout")),ms)})]).finally(()=>clearTimeout(timer))}
@@ -171,11 +180,11 @@ function faceBox(c,b,relative=false){
  return {x,y,width:w,height:h};
 }
 function pickFace(c,found,relative){
- const boxes=Array.from(found||[]).map(f=>faceBox(c,f.boundingBox||f.locationData?.relativeBoundingBox,relative)).filter(Boolean).sort((a,b)=>b.width*b.height-a.width*a.height);
+ const boxes=Array.from(found||[]).map(f=>{const b=faceBox(c,f.boundingBox||f.locationData?.relativeBoundingBox,relative);if(!b)return null;return {...b,orientation:faceDirection(f,c.width,c.height)}}).filter(Boolean).sort((a,b)=>b.width*b.height-a.width*a.height);
  // Some IDs print a tiny duplicate portrait. Use the clearly larger main
  // portrait, but never guess between two similarly sized people.
  if(boxes.length>1&&boxes[0].width*boxes[0].height<1.65*boxes[1].width*boxes[1].height)return null;
- return boxes[0]||null;
+ const main=boxes[0];return main&&["upright","unknown"].includes(main.orientation.direction)?main:null;
 }
 const TASKS="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21";
 const MODEL="https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite";
@@ -211,41 +220,57 @@ function candidateViews(c,candidates){
  }
  return views;
 }
+function faceCropResult(c,meta,face){
+ const rect=portraitRectFromFace(face,c.width,c.height,meta.candidates,meta.boxes);if(!rect)return null;
+ const f={x:face.x/c.width,y:face.y/c.height,width:face.width/c.width,height:face.height/c.height};
+ const structural=meta.candidates.find(r=>intersection(r,f)>=area(f)*.8);
+ const orient=face.orientation?.direction==="upright"?1:structural?.orientation??0;
+ if(orient<-.28)return null;
+ return {rect,orient,confirmed:face.orientation?.direction==="upright"};
+}
 async function detectViews(c,meta,detect,relative,allowTiles=true){
  let found;
  try{found=pickFace(c,await detect(c),relative)}catch{return null}
- if(found){const rect=portraitRectFromFace(found,c.width,c.height,meta.candidates,meta.boxes);if(rect)return rect}
+ if(found){const result=faceCropResult(c,meta,found);if(result)return result}
  if(!allowTiles)return null;
  for(const r of candidateViews(c,meta.candidates)){
   const sw=r.width*c.width,sh=r.height*c.height,scale=Math.min(2,540/Math.max(sw,sh)),tile=canvas(sw*scale,sh*scale);
   try{
    tile.getContext("2d").drawImage(c,r.x*c.width,r.y*c.height,sw,sh,0,0,tile.width,tile.height);
    const face=pickFace(tile,await detect(tile),relative);
-   if(face){const mapped={x:r.x*c.width+face.x/tile.width*sw,y:r.y*c.height+face.y/tile.height*sh,width:face.width/tile.width*sw,height:face.height/tile.height*sh};const rect=portraitRectFromFace(mapped,c.width,c.height,meta.candidates,meta.boxes);if(rect)return rect}
+   if(face){const mapped={x:r.x*c.width+face.x/tile.width*sw,y:r.y*c.height+face.y/tile.height*sh,width:face.width/tile.width*sw,height:face.height/tile.height*sh,orientation:face.orientation};const result=faceCropResult(c,meta,mapped);if(result)return result}
   }catch{}finally{release(tile)}
  }
  return null;
 }
-export async function scanCardPortrait(card,preferred,progress=()=>{},layout=[],retry=false){
+export async function scanCardPortrait(card,preferred,progress=()=>{},layout=[],retry=false,reliable=false){
  const order=[preferred,...angles(card)].filter((x,i,a)=>Number.isFinite(x)&&a.indexOf(x)===i);
  const metadata=[];
  for(const angle of order){
-  const c=rotate(card,angle);try{const boxes=rotateBoxes(layout,Number.isFinite(preferred)?preferred:angle,angle);metadata.push({angle,boxes,candidates:analyse(c,boxes)})}finally{release(c)}
+  const c=rotate(card,angle);try{const boxes=rotateBoxes(layout,Number.isFinite(preferred)?preferred:angle,angle);metadata.push({angle,boxes,width:c.width,height:c.height,candidates:analyse(c,boxes)})}finally{release(c)}
  }
- // Prioritize OCR's upright orientation, then the strongest structural window.
+ // OCR gives a useful starting direction, but a portrait can itself be
+ // inverted and OCR can misread. Compare face/silhouette orientation independently.
+ const orientScore=(m,r)=>portraitOrientationScore(m,r,preferred);
+ const metaScore=m=>m.candidates.length?Math.max(...m.candidates.map(r=>orientScore(m,r))):0;
  const bestMeta=metadata.find(m=>m.angle===preferred);
- const ordered=[bestMeta,...metadata.filter(m=>m!==bestMeta).sort((a,b)=>(b.candidates[0]?.score||0)-(a.candidates[0]?.score||0))].filter(Boolean);
+ const ordered=[bestMeta,...metadata.filter(m=>m!==bestMeta).sort((a,b)=>metaScore(b)-metaScore(a))].filter(Boolean);
+ let uncertain=null;
  async function search(detect,relative,budget=10000){
   const deadline=Date.now()+budget;const bounded=c=>Date.now()>=deadline?Promise.reject(Error("timeout")):timeout(Promise.resolve().then(()=>detect(c)),Math.max(50,deadline-Date.now()));
   for(let i=0;i<ordered.length&&Date.now()<deadline;i++){
    const m=ordered[i],c=rotate(card,m.angle);try{
-    const rect=await detectViews(c,m,bounded,relative,i<2||retry);
-    if(rect)return {photo:rectPhoto(c,rect),method:"face",angle:m.angle,rect};
+    const found=await detectViews(c,m,bounded,relative,i<2||retry);
+    if(!found)continue;
+    if(found.confirmed)return {photo:rectPhoto(c,found.rect),method:"face",angle:m.angle,rect:found.rect};
+    const quality=found.orient+(m.angle===preferred ? (reliable?.6:.065) : 0);
+    if(!uncertain||quality>uncertain.quality)uncertain={quality,angle:m.angle,rect:found.rect};
    }finally{release(c)}
   }
   return null;
  }
- progress("กำลังค้นหารูปคนครึ่งตัวจากภาพบัตรเดิม…");
+ const uncertainFace=()=>{if(!uncertain)return null;const c=rotate(card,uncertain.angle);try{return {photo:rectPhoto(c,uncertain.rect),method:"face",angle:uncertain.angle,rect:uncertain.rect}}finally{release(c)}};
+ progress("กำลังตรวจทิศทางศีรษะและค้นหารูปจากภาพบัตรเดิม…");
  if("FaceDetector" in window){try{const d=new window.FaceDetector({maxDetectedFaces:4});const hit=await search(c=>timeout(d.detect(c),2200),false,6500);if(hit?.photo)return hit}catch{}}
  // Modern CPU-backed vision tasks are an additional on-device path for
  // browsers without the native API. Model and WASM are downloaded, not photos.
@@ -259,15 +284,10 @@ export async function scanCardPortrait(card,preferred,progress=()=>{},layout=[],
  }
  // With a strong structural candidate we can safely finish even when a
  // phone cannot load the detector. No second camera request is issued.
- const structuralOrder=Number.isFinite(preferred)&&layout.length?ordered:metadata.slice().sort((a,b)=>(b.candidates[0]?.score||0)-(a.candidates[0]?.score||0));
  const structural=()=>{
-  for(const m of structuralOrder){
-   const selected=m.candidates.find(r=>r.strong);
-   if(selected){const c=rotate(card,m.angle);try{const rect=structureRect(selected,m.boxes);return {photo:rectPhoto(c,rect),method:"structure",angle:m.angle,rect}}finally{release(c)}}
-  }
-  return null;
+  const best=chooseUprightPortrait(metadata,preferred,reliable);if(!best)return null;
+  const c=rotate(card,best.m.angle);try{const rect=structureRect(best.r,best.m.boxes);return {photo:rectPhoto(c,rect),method:"structure",angle:best.m.angle,rect}}finally{release(c)}
  };
- if(!retry){const guessed=structural();if(guessed?.photo)return guessed}
  // Legacy solution retained for devices without a supported modern runtime.
  // Prefer a full image and one magnified candidate, never retain SDK canvases.
  let legacy;try{
@@ -279,7 +299,7 @@ export async function scanCardPortrait(card,preferred,progress=()=>{},layout=[],
    if(hit?.photo)return hit;
   }
  }catch{}finally{if(legacy)await timeout(Promise.resolve().then(()=>legacy.close()),2000).catch(()=>{})}
- return structural()||{photo:"",method:"none",angle:preferred??order[0],rect:null};
+ return (reliable&&uncertain?.angle===preferred&&uncertainFace())||structural()||uncertainFace()||{photo:"",method:"none",angle:preferred??order[0],rect:null};
 }
 // Compatibility wrapper for existing callers and regression tests.
 export async function scanFace(card,preferred,progress=()=>{},layout=[]){return (await scanCardPortrait(card,preferred,progress,layout)).photo}
