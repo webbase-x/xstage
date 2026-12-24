@@ -14,9 +14,9 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
  const store=m=>({getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)});
  let printCount=0;class SyntheticForm{constructor(values){this.id="checkin-form";this.values=values}}class SyntheticFormData{constructor(f){this.values=f.values}*[Symbol.iterator](){yield*Object.entries(this.values)}}
  const ctx=vm.createContext({HTMLFormElement:SyntheticForm,FormData:SyntheticFormData,crypto:{randomUUID:()=>require("node:crypto").randomUUID()},CONFIG:{appUrl:"https://webbase-x.github.io/xstage/visitor/",url:"https://example.test"},Card:cardMock,Camera,document:doc,window:{addEventListener(){},print(){printCount++}},navigator:{userAgent:"Synthetic",platform:"Synthetic",maxTouchPoints:0},matchMedia:()=>({matches:false}),sessionStorage:store(dataStore),localStorage:store(local),location:{href:"https://webbase-x.github.io/xstage/visitor/"},history:{replaceState(){}},URL,URLSearchParams,Intl,setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,console});
- vm.runInContext(source+'\nstate.appReady=true;state.session=null;render();globalThis.test={state,render,home,overview,checkin,nav,googleLogin,bootstrap,readEntry,checkoutUrl,parsePass,completeCheckout,checkoutDuration,cameraSettingsView,cameraOptions,saveCameraPreference,departmentsView,followPanel,destinationFields,setPanel,panelKeydown,setClient:v=>client=v};',ctx);
+ vm.runInContext(source+'\nstate.appReady=true;state.session=null;render();globalThis.test={settingsView,tryAutoSave,work,state,render,home,overview,checkin,nav,googleLogin,bootstrap,readEntry,checkoutUrl,parsePass,completeCheckout,checkoutDuration,cameraSettingsView,cameraOptions,saveCameraPreference,departmentsView,followPanel,destinationFields,setPanel,panelKeydown,setClient:v=>client=v};',ctx);
  const t=ctx.test,s=t.state;
- assert.match(root.innerHTML,/เสียบบัตรประชาชน/);assert.match(root.innerHTML,/ถ่ายรูปบัตรอื่น/);assert.match(root.innerHTML,/เข้าสู่ระบบด้วย Google/);assert.match(root.innerHTML,/VISITOR <small class="brand-version">v1\.6\.3<\/small>/);assert.doesNotMatch(root.innerHTML,/login-visual|checkin-form|ออกจากระบบ/);
+ assert.match(root.innerHTML,/เสียบบัตรประชาชน/);assert.match(root.innerHTML,/ถ่ายรูปบัตรอื่น/);assert.match(root.innerHTML,/เข้าสู่ระบบด้วย Google/);assert.match(root.innerHTML,/VISITOR <small class="brand-version">v1\.7\.0<\/small>/);assert.doesNotMatch(root.innerHTML,/login-visual|checkin-form|ออกจากระบบ/);
  // Public choices require Google, without accessing camera or card reader.
  let login=0;
  t.setClient({auth:{signInWithOAuth:async opt=>{assert.equal(opt.provider,"google");login++;return {error:null}}}});
@@ -28,7 +28,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
  s.session={user};s.org="tenant-a";s.orgs=[{id:"tenant-a",name:"หน่วยงานทดสอบ"}];s.data=makeData("owner");s.tab="home";t.render();
  assert.match(root.innerHTML,/หน้าบริการ/);assert.match(root.innerHTML,/ภาพรวม/);assert.match(root.innerHTML,/เสียบบัตรประชาชน/);assert.match(root.innerHTML,/ถ่ายรูปบัตรอื่น/);assert.match(root.innerHTML,/สมาชิก/);assert.match(root.innerHTML,/ตั้งค่า/);
  const headerOnly=root.innerHTML.split("</header>")[0];
- assert.match(headerOnly,/VISITOR <small class="brand-version">v1\.6\.3<\/small>/);assert.match(headerOnly,/id="menu-trigger"/);assert.match(headerOnly,/id="profile-trigger"/);
+ assert.match(headerOnly,/VISITOR <small class="brand-version">v1\.7\.0<\/small>/);assert.match(headerOnly,/id="menu-trigger"/);assert.match(headerOnly,/id="profile-trigger"/);
  assert.doesNotMatch(headerOnly,/ออกจากระบบ|org-switch|data-value="history"/);
  assert.match(root.innerHTML,/id="menu-panel".*?hidden/s);assert.match(root.innerHTML,/id="profile-panel".*?hidden/s);
  assert.match(root.innerHTML,/id="org-switch"/);assert.match(root.innerHTML,/บัญชีของฉัน/);assert.match(root.innerHTML,/ออกจากระบบ/);
@@ -116,6 +116,25 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
    throw Error(args.p_action)
  }});
  await t.bootstrap(session);assert.equal(exits,1);assert.equal(s.pendingCheckout,null);
+
+ // Service flow settings: both off saves a completed scan with no recipient, notify or print.
+ {
+  const calls=[];let dup=false;
+  const data=makeData("owner");data.org={id:"tenant-a",name:"Test",auto_print:false,require_recipient:false};
+  s.session={user};s.org="tenant-a";s.data=data;s.tab="settings";t.render();
+  assert.match(root.innerHTML,/ตั้งค่าการให้บริการ/);assert.doesNotMatch(t.settingsView().match(/<ol id="flow-preview">.*?<\/ol>/)[0],/เลือกฝ่าย|พิมพ์ใบผ่าน/);
+  s.tab="checkin";s.entryMethod="smartcard";s.source="SMARTCARD";s.draft={};t.render();
+  assert.doesNotMatch(root.innerHTML,/name="recipient_id"|บันทึกและพิมพ์/);assert.match(root.innerHTML,/บันทึกข้อมูล<\/button>/);
+  t.setClient({rpc:async(n,a)=>{calls.push(a);if(a.p_action==="checkin")return {data:{id:"v1",pass_no:"ABCDEF1234",duplicate:dup}};if(a.p_action==="dashboard")return {data};throw Error(a.p_action)},functions:{invoke:async()=>{throw Error("notify must not be called")}}});
+  let submits=0;const form={id:"checkin-form",values:{visitor_name:"สมมติ ตัวอย่าง"},requestSubmit(){submits++;const f=new SyntheticForm(this.values);handlers.submit({target:f,preventDefault(){}})}};
+  elements.push(form);
+  form.values={visitor_name:""};s.autoSave=true;await t.work(async()=>{});assert.equal(submits,0,"incomplete data waits for the officer");
+  form.values={visitor_name:"สมมติ ตัวอย่าง"};s.draft={};const printed=printCount;s.autoSave=true;await t.work(async()=>{});for(let i=0;i<5;i++)await new Promise(r=>setImmediate(r));
+  assert.equal(submits,1);const sent=calls.find(a=>a.p_action==="checkin").p_data;assert.equal(sent.recipient_id,null);assert.equal(sent.auto,true);assert.equal(printCount,printed);assert.equal(s.tab,"home");
+  // With a recipient required, nothing is saved until one is chosen.
+  data.org.require_recipient=true;s.tab="checkin";s.source="OCR";s.draft={};t.tryAutoSave();assert.equal(submits,1);
+  elements.splice(elements.indexOf(form),1);
+ }
 
  const css=fs.readFileSync(path.join(__dirname,"../style.css"),"utf8"),manifest=JSON.parse(fs.readFileSync(path.join(__dirname,"../manifest.webmanifest"),"utf8"));
  assert.match(css,/#0f2c59/);assert.match(css,/#c8a24a/);assert.match(css,/\.choices\{grid-template-columns:1fr/);assert.equal(manifest.name,"X-Stage VISITOR");assert.equal(manifest.scope,"/xstage/visitor/");

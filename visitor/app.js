@@ -1,7 +1,7 @@
 import {CONFIG} from "./config.js";
 import * as Card from "./card-ocr.js?v=7";
 import * as Camera from "./camera-capture.js?v=2";
-const APP_VERSION="v1.6.3";
+const APP_VERSION="v1.7.0";
 function deviceStorage(){try{return localStorage}catch{return null}}
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
@@ -20,6 +20,8 @@ function fmt(d){return d?new Intl.DateTimeFormat("th-TH",{dateStyle:"short",time
 function time(d){return d?new Intl.DateTimeFormat("th-TH",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Bangkok"}).format(new Date(d)):"—"}
 const staff=()=>["owner","admin","guard"].includes(state.data?.role);
 const admin=()=>["owner","admin"].includes(state.data?.role);
+const autoPrint=()=>state.data?.org?.auto_print!==false;
+const needRecipient=()=>state.data?.org?.require_recipient!==false;
 const displayName=()=>String(state.session?.user?.user_metadata?.full_name||state.session?.user?.user_metadata?.name||state.session?.user?.email?.split("@")[0]||"สมาชิก").slice(0,120);
 const badge=(text,type="")=>`<span class="badge ${type}"><i class="dot"></i>${V(text)}</span>`;
 const statusBadge=(s)=>badge(statusNames[s]||s,s==="SENT"?"good":s==="FAILED"?"bad":s==="PENDING"?"warn":"");
@@ -113,7 +115,17 @@ async function api(action,org=state.org,data={}){
  if(r?.error)throw Error(r.error);return r
 }
 function setWorking(on){state.working=on;document.getElementById("busy-layer")?.classList.toggle("show",on);root.setAttribute("aria-busy",String(on))}
-async function work(fn){if(state.working)return;setWorking(true);try{await fn()}catch(e){toast(msg(e))}finally{setWorking(false)}}
+async function work(fn){if(state.working)return;setWorking(true);try{await fn()}catch(e){toast(msg(e))}finally{setWorking(false)}
+ // A finished scan is saved after the busy guard is released.
+ if(state.autoSave){state.autoSave=false;tryAutoSave()}
+}
+function tryAutoSave(){
+ if(state.working||state.tab!=="checkin"||state.source==="MANUAL"||!staff())return;
+ const form=document.getElementById("checkin-form");if(!form?.requestSubmit)return;
+ const d=currentDraft(),name=Card.normalizeVisitorName(d.visitor_name);
+ if(!name||!Card.cardInputSafe(name)||needRecipient()&&!d.recipient_id)return;
+ form.requestSubmit();
+}
 async function reloadData(renderNow=true){
  if(!state.org)return;const target=state.org,epoch=authEpoch;
  const d=await rpc("dashboard",target);if(state.org!==target||epoch!==authEpoch)return;
@@ -165,7 +177,7 @@ const serviceIcons={
 };
 const serviceChoices=()=>`<div class="choices"><button class="choice choice-main" data-action="service-start" data-value="smartcard">${serviceIcons.smartcard}<strong>เสียบบัตรประชาชน</strong><small>ใส่บัตรในเครื่องอ่านชิป</small></button><button class="choice choice-alt" data-action="service-start" data-value="camera">${serviceIcons.camera}<strong>ถ่ายรูปบัตรอื่น</strong><small>ใช้บัตรที่มีชื่อและรูปใบหน้า</small></button></div>`;
 function servicePage(publicView=false){
- return `<main class="shell service-shell"><div class="welcome"><h1>ลงทะเบียนผู้มาติดต่อ</h1><p class="muted">${publicView?"เลือกวิธียืนยันตัวตนเพื่อรับใบผ่านเข้า–ออกหน่วยงาน":"เลือกวิธียืนยันตัวตนเพื่อรับใบผ่าน"}</p>${serviceChoices()}<div class="route" aria-label="ขั้นตอนลงทะเบียน"><b>1</b><span>อ่านบัตร</span><i></i><b>2</b><span>ข้อมูลที่ติดต่อ</span><i></i><b>3</b><span>รับใบผ่าน</span></div>${publicView?'<p class="small muted">เจ้าหน้าที่ลงชื่อเข้าใช้ด้วย Google เพื่อเปิดจุดบริการ</p>':`<div class="service-actions">${button("service-start","กรอกข้อความเอง","subtle","manual")}${button("tab","บันทึกออก","secondary","checkout")}</div><div class="devices">${badge("เชื่อมต่อหน่วยงานแล้ว","good")}</div>`}</div></main>`;
+ return `<main class="shell service-shell"><div class="welcome"><h1>ลงทะเบียนผู้มาติดต่อ</h1><p class="muted">${publicView?"เลือกวิธียืนยันตัวตนเพื่อรับใบผ่านเข้า–ออกหน่วยงาน":"เลือกวิธียืนยันตัวตนเพื่อรับใบผ่าน"}</p>${serviceChoices()}<div class="route" aria-label="ขั้นตอนลงทะเบียน"><b>1</b><span>อ่านบัตร</span><i></i><b>2</b><span>${needRecipient()?"ข้อมูลที่ติดต่อ":"ตรวจสอบข้อมูล"}</span><i></i><b>3</b><span>${autoPrint()?"รับใบผ่าน":"บันทึกข้อมูล"}</span></div>${publicView?'<p class="small muted">เจ้าหน้าที่ลงชื่อเข้าใช้ด้วย Google เพื่อเปิดจุดบริการ</p>':`<div class="service-actions">${button("service-start","กรอกข้อความเอง","subtle","manual")}${button("tab","บันทึกออก","secondary","checkout")}</div><div class="devices">${badge("เชื่อมต่อหน่วยงานแล้ว","good")}</div>`}</div></main>`;
 }
 function googleLogin(){
  if(state.pendingCheckout)return header()+`<main class="shell"><section class="card login-card stack"><h1>บันทึกออก</h1><p>เข้าสู่ระบบด้วย Google ของเจ้าหน้าที่หน่วยงานเพื่อบันทึกออกจาก QR โดยอัตโนมัติ</p><button class="google" data-action="login">${googleIcon} เข้าสู่ระบบด้วย Google</button></section></main>`;
@@ -239,7 +251,7 @@ function onboarding(){
 }
 function visitCard(v){
  const highlight=state.focusVisit===v.id?" highlight":"",mine=v.can_acknowledge??(v.recipient_id===state.session?.user?.id);
- return `<article class="visit${highlight}"><div class="visit-title"><h3>${V(v.visitor_name)}</h3>${badge(v.checked_out_at?"ออกแล้ว":v.acknowledged_at?"รับทราบแล้ว":"รอรับพบ",v.checked_out_at?"":v.acknowledged_at?"good":"warn")}</div><p>${V(v.purpose)}</p><div class="visit-meta">ใบผ่าน ${V(v.pass_no)} · พบ ${V(v.recipient_name)}${v.department_name&&v.department_name!==v.recipient_name?" · "+V(v.department_name):""} · ${fmt(v.checked_in_at)}${v.checked_out_at?" · ออก "+fmt(v.checked_out_at):""}</div>${staff()?`<div class="operator-meta small muted">ออกใบผ่าน: ${V(v.issued_by_name||"ไม่พบชื่อเจ้าหน้าที่เดิม")}${v.issued_by_legacy&&v.issued_by_name?" (ชื่อปัจจุบัน)":""}${v.checked_out_at?`<br>บันทึกออก: ${V(v.checked_out_by_name||"ไม่มีข้อมูลเจ้าหน้าที่เดิม")}`:""}</div><div class="button-row"><span class="small muted">Web</span>${statusBadge(v.web_status)}<span class="small muted">LINE</span>${statusBadge(v.line_status)}</div>`:""}<div class="button-row">${mine&&!v.acknowledged_at&&!v.checked_out_at?button("ack","รับทราบ","primary",v.id):""}${staff()?button("print","พิมพ์ใบผ่าน","subtle",v.id):""}${staff()&&!v.checked_out_at?button("resend","แจ้งเตือนอีกครั้ง","subtle",v.id)+button("checkout-one","บันทึกออก","secondary",v.pass_no):""}</div></article>`
+ return `<article class="visit${highlight}"><div class="visit-title"><h3>${V(v.visitor_name)}</h3>${badge(v.checked_out_at?"ออกแล้ว":v.acknowledged_at?"รับทราบแล้ว":"รอรับพบ",v.checked_out_at?"":v.acknowledged_at?"good":"warn")}</div><p>${V(v.purpose)}</p><div class="visit-meta">ใบผ่าน ${V(v.pass_no)} · พบ ${V(v.recipient_name)}${v.department_name&&v.department_name!==v.recipient_name?" · "+V(v.department_name):""} · ${fmt(v.checked_in_at)}${v.checked_out_at?" · ออก "+fmt(v.checked_out_at):""}</div>${staff()?`<div class="operator-meta small muted">ออกใบผ่าน: ${V(v.issued_by_name||"ไม่พบชื่อเจ้าหน้าที่เดิม")}${v.issued_by_legacy&&v.issued_by_name?" (ชื่อปัจจุบัน)":""}${v.checked_out_at?`<br>บันทึกออก: ${V(v.checked_out_by_name||"ไม่มีข้อมูลเจ้าหน้าที่เดิม")}`:""}</div><div class="button-row"><span class="small muted">Web</span>${statusBadge(v.web_status)}<span class="small muted">LINE</span>${statusBadge(v.line_status)}</div>`:""}<div class="button-row">${mine&&!v.acknowledged_at&&!v.checked_out_at?button("ack","รับทราบ","primary",v.id):""}${staff()?button("print","พิมพ์ใบผ่าน","subtle",v.id):""}${staff()&&!v.checked_out_at?(v.recipient_name!=="ไม่ระบุ"?button("resend","แจ้งเตือนอีกครั้ง","subtle",v.id):"")+button("checkout-one","บันทึกออก","secondary",v.pass_no):""}</div></article>`
 }
 function home(){return staff()?servicePage(false):memberHome()}
 function memberHome(){
@@ -265,7 +277,7 @@ function destinationFields(d){
 function checkin(){
  const d=state.draft,recipients=state.data.members.filter(m=>m.active),method=state.entryMethod;
  const title=method==="smartcard"?"เสียบบัตรประชาชน":method==="camera"?"ถ่ายรูปบัตรอื่น":"กรอกข้อมูลผู้มาติดต่อ";
- return `<main class="shell flow-shell"><section class="card flow"><div class="flowtop"><h2>${title}</h2>${button("service-cancel","ยกเลิก","subtle")}</div><form class="form" id="checkin-form"><div class="method-bar">${button("manual","กรอกเอง",method==="manual"?"primary":"subtle")}${button("smartcard","อ่านบัตรอีกครั้ง",method==="smartcard"?"primary":"subtle")}${button("camera","ถ่ายบัตรอื่น",method==="camera"?"primary":"subtle")}</div><div id="camera-slot"></div><p class="small muted" id="ocr-status" role="status">${state.cardCapture&&state.cardAnalysis?.ocrStatus?V(state.cardAnalysis.ocrStatus):method==="smartcard"&&!d.visitor_name?"เสียบบัตรที่เครื่องอ่าน แล้วกดอ่านบัตรอีกครั้ง":"ใช้ภาพบัตรชั่วคราวบนอุปกรณ์ ไม่บันทึกภาพต้นฉบับหรือเลขประจำตัว"}</p>${portraitPanel()}<label>ชื่อ สกุล<input type="text" name="visitor_name" required maxlength="120" value="${V(d.visitor_name||"")}" placeholder="ระบุชื่อ สกุล" autocomplete="off" spellcheck="false" autocorrect="off"></label>${state.cardCapture?button("ocr-retry","อ่านชื่ออีกครั้งจากภาพเดิม","subtle full"):""}<label>เรื่องที่ติดต่อ (ถ้ามี)<input name="purpose" maxlength="200" value="${V(d.purpose||"")}" placeholder="ระบุเรื่องที่ติดต่อ"></label>${destinationFields(d)}<label>ทะเบียนรถ (ถ้ามี)<input name="vehicle_plate" maxlength="40" value="${V(d.vehicle_plate||"")}"></label><button class="primary full submit-pass" ${!recipients.length&&!(state.data.departments||[]).some(x=>x.active)?"disabled":""}>บันทึกและพิมพ์ใบผ่าน</button></form></section></main>`;
+ return `<main class="shell flow-shell"><section class="card flow"><div class="flowtop"><h2>${title}</h2>${button("service-cancel","ยกเลิก","subtle")}</div><form class="form" id="checkin-form"><div class="method-bar">${button("manual","กรอกเอง",method==="manual"?"primary":"subtle")}${button("smartcard","อ่านบัตรอีกครั้ง",method==="smartcard"?"primary":"subtle")}${button("camera","ถ่ายบัตรอื่น",method==="camera"?"primary":"subtle")}</div><div id="camera-slot"></div><p class="small muted" id="ocr-status" role="status">${state.cardCapture&&state.cardAnalysis?.ocrStatus?V(state.cardAnalysis.ocrStatus):method==="smartcard"&&!d.visitor_name?"เสียบบัตรที่เครื่องอ่าน แล้วกดอ่านบัตรอีกครั้ง":"ใช้ภาพบัตรชั่วคราวบนอุปกรณ์ ไม่บันทึกภาพต้นฉบับหรือเลขประจำตัว"}</p>${portraitPanel()}<label>ชื่อ สกุล<input type="text" name="visitor_name" required maxlength="120" value="${V(d.visitor_name||"")}" placeholder="ระบุชื่อ สกุล" autocomplete="off" spellcheck="false" autocorrect="off"></label>${state.cardCapture?button("ocr-retry","อ่านชื่ออีกครั้งจากภาพเดิม","subtle full"):""}<label>เรื่องที่ติดต่อ (ถ้ามี)<input name="purpose" maxlength="200" value="${V(d.purpose||"")}" placeholder="ระบุเรื่องที่ติดต่อ"></label><label>ทะเบียนรถ (ถ้ามี)<input name="vehicle_plate" maxlength="40" value="${V(d.vehicle_plate||"")}"></label>${needRecipient()?destinationFields(d):""}<button class="primary full submit-pass" ${needRecipient()&&!recipients.length&&!(state.data.departments||[]).some(x=>x.active)?"disabled":""}>${autoPrint()?"บันทึกและพิมพ์ใบผ่าน":"บันทึกข้อมูล"}</button></form></section></main>`;
 }
 function parsePass(value){
  const raw=String(value||"").trim();if(/^[a-f0-9]{10}$/i.test(raw))return {pass:raw.toUpperCase(),org:state.org};
@@ -391,9 +403,16 @@ function followPanel(){
  const ds=(state.data.departments||[]).filter(d=>d.active),selected=state.data.followed_departments||[];
  return `<section class="card stack"><h2>ฝ่ายที่ต้องการรับแจ้งเตือน</h2><p class="small muted">เลือกได้หลายฝ่าย รับแจ้งเตือนสำหรับรายการใหม่ของฝ่ายที่เลือก และรายการที่ระบุชื่อคุณโดยตรง</p>${ds.length?`<form class="form" id="follow-form">${ds.map(d=>`<label class="checkline"><input type="checkbox" name="departments" value="${V(d.id)}" ${selected.includes(d.id)?"checked":""}>${V(d.name)}</label>`).join("")}<button class="primary full">บันทึกฝ่ายที่ติดตาม</button></form>`:"<p class='muted'>ยังไม่มีฝ่ายที่เปิดใช้งาน</p>"}</section>`;
 }
+function flowSteps(print,recipient){
+ return ["สแกนบัตร / ถ่ายภาพบัตร","ตรวจสอบความครบถ้วนของข้อมูล",recipient?"เลือกฝ่ายหรือบุคคลที่เข้าพบ":"","บันทึกข้อมูลอัตโนมัติ",print?"พิมพ์ใบผ่านอัตโนมัติ":"","พร้อมให้บริการคนถัดไป"].filter(Boolean).map(x=>`<li>${x}</li>`).join("");
+}
+function serviceSettings(){
+ const radio=(name,value,current,label)=>`<label class="radio-row"><input type="radio" name="${name}" value="${value}" ${String(current)===value?"checked":""}><span>${label}</span></label>`;
+ return `<section class="card stack"><h2>ตั้งค่าการให้บริการ</h2><form class="form" id="service-settings"><fieldset><legend>การพิมพ์ใบผ่าน</legend>${radio("auto_print","true",autoPrint(),"พิมพ์ใบผ่านอัตโนมัติ")}${radio("auto_print","false",autoPrint(),"ไม่พิมพ์ใบผ่าน")}</fieldset><fieldset><legend>การระบุผู้ที่ต้องการเข้าพบ</legend>${radio("require_recipient","true",needRecipient(),"ให้เลือกฝ่ายหรือบุคคลที่ต้องการเข้าพบ")}${radio("require_recipient","false",needRecipient(),"ไม่ต้องเลือก บันทึกทันทีเมื่อสแกนเสร็จ")}</fieldset><div><strong>ลำดับการทำงาน</strong><ol id="flow-preview">${flowSteps(autoPrint(),needRecipient())}</ol></div><button class="primary full">บันทึกการตั้งค่าการให้บริการ</button></form><p class="small muted">มีผลกับเจ้าหน้าที่ทุกเครื่องของหน่วยงาน หากข้อมูลจากบัตรไม่ครบ เจ้าหน้าที่ต้องตรวจสอบก่อนบันทึก</p></section>`;
+}
 function settingsView(){
  const d=state.data;
- return `<main class="shell">${heading("ตั้งค่าหน่วยงาน","กำหนดช่องทางแจ้งเตือนและเชื่อม LINE Official Account")}<div class="grid equal"><section class="card stack"><h2>ข้อมูลหน่วยงาน</h2><form class="form" id="org-settings"><label>ชื่อหน่วยงาน<input name="name" required minlength="2" maxlength="120" value="${V(d.org.name)}"></label><label>ช่องทางแจ้งเตือน<select name="notify_mode">${[["BOTH","Web App และ LINE OA"],["WEB","Web App เท่านั้น"],["LINE","LINE OA เท่านั้น"],["FALLBACK","Web App ก่อน หากไม่สำเร็จใช้ LINE OA"]].map(([v,l])=>`<option value="${v}" ${d.org.notify_mode===v?"selected":""}>${l}</option>`).join("")}</select></label><button class="primary full">บันทึกการตั้งค่า</button></form><p class="small muted">ข้อความบนหน้าจอล็อกและ LINE จะแจ้งว่ามีผู้มาติดต่อ โดยไม่แสดงชื่อหรือข้อมูลบัตร ผู้รับพบเปิดแอปเพื่อดูรายละเอียด</p></section><section class="card stack"><div class="card-head"><h2>LINE Official Account</h2>${badge(d.line.configured?"ตั้งค่าแล้ว":"ยังไม่ได้ตั้งค่า",d.line.configured?"good":"warn")}</div>${d.line.configured?`<p><strong>${V(d.line.bot_name)}</strong> · ${V(d.line.basic_id)}</p>`:""}<p class="small muted">ใช้ OA ของหน่วยงานคุณเอง เปิด Messaging API ใน LINE Developers และนำ Channel access token กับ Channel secret มากรอก ระบบจัดเก็บแบบเข้ารหัสฝั่งเซิร์ฟเวอร์</p><form class="form" id="line-settings"><label>Channel access token<input type="password" name="token" autocomplete="off" required minlength="20" maxlength="3000"></label><label>Channel secret<input type="password" name="secret" autocomplete="off" required minlength="16" maxlength="300"></label><button class="primary full">ตรวจสอบและบันทึก LINE OA</button></form><div class="notice">นำ Webhook URL นี้ไปใส่ใน LINE Developers แล้วเปิด Use webhook และกด Verify</div><div class="link-box">${V(webhook())}</div>${button("copy-webhook","คัดลอก Webhook URL","secondary full")}<a href="https://developers.line.biz/console/" target="_blank" rel="noopener noreferrer">เปิด LINE Developers ↗</a></section></div></main>`
+ return `<main class="shell">${heading("ตั้งค่าหน่วยงาน","กำหนดการให้บริการ ช่องทางแจ้งเตือน และ LINE Official Account")}${serviceSettings()}<div class="grid equal"><section class="card stack"><h2>ข้อมูลหน่วยงาน</h2><form class="form" id="org-settings"><label>ชื่อหน่วยงาน<input name="name" required minlength="2" maxlength="120" value="${V(d.org.name)}"></label><label>ช่องทางแจ้งเตือน<select name="notify_mode">${[["BOTH","Web App และ LINE OA"],["WEB","Web App เท่านั้น"],["LINE","LINE OA เท่านั้น"],["FALLBACK","Web App ก่อน หากไม่สำเร็จใช้ LINE OA"]].map(([v,l])=>`<option value="${v}" ${d.org.notify_mode===v?"selected":""}>${l}</option>`).join("")}</select></label><button class="primary full">บันทึกการตั้งค่า</button></form><p class="small muted">ข้อความบนหน้าจอล็อกและ LINE จะแจ้งว่ามีผู้มาติดต่อ โดยไม่แสดงชื่อหรือข้อมูลบัตร ผู้รับพบเปิดแอปเพื่อดูรายละเอียด</p></section><section class="card stack"><div class="card-head"><h2>LINE Official Account</h2>${badge(d.line.configured?"ตั้งค่าแล้ว":"ยังไม่ได้ตั้งค่า",d.line.configured?"good":"warn")}</div>${d.line.configured?`<p><strong>${V(d.line.bot_name)}</strong> · ${V(d.line.basic_id)}</p>`:""}<p class="small muted">ใช้ OA ของหน่วยงานคุณเอง เปิด Messaging API ใน LINE Developers และนำ Channel access token กับ Channel secret มากรอก ระบบจัดเก็บแบบเข้ารหัสฝั่งเซิร์ฟเวอร์</p><form class="form" id="line-settings"><label>Channel access token<input type="password" name="token" autocomplete="off" required minlength="20" maxlength="3000"></label><label>Channel secret<input type="password" name="secret" autocomplete="off" required minlength="16" maxlength="300"></label><button class="primary full">ตรวจสอบและบันทึก LINE OA</button></form><div class="notice">นำ Webhook URL นี้ไปใส่ใน LINE Developers แล้วเปิด Use webhook และกด Verify</div><div class="link-box">${V(webhook())}</div>${button("copy-webhook","คัดลอก Webhook URL","secondary full")}<a href="https://developers.line.biz/console/" target="_blank" rel="noopener noreferrer">เปิด LINE Developers ↗</a></section></div></main>`
 }
 function notifications(){
  const d=state.data,ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1,standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
@@ -499,7 +518,7 @@ async function capture(){
   // Do not restart a full OCR cycle automatically. The first cycle
   // already tried likely orientations and name rows within a time budget.
   // Keep the image and offer the existing one-tap reread only if needed.
-  setDraft(r.name,portrait.photo,"OCR");
+  setDraft(r.name,portrait.photo,"OCR");state.autoSave=!!r.name;
   toast(portrait.photo?(r.name?"อ่านชื่อและครอปรูปจากบัตรแล้ว":"ครอปรูปจากบัตรแล้ว · สามารถกรอกชื่อเองได้"):(r.name?"อ่านชื่อแล้ว · สามารถค้นหารูปจากภาพเดิมได้":"ไม่พบชื่อหรือรูปที่ชัดเจน สามารถกรอกชื่อเองได้"));
  }catch{stopCamera();if(state.cardCapture===card)clearCardCapture();else Card.release(card);toast("อ่านบัตรไม่สำเร็จ สามารถกรอกชื่อเองได้")}finally{ocrPrepared?.dispose();portraitPrepared?.dispose()}
 }
@@ -522,7 +541,7 @@ async function retryOcr(){
 }
 async function smartcard(){
  currentDraft();stopCamera();clearCardCapture();
- try{const r=await fetch("http://127.0.0.1:8765/read-idcard?address=false",{headers:{"X-WCS":"1"},cache:"no-store",signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error();const d=await r.json();const photo=await Card.normalizeCardPhoto(d.photo),name=Card.normalizeVisitorName(d.full_name);setDraft(Card.cardInputSafe(name)?name:"",photo,"SMARTCARD");toast(photo?"อ่านชื่อและรูปจากบัตรแล้ว":"อ่านบัตรแล้ว · ยังไม่พบรูปจากชิป")}catch{toast("ไม่พบโปรแกรมอ่านบัตรที่เครื่องนี้ สามารถกรอกเองหรือใช้กล้องได้")}
+ try{const r=await fetch("http://127.0.0.1:8765/read-idcard?address=false",{headers:{"X-WCS":"1"},cache:"no-store",signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error();const d=await r.json();const photo=await Card.normalizeCardPhoto(d.photo),name=Card.normalizeVisitorName(d.full_name);setDraft(Card.cardInputSafe(name)?name:"",photo,"SMARTCARD");state.autoSave=!!name;toast(photo?"อ่านชื่อและรูปจากบัตรแล้ว":"อ่านบัตรแล้ว · ยังไม่พบรูปจากชิป")}catch{toast("ไม่พบโปรแกรมอ่านบัตรที่เครื่องนี้ สามารถกรอกเองหรือใช้กล้องได้")}
 }
 function printPass(v,face=""){
  const pass=v.pass_no,org=state.data.org.name;
@@ -565,6 +584,8 @@ root.addEventListener("change",e=>{
   else toast("บันทึกการตั้งค่ากล้องแล้ว");
   return;
  }
+if(e.target.form?.id==="service-settings"){const f=e.target.form.elements;document.getElementById("flow-preview").innerHTML=flowSteps(f.auto_print.value==="true",f.require_recipient.value==="true");return}
+ if(e.target.name==="recipient_id"&&e.target.form?.id==="checkin-form"){tryAutoSave();return}
 if(e.target.name==="department_id"&&e.target.closest?.("#checkin-form")){currentDraft();state.draft.recipient_id="";state.draft.destination="";const select=e.target.form.elements.recipient_id;const template=document.createElement("template");template.innerHTML=destinationFields(state.draft);const next=template.content.querySelector("[name=recipient_id]");select.replaceWith(next);return}if(e.target.id==="org-switch"){const id=e.target.value;setPanel(null,false);work(async()=>{if(id==="new")await switchTab("onboarding");else await selectOrg(id)})}});
 root.addEventListener("input",e=>{if(e.target.id==="history-filter")filterHistory(e.target.value)});
 root.addEventListener("submit",e=>{
@@ -577,17 +598,20 @@ root.addEventListener("submit",e=>{
  case"checkin-form":{
  currentDraft();const name=Card.normalizeVisitorName(d.visitor_name);if(!Card.cardInputSafe(name)){toast("กรุณากรอกชื่อ สกุล โดยไม่ใส่เลขประจำตัวหรือข้อมูลอื่น");return}d.visitor_name=name;d.purpose=String(d.purpose??"").trim()||"ไม่ระบุ";if(!state.draft.request_id)state.draft.request_id=crypto.randomUUID();const requestID=state.draft.request_id,face=state.face;
  const dept=d.department_id||null,chosen=d.recipient_id||"";
- if(!dept&&!chosen){toast("กรุณาเลือกฝ่ายหรือผู้รับพบ");return}
+ if(needRecipient()&&!dept&&!chosen){toast("กรุณาเลือกฝ่ายหรือผู้รับพบ");return}
  const contact=chosen.startsWith("contact:")?chosen.slice(8):null;
- const payload={visitor_name:d.visitor_name,purpose:d.purpose,vehicle_plate:d.vehicle_plate,department_id:dept,contact_id:contact,recipient_id:contact?null:chosen||null,request_id:requestID,source:state.source};
+ const payload={visitor_name:d.visitor_name,purpose:d.purpose,vehicle_plate:d.vehicle_plate,department_id:dept,contact_id:contact,recipient_id:contact?null:chosen||null,request_id:requestID,source:state.source,auto:state.source!=="MANUAL"};
  const r=await rpc("checkin",state.org,payload);
  state.draft={};state.face="";state.source="MANUAL";stopCamera();clearCardCapture();
- let sent;try{sent=await api("notify",state.org,{visit_id:r.id})}catch{toast("บันทึกแล้ว แต่ยังไม่ยืนยันการแจ้งเตือน สามารถส่งซ้ำจากประวัติได้")}
- await reloadData(false);const v=state.data.visits.find(v=>v.id===r.id)||{...d,id:r.id,pass_no:r.pass_no,recipient_name:(state.data.contacts||[]).find(c=>c.id===contact)?.name||state.data.members.find(m=>m.user_id===d.recipient_id)?.display_name||(state.data.departments||[]).find(x=>x.id===dept)?.name,department_name:(state.data.departments||[]).find(x=>x.id===dept)?.name,checked_in_at:new Date().toISOString()};
- state.entryMethod=null;state.tab="home";render();toast(sent?"บันทึกแล้ว · ตรวจสถานะการแจ้งเตือนในรายการ":"บันทึกรายการแล้ว");printPass(v,face);break}
+ if(r.duplicate){await reloadData(false);state.entryMethod=null;state.tab="home";render();toast("บันทึกรายการนี้ไว้แล้ว (ใบผ่าน "+r.pass_no+") ไม่บันทึกซ้ำ");break}
+ const hasDestination=!!(dept||chosen),print=autoPrint();
+ let sent;if(hasDestination)try{sent=await api("notify",state.org,{visit_id:r.id})}catch{toast("บันทึกแล้ว แต่ยังไม่ยืนยันการแจ้งเตือน สามารถส่งซ้ำจากประวัติได้")}
+ await reloadData(false);const v=state.data.visits.find(v=>v.id===r.id)||{...d,id:r.id,pass_no:r.pass_no,recipient_name:(state.data.contacts||[]).find(c=>c.id===contact)?.name||state.data.members.find(m=>m.user_id===d.recipient_id)?.display_name||(state.data.departments||[]).find(x=>x.id===dept)?.name||"ไม่ระบุ",department_name:(state.data.departments||[]).find(x=>x.id===dept)?.name,checked_in_at:new Date().toISOString()};
+ state.entryMethod=null;state.tab="home";render();toast(sent?"บันทึกแล้ว · ตรวจสถานะการแจ้งเตือนในรายการ":"บันทึกแล้ว · ใบผ่าน "+r.pass_no+" · พร้อมรับคนถัดไป");if(print)printPass(v,face);break}
  case"checkout-form":{const parsed=parsePass(d.pass_no);if(!parsed){toast("เลขใบผ่านหรือ QR ไม่ถูกต้อง หรือเป็นของหน่วยงานอื่น");return}await completeCheckout(parsed.pass,parsed.org);break}
  case"invite-form":{state.invite=await rpc("create_invite",state.org,{role:d.role,days:Number(d.days)});state.invites=await rpc("invites");render();toast("สร้างลิงก์เชิญและ QR แล้ว");break}
  case"follow-form":await rpc("follow_departments",state.org,{department_ids:new FormData(f).getAll("departments")});await reloadData();toast("บันทึกฝ่ายที่รับแจ้งเตือนแล้ว");break;
+ case"service-settings":await rpc("service_update",state.org,d);await reloadData();toast("บันทึกการตั้งค่าการให้บริการแล้ว");break;
  case"org-settings":await rpc("org_update",state.org,d);await reloadData();toast("บันทึกการตั้งค่าแล้ว");break;
  case"line-settings":{const token=d.token,secret=d.secret;f.reset();await api("line_config",state.org,{channel_access_token:token,channel_secret:secret});await reloadData();toast("บันทึก LINE OA แล้ว กรุณาตั้ง Webhook ใน LINE Developers");break}
  case"profile-form":await rpc("profile",state.org,d);await reloadData();toast("บันทึกชื่อแล้ว");break;

@@ -238,3 +238,5 @@ body.app-panel-open{overflow:hidden;overscroll-behavior:none}
 .camera-test video{width:100%;max-height:250px;aspect-ratio:16/9;object-fit:contain;background:#10233e;border-radius:9px}
 #card-active-camera{overflow-wrap:anywhere;flex:none;color:#f5d485}#checkout-active-camera,#camera-test-status{overflow-wrap:anywhere;font-weight:650}
 #camera-test-slot:empty{display:none}
+
+#service-settings fieldset{border:1px solid #d9dee8;border-radius:12px;padding:10px 14px;margin:0}#service-settings legend{font-weight:700;padding:0 6px}#service-settings .radio-row{display:flex;align-items:center;gap:10px;min-height:44px}#service-settings .radio-row input{width:20px;height:20px;min-height:0;flex:0 0 20px;margin:0}
