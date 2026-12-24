@@ -57,7 +57,7 @@ const headerRE=/(?:บัตร(?:ประจำตัว|ประชาชน
 const officeRE=/(?:นาย\s*ทะ\s*เบ\s*[ีิ]?\s*[ยี]\s*น|ทะเบียน(?:ราษฎร|จังห|ท้องถิ่น)|จัง\s*ห[วพ][ัา][ดสตศช]|ปลัด(?:อำเภอ|จังหวัด)|เจ้าพนักงาน|ผู้(?:ออก|อนุญาต|รับรอง|ลงนาม)บัตร|ผู้รับรอง|ผู้ลงนาม|ออกให้โดย|ลงชื่อ|ลายมือชื่อ|registrar|registration\s+offic|issuing\s+authorit|provincial\s+registr|government\s+officer|authori[sz]ed\s+signature)/iu;
 const noiseRE=/(?:^|\s)(?:บัตร|ชื่อ|สกุล|นามสกุล|ชื่อจริง|วันเดือนปีเกิด|วันหมดอายุ|วันออกบัตร|ประเทศไทย|ราชอาณาจักรไทย|สำนักงาน|เจ้าหน้าที่|เลขที่|ลายเซ็น|ผู้ถือบัตร|ตัวอย่างบัตร|national|thai|thailand|cardholder|valid|signature)(?=\s|$)/iu;
 const stopRE=/(?:\s+(?:เลข(?:ที่|ประจำตัว|บัตร|ประชาชน|พนักงาน)|วัน(?:เกิด|ออกบัตร|หมดอายุ)|ที่อยู่|ตำแหน่ง|สังกัด|โรงเรียน|บริษัท|Name|Surname|Last\s*Name|Date\s*of\s*Birth|Address|ID\s*(?:No|Number)|Position)|[0-9๐-๙]|[|;])/iu;
-const fullLabel=/^(?:ช[ืึ]\s*[่้]?\s*อ\s*(?:[-–—/]\s*)?(?:และ\s*)?(?:นาม\s*)?สกุล|(?:full\s*name|name\s*(?:and|[-–/])\s*surname))\s*[:：]?\s*/iu;
+const fullLabel=/^(?:(?:ช[ืึ]\s*[่้]?\s*อ\s*(?:ตัว|จริง)?\s*)?และ\s*(?:ช[ืึ]\s*[่้]?\s*อ\s*)?(?:นาม\s*)?สกุล|ช[ืึ]\s*[่้]?\s*อ\s*(?:[-–—/]\s*)?(?:และ\s*)?(?:นาม\s*)?สกุล|(?:full\s*name|name\s*(?:and|[-–/])\s*surname))\s*[:：]?\s*/iu;
 const firstLabel=/^(?:ช[ืึ]\s*[่้]?\s*อ(?:จริง|ตัว)?|first\s*name|given\s*name|name)\s*[:：]?\s*/iu;
 const lastLabel=/^(?:นาม\s*สกุล|สกุล|last\s*name|surname|family\s*name)\s*[:：]?\s*/iu;
 const clean=s=>String(s??"").normalize("NFC").replace(/<[^>]*>/g," ").replace(/[\u200B-\u200D\uFEFF]/g,"").replace(/[\u0000-\u0009\u000B-\u001F]/g," ").replace(/[*#_]+/g," ").replace(/\r\n?/g,"\n").trim();
