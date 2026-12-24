@@ -1,5 +1,6 @@
 import {CONFIG} from "./config.js";
 import * as Card from "./card-ocr.js";
+const APP_VERSION="v1.3.1";
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",draft:{},camera:null,cameraObserver:null,entryMethod:null,focusVisit:null,pendingJoin:null,appReady:false};
 let client,toastTimer,pollTimer,authEpoch=0;
@@ -19,7 +20,7 @@ const admin=()=>["owner","admin"].includes(state.data?.role);
 const displayName=()=>String(state.session?.user?.user_metadata?.full_name||state.session?.user?.user_metadata?.name||state.session?.user?.email?.split("@")[0]||"สมาชิก").slice(0,120);
 const badge=(text,type="")=>`<span class="badge ${type}"><i class="dot"></i>${V(text)}</span>`;
 const statusBadge=(s)=>badge(statusNames[s]||s,s==="SENT"?"good":s==="FAILED"?"bad":s==="PENDING"?"warn":"");
-const brand=()=>`<div class="brand"><img src="./assets/visitor-mark-r130.svg" alt="X-Stage VISITOR"><div class="brand-text"><b>X-Stage</b><strong>VISITOR</strong></div></div>`;
+const brand=()=>`<div class="brand"><img src="./assets/visitor-mark-r130.svg" alt="X-Stage VISITOR"><div class="brand-text"><b>X-Stage</b><strong>VISITOR <small class="brand-version">${APP_VERSION}</small></strong></div></div>`;
 const iconCheck='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m5 12 4 4 10-11"/></svg>';
 const googleIcon='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.7 1.2 9.2 3.6l6.8-6.8C35.9 2.4 30.4 0 24 0 14.6 0 6.5 5.4 2.5 13.2l7.9 6.1C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.2-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.3 5.7c4.3-4 7-9.9 7-17z"/><path fill="#FBBC05" d="M10.4 28.7a14.4 14.4 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6z"/><path fill="#34A853" d="M24 48c6.5 0 12-2.1 16-5.8l-7.3-5.7c-2 1.3-4.8 2.1-8.7 2.1-6.3 0-11.7-4-13.6-9.9l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
 function button(action,label,cls="primary",value=""){return `<button type="button" class="${cls}" data-action="${action}" ${value!==""?`data-value="${V(value)}"`:""}>${V(label)}</button>`}

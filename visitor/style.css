@@ -167,3 +167,9 @@ body.app-panel-open{overflow:hidden;overscroll-behavior:none}
 }
 @media(prefers-reduced-motion:reduce){.menu-panel,.profile-panel{animation:none}}
 @media print{.app-panel,.panel-shade{display:none!important}}
+
+/* Readable release label on the same line, without expanding the header vertically. */
+.brand-text strong{display:flex;align-items:baseline;gap:4px;white-space:nowrap}
+.brand-text .brand-version{font-size:10px;line-height:1;letter-spacing:0;font-weight:500;color:#e5eaf3;white-space:nowrap}
+.loading-version{font-size:.52em;letter-spacing:0;font-weight:500;color:var(--muted);white-space:nowrap}
+@media(max-width:350px){.brand-text .brand-version{font-size:9px}}

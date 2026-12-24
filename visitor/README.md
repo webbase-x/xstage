@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v1.3.0
+# X-Stage VISITOR · v1.3.1
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -22,3 +22,5 @@ Navigation: hamburger drawer with role-specific pages and organization switcher,
 Brand identity: the visitor pass/avatar and gold V-shaped check identify visitor check-in, in the established navy/gold family. The header, loading and invitation views, printed pass, favicons, iOS/Android PWA icons, maskable icon and Web Push badge use one coordinated icon set. The PWA ID and scope are unchanged; old asset filenames are retained for older cached clients. Existing iOS Home Screen icons may require removing and re-adding the web app to refresh.
 
 Brand regression (offline): `node tests/brand-regression.cjs`.
+
+The current app version appears immediately after VISITOR in the header and drawer, and on the initial loading screen and document title. The installed PWA name and ID remain stable.
