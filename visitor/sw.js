@@ -1,7 +1,7 @@
-const VERSION="visitor-v1.6.2";
+const VERSION="visitor-v1.6.3";
 const scope=self.registration.scope;
 const CACHE="xstage-visitor-"+VERSION;
-const paths=["","index.html","style.css?v=9","app.js?v=15","config.js","card-ocr.js?v=7","camera-capture.js?v=1","portrait-crop.js?v=2","assets/qr/jsqr-1.4.0.js","manifest.webmanifest?v=130","assets/visitor-mark-r130.svg","assets/visitor-icon-192-r130.png","assets/visitor-icon-512-r130.png","assets/visitor-mask-512-r130.png","assets/visitor-apple-180-r130.png","assets/visitor-favicon-32-r130.png","assets/visitor-favicon-64-r130.png","assets/visitor-badge-96-r130.png"];
+const paths=["","index.html","style.css?v=10","app.js?v=16","config.js","card-ocr.js?v=7","camera-capture.js?v=2","portrait-crop.js?v=2","assets/qr/jsqr-1.4.0.js","manifest.webmanifest?v=130","assets/visitor-mark-r130.svg","assets/visitor-icon-192-r130.png","assets/visitor-icon-512-r130.png","assets/visitor-mask-512-r130.png","assets/visitor-apple-180-r130.png","assets/visitor-favicon-32-r130.png","assets/visitor-favicon-64-r130.png","assets/visitor-badge-96-r130.png"];
 self.addEventListener("install",event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(paths.map(p=>new Request(new URL(p,scope),{cache:"reload"})));await self.skipWaiting()})()));
 self.addEventListener("activate",event=>event.waitUntil((async()=>{for(const n of await caches.keys())if(n.startsWith("xstage-visitor-visitor-")&&n!==CACHE)await caches.delete(n);await self.clients.claim()})()));
 self.addEventListener("fetch",event=>{

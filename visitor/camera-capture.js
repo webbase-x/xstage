@@ -1,23 +1,70 @@
 // Local-only camera preferences and a conservative, lightweight auto-shutter.
 // The frame analysis retains only a small grayscale preview in memory.
 export const SETTINGS_KEY="visitor-camera-settings-v1";
-export const defaults=()=>({cardId:"",qrId:"",mode:"manual"});
+export const defaults=()=>({cardId:"",qrId:"",mode:"manual",cardLastId:"",qrLastId:""});
 export function readSettings(storage){
- try{const v=JSON.parse(storage?.getItem(SETTINGS_KEY)||"{}");return {cardId:typeof v.cardId==="string"?v.cardId.slice(0,256):"",qrId:typeof v.qrId==="string"?v.qrId.slice(0,256):"",mode:v.mode==="auto"?"auto":"manual"}}catch{return defaults()}
+ try{const v=JSON.parse(storage?.getItem(SETTINGS_KEY)||"{}"),id=k=>typeof v?.[k]==="string"?v[k].slice(0,256):"";return {cardId:id("cardId"),qrId:id("qrId"),mode:v?.mode==="auto"?"auto":"manual",cardLastId:id("cardLastId"),qrLastId:id("qrLastId")}}catch{return defaults()}
 }
 export function writeSettings(storage,settings){try{if(!storage)return false;storage.setItem(SETTINGS_KEY,JSON.stringify(settings));return true}catch{return false}}
 export async function listCameras(media){
- try{return (await media?.enumerateDevices?.()||[]).filter(d=>d.kind==="videoinput"&&d.deviceId).map((d,i)=>({id:d.deviceId,label:d.label||( "กล้อง "+(i+1))}));}catch{return []}
+ try{return (await media?.enumerateDevices?.()||[]).filter(d=>d.kind==="videoinput"&&d.deviceId).map((d,i)=>({id:d.deviceId,label:d.label||("กล้อง "+(i+1))}));}catch{return []}
 }
 export function cameraConstraints(id,quality){
  return {audio:false,video:{...(id?{deviceId:{exact:id}}:{facingMode:{ideal:"environment"}}),width:{ideal:quality==="card"?1920:1280},height:{ideal:quality==="card"?1080:720}}}
 }
-// A disconnected or no-longer-available saved camera falls back, without
-// deleting the preference. Permission denial must never trigger another prompt.
-export async function requestCamera(media,id,quality){
- if(!media?.getUserMedia)throw Error("camera unavailable");
- try{return {stream:await media.getUserMedia(cameraConstraints(id,quality)),fallback:false}}
- catch(e){if(id&&["NotFoundError","OverconstrainedError","DevicesNotFoundError","ConstraintNotSatisfiedError","NotReadableError","TrackStartError"].includes(e?.name))return {stream:await media.getUserMedia(cameraConstraints("",quality)),fallback:true};throw e}
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const cameraError=name=>Object.assign(Error(name),{name});
+const stopStream=stream=>stream?.getTracks?.().forEach(t=>t.stop());
+const availableErrors=["NotFoundError","OverconstrainedError","DevicesNotFoundError","ConstraintNotSatisfiedError","NotReadableError","TrackStartError","AbortError","CameraMismatchError"];
+export async function actualCamera(media,stream){
+ const track=stream.getVideoTracks?.()[0];if(!track)throw cameraError("NotFoundError");
+ const devices=await listCameras(media),label=track.label||"",matches=label?devices.filter(d=>d.label===label):[];
+ const id=track.getSettings?.().deviceId||(matches.length===1?matches[0].id:"");
+ return {id,label:label||devices.find(d=>d.id===id)?.label||"กล้องที่เบราว์เซอร์เปิดให้"};
+}
+// Exact selection must never silently become a different physical camera.
+// An automatic last-used preference may fall back, but explicit selections may not.
+export async function requestCamera(media,id,quality,{allowFallback=false,isCurrent=()=>true}={}){
+ if(!media?.getUserMedia)throw cameraError("NotSupportedError");
+ const acquire=async(requested,minimal=false)=>{
+  if(!isCurrent())throw cameraError("CameraCancelled");
+  const constraints=minimal&&requested?{audio:false,video:{deviceId:{exact:requested}}}:cameraConstraints(requested,quality);
+  const stream=await media.getUserMedia(constraints);
+  try{
+   if(!isCurrent())throw cameraError("CameraCancelled");
+   const actual=await actualCamera(media,stream);
+   if(!isCurrent())throw cameraError("CameraCancelled");
+   if(requested&&requested!=="default"&&actual.id&&actual.id!==requested)throw cameraError("CameraMismatchError");
+   return {stream,actual,fallback:false};
+  }catch(e){stopStream(stream);throw e}
+ };
+ try{return await acquire(id)}
+ catch(e){
+  if(id&&isCurrent()&&["NotReadableError","TrackStartError","AbortError","CameraMismatchError","OverconstrainedError","ConstraintNotSatisfiedError"].includes(e?.name)){
+   await wait(250);
+   try{return await acquire(id,true)}catch(retry){e=retry}
+  }
+  if(id&&allowFallback&&isCurrent()&&availableErrors.includes(e?.name)){await wait(180);return {...await acquire(""),fallback:true}}
+  throw e;
+ }
+}
+// Serialize hardware opens and dispose stale streams before opening another camera.
+// A short release interval helps browsers/drivers that cannot switch instantly.
+export function createCameraQueue(media){
+ let tail=Promise.resolve(),generation=0,stream=null,released=0;
+ const stop=()=>{generation++;if(stream){stopStream(stream);stream=null;released=Date.now()}};
+ return {stop,request(id,quality,options={}){
+  stop();const token=generation,isCurrent=()=>token===generation;
+  const job=tail.then(async()=>{
+   if(!isCurrent())throw cameraError("CameraCancelled");
+   if(released)await wait(Math.max(0,220-(Date.now()-released)));
+   if(!isCurrent())throw cameraError("CameraCancelled");
+   const r=await requestCamera(media,id,quality,{...options,isCurrent});
+   if(!isCurrent()){stopStream(r.stream);released=Date.now();throw cameraError("CameraCancelled")}
+   stream=r.stream;return r;
+  });
+  tail=job.catch(()=>{released=Date.now()});return job;
+ }};
 }
 function grayImage(data,w,h){
  const g=new Uint8Array(w*h);for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=(77*data[j]+150*data[j+1]+29*data[j+2])>>8;return g;

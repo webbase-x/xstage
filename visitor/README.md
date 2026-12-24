@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v1.6.2
+# X-Stage VISITOR · v1.6.3
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -55,3 +55,8 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 - Staff menu → ตั้งค่ากล้อง: enumerate cameras after browser permission, choose separate card and checkout-QR devices, choose manual or auto card shutter (manual by default). Camera device IDs and mode are stored locally on this browser/device only. Live preview camera choice and shutter mode persist immediately. If a saved camera is disconnected/unavailable, the app tries the default rear-facing camera without discarding the preference.
 - Auto capture checks the card's four visible edges within the orientation-specific guide, image contrast/printed detail, and at least 650 ms of stable frames. It then captures one frame and uses the existing local OCR/portrait workflow. Manual shutter remains available for unusual, low-contrast or reflective cards. Preview frames and camera IDs are never uploaded; camera tracks/timers end when switching, capturing, cancelling or leaving.
 - Tests: `tests/camera-capture.test.mjs` (pure logic and fixtures), `tests/camera-browser.cjs` (synthetic browser streams), and the QR camera regression.
+
+## v1.6.3 — Verified camera switching and last-used preferences
+- Separate card / QR cameras and capture mode persist locally; automatic mode tries the last successfully opened camera first. Choosing automatic explicitly resets the remembered camera once.
+- Camera settings show a live test preview immediately when a camera changes. The card, QR and test views show the camera actually opened by the browser. Exact camera selection is checked against the active track's device ID (or a unique label when available). A failed or mismatched explicit selection does not silently switch to another camera. Browsers that do not disclose identity are labeled accordingly.
+- Camera requests are serialized; previous tracks are stopped before the next request, stale requests are discarded, and busy/mismatched exact requests retry once. Automatic mode alone can fall back if the remembered camera is unavailable.

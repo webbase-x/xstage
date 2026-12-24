@@ -23,7 +23,7 @@ const server=http.createServer((req,res)=>{
    export async function scanCardPortrait(){return {photo:"",method:"none"}}
   `}));
   await context.addInitScript(({org})=>{
-   window.__calls=[];window.__streams=[];window.__captures=0;window.__blank=false;
+   window.__calls=[];window.__streams=[];window.__captures=0;window.__blank=false;window.__wrongCamera=false;window.__missingCamera=false;
    const user={id:"synthetic-user",email:"synthetic@example.invalid",user_metadata:{full_name:"เจ้าหน้าที่ทดสอบ"}};
    window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:{user}}}),onAuthStateChange(){}},rpc:async(name,{p_action})=>{
     if(p_action==="bootstrap")return {data:{organizations:[{id:org,name:"หน่วยงานทดสอบ"}]}};
@@ -32,9 +32,12 @@ const server=http.createServer((req,res)=>{
    }})};
    Object.defineProperty(navigator.mediaDevices,"enumerateDevices",{configurable:true,value:async()=>[{kind:"videoinput",deviceId:"usb-card",label:"USB Camera"},{kind:"videoinput",deviceId:"rear-qr",label:"Rear Camera"}]});
    Object.defineProperty(navigator.mediaDevices,"getUserMedia",{configurable:true,value:async constraints=>{
-    window.__calls.push(constraints);const canvas=document.createElement("canvas");canvas.width=640;canvas.height=360;
+    window.__calls.push(constraints);const wanted=constraints.video.deviceId?.exact;
+    if(window.__missingCamera&&wanted)throw Object.assign(Error("missing"),{name:"NotFoundError"});
+    const actual=window.__wrongCamera?"usb-card":wanted||"rear-qr";const canvas=document.createElement("canvas");canvas.width=640;canvas.height=360;
     const ctx=canvas.getContext("2d"),stream=canvas.captureStream(12),track=stream.getVideoTracks()[0];window.__streams.push(track);
-    const draw=()=>{ctx.fillStyle="#353535";ctx.fillRect(0,0,640,360);if(window.__blank)return;
+    Object.defineProperty(track,"getSettings",{value:()=>({deviceId:actual})});Object.defineProperty(track,"label",{value:actual==="usb-card"?"USB Camera":"Rear Camera"});
+    const draw=()=>{ctx.fillStyle=actual==="usb-card"?"#353535":"#233853";ctx.fillRect(0,0,640,360);if(window.__blank)return;
      // Centered 90% of the real 85.6:54 guide; dark printed structure.
      const gh=360*.92,gw=gh*85.6/54,l=Math.round(320-gw*.45),r=Math.round(320+gw*.45),t=Math.round(180-gh*.45),b=Math.round(180+gh*.45);
      ctx.fillStyle="#dedede";ctx.fillRect(l,t,r-l,b-t);ctx.fillStyle="#373737";
@@ -48,7 +51,10 @@ const server=http.createServer((req,res)=>{
   await page.goto("http://127.0.0.1:"+server.address().port+prefix);
   await page.locator('[data-action="service-start"][data-value="camera"]').waitFor();
   const settings=async()=>{await page.locator("#menu-trigger").click();await page.locator('[data-action="tab"][data-value="camera-settings"]').click();await page.locator("#camera-settings-card option[value=usb-card]").waitFor({state:"attached"})};
-  await settings();await page.locator("#camera-settings-card").selectOption("usb-card");await page.locator("#camera-settings-qr").selectOption("rear-qr");await page.locator("#camera-settings-mode").selectOption("auto");
+  await settings();await page.locator("#camera-settings-card").selectOption("usb-card");
+  await page.locator("#camera-test-status").filter({hasText:"USB Camera"}).waitFor();assert.equal(await page.evaluate(()=>document.querySelector("#camera-test-video").srcObject.getVideoTracks()[0].getSettings().deviceId),"usb-card");
+  await page.locator("#camera-settings-qr").selectOption("rear-qr");await page.locator("#camera-test-status").filter({hasText:"Rear Camera"}).waitFor();assert.equal(await page.evaluate(()=>document.querySelector("#camera-test-video").srcObject.getVideoTracks()[0].getSettings().deviceId),"rear-qr");assert.equal(await page.evaluate(()=>window.__streams.at(-2).readyState),"ended");
+  await page.locator("#camera-settings-mode").selectOption("auto");
   assert.equal(await page.locator("#camera-device-count").textContent(),"พบกล้อง 2 ตัว");
   await page.reload();await page.locator('[data-action="service-start"][data-value="camera"]').waitFor();await settings();
   assert.equal(await page.locator("#camera-settings-card").inputValue(),"usb-card");assert.equal(await page.locator("#camera-settings-qr").inputValue(),"rear-qr");assert.equal(await page.locator("#camera-settings-mode").inputValue(),"auto");
@@ -64,7 +70,13 @@ const server=http.createServer((req,res)=>{
   await page.locator('[data-action="camera"]').click();await page.locator("#card-auto-status").waitFor();await page.waitForTimeout(1300);
   assert.equal(await page.evaluate(()=>window.__captures),1);
   await page.locator("#card-capture-mode").selectOption("manual");
+  await page.evaluate(()=>window.__wrongCamera=true);
   await page.locator("#card-camera-choice").selectOption("rear-qr");
+  await page.locator("#card-active-camera").filter({hasText:"กล้องไม่ตรงกับที่เลือก"}).waitFor();assert.equal(await page.locator('[data-action="capture"]').isDisabled(),true);assert.equal(await page.evaluate(()=>window.__streams.at(-1).readyState),"ended");
+  await page.evaluate(()=>window.__wrongCamera=false);
+  await page.locator("#card-camera-choice").selectOption("usb-card");await page.locator("#card-active-camera").filter({hasText:"USB Camera"}).waitFor();
+  await page.locator("#card-camera-choice").selectOption("rear-qr");await page.locator("#card-active-camera").filter({hasText:"Rear Camera"}).waitFor();
+  assert.equal(await page.evaluate(()=>document.querySelector("#camera-slot video").srcObject.getVideoTracks()[0].getSettings().deviceId),"rear-qr");
   await page.waitForFunction(()=>window.__calls.at(-1).video.deviceId.exact==="rear-qr");
   await page.waitForFunction(()=>document.querySelector('[data-action="capture"]')?.disabled===false);
   assert.equal(await page.evaluate(()=>window.__streams.at(-2).readyState),"ended");
@@ -72,7 +84,18 @@ const server=http.createServer((req,res)=>{
   await page.locator('[data-action="capture"]').click();
   await page.waitForFunction(()=>window.__captures===2);
   assert.equal(await page.evaluate(()=>window.__streams.at(-1).readyState),"ended");
-  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("visitor-camera-settings-v1"))),{cardId:"rear-qr",qrId:"rear-qr",mode:"manual"});
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("visitor-camera-settings-v1"))),{cardId:"rear-qr",qrId:"rear-qr",mode:"manual",cardLastId:"rear-qr",qrLastId:"rear-qr"});
+  // The last live selection and shutter mode must reopen without another choice.
+  await page.reload();await page.locator('[data-action="service-start"][data-value="camera"]').waitFor();
+  await page.evaluate(()=>window.__blank=true);await page.locator('[data-action="service-start"][data-value="camera"]').click();
+  await page.locator("#card-active-camera").filter({hasText:"Rear Camera"}).waitFor();
+  assert.equal(await page.locator("#card-camera-choice").inputValue(),"rear-qr");assert.equal(await page.locator("#card-capture-mode").inputValue(),"manual");
+  assert.equal(await page.evaluate(()=>document.querySelector("#camera-slot video").srcObject.getVideoTracks()[0].getSettings().deviceId),"rear-qr");
+  // Automatic chooses the last actual camera on the next open, with no silent fallback for explicit selection.
+  await page.locator("#card-camera-choice").selectOption("");await page.locator("#card-active-camera").filter({hasText:"Rear Camera"}).waitFor();
+  await page.locator('[data-action="camera-close"]').click();await page.locator('[data-action="camera"]').click();await page.locator("#card-active-camera").filter({hasText:"Rear Camera"}).waitFor();
+  assert.equal(await page.evaluate(()=>window.__calls.at(-1).video.deviceId.exact),"rear-qr");
+  await page.locator('[data-action="camera-close"]').click();assert.ok(await page.evaluate(()=>window.__streams.every(t=>t.readyState==="ended")));
   assert.deepEqual(errors,[]);
   console.log("PASS: staff settings, two cameras, preference persistence, real frame stability and auto capture, blank rejection, camera switch, manual capture and track cleanup");
  }finally{await browser.close();server.close()}

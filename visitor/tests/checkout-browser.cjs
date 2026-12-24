@@ -36,7 +36,7 @@ const server=http.createServer((req,res)=>{
    Object.defineProperty(navigator.mediaDevices,"getUserMedia",{configurable:true,value:async constraints=>{
     if(constraints.video.deviceId?.exact!=="rear-qr")throw Error("saved QR camera not selected");
     const matrix=fixtures[window.__nextQR],canvas=document.createElement("canvas");canvas.width=640;canvas.height=480;
-    const ctx=canvas.getContext("2d"),stream=canvas.captureStream(12),track=stream.getVideoTracks()[0];window.__streams.push(track);
+    const ctx=canvas.getContext("2d"),stream=canvas.captureStream(12),track=stream.getVideoTracks()[0];window.__streams.push(track);Object.defineProperty(track,"getSettings",{value:()=>({deviceId:"rear-qr"})});Object.defineProperty(track,"label",{value:"Rear Camera"});
     const draw=()=>{const size=8,n=matrix.length,startX=Math.floor((canvas.width-n*size)/2),startY=Math.floor((canvas.height-n*size)/2);ctx.fillStyle="#fff";ctx.fillRect(0,0,640,480);ctx.fillStyle="#000";matrix.forEach((row,y)=>[...row].forEach((v,x)=>{if(v==="1")ctx.fillRect(startX+x*size,startY+y*size,size,size)}))};
     draw();const timer=setInterval(()=>{if(track.readyState==="ended")clearInterval(timer);else draw()},80);return stream
    }});

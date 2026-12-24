@@ -1,11 +1,12 @@
 import {CONFIG} from "./config.js";
 import * as Card from "./card-ocr.js?v=7";
-import * as Camera from "./camera-capture.js?v=1";
-const APP_VERSION="v1.6.2";
+import * as Camera from "./camera-capture.js?v=2";
+const APP_VERSION="v1.6.3";
 function deviceStorage(){try{return localStorage}catch{return null}}
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
-const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
+const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
 let client,toastTimer,pollTimer,authEpoch=0;
+const cameraQueue=Camera.createCameraQueue(navigator.mediaDevices);
 const esc=(s)=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const V=esc;
 const roleNames={owner:"เจ้าของหน่วยงาน",admin:"ผู้ดูแล",guard:"เจ้าหน้าที่รับผู้มาติดต่อ",member:"สมาชิก"};
@@ -31,17 +32,35 @@ function storeSet(k,v){try{if(v===null)sessionStorage.removeItem(k);else session
 function localGet(k){try{return localStorage.getItem(k)}catch{return null}}
 function localSet(k,v){try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch{}}
 function cameraOptions(kind){
- const saved=state.cameraPrefs[kind+"Id"]||"",devices=state.cameraDevices;
- return `<option value="" ${!saved?"selected":""}>อัตโนมัติ (กล้องด้านหลังถ้ามี)</option>`+
+ const saved=state.cameraPrefs[kind+"Id"]||"",last=state.cameraPrefs[kind+"LastId"]||"",devices=state.cameraDevices;
+ const lastLabel=devices.find(d=>d.id===last)?.label;
+ return `<option value="" ${!saved?"selected":""}>อัตโนมัติ${lastLabel?" (ล่าสุด: "+V(lastLabel)+")":" (กล้องด้านหลังถ้ามี)"}</option>`+
   (saved&&!devices.some(d=>d.id===saved)?`<option value="${V(saved)}" selected>กล้องที่เคยเลือก (ยังไม่พบ)</option>`:"")+
   devices.map(d=>`<option value="${V(d.id)}" ${d.id===saved?"selected":""}>${V(d.label)}</option>`).join("");
 }
 function captureModeOptions(){return `<option value="manual" ${state.cameraPrefs.mode==="manual"?"selected":""}>กดถ่ายเอง</option><option value="auto" ${state.cameraPrefs.mode==="auto"?"selected":""}>ถ่ายอัตโนมัติ</option>`}
+function persistCameraPrefs(){if(!Camera.writeSettings(deviceStorage(),state.cameraPrefs))toast("เบราว์เซอร์ไม่อนุญาตให้จดจำการตั้งค่า")}
 function saveCameraPreference(key,value){
  if(!["cardId","qrId","mode"].includes(key))return;
  if(key==="mode")value=value==="auto"?"auto":"manual";else value=String(value||"").slice(0,256);
  state.cameraPrefs={...state.cameraPrefs,[key]:value};
- if(!Camera.writeSettings(deviceStorage(),state.cameraPrefs))toast("เบราว์เซอร์ไม่อนุญาตให้จดจำการตั้งค่า");
+ if(key!=="mode"&&!value)state.cameraPrefs[key.replace("Id","LastId")]="";
+ persistCameraPrefs();
+}
+function requestDeviceCamera(kind){
+ const selected=state.cameraPrefs[kind+"Id"],last=state.cameraPrefs[kind+"LastId"];
+ return cameraQueue.request(selected||last,kind,{allowFallback:!selected});
+}
+function rememberCamera(kind,result){
+ if(result.actual.id){state.cameraPrefs[kind+"LastId"]=result.actual.id;persistCameraPrefs()}
+}
+function cameraStatus(result){
+ return (result.fallback?"ใช้กล้องสำรอง · ":"")+"กำลังใช้: "+result.actual.label+(result.actual.id?"":" (เบราว์เซอร์ไม่แจ้งรหัสกล้อง)");
+}
+function cameraFailure(error){
+ if(error?.name==="NotAllowedError"||error?.name==="SecurityError")return "กรุณาอนุญาตการใช้งานกล้องในเบราว์เซอร์";
+ if(error?.name==="CameraMismatchError")return "กล้องไม่ตรงกับที่เลือก กรุณาเลือกตัวอื่นหรือเลือกอัตโนมัติ";
+ return "เปิดกล้องที่เลือกไม่ได้ กรุณาเชื่อมต่อกล้องใหม่ เลือกตัวอื่น หรือเลือกอัตโนมัติ";
 }
 async function refreshCameras(){
  state.cameraDevices=await Camera.listCameras(navigator.mediaDevices);
@@ -50,15 +69,28 @@ async function refreshCameras(){
  }
  const summary=document.getElementById("camera-device-count");if(summary)summary.textContent=state.cameraDevices.length?("พบกล้อง "+state.cameraDevices.length+" ตัว"):"ยังไม่พบรายการกล้อง กรุณาอนุญาตการใช้งานกล้อง";
 }
-async function authorizeCameras(){
+function stopCameraPreview(){
+ const preview=state.cameraPreview;if(!preview)return;
+ state.cameraPreview=null;cameraQueue.stop();if(preview.video)preview.video.srcObject=null;
+ document.getElementById("camera-test-slot")?.replaceChildren();
+}
+async function openCameraPreview(kind,discover=false){
  if(!staff()||state.tab!=="camera-settings")return;
- let stream;
- try{const r=await Camera.requestCamera(navigator.mediaDevices,"","qr");stream=r.stream;await refreshCameras();toast("ค้นหากล้องแล้ว")}
- catch{toast("ไม่สามารถเข้าถึงกล้อง กรุณาตรวจสอบสิทธิ์ของเบราว์เซอร์")}
- finally{stream?.getTracks().forEach(t=>t.stop())}
+ stopCamera();const slot=document.getElementById("camera-test-slot");if(!slot)return;
+ const session={kind,video:null};state.cameraPreview=session;
+ slot.innerHTML=`<div class="camera-test"><strong>${discover?"ค้นหากล้อง":kind==="card"?"ทดสอบกล้องถ่ายบัตร":"ทดสอบกล้อง QR"}</strong><video id="camera-test-video" autoplay muted playsinline></video><p id="camera-test-status" class="small muted" role="status">กำลังเปิดกล้อง…</p>${button("camera-test-close","ปิดกล้องทดสอบ","subtle full")}</div>`;
+ session.video=slot.querySelector("video");
+ try{
+  const r=await (discover?cameraQueue.request("","qr"):requestDeviceCamera(kind));
+  if(state.cameraPreview!==session)return;
+  session.video.srcObject=r.stream;await session.video.play();
+  if(state.cameraPreview!==session)return;
+  if(!discover)rememberCamera(kind,r);
+  slot.querySelector("p").textContent=cameraStatus(r);await refreshCameras();
+ }catch(e){if(state.cameraPreview===session){cameraQueue.stop();slot.querySelector("p").textContent=cameraFailure(e)}}
 }
 function cameraSettingsView(){
- return `<main class="shell flow-shell"><div class="checkout-heading"><h1>ตั้งค่ากล้อง</h1><p class="muted">บันทึกเฉพาะอุปกรณ์นี้ ไม่เปลี่ยนการตั้งค่าของเจ้าหน้าที่คนอื่น</p></div><section class="card stack camera-settings"><div class="status-line"><strong id="camera-device-count">${state.cameraDevices.length?"พบกล้อง "+state.cameraDevices.length+" ตัว":"ยังไม่พบรายการกล้อง"}</strong>${button("camera-discover","ค้นหากล้อง","subtle")}</div><label>กล้องถ่ายบัตร<select id="camera-settings-card">${cameraOptions("card")}</select></label><label>วิธีถ่ายบัตร<select id="camera-settings-mode">${captureModeOptions()}</select></label><p class="small muted">โหมดอัตโนมัติจะถ่ายเมื่อบัตรอยู่ในกรอบ ชัดและนิ่ง หากตรวจจับไม่ได้สามารถกดถ่ายเองได้</p><div class="hr"></div><label>กล้องสแกน QR บันทึกออก<select id="camera-settings-qr">${cameraOptions("qr")}</select></label><p class="small muted">หากไม่พบกล้องที่เลือก ระบบจะพยายามใช้กล้องที่พร้อมใช้งานแทน</p>${button("camera-reset","คืนค่าเริ่มต้น","secondary full")}${button("tab","กลับหน้าบริการ","primary full","home")}</section></main>`;
+ return `<main class="shell flow-shell"><div class="checkout-heading"><h1>ตั้งค่ากล้อง</h1><p class="muted">จดจำกล้องและวิธีถ่ายล่าสุดบนอุปกรณ์นี้โดยอัตโนมัติ</p></div><section class="card stack camera-settings"><div class="status-line"><strong id="camera-device-count">${state.cameraDevices.length?"พบกล้อง "+state.cameraDevices.length+" ตัว":"ยังไม่พบรายการกล้อง"}</strong>${button("camera-discover","ค้นหากล้อง","subtle")}</div><label>กล้องถ่ายบัตร<select id="camera-settings-card">${cameraOptions("card")}</select></label>${button("camera-test","ทดสอบกล้องถ่ายบัตร","subtle full","card")}<label>วิธีถ่ายบัตร<select id="camera-settings-mode">${captureModeOptions()}</select></label><p class="small muted">โหมดอัตโนมัติจะถ่ายเมื่อบัตรอยู่ในกรอบ ชัดและนิ่ง หากตรวจจับไม่ได้สามารถกดถ่ายเองได้</p><div class="hr"></div><label>กล้องสแกน QR บันทึกออก<select id="camera-settings-qr">${cameraOptions("qr")}</select></label>${button("camera-test","ทดสอบกล้อง QR","subtle full","qr")}<div id="camera-test-slot"></div><p class="small muted">เปลี่ยนกล้องแล้วจะแสดงภาพทดสอบทันที หากเปิดกล้องที่เลือกไม่ได้ ให้เลือกอัตโนมัติหรือกล้องตัวอื่น</p>${button("camera-reset","คืนค่าเริ่มต้น","secondary full")}${button("tab","กลับหน้าบริการ","primary full","home")}</section></main>`;
 }
 function parseInvite(value){try{if(/^[a-f0-9]{64}$/.test(value.trim()))return value.trim();const u=new URL(value);if(u.origin!==new URL(CONFIG.appUrl).origin||u.pathname!==new URL(CONFIG.appUrl).pathname)return null;const t=new URLSearchParams(u.hash.substring(1)).get("join");return t&&/^[a-f0-9]{64}$/.test(t)?t:null}catch{return null}}
 function readEntry(){
@@ -288,7 +320,7 @@ function loadCheckoutDecoder(){
 }
 function stopCheckoutScanner(){
  const scan=state.checkoutScanner;state.checkoutScanner=null;
- if(scan){clearTimeout(scan.timer);scan.stream?.getTracks().forEach(t=>t.stop());if(scan.video)scan.video.srcObject=null;if(scan.canvas){scan.canvas.width=0;scan.canvas.height=0}}
+ if(scan){cameraQueue.stop();clearTimeout(scan.timer);scan.stream?.getTracks().forEach(t=>t.stop());if(scan.video)scan.video.srcObject=null;if(scan.canvas){scan.canvas.width=0;scan.canvas.height=0}}
  document.getElementById("checkout-scanner-slot")?.replaceChildren();
 }
 async function openCheckoutScanner(){
@@ -297,16 +329,16 @@ async function openCheckoutScanner(){
  const slot=document.getElementById("checkout-scanner-slot");if(!slot)return;
  const scan={org:state.org,epoch:authEpoch,video:null,canvas:null,stream:null,timer:null};
  state.checkoutScanner=scan;
- slot.innerHTML=`<div class="checkout-camera"><label class="small">กล้องสแกน QR<select id="checkout-camera-choice">${cameraOptions("qr")}</select></label><div class="checkout-video-frame"><video id="checkout-video" autoplay muted playsinline></video><div class="checkout-target" aria-hidden="true"></div></div><p id="checkout-camera-status" class="small muted" role="status">กำลังเปิดกล้อง กรุณาอนุญาตการใช้งานกล้อง</p>${button("checkout-camera-close","ปิดกล้อง","subtle full")}</div>`;
+ slot.innerHTML=`<div class="checkout-camera"><label class="small">กล้องสแกน QR<select id="checkout-camera-choice">${cameraOptions("qr")}</select></label><div class="checkout-video-frame"><video id="checkout-video" autoplay muted playsinline></video><div class="checkout-target" aria-hidden="true"></div></div><p id="checkout-active-camera" class="small muted" role="status">กำลังเลือกกล้อง…</p><p id="checkout-camera-status" class="small muted" role="status">กำลังเปิดกล้อง กรุณาอนุญาตการใช้งานกล้อง</p>${button("checkout-camera-close","ปิดกล้อง","subtle full")}</div>`;
  scan.video=document.getElementById("checkout-video");scan.canvas=document.createElement("canvas");
  const status=()=>document.getElementById("checkout-camera-status");
  const active=()=>state.checkoutScanner===scan&&state.org===scan.org&&authEpoch===scan.epoch&&state.tab==="checkout"&&staff();
  try{
   if(!navigator.mediaDevices?.getUserMedia)throw Error("camera unavailable");
   // Trigger the OS camera request from the user's button press; the decoder loads locally.
-  const {stream,fallback}=await Camera.requestCamera(navigator.mediaDevices,state.cameraPrefs.qrId,"qr");
+  const result=await requestDeviceCamera("qr"),{stream}=result;
   if(!active()){stream.getTracks().forEach(t=>t.stop());return}
-  scan.stream=stream;scan.video.srcObject=stream;await scan.video.play();refreshCameras().catch(()=>{});if(fallback)toast("ไม่พบกล้อง QR ที่เลือก ใช้กล้องที่พร้อมแทน");
+  scan.stream=stream;scan.video.srcObject=stream;await scan.video.play();if(!active())return;rememberCamera("qr",result);document.getElementById("checkout-active-camera").textContent=cameraStatus(result);refreshCameras().catch(()=>{});
   const decode=await loadCheckoutDecoder();
   if(!active())return;
   const context=scan.canvas.getContext("2d",{willReadFrequently:true});
@@ -334,7 +366,7 @@ async function openCheckoutScanner(){
    scan.timer=setTimeout(tick,160);
   };
   scan.timer=setTimeout(tick,100);
- }catch(e){if(active()){stopCheckoutScanner();toast("ไม่สามารถเปิดกล้องได้ กรุณาอนุญาตกล้องหรือกรอกเลขใบผ่าน")}}
+ }catch(e){if(active()){cameraQueue.stop();clearTimeout(scan.timer);scan.video.srcObject=null;document.getElementById("checkout-active-camera").textContent=cameraFailure(e);if(status())status().textContent="เลือกกล้องใหม่หรือกรอกเลขใบผ่านได้"}}
 }
 function historyView(){return `<main class="shell">${heading(staff()?"ประวัติผู้มาติดต่อ":"ผู้มาติดต่อของฉัน","รายการล่าสุดสูงสุด 200 รายการ",button("refresh","รีเฟรช","subtle"))}<section class="card"><label>ค้นหาชื่อ เรื่องที่ติดต่อ หรือเลขใบผ่าน<input id="history-filter" placeholder="ค้นหารายการ"></label><div id="history-list" class="list" style="margin-top:16px">${state.data.visits.length?state.data.visits.map(visitCard).join(""):'<div class="empty">ยังไม่มีรายการ</div>'}</div></section></main>`}
 function inviteHtml(){
@@ -371,7 +403,7 @@ function account(){const me=state.data.members.find(m=>m.user_id===state.session
 function render(){
  if(!state.appReady)return;
  if(state.checkoutScanner)stopCheckoutScanner();
- if(state.cardCameraSession)stopCamera();
+ if(state.cardCameraSession||state.cameraPreview)stopCamera();
  if(state.panel)setPanel(null,false);
  if(!state.session){root.innerHTML=googleLogin()+'<div id="busy-layer" class="busy"></div>';if(state.working)document.getElementById("busy-layer")?.classList.add("show");return}
  if(!state.org||state.tab==="onboarding"){root.innerHTML=header()+onboarding()+'<div id="busy-layer" class="busy"></div>';if(state.working)document.getElementById("busy-layer")?.classList.add("show");return}
@@ -392,7 +424,7 @@ function stopCardAuto(){
  clearTimeout(c.timer);c.timer=null;c.gate?.reset();if(c.canvas){c.canvas.width=0;c.canvas.height=0;c.canvas=null}
 }
 function stopCamera(){
- stopCheckoutScanner();stopCardAuto();state.cardCameraSession=null;
+ cameraQueue.stop();stopCameraPreview();stopCheckoutScanner();stopCardAuto();if(state.cardCameraSession?.video)state.cardCameraSession.video.srcObject=null;state.cardCameraSession=null;
  state.ocrPreparation?.dispose();state.portraitPreparation?.dispose();state.ocrPreparation=null;state.portraitPreparation=null;state.cameraObserver?.disconnect();state.cameraObserver=null;
  if(state.camera){state.camera.getTracks().forEach(t=>t.stop());state.camera=null}document.getElementById("camera-slot")?.replaceChildren()
 }
@@ -421,6 +453,7 @@ function startCardAuto(session){
 function updateCardCaptureMode(){
  const c=state.cardCameraSession,status=document.getElementById("card-auto-status");stopCardAuto();
  if(c?.guide)c.guide.classList.remove("auto-ready");
+ if(!state.camera)return;
  if(status)status.textContent=state.cameraPrefs.mode==="auto"?"วางบัตรให้ขอบอยู่ในกรอบ":"กดปุ่มถ่ายภาพเมื่อบัตรอยู่ในกรอบ";
  if(c&&state.cameraPrefs.mode==="auto")startCardAuto(c)
 }
@@ -428,12 +461,12 @@ async function openCamera(){
  currentDraft();stopCamera();
  const s=document.getElementById("camera-slot");if(!s||!navigator.mediaDevices?.getUserMedia){toast("อุปกรณ์นี้ไม่รองรับกล้อง");return}
  const session={video:null,guide:null,canvas:null,gate:null,timer:null};state.cardCameraSession=session;
- s.innerHTML=`<section class="camera" aria-label="กล้องถ่ายรูปบัตร"><div class="camera-top"><button type="button" class="camera-icon" data-action="camera-close" aria-label="ปิดกล้อง">×</button><h2>ถ่ายรูปบัตรอื่น</h2><button type="button" class="camera-icon torch" data-action="camera-torch" aria-label="ไฟฉาย" aria-pressed="false" hidden>☀</button></div><div class="card-camera-controls"><label>กล้อง<select id="card-camera-choice">${cameraOptions("card")}</select></label><label>วิธีถ่าย<select id="card-capture-mode">${captureModeOptions()}</select></label></div><p class="small" id="card-orientation-hint">วางบัตรให้เต็มกรอบ · หากถือมือถือแนวตั้ง ให้หันด้านบนของบัตรไปทางขวา →</p><div class="camera-preview"><video autoplay muted playsinline></video><div class="camera-guide"><svg viewBox="0 0 320 202" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M32 2H2v30 M288 2h30v30 M318 170v30h-30 M32 200H2v-30" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M150 101h20 M160 91v20" stroke="white" stroke-opacity=".45"/></svg></div></div><p id="card-auto-status" class="small" role="status">กำลังเปิดกล้อง…</p><div class="camera-toolbar"><button type="button" class="shutter" data-action="capture" disabled aria-label="ถ่ายภาพ"><span></span></button><span class="camera-manual-label">กดถ่ายเองได้เสมอ</span></div></section>`;
+ s.innerHTML=`<section class="camera" aria-label="กล้องถ่ายรูปบัตร"><div class="camera-top"><button type="button" class="camera-icon" data-action="camera-close" aria-label="ปิดกล้อง">×</button><h2>ถ่ายรูปบัตรอื่น</h2><button type="button" class="camera-icon torch" data-action="camera-torch" aria-label="ไฟฉาย" aria-pressed="false" hidden>☀</button></div><div class="card-camera-controls"><label>กล้อง<select id="card-camera-choice">${cameraOptions("card")}</select></label><label>วิธีถ่าย<select id="card-capture-mode">${captureModeOptions()}</select></label></div><p class="small" id="card-orientation-hint">วางบัตรให้เต็มกรอบ · หากถือมือถือแนวตั้ง ให้หันด้านบนของบัตรไปทางขวา →</p><div class="camera-preview"><video autoplay muted playsinline></video><div class="camera-guide"><svg viewBox="0 0 320 202" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M32 2H2v30 M288 2h30v30 M318 170v30h-30 M32 200H2v-30" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M150 101h20 M160 91v20" stroke="white" stroke-opacity=".45"/></svg></div></div><p id="card-active-camera" class="small" role="status">กำลังเลือกกล้อง…</p><p id="card-auto-status" class="small" role="status">กำลังเปิดกล้อง…</p><div class="camera-toolbar"><button type="button" class="shutter" data-action="capture" disabled aria-label="ถ่ายภาพ"><span></span></button><span class="camera-manual-label">กดถ่ายเองได้เสมอ</span></div></section>`;
 
  // Prepare the models while permission and framing are in progress.
  state.ocrPreparation=Card.prepareLocalOcr();state.portraitPreparation=Card.preparePortrait();
  try{
-  const {stream,fallback}=await Camera.requestCamera(navigator.mediaDevices,state.cameraPrefs.cardId,"card");
+  const result=await requestDeviceCamera("card"),{stream}=result;
   if(!s.isConnected||state.cardCameraSession!==session){stream.getTracks().forEach(t=>t.stop());return}
   state.camera=stream;const v=s.querySelector("video"),guide=s.querySelector(".camera-guide"),shot=s.querySelector('[data-action="capture"]'),track=stream.getVideoTracks()[0],torch=s.querySelector('[data-action="camera-torch"]');
   session.video=v;session.guide=guide;
@@ -441,9 +474,8 @@ async function openCamera(){
   const sync=()=>{if(state.cardCameraSession!==session||!v.videoWidth||!v.videoHeight||!v.clientWidth||!v.clientHeight)return;const g=Card.guideSize(v.videoWidth,v.videoHeight),scale=Math.min(v.clientWidth/v.videoWidth,v.clientHeight/v.videoHeight);guide.style.width=(g.width*scale)+"px";guide.style.height=(g.height*scale)+"px";const hint=s.querySelector("#card-orientation-hint");if(hint)hint.textContent=g.portrait?"วางบัตรแนวตั้ง · หันด้านบนของบัตรไปทางขวา →":"วางบัตรแนวนอน · ให้ตัวอักษรตั้งตรง";shot.disabled=false};
   v.addEventListener("loadeddata",sync);v.addEventListener("resize",sync);v.srcObject=stream;sync();
   if(typeof ResizeObserver!=="undefined"){state.cameraObserver=new ResizeObserver(sync);state.cameraObserver.observe(v)}
-  refreshCameras().catch(()=>{});updateCardCaptureMode();
-  if(fallback)toast("ไม่พบกล้องถ่ายบัตรที่เลือก ใช้กล้องที่พร้อมแทน");
- }catch{if(state.cardCameraSession===session){stopCamera();toast("ไม่สามารถเปิดกล้องได้ กรุณากรอกชื่อเองหรืออ่านบัตรอีกครั้ง")}}
+  rememberCamera("card",result);s.querySelector("#card-active-camera").textContent=cameraStatus(result);refreshCameras().catch(()=>{});updateCardCaptureMode();
+ }catch(e){if(state.cardCameraSession===session){cameraQueue.stop();state.camera=null;state.ocrPreparation?.dispose();state.portraitPreparation?.dispose();state.ocrPreparation=null;state.portraitPreparation=null;s.querySelector("#card-active-camera").textContent=cameraFailure(e);s.querySelector("#card-auto-status").textContent="เลือกกล้องใหม่หรือปิดเพื่อกรอกชื่อเอง"}}
 }
 async function capture(){
  const video=document.querySelector("#camera-slot video");if(!video?.videoWidth)return;currentDraft();let card;
@@ -529,6 +561,7 @@ root.addEventListener("change",e=>{
   if(id==="card-camera-choice"&&state.cardCameraSession)openCamera().catch(e=>toast(msg(e)));
   else if(id==="checkout-camera-choice"&&state.checkoutScanner)openCheckoutScanner().catch(e=>toast(msg(e)));
   else if(id==="card-capture-mode")updateCardCaptureMode();
+  else if(id==="camera-settings-card"||id==="camera-settings-qr")openCameraPreview(id.endsWith("card")?"card":"qr").catch(e=>toast(msg(e)));
   else toast("บันทึกการตั้งค่ากล้องแล้ว");
   return;
  }
@@ -566,6 +599,8 @@ root.addEventListener("click",e=>{
  const b=e.target.closest("[data-action]");if(!b)return;const a=b.dataset.action,v=b.dataset.value;
  if(a==="panel-toggle"){if(!state.working&&["menu","profile"].includes(v))setPanel(state.panel===v?null:v);return}
  if(a==="panel-close"){setPanel(null);return}
+ if(a==="camera-test-close"){stopCameraPreview();return}
+ if(a==="camera-test"||a==="camera-discover"){if(!state.working)openCameraPreview(v==="qr"?"qr":"card",a==="camera-discover").catch(e=>toast(msg(e)));return}
  if(a==="checkout-camera-close"){stopCheckoutScanner();return}
  if(a==="camera-close"){stopCamera();return}
  if(a==="checkout-scan"){if(!state.working)openCheckoutScanner().catch(e=>toast(msg(e)));return}
@@ -591,8 +626,7 @@ root.addEventListener("click",e=>{
  case"tab":await switchTab(v);break;
  case"new-org":await switchTab("onboarding");break;
  case"back-org":await selectOrg(state.orgs[0].id);break;
- case"camera-discover":await authorizeCameras();break;
- case"camera-reset":state.cameraPrefs=Camera.defaults();Camera.writeSettings(deviceStorage(),state.cameraPrefs);render();await refreshCameras();toast("คืนค่ากล้องแล้ว");break;
+ case"camera-reset":stopCamera();state.cameraPrefs=Camera.defaults();persistCameraPrefs();render();await refreshCameras();toast("คืนค่ากล้องแล้ว");break;
  case"refresh":await reloadData(false);if(state.tab==="members")state.invites=await rpc("invites");render();toast("อัปเดตข้อมูลแล้ว");break;
  case"manual":currentDraft();stopCamera();state.entryMethod="manual";state.source="MANUAL";render();break;
  case"smartcard":currentDraft();state.entryMethod="smartcard";render();await smartcard();break;
@@ -627,7 +661,7 @@ window.addEventListener("hashchange",()=>{if(!new URLSearchParams(location.hash?
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();state.installPrompt=e;if(state.tab==="notify")render()});
 navigator.mediaDevices?.addEventListener?.("devicechange",()=>{if(state.tab==="camera-settings"||state.cardCameraSession||state.checkoutScanner)refreshCameras().catch(()=>{})});
 window.addEventListener("pagehide",()=>{stopCamera();clearCardCapture();state.face="";});
-document.addEventListener?.("visibilitychange",()=>{if(document.hidden){if(state.checkoutScanner)stopCheckoutScanner();if(state.cardCameraSession)stopCamera()}});
+document.addEventListener?.("visibilitychange",()=>{if(document.hidden){if(state.checkoutScanner)stopCheckoutScanner();if(state.cardCameraSession||state.cameraPreview)stopCamera()}});
 window.addEventListener("afterprint",()=>{printEl.innerHTML=""});
 async function init(){
  // Deferred UMD scripts normally load before module evaluation; tolerate brief network lag.

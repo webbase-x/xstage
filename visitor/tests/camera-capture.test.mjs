@@ -3,15 +3,26 @@ import {guideSize} from "../card-ocr.js";
 import * as C from "../camera-capture.js";
 const memory=new Map(),storage={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)};
 assert.deepEqual(C.readSettings(storage),C.defaults());
-const prefs={cardId:"usb-card",qrId:"rear-qr",mode:"auto"};assert.ok(C.writeSettings(storage,prefs));assert.deepEqual(C.readSettings(storage),prefs);
+const prefs={...C.defaults(),cardId:"usb-card",qrId:"rear-qr",mode:"auto"};assert.ok(C.writeSettings(storage,prefs));assert.deepEqual(C.readSettings(storage),prefs);
 assert.equal(C.writeSettings(null,prefs),false);
 assert.deepEqual(await C.listCameras({enumerateDevices:async()=>[{kind:"audioinput",deviceId:"mic",label:"Mic"},{kind:"videoinput",deviceId:"usb-card",label:"USB camera"},{kind:"videoinput",deviceId:"rear-qr",label:""}]}),[{id:"usb-card",label:"USB camera"},{id:"rear-qr",label:"กล้อง 2"}]);
-const requests=[],track={stop(){}},stream={getTracks:()=>[track]};let missing=false;
-const media={getUserMedia:async c=>{requests.push(c);if(missing&&c.video.deviceId)throw Object.assign(Error(),{name:"NotFoundError"});return stream}};
-assert.deepEqual(await C.requestCamera(media,prefs.cardId,"card"),{stream,fallback:false});
+const requests=[],tracks=[];let missing=false,mismatch=false,busyOnce=false;
+const media={getUserMedia:async c=>{
+ requests.push(c);const wanted=c.video.deviceId?.exact;
+ if(missing&&wanted)throw Object.assign(Error(),{name:"NotFoundError"});
+ if(busyOnce){busyOnce=false;throw Object.assign(Error(),{name:"NotReadableError"})}
+ const id=mismatch?"wrong-camera":wanted||"rear-qr",track={label:id,getSettings:()=>({deviceId:id}),stopped:false,stop(){this.stopped=true}};tracks.push(track);
+ return {getTracks:()=>[track],getVideoTracks:()=>[track]};
+}};
+let result=await C.requestCamera(media,prefs.cardId,"card");assert.equal(result.actual.id,"usb-card");assert.equal(result.fallback,false);
 assert.equal(requests[0].video.deviceId.exact,"usb-card");assert.equal(requests[0].video.width.ideal,1920);
-missing=true;assert.deepEqual(await C.requestCamera(media,prefs.qrId,"qr"),{stream,fallback:true});assert.equal(requests.at(-1).video.facingMode.ideal,"environment");assert.equal(requests.at(-1).video.width.ideal,1280);
-let permission=0;await assert.rejects(C.requestCamera({getUserMedia:async()=>{permission++;throw Object.assign(Error(),{name:"NotAllowedError"})}},"usb-card","card"));assert.equal(permission,1);
+missing=true;await assert.rejects(C.requestCamera(media,prefs.qrId,"qr"),{name:"NotFoundError"});
+result=await C.requestCamera(media,prefs.qrId,"qr",{allowFallback:true});assert.equal(result.fallback,true);assert.equal(result.actual.id,"rear-qr");assert.equal(requests.at(-1).video.facingMode.ideal,"environment");assert.equal(requests.at(-1).video.width.ideal,1280);
+missing=false;mismatch=true;const prior=tracks.length;await assert.rejects(C.requestCamera(media,"usb-card","card"),{name:"CameraMismatchError"});assert.equal(tracks.length,prior+2);assert.ok(tracks.slice(prior).every(t=>t.stopped));assert.equal(requests.at(-1).video.deviceId.exact,"usb-card");
+mismatch=false;busyOnce=true;result=await C.requestCamera(media,"usb-card","card");assert.equal(result.actual.id,"usb-card");
+let permission=0;await assert.rejects(C.requestCamera({getUserMedia:async()=>{permission++;throw Object.assign(Error(),{name:"NotAllowedError"})}},"usb-card","card",{allowFallback:true}));assert.equal(permission,1);
+const queue=C.createCameraQueue(media),first=await queue.request("usb-card","card");const second=await queue.request("rear-qr","qr");assert.equal(first.stream.getVideoTracks()[0].stopped,true);assert.equal(second.actual.id,"rear-qr");
+const stale=queue.request("usb-card","card");const current=queue.request("rear-qr","card");await assert.rejects(stale,{name:"CameraCancelled"});assert.equal((await current).actual.id,"rear-qr");queue.stop();assert.ok(tracks.at(-1).stopped);
 function frame(w,h,{blank=false,dx=0,card=true,blur=false,outside=false}={}){
  const g=guideSize(w,h),data=new Uint8ClampedArray(w*h*4);const paint=(x,y,c)=>{const i=(y*w+x)*4;data[i]=data[i+1]=data[i+2]=c;data[i+3]=255};
  const l=Math.round(w/2-g.width*(outside?.54:.45)+dx),r=Math.round(w/2+g.width*(outside?.54:.45)+dx),t=Math.round(h/2-g.height*.45),b=Math.round(h/2+g.height*.45);
