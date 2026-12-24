@@ -104,3 +104,4 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 ## v1.9.2
 
 - ปุ่ม “เชื่อม Google Drive” แสดงเสมอสำหรับผู้ดูแล สร้างโฟลเดอร์ X-Stage VISITOR ให้อัตโนมัติและใช้โฟลเดอร์เดิมเมื่อเชื่อมซ้ำ
+- visitor-drive ใช้ GOOGLE_DRIVE_CLIENT_ID/SECRET ชุดเดียวกับ LAO-EMS (ตามที่เจ้าของเลือก) เว้นแต่ตั้ง VISITOR_GDRIVE_* แยก
