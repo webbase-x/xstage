@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="X-Stage VISITOR: visitor pass and check-in">
+  <title>X-Stage VISITOR</title>
+  <defs>
+    <linearGradient id="navy" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#163E77"/>
+      <stop offset="1" stop-color="#091B3A"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F6D98D"/>
+      <stop offset="1" stop-color="#D1A747"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#navy)"/>
+  <!-- The visitor's identification pass, with a slot for a badge clip. -->
+  <rect x="116" y="83" width="280" height="346" rx="44" fill="#F8FAFE" stroke="#DCE6F4" stroke-width="4"/>
+  <rect x="214" y="111" width="84" height="20" rx="10" fill="#143565"/>
+  <!-- Bold avatar on the pass; deliberately readable as a small app icon. -->
+  <circle cx="256" cy="202" r="45" fill="#153B70"/>
+  <path d="M169 299c0-41 38-70 87-70s87 29 87 70v6H169z" fill="#153B70"/>
+  <rect x="166" y="332" width="116" height="17" rx="8.5" fill="#6882A5"/>
+  <rect x="166" y="364" width="92" height="17" rx="8.5" fill="#A7B9CF"/>
+  <!-- Golden V-shaped check: a registered visitor with a valid pass. -->
+  <circle cx="359" cy="354" r="67" fill="url(#gold)" stroke="#102B53" stroke-width="9"/>
+  <path d="m329 354 21 21 40-44" fill="none" stroke="#102B53" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

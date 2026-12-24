@@ -19,7 +19,7 @@ const admin=()=>["owner","admin"].includes(state.data?.role);
 const displayName=()=>String(state.session?.user?.user_metadata?.full_name||state.session?.user?.user_metadata?.name||state.session?.user?.email?.split("@")[0]||"สมาชิก").slice(0,120);
 const badge=(text,type="")=>`<span class="badge ${type}"><i class="dot"></i>${V(text)}</span>`;
 const statusBadge=(s)=>badge(statusNames[s]||s,s==="SENT"?"good":s==="FAILED"?"bad":s==="PENDING"?"warn":"");
-const brand=()=>`<div class="brand"><img src="./assets/visitor-mark.svg" alt="X-Stage VISITOR"><div class="brand-text"><b>X-Stage</b><strong>VISITOR</strong></div></div>`;
+const brand=()=>`<div class="brand"><img src="./assets/visitor-mark-r130.svg" alt="X-Stage VISITOR"><div class="brand-text"><b>X-Stage</b><strong>VISITOR</strong></div></div>`;
 const iconCheck='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m5 12 4 4 10-11"/></svg>';
 const googleIcon='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.7 1.2 9.2 3.6l6.8-6.8C35.9 2.4 30.4 0 24 0 14.6 0 6.5 5.4 2.5 13.2l7.9 6.1C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.2-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.3 5.7c4.3-4 7-9.9 7-17z"/><path fill="#FBBC05" d="M10.4 28.7a14.4 14.4 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6z"/><path fill="#34A853" d="M24 48c6.5 0 12-2.1 16-5.8l-7.3-5.7c-2 1.3-4.8 2.1-8.7 2.1-6.3 0-11.7-4-13.6-9.9l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
 function button(action,label,cls="primary",value=""){return `<button type="button" class="${cls}" data-action="${action}" ${value!==""?`data-value="${V(value)}"`:""}>${V(label)}</button>`}
@@ -90,7 +90,7 @@ function servicePage(publicView=false){
  return `<main class="shell service-shell"><div class="welcome"><h1>ลงทะเบียนผู้มาติดต่อ</h1><p class="muted">${publicView?"เลือกวิธียืนยันตัวตนเพื่อรับใบผ่านเข้า–ออกหน่วยงาน":"เลือกวิธียืนยันตัวตนเพื่อรับใบผ่าน"}</p>${serviceChoices()}<div class="route" aria-label="ขั้นตอนลงทะเบียน"><b>1</b><span>อ่านบัตร</span><i></i><b>2</b><span>ข้อมูลที่ติดต่อ</span><i></i><b>3</b><span>รับใบผ่าน</span></div>${publicView?'<p class="small muted">เจ้าหน้าที่ลงชื่อเข้าใช้ด้วย Google เพื่อเปิดจุดบริการ</p>':`<div class="service-actions">${button("service-start","กรอกข้อความเอง","subtle","manual")}${button("tab","บันทึกออก","secondary","checkout")}</div><div class="devices">${badge("เชื่อมต่อหน่วยงานแล้ว","good")}</div>`}</div></main>`;
 }
 function googleLogin(){
- if(state.pendingJoin)return header()+`<main class="shell"><section class="card login-card stack"><img class="login-mark" src="./assets/visitor-mark.svg" alt="X-Stage VISITOR"><h1>เข้าร่วมหน่วยงาน</h1><p>เข้าสู่ระบบด้วยบัญชี Google เพื่อเข้าร่วมหน่วยงานจากลิงก์เชิญ</p><button class="google" data-action="login">${googleIcon} เข้าสู่ระบบด้วย Google</button></section></main>`;
+ if(state.pendingJoin)return header()+`<main class="shell"><section class="card login-card stack"><img class="login-mark" src="./assets/visitor-mark-r130.svg" alt="X-Stage VISITOR"><h1>เข้าร่วมหน่วยงาน</h1><p>เข้าสู่ระบบด้วยบัญชี Google เพื่อเข้าร่วมหน่วยงานจากลิงก์เชิญ</p><button class="google" data-action="login">${googleIcon} เข้าสู่ระบบด้วย Google</button></section></main>`;
  return header()+servicePage(true);
 }
 const navigationPaths={
@@ -244,7 +244,7 @@ async function smartcard(){
 }
 function printPass(v,face=""){
  const pass=v.pass_no,org=state.data.org.name;
- printEl.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><img class="print-logo" src="./assets/visitor-mark.svg" alt=""><div><h2>X-Stage VISITOR</h2><p>${V(org)}</p></div></div><hr><h1>ใบผ่านผู้มาติดต่อ</h1><p><strong>${V(pass)}</strong></p>${face?`<img class="face-preview" src="data:image/jpeg;base64,${V(face)}" alt="ใบหน้าผู้มาติดต่อ">`:""}<p>ชื่อ: ${V(v.visitor_name||"")}</p><p>พบ: ${V(v.recipient_name||"")}</p><p>เรื่อง: ${V(v.purpose||"")}</p><p>เวลา: ${fmt(v.checked_in_at||new Date().toISOString())}</p><p>ทะเบียนรถ: ${V(v.vehicle_plate||"—")}</p>${makeQR(pass)}<p style="text-align:center">แสดงใบผ่านเมื่อออกจากหน่วยงาน</p>`;
+ printEl.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><img class="print-logo" src="./assets/visitor-mark-r130.svg" alt=""><div><h2>X-Stage VISITOR</h2><p>${V(org)}</p></div></div><hr><h1>ใบผ่านผู้มาติดต่อ</h1><p><strong>${V(pass)}</strong></p>${face?`<img class="face-preview" src="data:image/jpeg;base64,${V(face)}" alt="ใบหน้าผู้มาติดต่อ">`:""}<p>ชื่อ: ${V(v.visitor_name||"")}</p><p>พบ: ${V(v.recipient_name||"")}</p><p>เรื่อง: ${V(v.purpose||"")}</p><p>เวลา: ${fmt(v.checked_in_at||new Date().toISOString())}</p><p>ทะเบียนรถ: ${V(v.vehicle_plate||"—")}</p>${makeQR(pass)}<p style="text-align:center">แสดงใบผ่านเมื่อออกจากหน่วยงาน</p>`;
  window.print();setTimeout(()=>{printEl.innerHTML=""},60000)
 }
 async function getReg(){
