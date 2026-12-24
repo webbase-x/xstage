@@ -424,16 +424,21 @@ async function notice(id){
   if(manager(data))return go('home',{day:date,q:row.pid});
   return go('history',{month:date.slice(0,7)});
 }
-function resetTimes(){
+function resetTimes(){return resetRecords(false);}
+function resetLeaves(){return resetRecords(true);}
+function resetRecords(leave){
+ const op=leave?'reset_leaves':'reset_times',label=leave?'รายการลา':'รายการลงเวลา';
  if(!data||!admin(data))return;
  const session=token;
- open('รีเซ็ตรายการลงเวลา','<div class="stack"><p>ลบเฉพาะเวลาเข้าออกในฐานข้อมูลที่ใช้ร่วมกัน ทุกแอปที่ใช้ตารางนี้จะเห็นผลทันที</p>'+
-  '<small>คงข้อมูลบุคลากร การลา บัญชี และประวัติสแกนต้นทาง การดึงย้อนหลังอาจทำให้รายการกลับมาได้</small>'+
-  '<div id="reset-dates">'+field('ตั้งแต่วันที่','reset-from',data.today,'date','required')+field('ถึงวันที่','reset-to',data.today,'date','required')+'</div>'+
+ open('รีเซ็ต'+label,'<div class="stack"><p>ลบเฉพาะ'+label+'ในฐานข้อมูลที่ใช้ร่วมกัน ทุกแอปที่ใช้ตารางนี้จะเห็นผลทันที</p>'+
+  (leave?'<small>ใช้วันที่ลา ไม่กระทบเวลาเข้าออกหรือทะเบียนบุคลากร สำเนา JSON ไม่รวมเหตุผลการลาและผู้อนุมัติ</small>':'<small>คงข้อมูลบุคลากร การลา บัญชี และประวัติสแกนต้นทาง การดึงย้อนหลังอาจทำให้รายการกลับมาได้</small>')+
+  '<div id="reset-dates">'+(leave?'<label for="leave-category">ประเภทที่ต้องการลบ</label><select id="leave-category"><option value="leave">เฉพาะประเภทที่ขึ้นต้นด้วย “ลา”</option><option value="normal">การลาและภารกิจ (ไม่รวมยกเว้น)</option><option value="all">ทุกประเภท รวมรายการยกเว้น</option></select>':'')+field('ตั้งแต่วันที่','reset-from',data.today,'date','required')+field('ถึงวันที่','reset-to',data.today,'date','required')+'</div>'+
   '<button type="button" class="button quiet" id="reset-preview">ตรวจสอบก่อนลบ</button>'+
   '<div role="status" id="reset-info"></div><div id="reset-review" class="stack"></div>'+
-  btn('database','กลับไปจัดการฐานข้อมูล','back','quiet')+'</div>','resetTimes');
+  btn('database','กลับไปจัดการฐานข้อมูล','back','quiet')+'</div>',leave?'resetLeaves':'resetTimes');
  const from=$('#f-reset-from'),to=$('#f-reset-to'),review=$('#reset-review'),info=$('#reset-info'),check=$('#reset-preview');
+ const category=$('#leave-category');
+ if(leave)category.onchange=clearReview;
  let seq=0;
  function clearReview(){
   seq++;review.replaceChildren();info.textContent='';check.disabled=false;message('#modal-error','');
@@ -443,35 +448,37 @@ function resetTimes(){
   clearReview();
   const id=seq,active=()=>seq===id&&modal.open&&from.isConnected&&session===token&&data&&admin(data);
   const range={from:from.value,to:to.value};
+  if(leave)range.category=category.value;
   if((!range.from||!range.to||range.from>range.to)){info.textContent='กรุณาตรวจช่วงวันที่';return;}
   check.disabled=true;info.textContent='กำลังตรวจนับ…';
   try{
-   const x=await rpc('reset_times',{...range,mode:'preview'},session);
+   const x=await rpc(op,{...range,mode:'preview'},session);
    if(!active())return;
-   info.textContent=x.count?thai(x.first,'full')+' – '+thai(x.last,'full')+' · '+x.count.toLocaleString('th-TH')+' รายการ':'ไม่พบรายการลงเวลา';
+   info.textContent=x.count?thai(x.first,'full')+' – '+thai(x.last,'full')+' · '+x.count.toLocaleString('th-TH')+' รายการ':'ไม่พบ'+label;
+   if(leave&&x.count)info.textContent+=' · '+Object.entries(x.types).map(([type,n])=>type+' '+n).join(' · ');
    if(!x.count)return;
    review.innerHTML='<p>ช่วงที่เลือก '+thai(range.from,'full')+' – '+thai(range.to,'full')+'</p><button type="button" class="button quiet" id="reset-copy">ดาวน์โหลดสำเนาก่อนลบ (JSON)</button>'+
     '<label for="reset-code">ลบแล้วกู้คืนจากแอปไม่ได้ พิมพ์ “ลบ '+x.count+'” เพื่อยืนยัน</label>'+
-    '<input id="reset-code" autocomplete="off"><button type="button" id="reset-send" class="button danger" disabled>ลบรายการลงเวลา</button>';
+    '<input id="reset-code" autocomplete="off"><button type="button" id="reset-send" class="button danger" disabled>ลบ'+label+'</button>';
    const code=$('#reset-code'),send=$('#reset-send'),copy=$('#reset-copy');
    code.oninput=()=>{send.disabled=code.value.trim()!=='ลบ '+x.count;};
    copy.onclick=async()=>{
     copy.disabled=true;
     try{
-     const backup=await rpc('reset_times',{...range,mode:'copy',version:x.version},session);
-     if(active())saveFile('TimeFlow-times-'+x.first+'_'+x.last+'.json','application/json',JSON.stringify(backup));
+     const backup=await rpc(op,{...range,mode:'copy',version:x.version},session);
+     if(active())saveFile((leave?'TimeFlow-leaves-':'TimeFlow-times-')+x.first+'_'+x.last+'.json','application/json',JSON.stringify(backup));
     }catch(err){if(active())fail(err);}
     finally{copy.disabled=false;}
    };
    send.onclick=async()=>{
     if(!active()||send.disabled||code.value.trim()!=='ลบ '+x.count)return;
     const confirmation=code.value.trim();
-    if(from.value!==range.from||to.value!==range.to){clearReview();return;}
+    if(from.value!==range.from||to.value!==range.to||(leave&&category.value!==range.category)){clearReview();return;}
     review.replaceChildren();check.disabled=true;$('#reset-dates').hidden=true;
     info.textContent='กำลังลบรายการที่ยืนยัน…';
     try{
-     const result=await rpc('reset_times',{...range,mode:'delete',version:x.version,confirmation},session);
-     if(active())info.textContent='ลบรายการลงเวลาแล้ว '+result.deleted+' รายการ';
+     const result=await rpc(op,{...range,mode:'delete',version:x.version,confirmation},session);
+     if(active())info.textContent='ลบ'+label+'แล้ว '+result.deleted+' รายการ';
     }catch(err){if(active()){info.textContent='ยังยืนยันผลไม่ได้ กรุณาตรวจนับอีกครั้ง';fail(err);}}
     finally{if(active()){check.disabled=false;$('#reset-dates').hidden=false;}}
    };
@@ -487,7 +494,7 @@ function database(){
   '<div id="db-result" role="status"></div><div class="buttons"><button type="button" class="button quiet" id="db-refresh">'+icon('refresh')+' ตรวจอีกครั้ง</button>'+
   '<button type="button" class="button primary" id="db-export" disabled>ส่งออก JSON</button></div>'+
   '<small class="muted">ไฟล์มีทะเบียนบุคลากรทั้งหมด เวลาเข้าออกและรายการลาเฉพาะเดือนที่เลือก ไม่รวมรหัสผ่าน เหตุผลการลา หรือข้อมูลชีวมิติ โปรดเก็บไฟล์ในที่ปลอดภัย</small>'+
-  '<div role="status" id="db-status"></div>'+btn('resetTimes','รีเซ็ตรายการลงเวลา','','danger')+'</div>','database');
+  '<div role="status" id="db-status"></div>'+btn('resetTimes','รีเซ็ตรายการลงเวลา','','danger')+btn('resetLeaves','รีเซ็ตรายการลา','','danger')+'</div>','database');
  const month=$('#db-month'),result=$('#db-result'),totals=$('#db-totals'),status=$('#db-status'),save=$('#db-export');
  let sequence=0;
  async function run(download=false){
@@ -1481,7 +1488,7 @@ document.addEventListener('change',async ev=>{
   }
 });
 const actions={
-  database,resetTimes,
+  database,resetTimes,resetLeaves,
   scannerBack,
   firstSkip:()=>{if(data){pref('pushChoice.'+data.me.pid,'off');close();}},
   firstEnable:async()=>{
