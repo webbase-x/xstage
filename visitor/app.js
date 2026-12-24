@@ -1,7 +1,7 @@
 import {CONFIG} from "./config.js";
 import * as Card from "./card-ocr.js";
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
-const state={session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",draft:{},camera:null,focusVisit:null,pendingJoin:null,appReady:false};
+const state={session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",draft:{},camera:null,cameraObserver:null,entryMethod:null,focusVisit:null,pendingJoin:null,appReady:false};
 let client,toastTimer,pollTimer,authEpoch=0;
 const esc=(s)=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const V=esc;
@@ -51,7 +51,7 @@ async function reloadData(renderNow=true){
  if(renderNow)render();
 }
 async function bootstrap(session){
- const epoch=++authEpoch;state.session=session;state.data=null;state.orgs=[];stopCamera();state.invite=null;state.lineCode=null;
+ const epoch=++authEpoch;if(state.session?.user?.id!==session?.user?.id){state.draft={};state.face="";state.entryMethod=null;state.source="MANUAL"}state.session=session;state.data=null;state.orgs=[];stopCamera();state.invite=null;state.lineCode=null;
  if(!session){state.org=null;state.appReady=true;render();return}
  try{
   if(state.pendingJoin){
@@ -65,29 +65,42 @@ async function bootstrap(session){
   storeSet("visitor-pending-org",null);
   state.tab=state.focusVisit?"history":"home";
   if(state.org)await reloadData(false);
+  const pending=storeGet("visitor-service-method");
+  if(state.data&&pending){storeSet("visitor-service-method",null);if(staff()&&!state.focusVisit&&["smartcard","camera","manual"].includes(pending)){state.entryMethod=pending;state.tab="checkin"}}
   state.appReady=true;render();
  }catch(e){if(epoch!==authEpoch)return;state.appReady=true;state.org=null;state.data=null;render();toast(msg(e))}
 }
-async function selectOrg(id){if(!state.orgs.some(o=>o.id===id))return;stopCamera();state.org=id;localSet("visitor-current-org",id);state.data=null;state.tab="home";state.invite=null;state.lineCode=null;state.draft={};state.face="";state.source="MANUAL";state.focusVisit=null;storeSet("visitor-pending-visit",null);await reloadData()}
+async function selectOrg(id){if(!state.orgs.some(o=>o.id===id))return;stopCamera();state.org=id;localSet("visitor-current-org",id);state.data=null;state.tab="home";state.invite=null;state.lineCode=null;state.draft={};state.face="";state.entryMethod=null;state.source="MANUAL";state.focusVisit=null;storeSet("visitor-pending-visit",null);await reloadData()}
 async function signIn(){
  if(!client){toast("โหลดระบบเข้าสู่ระบบไม่สำเร็จ กรุณารีเฟรช");return}
  const {error}=await client.auth.signInWithOAuth({provider:"google",options:{redirectTo:CONFIG.appUrl,queryParams:{prompt:"select_account"}}});if(error)throw error;
 }
 async function signOut(){
+ stopCamera();state.draft={};state.face="";state.entryMethod=null;state.source="MANUAL";
  try{const reg=await navigator.serviceWorker?.getRegistration(CONFIG.appUrl);const sub=await reg?.pushManager?.getSubscription();if(sub){await rpc("push_disable_device",null,{endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe().catch(()=>{})}}catch{}
- localSet("visitor-push-owner",null);await client.auth.signOut({scope:"local"});state.org=null;state.data=null;state.session=null;state.appReady=true;render()
+ localSet("visitor-push-owner",null);storeSet("visitor-service-method",null);await client.auth.signOut({scope:"local"});state.org=null;state.data=null;state.session=null;state.appReady=true;render()
+}
+const serviceIcons={
+ smartcard:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><rect x="5" y="8" width="6" height="5" rx="1"/><path d="M5 16h6m4-7h4m-4 4h4M8 8v5m-3-2.5h6"/></svg>',
+ camera:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h4l2-3h4l2 3h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>',
+ exit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6m6-12 4 4-4 4m4-4H9"/></svg>'
+};
+const serviceChoices=()=>`<div class="choices"><button class="choice choice-main" data-action="service-start" data-value="smartcard">${serviceIcons.smartcard}<strong>เสียบบัตรประชาชน</strong><small>ใส่บัตรในเครื่องอ่านชิป</small></button><button class="choice choice-alt" data-action="service-start" data-value="camera">${serviceIcons.camera}<strong>ถ่ายรูปบัตรอื่น</strong><small>ใช้บัตรที่มีชื่อและรูปใบหน้า</small></button></div>`;
+function servicePage(publicView=false){
+ return `<main class="shell service-shell"><div class="welcome"><h1>ลงทะเบียนผู้มาติดต่อ</h1><p class="muted">${publicView?"เลือกวิธียืนยันตัวตนเพื่อรับใบผ่านเข้า–ออกหน่วยงาน":V(state.data.org.name)+" · เลือกวิธียืนยันตัวตนเพื่อรับใบผ่าน"}</p>${serviceChoices()}<div class="route" aria-label="ขั้นตอนลงทะเบียน"><b>1</b><span>อ่านบัตร</span><i></i><b>2</b><span>ข้อมูลที่ติดต่อ</span><i></i><b>3</b><span>รับใบผ่าน</span></div>${publicView?'<p class="small muted">เจ้าหน้าที่ลงชื่อเข้าใช้ด้วย Google เพื่อเปิดจุดบริการ</p>':`<div class="service-actions">${button("service-start","กรอกข้อความเอง","subtle","manual")}${button("tab","บันทึกออก","secondary","checkout")}</div><div class="devices">${badge("เชื่อมต่อหน่วยงานแล้ว","good")}</div>`}</div></main>`;
 }
 function googleLogin(){
- return `<div class="login"><aside class="login-visual">${brand()}<div class="visual-content"><img class="visual-mark" src="./assets/visitor-mark.svg" alt=""><h1>ทุกการติดต่อ<br>จัดการได้ในที่เดียว</h1><p>ระบบลงทะเบียนผู้มาติดต่อ เชื่อมต่อเจ้าหน้าที่กับสมาชิก และแจ้งเตือนถึงผู้รับพบในทุกหน่วยงาน</p></div><div class="visual-fold"><span>${iconCheck} ลงทะเบียนและเช็กอินผู้มาติดต่อ</span><span>${iconCheck} เชิญสมาชิกด้วยลิงก์หรือ QR</span><span>${iconCheck} แจ้งเตือน Web App และ LINE OA</span></div></aside><main class="login-main"><section class="login-panel">${brand()}<div><h2>เข้าสู่ระบบ VISITOR</h2><p class="muted">เริ่มต้นด้วยบัญชี Google ของคุณ</p></div>${state.pendingJoin?'<div class="notice">พบลิงก์เชิญเข้าร่วมหน่วยงาน ระบบจะดำเนินการหลังเข้าสู่ระบบ</div>':""}<button class="google" data-action="login">${googleIcon} เข้าสู่ระบบด้วย Google</button><div class="divider"></div><p class="muted small">ผู้ดูแลสามารถสร้างหน่วยงานใหม่ แล้วส่งลิงก์เชิญเจ้าหน้าที่และสมาชิกได้ ส่วนผู้ได้รับลิงก์เชิญสามารถเข้าร่วมหลังเข้าสู่ระบบ</p><p class="muted small">ไม่ต้องสร้างรหัสผ่านใหม่ · แยกข้อมูลและสิทธิ์ตามหน่วยงาน</p></section></main></div>`;
+ if(state.pendingJoin)return header()+`<main class="shell"><section class="card login-card stack"><img class="login-mark" src="./assets/visitor-mark.svg" alt="X-Stage VISITOR"><h1>เข้าร่วมหน่วยงาน</h1><p>เข้าสู่ระบบด้วยบัญชี Google เพื่อเข้าร่วมหน่วยงานจากลิงก์เชิญ</p><button class="google" data-action="login">${googleIcon} เข้าสู่ระบบด้วย Google</button></section></main>`;
+ return header()+servicePage(true);
 }
 function header(){
  const orgs=state.orgs.map(o=>`<option value="${V(o.id)}" ${state.org===o.id?"selected":""}>${V(o.name)}</option>`).join("");
- return `<header class="top"><div class="top-inner">${brand()}<div class="user-actions">${state.orgs.length?`<select class="org-select" id="org-switch" aria-label="เลือกหน่วยงาน">${orgs}<option value="new">+ สร้างหน่วยงาน</option></select>`:""}${button("logout","ออกจากระบบ","subtle")}</div></div></header>`;
+ return `<header class="top"><div class="top-inner">${brand()}<div class="header-title"><strong>${V(state.data?.org?.name||state.orgs.find(o=>o.id===state.org)?.name||"ระบบลงทะเบียนผู้มาติดต่อ")}</strong><small>${state.data?roleNames[state.data.role]:"ระบบรับผู้มาติดต่อสำหรับทุกหน่วยงาน"}</small></div><div class="user-actions">${state.session?`${state.orgs.length?`<select class="org-select" id="org-switch" aria-label="เลือกหน่วยงาน">${orgs}<option value="new">+ สร้างหน่วยงาน</option></select>`:""}${button("logout","ออกจากระบบ","header-action")}`:`<button class="header-action" data-action="login">${googleIcon} เข้าสู่ระบบด้วย Google</button>`}</div></div></header>`;
 }
 function nav(){
  if(!state.data)return "";
- const tabs=[["home","หน้าหลัก"],...(staff()?[["checkin","ลงทะเบียน"],["checkout","ออกจากหน่วยงาน"]]:[]),["history",staff()?"ประวัติ":"ผู้มาติดต่อของฉัน"],["notify","แจ้งเตือน"],...(admin()?[["members","สมาชิก"],["settings","ตั้งค่า"]]:[]),["account","บัญชี"]];
- return `<nav class="nav" aria-label="เมนู">${tabs.map(([id,label])=>`<button data-action="tab" data-value="${id}" class="${state.tab===id?"active":""}" ${state.tab===id?'aria-current="page"':""}>${label}</button>`).join("")}</nav>`;
+ const tabs=staff()?[["home","หน้าบริการ"],["overview","ภาพรวม"],["checkout","บันทึกออก"],["history","ประวัติ"],["notify","แจ้งเตือน"],...(admin()?[["members","สมาชิก"],["settings","ตั้งค่า"]]:[]),["account","บัญชี"]]:[["home","ผู้มาติดต่อของฉัน"],["history","ประวัติ"],["notify","แจ้งเตือน"],["account","บัญชี"]];
+ return `<nav class="nav" aria-label="เมนู">${tabs.map(([id,label])=>{const active=state.tab===id||id==="home"&&state.tab==="checkin";return `<button data-action="tab" data-value="${id}" class="${active?"active":""}" ${active?'aria-current="page"':""}>${label}</button>`}).join("")}</nav>`;
 }
 function heading(title,sub="",right=""){return `<div class="title-row"><div><div class="eyebrow">${V(state.data?.org?.name||"X-Stage VISITOR")}</div><h1>${V(title)}</h1>${sub?`<p class="muted">${V(sub)}</p>`:""}</div>${right}</div>`}
 function onboarding(){
@@ -97,16 +110,22 @@ function visitCard(v){
  const highlight=state.focusVisit===v.id?" highlight":"",mine=v.recipient_id===state.session?.user?.id;
  return `<article class="visit${highlight}"><div class="visit-title"><h3>${V(v.visitor_name)}</h3>${badge(v.checked_out_at?"ออกแล้ว":v.acknowledged_at?"รับทราบแล้ว":"รอรับพบ",v.checked_out_at?"":v.acknowledged_at?"good":"warn")}</div><p>${V(v.purpose)}</p><div class="visit-meta">ใบผ่าน ${V(v.pass_no)} · พบ ${V(v.recipient_name)} · ${fmt(v.checked_in_at)}${v.checked_out_at?" · ออก "+fmt(v.checked_out_at):""}</div>${staff()?`<div class="button-row"><span class="small muted">Web</span>${statusBadge(v.web_status)}<span class="small muted">LINE</span>${statusBadge(v.line_status)}</div>`:""}<div class="button-row">${mine&&!v.acknowledged_at&&!v.checked_out_at?button("ack","รับทราบ","primary",v.id):""}${staff()?button("print","พิมพ์ใบผ่าน","subtle",v.id):""}${staff()&&!v.checked_out_at?button("resend","แจ้งเตือนอีกครั้ง","subtle",v.id)+button("checkout-one","บันทึกออก","secondary",v.pass_no):""}</div></article>`
 }
-function home(){
+function home(){return staff()?servicePage(false):memberHome()}
+function memberHome(){
+ const d=state.data,active=(d.visits||[]).filter(v=>!v.checked_out_at);
+ return `<main class="shell member-shell"><section class="card stack"><h2>การแจ้งเตือน</h2><div class="devices member-status">${badge(d.push_devices?`Web Push ${d.push_devices} เครื่อง`:"Web Push ยังไม่เปิดรับ",d.push_devices?"good":"warn")}${badge(d.line_linked?"LINE เชื่อมแล้ว":d.line.configured?"LINE ยังไม่เชื่อม":"LINE ยังไม่ได้ตั้งค่า",d.line_linked?"info":"warn")}</div>${button("tab","ตั้งค่าการแจ้งเตือน","primary full","notify")}</section><div class="card-head member-heading"><h2>รายการติดต่อของฉัน · รอพบ ${active.length}</h2>${button("refresh","รีเฟรช","subtle")}</div><section class="card list">${active.length?active.map(visitCard).join(""):'<div class="empty">ยังไม่มีผู้มาติดต่อ</div>'}</section></main>`;
+}
+function overview(){
  const d=state.data,own=d.visits||[],active=own.filter(v=>!v.checked_out_at);const unseen=active.filter(v=>!v.acknowledged_at).length;
- return `<main class="shell">${heading(staff()?"ภาพรวมผู้มาติดต่อ":"รายการติดต่อของฉัน",roleNames[d.role],staff()?button("tab","ลงทะเบียนผู้มาติดต่อ","primary","checkin"):button("tab","ตั้งค่าการแจ้งเตือน","primary","notify"))}<div class="metrics"><div class="metric"><span>วันนี้</span><strong>${d.stats.today}</strong></div><div class="metric"><span>ยังอยู่ในหน่วยงาน</span><strong>${d.stats.active}</strong></div><div class="metric"><span>รอรับทราบ (ล่าสุด)</span><strong>${unseen}</strong></div></div><div class="grid"><section class="card"><div class="card-head"><h2>รายการที่กำลังติดต่อ</h2>${button("refresh","รีเฟรช","subtle")}</div><div class="list">${active.length?active.slice(0,8).map(visitCard).join(""):'<div class="empty">ยังไม่มีผู้มาติดต่อ</div>'}</div></section><section class="card stack"><h2>การแจ้งเตือน</h2><div class="status-line"><span>Web App</span>${badge(d.push_devices?`เปิดรับ ${d.push_devices} อุปกรณ์`:"ยังไม่เปิดรับ",d.push_devices?"good":"warn")}</div><div class="status-line"><span>LINE OA</span>${badge(d.line_linked?"เชื่อมต่อแล้ว":d.line.configured?"ยังไม่เชื่อมบัญชี":"ยังไม่ได้ตั้งค่า",d.line_linked?"good":"warn")}</div>${button("tab","จัดการการแจ้งเตือน","secondary full","notify")}${admin()?'<div class="hr"></div><h3>เชิญสมาชิกเข้าหน่วยงาน</h3><p class="muted small">สร้างลิงก์หรือ QR ให้สมาชิกลงทะเบียนผ่าน Google แล้วรับแจ้งเตือนได้</p>'+button("tab","เชิญสมาชิก / QR","primary full","members"):""}</section></div></main>`;
+ return `<main class="shell ${staff()?"":"member-shell"}">${heading(staff()?"ภาพรวมผู้มาติดต่อ":"รายการติดต่อของฉัน",roleNames[d.role],staff()?button("tab","ลงทะเบียนผู้มาติดต่อ","primary","home"):button("tab","ตั้งค่าการแจ้งเตือน","primary","notify"))}<div class="metrics"><div class="metric"><span>วันนี้</span><strong>${d.stats.today}</strong></div><div class="metric"><span>ยังอยู่ในหน่วยงาน</span><strong>${d.stats.active}</strong></div><div class="metric"><span>รอรับทราบ (ล่าสุด)</span><strong>${unseen}</strong></div></div><div class="grid"><section class="card"><div class="card-head"><h2>รายการที่กำลังติดต่อ</h2>${button("refresh","รีเฟรช","subtle")}</div><div class="list">${active.length?active.slice(0,8).map(visitCard).join(""):'<div class="empty">ยังไม่มีผู้มาติดต่อ</div>'}</div></section><section class="card stack"><h2>การแจ้งเตือน</h2><div class="status-line"><span>Web App</span>${badge(d.push_devices?`เปิดรับ ${d.push_devices} อุปกรณ์`:"ยังไม่เปิดรับ",d.push_devices?"good":"warn")}</div><div class="status-line"><span>LINE OA</span>${badge(d.line_linked?"เชื่อมต่อแล้ว":d.line.configured?"ยังไม่เชื่อมบัญชี":"ยังไม่ได้ตั้งค่า",d.line_linked?"good":"warn")}</div>${button("tab","จัดการการแจ้งเตือน","secondary full","notify")}${admin()?'<div class="hr"></div><h3>เชิญสมาชิกเข้าหน่วยงาน</h3><p class="muted small">สร้างลิงก์หรือ QR ให้สมาชิกลงทะเบียนผ่าน Google แล้วรับแจ้งเตือนได้</p>'+button("tab","เชิญสมาชิก / QR","primary full","members"):""}</section></div></main>`;
 }
 function checkin(){
- const d=state.draft,recipients=state.data.members.filter(m=>m.active);
- return `<main class="shell">${heading("ลงทะเบียนผู้มาติดต่อ","อ่านบัตรหรือกรอกข้อมูล แล้วเลือกสมาชิกผู้รับพบ")}<div class="grid"><section class="card"><form class="form" id="checkin-form"><div><div class="button-row">${button("manual","กรอกเอง",state.source==="MANUAL"?"secondary":"subtle")}${button("smartcard","อ่านชิปบัตร",state.source==="SMARTCARD"?"secondary":"subtle")}${button("camera","ถ่ายบัตรอื่น",state.source==="OCR"?"secondary":"subtle")}</div><div id="camera-slot"></div><p class="small muted" id="ocr-status">ระบบไม่จัดเก็บภาพบัตรต้นฉบับหรือเลขประจำตัว</p></div><div id="face-slot">${state.face?`<img class="face-preview" src="data:image/jpeg;base64,${V(state.face)}" alt="รูปใบหน้าสำหรับใบผ่าน">`:""}</div><label>ข้อความจากบัตร / ชื่อผู้มาติดต่อ<textarea name="visitor_name" required maxlength="1000" placeholder="วางข้อความจากบัตร หรือกรอกชื่อ–สกุล">${V(d.visitor_name||"")}</textarea></label><label>เรื่องที่ติดต่อ<input name="purpose" required maxlength="200" value="${V(d.purpose||"")}" placeholder="ระบุเรื่องที่ติดต่อ"></label><div class="form-grid"><label>สมาชิกผู้รับพบ<select name="recipient_id" required><option value="">เลือกผู้รับพบ</option>${recipients.map(m=>`<option value="${V(m.user_id)}" ${d.recipient_id===m.user_id?"selected":""}>${V(m.display_name)}</option>`).join("")}</select></label><label>ทะเบียนรถ (ถ้ามี)<input name="vehicle_plate" maxlength="40" value="${V(d.vehicle_plate||"")}"></label></div><button class="primary full" ${!recipients.length?"disabled":""}>บันทึก แจ้งเตือน และพิมพ์ใบผ่าน</button></form></section><aside class="card stack"><h2>การทำงาน</h2><p class="muted">บันทึกผู้มาติดต่อในหน่วยงานที่เลือก จากนั้นแจ้งสมาชิกผ่านช่องทางที่เปิดรับ และสร้างใบผ่านสำหรับพิมพ์</p><p class="notice">OCR ประมวลผลบนอุปกรณ์ รูปใบหน้าที่อ่านได้ใช้สำหรับแสดงหรือพิมพ์ใบผ่านเฉพาะครั้งนี้ ไม่จัดเก็บไว้ในฐานข้อมูล</p><div class="hr"></div><h3>ข้อมูลหน่วยงาน</h3><p>${V(state.data.org.name)}</p><div class="small muted">กำหนดช่องทางแจ้งเตือนได้จากหน้าตั้งค่า</div></aside></div></main>`;
+ const d=state.draft,recipients=state.data.members.filter(m=>m.active),method=state.entryMethod;
+ const title=method==="smartcard"?"เสียบบัตรประชาชน":method==="camera"?"ถ่ายรูปบัตรอื่น":"กรอกข้อมูลผู้มาติดต่อ";
+ return `<main class="shell flow-shell"><section class="card flow"><div class="flowtop"><h2>${title}</h2>${button("service-cancel","ยกเลิก","subtle")}</div><form class="form" id="checkin-form"><div class="method-bar">${button("manual","กรอกเอง",method==="manual"?"primary":"subtle")}${button("smartcard","อ่านบัตรอีกครั้ง",method==="smartcard"?"primary":"subtle")}${button("camera","ถ่ายบัตรอื่น",method==="camera"?"primary":"subtle")}</div><div id="camera-slot"></div><p class="small muted" id="ocr-status" role="status">${method==="smartcard"&&!d.visitor_name?"เสียบบัตรที่เครื่องอ่าน แล้วกดอ่านบัตรอีกครั้ง":"ระบบไม่จัดเก็บภาพบัตรต้นฉบับหรือเลขประจำตัว"}</p><div id="face-slot">${state.face?`<img class="face-preview" src="data:image/jpeg;base64,${V(state.face)}" alt="รูปใบหน้าสำหรับใบผ่าน">`:""}</div><label>ข้อความจากบัตร<textarea name="visitor_name" required maxlength="1000" placeholder="วางข้อความจากบัตร หรือกรอกชื่อ–สกุล">${V(d.visitor_name||"")}</textarea></label><label>เรื่องที่ติดต่อ<input name="purpose" required maxlength="200" value="${V(d.purpose||"")}" placeholder="ระบุเรื่องที่ติดต่อ"></label><label>เลือกสมาชิกผู้รับพบ<select name="recipient_id" required><option value="">เลือกผู้รับพบ</option>${recipients.map(m=>`<option value="${V(m.user_id)}" ${d.recipient_id===m.user_id?"selected":""}>${V(m.display_name)}</option>`).join("")}</select></label><label>ทะเบียนรถ (ถ้ามี)<input name="vehicle_plate" maxlength="40" value="${V(d.vehicle_plate||"")}"></label><button class="primary full submit-pass" ${!recipients.length?"disabled":""}>บันทึกและพิมพ์ใบผ่าน</button></form></section></main>`;
 }
 function checkout(){
- return `<main class="shell">${heading("บันทึกออกจากหน่วยงาน","สแกน QR บนใบผ่านด้วยเครื่องสแกน หรือกรอกเลขใบผ่าน")}<section class="card" style="max-width:620px"><form class="form" id="checkout-form"><label>เลขใบผ่าน<input name="pass_no" required maxlength="10" placeholder="สแกน QR หรือกรอกเลขใบผ่าน" autocomplete="off" autocapitalize="characters"></label><button class="primary full">บันทึกออก</button></form></section></main>`
+ return `<main class="shell flow-shell">${heading("บันทึกออกจากหน่วยงาน","สแกน QR บนใบผ่านด้วยเครื่องสแกน หรือกรอกเลขใบผ่าน")}<section class="card" style="max-width:620px"><form class="form" id="checkout-form"><label>เลขใบผ่าน<input name="pass_no" required maxlength="10" placeholder="สแกน QR หรือกรอกเลขใบผ่าน" autocomplete="off" autocapitalize="characters"></label><button class="primary full">บันทึกออก</button></form></section></main>`
 }
 function historyView(){return `<main class="shell">${heading(staff()?"ประวัติผู้มาติดต่อ":"ผู้มาติดต่อของฉัน","รายการล่าสุดสูงสุด 200 รายการ",button("refresh","รีเฟรช","subtle"))}<section class="card"><label>ค้นหาชื่อ เรื่องที่ติดต่อ หรือเลขใบผ่าน<input id="history-filter" placeholder="ค้นหารายการ"></label><div id="history-list" class="list" style="margin-top:16px">${state.data.visits.length?state.data.visits.map(visitCard).join(""):'<div class="empty">ยังไม่มีรายการ</div>'}</div></section></main>`}
 function inviteHtml(){
@@ -125,16 +144,16 @@ function settingsView(){
 }
 function notifications(){
  const d=state.data,ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1,standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
- return `<main class="shell">${heading("รับการแจ้งเตือน","เลือกช่องทางที่ต้องการใช้งานบนอุปกรณ์นี้")}<div class="grid equal"><section class="card stack"><div class="card-head"><h2>Web App</h2>${badge(d.push_devices?`เปิดรับ ${d.push_devices} อุปกรณ์`:"ยังไม่เปิดรับ",d.push_devices?"good":"warn")}</div><p class="muted">รับการแจ้งเตือนเมื่อมีผู้มาติดต่อ แม้ไม่ได้เปิดหน้าจอแอป หากอุปกรณ์รองรับและอนุญาตแจ้งเตือน</p>${ios&&!standalone?'<div class="notice warn">iPhone / iPad: เปิดผ่าน Safari แตะปุ่มแชร์ แล้วเลือก “เพิ่มไปยังหน้าจอโฮม” จากนั้นเปิดแอปจากไอคอนเพื่อเปิดรับแจ้งเตือน</div>':""}${state.installPrompt?button("install","ติดตั้งเว็บแอป","secondary full"):""}${button("push-enable","เปิดรับแจ้งเตือนอุปกรณ์นี้","primary full")}${button("push-test","ทดสอบการแจ้งเตือน","subtle full")}${button("push-disable","ปิดรับแจ้งเตือนอุปกรณ์นี้","subtle full")}<p class="small muted">การอนุญาตแจ้งเตือนเป็นการตั้งค่าของเบราว์เซอร์หรือ iOS/Android จึงต้องอนุญาตบนอุปกรณ์ของคุณ</p></section><section class="card stack"><div class="card-head"><h2>LINE OA</h2>${badge(d.line_linked?"เชื่อมต่อแล้ว":"ยังไม่เชื่อมต่อ",d.line_linked?"good":"warn")}</div>${d.line.configured?`<p>เพิ่มเพื่อน LINE OA ของหน่วยงาน <strong>${V(d.line.bot_name)}</strong> แล้วส่งรหัสเชื่อมบัญชี</p><a class="secondary" href="https://line.me/R/ti/p/${encodeURIComponent(d.line.basic_id)}" target="_blank" rel="noopener noreferrer">เปิด LINE OA ${V(d.line.basic_id)}</a>${button("line-code",d.line_linked?"สร้างรหัสเชื่อมใหม่":"สร้างรหัสเชื่อม LINE","primary full")}${state.lineCode?`<div class="notice"><div class="code">LINK ${V(state.lineCode.code)}</div><p class="small">ส่งข้อความนี้ในแชท LINE OA ภายใน 15 นาที</p>${button("copy-line","คัดลอกข้อความ","secondary full")}</div>`:""}${button("refresh","ตรวจสถานะการเชื่อมต่อ","subtle full")}${d.line_linked?button("line-unlink","ยกเลิกการเชื่อม LINE","danger full"):""}`:'<p class="notice warn">ผู้ดูแลหน่วยงานยังไม่ได้ตั้งค่า LINE OA โปรดใช้ Web App หรือแจ้งผู้ดูแล</p>'}</section></div></main>`
+ return `<main class="shell ${staff()?"":"member-shell"}">${heading("รับการแจ้งเตือน","เลือกช่องทางที่ต้องการใช้งานบนอุปกรณ์นี้")}<div class="grid equal"><section class="card stack"><div class="card-head"><h2>Web App</h2>${badge(d.push_devices?`เปิดรับ ${d.push_devices} อุปกรณ์`:"ยังไม่เปิดรับ",d.push_devices?"good":"warn")}</div><p class="muted">รับการแจ้งเตือนเมื่อมีผู้มาติดต่อ แม้ไม่ได้เปิดหน้าจอแอป หากอุปกรณ์รองรับและอนุญาตแจ้งเตือน</p>${ios&&!standalone?'<div class="notice warn">iPhone / iPad: เปิดผ่าน Safari แตะปุ่มแชร์ แล้วเลือก “เพิ่มไปยังหน้าจอโฮม” จากนั้นเปิดแอปจากไอคอนเพื่อเปิดรับแจ้งเตือน</div>':""}${state.installPrompt?button("install","ติดตั้งเว็บแอป","secondary full"):""}${button("push-enable","เปิดรับแจ้งเตือนอุปกรณ์นี้","primary full")}${button("push-test","ทดสอบการแจ้งเตือน","subtle full")}${button("push-disable","ปิดรับแจ้งเตือนอุปกรณ์นี้","subtle full")}<p class="small muted">การอนุญาตแจ้งเตือนเป็นการตั้งค่าของเบราว์เซอร์หรือ iOS/Android จึงต้องอนุญาตบนอุปกรณ์ของคุณ</p></section><section class="card stack"><div class="card-head"><h2>LINE OA</h2>${badge(d.line_linked?"เชื่อมต่อแล้ว":"ยังไม่เชื่อมต่อ",d.line_linked?"good":"warn")}</div>${d.line.configured?`<p>เพิ่มเพื่อน LINE OA ของหน่วยงาน <strong>${V(d.line.bot_name)}</strong> แล้วส่งรหัสเชื่อมบัญชี</p><a class="secondary" href="https://line.me/R/ti/p/${encodeURIComponent(d.line.basic_id)}" target="_blank" rel="noopener noreferrer">เปิด LINE OA ${V(d.line.basic_id)}</a>${button("line-code",d.line_linked?"สร้างรหัสเชื่อมใหม่":"สร้างรหัสเชื่อม LINE","primary full")}${state.lineCode?`<div class="notice"><div class="code">LINK ${V(state.lineCode.code)}</div><p class="small">ส่งข้อความนี้ในแชท LINE OA ภายใน 15 นาที</p>${button("copy-line","คัดลอกข้อความ","secondary full")}</div>`:""}${button("refresh","ตรวจสถานะการเชื่อมต่อ","subtle full")}${d.line_linked?button("line-unlink","ยกเลิกการเชื่อม LINE","danger full"):""}`:'<p class="notice warn">ผู้ดูแลหน่วยงานยังไม่ได้ตั้งค่า LINE OA โปรดใช้ Web App หรือแจ้งผู้ดูแล</p>'}</section></div></main>`
 }
 function account(){const me=state.data.members.find(m=>m.user_id===state.session.user.id);return `<main class="shell">${heading("บัญชีของฉัน",roleNames[state.data.role])}<section class="card stack" style="max-width:620px"><div class="profile-row"><span class="profile-avatar">${V(displayName().slice(0,1))}</span><div><strong>${V(displayName())}</strong><div class="small muted">${V(state.session.user.email||"")}</div></div></div><form class="form" id="profile-form"><label>ชื่อที่แสดงในหน่วยงาน<input name="display_name" required maxlength="120" value="${V(me?.display_name||displayName())}"></label><button class="primary full">บันทึกชื่อ</button></form>${button("new-org","สร้างหรือเข้าร่วมหน่วยงานอื่น","secondary full")}${button("logout","ออกจากระบบเฉพาะ VISITOR","subtle full")}</section></main>`}
 function render(){
  if(!state.appReady)return;
- if(!state.session){root.innerHTML=googleLogin();return}
- if(!state.org||state.tab==="onboarding"){root.innerHTML=header()+onboarding();return}
+ if(!state.session){root.innerHTML=googleLogin()+'<div id="busy-layer" class="busy"></div>';if(state.working)document.getElementById("busy-layer")?.classList.add("show");return}
+ if(!state.org||state.tab==="onboarding"){root.innerHTML=header()+onboarding()+'<div id="busy-layer" class="busy"></div>';if(state.working)document.getElementById("busy-layer")?.classList.add("show");return}
  if(!state.data){root.innerHTML=header()+'<main class="loading"><p role="status">กำลังโหลดหน่วยงาน…</p></main>';return}
  let body;
- switch(state.tab){case"checkin":body=staff()?checkin():home();break;case"checkout":body=staff()?checkout():home();break;case"history":body=historyView();break;case"members":body=admin()?membersView():home();break;case"settings":body=admin()?settingsView():home();break;case"notify":body=notifications();break;case"account":body=account();break;default:body=home()}
+ switch(state.tab){case"overview":body=staff()?overview():home();break;case"checkin":body=staff()?checkin():home();break;case"checkout":body=staff()?checkout():home();break;case"history":body=historyView();break;case"members":body=admin()?membersView():home();break;case"settings":body=admin()?settingsView():home();break;case"notify":body=notifications();break;case"account":body=account();break;default:body=home()}
  root.innerHTML=header()+nav()+body+'<div id="busy-layer" class="busy"></div>';
  if(state.working)document.getElementById("busy-layer")?.classList.add("show");
 }
@@ -143,12 +162,20 @@ async function copy(text){if(navigator.clipboard?.writeText){try{await navigator
 function saveQr(){if(!window.qrcode||!state.invite){toast("ยังไม่มี QR");return}const q=window.qrcode(0,"M");q.addData(CONFIG.appUrl+"#join="+state.invite.token);q.make();const a=document.createElement("a");a.href=q.createDataURL(8,4);a.download="X-Stage-VISITOR-invite.gif";a.click()}
 function currentDraft(){const f=document.getElementById("checkin-form");if(f)state.draft={...state.draft,...Object.fromEntries(new FormData(f))};return state.draft}
 function setDraft(name,face,source){currentDraft();state.draft.visitor_name=name||"";state.face=face||"";state.source=source;render()}
-function stopCamera(){if(state.camera){state.camera.getTracks().forEach(t=>t.stop());state.camera=null}document.getElementById("camera-slot")?.replaceChildren()}
+function stopCamera(){state.cameraObserver?.disconnect();state.cameraObserver=null;if(state.camera){state.camera.getTracks().forEach(t=>t.stop());state.camera=null}document.getElementById("camera-slot")?.replaceChildren()}
 async function openCamera(){
  currentDraft();stopCamera();
  const s=document.getElementById("camera-slot");if(!s||!navigator.mediaDevices?.getUserMedia){toast("อุปกรณ์นี้ไม่รองรับกล้อง");return}
- s.innerHTML='<div class="camera"><p class="small">จัดบัตรอื่นให้เต็มกรอบ กล้องประมวลผลข้อความบนอุปกรณ์เท่านั้น</p><div class="camera-preview"><video autoplay muted playsinline></video><div class="camera-guide"></div></div><div class="button-row"><button type="button" class="primary" data-action="capture" disabled>ถ่ายภาพและอ่านข้อความ</button><button type="button" class="subtle" data-action="camera-close">ปิดกล้อง</button></div></div>';
- try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});if(!s.isConnected){stream.getTracks().forEach(t=>t.stop());return}state.camera=stream;const v=s.querySelector("video");v.srcObject=stream;v.addEventListener("loadeddata",()=>{const b=s.querySelector('[data-action="capture"]');if(b)b.disabled=false},{once:true});if(v.readyState>=2)s.querySelector('[data-action="capture"]').disabled=false}catch{stopCamera();toast("ไม่สามารถเปิดกล้องได้ กรุณากรอกข้อความเอง")}
+ s.innerHTML='<section class="camera" aria-label="กล้องถ่ายรูปบัตร"><div class="camera-top"><button type="button" class="camera-icon" data-action="camera-close" aria-label="ปิดกล้อง">×</button><h2>ถ่ายรูปบัตรอื่น</h2><button type="button" class="camera-icon torch" data-action="camera-torch" aria-label="ไฟฉาย" aria-pressed="false" hidden>☀</button></div><p class="small">วางบัตรให้เต็มกรอบ · อ่านข้อความบนอุปกรณ์</p><div class="camera-preview"><video autoplay muted playsinline></video><div class="camera-guide"><svg viewBox="0 0 320 202" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M32 2H2v30 M288 2h30v30 M318 170v30h-30 M32 200H2v-30" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M150 101h20 M160 91v20" stroke="white" stroke-opacity=".45"/></svg></div></div><div class="camera-toolbar"><button type="button" class="shutter" data-action="capture" disabled aria-label="ถ่ายภาพ"><span></span></button></div></section>';
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});
+  if(!s.isConnected){stream.getTracks().forEach(t=>t.stop());return}
+  state.camera=stream;const v=s.querySelector("video"),guide=s.querySelector(".camera-guide"),shot=s.querySelector('[data-action="capture"]'),track=stream.getVideoTracks()[0],torch=s.querySelector('[data-action="camera-torch"]');
+  if(track?.getCapabilities?.().torch)torch.hidden=false;
+  const sync=()=>{if(!v.videoWidth||!v.videoHeight||!v.clientWidth||!v.clientHeight)return;const g=Card.guideSize(v.videoWidth,v.videoHeight),scale=Math.min(v.clientWidth/v.videoWidth,v.clientHeight/v.videoHeight);guide.style.width=(g.width*scale)+"px";guide.style.height=(g.height*scale)+"px";shot.disabled=false};
+  v.addEventListener("loadeddata",sync);v.addEventListener("resize",sync);v.srcObject=stream;sync();
+  if(typeof ResizeObserver!=="undefined"){state.cameraObserver=new ResizeObserver(sync);state.cameraObserver.observe(v)}
+ }catch{stopCamera();toast("ไม่สามารถเปิดกล้องได้ กรุณากรอกข้อความเอง")}
 }
 async function capture(){
  const video=document.querySelector("#camera-slot video");if(!video?.videoWidth)return;currentDraft();let card;
@@ -190,7 +217,7 @@ async function pushEnable(){
 }
 async function pushDisable(){const reg=await getReg(),sub=await reg.pushManager.getSubscription();if(sub)await rpc("push_disable",state.org,{endpoint:sub.endpoint});toast("ปิดรับแจ้งเตือนหน่วยงานนี้แล้ว");await reloadData()}
 async function pushTest(){const reg=await getReg(),sub=await reg.pushManager.getSubscription();if(!sub){toast("ยังไม่ได้เปิดรับการแจ้งเตือน");return}const result=await api("test_push",state.org,{endpoint:sub.endpoint});toast(result.sent?"ส่งทดสอบแล้ว":statusNames[result.status]||"ส่งทดสอบไม่สำเร็จ")}
-async function switchTab(tab){if(!["home","checkin","checkout","history","notify","members","settings","account","onboarding"].includes(tab))return;if(state.tab==="checkin")currentDraft();stopCamera();state.tab=tab;state.focusVisit=tab==="history"?state.focusVisit:null;if(tab==="members")state.invites=await rpc("invites");render()}
+async function switchTab(tab){if(!["home","overview","checkin","checkout","history","notify","members","settings","account","onboarding"].includes(tab))return;if(state.tab==="checkin")currentDraft();stopCamera();state.tab=tab;state.focusVisit=tab==="history"?state.focusVisit:null;if(tab==="members")state.invites=await rpc("invites");render()}
 function filterHistory(s){const target=document.getElementById("history-list");if(!target)return;const q=s.toLowerCase();const rows=state.data.visits.filter(v=>[v.visitor_name,v.purpose,v.pass_no,v.recipient_name].some(x=>String(x||"").toLowerCase().includes(q)));target.innerHTML=rows.length?rows.map(visitCard).join(""):'<div class="empty">ไม่พบรายการ</div>'}
 root.addEventListener("change",e=>{if(e.target.id==="org-switch"){const id=e.target.value;work(async()=>{if(id==="new")await switchTab("onboarding");else await selectOrg(id)})}});
 root.addEventListener("input",e=>{if(e.target.id==="history-filter")filterHistory(e.target.value)});
@@ -207,7 +234,7 @@ root.addEventListener("submit",e=>{
  state.draft={};state.face="";state.source="MANUAL";stopCamera();
  let sent;try{sent=await api("notify",state.org,{visit_id:r.id})}catch{toast("บันทึกแล้ว แต่ยังไม่ยืนยันการแจ้งเตือน สามารถส่งซ้ำจากประวัติได้")}
  await reloadData(false);const v=state.data.visits.find(v=>v.id===r.id)||{...d,id:r.id,pass_no:r.pass_no,recipient_name:state.data.members.find(m=>m.user_id===d.recipient_id)?.display_name,checked_in_at:new Date().toISOString()};
- state.tab="home";render();toast(sent?"บันทึกแล้ว · ตรวจสถานะการแจ้งเตือนในรายการ":"บันทึกรายการแล้ว");printPass(v,face);break}
+ state.entryMethod=null;state.tab="home";render();toast(sent?"บันทึกแล้ว · ตรวจสถานะการแจ้งเตือนในรายการ":"บันทึกรายการแล้ว");printPass(v,face);break}
  case"checkout-form":{const r=await rpc("checkout",state.org,{pass_no:d.pass_no.trim()});toast(r.ok?"บันทึกออกเรียบร้อยแล้ว":"ไม่พบใบผ่านที่ยังใช้งาน");await reloadData();break}
  case"invite-form":{state.invite=await rpc("create_invite",state.org,{role:d.role,max_uses:Number(d.max_uses),days:Number(d.days)});state.invites=await rpc("invites");render();toast("สร้างลิงก์เชิญและ QR แล้ว");break}
  case"org-settings":await rpc("org_update",state.org,d);await reloadData();toast("บันทึกการตั้งค่าแล้ว");break;
@@ -229,15 +256,23 @@ root.addEventListener("click",e=>{
  work(async()=>{
  switch(a){
  case"login":await signIn();break;
+ case"service-start":{
+  if(!["smartcard","camera","manual"].includes(v))break;
+  if(!state.session){storeSet("visitor-service-method",v);await signIn();break}
+  if(!staff())break;
+  stopCamera();state.draft={};state.face="";state.source="MANUAL";state.entryMethod=v;state.tab="checkin";render();
+  if(v==="smartcard")await smartcard();else if(v==="camera")await openCamera();break}
+ case"service-cancel":stopCamera();state.draft={};state.face="";state.source="MANUAL";state.entryMethod=null;state.tab="home";render();break;
  case"logout":await signOut();break;
  case"tab":await switchTab(v);break;
  case"new-org":await switchTab("onboarding");break;
  case"back-org":await selectOrg(state.orgs[0].id);break;
  case"refresh":await reloadData(false);if(state.tab==="members")state.invites=await rpc("invites");render();toast("อัปเดตข้อมูลแล้ว");break;
- case"manual":currentDraft();stopCamera();state.source="MANUAL";state.face="";render();break;
- case"smartcard":await smartcard();break;
- case"camera":await openCamera();break;
+ case"manual":currentDraft();stopCamera();state.entryMethod="manual";state.source="MANUAL";state.face="";render();break;
+ case"smartcard":currentDraft();state.entryMethod="smartcard";render();await smartcard();break;
+ case"camera":currentDraft();state.entryMethod="camera";render();await openCamera();break;
  case"camera-close":stopCamera();break;
+ case"camera-torch":{const t=state.camera?.getVideoTracks()[0];if(t?.getCapabilities?.().torch){const on=!t.getSettings().torch;try{await t.applyConstraints({advanced:[{torch:on}]});b.setAttribute("aria-pressed",String(on))}catch{toast("เปิดไฟฉายไม่ได้")}}break}
  case"capture":await capture();break;
  case"copy-invite":if(state.invite)await copy(CONFIG.appUrl+"#join="+state.invite.token);break;
  case"save-qr":saveQr();break;
@@ -266,6 +301,6 @@ async function init(){
  const {data,error}=await client.auth.getSession();if(error)toast("กรุณาเข้าสู่ระบบใหม่");await bootstrap(data?.session||null);
  client.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"||event==="SIGNED_IN"&&session?.user?.id!==state.session?.user?.id)setTimeout(()=>bootstrap(session),0);else if(session)state.session=session});
  if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js",{scope:"./",updateViaCache:"none"}).catch(()=>{});
- pollTimer=setInterval(()=>{if(state.session&&state.org&&!state.working&&!document.hidden&&["home","history"].includes(state.tab)&&!document.activeElement?.matches("input,textarea,select"))reloadData().catch(e=>{if(e?.code==="42501"||["not_a_member","membership_disabled","forbidden"].includes(e?.message)){state.data=null;state.org=null;render();bootstrap(state.session).catch(()=>{})}})},25000);
+ pollTimer=setInterval(()=>{if(state.session&&state.org&&!state.working&&!document.hidden&&["home","overview","history"].includes(state.tab)&&!document.activeElement?.matches("input,textarea,select"))reloadData().catch(e=>{if(e?.code==="42501"||["not_a_member","membership_disabled","forbidden"].includes(e?.message)){state.data=null;state.org=null;render();bootstrap(state.session).catch(()=>{})}})},25000);
 }
 init().catch(e=>{state.appReady=true;render();toast(msg(e))});

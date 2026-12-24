@@ -1,0 +1,42 @@
+/* Offline synthetic GUI regression. No real account, device, database or notification. */
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+(async()=>{
+ const Card=await import("../card-ocr.js"),source=fs.readFileSync(path.join(__dirname,"../app.js"),"utf8").replace(/^import .*;$/gm,"").replace(/init\(\)\.catch\(e=>\{state\.appReady=true;render\(\);toast\(msg\(e\)\)\}\);\s*$/,"");
+ const handlers={},dataStore=new Map(),local=new Map();
+ const element=()=>({innerHTML:"",textContent:"",classList:{add(){},remove(){},toggle(){}},setAttribute(){},replaceChildren(){},addEventListener(){}});
+ const root=element();root.addEventListener=(type,fn)=>handlers[type]=fn;
+ const toast=element(),print=element(),busy=element();
+ const doc={getElementById:id=>({app:root,toast,"print-pass":print,"busy-layer":busy}[id]||null),activeElement:null};
+ const store=m=>({getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)});
+ const ctx=vm.createContext({CONFIG:{appUrl:"https://webbase-x.github.io/xstage/visitor/",url:"https://example.test"},Card,document:doc,window:{addEventListener(){}},navigator:{userAgent:"Synthetic",platform:"Synthetic",maxTouchPoints:0},matchMedia:()=>({matches:false}),sessionStorage:store(dataStore),localStorage:store(local),location:{href:"https://webbase-x.github.io/xstage/visitor/"},history:{replaceState(){}},URL,URLSearchParams,Intl,setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,console});
+ vm.runInContext(source+'\nstate.appReady=true;state.session=null;render();globalThis.test={state,render,home,overview,checkin,nav,googleLogin,bootstrap,setClient:v=>client=v};',ctx);
+ const t=ctx.test,s=t.state;
+ assert.match(root.innerHTML,/เสียบบัตรประชาชน/);assert.match(root.innerHTML,/ถ่ายรูปบัตรอื่น/);assert.match(root.innerHTML,/เข้าสู่ระบบด้วย Google/);assert.doesNotMatch(root.innerHTML,/login-visual|checkin-form|ออกจากระบบ/);
+ // Public choices require Google, without accessing camera or card reader.
+ let login=0;
+ t.setClient({auth:{signInWithOAuth:async opt=>{assert.equal(opt.provider,"google");login++;return {error:null}}}});
+ const click=async(action,value="")=>{handlers.click({target:{closest:()=>({dataset:{action,value}})}});await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));};
+ await click("service-start","camera");assert.equal(login,1);assert.equal(dataStore.get("visitor-service-method"),"camera");
+ s.pendingJoin="a".repeat(64);t.render();assert.match(root.innerHTML,/เข้าร่วมหน่วยงาน/);assert.doesNotMatch(root.innerHTML,/เสียบบัตรประชาชน/);s.pendingJoin=null;
+ const user={id:"synthetic-user",user_metadata:{full_name:"ผู้ทดสอบ"},email:"tester@example.invalid"};
+ const makeData=role=>({role,org:{id:"tenant-a",name:"หน่วยงานทดสอบ"},members:[{user_id:"synthetic-user",display_name:"ผู้ทดสอบ",active:true,role}],stats:{today:0,active:0},visits:[],line:{configured:false},push_devices:0,line_linked:false});
+ s.session={user};s.org="tenant-a";s.orgs=[{id:"tenant-a",name:"หน่วยงานทดสอบ"}];s.data=makeData("owner");s.tab="home";t.render();
+ assert.match(root.innerHTML,/หน้าบริการ/);assert.match(root.innerHTML,/ภาพรวม/);assert.match(root.innerHTML,/เสียบบัตรประชาชน/);assert.match(root.innerHTML,/ถ่ายรูปบัตรอื่น/);assert.match(root.innerHTML,/สมาชิก/);assert.match(root.innerHTML,/ตั้งค่า/);
+ await click("service-start","manual");
+ assert.equal(s.tab,"checkin");assert.match(root.innerHTML,/id="checkin-form"/);assert.match(root.innerHTML,/ข้อความจากบัตร/);assert.match(root.innerHTML,/บันทึกและพิมพ์ใบผ่าน/);assert.doesNotMatch(root.innerHTML,/ชื่อ–สกุล.*ที่อยู่|type="checkbox"/);
+ s.draft={visitor_name:"ข้อความจำลอง"};s.face="synthetic";await click("service-cancel");assert.equal(s.tab,"home");assert.equal(s.face,"");assert.equal(Object.keys(s.draft).length,0);
+ await click("tab","overview");assert.match(root.innerHTML,/ภาพรวมผู้มาติดต่อ/);assert.match(root.innerHTML,/เชิญสมาชิก/);
+ s.tab="home";s.data=makeData("guard");t.render();assert.match(root.innerHTML,/เสียบบัตรประชาชน/);assert.doesNotMatch(t.nav(),/data-value="settings"|data-value="members"/);
+ s.data=makeData("member");t.render();assert.match(root.innerHTML,/รายการติดต่อของฉัน/);assert.doesNotMatch(root.innerHTML,/เสียบบัตรประชาชน|ถ่ายรูปบัตรอื่น|data-value="checkout"|data-value="members"/);
+ await click("service-start","manual");assert.equal(s.tab,"home");assert.doesNotMatch(root.innerHTML,/checkin-form/);
+ s.tab="notify";t.render();assert.match(root.innerHTML,/เปิดรับแจ้งเตือนอุปกรณ์นี้/);assert.match(root.innerHTML,/LINE OA/);
+ s.org=null;s.data=null;s.tab="onboarding";t.render();assert.match(root.innerHTML,/สร้างหน่วยงานใหม่/);assert.match(root.innerHTML,/เข้าร่วมหน่วยงาน/);
+ // Pending service method survives sign-in and routes authorized staff to the form, not to hardware permission automatically.
+ let userCalls=0;const session={user};
+ t.setClient({rpc:async(name,args)=>{assert.equal(name,"visitor_action");userCalls++;if(args.p_action==="bootstrap")return {data:{organizations:[{id:"tenant-a",name:"หน่วยงานทดสอบ"}]}};if(args.p_action==="dashboard")return {data:makeData("owner")};throw Error(args.p_action)}});
+ await t.bootstrap(session);assert.equal(s.tab,"checkin");assert.equal(s.entryMethod,"camera");assert.equal(userCalls,2);assert.equal(dataStore.has("visitor-service-method"),false);assert.match(root.innerHTML,/ถ่ายรูปบัตรอื่น/);
+ assert.equal(Card.readCardText("บัตรพนักงาน\nน.ส. ทดสอบ ระบบ\nเลขประจำตัว 0000000000000").text.replace(/\s+/g,""),"น.ส.ทดสอบระบบ");
+ const css=fs.readFileSync(path.join(__dirname,"../style.css"),"utf8"),manifest=JSON.parse(fs.readFileSync(path.join(__dirname,"../manifest.webmanifest"),"utf8"));
+ assert.match(css,/#0f2c59/);assert.match(css,/#c8a24a/);assert.match(css,/\.choices\{grid-template-columns:1fr/);assert.equal(manifest.name,"X-Stage VISITOR");assert.equal(manifest.scope,"/xstage/visitor/");
+ console.log("PASS: WCS service landing, Google-first, invitation, staff/member roles, card flow, cancel privacy, overview, notifications, onboarding, pending mode, OCR extraction and PWA scope");
+})().catch(e=>{console.error(e);process.exitCode=1})
