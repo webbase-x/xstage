@@ -632,15 +632,15 @@ function scannerCSV(rows,file){
  link.download='TimeFlow-'+file+'.csv';link.click();
  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
-async function userMenu(){
- const sn=selectedSN,c=await scanner('read',{serial:sn}),roster=await scanner('users',{serial:sn});
- hubRevision=c.revision;
- const ready=c.enabled&&c.online&&roster.complete;
- scannerScreen(deviceMenus[0][1],mbBack()+'<div class="mb-user-menu stack">'+
- btn('newScannerUser','ผู้ใช้ใหม่','plus','wide',ready?'':'disabled')+
+function userMenu(){
+ const sn=selectedSN;
+ scannerScreen(deviceMenus[0][1],mbBack()+
+ '<p id="directory-note" role="status" aria-live="polite">กำลังเชื่อมต่อเครื่องสแกน… กรุณารอสักครู่</p>'+
+ '<div class="mb-user-menu stack">'+btn('newScannerUser','ผู้ใช้ใหม่','plus','wide','disabled')+
  btn('allDeviceUsers','ผู้ใช้ทั้งหมด','users','wide')+btn('displayStyle','การแสดงผล','eye','wide')+
- '</div><p id="directory-note" role="status">'+e(c.label)+' · '+roster.users.length+' คน'+(ready?' · พร้อมจัดการผู้ใช้ทั่วไป':' · เปิดรับเวลาและอ่านรายชื่อใหม่ให้ครบก่อนเพิ่มผู้ใช้')+'</p>'+
- '<div class="buttons">'+(c.enabled?btn('requestRoster','อ่านรายชื่อจากเครื่อง','refresh','primary'):'')+scanBtn('inspect','ประวัติคำสั่ง',sn)+'</div>'+guideFor(0),{page:'userMenu',sn});
+ '</div><div class="buttons">'+btn('requestRoster','กำลังเชื่อมต่อ…','refresh','primary spinning','disabled')+
+ scanBtn('inspect','ประวัติคำสั่ง',sn)+'</div>'+guideFor(0),{page:'userMenu',sn});
+ return requestRoster();
 }
 function displayStyle(){
  const sn=selectedSN,compact=pref('rosterLayout.'+sn)==='compact';
@@ -725,19 +725,77 @@ async function personOnScanner({pin}={}){
  field('พิมพ์ SN เพื่อยืนยัน','confirm','','text','required autocomplete="off"'),'ตรวจสอบและส่งคำสั่ง'),{page:'devicePerson',sn,pin});
 }
 async function requestRoster(){
- const result=await scanner('roster',{serial:selectedSN,revision:hubRevision});
- const note=$('#directory-note');
- if(!note)return;
- note.textContent='กำลังอ่านรายชื่อ #'+result.id+' ระบบจะตรวจผลอัตโนมัติ';
- const epoch=scannerEpoch,sn=selectedSN;
- for(let i=0;i<18;i++){
-  await new Promise(resolve=>setTimeout(resolve,4000));
-  if(epoch!==scannerEpoch||!note.isConnected||document.hidden)return;
-  const x=await scanner('users',{serial:sn});
-  if(String(x.snapshot)===String(result.id)&&x.complete)return scannerRoute.page==='userMenu'?userMenu():remotePeople({index:scannerRoute.index});
-  if(String(x.snapshot)===String(result.id))note.textContent='อ่านได้ '+x.users.length+' คน กำลังรอผลตอบกลับจากเครื่อง';
+ const note=$('#directory-note'),sn=selectedSN,epoch=scannerEpoch;
+ if(!note||note.dataset.busy)return;
+ const menu=scannerRoute?.page==='userMenu';
+ const current=()=>epoch===scannerEpoch&&sn===selectedSN&&note.isConnected;
+ const buttons=document.querySelectorAll('#scanner-page [data-act="requestRoster"]');
+ const add=$('#scanner-page [data-act="newScannerUser"]');
+ function setButton(label,busy){
+  for(const button of buttons){
+   button.disabled=busy;
+   button.classList.toggle('spinning',busy);
+   button.innerHTML=icon('refresh')+e(label);
+  }
  }
- note.textContent='ยังไม่ยืนยันรายชื่อครบ โปรดตรวจประวัติคำสั่งและกดดูผลล่าสุด';
+ note.dataset.busy='1';
+ if(menu&&add)add.disabled=true;
+ setButton('กำลังเชื่อมต่อ…',true);
+ note.textContent='กำลังเชื่อมต่อเครื่องสแกน… กรุณารอสักครู่';
+ let retry='ลองอีกครั้ง';
+ try{
+  let c=await scanner('read',{serial:sn});
+  for(let i=0;menu&&current()&&c.enabled&&!c.online&&i<4;i++){
+   note.textContent=c.label+' · กำลังรอเครื่องออนไลน์… ระบบจะลองเชื่อมต่ออีกครั้งอัตโนมัติ';
+   await new Promise(resolve=>setTimeout(resolve,5000));
+   if(!current())return;
+   c=await scanner('read',{serial:sn});
+  }
+  if(!current())return;
+  hubRevision=c.revision;
+  if(!c.enabled){
+   note.textContent=c.label+' · ปิดรับเวลาอยู่ กรุณาเปิดรับเวลาในเมนูเครื่องก่อน';
+   return;
+  }
+  const pending=c.jobs.find(j=>j.kind==='roster'&&!j.cancelled&&!j.expired&&j.ack==null);
+  if(menu&&!c.online){
+   note.textContent=c.label+' · เครื่องออฟไลน์ กรุณาตรวจไฟและเครือข่ายของเครื่อง แล้วลองอีกครั้ง';
+   return;
+  }
+  note.textContent=c.label+' · กำลังรอเครื่องส่งรายชื่อ…';
+  setButton('กำลังอ่านรายชื่อ…',true);
+  const result=pending||await scanner('roster',{serial:sn,revision:c.revision});
+  for(let i=0;i<18;i++){
+   if(!current())return;
+   if(i||!pending)await new Promise(resolve=>setTimeout(resolve,4000));
+   if(!current())return;
+   if(document.hidden)continue;
+   const x=await scanner('users',{serial:sn});
+   if(!current())return;
+   if(String(x.snapshot)!==String(result.id))continue;
+   if(!x.complete){
+    note.textContent=c.label+' · อ่านได้ '+x.users.length+' คน กำลังรอรายชื่อที่เหลือ…';
+    continue;
+   }
+   if(!menu)return remotePeople({index:scannerRoute.index});
+   const latest=await scanner('read',{serial:sn});
+   if(!current())return;
+   hubRevision=latest.revision;
+   const ready=latest.online&&latest.enabled;
+   add.disabled=!ready;
+   note.textContent=latest.label+' · อ่านรายชื่อครบแล้ว '+x.users.length+' คน'+(ready?'':latest.enabled?' · เครื่องออฟไลน์':' · ปิดรับเวลาอยู่');
+   if(ready)retry='อ่านรายชื่ออีกครั้ง';
+   return;
+  }
+  note.textContent='ยังไม่ได้รับรายชื่อครบ กรุณาตรวจประวัติคำสั่งหรือลองอีกครั้ง';
+ }catch(error){
+  if(!current())return;
+  if(error.code==='expired')return fail(error);
+  note.textContent=error.message||'เชื่อมต่อเครื่องไม่ได้ กรุณาลองอีกครั้ง';
+ }finally{
+  delete note.dataset.busy;
+  if(note.isConnected)setButton(retry,false);
+ }
 }
 const toolLabels={reloadoptions:'โหลดค่าตั้งใหม่จากเครื่อง',enrollcard:'เริ่มลงทะเบียนบัตร',enrollfp:'เริ่มลงทะเบียนนิ้ว',enrollface:'เริ่มลงทะเบียนใบหน้า',sendnew:'ขอรายการใหม่',auditday:'เทียบจำนวนสแกน',resync:'ขอซิงก์เวลาและข้อมูล'};
 function toolButton(kind,pin=''){
