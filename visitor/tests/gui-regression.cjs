@@ -14,7 +14,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
  const ctx=vm.createContext({CONFIG:{appUrl:"https://webbase-x.github.io/xstage/visitor/",url:"https://example.test"},Card,document:doc,window:{addEventListener(){}},navigator:{userAgent:"Synthetic",platform:"Synthetic",maxTouchPoints:0},matchMedia:()=>({matches:false}),sessionStorage:store(dataStore),localStorage:store(local),location:{href:"https://webbase-x.github.io/xstage/visitor/"},history:{replaceState(){}},URL,URLSearchParams,Intl,setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,console});
  vm.runInContext(source+'\nstate.appReady=true;state.session=null;render();globalThis.test={state,render,home,overview,checkin,nav,googleLogin,bootstrap,setPanel,panelKeydown,setClient:v=>client=v};',ctx);
  const t=ctx.test,s=t.state;
- assert.match(root.innerHTML,/เสียบบัตรประชาชน/);assert.match(root.innerHTML,/ถ่ายรูปบัตรอื่น/);assert.match(root.innerHTML,/เข้าสู่ระบบด้วย Google/);assert.match(root.innerHTML,/VISITOR <small class="brand-version">v1\.3\.1<\/small>/);assert.doesNotMatch(root.innerHTML,/login-visual|checkin-form|ออกจากระบบ/);
+ assert.match(root.innerHTML,/เสียบบัตรประชาชน/);assert.match(root.innerHTML,/ถ่ายรูปบัตรอื่น/);assert.match(root.innerHTML,/เข้าสู่ระบบด้วย Google/);assert.match(root.innerHTML,/VISITOR <small class="brand-version">v1\.4\.0<\/small>/);assert.doesNotMatch(root.innerHTML,/login-visual|checkin-form|ออกจากระบบ/);
  // Public choices require Google, without accessing camera or card reader.
  let login=0;
  t.setClient({auth:{signInWithOAuth:async opt=>{assert.equal(opt.provider,"google");login++;return {error:null}}}});
@@ -26,7 +26,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
  s.session={user};s.org="tenant-a";s.orgs=[{id:"tenant-a",name:"หน่วยงานทดสอบ"}];s.data=makeData("owner");s.tab="home";t.render();
  assert.match(root.innerHTML,/หน้าบริการ/);assert.match(root.innerHTML,/ภาพรวม/);assert.match(root.innerHTML,/เสียบบัตรประชาชน/);assert.match(root.innerHTML,/ถ่ายรูปบัตรอื่น/);assert.match(root.innerHTML,/สมาชิก/);assert.match(root.innerHTML,/ตั้งค่า/);
  const headerOnly=root.innerHTML.split("</header>")[0];
- assert.match(headerOnly,/VISITOR <small class="brand-version">v1\.3\.1<\/small>/);assert.match(headerOnly,/id="menu-trigger"/);assert.match(headerOnly,/id="profile-trigger"/);
+ assert.match(headerOnly,/VISITOR <small class="brand-version">v1\.4\.0<\/small>/);assert.match(headerOnly,/id="menu-trigger"/);assert.match(headerOnly,/id="profile-trigger"/);
  assert.doesNotMatch(headerOnly,/ออกจากระบบ|org-switch|data-value="history"/);
  assert.match(root.innerHTML,/id="menu-panel".*?hidden/s);assert.match(root.innerHTML,/id="profile-panel".*?hidden/s);
  assert.match(root.innerHTML,/id="org-switch"/);assert.match(root.innerHTML,/บัญชีของฉัน/);assert.match(root.innerHTML,/ออกจากระบบ/);
@@ -42,8 +42,8 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
  await click("panel-toggle","profile");await click("tab","account");assert.equal(s.panel,null);assert.equal(s.tab,"account");assert.match(root.innerHTML,/บัญชีของฉัน/);await click("tab","home");
 
  await click("service-start","manual");
- assert.equal(s.tab,"checkin");assert.match(root.innerHTML,/id="checkin-form"/);assert.match(root.innerHTML,/ข้อความจากบัตร/);assert.match(root.innerHTML,/บันทึกและพิมพ์ใบผ่าน/);assert.doesNotMatch(root.innerHTML,/ชื่อ–สกุล.*ที่อยู่|type="checkbox"/);
- s.draft={visitor_name:"ข้อความจำลอง"};s.face="synthetic";const formMarkup=root.innerHTML;await click("panel-toggle","menu");await click("panel-close");assert.equal(root.innerHTML,formMarkup);assert.equal(s.draft.visitor_name,"ข้อความจำลอง");assert.equal(s.face,"synthetic");await click("service-cancel");assert.equal(s.tab,"home");assert.equal(s.face,"");assert.equal(Object.keys(s.draft).length,0);
+ assert.equal(s.tab,"checkin");assert.match(root.innerHTML,/id="checkin-form"/);assert.match(root.innerHTML,/ชื่อ สกุล<input type="text" name="visitor_name"/);assert.doesNotMatch(root.innerHTML,/ข้อความจากบัตร|<textarea name="visitor_name"/);assert.match(root.innerHTML,/รูปจากบัตร/);assert.match(root.innerHTML,/ยังไม่มีรูปจากบัตร/);assert.match(root.innerHTML,/data-action="portrait-camera"/);assert.match(root.innerHTML,/บันทึกและพิมพ์ใบผ่าน/);assert.doesNotMatch(root.innerHTML,/ชื่อ–สกุล.*ที่อยู่|type="checkbox"/);
+ s.draft={visitor_name:"สมมติ ตัวอย่าง",purpose:"ทดสอบ"};s.face="synthetic";t.render();assert.match(root.innerHTML,/data:image\/jpeg;base64,synthetic/);assert.match(root.innerHTML,/alt="รูปใบหน้าจากบัตร"/);assert.match(root.innerHTML,/data-action="portrait-remove"/);const formMarkup=root.innerHTML;await click("panel-toggle","menu");await click("panel-close");assert.equal(root.innerHTML,formMarkup);assert.equal(s.draft.visitor_name,"สมมติ ตัวอย่าง");assert.equal(s.face,"synthetic");await click("portrait-remove");assert.equal(s.face,"");assert.equal(s.draft.visitor_name,"สมมติ ตัวอย่าง");assert.equal(s.draft.purpose,"ทดสอบ");assert.match(root.innerHTML,/ยังไม่มีรูปจากบัตร/);s.face="synthetic";await click("service-cancel");assert.equal(s.tab,"home");assert.equal(s.face,"");assert.equal(Object.keys(s.draft).length,0);
  await click("tab","overview");assert.match(root.innerHTML,/ภาพรวมผู้มาติดต่อ/);assert.match(root.innerHTML,/เชิญสมาชิก/);
  s.tab="home";s.data=makeData("guard");t.render();assert.match(root.innerHTML,/เสียบบัตรประชาชน/);assert.doesNotMatch(t.nav(),/data-value="settings"|data-value="members"/);
  s.data=makeData("member");t.render();assert.match(root.innerHTML,/รายการติดต่อของฉัน/);assert.doesNotMatch(root.innerHTML,/เสียบบัตรประชาชน|ถ่ายรูปบัตรอื่น|data-value="checkout"|data-value="members"/);

@@ -32,7 +32,7 @@ export function hasIdentifier(s){return /(?:[0-9๐-๙][\s.\-–—]*){13,}/u.t
 function trimName(s){return spaces(s.split(stopRE)[0].replace(/^[\s:：-]+|[\s:：,.;-]+$/g,""))}
 function validName(s){const value=trimName(s);if(!value||privateRE.test(value)||headerRE.test(value)||hasIdentifier(value)||value.length>120)return "";const rest=value.replace(leadingTitle,"").trim(),parts=rest.split(/\s+/);return parts.length>=2&&parts.length<=6&&parts.every(w=>wordRE.test(w)&&w.length>=2)?value:""}
 function titleName(s){const m=titleRE.exec(s);return m?validName(s.slice(m.index+m[1].length)):""}
-function rankText(raw){
+function rankText(raw,preferThai=false){
  const lines=clean(raw).split("\n").map(spaces).filter(Boolean);
  const candidates=[];const add=(value,score)=>{const name=validName(value);if(name)candidates.push({name,score:score+(/[ก-๙]/u.test(name)?4:0)})};
  const first={},last={};const lang=s=>/[ก-๙]/u.test(s)?"th":"other";
@@ -45,7 +45,7 @@ function rankText(raw){
   const titled=titleName(line);if(titled)add(titled,90);else if(titleRE.test(line)&&lines[i+1]&&!privateRE.test(lines[i+1])&&!headerRE.test(lines[i+1]))add(titleName(line+" "+lines[i+1]),87);
  }
  for(const key of Object.keys(first))if(last[key])add(first[key]+" "+last[key],110);
- candidates.sort((a,b)=>b.score-a.score);
+ candidates.sort((a,b)=>(preferThai?Number(/[ก-๙]/u.test(b.name))-Number(/[ก-๙]/u.test(a.name)):0)||b.score-a.score);
  return candidates[0]||{name:"",score:0};
 }
 export function safeCardText(raw){
@@ -53,8 +53,17 @@ export function safeCardText(raw){
  return lines.join(" ").replace(/[|;]+/g," ").replace(/\s+/g," ").slice(0,120).trim();
 }
 export function readCardText(raw){const hit=rankText(raw);return {...hit,text:hit.name||safeCardText(raw)}}
+// VISITOR accepts an identified name only. A single unlabelled, plausible name line
+// is allowed; unrelated OCR lines are never concatenated into the name field.
+export function readVisitorName(raw){
+ const hit=rankText(raw,true);if(hit.name)return {...hit,text:hit.name};
+ const lines=clean(raw).split("\n").map(spaces).filter(Boolean);
+ const name=lines.length===1?validName(lines[0]):"";
+ return {name,text:name,score:name?50:0};
+}
+export const normalizeVisitorName=raw=>spaces(clean(raw));
 export function cardInputSafe(s){const text=spaces(clean(s));return !!text&&text.length<=120&&!hasIdentifier(text)&&!privateRE.test(text)&&!/[0-9๐-๙@]/u.test(text)}
-export function guideSize(w,h){const portrait=h>w,ratio=portrait?54/85.6:85.6/54;const width=Math.min(w*.92,h*.92*ratio),height=width/ratio;return {portrait,width,height}}
+export function guideSize(w,h,portraitOnly=false){const portrait=portraitOnly||h>w,ratio=portraitOnly?3/4:portrait?54/85.6:85.6/54;const width=portraitOnly?Math.min(w*.70,h*.78*ratio):Math.min(w*.92,h*.92*ratio),height=width/ratio;return {portrait,width,height}}
 const canvas=(w,h)=>{const c=document.createElement("canvas");c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
 export function release(c){if(c)c.width=c.height=0}
 export function captureVideo(video,card=true){
@@ -65,19 +74,41 @@ export function captureVideo(video,card=true){
  return c;
 }
 export const toPhoto=c=>c.toDataURL("image/jpeg",.9).split(",")[1];
+// User-selected fallback: the guide is explicitly for the portrait on the card,
+// not the entire card. Copy only the area inside that guide.
+export function capturePortrait(video){
+ const w=video?.videoWidth,h=video?.videoHeight;if(!w||!h)throw new Error("camera-not-ready");
+ const g=guideSize(w,h,true),scale=Math.min(1,480/Math.max(g.width,g.height)),out=canvas(g.width*scale,g.height*scale);
+ try{out.getContext("2d").drawImage(video,(w-g.width)/2,(h-g.height)/2,g.width,g.height,0,0,out.width,out.height);return toPhoto(out)}finally{release(out)}
+}
+export async function normalizeCardPhoto(raw){
+ // The chip bridge may return a raw base64 portrait or an image data URL.
+ const value=typeof raw==="string"?raw.trim():"";
+ const m=value.match(/^(?:data:image\/(?:jpeg|jpg|png);base64,)?([A-Za-z0-9+/]+={0,2})$/i);
+ if(!m||m[1].length>3000000)return "";
+ const type=m[1].startsWith("iVBOR")?"png":m[1].startsWith("/9j/")?"jpeg":"";
+ if(!type)return "";
+ let img,out;
+ try{
+  img=new Image();await timeout(new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src="data:image/"+type+";base64,"+m[1]}),4000);
+  const w=img.naturalWidth,h=img.naturalHeight;if(!w||!h||w>4000||h>4000)return "";
+  // Portrait supplied by the reader, never a full card.
+  const scale=Math.min(1,480/Math.max(w,h));out=canvas(w*scale,h*scale);out.getContext("2d").drawImage(img,0,0,out.width,out.height);return toPhoto(out)
+ }catch{return ""}finally{if(img){img.onload=img.onerror=null;img.removeAttribute("src")}release(out)}
+}
 export function rotate(c,angle){const swap=angle%180!==0,r=canvas(swap?c.height:c.width,swap?c.width:c.height),ctx=r.getContext("2d");ctx.translate(r.width/2,r.height/2);ctx.rotate(angle*Math.PI/180);ctx.drawImage(c,-c.width/2,-c.height/2);return r}
 export const angles=c=>c.height>c.width?[90,270,0,180]:[0,180,90,270];
 function timeout(p,ms){let timer;return Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("timeout")),ms)})]).finally(()=>clearTimeout(timer))}
 const loads=new Map();
 function loadScript(url,ready){if(ready())return Promise.resolve();if(!loads.has(url)){const p=new Promise((ok,no)=>{const sc=document.createElement("script");sc.src=url;sc.crossOrigin="anonymous";sc.onload=()=>ready()?ok():no(new Error("missing-library"));sc.onerror=()=>no(new Error("script-error"));document.head.append(sc)});loads.set(url,timeout(p,12000).catch(e=>{loads.delete(url);throw e}))}return loads.get(url)}
 const TESS="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
-async function localOcr(card,progress){
+async function localOcr(card,progress,parse=readCardText){
  let worker,expired=false,best={name:"",text:"",score:0,confidence:0,angle:angles(card)[0]};try{
   await loadScript(TESS,()=>!!window.Tesseract);
   const startup=window.Tesseract.createWorker("tha+eng",1).then(w=>{if(expired){w.terminate().catch(()=>{});throw Error("timeout")}return w});
   try{worker=await timeout(startup,25000)}catch(e){expired=true;throw e}
   for(const angle of angles(card)){progress("OCR สำรอง • "+angle+"°");const c=rotate(card,angle);try{
-   const out=await timeout(worker.recognize(c),15000),data=out.data||{},result=readCardText(data.text),confidence=Number(data.confidence)||0;
+   const out=await timeout(worker.recognize(c),15000),data=out.data||{},result=parse(data.text),confidence=Number(data.confidence)||0;
    const quality=(result.name?1000:result.text?100:0)+result.score+confidence;
    if(quality>(best.name?1000:best.text?100:0)+best.score+best.confidence)best={...result,confidence,angle};
    if(result.name&&confidence>=82)break;
@@ -118,24 +149,51 @@ export async function scanText(card,invoke,progress=()=>{}){
  return {...cloud,text:cloud.text||local.text,status:status+(cloud.text||local.text?" • แก้ไขข้อความได้":" • ไม่พบข้อความ กรุณากรอกข้อความหรือถ่ายใหม่"),angle:local.angle};
 }
 const MP="https://cdn.jsdelivr.net/npm/@mediapipe/face_detection@0.4.1646425229/";
+// Normalize the detector coordinates (MediaPipe relative center/size or
+// native pixel rectangles). Reject out-of-range or implausible rectangles.
+function faceBox(c,b,relative=false){
+ if(!b)return null;
+ let w=Number(b.width),h=Number(b.height),x,y;
+ if(Number.isFinite(b.xCenter)&&Number.isFinite(b.yCenter)){x=b.xCenter-w/2;y=b.yCenter-h/2}
+ else{x=Number(b.x??b.xMin??b.xmin??b.left);y=Number(b.y??b.yMin??b.ymin??b.top)}
+ if(relative&&w<=1.1&&h<=1.1){x*=c.width;y*=c.height;w*=c.width;h*=c.height}
+ if(![x,y,w,h].every(Number.isFinite)||w<15||h<15||w>c.width*.65||h>c.height*.90||w/h<.42||w/h>1.65)return null;
+ if(x<-.12*w||y<-.12*h||x+w>c.width+.12*w||y+h>c.height+.12*h)return null;
+ return {x,y,width:w,height:h};
+}
+function pickFace(c,found,relative){
+ const boxes=Array.from(found||[]).map(f=>faceBox(c,f.boundingBox||f.locationData?.relativeBoundingBox,relative)).filter(Boolean).sort((a,b)=>b.width*b.height-a.width*a.height);
+ // Some IDs print a tiny duplicate portrait. Use the clearly larger main
+ // portrait, but never guess between two similarly sized people.
+ if(boxes.length>1&&boxes[0].width*boxes[0].height<1.65*boxes[1].width*boxes[1].height)return null;
+ return boxes[0]||null;
+}
 function cropFace(c,b){
- const {x,y,width:w,height:h}=b;if(![x,y,w,h].every(Number.isFinite)||w<15||h<15||w>c.width*.65||h>c.height*.9)return "";
- const x0=Math.max(0,x-w*.22),y0=Math.max(0,y-h*.30),cw=Math.min(c.width-x0,w*1.44),ch=Math.min(c.height-y0,h*1.5),scale=Math.min(1,480/Math.max(cw,ch)),out=canvas(cw*scale,ch*scale);
+ if(!b)return "";
+ const {x,y,width:w,height:h}=b;
+ const x0=Math.max(0,x-w*.16),y0=Math.max(0,y-h*.23),cw=Math.min(c.width-x0,w*1.32),ch=Math.min(c.height-y0,h*1.36),scale=Math.min(1,480/Math.max(cw,ch)),out=canvas(cw*scale,ch*scale);
  try{out.getContext("2d").drawImage(c,x0,y0,cw,ch,0,0,out.width,out.height);return toPhoto(out)}finally{release(out)}
 }
-export async function scanFace(card,preferred){
+export async function scanFace(card,preferred,progress=()=>{}){
  const order=[preferred,...angles(card)].filter((x,i,a)=>Number.isFinite(x)&&a.indexOf(x)===i);
- if("FaceDetector" in window){try{const d=new window.FaceDetector({maxDetectedFaces:1});for(const angle of order){const c=rotate(card,angle);try{const faces=await timeout(d.detect(c),3000);if(faces.length===1){const photo=cropFace(c,faces[0].boundingBox);if(photo)return photo}}finally{release(c)}}}catch{}}
+ if("FaceDetector" in window){try{const d=new window.FaceDetector({maxDetectedFaces:4});for(const angle of order){const c=rotate(card,angle);try{const faces=await timeout(d.detect(c),3000),photo=cropFace(c,pickFace(c,faces,false));if(photo)return photo}finally{release(c)}}}catch{}}
  let detector;try{
   await loadScript(MP+"face_detection.js",()=>!!window.FaceDetection);
-  detector=new window.FaceDetection({locateFile:file=>MP+file});detector.setOptions({modelSelection:1,minDetectionConfidence:.60});
-  for(const angle of order){const c=rotate(card,angle);try{
-   let result;detector.onResults(r=>{result=r});await timeout(detector.send({image:c}),12000);
-   const found=result?.detections||[];if(found.length!==1)continue;
-   const b=found[0].boundingBox;if(!b)continue;
-   const rect={x:(b.xCenter-b.width/2)*c.width,y:(b.yCenter-b.height/2)*c.height,width:b.width*c.width,height:b.height*c.height};
-   const photo=cropFace(c,rect);if(photo)return photo;
-  }finally{release(c)}}
+  detector=new window.FaceDetection({locateFile:file=>MP+file});
+  // The pinned legacy library exposes the short/full model setting; accept
+  // both names used by its JS solution releases. Retry only the top two
+  // orientations on the alternate model to bound CPU use on mobile.
+  for(const model of [1,0]){
+   detector.setOptions({model:model?"full":"short",modelSelection:model,minDetectionConfidence:.50});
+   for(const angle of (model===1?order:order.slice(0,2))){
+    progress("กำลังค้นหารูปจากบัตร…");const c=rotate(card,angle);
+    try{
+     let resolveResult;const received=new Promise(resolve=>resolveResult=resolve);detector.onResults(resolveResult);
+     const [,result]=await timeout(Promise.all([detector.send({image:c}),received]),10000);
+     const photo=cropFace(c,pickFace(c,result?.detections,true));if(photo)return photo;
+    }finally{release(c)}
+   }
+  }
  }catch{}finally{if(detector)await timeout(Promise.resolve().then(()=>detector.close()),3000).catch(()=>{})}
  return "";
 }
@@ -146,6 +204,6 @@ export function manualCrop(card,{x=.25,y=.5,size=.25,angle=0}={}){
 }
 // VISITOR uses on-device OCR. No identity-card image is sent to an external OCR service.
 export async function scanLocalText(card,progress=()=>{}) {
- const result=await localOcr(card,progress);
- return {...result,status:result.text?"อ่านบัตรด้วย OCR บนอุปกรณ์แล้ว":"ไม่พบข้อความ สามารถกรอกเองได้"};
+ const result=await localOcr(card,progress,readVisitorName);
+ return {...result,status:result.name?"อ่านชื่อ–สกุลจากบัตรแล้ว":"ไม่พบชื่อ–สกุล สามารถกรอกเองได้"};
 }

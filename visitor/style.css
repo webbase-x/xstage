@@ -173,3 +173,15 @@ body.app-panel-open{overflow:hidden;overscroll-behavior:none}
 .brand-text .brand-version{font-size:10px;line-height:1;letter-spacing:0;font-weight:500;color:#e5eaf3;white-space:nowrap}
 .loading-version{font-size:.52em;letter-spacing:0;font-weight:500;color:var(--muted);white-space:nowrap}
 @media(max-width:350px){.brand-text .brand-version{font-size:9px}}
+
+/* One compact portrait row: actual card portrait or a neutral empty state. */
+.flow .portrait-panel{display:flex;align-items:center;gap:14px;padding:12px;border:1px solid #d8e2ef;border-radius:15px;background:#f7f9fc;min-width:0}
+.portrait-frame{flex:none;width:86px;height:108px;border:1px solid #c9d5e6;border-radius:10px;overflow:hidden;background:#e9eff7;color:#7891af;display:grid;place-items:center}
+.portrait-frame .card-portrait{width:100%;height:100%;object-fit:contain;display:block;background:#fff}
+.portrait-frame svg{width:44px;height:44px}
+.portrait-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.portrait-info>strong{font:600 16px/1.4 Prompt,Sarabun,Tahoma,sans-serif;color:var(--navy)}
+.portrait-actions{display:flex;flex-wrap:wrap;gap:6px}
+.portrait-actions .subtle{font-size:13px;min-height:38px;padding:7px 10px;border-radius:10px}
+.portrait-camera .camera-guide{aspect-ratio:3/4;width:56%;box-shadow:0 0 0 100vmax #0009}
+@media(max-width:350px){.flow .portrait-panel{gap:10px;padding:10px}.portrait-frame{width:70px;height:92px}}

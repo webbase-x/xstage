@@ -1,6 +1,6 @@
 import {CONFIG} from "./config.js";
-import * as Card from "./card-ocr.js";
-const APP_VERSION="v1.3.1";
+import * as Card from "./card-ocr.js?v=2";
+const APP_VERSION="v1.4.0";
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",draft:{},camera:null,cameraObserver:null,entryMethod:null,focusVisit:null,pendingJoin:null,appReady:false};
 let client,toastTimer,pollTimer,authEpoch=0;
@@ -171,10 +171,14 @@ function overview(){
  const d=state.data,own=d.visits||[],active=own.filter(v=>!v.checked_out_at);const unseen=active.filter(v=>!v.acknowledged_at).length;
  return `<main class="shell ${staff()?"":"member-shell"}">${heading(staff()?"ภาพรวมผู้มาติดต่อ":"รายการติดต่อของฉัน",roleNames[d.role],staff()?button("tab","ลงทะเบียนผู้มาติดต่อ","primary","home"):button("tab","ตั้งค่าการแจ้งเตือน","primary","notify"))}<div class="metrics"><div class="metric"><span>วันนี้</span><strong>${d.stats.today}</strong></div><div class="metric"><span>ยังอยู่ในหน่วยงาน</span><strong>${d.stats.active}</strong></div><div class="metric"><span>รอรับทราบ (ล่าสุด)</span><strong>${unseen}</strong></div></div><div class="grid"><section class="card"><div class="card-head"><h2>รายการที่กำลังติดต่อ</h2>${button("refresh","รีเฟรช","subtle")}</div><div class="list">${active.length?active.slice(0,8).map(visitCard).join(""):'<div class="empty">ยังไม่มีผู้มาติดต่อ</div>'}</div></section><section class="card stack"><h2>การแจ้งเตือน</h2><div class="status-line"><span>Web App</span>${badge(d.push_devices?`เปิดรับ ${d.push_devices} อุปกรณ์`:"ยังไม่เปิดรับ",d.push_devices?"good":"warn")}</div><div class="status-line"><span>LINE OA</span>${badge(d.line_linked?"เชื่อมต่อแล้ว":d.line.configured?"ยังไม่เชื่อมบัญชี":"ยังไม่ได้ตั้งค่า",d.line_linked?"good":"warn")}</div>${button("tab","จัดการการแจ้งเตือน","secondary full","notify")}${admin()?'<div class="hr"></div><h3>เชิญสมาชิกเข้าหน่วยงาน</h3><p class="muted small">สร้างลิงก์หรือ QR ให้สมาชิกลงทะเบียนผ่าน Google แล้วรับแจ้งเตือนได้</p>'+button("tab","เชิญสมาชิก / QR","primary full","members"):""}</section></div></main>`;
 }
+function portraitPanel(){
+ const photo=state.face;
+ return `<div id="face-slot" class="portrait-panel"><div class="portrait-frame">${photo?`<img class="card-portrait" src="data:image/jpeg;base64,${V(photo)}" alt="รูปใบหน้าจากบัตร">`:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="3" width="38" height="42" rx="8"/><circle cx="24" cy="17" r="7"/><path d="M12 37v-2a12 12 0 0 1 24 0v2"/></svg>'}</div><div class="portrait-info"><strong>รูปจากบัตร</strong><p class="small muted">${photo?"พร้อมใช้บนใบผ่าน":"ยังไม่มีรูปจากบัตร"}</p><div class="portrait-actions">${button("portrait-camera",photo?"ถ่ายรูปใหม่":"ถ่ายเฉพาะรูป","subtle")}${photo?button("portrait-remove","ลบรูป","subtle"):""}</div></div></div>`;
+}
 function checkin(){
  const d=state.draft,recipients=state.data.members.filter(m=>m.active),method=state.entryMethod;
  const title=method==="smartcard"?"เสียบบัตรประชาชน":method==="camera"?"ถ่ายรูปบัตรอื่น":"กรอกข้อมูลผู้มาติดต่อ";
- return `<main class="shell flow-shell"><section class="card flow"><div class="flowtop"><h2>${title}</h2>${button("service-cancel","ยกเลิก","subtle")}</div><form class="form" id="checkin-form"><div class="method-bar">${button("manual","กรอกเอง",method==="manual"?"primary":"subtle")}${button("smartcard","อ่านบัตรอีกครั้ง",method==="smartcard"?"primary":"subtle")}${button("camera","ถ่ายบัตรอื่น",method==="camera"?"primary":"subtle")}</div><div id="camera-slot"></div><p class="small muted" id="ocr-status" role="status">${method==="smartcard"&&!d.visitor_name?"เสียบบัตรที่เครื่องอ่าน แล้วกดอ่านบัตรอีกครั้ง":"ระบบไม่จัดเก็บภาพบัตรต้นฉบับหรือเลขประจำตัว"}</p><div id="face-slot">${state.face?`<img class="face-preview" src="data:image/jpeg;base64,${V(state.face)}" alt="รูปใบหน้าสำหรับใบผ่าน">`:""}</div><label>ข้อความจากบัตร<textarea name="visitor_name" required maxlength="1000" placeholder="วางข้อความจากบัตร หรือกรอกชื่อ–สกุล">${V(d.visitor_name||"")}</textarea></label><label>เรื่องที่ติดต่อ<input name="purpose" required maxlength="200" value="${V(d.purpose||"")}" placeholder="ระบุเรื่องที่ติดต่อ"></label><label>เลือกสมาชิกผู้รับพบ<select name="recipient_id" required><option value="">เลือกผู้รับพบ</option>${recipients.map(m=>`<option value="${V(m.user_id)}" ${d.recipient_id===m.user_id?"selected":""}>${V(m.display_name)}</option>`).join("")}</select></label><label>ทะเบียนรถ (ถ้ามี)<input name="vehicle_plate" maxlength="40" value="${V(d.vehicle_plate||"")}"></label><button class="primary full submit-pass" ${!recipients.length?"disabled":""}>บันทึกและพิมพ์ใบผ่าน</button></form></section></main>`;
+ return `<main class="shell flow-shell"><section class="card flow"><div class="flowtop"><h2>${title}</h2>${button("service-cancel","ยกเลิก","subtle")}</div><form class="form" id="checkin-form"><div class="method-bar">${button("manual","กรอกเอง",method==="manual"?"primary":"subtle")}${button("smartcard","อ่านบัตรอีกครั้ง",method==="smartcard"?"primary":"subtle")}${button("camera","ถ่ายบัตรอื่น",method==="camera"?"primary":"subtle")}</div><div id="camera-slot"></div><p class="small muted" id="ocr-status" role="status">${method==="smartcard"&&!d.visitor_name?"เสียบบัตรที่เครื่องอ่าน แล้วกดอ่านบัตรอีกครั้ง":"ระบบไม่จัดเก็บภาพบัตรต้นฉบับหรือเลขประจำตัว"}</p>${portraitPanel()}<label>ชื่อ สกุล<input type="text" name="visitor_name" required maxlength="120" value="${V(d.visitor_name||"")}" placeholder="ระบุชื่อ สกุล" autocomplete="off" spellcheck="false" autocorrect="off"></label><label>เรื่องที่ติดต่อ<input name="purpose" required maxlength="200" value="${V(d.purpose||"")}" placeholder="ระบุเรื่องที่ติดต่อ"></label><label>เลือกสมาชิกผู้รับพบ<select name="recipient_id" required><option value="">เลือกผู้รับพบ</option>${recipients.map(m=>`<option value="${V(m.user_id)}" ${d.recipient_id===m.user_id?"selected":""}>${V(m.display_name)}</option>`).join("")}</select></label><label>ทะเบียนรถ (ถ้ามี)<input name="vehicle_plate" maxlength="40" value="${V(d.vehicle_plate||"")}"></label><button class="primary full submit-pass" ${!recipients.length?"disabled":""}>บันทึกและพิมพ์ใบผ่าน</button></form></section></main>`;
 }
 function checkout(){
  return `<main class="shell flow-shell">${heading("บันทึกออกจากหน่วยงาน","สแกน QR บนใบผ่านด้วยเครื่องสแกน หรือกรอกเลขใบผ่าน")}<section class="card" style="max-width:620px"><form class="form" id="checkout-form"><label>เลขใบผ่าน<input name="pass_no" required maxlength="10" placeholder="สแกน QR หรือกรอกเลขใบผ่าน" autocomplete="off" autocapitalize="characters"></label><button class="primary full">บันทึกออก</button></form></section></main>`
@@ -216,32 +220,42 @@ function saveQr(){if(!window.qrcode||!state.invite){toast("ยังไม่ม
 function currentDraft(){const f=document.getElementById("checkin-form");if(f)state.draft={...state.draft,...Object.fromEntries(new FormData(f))};return state.draft}
 function setDraft(name,face,source){currentDraft();state.draft.visitor_name=name||"";state.face=face||"";state.source=source;render()}
 function stopCamera(){state.cameraObserver?.disconnect();state.cameraObserver=null;if(state.camera){state.camera.getTracks().forEach(t=>t.stop());state.camera=null}document.getElementById("camera-slot")?.replaceChildren()}
-async function openCamera(){
+async function openCamera(portraitOnly=false){
  currentDraft();stopCamera();
  const s=document.getElementById("camera-slot");if(!s||!navigator.mediaDevices?.getUserMedia){toast("อุปกรณ์นี้ไม่รองรับกล้อง");return}
- s.innerHTML='<section class="camera" aria-label="กล้องถ่ายรูปบัตร"><div class="camera-top"><button type="button" class="camera-icon" data-action="camera-close" aria-label="ปิดกล้อง">×</button><h2>ถ่ายรูปบัตรอื่น</h2><button type="button" class="camera-icon torch" data-action="camera-torch" aria-label="ไฟฉาย" aria-pressed="false" hidden>☀</button></div><p class="small">วางบัตรให้เต็มกรอบ · อ่านข้อความบนอุปกรณ์</p><div class="camera-preview"><video autoplay muted playsinline></video><div class="camera-guide"><svg viewBox="0 0 320 202" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M32 2H2v30 M288 2h30v30 M318 170v30h-30 M32 200H2v-30" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M150 101h20 M160 91v20" stroke="white" stroke-opacity=".45"/></svg></div></div><div class="camera-toolbar"><button type="button" class="shutter" data-action="capture" disabled aria-label="ถ่ายภาพ"><span></span></button></div></section>';
+ s.innerHTML=`<section class="camera ${portraitOnly?"portrait-camera":""}" aria-label="${portraitOnly?"กล้องถ่ายเฉพาะรูปบนบัตร":"กล้องถ่ายรูปบัตร"}"><div class="camera-top"><button type="button" class="camera-icon" data-action="camera-close" aria-label="ปิดกล้อง">×</button><h2>${portraitOnly?"ถ่ายเฉพาะรูปบนบัตร":"ถ่ายรูปบัตรอื่น"}</h2><button type="button" class="camera-icon torch" data-action="camera-torch" aria-label="ไฟฉาย" aria-pressed="false" hidden>☀</button></div><p class="small">${portraitOnly?"เลื่อนกล้องให้เฉพาะรูปบุคคลบนบัตรอยู่เต็มกรอบ ไม่ต้องถ่ายทั้งบัตร":"วางบัตรให้เต็มกรอบ · อ่านชื่อและรูปบนอุปกรณ์"}</p><div class="camera-preview"><video autoplay muted playsinline></video><div class="camera-guide"><svg viewBox="0 0 320 202" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M32 2H2v30 M288 2h30v30 M318 170v30h-30 M32 200H2v-30" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M150 101h20 M160 91v20" stroke="white" stroke-opacity=".45"/></svg></div></div><div class="camera-toolbar"><button type="button" class="shutter" data-action="capture" data-value="${portraitOnly?"portrait":"card"}" disabled aria-label="ถ่ายภาพ"><span></span></button></div></section>`;
+
  try{
   const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});
   if(!s.isConnected){stream.getTracks().forEach(t=>t.stop());return}
   state.camera=stream;const v=s.querySelector("video"),guide=s.querySelector(".camera-guide"),shot=s.querySelector('[data-action="capture"]'),track=stream.getVideoTracks()[0],torch=s.querySelector('[data-action="camera-torch"]');
   if(track?.getCapabilities?.().torch)torch.hidden=false;
-  const sync=()=>{if(!v.videoWidth||!v.videoHeight||!v.clientWidth||!v.clientHeight)return;const g=Card.guideSize(v.videoWidth,v.videoHeight),scale=Math.min(v.clientWidth/v.videoWidth,v.clientHeight/v.videoHeight);guide.style.width=(g.width*scale)+"px";guide.style.height=(g.height*scale)+"px";shot.disabled=false};
+  const sync=()=>{if(!v.videoWidth||!v.videoHeight||!v.clientWidth||!v.clientHeight)return;const g=Card.guideSize(v.videoWidth,v.videoHeight,portraitOnly),scale=Math.min(v.clientWidth/v.videoWidth,v.clientHeight/v.videoHeight);guide.style.width=(g.width*scale)+"px";guide.style.height=(g.height*scale)+"px";shot.disabled=false};
   v.addEventListener("loadeddata",sync);v.addEventListener("resize",sync);v.srcObject=stream;sync();
   if(typeof ResizeObserver!=="undefined"){state.cameraObserver=new ResizeObserver(sync);state.cameraObserver.observe(v)}
- }catch{stopCamera();toast("ไม่สามารถเปิดกล้องได้ กรุณากรอกข้อความเอง")}
+ }catch{stopCamera();toast("ไม่สามารถเปิดกล้องได้ กรุณากรอกชื่อเองหรืออ่านบัตรอีกครั้ง")}
 }
-async function capture(){
+async function capture(portraitOnly=false){
  const video=document.querySelector("#camera-slot video");if(!video?.videoWidth)return;currentDraft();let card;
+ if(portraitOnly){
+  try{const face=Card.capturePortrait(video);stopCamera();state.face=face;render();toast(face?"เพิ่มรูปจากบัตรแล้ว":"ไม่สามารถตัดรูปได้")}catch{stopCamera();toast("ถ่ายรูปไม่สำเร็จ สามารถถ่ายใหม่ได้")}
+  return;
+ }
  try{
- card=Card.captureVideo(video,true);stopCamera();const info=document.getElementById("ocr-status"),progress=t=>{if(info)info.textContent=t};
- progress("กำลังอ่านบัตรบนอุปกรณ์…");const r=await Card.scanLocalText(card,progress);
- progress((r.status||"อ่านบัตรแล้ว")+" · กำลังตรวจจับรูปใบหน้า");const face=await Card.scanFace(card,r.angle);
- setDraft(r.text,face,"OCR");toast(r.text?"อ่านบัตรเรียบร้อยแล้ว":"ไม่พบข้อความ สามารถกรอกเองได้")
- }catch{toast("อ่านข้อความไม่สำเร็จ กรุณากรอกเอง")}finally{Card.release(card)}
+  card=Card.captureVideo(video,true);stopCamera();const info=document.getElementById("ocr-status"),progress=t=>{if(info)info.textContent=t};
+  let r={name:"",angle:undefined},face="";
+  progress("กำลังอ่านชื่อ–สกุลจากบัตร…");
+  try{r=await Card.scanLocalText(card,progress)}catch{}
+  progress((r.status||"อ่านชื่อ–สกุลแล้ว")+" · กำลังค้นหารูปจากบัตร");
+  try{face=await Card.scanFace(card,r.angle,progress)}catch{}
+  // Never populate a new visitor's form with a previous visitor's photo/name.
+  setDraft(r.name,face,"OCR");
+  toast(r.name?(face?"อ่านชื่อและรูปจากบัตรแล้ว":"อ่านชื่อแล้ว · ถ่ายเฉพาะรูปได้หากต้องการ"):(face?"พบรูปจากบัตร · สามารถกรอกชื่อเองได้":"ไม่พบชื่อและรูป สามารถกรอกชื่อหรือถ่ายใหม่ได้"))
+ }catch{stopCamera();toast("อ่านบัตรไม่สำเร็จ กรุณากรอกชื่อหรือถ่ายใหม่")}finally{Card.release(card)}
 }
 async function smartcard(){
  currentDraft();stopCamera();
- try{const r=await fetch("http://127.0.0.1:8765/read-idcard?address=false",{headers:{"X-WCS":"1"},cache:"no-store",signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error();const d=await r.json();const photo=typeof d.photo==="string"&&/^[A-Za-z0-9+/]+={0,2}$/.test(d.photo)&&d.photo.length<3000000?d.photo:"";setDraft(Card.readCardText(d.full_name).text||String(d.full_name||"").slice(0,120),photo,"SMARTCARD");toast("อ่านบัตรแล้ว")}catch{toast("ไม่พบโปรแกรมอ่านบัตรที่เครื่องนี้ สามารถกรอกเองหรือใช้กล้องได้")}
+ try{const r=await fetch("http://127.0.0.1:8765/read-idcard?address=false",{headers:{"X-WCS":"1"},cache:"no-store",signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error();const d=await r.json();const photo=await Card.normalizeCardPhoto(d.photo),name=Card.normalizeVisitorName(d.full_name);setDraft(Card.cardInputSafe(name)?name:"",photo,"SMARTCARD");toast(photo?"อ่านชื่อและรูปจากบัตรแล้ว":"อ่านบัตรแล้ว · ยังไม่พบรูปจากชิป")}catch{toast("ไม่พบโปรแกรมอ่านบัตรที่เครื่องนี้ สามารถกรอกเองหรือใช้กล้องได้")}
 }
 function printPass(v,face=""){
  const pass=v.pass_no,org=state.data.org.name;
@@ -282,7 +296,7 @@ root.addEventListener("submit",e=>{
  case"create-org":{const o=await rpc("create_org",null,d);storeSet("visitor-pending-org",o.id);await bootstrap(state.session);toast("ลงทะเบียนหน่วยงานแล้ว");break}
  case"join-org":{const token=parseInvite(d.invite||"");if(!token){toast("ลิงก์เชิญไม่ถูกต้อง");return}const o=await rpc("join",null,{token,display_name:d.display_name});storeSet("visitor-pending-org",o.id);await bootstrap(state.session);toast("เข้าร่วมหน่วยงานแล้ว");break}
  case"checkin-form":{
- currentDraft();const extracted=Card.readCardText(d.visitor_name);if(!Card.cardInputSafe(extracted.text)){toast("ไม่พบชื่อหรือข้อความที่ปลอดภัยจากบัตร กรุณากรอกชื่อผู้มาติดต่อ");return}d.visitor_name=extracted.text;if(!state.draft.request_id)state.draft.request_id=crypto.randomUUID();const requestID=state.draft.request_id,face=state.face;
+ currentDraft();const name=Card.normalizeVisitorName(d.visitor_name);if(!Card.cardInputSafe(name)){toast("กรุณากรอกชื่อ สกุล โดยไม่ใส่เลขประจำตัวหรือข้อมูลอื่น");return}d.visitor_name=name;if(!state.draft.request_id)state.draft.request_id=crypto.randomUUID();const requestID=state.draft.request_id,face=state.face;
  const r=await rpc("checkin",state.org,{...d,request_id:requestID,source:state.source});
  state.draft={};state.face="";state.source="MANUAL";stopCamera();
  let sent;try{sent=await api("notify",state.org,{visit_id:r.id})}catch{toast("บันทึกแล้ว แต่ยังไม่ยืนยันการแจ้งเตือน สามารถส่งซ้ำจากประวัติได้")}
@@ -327,9 +341,11 @@ root.addEventListener("click",e=>{
  case"manual":currentDraft();stopCamera();state.entryMethod="manual";state.source="MANUAL";state.face="";render();break;
  case"smartcard":currentDraft();state.entryMethod="smartcard";render();await smartcard();break;
  case"camera":currentDraft();state.entryMethod="camera";render();await openCamera();break;
+ case"portrait-camera":if(staff()&&state.tab==="checkin")await openCamera(true);break;
+ case"portrait-remove":currentDraft();state.face="";render();break;
  case"camera-close":stopCamera();break;
  case"camera-torch":{const t=state.camera?.getVideoTracks()[0];if(t?.getCapabilities?.().torch){const on=!t.getSettings().torch;try{await t.applyConstraints({advanced:[{torch:on}]});b.setAttribute("aria-pressed",String(on))}catch{toast("เปิดไฟฉายไม่ได้")}}break}
- case"capture":await capture();break;
+ case"capture":await capture(v==="portrait");break;
  case"copy-invite":if(state.invite)await copy(CONFIG.appUrl+"#join="+state.invite.token);break;
  case"save-qr":saveQr();break;
  case"revoke":await rpc("revoke_invite",state.org,{id:v});if(state.invite?.id===v)state.invite=null;state.invites=await rpc("invites");render();toast("ยกเลิกลิงก์เชิญแล้ว");break;

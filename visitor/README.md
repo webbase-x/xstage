@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v1.3.1
+# X-Stage VISITOR · v1.4.0
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -24,3 +24,5 @@ Brand identity: the visitor pass/avatar and gold V-shaped check identify visitor
 Brand regression (offline): `node tests/brand-regression.cjs`.
 
 The current app version appears immediately after VISITOR in the header and drawer, and on the initial loading screen and document title. The installed PWA name and ID remain stable.
+
+Visitor check-in now uses one editable name field (120 characters) rather than raw OCR text. Automatic OCR fills only a plausible name; an on-device portrait detector uses the matching orientation and leaves a clear empty portrait state if no face was found. A dedicated portrait-only camera guide provides an optional retry without storing or showing the full identity card. Smart-card chip portraits are normalized locally to JPEG. The crop is held in memory for preview and the immediate printed pass only, never sent to Supabase or LINE.

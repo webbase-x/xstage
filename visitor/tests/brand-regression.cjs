@@ -14,13 +14,13 @@ assert.ok(html.includes(mark));
 assert.equal(app.split(mark).length-1,3);
 assert.ok(sw.includes(mark));
 assert.match(html,/manifest\.webmanifest\?v=130/);
-assert.match(html,/app\.js\?v=6/);
-assert.match(sw,/visitor-v1\.3\.1/);
-assert.match(app,/const APP_VERSION="v1\.3\.1"/);
-assert.match(html,/<title>X-Stage VISITOR v1\.3\.1<\/title>/);
-assert.match(html,/class="loading-version">v1\.3\.1/);
-assert.match(html,/style\.css\?v=4/);
-assert.match(sw,/style\.css\?v=4/);
+assert.match(html,/app\.js\?v=7/);
+assert.match(sw,/visitor-v1\.4\.0/);
+assert.match(app,/const APP_VERSION="v1\.4\.0"/);
+assert.match(html,/<title>X-Stage VISITOR v1\.4\.0<\/title>/);
+assert.match(html,/class="loading-version">v1\.4\.0/);
+assert.match(html,/style\.css\?v=5/);
+assert.match(sw,/style\.css\?v=5/);
 const icons = [
   ["visitor-favicon-32-r130.png",32],
   ["visitor-favicon-64-r130.png",64],
