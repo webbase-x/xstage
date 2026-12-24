@@ -14,7 +14,7 @@ assert.ok(html.includes(mark));
 assert.equal(app.split(mark).length-1,3);
 assert.ok(sw.includes(mark));
 assert.match(html,/manifest\.webmanifest\?v=130/);
-assert.match(html,/app\.js\?v=19/);
+assert.match(html,/app\.js\?v=20/);
 assert.match(sw,/visitor-v1\.8\.1/);
 assert.match(app,/const APP_VERSION="v1\.8\.1"/);
 assert.match(html,/<title>X-Stage VISITOR v1\.8\.1<\/title>/);
