@@ -75,3 +75,7 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 - Tests: `tests/card-bridge.test.mjs`, `bridge/test_core.py`, `backend/test_bridge.sql` (rollback-only, run by an operator).
 - **Not tested on Windows, macOS, a Linux desktop or with a physical reader/printer.** Android and iOS browsers cannot reach a card reader; that needs a native app, which does not exist yet. Safari is not supported.
 - การตั้งค่ากล้อง (บัตร, วิธีถ่าย, QR) อยู่ในเมนู ตั้งค่า ที่เดียว หน้าถ่ายบัตรและสแกน QR ไม่มีช่องเลือกกล้องแล้ว เจ้าหน้าที่ทุกคนเข้าเมนูตั้งค่าได้ ส่วนข้อมูลหน่วยงานเห็นเฉพาะผู้ดูแล
+
+## v1.8.1 — Auto capture on webcams
+
+- ถ่ายอัตโนมัติได้แม้ตรวจขอบบัตรได้ไม่ครบ 4 ด้าน (อย่างน้อย 2 ด้านและตัวอักษรชัด) โดยถือนิ่งประมาณ 1.5 วินาที ทดสอบด้วยภาพสังเคราะห์ ยังไม่ได้ทดสอบกับกล้องจริง

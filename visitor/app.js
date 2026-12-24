@@ -1,8 +1,8 @@
 import {CONFIG} from "./config.js";
 import * as Card from "./card-ocr.js?v=7";
-import * as Camera from "./camera-capture.js?v=2";
+import * as Camera from "./camera-capture.js?v=3";
 import * as Reader from "./card-bridge.js?v=1";
-const APP_VERSION="v1.8.0";
+const APP_VERSION="v1.8.1";
 function deviceStorage(){try{return localStorage}catch{return null}}
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,dirty:false,pendingCard:null,reader:{abort:null,key:"",status:"connecting",settings:null},pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
@@ -552,7 +552,7 @@ function startCardAuto(session){
     ctx.drawImage(v,0,0,w,h);const frame=ctx.getImageData(0,0,w,h),g=Card.guideSize(w,h),match=Camera.inspectCardFrame(frame.data,w,h,g);
     const result=session.gate.update(match,Date.now());
     if(guide)guide.classList.toggle("auto-ready",match.ready);
-    if(status)status.textContent=match.ready?(result.capture?"กำลังถ่ายบัตร…":"พบบัตรแล้ว · ถือให้นิ่ง"):(match.reason==="quality"?"ปรับแสงหรือเลื่อนกล้องให้ภาพชัด":"วางบัตรให้ขอบอยู่ในกรอบ");
+    if(status)status.textContent=result.capture?"กำลังถ่ายบัตร…":match.ready?"พบบัตรแล้ว · ถือให้นิ่ง":match.soft?"ถือบัตรให้นิ่ง · กำลังจะถ่าย":(match.reason==="quality"?"ภาพไม่ชัด ลองถอยบัตรออกจากกล้องเล็กน้อยหรือเพิ่มแสง":"วางบัตรให้ขอบอยู่ในกรอบ");
     if(result.capture){stopCardAuto();work(capture);return}
    }else session.gate.reset();
   }catch{session.gate.reset();if(status)status.textContent="สามารถกดถ่ายเองได้"}
