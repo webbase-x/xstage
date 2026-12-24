@@ -88,3 +88,10 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 
 - ปุ่ม “ดูใบผ่าน” ในประวัติ เปิดดูบนหน้าจอได้โดยไม่ต้องพิมพ์ (เฉพาะรายการล่าสุด 200 รายการที่โหลดมา ไม่มีรูปใบหน้าเพราะไม่ได้เก็บ)
 - OCR ตัดป้าย “และชื่อสกุล” ที่ติดมากับชื่อ
+
+## v1.9.0 — Google Drive (ปิดไว้จนกว่า admin จะเชื่อม)
+
+- ตั้งค่า: เปิด/ปิด OCR, เก็บรูปหน้า, รูปบัตร (ไม่เก็บ/ถมดำ), ข้อความ OCR (ชื่อในระบบ/ข้อความตัดตัวเลขและศาสนา), ลบหลัง 30/90/365 วัน
+- ต้องตั้ง Supabase secrets VISITOR_GDRIVE_CLIENT_ID และ VISITOR_GDRIVE_CLIENT_SECRET และเพิ่ม redirect URI https://xnpzkhjodokvcgzovlxx.supabase.co/functions/v1/visitor-drive
+- ไฟล์หมดอายุถูกลบตอนมีการอัปโหลดครั้งถัดไป
+- ยังไม่ได้ทดสอบกับ Google จริง และการถมดำยังไม่ได้ทดสอบกับบัตรจริง

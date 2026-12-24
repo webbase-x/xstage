@@ -1,0 +1,22 @@
+select set_config('t.uid','00000000-0000-0000-0000-000000000001',false);
+insert into auth.users values('00000000-0000-0000-0000-000000000001') on conflict do nothing;
+do $$ declare o uuid; u text:='00000000-0000-0000-0000-000000000001'; v jsonb; x jsonb;
+begin
+ perform public.visitor_action('create_org',null,'{"name":"ทดสอบ","kind":"SCHOOL","display_name":"ก"}');
+ select (public.visitor_action('bootstrap')->'organizations'->0->>'id')::uuid into o;
+ x:=public.visitor_drive_service('get',o,jsonb_build_object('user_id',u)); assert x->>'card_mode'='none' and x->>'text_mode'='name';
+ perform public.visitor_drive_service('save_settings',o,jsonb_build_object('user_id',u,'ocr_enabled',true,'card_mode','masked','text_mode','full','store_face',true,'retention_days',30));
+ perform public.visitor_drive_service('state_new',o,jsonb_build_object('user_id',u,'state_hash','h'));
+ assert public.visitor_drive_service('state_take',null,'{"state_hash":"h"}')->>'org_id'=o::text;
+ begin perform public.visitor_drive_service('state_take',null,'{"state_hash":"h"}'); raise exception 'reused'; exception when others then assert sqlerrm='invalid_state',sqlerrm; end;
+ perform public.visitor_action('service_update',o,'{"auto_print":"true","require_recipient":"false"}');
+ v:=public.visitor_action('checkin',o,jsonb_build_object('visitor_name','ข ค','purpose','x','source','MANUAL','request_id',gen_random_uuid()));
+ perform public.visitor_drive_service('claim_upload',o,jsonb_build_object('user_id',u,'visit_id',v->>'id'));
+ assert (public.visitor_drive_service('file_add',o,jsonb_build_object('user_id',u,'visit_id',v->>'id','kind','face','file_id','f1','days',30))->>'added')::boolean;
+ assert not (public.visitor_drive_service('file_add',o,jsonb_build_object('user_id',u,'visit_id',v->>'id','kind','face','file_id','f2','days',30))->>'added')::boolean;
+ assert public.visitor_drive_service('file_get',o,jsonb_build_object('user_id',u,'visit_id',v->>'id','kind','face'))->>'file_id'='f1';
+ begin perform public.visitor_drive_service('get',o,'{"user_id":"00000000-0000-0000-0000-000000000009"}'); raise exception 'stranger'; exception when insufficient_privilege then null; end;
+ assert not has_function_privilege('authenticated','public.visitor_drive_service(text,uuid,jsonb)','execute');
+ assert not has_function_privilege('anon','public.visitor_drive_service(text,uuid,jsonb)','execute');
+end $$;
+select 'DRIVE SQL PASS';
