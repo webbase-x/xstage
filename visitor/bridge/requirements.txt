@@ -1,0 +1,11 @@
+fastapi>=0.115,<1
+uvicorn>=0.34,<1
+pyscard>=2.2,<3
+pillow>=11
+qrcode>=8
+python-escpos>=3.1,<4
+pywin32>=308; sys_platform == "win32"
+python-dotenv>=1
+pystray>=0.19,<1
+cryptography>=42; sys_platform != "win32"
+keyring>=25; sys_platform != "win32"

@@ -1,10 +1,11 @@
 import {CONFIG} from "./config.js";
 import * as Card from "./card-ocr.js?v=7";
 import * as Camera from "./camera-capture.js?v=2";
-const APP_VERSION="v1.7.1";
+import * as Reader from "./card-bridge.js?v=1";
+const APP_VERSION="v1.8.0";
 function deviceStorage(){try{return localStorage}catch{return null}}
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
-const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
+const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,dirty:false,pendingCard:null,reader:{abort:null,key:"",status:"connecting",settings:null},pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
 let client,toastTimer,pollTimer,authEpoch=0;
 const cameraQueue=Camera.createCameraQueue(navigator.mediaDevices);
 const esc=(s)=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -77,7 +78,7 @@ function stopCameraPreview(){
  document.getElementById("camera-test-slot")?.replaceChildren();
 }
 async function openCameraPreview(kind,discover=false){
- if(!staff()||state.tab!=="camera-settings")return;
+ if(!staff()||state.tab!=="settings")return;
  stopCamera();const slot=document.getElementById("camera-test-slot");if(!slot)return;
  const session={kind,video:null};state.cameraPreview=session;
  slot.innerHTML=`<div class="camera-test"><strong>${discover?"ค้นหากล้อง":kind==="card"?"ทดสอบกล้องถ่ายบัตร":"ทดสอบกล้อง QR"}</strong><video id="camera-test-video" autoplay muted playsinline></video><p id="camera-test-status" class="small muted" role="status">กำลังเปิดกล้อง…</p>${button("camera-test-close","ปิดกล้องทดสอบ","subtle full")}</div>`;
@@ -92,7 +93,96 @@ async function openCameraPreview(kind,discover=false){
  }catch(e){if(state.cameraPreview===session){cameraQueue.stop();slot.querySelector("p").textContent=cameraFailure(e)}}
 }
 function cameraSettingsView(){
- return `<main class="shell flow-shell"><div class="checkout-heading"><h1>ตั้งค่ากล้อง</h1><p class="muted">จดจำกล้องและวิธีถ่ายล่าสุดบนอุปกรณ์นี้โดยอัตโนมัติ</p></div><section class="card stack camera-settings"><div class="status-line"><strong id="camera-device-count">${state.cameraDevices.length?"พบกล้อง "+state.cameraDevices.length+" ตัว":"ยังไม่พบรายการกล้อง"}</strong>${button("camera-discover","ค้นหากล้อง","subtle")}</div><label>กล้องถ่ายบัตร<select id="camera-settings-card">${cameraOptions("card")}</select></label>${button("camera-test","ทดสอบกล้องถ่ายบัตร","subtle full","card")}<label>วิธีถ่ายบัตร<select id="camera-settings-mode">${captureModeOptions()}</select></label><p class="small muted">โหมดอัตโนมัติจะถ่ายเมื่อบัตรอยู่ในกรอบ ชัดและนิ่ง หากตรวจจับไม่ได้สามารถกดถ่ายเองได้</p><div class="hr"></div><label>กล้องสแกน QR บันทึกออก<select id="camera-settings-qr">${cameraOptions("qr")}</select></label>${button("camera-test","ทดสอบกล้อง QR","subtle full","qr")}<div id="camera-test-slot"></div><p class="small muted">เปลี่ยนกล้องแล้วจะแสดงภาพทดสอบทันที หากเปิดกล้องที่เลือกไม่ได้ ให้เลือกอัตโนมัติหรือกล้องตัวอื่น</p>${button("camera-reset","คืนค่าเริ่มต้น","secondary full")}${button("tab","กลับหน้าบริการ","primary full","home")}</section></main>`;
+ return `<section class="card stack camera-settings"><h2>ตั้งค่ากล้อง</h2><p class="muted small">ตั้งค่าเฉพาะอุปกรณ์นี้ และจดจำไว้อัตโนมัติ</p><div class="status-line"><strong id="camera-device-count">${state.cameraDevices.length?"พบกล้อง "+state.cameraDevices.length+" ตัว":"ยังไม่พบรายการกล้อง"}</strong>${button("camera-discover","ค้นหากล้อง","subtle")}</div><label>กล้องถ่ายบัตร<select id="camera-settings-card">${cameraOptions("card")}</select></label>${button("camera-test","ทดสอบกล้องถ่ายบัตร","subtle full","card")}<label>วิธีถ่ายบัตร<select id="camera-settings-mode">${captureModeOptions()}</select></label><p class="small muted">โหมดอัตโนมัติจะถ่ายเมื่อบัตรอยู่ในกรอบ ชัดและนิ่ง หากตรวจจับไม่ได้สามารถกดถ่ายเองได้</p><div class="hr"></div><label>กล้องสแกน QR บันทึกออก<select id="camera-settings-qr">${cameraOptions("qr")}</select></label>${button("camera-test","ทดสอบกล้อง QR","subtle full","qr")}<div id="camera-test-slot"></div><p class="small muted">เปลี่ยนกล้องแล้วจะแสดงภาพทดสอบทันที หากเปิดกล้องที่เลือกไม่ได้ ให้เลือกอัตโนมัติหรือกล้องตัวอื่น</p>${button("camera-reset","คืนค่าเริ่มต้น","secondary full")}</section>`;
+}
+// Card reader (X-Stage VISITOR Bridge)
+// Desktop systems only. iPadOS reports itself as a Mac but has a touch screen.
+const onDesktop=()=>/Windows|Macintosh|X11|Linux/.test(navigator.userAgent)&&!/Android|iPhone|iPad|iPod/.test(navigator.userAgent)&&!(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+function readerLink(){try{return JSON.parse(localGet("visitor-bridge")||"null")}catch{return null}}
+function readerPref(name){return localGet("visitor-reader-"+name)!=="off"}
+function sound(kind){if(readerPref("sound"))Reader.beep(kind)}
+const activeLink=()=>{const l=readerLink();return l&&staff()&&l.org===state.org&&l.user===state.session?.user?.id?l:null};
+function setReaderStatus(status){
+ state.reader.status=status;const chip=document.getElementById("reader-chip");if(chip)chip.textContent=Reader.STATUS[status]||status;
+}
+function stopReader(){state.reader.abort?.abort();state.reader.abort=null;state.reader.key="";state.reader.settings=null;clearPendingCard()}
+function syncReader(){
+ const link=activeLink();
+ if(!link){if(state.reader.abort)stopReader();return}
+ if(state.reader.key===link.key)return;
+ stopReader();state.reader.key=link.key;state.reader.abort=new AbortController();setReaderStatus("connecting");
+ const signal=state.reader.abort.signal;
+ Reader.listen({key:link.key,signal,onStatus:status=>{if(status==="error"&&state.reader.status!=="error")sound("error");setReaderStatus(status);if(status==="unpaired")localSet("visitor-bridge",null)},onEvent:e=>onCard(e,link,signal).catch(err=>{sound("error");toast(msg(err))})});
+}
+async function releaseReader(){
+ const link=readerLink();stopReader();if(!link)return;localSet("visitor-bridge",null);
+ if(state.session&&client)await client.rpc("visitor_bridge_manage",{p_action:"revoke",p_org:null,p_data:{id:link.device}}).catch(()=>{});
+ await Reader.request("/unpair",{key:link.key,body:{},timeout:4000}).catch(()=>{});
+}
+const stillInside=name=>!!name&&(state.data?.visits||[]).some(v=>v.visitor_name===name&&!v.checked_out_at);
+function canInterrupt(){return !state.working&&!state.dirty&&!state.panel&&!state.cardCameraSession&&(state.tab!=="checkin"||!currentDraft().visitor_name&&!state.face)}
+function clearPendingCard(){state.pendingCard=null;const b=document.getElementById("card-banner");if(b){b.hidden=true;b.innerHTML=""}}
+function holdCard(e){
+ state.pendingCard=e;const b=document.getElementById("card-banner");if(!b)return;
+ b.innerHTML=`<span>มีบัตรรอดำเนินการ: ${V(e.name||"ไม่พบชื่อ")}</span>${button("card-open","ดำเนินการ","primary")}${button("card-drop","ข้าม","subtle")}`;b.hidden=false;
+}
+function openCard(e){
+ clearPendingCard();stopCamera();clearCardCapture();state.dirty=false;
+ state.draft={request_id:e.id,visitor_name:e.name};state.face=e.photo||"";state.source="SMARTCARD";state.entryMethod="smartcard";state.tab="checkin";render();
+}
+async function onCard(e,link,signal){
+ if(e.type==="queue_rejected"){sound("error");toast("มีรายการที่พักไว้ส่งไม่สำเร็จ กรุณาตรวจประวัติ");return}
+ if(e.queued){sound("error");toast("อินเทอร์เน็ตขัดข้อง — พักรายการไว้ รอส่งข้อมูล");return}
+ const claim=await Reader.request("/claim",{key:link.key,body:{id:e.id}});
+ if(!claim.ok||signal.aborted)return;
+ sound("read");
+ const org=state.org;await reloadData(false);if(signal.aborted||state.org!==org)return;
+ const name=Card.normalizeVisitorName(e.name);e.name=Card.cardInputSafe(name)?name:"";
+ if(e.saved){
+  if(e.duplicate){sound("error");toast("บุคคลนี้ยังไม่ได้บันทึกออก ไม่บันทึกซ้ำ");return}
+  sound("saved");toast("บันทึกแล้ว · ใบผ่าน "+e.pass_no);
+  const v=state.data.visits.find(v=>v.id===e.visit_id);
+  if(v&&autoPrint()&&!e.printed)printPass(v,e.photo);
+ }else{
+  if(stillInside(e.name)){sound("error");toast("บุคคลนี้ยังไม่ได้บันทึกออก ไม่บันทึกซ้ำ");return}
+  if(!needRecipient()&&e.name)await saveCard(e);
+  else if(readerPref("open")&&canInterrupt())openCard(e);
+  else{holdCard(e);toast("อ่านบัตรแล้ว กดดำเนินการเมื่อพร้อม")}
+  return;
+ }
+ if(["home","overview","history"].includes(state.tab)&&!state.dirty&&!state.working)render();
+}
+// Saves without leaving the current page, so unsaved input elsewhere is kept.
+async function saveCard(e){
+ const org=state.org,r=await rpc("checkin",org,{visitor_name:e.name,purpose:"ไม่ระบุ",source:"SMARTCARD",auto:true,request_id:e.id});
+ if(r.duplicate||r.existing){toast("บันทึกรายการนี้ไว้แล้ว ไม่บันทึกซ้ำ");return}
+ sound("saved");toast("บันทึกแล้ว · ใบผ่าน "+r.pass_no);await reloadData(false);
+ const v=state.data.visits.find(v=>v.id===r.id);if(v&&autoPrint())printPass(v,e.photo);
+ if(["home","overview","history"].includes(state.tab)&&!state.dirty)render();
+}
+async function pairReader(code){
+ const org=state.org,user=state.session.user.id;
+ const {data,error}=await client.rpc("visitor_bridge_manage",{p_action:"pair",p_org:org,p_data:{label:"Desktop"}});if(error)throw error;
+ try{
+  const r=await Reader.request("/pair",{body:{code,token:data.token,device_id:data.id},timeout:15000});
+  localSet("visitor-bridge",JSON.stringify({key:r.key,device:data.id,org,user}));
+ }catch{await client.rpc("visitor_bridge_manage",{p_action:"revoke",p_org:null,p_data:{id:data.id}});toast("จับคู่ไม่สำเร็จ ตรวจว่าเปิด Bridge และรหัสถูกต้อง");return}
+ toast("จับคู่เครื่องอ่านบัตรแล้ว");render();await loadReaderSettings();
+}
+async function loadReaderSettings(changes){
+ const link=activeLink();if(!link)return;
+ try{state.reader.settings=await Reader.request("/settings",{key:link.key,body:changes,timeout:8000})}catch{state.reader.settings=null;toast("ติดต่อ Bridge ไม่ได้")}
+ if(state.tab==="reader-settings")render();
+}
+function readerSettingsView(){
+ const link=activeLink(),s=state.reader.settings;
+ const toggle=(name,on,title,detail="")=>`<label class="switch-row"><span><strong>${title}</strong>${detail?`<small class="muted">${detail}</small>`:""}</span><input type="checkbox" role="switch" name="${name}" ${on?"checked":""}><em aria-hidden="true"></em></label>`;
+ const local=toggle("open",readerPref("open"),"แสดงหน้าลงทะเบียนเมื่ออ่านบัตร","ใช้เมื่อต้องเลือกผู้เข้าพบ")+toggle("sound",readerPref("sound"),"แจ้งเตือนด้วยเสียง");
+ let body;
+ if(!onDesktop())body='<p class="notice warn">โทรศัพท์และแท็บเล็ต (Android, iOS) เชื่อมเครื่องอ่านบัตรผ่านเบราว์เซอร์ไม่ได้ ใช้ “ถ่ายรูปบัตรอื่น” หรือกรอกเอง หรือเสียบเครื่องอ่านที่คอมพิวเตอร์ซึ่งติดตั้ง Bridge</p>';
+ else if(!link)body=`<p class="muted">เปิด X-Stage VISITOR Bridge แล้วคลิกไอคอนที่ System Tray เพื่อดูรหัสจับคู่</p><form class="form" id="bridge-pair"><label>รหัสจับคู่ 6 หลัก<input name="code" required pattern="[0-9]{6}" inputmode="numeric" autocomplete="off"></label><button class="primary full">จับคู่</button></form><a class="secondary" href="./downloads/X-Stage-VISITOR-Bridge.zip" download>ดาวน์โหลด Bridge (Windows / macOS / Linux)</a><p class="small muted">ใช้ Chrome หรือ Edge · Safari ไม่รองรับ</p>`;
+ else body=`<form class="form" id="reader-settings">${s?toggle("auto_read",s.auto_read,"อ่านบัตรอัตโนมัติ")+toggle("background",s.background,"ทำงานเบื้องหลัง","Bridge บันทึกเองเมื่อไม่ต้องเลือกผู้เข้าพบ")+toggle("autostart",s.autostart,"เริ่มพร้อมเครื่อง")+`<label>เครื่องอ่านบัตร<select name="reader"><option value="">อัตโนมัติ (เครื่องแรก)</option>${s.readers.map(r=>`<option ${r===s.reader?"selected":""}>${V(r)}</option>`).join("")}</select></label><p class="small muted">เชื่อมต่อใหม่อัตโนมัติเมื่อเครื่องอ่านกลับมา${s.queued?" · รอส่ง "+s.queued+" รายการ":""}</p>`:'<p class="muted">ยังติดต่อ Bridge ไม่ได้</p>'}${local}</form>${button("reader-reload","โหลดการตั้งค่า Bridge","subtle full")}${button("reader-test","ทดสอบเครื่องอ่านบัตร","secondary full")}${button("reader-unpair","ยกเลิกการจับคู่","danger full")}`;
+ return `<main class="shell flow-shell">${heading("ตั้งค่าเครื่องอ่านบัตร","ตั้งค่าเฉพาะคอมพิวเตอร์เครื่องนี้")}<section class="card stack">${body}</section></main>`;
 }
 function parseInvite(value){try{if(/^[a-f0-9]{64}$/.test(value.trim()))return value.trim();const u=new URL(value);if(u.origin!==new URL(CONFIG.appUrl).origin||u.pathname!==new URL(CONFIG.appUrl).pathname)return null;const t=new URLSearchParams(u.hash.substring(1)).get("join");return t&&/^[a-f0-9]{64}$/.test(t)?t:null}catch{return null}}
 function readEntry(){
@@ -134,7 +224,7 @@ async function reloadData(renderNow=true){
 }
 async function bootstrap(session){
  clearCardCapture();const epoch=++authEpoch;if(state.session?.user?.id!==session?.user?.id){state.draft={};state.face="";state.entryMethod=null;state.source="MANUAL"}state.session=session;state.data=null;state.orgs=[];state.checkoutResult=null;stopCamera();state.invite=null;state.lineCode=null;
- if(!session){state.org=null;state.appReady=true;render();return}
+ if(!session){await releaseReader();state.org=null;state.appReady=true;render();return}
  try{
   if(state.pendingJoin){
    try{const j=await rpc("join",null,{token:state.pendingJoin,display_name:displayName()});if(epoch!==authEpoch)return;storeSet("visitor-pending-org",j.id);state.pendingJoin=null;storeSet("visitor-pending-invite",null);toast("เข้าร่วมหน่วยงานเรียบร้อยแล้ว")}
@@ -160,12 +250,13 @@ async function bootstrap(session){
   state.appReady=true;render();
  }catch(e){if(epoch!==authEpoch)return;state.appReady=true;state.org=null;state.data=null;render();toast(msg(e))}
 }
-async function selectOrg(id){if(!state.orgs.some(o=>o.id===id))return;stopCamera();clearCardCapture();state.org=id;localSet("visitor-current-org",id);state.data=null;state.tab="home";state.invite=null;state.lineCode=null;state.draft={};state.face="";state.entryMethod=null;state.source="MANUAL";state.focusVisit=null;state.checkoutResult=null;storeSet("visitor-pending-visit",null);await reloadData()}
+async function selectOrg(id){if(!state.orgs.some(o=>o.id===id))return;if(id!==state.org)await releaseReader();stopCamera();clearCardCapture();state.org=id;localSet("visitor-current-org",id);state.data=null;state.tab="home";state.invite=null;state.lineCode=null;state.draft={};state.face="";state.entryMethod=null;state.source="MANUAL";state.focusVisit=null;state.checkoutResult=null;storeSet("visitor-pending-visit",null);await reloadData()}
 async function signIn(){
  if(!client){toast("โหลดระบบเข้าสู่ระบบไม่สำเร็จ กรุณารีเฟรช");return}
  const {error}=await client.auth.signInWithOAuth({provider:"google",options:{redirectTo:CONFIG.appUrl,queryParams:{prompt:"select_account"}}});if(error)throw error;
 }
 async function signOut(){
+ await releaseReader();
  stopCamera();clearCardCapture();state.draft={};state.face="";state.entryMethod=null;state.source="MANUAL";
  try{const reg=await navigator.serviceWorker?.getRegistration(CONFIG.appUrl);const sub=await reg?.pushManager?.getSubscription();if(sub){await rpc("push_disable_device",null,{endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe().catch(()=>{})}}catch{}
  localSet("visitor-push-owner",null);storeSet("visitor-service-method",null);storeSet("visitor-pending-checkout",null);state.pendingCheckout=null;state.checkoutResult=null;await client.auth.signOut({scope:"local"});state.org=null;state.data=null;state.session=null;state.appReady=true;render()
@@ -205,10 +296,10 @@ function navigationIcon(id){return `<svg viewBox="0 0 24 24" fill="none" stroke=
 function header(){
  if(!state.session)return `<header class="top"><div class="top-inner public-header">${brand()}<button class="header-action" data-action="login">${googleIcon} เข้าสู่ระบบด้วย Google</button></div></header>`;
  const orgName=state.data?.org?.name||state.orgs.find(o=>o.id===state.org)?.name||"ยังไม่ได้เลือกหน่วยงาน";
- return `<header class="top"><div class="top-inner compact-header"><button class="header-icon menu-trigger" id="menu-trigger" type="button" data-action="panel-toggle" data-value="menu" aria-label="เปิดเมนู" aria-controls="menu-panel" aria-expanded="false" aria-haspopup="dialog">${navigationIcon("menu")}</button>${brand()}<div class="header-title" title="${V(orgName)}"><strong>${V(orgName)}</strong></div><button class="header-icon profile-trigger" id="profile-trigger" type="button" data-action="panel-toggle" data-value="profile" aria-label="บัญชีผู้ใช้" aria-controls="profile-panel" aria-expanded="false" aria-haspopup="dialog">${navigationIcon("user")}</button></div></header>${headerPanels()}`;
+ return `<header class="top"><div class="top-inner compact-header"><button class="header-icon menu-trigger" id="menu-trigger" type="button" data-action="panel-toggle" data-value="menu" aria-label="เปิดเมนู" aria-controls="menu-panel" aria-expanded="false" aria-haspopup="dialog">${navigationIcon("menu")}</button>${brand()}<div class="header-title" title="${V(orgName)}"><strong>${V(orgName)}</strong>${activeLink()?`<small id="reader-chip" role="status">${V(Reader.STATUS[state.reader.status]||"")}</small>`:""}</div><button class="header-icon profile-trigger" id="profile-trigger" type="button" data-action="panel-toggle" data-value="profile" aria-label="บัญชีผู้ใช้" aria-controls="profile-panel" aria-expanded="false" aria-haspopup="dialog">${navigationIcon("user")}</button></div></header>${headerPanels()}`;
 }
 function nav(){
- const tabs=!state.data?[["onboarding","ลงทะเบียนหรือเข้าร่วมหน่วยงาน","org"]]:staff()?[["home","หน้าบริการ"],["overview","ภาพรวม"],["checkout","บันทึกออก"],["history","ประวัติ"],["notify","แจ้งเตือน"],["camera-settings","ตั้งค่ากล้อง","camera"],...(admin()?[["members","สมาชิก"],["departments","ฝ่ายและผู้รับพบ","org"],["service-settings","ตั้งค่าการให้บริการ","settings"],["settings","ตั้งค่า"]]:[])]:[["home","ผู้มาติดต่อของฉัน"],["history","ประวัติ"],["notify","แจ้งเตือน"]];
+ const tabs=!state.data?[["onboarding","ลงทะเบียนหรือเข้าร่วมหน่วยงาน","org"]]:staff()?[["home","หน้าบริการ"],["overview","ภาพรวม"],["checkout","บันทึกออก"],["history","ประวัติ"],["notify","แจ้งเตือน"],["reader-settings","ตั้งค่าเครื่องอ่านบัตร","settings"],["settings","ตั้งค่า"],...(admin()?[["members","สมาชิก"],["departments","ฝ่ายและผู้รับพบ","org"],["service-settings","ตั้งค่าการให้บริการ","settings"]]:[])]:[["home","ผู้มาติดต่อของฉัน"],["history","ประวัติ"],["notify","แจ้งเตือน"]];
  return `<nav class="drawer-nav" aria-label="เมนูหลัก">${tabs.map(([id,label,icon])=>{const active=state.tab===id||id==="home"&&state.tab==="checkin";return `<button type="button" data-action="tab" data-value="${id}" class="drawer-link ${active?"active":""}" ${active?'aria-current="page"':""}>${navigationIcon(icon||id)}<span>${label}</span>${navigationIcon("chevron")}</button>`}).join("")}</nav>`;
 }
 function headerPanels(){
@@ -342,7 +433,7 @@ async function openCheckoutScanner(){
  const slot=document.getElementById("checkout-scanner-slot");if(!slot)return;
  const scan={org:state.org,epoch:authEpoch,video:null,canvas:null,stream:null,timer:null};
  state.checkoutScanner=scan;
- slot.innerHTML=`<div class="checkout-camera"><label class="small">กล้องสแกน QR<select id="checkout-camera-choice">${cameraOptions("qr")}</select></label><div class="checkout-video-frame"><video id="checkout-video" autoplay muted playsinline></video><div class="checkout-target" aria-hidden="true"></div></div><p id="checkout-active-camera" class="small muted" role="status">กำลังเลือกกล้อง…</p><p id="checkout-camera-status" class="small muted" role="status">กำลังเปิดกล้อง กรุณาอนุญาตการใช้งานกล้อง</p>${button("checkout-camera-close","ปิดกล้อง","subtle full")}</div>`;
+ slot.innerHTML=`<div class="checkout-camera"><div class="checkout-video-frame"><video id="checkout-video" autoplay muted playsinline></video><div class="checkout-target" aria-hidden="true"></div></div><p id="checkout-active-camera" class="small muted" role="status">กำลังเลือกกล้อง…</p><p id="checkout-camera-status" class="small muted" role="status">กำลังเปิดกล้อง กรุณาอนุญาตการใช้งานกล้อง</p>${button("checkout-camera-close","ปิดกล้อง","subtle full")}</div>`;
  scan.video=document.getElementById("checkout-video");scan.canvas=document.createElement("canvas");
  const status=()=>document.getElementById("checkout-camera-status");
  const active=()=>state.checkoutScanner===scan&&state.org===scan.org&&authEpoch===scan.epoch&&state.tab==="checkout"&&staff();
@@ -379,7 +470,7 @@ async function openCheckoutScanner(){
    scan.timer=setTimeout(tick,160);
   };
   scan.timer=setTimeout(tick,100);
- }catch(e){if(active()){cameraQueue.stop();clearTimeout(scan.timer);scan.video.srcObject=null;document.getElementById("checkout-active-camera").textContent=cameraFailure(e);if(status())status().textContent="เลือกกล้องใหม่หรือกรอกเลขใบผ่านได้"}}
+ }catch(e){if(active()){cameraQueue.stop();clearTimeout(scan.timer);scan.video.srcObject=null;document.getElementById("checkout-active-camera").textContent=cameraFailure(e);if(status())status().textContent="เปลี่ยนกล้องได้ที่เมนูตั้งค่า หรือกรอกเลขใบผ่านได้"}}
 }
 function historyView(){return `<main class="shell">${heading(staff()?"ประวัติผู้มาติดต่อ":"ผู้มาติดต่อของฉัน","รายการล่าสุดสูงสุด 200 รายการ",button("refresh","รีเฟรช","subtle"))}<section class="card"><label>ค้นหาชื่อ เรื่องที่ติดต่อ หรือเลขใบผ่าน<input id="history-filter" placeholder="ค้นหารายการ"></label><div id="history-list" class="list" style="margin-top:16px">${state.data.visits.length?state.data.visits.map(visitCard).join(""):'<div class="empty">ยังไม่มีรายการ</div>'}</div></section></main>`}
 function inviteHtml(){
@@ -410,7 +501,8 @@ function serviceSettings(){
 }
 function settingsView(){
  const d=state.data;
- return `<main class="shell">${heading("ตั้งค่าหน่วยงาน","กำหนดช่องทางแจ้งเตือนและเชื่อม LINE Official Account")}<div class="grid equal"><section class="card stack"><h2>ข้อมูลหน่วยงาน</h2><form class="form" id="org-settings"><label>ชื่อหน่วยงาน<input name="name" required minlength="2" maxlength="120" value="${V(d.org.name)}"></label><label>ช่องทางแจ้งเตือน<select name="notify_mode">${[["BOTH","Web App และ LINE OA"],["WEB","Web App เท่านั้น"],["LINE","LINE OA เท่านั้น"],["FALLBACK","Web App ก่อน หากไม่สำเร็จใช้ LINE OA"]].map(([v,l])=>`<option value="${v}" ${d.org.notify_mode===v?"selected":""}>${l}</option>`).join("")}</select></label><button class="primary full">บันทึกการตั้งค่า</button></form><p class="small muted">ข้อความบนหน้าจอล็อกและ LINE จะแจ้งว่ามีผู้มาติดต่อ โดยไม่แสดงชื่อหรือข้อมูลบัตร ผู้รับพบเปิดแอปเพื่อดูรายละเอียด</p></section><section class="card stack"><div class="card-head"><h2>LINE Official Account</h2>${badge(d.line.configured?"ตั้งค่าแล้ว":"ยังไม่ได้ตั้งค่า",d.line.configured?"good":"warn")}</div>${d.line.configured?`<p><strong>${V(d.line.bot_name)}</strong> · ${V(d.line.basic_id)}</p>`:""}<p class="small muted">ใช้ OA ของหน่วยงานคุณเอง เปิด Messaging API ใน LINE Developers และนำ Channel access token กับ Channel secret มากรอก ระบบจัดเก็บแบบเข้ารหัสฝั่งเซิร์ฟเวอร์</p><form class="form" id="line-settings"><label>Channel access token<input type="password" name="token" autocomplete="off" required minlength="20" maxlength="3000"></label><label>Channel secret<input type="password" name="secret" autocomplete="off" required minlength="16" maxlength="300"></label><button class="primary full">ตรวจสอบและบันทึก LINE OA</button></form><div class="notice">นำ Webhook URL นี้ไปใส่ใน LINE Developers แล้วเปิด Use webhook และกด Verify</div><div class="link-box">${V(webhook())}</div>${button("copy-webhook","คัดลอก Webhook URL","secondary full")}<a href="https://developers.line.biz/console/" target="_blank" rel="noopener noreferrer">เปิด LINE Developers ↗</a></section></div></main>`
+ if(!admin())return `<main class="shell">${heading("ตั้งค่า","การตั้งค่าของอุปกรณ์นี้")}${cameraSettingsView()}</main>`;
+ return `<main class="shell">${heading("ตั้งค่า","กล้อง ช่องทางแจ้งเตือน และ LINE Official Account")}<div class="grid equal">${cameraSettingsView()}<section class="card stack"><h2>ข้อมูลหน่วยงาน</h2><form class="form" id="org-settings"><label>ชื่อหน่วยงาน<input name="name" required minlength="2" maxlength="120" value="${V(d.org.name)}"></label><label>ช่องทางแจ้งเตือน<select name="notify_mode">${[["BOTH","Web App และ LINE OA"],["WEB","Web App เท่านั้น"],["LINE","LINE OA เท่านั้น"],["FALLBACK","Web App ก่อน หากไม่สำเร็จใช้ LINE OA"]].map(([v,l])=>`<option value="${v}" ${d.org.notify_mode===v?"selected":""}>${l}</option>`).join("")}</select></label><button class="primary full">บันทึกการตั้งค่า</button></form><p class="small muted">ข้อความบนหน้าจอล็อกและ LINE จะแจ้งว่ามีผู้มาติดต่อ โดยไม่แสดงชื่อหรือข้อมูลบัตร ผู้รับพบเปิดแอปเพื่อดูรายละเอียด</p></section><section class="card stack"><div class="card-head"><h2>LINE Official Account</h2>${badge(d.line.configured?"ตั้งค่าแล้ว":"ยังไม่ได้ตั้งค่า",d.line.configured?"good":"warn")}</div>${d.line.configured?`<p><strong>${V(d.line.bot_name)}</strong> · ${V(d.line.basic_id)}</p>`:""}<p class="small muted">ใช้ OA ของหน่วยงานคุณเอง เปิด Messaging API ใน LINE Developers และนำ Channel access token กับ Channel secret มากรอก ระบบจัดเก็บแบบเข้ารหัสฝั่งเซิร์ฟเวอร์</p><form class="form" id="line-settings"><label>Channel access token<input type="password" name="token" autocomplete="off" required minlength="20" maxlength="3000"></label><label>Channel secret<input type="password" name="secret" autocomplete="off" required minlength="16" maxlength="300"></label><button class="primary full">ตรวจสอบและบันทึก LINE OA</button></form><div class="notice">นำ Webhook URL นี้ไปใส่ใน LINE Developers แล้วเปิด Use webhook และกด Verify</div><div class="link-box">${V(webhook())}</div>${button("copy-webhook","คัดลอก Webhook URL","secondary full")}<a href="https://developers.line.biz/console/" target="_blank" rel="noopener noreferrer">เปิด LINE Developers ↗</a></section></div></main>`
 }
 function notifications(){
  const d=state.data,ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1,standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
@@ -419,6 +511,7 @@ function notifications(){
 function account(){const me=state.data.members.find(m=>m.user_id===state.session.user.id);return `<main class="shell">${heading("บัญชีของฉัน",roleNames[state.data.role])}<section class="card stack" style="max-width:620px"><div class="profile-row"><span class="profile-avatar">${V(displayName().slice(0,1))}</span><div><strong>${V(displayName())}</strong><div class="small muted">${V(state.session.user.email||"")}</div></div></div><form class="form" id="profile-form"><label>ชื่อที่แสดงในหน่วยงาน<input name="display_name" required maxlength="120" value="${V(me?.display_name||displayName())}"></label><button class="primary full">บันทึกชื่อ</button></form>${button("new-org","สร้างหรือเข้าร่วมหน่วยงานอื่น","secondary full")}${button("logout","ออกจากระบบเฉพาะ VISITOR","subtle full")}</section></main>`}
 function render(){
  if(!state.appReady)return;
+ syncReader();
  if(state.checkoutScanner)stopCheckoutScanner();
  if(state.cardCameraSession||state.cameraPreview)stopCamera();
  if(state.panel)setPanel(null,false);
@@ -426,7 +519,7 @@ function render(){
  if(!state.org||state.tab==="onboarding"){root.innerHTML=header()+onboarding()+'<div id="busy-layer" class="busy"></div>';if(state.working)document.getElementById("busy-layer")?.classList.add("show");return}
  if(!state.data){root.innerHTML=header()+'<main class="loading"><p role="status">กำลังโหลดหน่วยงาน…</p></main>';return}
  let body;
- switch(state.tab){case"overview":body=staff()?overview():home();break;case"checkin":body=staff()?checkin():home();break;case"checkout":body=staff()?checkout():home();break;case"history":body=historyView();break;case"members":body=admin()?membersView():home();break;case"departments":body=admin()?departmentsView():home();break;case"settings":body=admin()?settingsView():home();break;case"service-settings":body=admin()?serviceSettings():home();break;case"camera-settings":body=staff()?cameraSettingsView():home();break;case"notify":body=notifications();break;case"account":body=account();break;default:body=home()}
+ switch(state.tab){case"overview":body=staff()?overview():home();break;case"checkin":body=staff()?checkin():home();break;case"checkout":body=staff()?checkout():home();break;case"history":body=historyView();break;case"members":body=admin()?membersView():home();break;case"departments":body=admin()?departmentsView():home();break;case"settings":body=staff()?settingsView():home();break;case"service-settings":body=admin()?serviceSettings():home();break;case"notify":body=notifications();break;case"reader-settings":body=staff()?readerSettingsView():home();break;case"account":body=account();break;default:body=home()}
  root.innerHTML=header()+body+'<div id="busy-layer" class="busy"></div>';
  if(state.working)document.getElementById("busy-layer")?.classList.add("show");
 }
@@ -478,7 +571,7 @@ async function openCamera(){
  currentDraft();stopCamera();
  const s=document.getElementById("camera-slot");if(!s||!navigator.mediaDevices?.getUserMedia){toast("อุปกรณ์นี้ไม่รองรับกล้อง");return}
  const session={video:null,guide:null,canvas:null,gate:null,timer:null};state.cardCameraSession=session;
- s.innerHTML=`<section class="camera" aria-label="กล้องถ่ายรูปบัตร"><div class="camera-top"><button type="button" class="camera-icon" data-action="camera-close" aria-label="ปิดกล้อง">×</button><h2>ถ่ายรูปบัตรอื่น</h2><button type="button" class="camera-icon torch" data-action="camera-torch" aria-label="ไฟฉาย" aria-pressed="false" hidden>☀</button></div><div class="card-camera-controls"><label>กล้อง<select id="card-camera-choice">${cameraOptions("card")}</select></label><label>วิธีถ่าย<select id="card-capture-mode">${captureModeOptions()}</select></label></div><p class="small" id="card-orientation-hint">วางบัตรให้เต็มกรอบ · หากถือมือถือแนวตั้ง ให้หันด้านบนของบัตรไปทางขวา →</p><div class="camera-preview"><video autoplay muted playsinline></video><div class="camera-guide"><svg viewBox="0 0 320 202" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M32 2H2v30 M288 2h30v30 M318 170v30h-30 M32 200H2v-30" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M150 101h20 M160 91v20" stroke="white" stroke-opacity=".45"/></svg></div></div><p id="card-active-camera" class="small" role="status">กำลังเลือกกล้อง…</p><p id="card-auto-status" class="small" role="status">กำลังเปิดกล้อง…</p><div class="camera-toolbar"><button type="button" class="shutter" data-action="capture" disabled aria-label="ถ่ายภาพ"><span></span></button><span class="camera-manual-label">กดถ่ายเองได้เสมอ</span></div></section>`;
+ s.innerHTML=`<section class="camera" aria-label="กล้องถ่ายรูปบัตร"><div class="camera-top"><button type="button" class="camera-icon" data-action="camera-close" aria-label="ปิดกล้อง">×</button><h2>ถ่ายรูปบัตรอื่น</h2><button type="button" class="camera-icon torch" data-action="camera-torch" aria-label="ไฟฉาย" aria-pressed="false" hidden>☀</button></div><p class="small" id="card-orientation-hint">วางบัตรให้เต็มกรอบ · หากถือมือถือแนวตั้ง ให้หันด้านบนของบัตรไปทางขวา →</p><div class="camera-preview"><video autoplay muted playsinline></video><div class="camera-guide"><svg viewBox="0 0 320 202" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M32 2H2v30 M288 2h30v30 M318 170v30h-30 M32 200H2v-30" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M150 101h20 M160 91v20" stroke="white" stroke-opacity=".45"/></svg></div></div><p id="card-active-camera" class="small" role="status">กำลังเลือกกล้อง…</p><p id="card-auto-status" class="small" role="status">กำลังเปิดกล้อง…</p><div class="camera-toolbar"><button type="button" class="shutter" data-action="capture" disabled aria-label="ถ่ายภาพ"><span></span></button><span class="camera-manual-label">กดถ่ายเองได้เสมอ</span></div></section>`;
 
  // Prepare the models while permission and framing are in progress.
  state.ocrPreparation=Card.prepareLocalOcr();state.portraitPreparation=Card.preparePortrait();
@@ -492,7 +585,7 @@ async function openCamera(){
   v.addEventListener("loadeddata",sync);v.addEventListener("resize",sync);v.srcObject=stream;sync();
   if(typeof ResizeObserver!=="undefined"){state.cameraObserver=new ResizeObserver(sync);state.cameraObserver.observe(v)}
   rememberCamera("card",result);s.querySelector("#card-active-camera").textContent=cameraStatus(result);refreshCameras().catch(()=>{});updateCardCaptureMode();
- }catch(e){if(state.cardCameraSession===session){cameraQueue.stop();state.camera=null;state.ocrPreparation?.dispose();state.portraitPreparation?.dispose();state.ocrPreparation=null;state.portraitPreparation=null;s.querySelector("#card-active-camera").textContent=cameraFailure(e);s.querySelector("#card-auto-status").textContent="เลือกกล้องใหม่หรือปิดเพื่อกรอกชื่อเอง"}}
+ }catch(e){if(state.cardCameraSession===session){cameraQueue.stop();state.camera=null;state.ocrPreparation?.dispose();state.portraitPreparation?.dispose();state.ocrPreparation=null;state.portraitPreparation=null;s.querySelector("#card-active-camera").textContent=cameraFailure(e);s.querySelector("#card-auto-status").textContent="เปลี่ยนกล้องได้ที่เมนูตั้งค่า หรือปิดเพื่อกรอกชื่อเอง"}}
 }
 async function capture(){
  const video=document.querySelector("#camera-slot video");if(!video?.videoWidth)return;currentDraft();let card;
@@ -568,13 +661,13 @@ async function pushEnable(){
 }
 async function pushDisable(){const reg=await getReg(),sub=await reg.pushManager.getSubscription();if(sub)await rpc("push_disable",state.org,{endpoint:sub.endpoint});toast("ปิดรับแจ้งเตือนหน่วยงานนี้แล้ว");await reloadData()}
 async function pushTest(){const reg=await getReg(),sub=await reg.pushManager.getSubscription();if(!sub){toast("ยังไม่ได้เปิดรับการแจ้งเตือน");return}const result=await api("test_push",state.org,{endpoint:sub.endpoint});toast(result.sent?"ส่งทดสอบแล้ว":statusNames[result.status]||"ส่งทดสอบไม่สำเร็จ")}
-async function switchTab(tab){if(!["home","overview","checkin","checkout","history","notify","members","departments","settings","service-settings","camera-settings","account","onboarding"].includes(tab))return;if(state.tab==="checkin"){currentDraft();if(tab!=="checkin")clearCardCapture()}stopCamera();state.checkoutResult=null;state.tab=tab;state.focusVisit=tab==="history"?state.focusVisit:null;if(tab==="members")state.invites=await rpc("invites");render();if(tab==="camera-settings"&&staff())await refreshCameras()}
+async function switchTab(tab){if(!["home","overview","checkin","checkout","history","notify","members","departments","settings","service-settings","reader-settings","account","onboarding"].includes(tab))return;if(state.tab==="checkin"){currentDraft();if(tab!=="checkin")clearCardCapture()}stopCamera();state.checkoutResult=null;state.dirty=false;state.tab=tab;state.focusVisit=tab==="history"?state.focusVisit:null;if(tab==="members")state.invites=await rpc("invites");render();if(tab==="settings"&&staff())await refreshCameras();if(tab==="reader-settings")await loadReaderSettings()}
 function filterHistory(s){const target=document.getElementById("history-list");if(!target)return;const q=s.toLowerCase();const rows=state.data.visits.filter(v=>[v.visitor_name,v.purpose,v.pass_no,v.recipient_name,v.department_name,v.issued_by_name,v.checked_out_by_name].some(x=>String(x||"").toLowerCase().includes(q)));target.innerHTML=rows.length?rows.map(visitCard).join(""):'<div class="empty">ไม่พบรายการ</div>'}
 root.addEventListener("change",e=>{
  const id=e.target.id,value=e.target.value;
  if(["camera-settings-card","camera-settings-qr","camera-settings-mode","card-camera-choice","card-capture-mode","checkout-camera-choice"].includes(id)){
   const key=["camera-settings-card","card-camera-choice"].includes(id)?"cardId":["camera-settings-qr","checkout-camera-choice"].includes(id)?"qrId":"mode";
-  saveCameraPreference(key,value);
+  state.dirty=false;saveCameraPreference(key,value);
   if(id==="card-camera-choice"&&state.cardCameraSession)openCamera().catch(e=>toast(msg(e)));
   else if(id==="checkout-camera-choice"&&state.checkoutScanner)openCheckoutScanner().catch(e=>toast(msg(e)));
   else if(id==="card-capture-mode")updateCardCaptureMode();
@@ -582,15 +675,22 @@ root.addEventListener("change",e=>{
   else toast("บันทึกการตั้งค่ากล้องแล้ว");
   return;
  }
-if(e.target.form?.id==="service-settings"){const f=e.target.form.elements;document.getElementById("flow-preview").innerHTML=routeSteps(f.require_recipient.checked,f.auto_print.checked);return}
+if(e.target.form?.id==="reader-settings"){
+  const n=e.target.name;state.dirty=false;
+  if(n==="open"||n==="sound"){localSet("visitor-reader-"+n,e.target.checked?null:"off");return}
+  loadReaderSettings({[n]:n==="reader"?value:e.target.checked}).catch(err=>toast(msg(err)));return
+ }
+ if(e.target.form?.id==="service-settings"){const f=e.target.form.elements;document.getElementById("flow-preview").innerHTML=routeSteps(f.require_recipient.checked,f.auto_print.checked);return}
  if(e.target.name==="recipient_id"&&e.target.form?.id==="checkin-form"){tryAutoSave();return}
 if(e.target.name==="department_id"&&e.target.closest?.("#checkin-form")){currentDraft();state.draft.recipient_id="";state.draft.destination="";const select=e.target.form.elements.recipient_id;const template=document.createElement("template");template.innerHTML=destinationFields(state.draft);const next=template.content.querySelector("[name=recipient_id]");select.replaceWith(next);return}if(e.target.id==="org-switch"){const id=e.target.value;setPanel(null,false);work(async()=>{if(id==="new")await switchTab("onboarding");else await selectOrg(id)})}});
-root.addEventListener("input",e=>{if(e.target.id==="history-filter")filterHistory(e.target.value)});
+root.addEventListener("input",e=>{if(e.target.form&&e.target.form.id!=="bridge-pair")state.dirty=true;if(e.target.id==="history-filter")filterHistory(e.target.value)});
 root.addEventListener("submit",e=>{
  const f=e.target;e.preventDefault();if(!(f instanceof HTMLFormElement))return;
  const d=Object.fromEntries(new FormData(f));
+ state.dirty=false;
  work(async()=>{
  switch(f.id){
+ case"bridge-pair":await pairReader(String(d.code||"").trim());break;
  case"create-org":{const o=await rpc("create_org",null,d);storeSet("visitor-pending-org",o.id);await bootstrap(state.session);toast("ลงทะเบียนหน่วยงานแล้ว");break}
  case"join-org":{const token=parseInvite(d.invite||"");if(!token){toast("ลิงก์เชิญไม่ถูกต้อง");return}const o=await rpc("join",null,{token,display_name:d.display_name});storeSet("visitor-pending-org",o.id);await bootstrap(state.session);toast("เข้าร่วมหน่วยงานแล้ว");break}
  case"checkin-form":{
@@ -637,6 +737,9 @@ root.addEventListener("click",e=>{
  work(async()=>{
  switch(a){
  case"login":await signIn();break;
+ case"reader-reload":await loadReaderSettings();break;
+ case"reader-unpair":await releaseReader();render();toast("ยกเลิกการจับคู่แล้ว");break;
+ case"reader-test":try{const r=await Reader.request("/read-idcard",{timeout:20000});sound("read");toast(r.full_name?"อ่านบัตรทดสอบสำเร็จ (ไม่บันทึก)":"อ่านชิปได้ แต่ไม่พบชื่อ")}catch{sound("error");toast("อ่านบัตรไม่ได้ กรุณาเสียบบัตรแล้วลองใหม่")}break;
  case"service-start":{
   if(!["smartcard","camera","manual"].includes(v))break;
   if(!state.session){storeSet("visitor-service-method",v);await signIn();break}
@@ -679,9 +782,10 @@ root.addEventListener("click",e=>{
  });
 });
 document.addEventListener?.("keydown",panelKeydown);
+document.getElementById("card-banner")?.addEventListener("click",e=>{const a=e.target.closest("[data-action]")?.dataset.action;if(a==="card-open"&&state.pendingCard&&!state.working)openCard(state.pendingCard);else if(a==="card-drop")clearPendingCard()});
 window.addEventListener("hashchange",()=>{if(!new URLSearchParams(location.hash?.slice(1)||"").has("checkout"))return;readEntry();if(state.pendingCheckout)bootstrap(state.session).catch(e=>toast(msg(e)))});
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();state.installPrompt=e;if(state.tab==="notify")render()});
-navigator.mediaDevices?.addEventListener?.("devicechange",()=>{if(state.tab==="camera-settings"||state.cardCameraSession||state.checkoutScanner)refreshCameras().catch(()=>{})});
+navigator.mediaDevices?.addEventListener?.("devicechange",()=>{if(state.tab==="settings"||state.cardCameraSession||state.checkoutScanner)refreshCameras().catch(()=>{})});
 window.addEventListener("pagehide",()=>{stopCamera();clearCardCapture();state.face="";});
 document.addEventListener?.("visibilitychange",()=>{if(document.hidden){if(state.checkoutScanner)stopCheckoutScanner();if(state.cardCameraSession||state.cameraPreview)stopCamera()}});
 window.addEventListener("afterprint",()=>{printEl.innerHTML=""});

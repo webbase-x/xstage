@@ -1,0 +1,12 @@
+X-Stage VISITOR Bridge 1.0.0
+ยังไม่ได้ทดสอบบน Windows, macOS, Linux desktop และเครื่องอ่านบัตร/เครื่องพิมพ์จริง
+
+ก่อนติดตั้ง: ปิดโปรแกรมอ่านบัตรเดิม (run_agent.bat ของ WCS) และแตก ZIP ไว้ในโฟลเดอร์ถาวร
+Windows: ติดตั้ง Python 3.12 x64 (เลือก py launcher) และไดรเวอร์เครื่องอ่าน แล้วเปิด setup.bat (ครั้งต่อไป run.bat)
+macOS:   ติดตั้ง Python 3.12+ แล้วรันใน Terminal: sh setup.sh
+Linux:   ติดตั้ง pcscd libpcsclite-dev swig python3-venv และบริการ keyring แล้วรัน: sh setup.sh
+
+จับคู่: ดูรหัสจากเมนูไอคอน V (ถ้าไม่มีไอคอน รหัสจะแสดงใน Terminal)
+ใน VISITOR (Chrome หรือ Edge) เปิดเมนู ตั้งค่าเครื่องอ่านบัตร กรอกรหัส กด จับคู่ และอนุญาตการเข้าถึงเครือข่ายภายใน
+ออกจากระบบหรือเปลี่ยนหน่วยงานใน VISITOR จะยกเลิกการจับคู่ ต้องจับคู่ใหม่
+Android / iOS: ยังไม่รองรับเครื่องอ่านบัตร
