@@ -1,10 +1,10 @@
-# X-Stage VISITOR · v1.5.4
+# X-Stage VISITOR · v1.6.0
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
 ## Start
 1. Sign in with Google. Create an organization as its owner, or accept an invitation URL/QR.
-2. Owner/admin creates time- and use-limited member or guard invitation QR codes. Invitations do not grant administrative permissions.
+2. Owner/admin creates time-limited, unlimited-use member or guard invitation QR codes. Invitations do not grant administrative permissions.
 3. Members can enable Web Push on each device or link their LINE account to the organization's own LINE OA. iPhone/iPad Web Push requires installation to the Home Screen and notification permission.
 4. WCS-style service screen: guard/admin selects a card reader or camera, enters visitor name, purpose, and recipient, checks in and prints a pass; the chosen notification channel is attempted and its status recorded. Members acknowledge their own visits; staff check visitors out.
 
@@ -37,3 +37,11 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 - v1.5.2: OCR ภาษาไทยบนเครื่อง ตรวจคำนำหน้าแบบเต็ม/ย่อและหลายคำนำหน้า (รวมจุดและช่องว่างผิดรูป) จัดลำดับคำว่า ชื่อ–สกุล/ชื่อจริง/นามสกุล ตัดข้อความทะเบียนและคำกำกับ อ่านแบบข้อความกระจายและปรับแสงเทาเพื่ออ่านซ้ำ เปรียบเทียบความมั่นใจและเว้นชื่อที่กำกวมให้กรอกเอง โดยไม่เดาหรือเปลี่ยนอักษรของชื่อ
 - v1.5.3: เก็บโมเดลภาษาไทย/อังกฤษ tessdata_fast บนเว็บเดียวกัน (Apache-2.0), โหลดตามการใช้งาน, สำรองเส้นทาง runtime, ตรวจแยกข้อผิดพลาดโหลดโมเดลและการอ่าน, ขยายบริเวณบรรทัดชื่อและอ่านพื้นที่ข้างรูปบุคคลจากภาพเดิมอัตโนมัติเมื่อไม่พบชื่อ พร้อมปุ่มอ่านชื่ออีกครั้งและสถานะการอ่านที่ไม่เปิดเผยข้อความดิบ
 - v1.5.4: โหมดอ่านเร็ว เริ่มจากการหมุน 270° เมื่อวางบัตรแนวตั้งให้ด้านบนชี้ขวา (แนวนอนเริ่ม 0°) หยุด OCR ทันทีเมื่อได้ชื่อที่ผ่านเกณฑ์ ปรับภาพ/หมุนทิศอื่นเฉพาะเมื่อจำเป็น เตรียมโมเดลระหว่างเปิดกล้องโดยไม่ส่งภาพ และตรวจกรอบรูปทีละทิศจนพบใบหน้าตั้งตรง ไม่สแกนซ้ำทั้งรอบอัตโนมัติ; หากไม่พบชื่อยังอ่านภาพเดิมอีกครั้งได้
+
+## v1.6.0 — Department notifications and checkout QR
+- Apply `backend/visitor_v160.sql` after the base schema; deploy the matching `visitor-api.ts` (compatible with the old schema). Existing capped invitations retain their cap; new invitation links accept unlimited new members until expiry (1–30 days). Only owners promote administrators; member/guard links cannot grant admin privileges.
+- Owner/admin manages departments and named contacts, optionally linking contacts to active Google members. Recipients can select multiple departments under Notifications. Department-only visits and contacts without accounts notify active followers; direct members receive notifications even without a department follow. Duplicate direct/follower recipients are combined. Department subscriptions affect new visits, and unfollowing removes department-only access. The first eligible acknowledgement marks the visit received; staff retain their existing full organization access.
+- Web Push/LINE fallback is per recipient; lock screens retain generic messages. Combined status can indicate partial delivery.
+- New printed checkout QR opens the VISITOR URL; after authorized staff login, checkout occurs automatically for the precise organization and pass. Prior numeric QR codes and manual pass entry remain supported. Unauthorized members cannot check out visitors.
+- Rollback-only database regression: `backend/test_departments.sql`.
+- Apply `backend/visitor_v160_operators.sql` after department migration. The database captures the Google-authenticated membership ID and display-name snapshot for issuance and checkout; repeated scans never overwrite the first checkout actor. Staff history shows both operators; historical checkout operators were not recorded and are explicitly shown as unavailable. `backend/test_operators.sql` verifies this.

@@ -69,16 +69,34 @@ Deno.serve(async req=>{
    if(!uuid(p.visit_id))fail("invalid_visit");
    const claim=await service("notify_claim",org,{user_id:userID,visit_id:p.visit_id});
    if(!claim)return out({status:"ALREADY_SENT_OR_CLOSED"});
-   let web="DISABLED",line="DISABLED";
    const url=APP+"?org="+org+"&visit="+claim.id;
    // No visitor names, photos or purpose on lock screens or external LINE messages.
    const payload={title:"X-Stage VISITOR • "+claim.org_name,body:"มีผู้มาติดต่อ เปิดแอปเพื่อดูรายละเอียด",url,tag:claim.id};
-   if(claim.mode!=="LINE"){
-    try{web=!pushReady()?"NOT_CONFIGURED":!claim.devices?.length?"NO_SUBSCRIPTION":(await Promise.all(claim.devices.map((s:any)=>sendPush(org,s,payload)))).some(Boolean)?"SENT":"FAILED"}catch{web="FAILED"}
+   const targets=Array.isArray(claim.targets)?claim.targets:[{devices:claim.devices,line_user_id:claim.line_user_id}];
+   let config:any=null;
+   if(claim.mode!=="WEB"&&targets.some((t:any)=>t.line_user_id)){try{config=await service("line_get",org)}catch{}}
+   const statuses:{web:string,line:string}[]=[];
+   // Bound concurrent network requests; FALLBACK is evaluated per recipient, not per organization.
+   for(let i=0;i<targets.length;i+=8){
+    statuses.push(...await Promise.all(targets.slice(i,i+8).map(async(t:any)=>{
+     let web="DISABLED",line="DISABLED";
+     if(claim.mode!=="LINE"){
+      try{web=!pushReady()?"NOT_CONFIGURED":!t.devices?.length?"NO_SUBSCRIPTION":(await Promise.all(t.devices.map((s:any)=>sendPush(org,s,payload)))).some(Boolean)?"SENT":"FAILED"}catch{web="FAILED"}
+     }
+     if(claim.mode!=="WEB"&&!(claim.mode==="FALLBACK"&&web==="SENT")){
+      try{line=!t.line_user_id?"NO_LINK":!config?.token?"NOT_CONFIGURED":await linePush(config.token,t.line_user_id,payload.title+"\nมีผู้มาติดต่อ กรุณาเปิดแอปเพื่อดูรายละเอียด\n"+url)?"SENT":"FAILED"}catch{line="FAILED"}
+     }
+     return {web,line};
+    })));
    }
-   if(claim.mode!=="WEB"&&!(claim.mode==="FALLBACK"&&web==="SENT")){
-    try{if(!claim.line_user_id)line="NO_LINK";else{const config=await service("line_get",org);line=config?.token?(await linePush(config.token,claim.line_user_id,"X-Stage VISITOR • "+claim.org_name+"\nมีผู้มาติดต่อ กรุณาเปิดแอปเพื่อดูรายละเอียด\n"+url)?"SENT":"FAILED"):"NOT_CONFIGURED"}}catch{line="FAILED"}
-   }
+   const summarize=(key:"web"|"line",missing:string)=>{
+    const values=statuses.map(s=>s[key]).filter(s=>s!=="DISABLED");
+    if(!values.length)return statuses.length?"DISABLED":missing;
+    if(values.every(s=>s==="SENT"))return "SENT";
+    if(values.includes("SENT"))return "PARTIAL";
+    return ["FAILED","NOT_CONFIGURED","NO_SUBSCRIPTION","NO_LINK"].find(s=>values.includes(s))||"DISABLED";
+   };
+   const web=summarize("web",claim.mode==="LINE"?"DISABLED":"NO_SUBSCRIPTION"),line=summarize("line",claim.mode==="WEB"?"DISABLED":"NO_LINK");
    await service("notify_finish",org,{visit_id:claim.id,web_status:web,line_status:line});
    return out({web_status:web,line_status:line});
   }

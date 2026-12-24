@@ -184,3 +184,7 @@ body.app-panel-open{overflow:hidden;overscroll-behavior:none}
 .portrait-actions{display:flex;flex-wrap:wrap;gap:6px}
 .portrait-actions .subtle{font-size:13px;min-height:38px;padding:7px 10px;border-radius:10px}
 @media(max-width:350px){.flow .portrait-panel{gap:10px;padding:10px}.portrait-frame{width:70px;height:92px}}
+
+/* Department routing and multi-select notification preferences. */
+.checkline{display:flex!important;align-items:center;gap:.75rem;padding:.7rem .85rem;background:#f3f7fc;border:1px solid #d8e3ef;border-radius:12px;min-height:48px}
+.checkline input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:#0f2c59;margin:0}
