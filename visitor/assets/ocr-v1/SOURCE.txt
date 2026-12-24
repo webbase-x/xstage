@@ -1,0 +1,5 @@
+Tesseract language models (Thai and English), Apache License 2.0.
+Source: https://github.com/tesseract-ocr/tessdata_fast
+Thai Git blob SHA: ea28de3985668cac00d261c5b91f023ea66e19cd
+English Git blob SHA: bbef4675053b5b468cdb477053e28b1c698ba08e
+Only gzip packaging was applied.

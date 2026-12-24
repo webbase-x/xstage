@@ -57,8 +57,8 @@ const headerRE=/(?:บัตร(?:ประจำตัว|ประชาชน
 const officeRE=/(?:นาย\s*ทะ\s*เบ\s*[ีิ]?\s*[ยี]\s*น|ทะเบียน(?:ราษฎร|จังห|ท้องถิ่น)|จัง\s*ห[วพ][ัา][ดสตศช]|ปลัด(?:อำเภอ|จังหวัด)|เจ้าพนักงาน|ผู้(?:ออก|อนุญาต|รับรอง|ลงนาม)บัตร|ผู้รับรอง|ผู้ลงนาม|ออกให้โดย|ลงชื่อ|ลายมือชื่อ|registrar|registration\s+offic|issuing\s+authorit|provincial\s+registr|government\s+officer|authori[sz]ed\s+signature)/iu;
 const noiseRE=/(?:^|\s)(?:บัตร|ชื่อ|สกุล|นามสกุล|ชื่อจริง|วันเดือนปีเกิด|วันหมดอายุ|วันออกบัตร|ประเทศไทย|ราชอาณาจักรไทย|สำนักงาน|เจ้าหน้าที่|เลขที่|ลายเซ็น|ผู้ถือบัตร|ตัวอย่างบัตร|national|thai|thailand|cardholder|valid|signature)(?=\s|$)/iu;
 const stopRE=/(?:\s+(?:เลข(?:ที่|ประจำตัว|บัตร|ประชาชน|พนักงาน)|วัน(?:เกิด|ออกบัตร|หมดอายุ)|ที่อยู่|ตำแหน่ง|สังกัด|โรงเรียน|บริษัท|Name|Surname|Last\s*Name|Date\s*of\s*Birth|Address|ID\s*(?:No|Number)|Position)|[0-9๐-๙]|[|;])/iu;
-const fullLabel=/^(?:ชื่อ\s*(?:[-–—/]\s*)?(?:และ\s*)?(?:นาม\s*)?สกุล|(?:full\s*name|name\s*(?:and|[-–/])\s*surname))\s*[:：]?\s*/iu;
-const firstLabel=/^(?:ชื่อ(?:จริง|ตัว)?|first\s*name|given\s*name|name)\s*[:：]?\s*/iu;
+const fullLabel=/^(?:ช[ืึ]\s*[่้]?\s*อ\s*(?:[-–—/]\s*)?(?:และ\s*)?(?:นาม\s*)?สกุล|(?:full\s*name|name\s*(?:and|[-–/])\s*surname))\s*[:：]?\s*/iu;
+const firstLabel=/^(?:ช[ืึ]\s*[่้]?\s*อ(?:จริง|ตัว)?|first\s*name|given\s*name|name)\s*[:：]?\s*/iu;
 const lastLabel=/^(?:นาม\s*สกุล|สกุล|last\s*name|surname|family\s*name)\s*[:：]?\s*/iu;
 const clean=s=>String(s??"").normalize("NFC").replace(/<[^>]*>/g," ").replace(/[\u200B-\u200D\uFEFF]/g,"").replace(/[\u0000-\u0009\u000B-\u001F]/g," ").replace(/[*#_]+/g," ").replace(/\r\n?/g,"\n").trim();
 const spaces=s=>s.replace(/[\s\u00a0]+/g," ").trim();
@@ -135,7 +135,11 @@ export function readCardText(raw){const hit=rankText(raw);return {...hit,text:hi
 export function readVisitorName(raw){
  const hit=rankText(raw,true);if(hit.name||hit.evidence==="ambiguous")return {...hit,text:hit.name};
  const lines=clean(raw).split("\n").map(spaces).filter(Boolean);
- const name=lines.length===1?validName(lines[0]):"";
+ let name=lines.length===1?validName(lines[0]):"";
+ if(!name&&lines.length>1&&lines.some(line=>headerRE.test(line)||/บัตร|cardholder|card number/i.test(line))){
+  const possible=[...new Set(lines.filter(safeLine).map(validName).filter(v=>v&&isThai(v)&&v.split(/\s+/).length===2&&v.split(/\s+/).every(w=>w.length>=3)))];
+  if(possible.length===1)name=possible[0];
+ }
  return {name,text:name,score:name?50:0,evidence:name?"unlabelled":"none",prefix:name?detectNamePrefix(name).prefix:""};
 }
 export const normalizeVisitorName=raw=>spaces(clean(raw));
@@ -180,7 +184,33 @@ export const angles=c=>c.height>c.width?[90,270,0,180]:[0,180,90,270];
 function timeout(p,ms){let timer;return Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("timeout")),ms)})]).finally(()=>clearTimeout(timer))}
 const loads=new Map();
 function loadScript(url,ready){if(ready())return Promise.resolve();if(!loads.has(url)){const p=new Promise((ok,no)=>{const sc=document.createElement("script");sc.src=url;sc.crossOrigin="anonymous";sc.onload=()=>ready()?ok():no(new Error("missing-library"));sc.onerror=()=>no(new Error("script-error"));document.head.append(sc)});loads.set(url,timeout(p,12000).catch(e=>{loads.delete(url);throw e}))}return loads.get(url)}
-const TESS="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+const OCR_MODELS=new URL("./assets/ocr-v1/",import.meta.url).href.replace(/\/$/,"");
+const OCR_RUNTIMES=[
+ {script:"https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js",worker:"https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js",core:"https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1"},
+ {script:"https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js",worker:"https://unpkg.com/tesseract.js@5.1.1/dist/worker.min.js",core:"https://unpkg.com/tesseract.js-core@5.1.1"}
+];
+async function startOcrWorker(progress,alternate=false){
+ let code="engine_load_failed";
+ const order=alternate?[OCR_RUNTIMES[1],OCR_RUNTIMES[0]]:OCR_RUNTIMES;
+ for(const runtime of order){
+  let expired=false,booting=true,stage="engine_load_failed",worker;
+  try{
+   progress("กำลังโหลดระบบ OCR…");await loadScript(runtime.script,()=>!!window.Tesseract?.createWorker);
+   stage="model_load_failed";progress("กำลังโหลดโมเดลภาษาไทย…");
+   // v5.1.1 may not settle createWorker when loadLanguage fails: signal
+   // immediately via its documented errorHandler, then try the next runtime.
+   let rejectBoot;const failed=new Promise((_,reject)=>{rejectBoot=reject});
+   const startup=Promise.resolve(window.Tesseract.createWorker("tha+eng",1,{
+     langPath:OCR_MODELS,gzip:true,cacheMethod:"none",workerPath:runtime.worker,corePath:runtime.core,
+     errorHandler:()=>{if(booting)rejectBoot(Error("ocr_initialization_failed"))},
+     logger:m=>{if(booting&&typeof m?.status==="string"&&m.status.includes("language"))progress("กำลังโหลดโมเดลภาษาไทย…")}
+   })).then(w=>{if(expired){Promise.resolve(w.terminate()).catch(()=>{});throw Error("timeout")}return w});
+   worker=await timeout(Promise.race([startup,failed]),45000);
+   booting=false;return {worker,code:"ok"};
+  }catch{expired=true;booting=false;code=stage;if(worker)await timeout(Promise.resolve(worker.terminate()),2500).catch(()=>{})}
+ }
+ return {worker:null,code};
+}
 export function enhanceTextImage(c){
  const out=canvas(c.width,c.height);
  try{
@@ -198,12 +228,12 @@ export function enhanceTextImage(c){
   ctx.putImageData(data,0,0);return out;
  }catch{release(out);return null}
 }
-const acceptable=r=>r.name&&r.nameConfidence>=(r.evidence==="unlabelled"?78:54);
+const acceptable=r=>r.name&&(r.nameConfidence>=(r.evidence==="unlabelled"?78:54)||r.confirmedRepeat===true&&isThai(r.name)&&r.evidence!=="unlabelled"&&r.nameConfidence>=45);
 const nameKey=s=>String(s||"").normalize("NFC").replace(/[\s.]+/g,"").toLowerCase();
 function ocrNameConfidence(data,name){
  // Only use confidence from OCR words that contribute to the selected
  // name, if the engine exposes an exact matching word sequence.
- const words=(data?.words||[]).filter(w=>typeof w.text==="string"&&Number.isFinite(Number(w.confidence)));
+ const words=ocrWords(data).filter(w=>typeof w.text==="string"&&Number.isFinite(Number(w.confidence)));
  const target=nameKey(name);if(!target||!words.length)return Number(data?.confidence)||0;
  let best=null;
  for(let i=0;i<words.length;i++){
@@ -216,73 +246,118 @@ function ocrNameConfidence(data,name){
  }
  return best??(Number(data?.confidence)||0)
 }
-async function localOcr(card,progress,parse=readCardText){
- const rotations=angles(card),empty={name:"",text:"",score:0,confidence:0,nameConfidence:0,angle:rotations[0],boxes:[],evidence:"none"};
- let worker,expired=false,best=empty,bestOrientation=null,deadline=0;
+function ocrLines(data){
+ return Array.isArray(data?.lines)?data.lines:(Array.isArray(data?.blocks)?data.blocks:[]).flatMap(b=>(b.paragraphs||[]).flatMap(p=>p.lines||[]));
+}
+function ocrWords(data){return Array.isArray(data?.words)?data.words:ocrLines(data).flatMap(l=>l.words||[])}
+export function nameRegions(data,w,h){
+ const regions=[];
+ for(const line of ocrLines(data)){
+  const text=spaces(clean(line.text)),b=line.bbox;
+  if(!text||!b||officeRE.test(text)||headerRE.test(text))continue;
+  if(!fullLabel.test(text)&&!firstLabel.test(text)&&!detectNamePrefix(text).found)continue;
+  if(![b.x0,b.y0,b.x1,b.y1].every(Number.isFinite)||b.x1<=b.x0||b.y1<=b.y0)continue;
+  const hh=(b.y1-b.y0)/h,yy=Math.max(0,b.y0/h-hh*.65);
+  if(hh<.008||hh>.17)continue;
+  // Include the name toward the right of a truncated line; exclude other
+  // card rows wherever possible. Coordinates only leave the worker pass.
+  const x=Math.max(0,b.x0/w-.035),right=Math.min(1,Math.max(b.x1/w+.08,x+.40));
+  regions.push({x,y:yy,width:right-x,height:Math.min(1-yy,hh*2.3)});
+ }
+ return regions.slice(0,3)
+}
+export function textSideRegions(r){
+ if(!r||![r.x,r.y,r.width,r.height].every(Number.isFinite))return [];
+ const left=Math.max(0,r.x-.012),right=Math.min(1,r.x+r.width+.012),top=Math.max(0,r.y-.014),bottom=Math.min(1,r.y+r.height+.014);
+ const regions=[{x:0,y:0,width:left,height:1},{x:right,y:0,width:1-right,height:1},{x:0,y:0,width:1,height:top},{x:0,y:bottom,width:1,height:1-bottom}];
+ return regions.filter(b=>b.width>=.30&&b.height>=.17).sort((a,b)=>area(b)-area(a)).slice(0,2);
+}
+function cropText(c,r){
+ const sw=r.width*c.width,sh=r.height*c.height,scale=Math.min(2,1800/Math.max(sw,sh));
+ if(sw<12||sh<12)return null;
+ const out=canvas(sw*scale,sh*scale);
+ try{out.getContext("2d").drawImage(c,r.x*c.width,r.y*c.height,sw,sh,0,0,out.width,out.height);return out}catch{release(out);return null}
+}
+const fullRegion={x:0,y:0,width:1,height:1};
+function mapTextBox(b,r){return {x:r.x+b.x*r.width,y:r.y+b.y*r.height,width:b.width*r.width,height:b.height*r.height}}
+async function localOcr(card,progress,parse=readCardText,options={}){
+ const rotations=[options.preferredAngle,...angles(card)].filter((a,i,x)=>[0,90,180,270].includes(a)&&x.indexOf(a)===i),empty={name:"",text:"",score:0,confidence:0,nameConfidence:0,angle:rotations[0],boxes:[],evidence:"none"};
+ let worker,best=empty,bestOrientation=null,deadline=0,failCode="",dead=false,seenText=false;
  const passes=[],quality=r=>(r.name?1000:0)+(r.name&&isThai(r.name)?125:0)+(r.name?r.score+r.nameConfidence*.85:0)+r.confidence*.45;
- const strong=r=>r.name&&isThai(r.name)&&r.score>=94&&r.nameConfidence>=83&&r.confidence>=48;
+ const strong=r=>r.name&&isThai(r.name)&&r.score>=94&&r.nameConfidence>=83;
+ const boot=await startOcrWorker(progress,!!options.alternate);worker=boot.worker;
+ if(!worker)return {...empty,code:boot.code};
  try{
-  await loadScript(TESS,()=>!!window.Tesseract);
-  const startup=window.Tesseract.createWorker("tha+eng",1).then(w=>{if(expired){w.terminate().catch(()=>{});throw Error("timeout")}return w});
-  try{worker=await timeout(startup,25000)}catch(e){expired=true;throw e}
-  deadline=Date.now()+44000;
-  const parameters=async mode=>{if(worker.setParameters)await timeout(worker.setParameters({tessedit_pageseg_mode:String(mode),preserve_interword_spaces:"1"}),3000)};
-  async function pass(angle,mode,enhanced=false){
-   if(Date.now()>=deadline)return null;
-   let c,processed;try{
+  deadline=Date.now()+(options.retry?32000:48000);
+  const parameters=async mode=>{if(worker.setParameters)await timeout(worker.setParameters({tessedit_pageseg_mode:String(mode),preserve_interword_spaces:"1"}),5000)};
+  async function pass(angle,mode,enhanced=false,region=null){
+   if(dead||Date.now()>=deadline)return null;
+   let c,crop,processed;try{
     await parameters(mode);c=rotate(card,angle);
-    if(enhanced)processed=enhanceTextImage(c);
-    progress("กำลังอ่านชื่อภาษาไทย • "+angle+"°"+(enhanced?" • ปรับภาพ":""));
-    const out=await timeout(worker.recognize(processed||c),Math.max(100,Math.min(12000,deadline-Date.now()))),data=out.data||{},result=parse(data.text);
-    const confidence=Number(data.confidence)||0;
-    const candidate={...result,confidence,nameConfidence:ocrNameConfidence(data,result.name),angle,boxes:wordGeometry(data,c.width,c.height),mode,enhanced};
-    // Keep only name candidates and text-box geometry. Never retain the raw
-    // full-card text for the VISITOR parser.
-    passes.push(candidate);
-    if(quality(candidate)>quality(best))best=candidate;
-    const orientationQuality=confidence+(candidate.name?35:0)+Math.min(15,candidate.boxes.length);
-    if(!enhanced&&(!bestOrientation||orientationQuality>bestOrientation.quality))bestOrientation={angle,quality:orientationQuality};
-    return candidate;
-   }finally{release(processed);release(c)}
-  }
-  for(let i=0;i<rotations.length;i++){
-   const result=await pass(rotations[i],11);
-   if(strong(result||empty)){
-    // Verify high-confidence results under a second segmentation mode,
-    // rather than trusting an individual OCR pass blindly.
-    if(Date.now()<deadline&&!passes.some(p=>p.enhanced&&p.angle===result.angle)){
-     const check=await pass(result.angle,6,true);
-     if(check?.name&&nameKey(check.name)!==nameKey(result.name)&&Date.now()<deadline)await pass(result.angle,3,true);
+    if(region)crop=cropText(c,region);
+    if(region&&!crop)return null;
+    const src=crop||c;if(enhanced)processed=enhanceTextImage(src);
+    const input=processed||src;
+    progress("กำลังอ่านชื่อภาษาไทย • "+angle+"°"+(region?" • ขยายส่วนข้อความ":enhanced?" • ปรับภาพ":""));
+    const out=await timeout(worker.recognize(input),Math.max(100,Math.min(18000,deadline-Date.now()))),data=out?.data||{};
+    const raw=typeof data.text==="string"?data.text:"";seenText=seenText||!!raw.trim();
+    const result=parse(raw),confidence=Number(data.confidence)||0;
+    const rr=region||fullRegion;
+    const boxes=wordGeometry(data,input.width,input.height).map(b=>mapTextBox(b,rr));
+    const candidate={...result,confidence,nameConfidence:ocrNameConfidence(data,result.name),angle,boxes,mode,enhanced,region:!!region};
+    passes.push(candidate);if(quality(candidate)>quality(best))best=candidate;
+    const orientationQuality=confidence+(candidate.name?35:0)+Math.min(15,boxes.length);
+    if(!region&&(!bestOrientation||orientationQuality>bestOrientation.quality)){
+     bestOrientation={angle,quality:orientationQuality,regions:nameRegions(data,input.width,input.height)}
     }
-    break
-   }
-   // If the first two directions did not yield a reliable Thai name,
-   // try alternate segmentation and contrast on the best direction now.
-   if(i===1&&bestOrientation&&Date.now()<deadline){
-    const refined=await pass(bestOrientation.angle,6,true);
-    if(strong(refined||empty))break;
-   }
-   if(Date.now()>=deadline)break;
+    return candidate;
+   }catch(e){failCode=e?.message==="timeout"?"ocr_timeout":"ocr_error";if(failCode==="ocr_timeout")dead=true;return null}
+   finally{release(processed);release(crop);release(c)}
   }
-  if(!strong(best)&&bestOrientation&&Date.now()<deadline&&!passes.some(p=>p.enhanced&&p.angle===bestOrientation.angle))await pass(bestOrientation.angle,6,true);
-  // If an equally plausible competing spelling was observed, compare
-  // evidence and confidence; do not auto-fill a name from a near tie.
+  // Portrait-assisted retry uses the same captured pixels. First read the
+  // largest text zones outside the already verified portrait.
+  if(options.retry&&Number.isFinite(options.preferredAngle)){
+   for(const region of textSideRegions(options.portraitRect)){await pass(options.preferredAngle,6,true,region);if(strong(best)||dead)break}
+  }
+  if(!strong(best)&&!dead){
+   const limit=options.retry?Math.min(2,rotations.length):rotations.length;
+   for(let i=0;i<limit;i++){
+    const angle=rotations[i],r=await pass(angle,11);
+    if(strong(r||empty)){
+     const check=await pass(angle,6,true);
+     if(check?.name&&nameKey(check.name)!==nameKey(r.name))await pass(angle,3,true);
+     break
+    }
+    // Prioritize a likely name row before burning time on wrong rotations.
+    if(bestOrientation?.regions?.length&&i<=1){
+     for(const region of bestOrientation.regions.slice(0,2)){const hit=await pass(bestOrientation.angle,7,true,region);if(strong(hit||empty)||dead)break}
+     if(strong(best))break;
+    }
+    if(i===1&&bestOrientation&&!dead){const refined=await pass(bestOrientation.angle,11,true);if(strong(refined||empty))break}
+    if(dead||Date.now()>=deadline)break
+   }
+  }
+  if(!strong(best)&&bestOrientation&&!dead&&!passes.some(p=>p.enhanced&&!p.region&&p.angle===bestOrientation.angle))await pass(bestOrientation.angle,11,true);
+  // Resolve all completed passes even if another pass fails. A verified
+  // candidate is not lost due to a later timeout or worker error.
   const groups=new Map();
-  for(const p of passes.filter(acceptable)){
+  for(const p of passes.filter(p=>acceptable(p)||p.name&&isThai(p.name)&&p.evidence!=="unlabelled"&&p.nameConfidence>=45)){
    const key=nameKey(p.name),g=groups.get(key)||[];g.push(p);groups.set(key,g);
   }
   const ranked=[...groups.values()].map(g=>{
    g.sort((a,b)=>quality(b)-quality(a));
-   const modes=new Set(g.map(p=>p.angle+":"+p.mode+":"+p.enhanced)).size;
-   return {hit:g[0],score:quality(g[0])+Math.min(24,(modes-1)*24),modes};
-  }).sort((a,b)=>b.score-a.score);
+   const modes=new Set(g.map(p=>p.angle+":"+p.mode+":"+p.enhanced+":"+p.region)).size;
+   return {hit:{...g[0],confirmedRepeat:modes>=2},score:quality(g[0])+Math.min(24,(modes-1)*24),modes};
+  }).filter(r=>acceptable(r.hit)).sort((a,b)=>b.score-a.score);
   if(ranked[0]){
-   best=ranked[0].hit;
-   const other=ranked[1];
+   best=ranked[0].hit;const other=ranked[1];
    if(other&&isThai(best.name)===isThai(other.hit.name)&&ranked[0].score-other.score<14)best={...best,name:"",text:"",score:0,evidence:"ambiguous",prefix:""};
   }
- }catch{}finally{if(worker)await timeout(worker.terminate(),3000).catch(()=>{})}
- return best;
+ }finally{await timeout(Promise.resolve().then(()=>worker.terminate()),3000).catch(()=>{})}
+ // Keep non-cropped word geometry for portrait extraction if available.
+ if(best.region){const same=passes.filter(p=>!p.region&&p.angle===best.angle).sort((a,b)=>b.boxes.length-a.boxes.length)[0];if(same)best={...best,boxes:same.boxes}}
+ const code=acceptable(best)?"ok":best.evidence==="ambiguous"?"ambiguous":best.name?"low_confidence":failCode||(!seenText?"no_text":"no_name");
+ return {...best,code};
 }
 export async function gatewayStatus(data,error){
  const status=Number(error?.context?.status||data?.status||0);
@@ -459,9 +534,10 @@ export function manualCrop(card,{x=.25,y=.5,size=.25,angle=0}={}){
  try{out.getContext("2d").drawImage(c,left,top,w,h,0,0,out.width,out.height);return toPhoto(out)}finally{release(out);release(c)}
 }
 // VISITOR uses on-device OCR. No identity-card image is sent to an external OCR service.
-export async function scanLocalText(card,progress=()=>{}) {
- const result=await localOcr(card,progress,readVisitorName);
- const accepted=acceptable(result);
- const name=accepted?result.name:"";
- return {...result,name,text:name,prefix:accepted?result.prefix:"",status:name?"อ่านชื่อ–สกุลจากบัตรแล้ว":"ไม่พบชื่อ–สกุลที่ชัดเจน สามารถกรอกเองได้"};
+const OCR_STATUS={ok:"อ่านชื่อ–สกุลจากบัตรแล้ว",engine_load_failed:"โหลดระบบ OCR ไม่สำเร็จ",model_load_failed:"โหลดโมเดลภาษาไทยไม่สำเร็จ",ocr_timeout:"อ่านบัตรเกินเวลาที่กำหนด",ocr_error:"ระบบ OCR ประมวลผลไม่สำเร็จ",no_text:"ไม่พบข้อความจากภาพบัตร",no_name:"พบข้อความ แต่ยังไม่พบชื่อ–สกุลชัดเจน",low_confidence:"พบชื่อ แต่ความมั่นใจต่ำ",ambiguous:"ผลอ่านชื่อไม่ตรงกัน"};
+export async function scanLocalText(card,progress=()=>{},options={}) {
+ const result=await localOcr(card,progress,readVisitorName,options);
+ const accepted=acceptable(result),name=accepted?result.name:"";
+ const code=accepted?"ok":result.code||"no_name";
+ return {...result,name,text:name,prefix:accepted?result.prefix:"",code,status:OCR_STATUS[code]||OCR_STATUS.no_name};
 }

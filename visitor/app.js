@@ -1,6 +1,6 @@
 import {CONFIG} from "./config.js";
-import * as Card from "./card-ocr.js?v=5";
-const APP_VERSION="v1.5.2";
+import * as Card from "./card-ocr.js?v=6";
+const APP_VERSION="v1.5.3";
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,entryMethod:null,focusVisit:null,pendingJoin:null,appReady:false};
 let client,toastTimer,pollTimer,authEpoch=0;
@@ -179,7 +179,7 @@ function portraitPanel(){
 function checkin(){
  const d=state.draft,recipients=state.data.members.filter(m=>m.active),method=state.entryMethod;
  const title=method==="smartcard"?"เสียบบัตรประชาชน":method==="camera"?"ถ่ายรูปบัตรอื่น":"กรอกข้อมูลผู้มาติดต่อ";
- return `<main class="shell flow-shell"><section class="card flow"><div class="flowtop"><h2>${title}</h2>${button("service-cancel","ยกเลิก","subtle")}</div><form class="form" id="checkin-form"><div class="method-bar">${button("manual","กรอกเอง",method==="manual"?"primary":"subtle")}${button("smartcard","อ่านบัตรอีกครั้ง",method==="smartcard"?"primary":"subtle")}${button("camera","ถ่ายบัตรอื่น",method==="camera"?"primary":"subtle")}</div><div id="camera-slot"></div><p class="small muted" id="ocr-status" role="status">${method==="smartcard"&&!d.visitor_name?"เสียบบัตรที่เครื่องอ่าน แล้วกดอ่านบัตรอีกครั้ง":"ใช้ภาพบัตรชั่วคราวบนอุปกรณ์ ไม่บันทึกภาพต้นฉบับหรือเลขประจำตัว"}</p>${portraitPanel()}<label>ชื่อ สกุล<input type="text" name="visitor_name" required maxlength="120" value="${V(d.visitor_name||"")}" placeholder="ระบุชื่อ สกุล" autocomplete="off" spellcheck="false" autocorrect="off"></label><label>เรื่องที่ติดต่อ (ถ้ามี)<input name="purpose" maxlength="200" value="${V(d.purpose||"")}" placeholder="ระบุเรื่องที่ติดต่อ"></label><label>เลือกสมาชิกผู้รับพบ<select name="recipient_id" required><option value="">เลือกผู้รับพบ</option>${recipients.map(m=>`<option value="${V(m.user_id)}" ${d.recipient_id===m.user_id?"selected":""}>${V(m.display_name)}</option>`).join("")}</select></label><label>ทะเบียนรถ (ถ้ามี)<input name="vehicle_plate" maxlength="40" value="${V(d.vehicle_plate||"")}"></label><button class="primary full submit-pass" ${!recipients.length?"disabled":""}>บันทึกและพิมพ์ใบผ่าน</button></form></section></main>`;
+ return `<main class="shell flow-shell"><section class="card flow"><div class="flowtop"><h2>${title}</h2>${button("service-cancel","ยกเลิก","subtle")}</div><form class="form" id="checkin-form"><div class="method-bar">${button("manual","กรอกเอง",method==="manual"?"primary":"subtle")}${button("smartcard","อ่านบัตรอีกครั้ง",method==="smartcard"?"primary":"subtle")}${button("camera","ถ่ายบัตรอื่น",method==="camera"?"primary":"subtle")}</div><div id="camera-slot"></div><p class="small muted" id="ocr-status" role="status">${state.cardCapture&&state.cardAnalysis?.ocrStatus?V(state.cardAnalysis.ocrStatus):method==="smartcard"&&!d.visitor_name?"เสียบบัตรที่เครื่องอ่าน แล้วกดอ่านบัตรอีกครั้ง":"ใช้ภาพบัตรชั่วคราวบนอุปกรณ์ ไม่บันทึกภาพต้นฉบับหรือเลขประจำตัว"}</p>${portraitPanel()}<label>ชื่อ สกุล<input type="text" name="visitor_name" required maxlength="120" value="${V(d.visitor_name||"")}" placeholder="ระบุชื่อ สกุล" autocomplete="off" spellcheck="false" autocorrect="off"></label>${state.cardCapture?button("ocr-retry","อ่านชื่ออีกครั้งจากภาพเดิม","subtle full"):""}<label>เรื่องที่ติดต่อ (ถ้ามี)<input name="purpose" maxlength="200" value="${V(d.purpose||"")}" placeholder="ระบุเรื่องที่ติดต่อ"></label><label>เลือกสมาชิกผู้รับพบ<select name="recipient_id" required><option value="">เลือกผู้รับพบ</option>${recipients.map(m=>`<option value="${V(m.user_id)}" ${d.recipient_id===m.user_id?"selected":""}>${V(m.display_name)}</option>`).join("")}</select></label><label>ทะเบียนรถ (ถ้ามี)<input name="vehicle_plate" maxlength="40" value="${V(d.vehicle_plate||"")}"></label><button class="primary full submit-pass" ${!recipients.length?"disabled":""}>บันทึกและพิมพ์ใบผ่าน</button></form></section></main>`;
 }
 function checkout(){
  return `<main class="shell flow-shell">${heading("บันทึกออกจากหน่วยงาน","สแกน QR บนใบผ่านด้วยเครื่องสแกน หรือกรอกเลขใบผ่าน")}<section class="card" style="max-width:620px"><form class="form" id="checkout-form"><label>เลขใบผ่าน<input name="pass_no" required maxlength="10" placeholder="สแกน QR หรือกรอกเลขใบผ่าน" autocomplete="off" autocapitalize="characters"></label><button class="primary full">บันทึกออก</button></form></section></main>`
@@ -244,13 +244,22 @@ async function capture(){
   // Original card pixels stay in RAM while this form is active; never in
   // markup, storage or network requests. Only a small portrait is displayed.
   state.face="";const info=document.getElementById("ocr-status"),progress=t=>{if(info)info.textContent=t};
-  let r={name:"",angle:undefined,boxes:[]},portrait={photo:"",method:"none"};
+  let r={name:"",angle:undefined,boxes:[],status:"ระบบ OCR ประมวลผลไม่สำเร็จ",code:"ocr_error"},portrait={photo:"",method:"none"};
   progress("กำลังอ่านชื่อ–สกุลจากบัตร…");try{r=await Card.scanLocalText(card,progress)}catch{}
   if(state.cardCapture!==card)return;
   const reliable=!!r.name&&(r.nameConfidence??r.confidence)>=65||r.confidence>=78&&(r.boxes||[]).length>=4;
   try{portrait=await Card.scanCardPortrait(card,r.angle,progress,r.boxes||[],false,reliable)}catch{}
   if(state.cardCapture!==card)return;
-  state.cardAnalysis={angle:r.angle,boxes:r.boxes||[],method:portrait.method,reliable};
+  state.cardAnalysis={angle:r.angle,boxes:r.boxes||[],method:portrait.method,reliable,portraitAngle:portrait.angle,portraitRect:portrait.rect,ocrStatus:r.status,ocrCode:r.code};
+  // Keep the working portrait even when OCR fails. Retry text zones once
+  // automatically after the portrait is located, using the original card.
+  if(!r.name&&portrait.photo&&Number.isFinite(portrait.angle)&&!["engine_load_failed","model_load_failed"].includes(r.code)){
+   state.face=portrait.photo;state.cardAnalysis.ocrStatus="กำลังอ่านชื่ออีกครั้งจากบริเวณข้อความบนบัตร…";render();
+   const retryProgress=t=>{const el=document.getElementById("ocr-status");if(el)el.textContent=t};
+   let second;try{second=await Card.scanLocalText(card,retryProgress,{preferredAngle:portrait.angle,portraitRect:portrait.rect,retry:true})}catch{}
+   if(state.cardCapture!==card)return;
+   if(second){r=second;state.cardAnalysis={...state.cardAnalysis,ocrStatus:r.status,ocrCode:r.code}}
+  }
   setDraft(r.name,portrait.photo,"OCR");
   toast(portrait.photo?(r.name?"อ่านชื่อและครอปรูปจากบัตรแล้ว":"ครอปรูปจากบัตรแล้ว · สามารถกรอกชื่อเองได้"):(r.name?"อ่านชื่อแล้ว · สามารถค้นหารูปจากภาพเดิมได้":"ไม่พบชื่อหรือรูปที่ชัดเจน สามารถกรอกชื่อเองได้"));
  }catch{stopCamera();if(state.cardCapture===card)clearCardCapture();else Card.release(card);toast("อ่านบัตรไม่สำเร็จ สามารถกรอกชื่อเองได้")}
@@ -260,7 +269,17 @@ async function recropPortrait(){
  currentDraft();const analysis=state.cardAnalysis||{},info=document.getElementById("ocr-status"),progress=t=>{if(info)info.textContent=t};
  const result=await Card.scanCardPortrait(card,analysis.angle,progress,analysis.boxes||[],true,analysis.reliable);
  if(state.cardCapture!==card)return;
- if(result.photo){state.face=result.photo;state.cardAnalysis={...analysis,method:result.method};render();toast("ครอปรูปจากภาพเดิมแล้ว")}else{render();toast("ยังไม่พบกรอบรูปที่ชัดเจนจากภาพเดิม")}
+ if(result.photo){state.face=result.photo;state.cardAnalysis={...analysis,method:result.method,portraitAngle:result.angle,portraitRect:result.rect};render();toast("ครอปรูปจากภาพเดิมแล้ว")}else{render();toast("ยังไม่พบกรอบรูปที่ชัดเจนจากภาพเดิม")}
+}
+async function retryOcr(){
+ const card=state.cardCapture;if(!card||!staff()||state.tab!=="checkin")return;
+ currentDraft();const analysis=state.cardAnalysis||{},progress=t=>{const el=document.getElementById("ocr-status");if(el)el.textContent=t};
+ progress("กำลังอ่านชื่อจากภาพเดิม…");
+ let result;try{result=await Card.scanLocalText(card,progress,{preferredAngle:analysis.portraitAngle??analysis.angle,portraitRect:analysis.portraitRect,retry:true,alternate:["engine_load_failed","model_load_failed"].includes(analysis.ocrCode)})}catch{}
+ if(state.cardCapture!==card)return;
+ state.cardAnalysis={...analysis,ocrStatus:result?.status||"ระบบ OCR ประมวลผลไม่สำเร็จ",ocrCode:result?.code||"ocr_error"};
+ if(result?.name){state.draft.visitor_name=result.name;state.source="OCR"}
+ render();toast(result?.name?"อ่านชื่อจากภาพเดิมแล้ว":state.cardAnalysis.ocrStatus)
 }
 async function smartcard(){
  currentDraft();stopCamera();clearCardCapture();
@@ -351,6 +370,7 @@ root.addEventListener("click",e=>{
  case"smartcard":currentDraft();state.entryMethod="smartcard";render();await smartcard();break;
  case"camera":currentDraft();state.entryMethod="camera";render();await openCamera();break;
  case"portrait-recrop":await recropPortrait();break;
+ case"ocr-retry":await retryOcr();break;
  case"portrait-rotate":{currentDraft();const photo=state.face,rotated=await Card.rotatePortraitPhoto(photo,180);if(rotated&&state.face===photo&&state.tab==="checkin"){state.face=rotated;render();toast("หมุนรูป 180° แล้ว")}break}
  case"portrait-remove":currentDraft();state.face="";render();break;
  case"camera-close":stopCamera();break;
