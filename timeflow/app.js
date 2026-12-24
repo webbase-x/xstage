@@ -424,6 +424,129 @@ async function notice(id){
   if(manager(data))return go('home',{day:date,q:row.pid});
   return go('history',{month:date.slice(0,7)});
 }
+function resetTimes(){
+ if(!data||!admin(data))return;
+ const session=token;
+ open('รีเซ็ตรายการลงเวลา','<div class="stack"><p>ลบเฉพาะเวลาเข้าออกในฐานข้อมูลที่ใช้ร่วมกัน ทุกแอปที่ใช้ตารางนี้จะเห็นผลทันที</p>'+
+  '<small>คงข้อมูลบุคลากร การลา บัญชี และประวัติสแกนต้นทาง การดึงย้อนหลังอาจทำให้รายการกลับมาได้</small>'+
+  '<div id="reset-dates">'+field('ตั้งแต่วันที่','reset-from',data.today,'date','required')+field('ถึงวันที่','reset-to',data.today,'date','required')+'</div>'+
+  '<button type="button" class="button quiet" id="reset-preview">ตรวจสอบก่อนลบ</button>'+
+  '<div role="status" id="reset-info"></div><div id="reset-review" class="stack"></div>'+
+  btn('database','กลับไปจัดการฐานข้อมูล','back','quiet')+'</div>','resetTimes');
+ const from=$('#f-reset-from'),to=$('#f-reset-to'),review=$('#reset-review'),info=$('#reset-info'),check=$('#reset-preview');
+ let seq=0;
+ function clearReview(){
+  seq++;review.replaceChildren();info.textContent='';check.disabled=false;message('#modal-error','');
+ }
+ from.onchange=to.onchange=clearReview;
+ check.onclick=async()=>{
+  clearReview();
+  const id=seq,active=()=>seq===id&&modal.open&&from.isConnected&&session===token&&data&&admin(data);
+  const range={from:from.value,to:to.value};
+  if((!range.from||!range.to||range.from>range.to)){info.textContent='กรุณาตรวจช่วงวันที่';return;}
+  check.disabled=true;info.textContent='กำลังตรวจนับ…';
+  try{
+   const x=await rpc('reset_times',{...range,mode:'preview'},session);
+   if(!active())return;
+   info.textContent=x.count?thai(x.first,'full')+' – '+thai(x.last,'full')+' · '+x.count.toLocaleString('th-TH')+' รายการ':'ไม่พบรายการลงเวลา';
+   if(!x.count)return;
+   review.innerHTML='<p>ช่วงที่เลือก '+thai(range.from,'full')+' – '+thai(range.to,'full')+'</p><button type="button" class="button quiet" id="reset-copy">ดาวน์โหลดสำเนาก่อนลบ (JSON)</button>'+
+    '<label for="reset-code">ลบแล้วกู้คืนจากแอปไม่ได้ พิมพ์ “ลบ '+x.count+'” เพื่อยืนยัน</label>'+
+    '<input id="reset-code" autocomplete="off"><button type="button" id="reset-send" class="button danger" disabled>ลบรายการลงเวลา</button>';
+   const code=$('#reset-code'),send=$('#reset-send'),copy=$('#reset-copy');
+   code.oninput=()=>{send.disabled=code.value.trim()!=='ลบ '+x.count;};
+   copy.onclick=async()=>{
+    copy.disabled=true;
+    try{
+     const backup=await rpc('reset_times',{...range,mode:'copy',version:x.version},session);
+     if(active())saveFile('TimeFlow-times-'+x.first+'_'+x.last+'.json','application/json',JSON.stringify(backup));
+    }catch(err){if(active())fail(err);}
+    finally{copy.disabled=false;}
+   };
+   send.onclick=async()=>{
+    if(!active()||send.disabled||code.value.trim()!=='ลบ '+x.count)return;
+    const confirmation=code.value.trim();
+    if(from.value!==range.from||to.value!==range.to){clearReview();return;}
+    review.replaceChildren();check.disabled=true;$('#reset-dates').hidden=true;
+    info.textContent='กำลังลบรายการที่ยืนยัน…';
+    try{
+     const result=await rpc('reset_times',{...range,mode:'delete',version:x.version,confirmation},session);
+     if(active())info.textContent='ลบรายการลงเวลาแล้ว '+result.deleted+' รายการ';
+    }catch(err){if(active()){info.textContent='ยังยืนยันผลไม่ได้ กรุณาตรวจนับอีกครั้ง';fail(err);}}
+    finally{if(active()){check.disabled=false;$('#reset-dates').hidden=false;}}
+   };
+  }catch(err){if(active()){info.textContent='ตรวจสอบไม่สำเร็จ';fail(err);}}
+  finally{if(active())check.disabled=false;}
+ };
+}
+function database(){
+ if(!data||!admin(data))return;
+ const session=token;
+ open('จัดการฐานข้อมูล','<div class="stack"><div id="db-totals"></div>'+
+  '<label for="db-month">เดือนที่ต้องการตรวจสอบ</label><input type="month" required id="db-month" value="'+data.today.slice(0,7)+'">'+
+  '<div id="db-result" role="status"></div><div class="buttons"><button type="button" class="button quiet" id="db-refresh">'+icon('refresh')+' ตรวจอีกครั้ง</button>'+
+  '<button type="button" class="button primary" id="db-export" disabled>ส่งออก JSON</button></div>'+
+  '<small class="muted">ไฟล์มีทะเบียนบุคลากรทั้งหมด เวลาเข้าออกและรายการลาเฉพาะเดือนที่เลือก ไม่รวมรหัสผ่าน เหตุผลการลา หรือข้อมูลชีวมิติ โปรดเก็บไฟล์ในที่ปลอดภัย</small>'+
+  '<div role="status" id="db-status"></div>'+btn('resetTimes','รีเซ็ตรายการลงเวลา','','danger')+'</div>','database');
+ const month=$('#db-month'),result=$('#db-result'),totals=$('#db-totals'),status=$('#db-status'),save=$('#db-export');
+ let sequence=0;
+ async function run(download=false){
+  const key=month.value,id=++sequence;
+  const active=()=>modal.open&&month.isConnected&&session===token&&data&&admin(data)&&id===sequence&&key===month.value;
+  if(!active())return;
+  save.disabled=true;
+  status.textContent=download?'กำลังเตรียมไฟล์…':'';
+  if(!download){totals.textContent='';result.textContent='กำลังตรวจสอบข้อมูล…';}
+  try{
+   const x=await rpc('database_month',{month:key,mode:download?'export':'check'},session);
+   if(!active())return;
+   if(download){
+    if(x.month!==key||x.format!=='TimeFlow-month-v1')throw Error('ตรวจสอบไฟล์ไม่ได้');
+    saveFile('TimeFlow-'+key+'.json','application/json',JSON.stringify(x,null,2));
+    status.textContent='เตรียมไฟล์แล้ว · บุคลากร '+x.people.length+' คน · ลงเวลา '+x.times.length+' รายการ · ลา '+x.leaves.length+' รายการ';
+    return;
+   }
+   totals.innerHTML='<strong>ข้อมูลทั้งหมดในระบบ</strong><div class="db-counts">'+
+    [['บุคลากร',x.people],['ลงเวลา',x.totalTimes],['การลา',x.totalLeaves]].map(([label,n])=>'<div><strong>'+Number(n).toLocaleString('th-TH')+'</strong>'+label+'</div>').join('')+'</div>';
+   result.innerHTML='<strong>'+thai(key+'-01','month')+'</strong><p>ลงเวลา '+x.times+' รายการ · ลา '+x.leaves+' รายการ</p>'+
+    (x.issues.length?'<details><summary>ควรตรวจสอบ '+x.issues.length+' จุด</summary><small>วันนี้อาจยังไม่ถึงเวลาเลิกงาน ระบบจะไม่แก้ไขข้อมูลเอง</small><div class="db-list"></div><button type="button" class="button quiet" id="db-csv">ส่งออกรายการตรวจสอบ CSV</button></details>':'<p>ไม่พบเวลาไม่ครบ เวลาออกก่อนเข้า การลงเวลาซ้ำ หรือรหัสที่ไม่มีในทะเบียน</p>');
+   if(x.issues.length){
+    const list=$('#db-result .db-list');
+    let offset=0;
+    function more(){
+     list.querySelector('button')?.remove();
+     for(const i of x.issues.slice(offset,offset+15)){
+      const row=document.createElement('p');
+      row.textContent=thai(i.d)+' · รหัส '+(i.pid||'—')+' · '+i.reason;
+      list.append(row);
+     }
+     offset+=15;
+     if(offset<x.issues.length){
+      const b=document.createElement('button');b.type='button';b.className='button quiet';b.textContent='แสดงเพิ่ม';b.onclick=more;list.append(b);
+     }
+    }
+    more();
+    $('#db-csv').onclick=()=>{if(session===token&&data&&admin(data))saveFile('TimeFlow-check-'+key+'.csv','text/csv;charset=utf-8',csv([['วันที่','รหัสบุคลากร','ข้อสังเกต'],...x.issues.map(i=>[i.d,i.pid,i.reason])]));};
+   }
+   save.disabled=false;
+  }catch(err){
+   if(!active())return;
+   if(err.code==='expired')return fail(err);
+   (download?status:result).textContent=err.message;
+  }finally{if(download&&active())save.disabled=false;}
+ }
+ month.onchange=()=>run();
+ $('#db-refresh').onclick=()=>run();
+ save.onclick=()=>run(true);
+ return run();
+}
+function saveFile(name,type,body){
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob([body],{type}));
+ link.download=name;
+ document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
 function exportCSV(){
   const matrix=exportRows(data,s);
   if(matrix.length<2)return toast('ไม่พบข้อมูลที่จะส่งออก');
@@ -1358,6 +1481,7 @@ document.addEventListener('change',async ev=>{
   }
 });
 const actions={
+  database,resetTimes,
   scannerBack,
   firstSkip:()=>{if(data){pref('pushChoice.'+data.me.pid,'off');close();}},
   firstEnable:async()=>{

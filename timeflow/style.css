@@ -601,3 +601,10 @@ td .button.danger{white-space:normal}
 .fp-key span:before{content:'';width:12px;height:12px;border-radius:50%;background:#17803a}
 .fp-key span+span:before{background:#155bc4}
 .fp-pick .fp-read{color:#126435;font-weight:600;margin:9px auto 4px}
+
+.db-counts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.db-counts div{background:#eef5ff;color:#254468;border-radius:12px;padding:10px 3px;text-align:center;font-size:.88rem}
+.db-counts strong{display:block;font-size:1.15rem;color:#1555b9}
+#db-result summary{cursor:pointer;font-weight:700;color:#8c4808;padding:10px 0}
+.db-list{max-height:32vh;overflow:auto;margin:10px 0}
+.db-list p{border-bottom:1px solid #dce4ef;padding:8px 0;margin:0;font-size:.92rem}
