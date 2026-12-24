@@ -1,7 +1,7 @@
-const VERSION="visitor-v1.8.3";
+const VERSION="visitor-v1.9.1";
 const scope=self.registration.scope;
 const CACHE="xstage-visitor-"+VERSION;
-const paths=["","index.html","style.css?v=14","app.js?v=23","config.js","card-ocr.js?v=9","camera-capture.js?v=4","card-bridge.js?v=1","drive.js?v=1","portrait-crop.js?v=2","assets/qr/jsqr-1.4.0.js","manifest.webmanifest?v=130","assets/visitor-mark-r130.svg","assets/visitor-icon-192-r130.png","assets/visitor-icon-512-r130.png","assets/visitor-mask-512-r130.png","assets/visitor-apple-180-r130.png","assets/visitor-favicon-32-r130.png","assets/visitor-favicon-64-r130.png","assets/visitor-badge-96-r130.png"];
+const paths=["","index.html","style.css?v=14","app.js?v=24","config.js","card-ocr.js?v=9","camera-capture.js?v=4","card-bridge.js?v=1","drive.js?v=1","portrait-crop.js?v=2","assets/qr/jsqr-1.4.0.js","manifest.webmanifest?v=130","assets/visitor-mark-r130.svg","assets/visitor-icon-192-r130.png","assets/visitor-icon-512-r130.png","assets/visitor-mask-512-r130.png","assets/visitor-apple-180-r130.png","assets/visitor-favicon-32-r130.png","assets/visitor-favicon-64-r130.png","assets/visitor-badge-96-r130.png"];
 self.addEventListener("install",event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(paths.map(p=>new Request(new URL(p,scope),{cache:"reload"})));await self.skipWaiting()})()));
 self.addEventListener("activate",event=>event.waitUntil((async()=>{for(const n of await caches.keys())if(n.startsWith("xstage-visitor-visitor-")&&n!==CACHE)await caches.delete(n);await self.clients.claim()})()));
 self.addEventListener("fetch",event=>{
@@ -15,7 +15,8 @@ self.addEventListener("fetch",event=>{
  }
  // Only cache static app assets. Never cache user data, API calls, auth tokens or invitation URLs.
  if(!paths.some(p=>new URL(p,scope).href===u.href))return;
- event.respondWith(caches.match(req).then(c=>c||fetch(req)));
+ // Newest files whenever online; the cached copy is only for offline use.
+ event.respondWith((async()=>{const cache=await caches.open(CACHE);try{const response=await fetch(req,{cache:"no-cache"});if(response.ok){await cache.put(req,response.clone()).catch(()=>{});return response}return await cache.match(req)||response}catch{return await cache.match(req)||Response.error()}})());
 });
 self.addEventListener("push",event=>{let p={};try{p=event.data?.json()||{}}catch{}
  const url=new URL(p.url||scope,scope);const target=url.origin===location.origin&&url.href.startsWith(scope)?url.href:scope;
