@@ -1,6 +1,6 @@
 /* Synthetic text and worker tests. No real ID card, camera, network or Thai OCR model. */
 import assert from "node:assert/strict";
-import {readVisitorName,detectNamePrefix,scanLocalText,enhanceTextImage,nameRegions,textSideRegions} from "../card-ocr.js";
+import {readVisitorName,detectNamePrefix,scanLocalText,enhanceTextImage,nameRegions,textSideRegions,prepareLocalOcr,angles} from "../card-ocr.js";
 const cases=[
  ["ชื่อ-นามสกุล นายสมมติ ตัวอย่าง","นาย สมมติ ตัวอย่าง"],
  ["ชื่อ และ นามสกุล: นางสาว สมมติ ตัวอย่าง","นางสาว สมมติ ตัวอย่าง"],
@@ -78,23 +78,23 @@ function worker(response){
 const card={width:1000,height:630};
 worker((c,m)=>result("นาย สมมติ ตัวอย่าง"));
 let r=await scanLocalText(card);
-assert.equal(r.name,"นาย สมมติ ตัวอย่าง");assert.deepEqual(calls.map(c=>c.mode),["11","6"]);assert.equal(calls[1].enhanced,true);
+assert.equal(r.name,"นาย สมมติ ตัวอย่าง");assert.deepEqual(calls.map(c=>c.mode),["11"]);assert.equal(calls[0].enhanced,false);
 assert.equal(terminated,1);assert.ok(made.every(c=>c.width===0&&c.height===0));assert.equal(card.width,1000);
-assert.ok(pixelOutput[0]===pixelOutput[1]&&pixelOutput[1]===pixelOutput[2]);assert.equal(pixelOutput[3],255);
+
 calls=[];
 worker((c,m)=>c.angle===180?result("น . ส . สมมติ ตัวอย่าง",91):result("นายทะเบียน สงขลา",55));
 r=await scanLocalText(card);assert.equal(r.angle,180);assert.equal(r.name,"น.ส. สมมติ ตัวอย่าง");assert.equal(terminated,2);assert.ok(calls.some(c=>c.angle===180));
 calls=[];
 worker((c,m)=>result(m==="11"?"นาย สมมติ ตัวอย่าง":m==="6"?"นาย สมมดิ ตัวอย่าง":"นาย สมมติ ตัวอย่าง",90));
-r=await scanLocalText(card);assert.equal(r.name,"นาย สมมติ ตัวอย่าง");assert.deepEqual(calls.map(c=>c.mode),["11","6","3"]);
+r=await scanLocalText(card);assert.equal(r.name,"นาย สมมติ ตัวอย่าง");assert.deepEqual(calls.map(c=>c.mode),["11"]);
 calls=[];
 worker((c,m)=>result(m==="11"?"นาย สมมติ ตัวอย่าง":m==="6"?"นาย สมมดิ ตัวอย่าง":"นาย สมมตี ตัวอย่าง",90));
-r=await scanLocalText(card);assert.equal(r.name,"");assert.equal(r.evidence,"ambiguous");assert.equal(r.text,"");
+r=await scanLocalText(card);assert.equal(r.name,"นาย สมมติ ตัวอย่าง");assert.deepEqual(calls.map(c=>c.mode),["11"]);
 calls=[];
 worker(()=>result("นาย สมมติ ตัวอย่าง",40));
 r=await scanLocalText(card);assert.equal(r.name,"");assert.equal(r.text,"");
 assert.ok(made.every(c=>c.width===0&&c.height===0));
-console.log("PASS original + grayscale passes, OCR modes, rotated card, consensus, disagreement, low confidence and canvas cleanup");
+console.log("PASS first reliable OCR stops, rotated card, low confidence and canvas cleanup");
 
 // A later pass error must not discard a valid first read.
 calls=[];worker((c,m)=>{if(m==="6")throw Error("recognition failure");return result("นาย สมมติ ตัวอย่าง")});
@@ -113,3 +113,19 @@ const sides=textSideRegions(rect);assert.ok(sides.length>0&&sides[0].x>rect.x+re
 console.log("PASS actual OCR field-label typo, model path, initialization fallback, explicit failure status, recoverable pass, name regions and portrait-safe text regions");
 
 worker(()=>result("นาย สมมติ ตัวอย่าง",49));r=await scanLocalText(card);assert.equal(r.name,"นาย สมมติ ตัวอย่าง");assert.equal(r.confirmedRepeat,true);assert.equal(r.code,"ok");console.log("PASS repeated moderate-confidence Thai name accepted without guessing");
+
+const vertical={width:630,height:1000};
+calls=[];worker(c=>c.angle===270?result("นาย สมมติ ตัวอย่าง",91):result("",0));
+r=await scanLocalText(vertical);assert.equal(r.angle,270);assert.equal(r.name,"นาย สมมติ ตัวอย่าง");assert.deepEqual(calls.map(c=>c.angle),[270]);assert.deepEqual(angles(vertical),[270,90,0,180]);
+calls=[];worker(c=>c.angle===90?result("นาย สมมติ ตัวอย่าง",91):result("",0));
+r=await scanLocalText(vertical);assert.equal(r.angle,90);assert.deepEqual(calls.map(c=>c.angle),[270,90]);
+calls=[];worker((c,m)=>result(m==="11"?"นาย สมมติ ตัวอย่าง":"นาย สมมดิ ตัวอย่าง",49));
+r=await scanLocalText(vertical);assert.equal(r.name,"");assert.ok(calls.some(c=>c.enhanced));
+assert.ok(pixelOutput[0]===pixelOutput[1]&&pixelOutput[1]===pixelOutput[2]);assert.equal(pixelOutput[3],255);
+let warmStarts=0;const beforeTerm=terminated;
+window.Tesseract.createWorker=async()=>{warmStarts++;return {async setParameters(){},async recognize(){return result("นาย สมมติ ตัวอย่าง")},async terminate(){terminated++}}};
+const warm=prepareLocalOcr();await new Promise(r=>setTimeout(r,0));assert.equal(warmStarts,1);
+r=await scanLocalText(vertical,()=>{},{prepared:warm});assert.equal(r.name,"นาย สมมติ ตัวอย่าง");assert.equal(warmStarts,1);
+warm.dispose();assert.equal(terminated,beforeTerm+1);
+const cancelled=prepareLocalOcr();cancelled.dispose();await new Promise(r=>setTimeout(r,0));assert.equal(warmStarts,2);assert.equal(terminated,beforeTerm+2);
+console.log("PASS right-facing card first, opposite fallback, weak disagreement rejected, warm worker reused once and cancelled cleanly");

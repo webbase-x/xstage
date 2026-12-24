@@ -34,6 +34,18 @@ assert.ok(await Card.scanFace(card,0));
 let crop=crops.at(-1);
 assert.ok(crop[2]<card.width*.5&&crop[3]<card.height*.7);
 assert.ok(created.every(c=>c.width===0&&c.height===0));
+// A vertically framed card with its printed top pointing right needs
+// exactly a 270° rotation, then one confirmed portrait detection.
+const vertical={width:630,height:1000},faceAttempts=[];
+assert.deepEqual(Card.angles(vertical),[270,90,0,180]);
+assert.equal(Card.angles(card)[0],0);
+window.FaceDetector=class{async detect(c){
+ faceAttempts.push(c.angle||0);
+ return [{boundingBox:{x:100,y:120,width:120,height:150},keypoints:[{x:.40,y:.25},{x:.60,y:.25},{x:.50,y:.36},{x:.50,y:.50}]}];
+}};
+const firstPortrait=await Card.scanCardPortrait(vertical,undefined);
+assert.equal(firstPortrait.angle,270);assert.deepEqual(faceAttempts,[270]);
+assert.ok(created.every(c=>c.width===0&&c.height===0));
 for(const captureAngle of [90,180,270]){
  window.FaceDetector=class{async detect(c){
   const a=(captureAngle+(c.angle||0))%360;
@@ -67,5 +79,5 @@ assert.match(source,/printPass\(v,face\)/);
 assert.doesNotMatch(source,/rpc\("checkin"[^\n]*\bface\b/);
 assert.match(source,/function clearCardCapture\(\)\{Card\.release\(state\.cardCapture\);/);
 assert.doesNotMatch(source,/capturePortrait|portrait-camera|openCamera\(true\)/);
-assert.match(source,/scanCardPortrait\(card,r\.angle,progress,r\.boxes\|\|\[\],false,reliable\)/);
+assert.match(source,/scanCardPortrait\(card,portraitStart,progress,portraitLayout,false,reliable,portraitPrepared\)/);
 console.log("PASS: Thai/English name parsing, private-text rejection, raw/URI chip portrait, native/MediaPipe crop, alternate model, ambiguous faces, precise camera guide, canvas cleanup, local-only portrait and print");

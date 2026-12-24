@@ -34,10 +34,16 @@ for key,name,expected,looped in json.loads(sys.argv[2]):
  dr.text((400,515),"ตำแหน่ง พนักงาน",font=ImageFont.truetype(fp,39),fill=(30,65,70))
  dr.text((65,775),"นายทะเบียนจังหวัด สงขลา",font=ImageFont.truetype(fp,32),fill=(40,50,60))
  im.filter(ImageFilter.GaussianBlur(1 if key=="abbrev" else .45)).save(d/(key+".jpg"),quality=82)
+ if key=="full":
+  rotated=Image.open(d/(key+".jpg")).transpose(Image.Transpose.ROTATE_270)
+  rotated.save(d/"right-facing.jpg",quality=88)
+  rotated.transpose(Image.Transpose.ROTATE_90).save(d/"normalized-right.jpg",quality=88)
  `,dir,JSON.stringify(fixtures)]);
  for(const [key,,expected] of fixtures){
   const text=execFileSync("tesseract",[join(dir,key+".jpg"),"stdout","--tessdata-dir",dir,"-l","tha+eng","--psm","11"],{encoding:"utf8",stdio:["ignore","pipe","ignore"]});
   assert.equal(readVisitorName(text).name,expected,key);
  }
- console.log("PASS: actual shipped Thai/English models + name parser on",fixtures.length,"synthetic printed cards");
+ const normalized=execFileSync("tesseract",[join(dir,"normalized-right.jpg"),"stdout","--tessdata-dir",dir,"-l","tha+eng","--psm","11"],{encoding:"utf8",stdio:["ignore","pipe","ignore"]});
+ assert.equal(readVisitorName(normalized).name,"นาย สมมติ ตัวอย่าง");
+ console.log("PASS: actual shipped Thai/English models + name parser on",fixtures.length,"synthetic printed cards, plus physically right-facing card normalized first");
 }finally{rmSync(dir,{recursive:true,force:true})}
