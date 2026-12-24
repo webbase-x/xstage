@@ -18,7 +18,7 @@ const server=http.createServer((req,res)=>{
   const context=await browser.newContext({viewport:{width:393,height:852},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:"block"});
   await context.route("https://**/*",r=>r.abort());
   await context.addInitScript(({org,fixtures})=>{
-   window.__calls=[];window.__nextQR="url";window.__closed={};window.__streams=[];
+   localStorage.setItem("visitor-camera-settings-v1",JSON.stringify({cardId:"usb-card",qrId:"rear-qr",mode:"manual"}));window.__calls=[];window.__nextQR="url";window.__closed={};window.__streams=[];
    const user={id:"synthetic-user",email:"synthetic@example.invalid",user_metadata:{full_name:"เจ้าหน้าที่ทดสอบ"}};
    const receipt=pass=>({pass_no:pass,visitor_name:"นายสมชาย ตัวอย่าง",recipient_name:"ฝ่ายวิชาการ",department_name:"ฝ่ายวิชาการ",checked_in_at:"2026-12-24T07:10:00Z",checked_out_at:"2026-12-24T07:35:00Z",issued_by_name:"เจ้าหน้าที่ A",checked_out_by_name:"เจ้าหน้าที่ B"});
    window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:{user}}}),onAuthStateChange(){}},rpc:async(name,{p_action,p_org,p_data})=>{
@@ -33,7 +33,8 @@ const server=http.createServer((req,res)=>{
     }
     throw Error(p_action)
    }})};
-   Object.defineProperty(navigator.mediaDevices,"getUserMedia",{configurable:true,value:async()=>{
+   Object.defineProperty(navigator.mediaDevices,"getUserMedia",{configurable:true,value:async constraints=>{
+    if(constraints.video.deviceId?.exact!=="rear-qr")throw Error("saved QR camera not selected");
     const matrix=fixtures[window.__nextQR],canvas=document.createElement("canvas");canvas.width=640;canvas.height=480;
     const ctx=canvas.getContext("2d"),stream=canvas.captureStream(12),track=stream.getVideoTracks()[0];window.__streams.push(track);
     const draw=()=>{const size=8,n=matrix.length,startX=Math.floor((canvas.width-n*size)/2),startY=Math.floor((canvas.height-n*size)/2);ctx.fillStyle="#fff";ctx.fillRect(0,0,640,480);ctx.fillStyle="#000";matrix.forEach((row,y)=>[...row].forEach((v,x)=>{if(v==="1")ctx.fillRect(startX+x*size,startY+y*size,size,size)}))};

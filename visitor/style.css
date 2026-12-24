@@ -220,3 +220,16 @@ body.app-panel-open{overflow:hidden;overscroll-behavior:none}
 .checkout-target{position:absolute;left:50%;top:50%;width:65%;aspect-ratio:1;border:2px solid #eed184;border-radius:12px;transform:translate(-50%,-50%);max-width:250px;max-height:80%;pointer-events:none;box-shadow:0 0 0 100vmax #0003}
 .checkout-camera p{margin:0;text-align:center}
 @media(max-width:350px){.checkout-detail{grid-template-columns:1fr;gap:4px;padding:9px 0}.checkout-detail dd{text-align:left}}
+
+/* Local camera settings and compact per-camera controls. */
+.camera-settings .status-line{gap:8px;flex-wrap:wrap}
+.card-camera-controls{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:8px;flex:none}
+.card-camera-controls label{font-size:12px;color:#e6eef4;gap:3px}
+.card-camera-controls select{min-height:39px;font-size:14px;padding:7px 8px;background:#26364a;color:#fff;border:1px solid #52647b;max-width:100%;border-radius:10px}
+.camera-guide.auto-ready svg path:first-child{stroke:#78e2a5}
+.camera-toolbar{position:relative;flex-direction:column;gap:3px;min-height:88px}
+.camera-manual-label{font-size:12px;color:#e6eef4}
+#card-auto-status{min-height:1.4em}
+.camera .camera-preview{min-height:100px}
+.checkout-camera label{margin-bottom:2px}
+@media(orientation:landscape) and (max-height:550px){.camera{gap:5px}.camera-top{min-height:34px}.camera-toolbar{min-height:63px}.card-camera-controls select{min-height:31px;padding:3px 7px}.camera-manual-label{display:none}.camera .small{font-size:11px}.camera-preview{min-height:80px}}
