@@ -3,7 +3,7 @@ import * as Card from "./card-ocr.js?v=9";
 import * as Drive from "./drive.js?v=1";
 import * as Camera from "./camera-capture.js?v=4";
 import * as Reader from "./card-bridge.js?v=1";
-const APP_VERSION="v1.9.1";
+const APP_VERSION="v1.9.2";
 function deviceStorage(){try{return localStorage}catch{return null}}
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,dirty:false,pendingCard:null,reader:{abort:null,key:"",status:"connecting",settings:null},pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
@@ -257,9 +257,10 @@ async function sendToDrive(visit,keep){
 }
 function driveSettings(){
  const d=state.drive?.org===state.org?state.drive:null;
- if(!d)return '<section class="card stack"><h2>Google Drive และการอ่านบัตร</h2><p class="small muted">กำลังโหลด หรือระบบยังไม่พร้อม</p></section>';
+ const connect=button("drive-connect","เชื่อม Google Drive","primary full")+'<p class="small muted">เชื่อมแล้วระบบสร้างโฟลเดอร์ “X-Stage VISITOR” ใน Drive ให้อัตโนมัติ</p>';
+ if(!d)return `<section class="card stack"><h2>Google Drive และการอ่านบัตร</h2>${connect}</section>`;
  const opt=(v,cur,label)=>`<option value="${v}" ${String(v)===String(cur)?"selected":""}>${label}</option>`;
- const link=d.connected?`<p class="notice">เชื่อมแล้ว: ${V(d.email||"")}</p>${button("drive-disconnect","ยกเลิกการเชื่อม","subtle full")}`:d.configured?button("drive-connect","เชื่อม Google Drive","primary full"):`<p class="notice warn">ยังไม่ได้ตั้งค่า OAuth Client บนเซิร์ฟเวอร์ (VISITOR_GDRIVE_CLIENT_ID และ VISITOR_GDRIVE_CLIENT_SECRET)</p><p class="small muted">Redirect URI: ${V(d.callback||"")}</p>`;
+ const link=d.connected?`<p class="notice">เชื่อมแล้ว: ${V(d.email||"")}<br>โฟลเดอร์: X-Stage VISITOR</p>${button("drive-disconnect","ยกเลิกการเชื่อม","subtle full")}`:connect+(d.configured?"":`<p class="notice warn">ผู้ดูแลระบบยังไม่ได้ใส่ OAuth Client บนเซิร์ฟเวอร์ ปุ่มจะใช้ได้หลังใส่ VISITOR_GDRIVE_CLIENT_ID และ VISITOR_GDRIVE_CLIENT_SECRET</p><p class="small muted">Redirect URI: ${V(d.callback||"")}</p>`);
  return `<section class="card stack"><h2>Google Drive และการอ่านบัตร</h2>${link}<form class="form" id="drive-settings"><label class="small checkline"><input type="checkbox" name="ocr_enabled" ${d.ocr_enabled?"checked":""}> อ่านชื่อจากภาพบัตรด้วย OCR</label><label class="small checkline"><input type="checkbox" name="store_face" ${d.store_face?"checked":""}> เก็บรูปหน้าลง Drive</label><label>รูปบัตร<select name="card_mode">${opt("none",d.card_mode,"ไม่เก็บ (แนะนำ)")}${opt("masked",d.card_mode,"เก็บแบบถมดำตัวเลขและศาสนา")}</select></label><label>ข้อความ OCR<select name="text_mode">${opt("name",d.text_mode,"เก็บชื่อ–สกุลในระบบเท่านั้น (แนะนำ)")}${opt("full",d.text_mode,"เก็บข้อความทั้งหมด ตัดตัวเลขและศาสนา")}</select></label><label>ลบไฟล์หลัง<select name="retention_days">${opt(30,d.retention_days,"30 วัน")}${opt(90,d.retention_days,"90 วัน")}${opt(365,d.retention_days,"1 ปี")}</select></label><p class="small muted">การถมดำและตัดข้อมูลทำอัตโนมัติ อาจพลาดได้ถ้าภาพไม่ชัด ควรแจ้งผู้มาติดต่อว่ามีการเก็บข้อมูล</p><button class="primary full">บันทึกการตั้งค่า</button></form></section>`;
 }
 async function showPass(id){
@@ -809,7 +810,10 @@ root.addEventListener("click",e=>{
  case"logout":await signOut();break;
  case"tab":state.viewPass=null;await switchTab(v);break;
  case"pass-view":await showPass(v);break;
- case"drive-connect":{const r=await driveCall("auth_url");location.assign(r.url);break}
+ case"drive-connect":{
+  let s;try{s=await driveCall("status")}catch{toast("ติดต่อระบบ Google Drive ไม่ได้ กรุณาลองใหม่");break}
+  if(!s.configured){toast("ยังไม่ได้ใส่ OAuth Client บนเซิร์ฟเวอร์ Supabase จึงยังเชื่อมไม่ได้");break}
+  const r=await driveCall("auth_url");location.assign(r.url);break}
  case"drive-disconnect":if(confirm("ยกเลิกการเชื่อม Google Drive? ไฟล์เดิมยังอยู่ใน Drive และจะไม่ถูกลบอัตโนมัติอีก")){await driveCall("disconnect");state.drive=null;await loadDrive();render()}break;
  case"pass-close":state.viewPass=null;render();break;
  case"new-org":await switchTab("onboarding");break;

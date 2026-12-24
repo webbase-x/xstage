@@ -47,6 +47,15 @@ export function redact(raw:string){
 }
 const jpeg=(v:unknown)=>{if(typeof v!=="string"||!v.startsWith("/9j/")||v.length>2000000||!/^[A-Za-z0-9+/=]+$/.test(v))return null;return unb64(v)};
 const redirect=(q:string)=>new Response(null,{status:302,headers:{Location:APP+"?drive="+q,"Cache-Control":"no-store"}});
+// Reuse the app's own folder when reconnecting; create it the first time.
+const FOLDER="X-Stage VISITOR",FOLDER_TYPE="application/vnd.google-apps.folder";
+async function appFolder(token:string){
+ const q=`name='${FOLDER}' and mimeType='${FOLDER_TYPE}' and trashed=false`;
+ const found=await google("https://www.googleapis.com/drive/v3/files?fields=files(id)&q="+encodeURIComponent(q),{headers:{Authorization:"Bearer "+token}});
+ if(found.ok){const id=(await found.json()).files?.[0]?.id;if(id)return id as string}
+ const made=await google("https://www.googleapis.com/drive/v3/files?fields=id",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({name:FOLDER,mimeType:FOLDER_TYPE})});
+ return made.ok?(await made.json()).id as string:"";
+}
 async function callback(u:URL){
  try{
   const code=u.searchParams.get("code"),state=u.searchParams.get("state");
@@ -56,9 +65,9 @@ async function callback(u:URL){
   const d=await r.json();
   if(!r.ok||!d.refresh_token||!String(d.scope).includes("drive.file"))return redirect("denied");
   const me=await google("https://openidconnect.googleapis.com/v1/userinfo",{headers:{Authorization:"Bearer "+d.access_token}}).then(x=>x.ok?x.json():{});
-  const f=await google("https://www.googleapis.com/drive/v3/files?fields=id",{method:"POST",headers:{Authorization:"Bearer "+d.access_token,"Content-Type":"application/json"},body:JSON.stringify({name:"X-Stage VISITOR",mimeType:"application/vnd.google-apps.folder"})});
-  if(!f.ok)return redirect("failed");
-  await service("connect",s.org_id,{user_id:s.user_id,token_enc:await seal(d.refresh_token),email:(me as any).email||"",folder_id:(await f.json()).id});
+  const folder=await appFolder(d.access_token);
+  if(!folder)return redirect("failed");
+  await service("connect",s.org_id,{user_id:s.user_id,token_enc:await seal(d.refresh_token),email:(me as any).email||"",folder_id:folder});
   return redirect("ok");
  }catch{return redirect("failed")}
 }
