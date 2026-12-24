@@ -1,8 +1,8 @@
 import {CONFIG} from "./config.js";
 import * as Card from "./card-ocr.js?v=7";
-const APP_VERSION="v1.6.0";
+const APP_VERSION="v1.6.1";
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
-const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,pendingJoin:null,pendingCheckout:null,checkoutResult:null,appReady:false};
+const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
 let client,toastTimer,pollTimer,authEpoch=0;
 const esc=(s)=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const V=esc;
@@ -37,7 +37,7 @@ function readEntry(){
  try{state.pendingCheckout=JSON.parse(storeGet("visitor-pending-checkout")||"null")}catch{state.pendingCheckout=null}
  const token=new URLSearchParams(u.hash.slice(1)).get("join");
  if(token&&/^[a-f0-9]{64}$/.test(token)){storeSet("visitor-pending-invite",token);u.hash="";history.replaceState(null,"",u.pathname+u.search)}
- if(u.searchParams.has("org"))storeSet("visitor-pending-org",u.searchParams.get("org"));
+ if(!state.pendingCheckout&&u.searchParams.has("org"))storeSet("visitor-pending-org",u.searchParams.get("org"));
  if(u.searchParams.has("visit"))storeSet("visitor-pending-visit",u.searchParams.get("visit"));
  state.pendingJoin=storeGet("visitor-pending-invite");state.focusVisit=storeGet("visitor-pending-visit");
 }
@@ -57,7 +57,7 @@ async function reloadData(renderNow=true){
  if(renderNow&&!state.panel)render();
 }
 async function bootstrap(session){
- clearCardCapture();const epoch=++authEpoch;if(state.session?.user?.id!==session?.user?.id){state.draft={};state.face="";state.entryMethod=null;state.source="MANUAL"}state.session=session;state.data=null;state.orgs=[];stopCamera();state.invite=null;state.lineCode=null;
+ clearCardCapture();const epoch=++authEpoch;if(state.session?.user?.id!==session?.user?.id){state.draft={};state.face="";state.entryMethod=null;state.source="MANUAL"}state.session=session;state.data=null;state.orgs=[];state.checkoutResult=null;stopCamera();state.invite=null;state.lineCode=null;
  if(!session){state.org=null;state.appReady=true;render();return}
  try{
   if(state.pendingJoin){
@@ -76,8 +76,7 @@ async function bootstrap(session){
    if(state.org!==exit.org||!staff()){toast("บัญชีนี้ไม่มีสิทธิ์บันทึกออกของหน่วยงานในใบผ่าน")}
    else{
     state.tab="checkout";state.focusVisit=null;
-    try{const result=await rpc("checkout",exit.org,{pass_no:exit.pass});state.checkoutResult={pass:exit.pass,ok:!!result.ok,message:result.ok?"บันทึกออกเรียบร้อยแล้ว":"ไม่พบใบผ่านที่ยังใช้งาน หรือบันทึกออกแล้ว"};await reloadData(false)}
-    catch(e){state.checkoutResult={pass:exit.pass,ok:false,message:msg(e)}}
+    await completeCheckout(exit.pass,exit.org,false);
    }
   }
   const pending=storeGet("visitor-service-method");
@@ -209,8 +208,100 @@ function parsePass(value){
  return null;
 }
 function checkoutUrl(pass){const u=new URL(CONFIG.appUrl);u.hash=new URLSearchParams({checkout:pass,org:state.org}).toString();return u.href}
+const checkoutScanIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V4a1 1 0 0 1 1-1h4m8 0h4a1 1 0 0 1 1 1v4m0 8v4a1 1 0 0 1-1 1h-4m-8 0H4a1 1 0 0 1-1-1v-4"/><rect x="7" y="7" width="3" height="3"/><rect x="14" y="7" width="3" height="3"/><rect x="7" y="14" width="3" height="3"/><path d="M14 14h3v3m-3 0v-1"/></svg>';
+const checkoutClockIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg>';
+function checkoutDuration(v){
+ const start=Date.parse(v?.checked_in_at),end=Date.parse(v?.checked_out_at);if(!Number.isFinite(start)||!Number.isFinite(end)||end<start)return "—";
+ const minutes=Math.floor((end-start)/60000);if(minutes<1)return "น้อยกว่า 1 นาที";
+ const days=Math.floor(minutes/1440),hours=Math.floor(minutes%1440/60),rest=minutes%60;
+ return [days?days+" วัน":"",hours?hours+" ชั่วโมง":"",rest?rest+" นาที":""].filter(Boolean).join(" ");
+}
+function checkoutReceipt(result){
+ const v=result.visit||{},done=result.status==="CHECKED_OUT",duplicate=result.status==="ALREADY_CHECKED_OUT",success=done||duplicate;
+ const title=done?"บันทึกออกเรียบร้อยแล้ว":duplicate?"บันทึกออกแล้วก่อนหน้านี้":result.status==="NOT_FOUND"?"ไม่พบใบผ่าน":result.status==="UNCONFIRMED"?"ยังยืนยันผลไม่ได้":"บันทึกออกไม่สำเร็จ";
+ const description=duplicate?"ไม่ได้บันทึกซ้ำ เวลาและเจ้าหน้าที่เดิมยังคงอยู่":result.status==="NOT_FOUND"?"ไม่พบเลขใบผ่านในหน่วยงานนี้":result.status==="UNCONFIRMED"?"ตรวจสอบอินเทอร์เน็ตแล้วสแกนอีกครั้ง ระบบจะไม่บันทึกซ้ำ":result.message||"";
+ const issued=v.issued_by_name?V(v.issued_by_name)+(v.issued_by_legacy?' <small>(ชื่อปัจจุบัน)</small>':""):"ไม่มีข้อมูลเจ้าหน้าที่เดิม";
+ const exited=V(v.checked_out_by_name||"ไม่มีข้อมูลเจ้าหน้าที่เดิม");
+ const row=(label,value)=>`<div class="checkout-detail"><dt>${label}</dt><dd>${value}</dd></div>`;
+ return `<section class="card checkout-card checkout-receipt stack"><div class="checkout-result ${done?"ok":duplicate?"already":"failed"}" role="status"><div class="checkout-result-mark">${done?iconCheck:duplicate?checkoutClockIcon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/></svg>'}</div><h2>${title}</h2><p>ใบผ่าน <strong>${V(result.pass)}</strong></p>${description?`<p class="small">${V(description)}</p>`:""}</div>${success?`<div class="checkout-visitor"><h2>${V(v.visitor_name||"ไม่พบชื่อผู้มาติดต่อ")}</h2>${v.recipient_name?`<p class="muted">พบ ${V(v.recipient_name)}${v.department_name&&v.department_name!==v.recipient_name?" · "+V(v.department_name):""}</p>`:""}</div><dl class="checkout-details">${row("เวลาเข้า",V(fmt(v.checked_in_at)))}${row("เวลาออก",V(fmt(v.checked_out_at)))}${row("ระยะเวลาที่ติดต่อ",V(checkoutDuration(v)))}${row("เจ้าหน้าที่ออกใบผ่าน",issued)}${row("เจ้าหน้าที่บันทึกออก",exited)}</dl>`:""}<button type="button" class="primary full checkout-scan-btn" data-action="checkout-scan">${checkoutScanIcon}<span>${success?"สแกน QR รายการถัดไป":"สแกน QR อีกครั้ง"}</span></button>${button("checkout-reset","กรอกเลขใบผ่าน","secondary full")}${button("tab","กลับหน้าบริการ","subtle full","home")}</section>`;
+}
 function checkout(){
- return `<main class="shell flow-shell">${heading("บันทึกออกจากหน่วยงาน","สแกน QR บนใบผ่านด้วยเครื่องสแกน หรือกรอกเลขใบผ่าน")}<section class="card" style="max-width:620px">${state.checkoutResult?`<div class="notice ${state.checkoutResult.ok?"":"warn"}" role="status"><strong>${V(state.checkoutResult.message)}</strong><p>ใบผ่าน ${V(state.checkoutResult.pass)}</p></div>`:""}<form class="form" id="checkout-form"><label>เลขใบผ่านหรือ QR<input name="pass_no" required maxlength="300" placeholder="สแกน QR หรือกรอกเลขใบผ่าน" autocomplete="off" autocapitalize="characters"></label><button class="primary full">บันทึกออก</button></form></section></main>`
+ return `<main class="shell flow-shell checkout-shell"><div class="checkout-heading"><h1>บันทึกออกจากหน่วยงาน</h1>${state.checkoutResult?"":'<p class="muted">สแกน QR หรือกรอกเลขใบผ่าน</p>'}</div>${state.checkoutResult?checkoutReceipt(state.checkoutResult):`<section class="card checkout-card stack"><button type="button" class="primary full checkout-scan-btn" data-action="checkout-scan">${checkoutScanIcon}<span>เปิดกล้องสแกน QR</span></button><div id="checkout-scanner-slot"></div><form class="form" id="checkout-form"><label>เลขใบผ่านหรือ QR<input name="pass_no" required maxlength="300" placeholder="สแกน QR หรือกรอกเลขใบผ่าน" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button class="secondary full">บันทึกออก</button></form>${button("tab","กลับหน้าบริการ","subtle full","home")}</section>`}</main>`;
+}
+async function completeCheckout(pass,org=state.org,renderNow=true){
+ if(!staff()||!org||org!==state.org)return;
+ const epoch=authEpoch;
+ stopCheckoutScanner();
+ let rr,receipt;
+ try{
+  rr=await rpc("checkout",org,{pass_no:pass});
+  const status=rr?.status|| (rr?.ok?"CHECKED_OUT":"NOT_FOUND");
+  receipt={pass,status,visit:rr?.visit||(rr?.visitor_name?{visitor_name:rr.visitor_name}:null)};
+ }catch(e){
+  receipt={pass,status:e?.code==="42501"?"FORBIDDEN":"UNCONFIRMED",message:msg(e)};
+ }
+ if(epoch!==authEpoch||state.org!==org||!staff())return;
+ state.tab="checkout";state.checkoutResult=receipt;state.focusVisit=null;
+ // If the receipt RPC succeeded, dashboard refresh failure must not turn it into a failed checkout.
+ if(renderNow){render();window.scrollTo?.(0,0)}
+ if(rr?.ok||rr?.status==="ALREADY_CHECKED_OUT")reloadData(false).catch(()=>{});
+ if(epoch!==authEpoch||state.org!==org)return;
+}
+let qrDecoderPromise;
+function loadCheckoutDecoder(){
+ if(typeof window.jsQR==="function")return Promise.resolve(window.jsQR);
+ if(!qrDecoderPromise)qrDecoderPromise=import("./assets/qr/jsqr-1.4.0.js").then(()=>{if(typeof window.jsQR!=="function")throw Error("QR decoder unavailable");return window.jsQR}).catch(e=>{qrDecoderPromise=null;throw e});
+ return qrDecoderPromise;
+}
+function stopCheckoutScanner(){
+ const scan=state.checkoutScanner;state.checkoutScanner=null;
+ if(scan){clearTimeout(scan.timer);scan.stream?.getTracks().forEach(t=>t.stop());if(scan.video)scan.video.srcObject=null;if(scan.canvas){scan.canvas.width=0;scan.canvas.height=0}}
+ document.getElementById("checkout-scanner-slot")?.replaceChildren();
+}
+async function openCheckoutScanner(){
+ if(!staff()||state.tab!=="checkout")return;
+ stopCamera();state.checkoutResult=null;render();
+ const slot=document.getElementById("checkout-scanner-slot");if(!slot)return;
+ const scan={org:state.org,epoch:authEpoch,video:null,canvas:null,stream:null,timer:null};
+ state.checkoutScanner=scan;
+ slot.innerHTML=`<div class="checkout-camera"><div class="checkout-video-frame"><video id="checkout-video" autoplay muted playsinline></video><div class="checkout-target" aria-hidden="true"></div></div><p id="checkout-camera-status" class="small muted" role="status">กำลังเปิดกล้อง กรุณาอนุญาตการใช้งานกล้อง</p>${button("checkout-camera-close","ปิดกล้อง","subtle full")}</div>`;
+ scan.video=document.getElementById("checkout-video");scan.canvas=document.createElement("canvas");
+ const status=()=>document.getElementById("checkout-camera-status");
+ const active=()=>state.checkoutScanner===scan&&state.org===scan.org&&authEpoch===scan.epoch&&state.tab==="checkout"&&staff();
+ try{
+  if(!navigator.mediaDevices?.getUserMedia)throw Error("camera unavailable");
+  // Trigger the OS camera request from the user's button press; the decoder loads locally.
+  const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}}});
+  if(!active()){stream.getTracks().forEach(t=>t.stop());return}
+  scan.stream=stream;scan.video.srcObject=stream;await scan.video.play();
+  const decode=await loadCheckoutDecoder();
+  if(!active())return;
+  const context=scan.canvas.getContext("2d",{willReadFrequently:true});
+  if(!context)throw Error("canvas unavailable");
+  if(status())status().textContent="วาง QR บนใบผ่านให้ชัดในกรอบ ระบบจะบันทึกออกอัตโนมัติ";
+  let frames=0,errors=0;
+  const tick=()=>{
+   if(!active())return;
+   try{
+    const w=scan.video.videoWidth,h=scan.video.videoHeight;
+    if(w&&h&&scan.video.readyState>=2){
+     const limit=++frames%5===0?1280:960,scale=Math.min(1,limit/Math.max(w,h));
+     const cw=Math.max(1,Math.round(w*scale)),ch=Math.max(1,Math.round(h*scale));
+     if(scan.canvas.width!==cw||scan.canvas.height!==ch){scan.canvas.width=cw;scan.canvas.height=ch}
+     context.drawImage(scan.video,0,0,cw,ch);
+     const frame=context.getImageData(0,0,cw,ch),code=decode(frame.data,cw,ch,{inversionAttempts:"dontInvert"});
+     if(code?.data){
+      const parsed=parsePass(code.data);
+      if(parsed){stopCheckoutScanner();work(()=>completeCheckout(parsed.pass,parsed.org));return}
+      if(status())status().textContent="QR นี้ไม่ใช่ใบผ่านของหน่วยงานนี้ กรุณาสแกนใบผ่านที่ถูกต้อง";
+     }
+     errors=0;
+    }
+   }catch{if(++errors>=4){stopCheckoutScanner();toast("อ่าน QR ไม่สำเร็จ กรุณาลองใหม่หรือกรอกเลขใบผ่าน");return}}
+   scan.timer=setTimeout(tick,160);
+  };
+  scan.timer=setTimeout(tick,100);
+ }catch(e){if(active()){stopCheckoutScanner();toast("ไม่สามารถเปิดกล้องได้ กรุณาอนุญาตกล้องหรือกรอกเลขใบผ่าน")}}
 }
 function historyView(){return `<main class="shell">${heading(staff()?"ประวัติผู้มาติดต่อ":"ผู้มาติดต่อของฉัน","รายการล่าสุดสูงสุด 200 รายการ",button("refresh","รีเฟรช","subtle"))}<section class="card"><label>ค้นหาชื่อ เรื่องที่ติดต่อ หรือเลขใบผ่าน<input id="history-filter" placeholder="ค้นหารายการ"></label><div id="history-list" class="list" style="margin-top:16px">${state.data.visits.length?state.data.visits.map(visitCard).join(""):'<div class="empty">ยังไม่มีรายการ</div>'}</div></section></main>`}
 function inviteHtml(){
@@ -246,6 +337,7 @@ function notifications(){
 function account(){const me=state.data.members.find(m=>m.user_id===state.session.user.id);return `<main class="shell">${heading("บัญชีของฉัน",roleNames[state.data.role])}<section class="card stack" style="max-width:620px"><div class="profile-row"><span class="profile-avatar">${V(displayName().slice(0,1))}</span><div><strong>${V(displayName())}</strong><div class="small muted">${V(state.session.user.email||"")}</div></div></div><form class="form" id="profile-form"><label>ชื่อที่แสดงในหน่วยงาน<input name="display_name" required maxlength="120" value="${V(me?.display_name||displayName())}"></label><button class="primary full">บันทึกชื่อ</button></form>${button("new-org","สร้างหรือเข้าร่วมหน่วยงานอื่น","secondary full")}${button("logout","ออกจากระบบเฉพาะ VISITOR","subtle full")}</section></main>`}
 function render(){
  if(!state.appReady)return;
+ if(state.checkoutScanner)stopCheckoutScanner();
  if(state.panel)setPanel(null,false);
  if(!state.session){root.innerHTML=googleLogin()+'<div id="busy-layer" class="busy"></div>';if(state.working)document.getElementById("busy-layer")?.classList.add("show");return}
  if(!state.org||state.tab==="onboarding"){root.innerHTML=header()+onboarding()+'<div id="busy-layer" class="busy"></div>';if(state.working)document.getElementById("busy-layer")?.classList.add("show");return}
@@ -261,7 +353,7 @@ function saveQr(){if(!window.qrcode||!state.invite){toast("ยังไม่ม
 function currentDraft(){const f=document.getElementById("checkin-form");if(f)state.draft={...state.draft,...Object.fromEntries(new FormData(f))};return state.draft}
 function setDraft(name,face,source){currentDraft();state.draft.visitor_name=name||"";state.face=face||"";state.source=source;render()}
 function clearCardCapture(){Card.release(state.cardCapture);state.cardCapture=null;state.cardAnalysis=null}
-function stopCamera(){state.ocrPreparation?.dispose();state.portraitPreparation?.dispose();state.ocrPreparation=null;state.portraitPreparation=null;state.cameraObserver?.disconnect();state.cameraObserver=null;if(state.camera){state.camera.getTracks().forEach(t=>t.stop());state.camera=null}document.getElementById("camera-slot")?.replaceChildren()}
+function stopCamera(){stopCheckoutScanner();state.ocrPreparation?.dispose();state.portraitPreparation?.dispose();state.ocrPreparation=null;state.portraitPreparation=null;state.cameraObserver?.disconnect();state.cameraObserver=null;if(state.camera){state.camera.getTracks().forEach(t=>t.stop());state.camera=null}document.getElementById("camera-slot")?.replaceChildren()}
 async function openCamera(){
  currentDraft();stopCamera();
  const s=document.getElementById("camera-slot");if(!s||!navigator.mediaDevices?.getUserMedia){toast("อุปกรณ์นี้ไม่รองรับกล้อง");return}
@@ -353,7 +445,7 @@ async function pushEnable(){
 }
 async function pushDisable(){const reg=await getReg(),sub=await reg.pushManager.getSubscription();if(sub)await rpc("push_disable",state.org,{endpoint:sub.endpoint});toast("ปิดรับแจ้งเตือนหน่วยงานนี้แล้ว");await reloadData()}
 async function pushTest(){const reg=await getReg(),sub=await reg.pushManager.getSubscription();if(!sub){toast("ยังไม่ได้เปิดรับการแจ้งเตือน");return}const result=await api("test_push",state.org,{endpoint:sub.endpoint});toast(result.sent?"ส่งทดสอบแล้ว":statusNames[result.status]||"ส่งทดสอบไม่สำเร็จ")}
-async function switchTab(tab){if(!["home","overview","checkin","checkout","history","notify","members","departments","settings","account","onboarding"].includes(tab))return;if(state.tab==="checkin"){currentDraft();if(tab!=="checkin")clearCardCapture()}stopCamera();state.tab=tab;state.focusVisit=tab==="history"?state.focusVisit:null;if(tab==="members")state.invites=await rpc("invites");render()}
+async function switchTab(tab){if(!["home","overview","checkin","checkout","history","notify","members","departments","settings","account","onboarding"].includes(tab))return;if(state.tab==="checkin"){currentDraft();if(tab!=="checkin")clearCardCapture()}stopCamera();state.checkoutResult=null;state.tab=tab;state.focusVisit=tab==="history"?state.focusVisit:null;if(tab==="members")state.invites=await rpc("invites");render()}
 function filterHistory(s){const target=document.getElementById("history-list");if(!target)return;const q=s.toLowerCase();const rows=state.data.visits.filter(v=>[v.visitor_name,v.purpose,v.pass_no,v.recipient_name,v.department_name,v.issued_by_name,v.checked_out_by_name].some(x=>String(x||"").toLowerCase().includes(q)));target.innerHTML=rows.length?rows.map(visitCard).join(""):'<div class="empty">ไม่พบรายการ</div>'}
 root.addEventListener("change",e=>{if(e.target.name==="department_id"&&e.target.closest?.("#checkin-form")){currentDraft();state.draft.recipient_id="";state.draft.destination="";const select=e.target.form.elements.recipient_id;const template=document.createElement("template");template.innerHTML=destinationFields(state.draft);const next=template.content.querySelector("[name=recipient_id]");select.replaceWith(next);return}if(e.target.id==="org-switch"){const id=e.target.value;setPanel(null,false);work(async()=>{if(id==="new")await switchTab("onboarding");else await selectOrg(id)})}});
 root.addEventListener("input",e=>{if(e.target.id==="history-filter")filterHistory(e.target.value)});
@@ -375,7 +467,7 @@ root.addEventListener("submit",e=>{
  let sent;try{sent=await api("notify",state.org,{visit_id:r.id})}catch{toast("บันทึกแล้ว แต่ยังไม่ยืนยันการแจ้งเตือน สามารถส่งซ้ำจากประวัติได้")}
  await reloadData(false);const v=state.data.visits.find(v=>v.id===r.id)||{...d,id:r.id,pass_no:r.pass_no,recipient_name:(state.data.contacts||[]).find(c=>c.id===contact)?.name||state.data.members.find(m=>m.user_id===d.recipient_id)?.display_name||(state.data.departments||[]).find(x=>x.id===dept)?.name,department_name:(state.data.departments||[]).find(x=>x.id===dept)?.name,checked_in_at:new Date().toISOString()};
  state.entryMethod=null;state.tab="home";render();toast(sent?"บันทึกแล้ว · ตรวจสถานะการแจ้งเตือนในรายการ":"บันทึกรายการแล้ว");printPass(v,face);break}
- case"checkout-form":{const parsed=parsePass(d.pass_no);if(!parsed){toast("เลขใบผ่านหรือ QR ไม่ถูกต้อง หรือเป็นของหน่วยงานอื่น");return}const r=await rpc("checkout",state.org,{pass_no:parsed.pass});state.checkoutResult={pass:parsed.pass,ok:!!r.ok,message:r.ok?"บันทึกออกเรียบร้อยแล้ว":"ไม่พบใบผ่านที่ยังใช้งาน หรือบันทึกออกแล้ว"};await reloadData();break}
+ case"checkout-form":{const parsed=parsePass(d.pass_no);if(!parsed){toast("เลขใบผ่านหรือ QR ไม่ถูกต้อง หรือเป็นของหน่วยงานอื่น");return}await completeCheckout(parsed.pass,parsed.org);break}
  case"invite-form":{state.invite=await rpc("create_invite",state.org,{role:d.role,days:Number(d.days)});state.invites=await rpc("invites");render();toast("สร้างลิงก์เชิญและ QR แล้ว");break}
  case"follow-form":await rpc("follow_departments",state.org,{department_ids:new FormData(f).getAll("departments")});await reloadData();toast("บันทึกฝ่ายที่รับแจ้งเตือนแล้ว");break;
  case"org-settings":await rpc("org_update",state.org,d);await reloadData();toast("บันทึกการตั้งค่าแล้ว");break;
@@ -389,6 +481,8 @@ root.addEventListener("click",e=>{
  const b=e.target.closest("[data-action]");if(!b)return;const a=b.dataset.action,v=b.dataset.value;
  if(a==="panel-toggle"){if(!state.working&&["menu","profile"].includes(v))setPanel(state.panel===v?null:v);return}
  if(a==="panel-close"){setPanel(null);return}
+ if(a==="checkout-camera-close"){stopCheckoutScanner();return}
+ if(a==="checkout-scan"){if(!state.working)openCheckoutScanner().catch(e=>toast(msg(e)));return}
  if(state.panel)setPanel(null,false);
  // Permission and install prompts must originate directly from the user's click.
  if(a==="push-enable"){if(!state.working)work(pushEnable);return}
@@ -434,7 +528,8 @@ root.addEventListener("click",e=>{
  case"line-unlink":await rpc("line_unlink");state.lineCode=null;await reloadData();toast("ยกเลิกการเชื่อม LINE แล้ว");break;
  case"ack":await rpc("acknowledge",state.org,{id:v});await reloadData();toast("รับทราบแล้ว");break;
  case"resend":{const r=await api("notify",state.org,{visit_id:v});await reloadData();toast(r.status==="ALREADY_SENT_OR_CLOSED"?"รายการนี้เพิ่งแจ้งเตือนไปหรือปิดแล้ว":"ตรวจสถานะการส่งในรายการ");break}
- case"checkout-one":{const r=await rpc("checkout",state.org,{pass_no:v});await reloadData();toast(r.ok?"บันทึกออกแล้ว":"ไม่พบรายการที่ยังใช้งาน");break}
+ case"checkout-reset":stopCheckoutScanner();state.checkoutResult=null;render();break;
+ case"checkout-one":{await completeCheckout(v);break}
  case"print":{const item=state.data.visits.find(x=>x.id===v);if(item)printPass(item);break}
  }
  });
@@ -443,6 +538,7 @@ document.addEventListener?.("keydown",panelKeydown);
 window.addEventListener("hashchange",()=>{if(!new URLSearchParams(location.hash?.slice(1)||"").has("checkout"))return;readEntry();if(state.pendingCheckout)bootstrap(state.session).catch(e=>toast(msg(e)))});
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();state.installPrompt=e;if(state.tab==="notify")render()});
 window.addEventListener("pagehide",()=>{stopCamera();clearCardCapture();state.face="";});
+document.addEventListener?.("visibilitychange",()=>{if(document.hidden&&state.checkoutScanner)stopCheckoutScanner()});
 window.addEventListener("afterprint",()=>{printEl.innerHTML=""});
 async function init(){
  // Deferred UMD scripts normally load before module evaluation; tolerate brief network lag.

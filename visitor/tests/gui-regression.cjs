@@ -14,9 +14,9 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
  const store=m=>({getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)});
  let printCount=0;class SyntheticForm{constructor(values){this.id="checkin-form";this.values=values}}class SyntheticFormData{constructor(f){this.values=f.values}*[Symbol.iterator](){yield*Object.entries(this.values)}}
  const ctx=vm.createContext({HTMLFormElement:SyntheticForm,FormData:SyntheticFormData,crypto:{randomUUID:()=>require("node:crypto").randomUUID()},CONFIG:{appUrl:"https://webbase-x.github.io/xstage/visitor/",url:"https://example.test"},Card:cardMock,document:doc,window:{addEventListener(){},print(){printCount++}},navigator:{userAgent:"Synthetic",platform:"Synthetic",maxTouchPoints:0},matchMedia:()=>({matches:false}),sessionStorage:store(dataStore),localStorage:store(local),location:{href:"https://webbase-x.github.io/xstage/visitor/"},history:{replaceState(){}},URL,URLSearchParams,Intl,setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,console});
- vm.runInContext(source+'\nstate.appReady=true;state.session=null;render();globalThis.test={state,render,home,overview,checkin,nav,googleLogin,bootstrap,readEntry,checkoutUrl,parsePass,departmentsView,followPanel,destinationFields,setPanel,panelKeydown,setClient:v=>client=v};',ctx);
+ vm.runInContext(source+'\nstate.appReady=true;state.session=null;render();globalThis.test={state,render,home,overview,checkin,nav,googleLogin,bootstrap,readEntry,checkoutUrl,parsePass,completeCheckout,checkoutDuration,departmentsView,followPanel,destinationFields,setPanel,panelKeydown,setClient:v=>client=v};',ctx);
  const t=ctx.test,s=t.state;
- assert.match(root.innerHTML,/เสียบบัตรประชาชน/);assert.match(root.innerHTML,/ถ่ายรูปบัตรอื่น/);assert.match(root.innerHTML,/เข้าสู่ระบบด้วย Google/);assert.match(root.innerHTML,/VISITOR <small class="brand-version">v1\.6\.0<\/small>/);assert.doesNotMatch(root.innerHTML,/login-visual|checkin-form|ออกจากระบบ/);
+ assert.match(root.innerHTML,/เสียบบัตรประชาชน/);assert.match(root.innerHTML,/ถ่ายรูปบัตรอื่น/);assert.match(root.innerHTML,/เข้าสู่ระบบด้วย Google/);assert.match(root.innerHTML,/VISITOR <small class="brand-version">v1\.6\.1<\/small>/);assert.doesNotMatch(root.innerHTML,/login-visual|checkin-form|ออกจากระบบ/);
  // Public choices require Google, without accessing camera or card reader.
  let login=0;
  t.setClient({auth:{signInWithOAuth:async opt=>{assert.equal(opt.provider,"google");login++;return {error:null}}}});
@@ -28,7 +28,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
  s.session={user};s.org="tenant-a";s.orgs=[{id:"tenant-a",name:"หน่วยงานทดสอบ"}];s.data=makeData("owner");s.tab="home";t.render();
  assert.match(root.innerHTML,/หน้าบริการ/);assert.match(root.innerHTML,/ภาพรวม/);assert.match(root.innerHTML,/เสียบบัตรประชาชน/);assert.match(root.innerHTML,/ถ่ายรูปบัตรอื่น/);assert.match(root.innerHTML,/สมาชิก/);assert.match(root.innerHTML,/ตั้งค่า/);
  const headerOnly=root.innerHTML.split("</header>")[0];
- assert.match(headerOnly,/VISITOR <small class="brand-version">v1\.6\.0<\/small>/);assert.match(headerOnly,/id="menu-trigger"/);assert.match(headerOnly,/id="profile-trigger"/);
+ assert.match(headerOnly,/VISITOR <small class="brand-version">v1\.6\.1<\/small>/);assert.match(headerOnly,/id="menu-trigger"/);assert.match(headerOnly,/id="profile-trigger"/);
  assert.doesNotMatch(headerOnly,/ออกจากระบบ|org-switch|data-value="history"/);
  assert.match(root.innerHTML,/id="menu-panel".*?hidden/s);assert.match(root.innerHTML,/id="profile-panel".*?hidden/s);
  assert.match(root.innerHTML,/id="org-switch"/);assert.match(root.innerHTML,/บัญชีของฉัน/);assert.match(root.innerHTML,/ออกจากระบบ/);
@@ -102,10 +102,10 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
  t.setClient({rpc:async(name,args)=>{
    if(args.p_action==="bootstrap")return {data:{organizations:[{id:exitOrg,name:"Test"}]}};
    if(args.p_action==="dashboard")return {data:{...makeData("guard"),org:{id:exitOrg,name:"Test"}}};
-   if(args.p_action==="checkout"){assert.equal(args.p_org,exitOrg);assert.equal(args.p_data.pass_no,"ABCDEF1234");exits++;return {data:{ok:true}}}
+   if(args.p_action==="checkout"){assert.equal(args.p_org,exitOrg);assert.equal(args.p_data.pass_no,"ABCDEF1234");exits++;return {data:{ok:true,status:"CHECKED_OUT",visit:{visitor_name:"ผู้มาติดต่อทดสอบ",checked_in_at:"2026-12-24T07:10:00Z",checked_out_at:"2026-12-24T07:35:00Z",issued_by_name:"เจ้าหน้าที่ A",checked_out_by_name:"เจ้าหน้าที่ B"}}}}
    throw Error(args.p_action)
  }});
- await t.bootstrap(session);assert.equal(exits,1);assert.equal(s.tab,"checkout");assert.match(root.innerHTML,/บันทึกออกเรียบร้อยแล้ว/);
+ await t.bootstrap(session);assert.equal(exits,1);assert.equal(s.tab,"checkout");assert.match(root.innerHTML,/บันทึกออกเรียบร้อยแล้ว/);assert.match(root.innerHTML,/ผู้มาติดต่อทดสอบ/);assert.match(root.innerHTML,/25 นาที/);assert.match(root.innerHTML,/เจ้าหน้าที่ A/);assert.match(root.innerHTML,/เจ้าหน้าที่ B/);assert.doesNotMatch(root.innerHTML,/id="checkout-form"/);assert.match(root.innerHTML,/สแกน QR รายการถัดไป/);
  await t.bootstrap(session);assert.equal(exits,1);
  // Member scan does not call checkout, even when a QR targets an organization the user belongs to.
  s.pendingCheckout={org:exitOrg,pass:"ABCDEF1234"};dataStore.set("visitor-pending-org",exitOrg);

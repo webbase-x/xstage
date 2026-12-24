@@ -188,3 +188,35 @@ body.app-panel-open{overflow:hidden;overscroll-behavior:none}
 /* Department routing and multi-select notification preferences. */
 .checkline{display:flex!important;align-items:center;gap:.75rem;padding:.7rem .85rem;background:#f3f7fc;border:1px solid #d8e3ef;border-radius:12px;min-height:48px}
 .checkline input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:#0f2c59;margin:0}
+
+/* v1.6.1 checkout: a separate receipt, an in-app rear camera scanner and compact audit details. */
+.checkout-shell{max-width:680px;padding-top:clamp(18px,4vw,30px)}
+.checkout-heading{margin-bottom:18px}
+.checkout-heading h1{font-size:clamp(23px,5vw,31px);line-height:1.35;margin:0 0 6px;letter-spacing:normal}
+.checkout-heading p{margin:0;font-size:16px}
+.checkout-card{gap:15px}
+.checkout-card #checkout-scanner-slot:empty{display:none}
+.checkout-scan-btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:58px;font-size:18px}
+.checkout-scan-btn svg{width:25px;height:25px;flex:none}
+.checkout-result{text-align:center;border:1px solid;border-radius:15px;padding:18px 14px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.checkout-result.ok{background:#e7f6ed;color:#116239;border-color:#c3e6d0}
+.checkout-result.already{background:#fff5df;color:#795b19;border-color:#eddbb7}
+.checkout-result.failed{background:#fff0ee;color:#963f34;border-color:#f0cdc7}
+.checkout-result h2{font-size:clamp(21px,4.9vw,27px);margin:0;line-height:1.4;color:inherit}
+.checkout-result p{margin:0;overflow-wrap:anywhere}
+.checkout-result-mark{width:60px;height:60px;border-radius:50%;border:2px solid currentColor;display:grid;place-items:center;margin-bottom:3px}
+.checkout-result-mark svg{width:34px;height:34px}
+.checkout-visitor{padding:0 4px}
+.checkout-visitor h2{font-size:clamp(21px,5vw,26px);margin:0 0 4px;overflow-wrap:anywhere}
+.checkout-visitor p{margin:0;overflow-wrap:anywhere}
+.checkout-details{margin:0;border-top:1px solid #dce4ef;border-bottom:1px solid #dce4ef}
+.checkout-detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:12px;padding:12px 4px;border-bottom:1px solid #edf0f5;font-size:15px}
+.checkout-detail:last-child{border-bottom:none}
+.checkout-detail dt{color:#52637d}
+.checkout-detail dd{margin:0;text-align:right;color:#102b53;font-weight:600;overflow-wrap:anywhere}
+.checkout-camera{display:flex;flex-direction:column;gap:10px}
+.checkout-video-frame{position:relative;overflow:hidden;background:#101b30;min-height:200px;aspect-ratio:4/3;border-radius:15px}
+.checkout-video-frame video{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
+.checkout-target{position:absolute;left:50%;top:50%;width:65%;aspect-ratio:1;border:2px solid #eed184;border-radius:12px;transform:translate(-50%,-50%);max-width:250px;max-height:80%;pointer-events:none;box-shadow:0 0 0 100vmax #0003}
+.checkout-camera p{margin:0;text-align:center}
+@media(max-width:350px){.checkout-detail{grid-template-columns:1fr;gap:4px;padding:9px 0}.checkout-detail dd{text-align:left}}

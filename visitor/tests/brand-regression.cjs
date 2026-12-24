@@ -14,16 +14,17 @@ assert.ok(html.includes(mark));
 assert.equal(app.split(mark).length-1,3);
 assert.ok(sw.includes(mark));
 assert.match(html,/manifest\.webmanifest\?v=130/);
-assert.match(html,/app\.js\?v=13/);
-assert.match(sw,/visitor-v1\.6\.0/);
-assert.match(app,/const APP_VERSION="v1\.6\.0"/);
-assert.match(html,/<title>X-Stage VISITOR v1\.6\.0<\/title>/);
-assert.match(html,/class="loading-version">v1\.6\.0/);
-assert.match(html,/style\.css\?v=7/);
-assert.match(sw,/style\.css\?v=7/);
+assert.match(html,/app\.js\?v=14/);
+assert.match(sw,/visitor-v1\.6\.1/);
+assert.match(app,/const APP_VERSION="v1\.6\.1"/);
+assert.match(html,/<title>X-Stage VISITOR v1\.6\.1<\/title>/);
+assert.match(html,/class="loading-version">v1\.6\.1/);
+assert.match(html,/style\.css\?v=8/);
+assert.match(sw,/style\.css\?v=8/);
 assert.match(app,/card-ocr\.js\?v=7/);
 assert.match(sw,/card-ocr\.js\?v=7/);
 assert.match(sw,/portrait-crop\.js\?v=2/);
+assert.ok(sw.includes("assets/qr/jsqr-1.4.0.js"));assert.ok(fs.existsSync(path.join(base,"assets/qr/LICENSE-jsqr.txt")));
 const icons = [
   ["visitor-favicon-32-r130.png",32],
   ["visitor-favicon-64-r130.png",64],

@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v1.6.0
+# X-Stage VISITOR · v1.6.1
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -45,3 +45,8 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 - New printed checkout QR opens the VISITOR URL; after authorized staff login, checkout occurs automatically for the precise organization and pass. Prior numeric QR codes and manual pass entry remain supported. Unauthorized members cannot check out visitors.
 - Rollback-only database regression: `backend/test_departments.sql`.
 - Apply `backend/visitor_v160_operators.sql` after department migration. The database captures the Google-authenticated membership ID and display-name snapshot for issuance and checkout; repeated scans never overwrite the first checkout actor. Staff history shows both operators; historical checkout operators were not recorded and are explicitly shown as unavailable. `backend/test_operators.sql` verifies this.
+
+## v1.6.1 — Checkout UX & Audit
+- Apply `backend/visitor_v161_checkout.sql` after the v1.6.0 operator migration. The authorized checkout RPC returns the exact pass receipt independent of the 200-item dashboard limit. First checkout, already checked out and not found are distinct. Duplicate scans retain original times and actor snapshots; prior unknown actors remain unknown. No schema or grants changes.
+- QR URLs, manual inputs, keyboard scanners and history checkout use the same receipt UI. The in-app scanner uses the rear camera and the pinned local jsQR 1.4.0 decoder (Apache-2.0, license in `assets/qr`), without uploading or retaining camera frames. The vendor is the unmodified npm 1.4.0 dist bundle (tarball SHA-1 8efb8d0a7cc6863cb6d95116b9069123ce9eb2d1). Valid QR is submitted once, camera stops, and receipt shows exact check-in/out times, duration and operators. If connection fails the operator can safely scan again.
+- Rollback-only receipt regression: `backend/test_checkout_receipt.sql`.
