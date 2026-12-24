@@ -1,6 +1,6 @@
 import {CONFIG} from "./config.js";
-import * as Card from "./card-ocr.js?v=4";
-const APP_VERSION="v1.5.1";
+import * as Card from "./card-ocr.js?v=5";
+const APP_VERSION="v1.5.2";
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,entryMethod:null,focusVisit:null,pendingJoin:null,appReady:false};
 let client,toastTimer,pollTimer,authEpoch=0;
@@ -247,7 +247,7 @@ async function capture(){
   let r={name:"",angle:undefined,boxes:[]},portrait={photo:"",method:"none"};
   progress("กำลังอ่านชื่อ–สกุลจากบัตร…");try{r=await Card.scanLocalText(card,progress)}catch{}
   if(state.cardCapture!==card)return;
-  const reliable=!!r.name&&r.confidence>=65||r.confidence>=78&&(r.boxes||[]).length>=4;
+  const reliable=!!r.name&&(r.nameConfidence??r.confidence)>=65||r.confidence>=78&&(r.boxes||[]).length>=4;
   try{portrait=await Card.scanCardPortrait(card,r.angle,progress,r.boxes||[],false,reliable)}catch{}
   if(state.cardCapture!==card)return;
   state.cardAnalysis={angle:r.angle,boxes:r.boxes||[],method:portrait.method,reliable};

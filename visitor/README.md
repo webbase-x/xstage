@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v1.5.1
+# X-Stage VISITOR · v1.5.2
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -34,3 +34,4 @@ Pixel-structure and text-exclusion regression: `node tests/portrait-structure.mj
 Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpose is serialized as "ไม่ระบุ" (not specified) to remain compatible with the existing required nonempty database column and reporting/printing; no database migration is necessary. Visitor name and recipient remain required.
 
 - v1.5.1: ตรวจทิศทาง 0/90/180/270 องศาจากตำแหน่งตา จมูก ปาก โดยใช้ OCR และโครงสร้างรูปครึ่งตัวเป็นหลักฐานสำรอง หากรูปไม่ชัดสามารถหมุน 180 องศาจากรูปที่ครอปแล้วได้โดยไม่ถ่ายซ้ำ ไม่เก็บภาพบัตรต้นฉบับหรือส่งไปภายนอก
+- v1.5.2: OCR ภาษาไทยบนเครื่อง ตรวจคำนำหน้าแบบเต็ม/ย่อและหลายคำนำหน้า (รวมจุดและช่องว่างผิดรูป) จัดลำดับคำว่า ชื่อ–สกุล/ชื่อจริง/นามสกุล ตัดข้อความทะเบียนและคำกำกับ อ่านแบบข้อความกระจายและปรับแสงเทาเพื่ออ่านซ้ำ เปรียบเทียบความมั่นใจและเว้นชื่อที่กำกวมให้กรอกเอง โดยไม่เดาหรือเปลี่ยนอักษรของชื่อ
