@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v1.7.0
+# X-Stage VISITOR · v1.7.1
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -65,3 +65,6 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 - ตั้งค่า → ตั้งค่าการให้บริการ (owner/admin): พิมพ์ใบผ่านอัตโนมัติ / ไม่พิมพ์ และ เลือกผู้เข้าพบ / ไม่ต้องเลือก เก็บเป็นค่าของหน่วยงาน ค่าเริ่มต้นเหมือนรุ่นเดิม
 - รายการจากการสแกนบันทึกอัตโนมัติเมื่อข้อมูลครบ ชื่อเดียวกัน ปลายทางเดียวกัน ที่ยังไม่บันทึกออก ภายใน 2 นาที จะไม่ถูกบันทึกซ้ำ กรอกเองยังต้องกดปุ่ม
 - Apply `backend/visitor_v170_service_flow.sql` ก่อนเผยแพร่หน้าเว็บ
+
+## v1.7.1
+- ตั้งค่าการให้บริการ แยกเป็นเมนูของตัวเอง ใช้สวิตช์เปิด/ปิด และหน้าหลักแสดงขั้นตอนตามการตั้งค่า ไม่ต้องรัน SQL เพิ่ม
