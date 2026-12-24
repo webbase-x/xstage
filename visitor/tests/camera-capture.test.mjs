@@ -45,4 +45,12 @@ for(const [w,h] of [[320,180],[180,320],[320,240]]){
  assert.equal(gate.update(good,760).capture,true);assert.equal(gate.update(good,950).capture,false);
  const moving=C.createAutoGate();for(let i=0;i<8;i++)assert.equal(moving.update(frame(w,h,{dx:i%2?6:0}),i*230).capture,false);
 }
+// A card with two edges lost (pale desk) still shoots, but only after a longer steady hold.
+{const w=320,h=240,g=guideSize(w,h),data=new Uint8ClampedArray(w*h*4);
+ const l=Math.round(w/2-g.width*.45),t=Math.round(h/2-g.height*.45),b=Math.round(h/2+g.height*.45);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const inside=x>=l&&y>=t&&y<=b;let v=inside?222:53;if(inside&&x>l+12&&x<w-40&&y>t+12&&y<b-12&&y%13<3&&x%11<8)v=55;const i=(y*w+x)*4;data[i]=data[i+1]=data[i+2]=v;data[i+3]=255}
+ const partial=C.inspectCardFrame(data,w,h,g);assert.equal(partial.ready,false);assert.equal(partial.soft,true);
+ const gate=C.createAutoGate();for(let i=0;i<7;i++)assert.equal(gate.update(partial,i*190).capture,false);
+ assert.equal(gate.update(partial,1520).capture,true);
+}
 console.log("PASS: separate saved cameras, fallback, permission denial, landscape/portrait card detection, blur/blank/crop rejection and one-shot stability gate");

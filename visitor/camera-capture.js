@@ -89,6 +89,16 @@ function boundary(g,w,h,vertical,expected,band,start,end){
  }
  return best;
 }
+// Sharpness and tonal spread inside a rectangle of the grayscale preview.
+function content(g,w,h,x1,y1,x2,y2){
+ let count=0,edges=0,sum=0,sq=0;
+ for(let y=Math.max(2,Math.round(y1));y<Math.min(h-2,y2);y+=2)for(let x=Math.max(2,Math.round(x1));x<Math.min(w-2,x2);x+=2){
+  const i=y*w+x,v=g[i];sum+=v;sq+=v*v;count++;
+  if(Math.max(Math.abs(g[i+1]-g[i-1]),Math.abs(g[i+w]-g[i-w]))>=25)edges++;
+ }
+ const mean=sum/Math.max(1,count);
+ return {mean,variance:sq/Math.max(1,count)-mean*mean,edges:edges/Math.max(1,count)};
+}
 export function inspectCardFrame(data,w,h,guide){
  if(!w||!h||!guide||data.length<w*h*4)return {ready:false,reason:"frame"};
  const g=grayImage(data,w,h),gw=guide.width,gh=guide.height,cx=w/2,cy=h/2;
@@ -97,33 +107,37 @@ export function inspectCardFrame(data,w,h,guide){
  const x1=cx-gw/2,x2=cx+gw/2,y1=cy-gh/2,y2=cy+gh/2;
  const l=boundary(g,w,h,true,x1,gw*.12,cy-gh*.31,cy+gh*.31),r=boundary(g,w,h,true,x2,gw*.12,cy-gh*.31,cy+gh*.31);
  const t=boundary(g,w,h,false,y1,gh*.12,cx-gw*.31,cx+gw*.31),b=boundary(g,w,h,false,y2,gh*.12,cx-gw*.31,cx+gw*.31);
- if(!l||!r||!t||!b)return {ready:false,reason:"alignment",gray:g};
+ // Webcams often lose one or two card edges against a pale desk or glare. When
+ // at least two sides and clearly printed content are there, the gate may still
+ // shoot after a longer steady hold ("soft").
+ const unaligned=()=>{
+  const c=content(g,w,h,cx-gw*.4,cy-gh*.4,cx+gw*.4,cy+gh*.4);
+  const soft=[l,r,t,b].filter(Boolean).length>=2&&c.mean>=35&&c.mean<=247&&c.variance>=300&&c.edges>=.045;
+  return {ready:false,soft,reason:"alignment",gray:g};
+ };
+ if(!l||!r||!t||!b)return unaligned();
  const rw=r.q-l.q,rh=b.q-t.q;
- if(l.q<x1-1||r.q>x2+1||t.q<y1-1||b.q>y2+1||rw<gw*.75||rh<gh*.75||rw>gw*1.04||rh>gh*1.04||Math.abs((rw/rh)/(gw/gh)-1)>.13||Math.abs((l.q+r.q)/2-cx)>gw*.08||Math.abs((t.q+b.q)/2-cy)>gh*.08)return {ready:false,reason:"alignment",gray:g};
+ if(l.q<x1-1||r.q>x2+1||t.q<y1-1||b.q>y2+1||rw<gw*.75||rh<gh*.75||rw>gw*1.04||rh>gh*1.04||Math.abs((rw/rh)/(gw/gh)-1)>.13||Math.abs((l.q+r.q)/2-cx)>gw*.08||Math.abs((t.q+b.q)/2-cy)>gh*.08)return unaligned();
  // A boundary alone is insufficient: expect sharply printed content, not
  // an empty sheet, dark frame, flat screen or overexposed/blurred rectangle.
- let count=0,edges=0,sum=0,sq=0;
- for(let y=Math.max(2,Math.round(t.q+rh*.1));y<Math.min(h-2,b.q-rh*.1);y+=2)for(let x=Math.max(2,Math.round(l.q+rw*.1));x<Math.min(w-2,r.q-rw*.1);x+=2){
-  const i=y*w+x,v=g[i];sum+=v;sq+=v*v;count++;
-  if(Math.max(Math.abs(g[i+1]-g[i-1]),Math.abs(g[i+w]-g[i-w]))>=25)edges++;
- }
- const mean=sum/Math.max(1,count),variance=sq/Math.max(1,count)-mean*mean;
- if(mean<35||mean>247||variance<105||edges/Math.max(1,count)<.025)return {ready:false,reason:"quality",gray:g};
+ const c=content(g,w,h,l.q+rw*.1,t.q+rh*.1,r.q-rw*.1,b.q-rh*.1);
+ if(c.mean<35||c.mean>247||c.variance<105||c.edges<.025)return {ready:false,reason:"quality",gray:g};
  return {ready:true,reason:"ready",gray:g,box:[l.q,t.q,r.q,b.q]};
 }
-export function createAutoGate({holdMs=650,minFrames=4}={}){
- let previous=null,box=null,since=0,frames=0;
+export function createAutoGate({holdMs=650,softHoldMs=1500,minFrames=4}={}){
+ let previous=null,box=null,since=0,frames=0,soft=false;
  const reset=()=>{previous=null;box=null;since=0;frames=0};
  return {reset,update(result,now=Date.now()){
-  if(!result?.ready){reset();return {capture:false,progress:0}}
+  if(!result?.ready&&!result?.soft){reset();return {capture:false,progress:0}}
+  if(soft!==!result.ready){reset();soft=!result.ready}
   let stable=false;
-  if(previous&&result.gray.length===previous.length&&box){
+  if(previous&&result.gray.length===previous.length&&(soft||box)){
    let delta=0,n=0;for(let i=0;i<previous.length;i+=7){delta+=Math.abs(previous[i]-result.gray[i]);n++}
-   stable=delta/n<=4.5&&result.box.every((v,i)=>Math.abs(v-box[i])<=3);
+   stable=delta/n<=(soft?5.5:4.5)&&(soft||result.box.every((v,i)=>Math.abs(v-box[i])<=3));
   }
   if(!stable){since=now;frames=1}else frames++;
-  previous=result.gray;box=result.box;
-  const progress=Math.min(1,(now-since)/holdMs);
+  previous=result.gray;box=result.box||null;
+  const progress=Math.min(1,(now-since)/(soft?softHoldMs:holdMs));
   const capture=frames>=minFrames&&progress>=1;
   if(capture)reset();
   return {capture,progress};
