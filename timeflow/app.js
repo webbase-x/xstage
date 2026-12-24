@@ -426,16 +426,17 @@ async function notice(id){
 }
 function resetTimes(){return resetRecords(false);}
 function resetLeaves(){return resetRecords(true);}
-function resetRecords(leave){
- const op=leave?'reset_leaves':'reset_times',label=leave?'รายการลา':'รายการลงเวลา';
+function resetNotes(){return resetRecords(false,true);}
+function resetRecords(leave,notes=false){
+ const op=notes?'reset_notes':leave?'reset_leaves':'reset_times',label=notes?'หมายเหตุรายวัน':leave?'รายการลา':'รายการลงเวลา';
  if(!data||!admin(data))return;
  const session=token;
  open('รีเซ็ต'+label,'<div class="stack"><p>ลบเฉพาะ'+label+'ในฐานข้อมูลที่ใช้ร่วมกัน ทุกแอปที่ใช้ตารางนี้จะเห็นผลทันที</p>'+
-  (leave?'<small>ใช้วันที่ลา ไม่กระทบเวลาเข้าออกหรือทะเบียนบุคลากร สำเนา JSON ไม่รวมเหตุผลการลาและผู้อนุมัติ</small>':'<small>คงข้อมูลบุคลากร การลา บัญชี และประวัติสแกนต้นทาง การดึงย้อนหลังอาจทำให้รายการกลับมาได้</small>')+
+  (notes?'<small>ลบเฉพาะข้อความที่บันทึกในช่องหมายเหตุ คงเวลาเข้าออก การลา ภารกิจ และรายการยกเว้นไว้ สำเนา JSON มีข้อความส่วนบุคคล โปรดเก็บในที่ปลอดภัย</small>':leave?'<small>ใช้วันที่ลา ไม่กระทบเวลาเข้าออก หมายเหตุ หรือทะเบียนบุคลากร สำเนา JSON ไม่รวมเหตุผลการลาและผู้อนุมัติ</small>':'<small>คงข้อมูลบุคลากร การลา บัญชี และประวัติสแกนต้นทาง การดึงย้อนหลังอาจทำให้รายการกลับมาได้</small>')+
   '<div id="reset-dates">'+(leave?'<label for="leave-category">ประเภทที่ต้องการลบ</label><select id="leave-category"><option value="leave">เฉพาะประเภทที่ขึ้นต้นด้วย “ลา”</option><option value="normal">การลาและภารกิจ (ไม่รวมยกเว้น)</option><option value="all">ทุกประเภท รวมรายการยกเว้น</option></select>':'')+field('ตั้งแต่วันที่','reset-from',data.today,'date','required')+field('ถึงวันที่','reset-to',data.today,'date','required')+'</div>'+
   '<button type="button" class="button quiet" id="reset-preview">ตรวจสอบก่อนลบ</button>'+
   '<div role="status" id="reset-info"></div><div id="reset-review" class="stack"></div>'+
-  btn('database','กลับไปจัดการฐานข้อมูล','back','quiet')+'</div>',leave?'resetLeaves':'resetTimes');
+  btn('database','กลับไปจัดการฐานข้อมูล','back','quiet')+'</div>',notes?'resetNotes':leave?'resetLeaves':'resetTimes');
  const from=$('#f-reset-from'),to=$('#f-reset-to'),review=$('#reset-review'),info=$('#reset-info'),check=$('#reset-preview');
  const category=$('#leave-category');
  if(leave)category.onchange=clearReview;
@@ -466,7 +467,7 @@ function resetRecords(leave){
     copy.disabled=true;
     try{
      const backup=await rpc(op,{...range,mode:'copy',version:x.version},session);
-     if(active())saveFile((leave?'TimeFlow-leaves-':'TimeFlow-times-')+x.first+'_'+x.last+'.json','application/json',JSON.stringify(backup));
+     if(active())saveFile((notes?'TimeFlow-notes-':leave?'TimeFlow-leaves-':'TimeFlow-times-')+x.first+'_'+x.last+'.json','application/json',JSON.stringify(backup));
     }catch(err){if(active())fail(err);}
     finally{copy.disabled=false;}
    };
@@ -493,8 +494,8 @@ function database(){
   '<label for="db-month">เดือนที่ต้องการตรวจสอบ</label><input type="month" required id="db-month" value="'+data.today.slice(0,7)+'">'+
   '<div id="db-result" role="status"></div><div class="buttons"><button type="button" class="button quiet" id="db-refresh">'+icon('refresh')+' ตรวจอีกครั้ง</button>'+
   '<button type="button" class="button primary" id="db-export" disabled>ส่งออก JSON</button></div>'+
-  '<small class="muted">ไฟล์มีทะเบียนบุคลากรทั้งหมด เวลาเข้าออกและรายการลาเฉพาะเดือนที่เลือก ไม่รวมรหัสผ่าน เหตุผลการลา หรือข้อมูลชีวมิติ โปรดเก็บไฟล์ในที่ปลอดภัย</small>'+
-  '<div role="status" id="db-status"></div>'+btn('resetTimes','รีเซ็ตรายการลงเวลา','','danger')+btn('resetLeaves','รีเซ็ตรายการลา','','danger')+'</div>','database');
+  '<small class="muted">ไฟล์มีทะเบียนบุคลากรทั้งหมด เวลาเข้าออกและรายการลาเฉพาะเดือนที่เลือก ไม่รวมหมายเหตุรายวัน รหัสผ่าน เหตุผลการลา หรือข้อมูลชีวมิติ โปรดเก็บไฟล์ในที่ปลอดภัย</small>'+
+  '<div role="status" id="db-status"></div>'+btn('resetTimes','รีเซ็ตรายการลงเวลา','','danger')+'<strong>การลา / ลงหมายเหตุ</strong><small>หมายเหตุรายวันทั้งหมด <span id="notes-total">…</span> รายการ</small>'+btn('resetLeaves','รีเซ็ตรายการลา','','danger')+btn('resetNotes','รีเซ็ตหมายเหตุรายวัน','','danger')+'</div>','database');
  const month=$('#db-month'),result=$('#db-result'),totals=$('#db-totals'),status=$('#db-status'),save=$('#db-export');
  let sequence=0;
  async function run(download=false){
@@ -513,9 +514,10 @@ function database(){
     status.textContent='เตรียมไฟล์แล้ว · บุคลากร '+x.people.length+' คน · ลงเวลา '+x.times.length+' รายการ · ลา '+x.leaves.length+' รายการ';
     return;
    }
+   $('#notes-total').textContent=x.totalNotes??'—';
    totals.innerHTML='<strong>ข้อมูลทั้งหมดในระบบ</strong><div class="db-counts">'+
     [['บุคลากร',x.people],['ลงเวลา',x.totalTimes],['การลา',x.totalLeaves]].map(([label,n])=>'<div><strong>'+Number(n).toLocaleString('th-TH')+'</strong>'+label+'</div>').join('')+'</div>';
-   result.innerHTML='<strong>'+thai(key+'-01','month')+'</strong><p>ลงเวลา '+x.times+' รายการ · ลา '+x.leaves+' รายการ</p>'+
+   result.innerHTML='<strong>'+thai(key+'-01','month')+'</strong><p>ลงเวลา '+x.times+' รายการ · ลา '+x.leaves+' รายการ · หมายเหตุ '+(x.notes??'—')+' รายการ</p>'+
     (x.issues.length?'<details><summary>ควรตรวจสอบ '+x.issues.length+' จุด</summary><small>วันนี้อาจยังไม่ถึงเวลาเลิกงาน ระบบจะไม่แก้ไขข้อมูลเอง</small><div class="db-list"></div><button type="button" class="button quiet" id="db-csv">ส่งออกรายการตรวจสอบ CSV</button></details>':'<p>ไม่พบเวลาไม่ครบ เวลาออกก่อนเข้า การลงเวลาซ้ำ หรือรหัสที่ไม่มีในทะเบียน</p>');
    if(x.issues.length){
     const list=$('#db-result .db-list');
@@ -1488,7 +1490,7 @@ document.addEventListener('change',async ev=>{
   }
 });
 const actions={
-  database,resetTimes,resetLeaves,
+  database,resetTimes,resetLeaves,resetNotes,
   scannerBack,
   firstSkip:()=>{if(data){pref('pushChoice.'+data.me.pid,'off');close();}},
   firstEnable:async()=>{

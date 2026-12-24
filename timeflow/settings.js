@@ -48,7 +48,7 @@ export function settingsView(d){
       ${setting('lock','สิทธิ์การเข้าถึง','อนุญาตหรือถอนสิทธิ์รายบุคคล','data-act="go" data-page="access"','amber')}
       </section>
       <section class="panel"><div class="head"><h2>บัญชีและอุปกรณ์</h2></div>
-      ${setting('file','จัดการฐานข้อมูล','ตรวจสอบ · ส่งออก · รีเซ็ตรายการลงเวลา','data-act="database"','teal')}
+      ${setting('file','จัดการฐานข้อมูล','ตรวจสอบและรีเซ็ตการลงเวลา การลา และหมายเหตุ','data-act="database"','teal')}
       ${setting('user','ระดับบัญชีบุคลากร','เลือกรายชื่อแล้วกดแก้ไขเพื่อเปลี่ยนระดับ','data-act="go" data-page="people"')}
       ${setting('bell','การแจ้งเตือนของฉัน','ดูรายการล่าสุดและตั้งค่าการแจ้งเตือนบนเครื่องนี้','data-act="bell"','violet')}
       </section>
