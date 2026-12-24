@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v1.1.0
+# X-Stage VISITOR · v1.2.0
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -16,3 +16,5 @@ The Google callback is the exact live app URL above. Web Push requires server-si
 This release does not modify the school WCS data or app. The actual delivery of push messages depends on browser permissions/platform and recipient subscription; LINE delivery requires the recipient to link an account to that organization's OA. Print uses the browser's print dialog.
 
 GUI regression (synthetic, no live credentials): `node tests/gui-regression.cjs`.
+
+Navigation: hamburger drawer with role-specific pages and organization switcher, and a separate account icon with profile and sign-out. The service form is unchanged when opening or closing a menu.

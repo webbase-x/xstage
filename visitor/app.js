@@ -1,7 +1,7 @@
 import {CONFIG} from "./config.js";
 import * as Card from "./card-ocr.js";
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
-const state={session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",draft:{},camera:null,cameraObserver:null,entryMethod:null,focusVisit:null,pendingJoin:null,appReady:false};
+const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",draft:{},camera:null,cameraObserver:null,entryMethod:null,focusVisit:null,pendingJoin:null,appReady:false};
 let client,toastTimer,pollTimer,authEpoch=0;
 const esc=(s)=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const V=esc;
@@ -48,7 +48,7 @@ async function reloadData(renderNow=true){
  if(!state.org)return;const target=state.org,epoch=authEpoch;
  const d=await rpc("dashboard",target);if(state.org!==target||epoch!==authEpoch)return;
  state.data=d;
- if(renderNow)render();
+ if(renderNow&&!state.panel)render();
 }
 async function bootstrap(session){
  const epoch=++authEpoch;if(state.session?.user?.id!==session?.user?.id){state.draft={};state.face="";state.entryMethod=null;state.source="MANUAL"}state.session=session;state.data=null;state.orgs=[];stopCamera();state.invite=null;state.lineCode=null;
@@ -87,20 +87,71 @@ const serviceIcons={
 };
 const serviceChoices=()=>`<div class="choices"><button class="choice choice-main" data-action="service-start" data-value="smartcard">${serviceIcons.smartcard}<strong>เสียบบัตรประชาชน</strong><small>ใส่บัตรในเครื่องอ่านชิป</small></button><button class="choice choice-alt" data-action="service-start" data-value="camera">${serviceIcons.camera}<strong>ถ่ายรูปบัตรอื่น</strong><small>ใช้บัตรที่มีชื่อและรูปใบหน้า</small></button></div>`;
 function servicePage(publicView=false){
- return `<main class="shell service-shell"><div class="welcome"><h1>ลงทะเบียนผู้มาติดต่อ</h1><p class="muted">${publicView?"เลือกวิธียืนยันตัวตนเพื่อรับใบผ่านเข้า–ออกหน่วยงาน":V(state.data.org.name)+" · เลือกวิธียืนยันตัวตนเพื่อรับใบผ่าน"}</p>${serviceChoices()}<div class="route" aria-label="ขั้นตอนลงทะเบียน"><b>1</b><span>อ่านบัตร</span><i></i><b>2</b><span>ข้อมูลที่ติดต่อ</span><i></i><b>3</b><span>รับใบผ่าน</span></div>${publicView?'<p class="small muted">เจ้าหน้าที่ลงชื่อเข้าใช้ด้วย Google เพื่อเปิดจุดบริการ</p>':`<div class="service-actions">${button("service-start","กรอกข้อความเอง","subtle","manual")}${button("tab","บันทึกออก","secondary","checkout")}</div><div class="devices">${badge("เชื่อมต่อหน่วยงานแล้ว","good")}</div>`}</div></main>`;
+ return `<main class="shell service-shell"><div class="welcome"><h1>ลงทะเบียนผู้มาติดต่อ</h1><p class="muted">${publicView?"เลือกวิธียืนยันตัวตนเพื่อรับใบผ่านเข้า–ออกหน่วยงาน":"เลือกวิธียืนยันตัวตนเพื่อรับใบผ่าน"}</p>${serviceChoices()}<div class="route" aria-label="ขั้นตอนลงทะเบียน"><b>1</b><span>อ่านบัตร</span><i></i><b>2</b><span>ข้อมูลที่ติดต่อ</span><i></i><b>3</b><span>รับใบผ่าน</span></div>${publicView?'<p class="small muted">เจ้าหน้าที่ลงชื่อเข้าใช้ด้วย Google เพื่อเปิดจุดบริการ</p>':`<div class="service-actions">${button("service-start","กรอกข้อความเอง","subtle","manual")}${button("tab","บันทึกออก","secondary","checkout")}</div><div class="devices">${badge("เชื่อมต่อหน่วยงานแล้ว","good")}</div>`}</div></main>`;
 }
 function googleLogin(){
  if(state.pendingJoin)return header()+`<main class="shell"><section class="card login-card stack"><img class="login-mark" src="./assets/visitor-mark.svg" alt="X-Stage VISITOR"><h1>เข้าร่วมหน่วยงาน</h1><p>เข้าสู่ระบบด้วยบัญชี Google เพื่อเข้าร่วมหน่วยงานจากลิงก์เชิญ</p><button class="google" data-action="login">${googleIcon} เข้าสู่ระบบด้วย Google</button></section></main>`;
  return header()+servicePage(true);
 }
+const navigationPaths={
+ menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
+ user:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>',
+ close:'<path d="m6 6 12 12M18 6 6 18"/>',
+ home:'<path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 21v-7h6v7"/>',
+ overview:'<rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="7" width="4" height="14" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/>',
+ checkout:'<path d="M10 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5m5 5 4 4-4 4m-6-4h10"/>',
+ history:'<path d="M3 12a9 9 0 1 1 2.6 6.4M3 4v8h8m1-5v5l3 2"/>',
+ notify:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 9h18c0-1-3-2-3-9m-8 12a2 2 0 0 0 4 0"/>',
+ members:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/><circle cx="9" cy="7" r="4"/>',
+ settings:'<circle cx="12" cy="12" r="3"/><path d="m10 2-.5 2.3-2 .9-2-.9-2.1 2.1.9 2-.9 2L2 11v3l2.4.5.9 2-.9 2 2.1 2.1 2-.9 2 .9.5 2.4h3l.5-2.4 2-.9 2 .9 2.1-2.1-.9-2 .9-2L22 14v-3l-2.4-.6-.9-2 .9-2-2.1-2.1-2 .9-2-.9L14 2z" transform="translate(.5 0) scale(.96)"/>',
+ org:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 21v-5h6v5M8 7h1m6 0h1M8 11h1m6 0h1"/>',
+ logout:'<path d="M10 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5m5 5 4 4-4 4m-6-4h10"/>',
+ chevron:'<path d="m9 18 6-6-6-6"/>',plus:'<path d="M12 5v14M5 12h14"/>'
+};
+function navigationIcon(id){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${navigationPaths[id]||navigationPaths.home}</svg>`}
 function header(){
- const orgs=state.orgs.map(o=>`<option value="${V(o.id)}" ${state.org===o.id?"selected":""}>${V(o.name)}</option>`).join("");
- return `<header class="top"><div class="top-inner">${brand()}<div class="header-title"><strong>${V(state.data?.org?.name||state.orgs.find(o=>o.id===state.org)?.name||"ระบบลงทะเบียนผู้มาติดต่อ")}</strong><small>${state.data?roleNames[state.data.role]:"ระบบรับผู้มาติดต่อสำหรับทุกหน่วยงาน"}</small></div><div class="user-actions">${state.session?`${state.orgs.length?`<select class="org-select" id="org-switch" aria-label="เลือกหน่วยงาน">${orgs}<option value="new">+ สร้างหน่วยงาน</option></select>`:""}${button("logout","ออกจากระบบ","header-action")}`:`<button class="header-action" data-action="login">${googleIcon} เข้าสู่ระบบด้วย Google</button>`}</div></div></header>`;
+ if(!state.session)return `<header class="top"><div class="top-inner public-header">${brand()}<button class="header-action" data-action="login">${googleIcon} เข้าสู่ระบบด้วย Google</button></div></header>`;
+ const orgName=state.data?.org?.name||state.orgs.find(o=>o.id===state.org)?.name||"ยังไม่ได้เลือกหน่วยงาน";
+ return `<header class="top"><div class="top-inner compact-header"><button class="header-icon menu-trigger" id="menu-trigger" type="button" data-action="panel-toggle" data-value="menu" aria-label="เปิดเมนู" aria-controls="menu-panel" aria-expanded="false" aria-haspopup="dialog">${navigationIcon("menu")}</button>${brand()}<div class="header-title" title="${V(orgName)}"><strong>${V(orgName)}</strong></div><button class="header-icon profile-trigger" id="profile-trigger" type="button" data-action="panel-toggle" data-value="profile" aria-label="บัญชีผู้ใช้" aria-controls="profile-panel" aria-expanded="false" aria-haspopup="dialog">${navigationIcon("user")}</button></div></header>${headerPanels()}`;
 }
 function nav(){
- if(!state.data)return "";
- const tabs=staff()?[["home","หน้าบริการ"],["overview","ภาพรวม"],["checkout","บันทึกออก"],["history","ประวัติ"],["notify","แจ้งเตือน"],...(admin()?[["members","สมาชิก"],["settings","ตั้งค่า"]]:[]),["account","บัญชี"]]:[["home","ผู้มาติดต่อของฉัน"],["history","ประวัติ"],["notify","แจ้งเตือน"],["account","บัญชี"]];
- return `<nav class="nav" aria-label="เมนู">${tabs.map(([id,label])=>{const active=state.tab===id||id==="home"&&state.tab==="checkin";return `<button data-action="tab" data-value="${id}" class="${active?"active":""}" ${active?'aria-current="page"':""}>${label}</button>`}).join("")}</nav>`;
+ const tabs=!state.data?[["onboarding","ลงทะเบียนหรือเข้าร่วมหน่วยงาน","org"]]:staff()?[["home","หน้าบริการ"],["overview","ภาพรวม"],["checkout","บันทึกออก"],["history","ประวัติ"],["notify","แจ้งเตือน"],...(admin()?[["members","สมาชิก"],["settings","ตั้งค่า"]]:[])]:[["home","ผู้มาติดต่อของฉัน"],["history","ประวัติ"],["notify","แจ้งเตือน"]];
+ return `<nav class="drawer-nav" aria-label="เมนูหลัก">${tabs.map(([id,label,icon])=>{const active=state.tab===id||id==="home"&&state.tab==="checkin";return `<button type="button" data-action="tab" data-value="${id}" class="drawer-link ${active?"active":""}" ${active?'aria-current="page"':""}>${navigationIcon(icon||id)}<span>${label}</span>${navigationIcon("chevron")}</button>`}).join("")}</nav>`;
+}
+function headerPanels(){
+ const activeOrg=state.orgs.find(o=>o.id===state.org);
+ const orgs=state.orgs.map(o=>`<option value="${V(o.id)}" ${state.org===o.id?"selected":""}>${V(o.name)}</option>`).join("");
+ const role=state.data?roleNames[state.data.role]:"ลงชื่อเข้าใช้ด้วย Google";
+ const orgPicker=state.orgs.length?`<div class="drawer-org"><label for="org-switch">หน่วยงาน</label><select id="org-switch" aria-label="เลือกหน่วยงาน">${orgs}<option value="new">+ สร้างหรือเข้าร่วมหน่วยงาน</option></select></div>`:"";
+ return `<button type="button" id="panel-shade" class="panel-shade" data-action="panel-close" aria-label="ปิดเมนู" tabindex="-1" hidden></button>
+ <section id="menu-panel" class="app-panel menu-panel" role="dialog" aria-modal="true" aria-labelledby="menu-title" hidden><div class="panel-head"><div class="drawer-brand">${brand()}</div><button type="button" class="panel-close" data-action="panel-close" aria-label="ปิดเมนู">${navigationIcon("close")}</button></div><h2 id="menu-title" class="sr-only">เมนูหลัก</h2>${orgPicker}${nav()}</section>
+ <section id="profile-panel" class="app-panel profile-panel" role="dialog" aria-modal="true" aria-labelledby="profile-title" hidden><div class="profile-head"><div class="profile-symbol">${navigationIcon("user")}</div><div class="profile-name"><h2 id="profile-title">${V(displayName())}</h2><p>${V(role)}</p>${activeOrg?`<p class="profile-org">${V(activeOrg.name)}</p>`:""}</div><button type="button" class="panel-close" data-action="panel-close" aria-label="ปิดบัญชีผู้ใช้">${navigationIcon("close")}</button></div><div class="profile-links"><button type="button" class="drawer-link" data-action="tab" data-value="${state.data?"account":"onboarding"}">${navigationIcon(state.data?"user":"org")}<span>${state.data?"บัญชีของฉัน":"ลงทะเบียนหรือเข้าร่วมหน่วยงาน"}</span>${navigationIcon("chevron")}</button><button type="button" class="drawer-link logout-link" data-action="logout">${navigationIcon("logout")}<span>ออกจากระบบ</span></button></div></section>`;
+}
+function setPanel(next,restoreFocus=true){
+ const previous=state.panel;
+ if(next&&!state.session)return;
+ const panel=next&&document.getElementById(next+"-panel");
+ if(next&&!panel)return;
+ state.panel=next||null;
+ for(const name of ["menu","profile"]){const p=document.getElementById(name+"-panel"),trigger=document.getElementById(name+"-trigger");if(p)p.hidden=name!==next;if(trigger)trigger.setAttribute("aria-expanded",String(name===next))}
+ const shade=document.getElementById("panel-shade");if(shade)shade.hidden=!next;
+ document.body?.classList.toggle("app-panel-open",!!next);
+ // Only the modal panel and backdrop can receive interaction while open.
+ for(const el of Array.from(root.children||[])){if(el.id==="panel-shade"||el.id==="menu-panel"||el.id==="profile-panel"||el.id==="busy-layer")continue;el.inert=!!next}
+ if(panel){
+  if(next==="profile"){const trigger=document.getElementById("profile-trigger");const rect=trigger?.getBoundingClientRect?.();if(rect)panel.style.top=Math.round(rect.bottom+10)+"px"}
+  panel.querySelector?.(".panel-close")?.focus?.({preventScroll:true});
+ }else if(previous&&restoreFocus){document.getElementById(previous+"-trigger")?.focus?.({preventScroll:true})}
+}
+function panelKeydown(e){
+ if(!state.panel)return;
+ if(e.key==="Escape"){e.preventDefault();setPanel(null);return}
+ if(e.key!=="Tab")return;
+ const panel=document.getElementById(state.panel+"-panel");const items=Array.from(panel?.querySelectorAll?.('button:not([disabled]),select:not([disabled]),a[href],input:not([disabled]),[tabindex="0"]')||[]).filter(el=>!el.hidden);
+ if(!items.length){e.preventDefault();return}
+ const first=items[0],last=items[items.length-1],active=document.activeElement;
+ if(e.shiftKey&&(active===first||!panel.contains(active))){e.preventDefault();last.focus()}
+ else if(!e.shiftKey&&(active===last||!panel.contains(active))){e.preventDefault();first.focus()}
 }
 function heading(title,sub="",right=""){return `<div class="title-row"><div><div class="eyebrow">${V(state.data?.org?.name||"X-Stage VISITOR")}</div><h1>${V(title)}</h1>${sub?`<p class="muted">${V(sub)}</p>`:""}</div>${right}</div>`}
 function onboarding(){
@@ -149,12 +200,13 @@ function notifications(){
 function account(){const me=state.data.members.find(m=>m.user_id===state.session.user.id);return `<main class="shell">${heading("บัญชีของฉัน",roleNames[state.data.role])}<section class="card stack" style="max-width:620px"><div class="profile-row"><span class="profile-avatar">${V(displayName().slice(0,1))}</span><div><strong>${V(displayName())}</strong><div class="small muted">${V(state.session.user.email||"")}</div></div></div><form class="form" id="profile-form"><label>ชื่อที่แสดงในหน่วยงาน<input name="display_name" required maxlength="120" value="${V(me?.display_name||displayName())}"></label><button class="primary full">บันทึกชื่อ</button></form>${button("new-org","สร้างหรือเข้าร่วมหน่วยงานอื่น","secondary full")}${button("logout","ออกจากระบบเฉพาะ VISITOR","subtle full")}</section></main>`}
 function render(){
  if(!state.appReady)return;
+ if(state.panel)setPanel(null,false);
  if(!state.session){root.innerHTML=googleLogin()+'<div id="busy-layer" class="busy"></div>';if(state.working)document.getElementById("busy-layer")?.classList.add("show");return}
  if(!state.org||state.tab==="onboarding"){root.innerHTML=header()+onboarding()+'<div id="busy-layer" class="busy"></div>';if(state.working)document.getElementById("busy-layer")?.classList.add("show");return}
  if(!state.data){root.innerHTML=header()+'<main class="loading"><p role="status">กำลังโหลดหน่วยงาน…</p></main>';return}
  let body;
  switch(state.tab){case"overview":body=staff()?overview():home();break;case"checkin":body=staff()?checkin():home();break;case"checkout":body=staff()?checkout():home();break;case"history":body=historyView();break;case"members":body=admin()?membersView():home();break;case"settings":body=admin()?settingsView():home();break;case"notify":body=notifications();break;case"account":body=account();break;default:body=home()}
- root.innerHTML=header()+nav()+body+'<div id="busy-layer" class="busy"></div>';
+ root.innerHTML=header()+body+'<div id="busy-layer" class="busy"></div>';
  if(state.working)document.getElementById("busy-layer")?.classList.add("show");
 }
 function makeQR(value){try{if(typeof window.qrcode!=="function")return '<p class="muted small">ไม่สามารถโหลดตัวสร้าง QR ได้ แต่ยังคัดลอกลิงก์หรือเลขใบผ่านได้</p>';const q=window.qrcode(0,"M");q.addData(value);q.make();return q.createSvgTag({cellSize:4,margin:4,scalable:true})}catch{return '<p class="muted small">ไม่สามารถสร้าง QR ได้</p>'}}
@@ -219,7 +271,7 @@ async function pushDisable(){const reg=await getReg(),sub=await reg.pushManager.
 async function pushTest(){const reg=await getReg(),sub=await reg.pushManager.getSubscription();if(!sub){toast("ยังไม่ได้เปิดรับการแจ้งเตือน");return}const result=await api("test_push",state.org,{endpoint:sub.endpoint});toast(result.sent?"ส่งทดสอบแล้ว":statusNames[result.status]||"ส่งทดสอบไม่สำเร็จ")}
 async function switchTab(tab){if(!["home","overview","checkin","checkout","history","notify","members","settings","account","onboarding"].includes(tab))return;if(state.tab==="checkin")currentDraft();stopCamera();state.tab=tab;state.focusVisit=tab==="history"?state.focusVisit:null;if(tab==="members")state.invites=await rpc("invites");render()}
 function filterHistory(s){const target=document.getElementById("history-list");if(!target)return;const q=s.toLowerCase();const rows=state.data.visits.filter(v=>[v.visitor_name,v.purpose,v.pass_no,v.recipient_name].some(x=>String(x||"").toLowerCase().includes(q)));target.innerHTML=rows.length?rows.map(visitCard).join(""):'<div class="empty">ไม่พบรายการ</div>'}
-root.addEventListener("change",e=>{if(e.target.id==="org-switch"){const id=e.target.value;work(async()=>{if(id==="new")await switchTab("onboarding");else await selectOrg(id)})}});
+root.addEventListener("change",e=>{if(e.target.id==="org-switch"){const id=e.target.value;setPanel(null,false);work(async()=>{if(id==="new")await switchTab("onboarding");else await selectOrg(id)})}});
 root.addEventListener("input",e=>{if(e.target.id==="history-filter")filterHistory(e.target.value)});
 root.addEventListener("submit",e=>{
  const f=e.target;e.preventDefault();if(!(f instanceof HTMLFormElement))return;
@@ -246,6 +298,9 @@ root.addEventListener("submit",e=>{
 });
 root.addEventListener("click",e=>{
  const b=e.target.closest("[data-action]");if(!b)return;const a=b.dataset.action,v=b.dataset.value;
+ if(a==="panel-toggle"){if(!state.working&&["menu","profile"].includes(v))setPanel(state.panel===v?null:v);return}
+ if(a==="panel-close"){setPanel(null);return}
+ if(state.panel)setPanel(null,false);
  // Permission and install prompts must originate directly from the user's click.
  if(a==="push-enable"){if(!state.working)work(pushEnable);return}
  if(a==="install"){const p=state.installPrompt;if(p){state.installPrompt=null;p.prompt().then(()=>render()).catch(()=>{});}return}
@@ -290,6 +345,7 @@ root.addEventListener("click",e=>{
  }
  });
 });
+document.addEventListener?.("keydown",panelKeydown);
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();state.installPrompt=e;if(state.tab==="notify")render()});
 window.addEventListener("pagehide",stopCamera);
 window.addEventListener("afterprint",()=>{printEl.innerHTML=""});
@@ -301,6 +357,6 @@ async function init(){
  const {data,error}=await client.auth.getSession();if(error)toast("กรุณาเข้าสู่ระบบใหม่");await bootstrap(data?.session||null);
  client.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"||event==="SIGNED_IN"&&session?.user?.id!==state.session?.user?.id)setTimeout(()=>bootstrap(session),0);else if(session)state.session=session});
  if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js",{scope:"./",updateViaCache:"none"}).catch(()=>{});
- pollTimer=setInterval(()=>{if(state.session&&state.org&&!state.working&&!document.hidden&&["home","overview","history"].includes(state.tab)&&!document.activeElement?.matches("input,textarea,select"))reloadData().catch(e=>{if(e?.code==="42501"||["not_a_member","membership_disabled","forbidden"].includes(e?.message)){state.data=null;state.org=null;render();bootstrap(state.session).catch(()=>{})}})},25000);
+ pollTimer=setInterval(()=>{if(state.session&&state.org&&!state.working&&!state.panel&&!document.hidden&&["home","overview","history"].includes(state.tab)&&!document.activeElement?.matches("input,textarea,select"))reloadData().catch(e=>{if(e?.code==="42501"||["not_a_member","membership_disabled","forbidden"].includes(e?.message)){state.data=null;state.org=null;render();bootstrap(state.session).catch(()=>{})}})},25000);
 }
 init().catch(e=>{state.appReady=true;render();toast(msg(e))});

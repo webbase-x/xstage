@@ -1,7 +1,7 @@
-const VERSION="visitor-v1.1.0";
+const VERSION="visitor-v1.2.0";
 const scope=self.registration.scope;
 const CACHE="xstage-visitor-"+VERSION;
-const paths=["","index.html","style.css?v=2","app.js?v=3","config.js","card-ocr.js","manifest.webmanifest","assets/visitor-mark.svg","assets/icon-192.png","assets/icon-512.png","assets/mask-512.png","assets/apple-180.png","assets/favicon-64.png","assets/badge-96.png"];
+const paths=["","index.html","style.css?v=3","app.js?v=4","config.js","card-ocr.js","manifest.webmanifest","assets/visitor-mark.svg","assets/icon-192.png","assets/icon-512.png","assets/mask-512.png","assets/apple-180.png","assets/favicon-64.png","assets/badge-96.png"];
 self.addEventListener("install",event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(paths.map(p=>new Request(new URL(p,scope),{cache:"reload"})));await self.skipWaiting()})()));
 self.addEventListener("activate",event=>event.waitUntil((async()=>{for(const n of await caches.keys())if(n.startsWith("xstage-visitor-visitor-")&&n!==CACHE)await caches.delete(n);await self.clients.claim()})()));
 self.addEventListener("fetch",event=>{

@@ -3,13 +3,16 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
 (async()=>{
  const Card=await import("../card-ocr.js"),source=fs.readFileSync(path.join(__dirname,"../app.js"),"utf8").replace(/^import .*;$/gm,"").replace(/init\(\)\.catch\(e=>\{state\.appReady=true;render\(\);toast\(msg\(e\)\)\}\);\s*$/,"");
  const handlers={},dataStore=new Map(),local=new Map();
- const element=()=>({innerHTML:"",textContent:"",classList:{add(){},remove(){},toggle(){}},setAttribute(){},replaceChildren(){},addEventListener(){}});
- const root=element();root.addEventListener=(type,fn)=>handlers[type]=fn;
- const toast=element(),print=element(),busy=element();
- const doc={getElementById:id=>({app:root,toast,"print-pass":print,"busy-layer":busy}[id]||null),activeElement:null};
+ const element=(id="")=>({id,innerHTML:"",textContent:"",hidden:true,inert:false,attrs:{},style:{},classList:{items:new Set(),add(k){this.items.add(k)},remove(k){this.items.delete(k)},toggle(k,on){on?this.add(k):this.remove(k)}},setAttribute(k,v){this.attrs[k]=v},replaceChildren(){},addEventListener(){},focus(){doc.activeElement=this},getBoundingClientRect(){return {bottom:54}}});
+ const root=element("app");root.addEventListener=(type,fn)=>handlers[type]=fn;
+ const toast=element("toast"),print=element("print-pass"),busy=element("busy-layer"),body=element("body"),menuPanel=element("menu-panel"),profilePanel=element("profile-panel"),shade=element("panel-shade"),menuTrigger=element("menu-trigger"),profileTrigger=element("profile-trigger"),main=element("main"),header=element("header"),menuClose=element("menu-close"),profileClose=element("profile-close"),orgSelect=element("org-switch"),menuLast=element("nav-last"),profileLast=element("logout");
+ const panels=[menuPanel,profilePanel];for(const [p,items] of [[menuPanel,[menuClose,orgSelect,menuLast]],[profilePanel,[profileClose,profileLast]]]){items.forEach(i=>i.hidden=false);p.querySelector=()=>items[0];p.querySelectorAll=()=>items;p.contains=el=>items.includes(el)}
+ root.children=[header,menuPanel,profilePanel,shade,main,busy];
+ const elements=[root,toast,print,busy,body,menuPanel,profilePanel,shade,menuTrigger,profileTrigger,main,header,orgSelect];
+ const doc={getElementById:id=>elements.find(el=>el.id===id)||null,activeElement:null,body,addEventListener:(type,fn)=>handlers[type]=fn};
  const store=m=>({getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)});
  const ctx=vm.createContext({CONFIG:{appUrl:"https://webbase-x.github.io/xstage/visitor/",url:"https://example.test"},Card,document:doc,window:{addEventListener(){}},navigator:{userAgent:"Synthetic",platform:"Synthetic",maxTouchPoints:0},matchMedia:()=>({matches:false}),sessionStorage:store(dataStore),localStorage:store(local),location:{href:"https://webbase-x.github.io/xstage/visitor/"},history:{replaceState(){}},URL,URLSearchParams,Intl,setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,console});
- vm.runInContext(source+'\nstate.appReady=true;state.session=null;render();globalThis.test={state,render,home,overview,checkin,nav,googleLogin,bootstrap,setClient:v=>client=v};',ctx);
+ vm.runInContext(source+'\nstate.appReady=true;state.session=null;render();globalThis.test={state,render,home,overview,checkin,nav,googleLogin,bootstrap,setPanel,panelKeydown,setClient:v=>client=v};',ctx);
  const t=ctx.test,s=t.state;
  assert.match(root.innerHTML,/เสียบบัตรประชาชน/);assert.match(root.innerHTML,/ถ่ายรูปบัตรอื่น/);assert.match(root.innerHTML,/เข้าสู่ระบบด้วย Google/);assert.doesNotMatch(root.innerHTML,/login-visual|checkin-form|ออกจากระบบ/);
  // Public choices require Google, without accessing camera or card reader.
@@ -22,9 +25,25 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
  const makeData=role=>({role,org:{id:"tenant-a",name:"หน่วยงานทดสอบ"},members:[{user_id:"synthetic-user",display_name:"ผู้ทดสอบ",active:true,role}],stats:{today:0,active:0},visits:[],line:{configured:false},push_devices:0,line_linked:false});
  s.session={user};s.org="tenant-a";s.orgs=[{id:"tenant-a",name:"หน่วยงานทดสอบ"}];s.data=makeData("owner");s.tab="home";t.render();
  assert.match(root.innerHTML,/หน้าบริการ/);assert.match(root.innerHTML,/ภาพรวม/);assert.match(root.innerHTML,/เสียบบัตรประชาชน/);assert.match(root.innerHTML,/ถ่ายรูปบัตรอื่น/);assert.match(root.innerHTML,/สมาชิก/);assert.match(root.innerHTML,/ตั้งค่า/);
+ const headerOnly=root.innerHTML.split("</header>")[0];
+ assert.match(headerOnly,/id="menu-trigger"/);assert.match(headerOnly,/id="profile-trigger"/);
+ assert.doesNotMatch(headerOnly,/ออกจากระบบ|org-switch|data-value="history"/);
+ assert.match(root.innerHTML,/id="menu-panel".*?hidden/s);assert.match(root.innerHTML,/id="profile-panel".*?hidden/s);
+ assert.match(root.innerHTML,/id="org-switch"/);assert.match(root.innerHTML,/บัญชีของฉัน/);assert.match(root.innerHTML,/ออกจากระบบ/);
+ assert.doesNotMatch(root.innerHTML,/<nav class="nav"/);
+ const oldMarkup=root.innerHTML;
+ await click("panel-toggle","menu");assert.equal(s.panel,"menu");assert.equal(menuPanel.hidden,false);assert.equal(shade.hidden,false);assert.equal(profilePanel.hidden,true);assert.equal(menuTrigger.attrs["aria-expanded"],"true");
+ assert.equal(main.inert,true);assert.equal(header.inert,true);assert.equal(doc.activeElement,menuClose);
+ assert.equal(root.innerHTML,oldMarkup);
+ let prevented=false;doc.activeElement=menuLast;handlers.keydown({key:"Tab",shiftKey:false,preventDefault(){prevented=true}});assert.equal(prevented,true);assert.equal(doc.activeElement,menuClose);
+ handlers.keydown({key:"Escape",preventDefault(){}});assert.equal(s.panel,null);assert.equal(main.inert,false);assert.equal(menuPanel.hidden,true);assert.equal(doc.activeElement,menuTrigger);
+ await click("panel-toggle","profile");assert.equal(s.panel,"profile");assert.equal(profilePanel.hidden,false);assert.equal(menuPanel.hidden,true);assert.equal(doc.activeElement,profileClose);assert.equal(profilePanel.style.top,"64px");
+ await click("panel-close");assert.equal(s.panel,null);assert.equal(doc.activeElement,profileTrigger);
+ await click("panel-toggle","profile");await click("tab","account");assert.equal(s.panel,null);assert.equal(s.tab,"account");assert.match(root.innerHTML,/บัญชีของฉัน/);await click("tab","home");
+
  await click("service-start","manual");
  assert.equal(s.tab,"checkin");assert.match(root.innerHTML,/id="checkin-form"/);assert.match(root.innerHTML,/ข้อความจากบัตร/);assert.match(root.innerHTML,/บันทึกและพิมพ์ใบผ่าน/);assert.doesNotMatch(root.innerHTML,/ชื่อ–สกุล.*ที่อยู่|type="checkbox"/);
- s.draft={visitor_name:"ข้อความจำลอง"};s.face="synthetic";await click("service-cancel");assert.equal(s.tab,"home");assert.equal(s.face,"");assert.equal(Object.keys(s.draft).length,0);
+ s.draft={visitor_name:"ข้อความจำลอง"};s.face="synthetic";const formMarkup=root.innerHTML;await click("panel-toggle","menu");await click("panel-close");assert.equal(root.innerHTML,formMarkup);assert.equal(s.draft.visitor_name,"ข้อความจำลอง");assert.equal(s.face,"synthetic");await click("service-cancel");assert.equal(s.tab,"home");assert.equal(s.face,"");assert.equal(Object.keys(s.draft).length,0);
  await click("tab","overview");assert.match(root.innerHTML,/ภาพรวมผู้มาติดต่อ/);assert.match(root.innerHTML,/เชิญสมาชิก/);
  s.tab="home";s.data=makeData("guard");t.render();assert.match(root.innerHTML,/เสียบบัตรประชาชน/);assert.doesNotMatch(t.nav(),/data-value="settings"|data-value="members"/);
  s.data=makeData("member");t.render();assert.match(root.innerHTML,/รายการติดต่อของฉัน/);assert.doesNotMatch(root.innerHTML,/เสียบบัตรประชาชน|ถ่ายรูปบัตรอื่น|data-value="checkout"|data-value="members"/);
@@ -38,5 +57,5 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
  assert.equal(Card.readCardText("บัตรพนักงาน\nน.ส. ทดสอบ ระบบ\nเลขประจำตัว 0000000000000").text.replace(/\s+/g,""),"น.ส.ทดสอบระบบ");
  const css=fs.readFileSync(path.join(__dirname,"../style.css"),"utf8"),manifest=JSON.parse(fs.readFileSync(path.join(__dirname,"../manifest.webmanifest"),"utf8"));
  assert.match(css,/#0f2c59/);assert.match(css,/#c8a24a/);assert.match(css,/\.choices\{grid-template-columns:1fr/);assert.equal(manifest.name,"X-Stage VISITOR");assert.equal(manifest.scope,"/xstage/visitor/");
- console.log("PASS: WCS service landing, Google-first, invitation, staff/member roles, card flow, cancel privacy, overview, notifications, onboarding, pending mode, OCR extraction and PWA scope");
+ console.log("PASS: WCS service landing, Google-first, invitation, staff/member roles, card flow, cancel privacy, overview, notifications, onboarding, pending mode, OCR extraction and PWA scope, compact header, menu/profile, focus trap, Escape, preserved draft");
 })().catch(e=>{console.error(e);process.exitCode=1})
