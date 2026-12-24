@@ -113,7 +113,7 @@ export function inspectCardFrame(data,w,h,guide){
  const unaligned=()=>{
   const c=content(g,w,h,cx-gw*.4,cy-gh*.4,cx+gw*.4,cy+gh*.4);
   const soft=[l,r,t,b].filter(Boolean).length>=2&&c.mean>=35&&c.mean<=247&&c.variance>=300&&c.edges>=.045;
-  return {ready:false,soft,reason:"alignment",gray:g};
+  return {ready:false,soft,sharp:c.edges,reason:"alignment",gray:g};
  };
  if(!l||!r||!t||!b)return unaligned();
  const rw=r.q-l.q,rh=b.q-t.q;
@@ -122,23 +122,34 @@ export function inspectCardFrame(data,w,h,guide){
  // an empty sheet, dark frame, flat screen or overexposed/blurred rectangle.
  const c=content(g,w,h,l.q+rw*.1,t.q+rh*.1,r.q-rw*.1,b.q-rh*.1);
  if(c.mean<35||c.mean>247||c.variance<105||c.edges<.025)return {ready:false,reason:"quality",gray:g};
- return {ready:true,reason:"ready",gray:g,box:[l.q,t.q,r.q,b.q]};
+ return {ready:true,reason:"ready",sharp:c.edges,gray:g,box:[l.q,t.q,r.q,b.q]};
 }
-export function createAutoGate({holdMs=650,softHoldMs=1500,minFrames=4}={}){
- let previous=null,box=null,since=0,frames=0,soft=false;
- const reset=()=>{previous=null;box=null;since=0;frames=0};
+// Shoot as soon as the card is still. A shaky hand never gets there, so once a
+// card has been in view for maxWaitMs the next comparatively sharp frame is taken.
+export function createAutoGate({holdMs=650,softHoldMs=1500,maxWaitMs=2200,softMaxWaitMs=3200,graceMs=600,minFrames=4}={}){
+ let previous=null,box=null,since=0,frames=0,first=null,seen=0,found=0,best=0;
+ const reset=()=>{previous=null;box=null;since=0;frames=0;first=null;seen=0;found=0;best=0};
  return {reset,update(result,now=Date.now()){
-  if(!result?.ready&&!result?.soft){reset();return {capture:false,progress:0}}
-  if(soft!==!result.ready){reset();soft=!result.ready}
+  if(!result?.ready&&!result?.soft){
+   // Shaking drops the odd frame; keep the waiting time across short gaps.
+   if(first!==null&&now-seen<=graceMs){previous=null;return {capture:false,progress:0}}
+   reset();return {capture:false,progress:0};
+  }
+  const soft=!result.ready;
+  if(first===null)first=now;seen=now;found++;
   let stable=false;
-  if(previous&&result.gray.length===previous.length&&(soft||box)){
+  if(previous&&result.gray.length===previous.length){
    let delta=0,n=0;for(let i=0;i<previous.length;i+=7){delta+=Math.abs(previous[i]-result.gray[i]);n++}
-   stable=delta/n<=(soft?5.5:4.5)&&(soft||result.box.every((v,i)=>Math.abs(v-box[i])<=3));
+   stable=delta/n<=(soft?8:7)&&(!box||!result.box||result.box.every((v,i)=>Math.abs(v-box[i])<=6));
   }
   if(!stable){since=now;frames=1}else frames++;
   previous=result.gray;box=result.box||null;
-  const progress=Math.min(1,(now-since)/(soft?softHoldMs:holdMs));
-  const capture=frames>=minFrames&&progress>=1;
+  const sharp=result.sharp||0;best=Math.max(best*.97,sharp);
+  const hold=soft?softHoldMs:holdMs,limit=soft?softMaxWaitMs:maxWaitMs,waited=now-first;
+  const still=frames>=minFrames&&now-since>=hold;
+  const forced=found>=minFrames&&waited>=limit&&(sharp>=best*.9||waited>=limit+1200);
+  const progress=Math.min(1,Math.max((now-since)/hold,waited/limit));
+  const capture=still||forced;
   if(capture)reset();
   return {capture,progress};
  }};
