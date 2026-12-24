@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="X-Stage VISITOR">
+<title>X-Stage VISITOR</title>
+<defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#142C46"/><stop offset="1" stop-color="#091A2E"/></linearGradient></defs>
+<rect width="512" height="512" rx="112" fill="url(#b)"/>
+<path d="M137 121h238v270H137z" fill="none" stroke="#35536B" stroke-width="3" opacity=".8"/>
+<!-- An X made from two movement lanes opening toward the check-in doorway. -->
+<path d="M145 140h74l46 75 46-75h65L298 257l78 115h-74l-46-72-46 72h-65l78-115z" fill="#F5F8FC"/>
+<path d="M145 140h74l46 75-43 67-78-115z" fill="#20C9BB"/>
+<path d="M298 257l78 115h-74l-46-72z" fill="#20C9BB"/>
+<circle cx="367" cy="128" r="40" fill="#0E263C" stroke="#20C9BB" stroke-width="6"/>
+<path d="m347 128 13 13 25-27" fill="none" stroke="#20C9BB" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

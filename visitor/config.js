@@ -1,0 +1,1 @@
+export const CONFIG=Object.freeze({url:"https://xnpzkhjodokvcgzovlxx.supabase.co",key:"sb_publishable_r0M5jKyJcrQAKstRlmYOdQ_J_0aLofN",appUrl:"https://webbase-x.github.io/xstage/visitor/",version:"1.0.0"});
