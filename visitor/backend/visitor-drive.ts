@@ -8,7 +8,10 @@ const db=createClient(env("SUPABASE_URL"),env("SUPABASE_SERVICE_ROLE_KEY"),{auth
 const headers={"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Headers":"authorization,apikey,content-type,x-client-info","Access-Control-Allow-Methods":"POST,OPTIONS","Cache-Control":"no-store","Content-Type":"application/json"};
 const out=(x:unknown,status=200)=>new Response(JSON.stringify(x),{status,headers});
 const CALLBACK=env("SUPABASE_URL")+"/functions/v1/visitor-drive";
-const clientId=()=>env("VISITOR_GDRIVE_CLIENT_ID"),clientSecret=()=>env("VISITOR_GDRIVE_CLIENT_SECRET");
+// The owner chose to share the Google OAuth client already set up for LAO-EMS.
+// VISITOR_GDRIVE_* still wins if a separate client is added later; both values come from one client.
+const own=()=>!!(env("VISITOR_GDRIVE_CLIENT_ID")&&env("VISITOR_GDRIVE_CLIENT_SECRET"));
+const clientId=()=>env(own()?"VISITOR_GDRIVE_CLIENT_ID":"GOOGLE_DRIVE_CLIENT_ID"),clientSecret=()=>env(own()?"VISITOR_GDRIVE_CLIENT_SECRET":"GOOGLE_DRIVE_CLIENT_SECRET");
 const configured=()=>!!(clientId()&&clientSecret());
 const uuid=(x:unknown)=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
 function fail(code:string,status=400):never{throw Object.assign(new Error(code),{status,publicCode:code})}
