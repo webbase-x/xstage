@@ -43,7 +43,13 @@ for(const [w,h] of [[320,180],[180,320],[320,240]]){
  assert.equal(frame(w,h,{dx:32}).ready,false);
  const gate=C.createAutoGate();for(let i=0;i<4;i++)assert.equal(gate.update(good,i*190).capture,false);
  assert.equal(gate.update(good,760).capture,true);assert.equal(gate.update(good,950).capture,false);
- const moving=C.createAutoGate();for(let i=0;i<8;i++)assert.equal(moving.update(frame(w,h,{dx:i%2?6:0}),i*230).capture,false);
+ const moving=C.createAutoGate();for(let i=0;i<8;i++)assert.equal(moving.update(frame(w,h,{dx:i%2?14:0,card:true}),i*230).capture,false);
+ // A trembling hand is shot after the maximum wait, even with a dropped frame.
+ const shaky=C.createAutoGate();let shot=0;
+ for(let i=0;i<16&&!shot;i++){const f=i===5?{ready:false}:{ready:true,sharp:.1,box:[i%2*14,0,0,0],gray:new Uint8Array(700).fill(i%2?200:20)};if(shaky.update(f,i*230).capture)shot=i*230}
+ assert.ok(shot>=2200&&shot<=2600,String(shot));
+ const gone=C.createAutoGate();for(let i=0;i<4;i++)gone.update(good,i*100);for(let i=4;i<20;i++)assert.equal(gone.update({ready:false},i*230).capture,false);
+ assert.equal(gone.update(good,5000).capture,false);
 }
 // A card with two edges lost (pale desk) still shoots, but only after a longer steady hold.
 {const w=320,h=240,g=guideSize(w,h),data=new Uint8ClampedArray(w*h*4);
