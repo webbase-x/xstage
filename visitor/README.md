@@ -95,3 +95,8 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 - ต้องตั้ง Supabase secrets VISITOR_GDRIVE_CLIENT_ID และ VISITOR_GDRIVE_CLIENT_SECRET และเพิ่ม redirect URI https://xnpzkhjodokvcgzovlxx.supabase.co/functions/v1/visitor-drive
 - ไฟล์หมดอายุถูกลบตอนมีการอัปโหลดครั้งถัดไป
 - ยังไม่ได้ทดสอบกับ Google จริง และการถมดำยังไม่ได้ทดสอบกับบัตรจริง
+
+## v1.9.1 — อัปเดตรุ่นเอง
+
+- ตรวจรุ่นใหม่ทุกครั้งที่เปิดหรือกลับมาที่แอป ไฟล์แอปโหลดจากเครือข่ายก่อน (ออฟไลน์จึงใช้แคช) และรีโหลดเองเมื่อไม่มีข้อมูลค้าง
+- แก้เลขรุ่นที่แสดง: v1.9.0 ยังแสดงเป็น v1.8.3

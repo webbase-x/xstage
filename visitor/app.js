@@ -3,7 +3,7 @@ import * as Card from "./card-ocr.js?v=9";
 import * as Drive from "./drive.js?v=1";
 import * as Camera from "./camera-capture.js?v=4";
 import * as Reader from "./card-bridge.js?v=1";
-const APP_VERSION="v1.8.3";
+const APP_VERSION="v1.9.1";
 function deviceStorage(){try{return localStorage}catch{return null}}
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,dirty:false,pendingCard:null,reader:{abort:null,key:"",status:"connecting",settings:null},pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
@@ -240,7 +240,7 @@ function keepForDrive(face){
 }
 async function sendToDrive(visit,keep){
  if(!keep)return;
- let read=null;
+ let read=null;state.uploading=(state.uploading||0)+1;
  try{
   const data={visit_id:visit};if(keep.face)data.face=keep.face;
   if(keep.card&&(read=await Card.recognizeCard(keep.card,keep.angle))){
@@ -253,7 +253,7 @@ async function sendToDrive(visit,keep){
   }
   if(data.face||data.card||data.text)await driveCall("upload",data,keep.org);
  }catch{toast("บันทึกแล้ว แต่อัปโหลดไป Google Drive ไม่สำเร็จ")}
- finally{Card.release(keep.card);Card.release(read?.canvas)}
+ finally{state.uploading--;Card.release(keep.card);Card.release(read?.canvas)}
 }
 function driveSettings(){
  const d=state.drive?.org===state.org?state.drive:null;
@@ -852,6 +852,21 @@ navigator.mediaDevices?.addEventListener?.("devicechange",()=>{if(state.tab==="s
 window.addEventListener("pagehide",()=>{stopCamera();clearCardCapture();state.face="";});
 document.addEventListener?.("visibilitychange",()=>{if(document.hidden){if(state.checkoutScanner)stopCheckoutScanner();if(state.cardCameraSession||state.cameraPreview)stopCamera()}});
 window.addEventListener("afterprint",()=>{printEl.innerHTML=""});
+// A new release is picked up on every open or return to the app, and applied as
+// soon as nothing typed, scanned or uploading would be lost.
+const safeToReload=()=>!state.working&&!state.dirty&&!state.panel&&!state.pendingCard&&!state.cardCapture&&!state.cardCameraSession&&!state.cameraPreview&&!state.checkoutScanner&&!state.uploading&&state.tab!=="checkin"&&!document.activeElement?.matches?.("input,textarea,select");
+function keepUpdated(){
+ const sw=navigator.serviceWorker;let controlled=!!sw.controller,waiting=false,done=false;
+ const apply=()=>{if(waiting&&!done&&safeToReload()){done=true;location.reload()}};
+ // The first install also fires controllerchange; only later ones are updates.
+ sw.addEventListener("controllerchange",()=>{if(controlled){waiting=true;apply()}controlled=true});
+ sw.register("./sw.js",{scope:"./",updateViaCache:"none"}).then(reg=>{
+  const check=()=>reg.update().catch(()=>{});check();
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden){check();apply()}});
+  window.addEventListener("online",check);
+  setInterval(check,15*60000);setInterval(apply,5000);
+ }).catch(()=>{});
+}
 async function init(){
  // Deferred UMD scripts normally load before module evaluation; tolerate brief network lag.
  for(let i=0;i<40&&!window.supabase?.createClient;i++)await new Promise(r=>setTimeout(r,100));
@@ -859,7 +874,7 @@ async function init(){
  client=window.supabase.createClient(CONFIG.url,CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:"xstage-visitor-auth-v1",flowType:"pkce"}});
  const {data,error}=await client.auth.getSession();if(error)toast("กรุณาเข้าสู่ระบบใหม่");await bootstrap(data?.session||null);
  client.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"||event==="SIGNED_IN"&&session?.user?.id!==state.session?.user?.id)setTimeout(()=>bootstrap(session),0);else if(session)state.session=session});
- if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js",{scope:"./",updateViaCache:"none"}).catch(()=>{});
+ if("serviceWorker" in navigator)keepUpdated();
  pollTimer=setInterval(()=>{if(state.session&&state.org&&!state.working&&!state.panel&&!document.hidden&&["home","overview","history"].includes(state.tab)&&!document.activeElement?.matches("input,textarea,select"))reloadData().catch(e=>{if(e?.code==="42501"||["not_a_member","membership_disabled","forbidden"].includes(e?.message)){state.data=null;state.org=null;render();bootstrap(state.session).catch(()=>{})}})},25000);
 }
 init().catch(e=>{state.appReady=true;render();toast(msg(e))});
