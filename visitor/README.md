@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v1.4.0
+# X-Stage VISITOR · v1.5.0
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -25,4 +25,8 @@ Brand regression (offline): `node tests/brand-regression.cjs`.
 
 The current app version appears immediately after VISITOR in the header and drawer, and on the initial loading screen and document title. The installed PWA name and ID remain stable.
 
-Visitor check-in now uses one editable name field (120 characters) rather than raw OCR text. Automatic OCR fills only a plausible name; an on-device portrait detector uses the matching orientation and leaves a clear empty portrait state if no face was found. A dedicated portrait-only camera guide provides an optional retry without storing or showing the full identity card. Smart-card chip portraits are normalized locally to JPEG. The crop is held in memory for preview and the immediate printed pass only, never sent to Supabase or LINE.
+Visitor check-in now uses one editable name field (120 characters) rather than raw OCR text. Automatic OCR fills only a plausible name; an on-device portrait detector uses the matching orientation and leaves a clear empty portrait state if no face was found. The app takes a single card photo; both OCR and automatic half-body portrait cropping use its pixels. Optional re-crop uses that same capture, not a second camera session. Full-card pixels stay only in temporary canvas memory until completing, cancelling, choosing another entry, changing organization, logging out or leaving the form/page. Smart-card chip portraits are normalized locally to JPEG. The crop is held in memory for preview and the immediate printed pass only, never sent to Supabase or LINE.
+
+Portrait analysis combines native/CPU MediaPipe face detection, magnified candidate regions, local portrait structure and OCR word geometry to exclude text areas. It favors a portrait including head and shoulders; no facial identification is performed. Uncertain results leave the portrait blank. Administrative legends including registrar lines and their common OCR variants are rejected as names.
+
+Pixel-structure and text-exclusion regression: `node tests/portrait-structure.mjs`; single-capture/recrop and lifecycle regression: `node tests/gui-regression.cjs`, `node tests/portrait-regression.mjs`. Tests use synthetic cards and mocked detector responses, not real visitor records.

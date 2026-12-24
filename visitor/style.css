@@ -183,5 +183,4 @@ body.app-panel-open{overflow:hidden;overscroll-behavior:none}
 .portrait-info>strong{font:600 16px/1.4 Prompt,Sarabun,Tahoma,sans-serif;color:var(--navy)}
 .portrait-actions{display:flex;flex-wrap:wrap;gap:6px}
 .portrait-actions .subtle{font-size:13px;min-height:38px;padding:7px 10px;border-radius:10px}
-.portrait-camera .camera-guide{aspect-ratio:3/4;width:56%;box-shadow:0 0 0 100vmax #0009}
 @media(max-width:350px){.flow .portrait-panel{gap:10px;padding:10px}.portrait-frame{width:70px;height:92px}}

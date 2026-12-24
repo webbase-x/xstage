@@ -12,11 +12,16 @@ for(const [raw,expected] of [
  ["เลขประจำตัว 1234567890123\nที่อยู่ บ้านเลขที่ 5",""],
  ["ข้อความอ่านได้\nข้อมูลทั่วไป",""],
  ["น.ส. สมมติ ตัวอย่าง\nName: Jane Sample","น.ส. สมมติ ตัวอย่าง"],
+ ["นายทะเบียนจังหวัส สงขลา Songkhla",""],
+ ["นายทะเบียนจังหวัด สงขลา",""],
+ ["นาย สมมติ ตัวอย่าง\nนายทะเบียนจังหวัส สงขลา Songkhla","นาย สมมติ ตัวอย่าง"],
+ ["นาย สมมติ ตัวอย่าง John Sample","นาย สมมติ ตัวอย่าง"],
 ])assert.equal(Card.readVisitorName(raw).name,expected,raw);
 assert.equal(Card.normalizeVisitorName("  สมมติ  ตัวอย่าง "), "สมมติ ตัวอย่าง");
 assert.equal(Card.cardInputSafe("1234567890123"),false);
 assert.equal(Card.cardInputSafe("ที่อยู่ บ้านเลขที่ 5"),false);
 assert.equal(Card.cardInputSafe("สมมติ ตัวอย่าง"),true);
+assert.equal(Card.cardInputSafe("นายทะเบียนจังหวัส สงขลา Songkhla"),false);
 let crops=[],created=[],modelCalls=[],closed=0;
 function fakeCanvas(){
  const c={width:0,height:0,toDataURL:()=> "data:image/jpeg;base64,/9j/synthetic",getContext:()=>({drawImage(...args){if(args.length===9)crops.push(args.slice(1))},translate(){},rotate(){},getImageData(){return {data:new Uint8ClampedArray([120,120,120,255])}},putImageData(){}})};
@@ -38,13 +43,6 @@ window.FaceDetection=class{
 assert.ok(await Card.scanFace(card,0));assert.deepEqual(modelCalls,[1,0]);assert.equal(closed,1);
 window.FaceDetection=class{setOptions(){}onResults(cb){this.cb=cb}async send(){this.cb({detections:[{boundingBox:{xCenter:.2,yCenter:.45,width:.14,height:.25}},{boundingBox:{xCenter:.8,yCenter:.45,width:.14,height:.25}}]})}async close(){}};
 assert.equal(await Card.scanFace(card,0),"","similarly sized faces must not be guessed");
-const video={videoWidth:1080,videoHeight:1920},g=Card.guideSize(video.videoWidth,video.videoHeight,true);
-assert.ok(Math.abs(g.width/g.height-.75)<.0001);
-assert.ok(Card.capturePortrait(video));
-crop=crops.at(-1);
-assert.equal(crop[0],(video.videoWidth-g.width)/2);assert.equal(crop[1],(video.videoHeight-g.height)/2);
-assert.equal(crop[2],g.width);assert.equal(crop[3],g.height);
-assert.ok(crop[4]===0&&crop[5]===0&&crop[6]<=480&&crop[7]<=480);
 assert.equal(await Card.normalizeCardPhoto("data:text/html;base64,c3ludGhldGlj"),"");
 globalThis.Image=class{set src(v){this.naturalWidth=240;this.naturalHeight=320;queueMicrotask(()=>this.onload?.())}removeAttribute(){}};
 assert.ok(await Card.normalizeCardPhoto("data:image/jpeg;base64,/9j/AA=="));
@@ -54,5 +52,7 @@ const source=fs.readFileSync(new URL("../app.js",import.meta.url),"utf8");
 assert.match(source,/rpc\("checkin",state\.org,\{\.\.\.d,request_id:requestID,source:state\.source\}\)/);
 assert.match(source,/printPass\(v,face\)/);
 assert.doesNotMatch(source,/rpc\("checkin"[^\n]*\bface\b/);
-assert.match(source,/finally\{Card\.release\(card\)\}/);
+assert.match(source,/function clearCardCapture\(\)\{Card\.release\(state\.cardCapture\);/);
+assert.doesNotMatch(source,/capturePortrait|portrait-camera|openCamera\(true\)/);
+assert.match(source,/scanCardPortrait\(card,r\.angle,progress,r\.boxes\|\|\[\]\)/);
 console.log("PASS: Thai/English name parsing, private-text rejection, raw/URI chip portrait, native/MediaPipe crop, alternate model, ambiguous faces, precise camera guide, canvas cleanup, local-only portrait and print");
