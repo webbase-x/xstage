@@ -576,3 +576,15 @@ export async function scanLocalText(card,progress=()=>{},options={}) {
  const code=accepted?"ok":result.code||"no_name";
  return {...result,name,text:name,prefix:accepted?result.prefix:"",code,status:OCR_STATUS[code]||OCR_STATUS.no_name};
 }
+// Whole-card read used only when the admin chose to keep a masked card picture
+// or redacted full text. The result never leaves memory unredacted.
+export async function recognizeCard(card,angle=0){
+ const upright=rotate(card,angle),{worker}=await startOcrWorker(()=>{});
+ if(!worker){release(upright);return null}
+ try{
+  if(worker.setParameters)await timeout(worker.setParameters({tessedit_pageseg_mode:"3",preserve_interword_spaces:"1"}),5000);
+  const data=(await timeout(worker.recognize(upright),30000))?.data||{};
+  return {canvas:upright,text:typeof data.text==="string"?data.text:"",lines:ocrLines(data)};
+ }catch{release(upright);return null}
+ finally{await timeout(Promise.resolve(worker.terminate()),2500).catch(()=>{})}
+}
