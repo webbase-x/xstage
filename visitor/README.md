@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v1.6.3
+# X-Stage VISITOR · v1.7.0
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -60,3 +60,8 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 - Separate card / QR cameras and capture mode persist locally; automatic mode tries the last successfully opened camera first. Choosing automatic explicitly resets the remembered camera once.
 - Camera settings show a live test preview immediately when a camera changes. The card, QR and test views show the camera actually opened by the browser. Exact camera selection is checked against the active track's device ID (or a unique label when available). A failed or mismatched explicit selection does not silently switch to another camera. Browsers that do not disclose identity are labeled accordingly.
 - Camera requests are serialized; previous tracks are stopped before the next request, stale requests are discarded, and busy/mismatched exact requests retry once. Automatic mode alone can fall back if the remembered camera is unavailable.
+
+## v1.7.0 — Service flow settings
+- ตั้งค่า → ตั้งค่าการให้บริการ (owner/admin): พิมพ์ใบผ่านอัตโนมัติ / ไม่พิมพ์ และ เลือกผู้เข้าพบ / ไม่ต้องเลือก เก็บเป็นค่าของหน่วยงาน ค่าเริ่มต้นเหมือนรุ่นเดิม
+- รายการจากการสแกนบันทึกอัตโนมัติเมื่อข้อมูลครบ ชื่อเดียวกัน ปลายทางเดียวกัน ที่ยังไม่บันทึกออก ภายใน 2 นาที จะไม่ถูกบันทึกซ้ำ กรอกเองยังต้องกดปุ่ม
+- Apply `backend/visitor_v170_service_flow.sql` ก่อนเผยแพร่หน้าเว็บ
