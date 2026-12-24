@@ -51,6 +51,7 @@ for(const [raw,expected] of cases)assert.equal(readVisitorName(raw).name,expecte
 assert.deepEqual(detectNamePrefix("รศ . ดร.สมมติ ตัวอย่าง"),{prefix:"รศ. ดร.",rest:"สมมติ ตัวอย่าง",found:true});
 assert.equal(detectNamePrefix("ศิริพร ตัวอย่าง").found,false);
 assert.equal(detectNamePrefix("คุณธรรม ใจดี").found,false);
+for(const label of ["และชื่อสกุล","ชื่อตัวและชื่อสกุล","ชื่อตัว และ ชื่อสกุล"])assert.equal((await import("../card-ocr.js")).readCardText(label+" นาย สมชาย ตัวอย่าง").name,"นาย สมชาย ตัวอย่าง",label);
 console.log("PASS",cases.length,"Thai prefix, labels, exact name spelling, bilingual, administrative noise and ambiguous examples");
 
 // Mock the Tesseract worker API (not the recognition engine) to exercise flow,

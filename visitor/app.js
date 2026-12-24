@@ -1,8 +1,8 @@
 import {CONFIG} from "./config.js";
-import * as Card from "./card-ocr.js?v=7";
+import * as Card from "./card-ocr.js?v=8";
 import * as Camera from "./camera-capture.js?v=4";
 import * as Reader from "./card-bridge.js?v=1";
-const APP_VERSION="v1.8.2";
+const APP_VERSION="v1.8.3";
 function deviceStorage(){try{return localStorage}catch{return null}}
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,dirty:false,pendingCard:null,reader:{abort:null,key:"",status:"connecting",settings:null},pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
@@ -343,9 +343,11 @@ function onboarding(){
 }
 function visitCard(v){
  const highlight=state.focusVisit===v.id?" highlight":"",mine=v.can_acknowledge??(v.recipient_id===state.session?.user?.id);
- return `<article class="visit${highlight}"><div class="visit-title"><h3>${V(v.visitor_name)}</h3>${badge(v.checked_out_at?"ออกแล้ว":v.acknowledged_at?"รับทราบแล้ว":"รอรับพบ",v.checked_out_at?"":v.acknowledged_at?"good":"warn")}</div><p>${V(v.purpose)}</p><div class="visit-meta">ใบผ่าน ${V(v.pass_no)} · พบ ${V(v.recipient_name)}${v.department_name&&v.department_name!==v.recipient_name?" · "+V(v.department_name):""} · ${fmt(v.checked_in_at)}${v.checked_out_at?" · ออก "+fmt(v.checked_out_at):""}</div>${staff()?`<div class="operator-meta small muted">ออกใบผ่าน: ${V(v.issued_by_name||"ไม่พบชื่อเจ้าหน้าที่เดิม")}${v.issued_by_legacy&&v.issued_by_name?" (ชื่อปัจจุบัน)":""}${v.checked_out_at?`<br>บันทึกออก: ${V(v.checked_out_by_name||"ไม่มีข้อมูลเจ้าหน้าที่เดิม")}`:""}</div><div class="button-row"><span class="small muted">Web</span>${statusBadge(v.web_status)}<span class="small muted">LINE</span>${statusBadge(v.line_status)}</div>`:""}<div class="button-row">${mine&&!v.acknowledged_at&&!v.checked_out_at?button("ack","รับทราบ","primary",v.id):""}${staff()?button("print","พิมพ์ใบผ่าน","subtle",v.id):""}${staff()&&!v.checked_out_at?(v.recipient_name!=="ไม่ระบุ"?button("resend","แจ้งเตือนอีกครั้ง","subtle",v.id):"")+button("checkout-one","บันทึกออก","secondary",v.pass_no):""}</div></article>`
+ return `<article class="visit${highlight}"><div class="visit-title"><h3>${V(v.visitor_name)}</h3>${badge(v.checked_out_at?"ออกแล้ว":v.acknowledged_at?"รับทราบแล้ว":"รอรับพบ",v.checked_out_at?"":v.acknowledged_at?"good":"warn")}</div><p>${V(v.purpose)}</p><div class="visit-meta">ใบผ่าน ${V(v.pass_no)} · พบ ${V(v.recipient_name)}${v.department_name&&v.department_name!==v.recipient_name?" · "+V(v.department_name):""} · ${fmt(v.checked_in_at)}${v.checked_out_at?" · ออก "+fmt(v.checked_out_at):""}</div>${staff()?`<div class="operator-meta small muted">ออกใบผ่าน: ${V(v.issued_by_name||"ไม่พบชื่อเจ้าหน้าที่เดิม")}${v.issued_by_legacy&&v.issued_by_name?" (ชื่อปัจจุบัน)":""}${v.checked_out_at?`<br>บันทึกออก: ${V(v.checked_out_by_name||"ไม่มีข้อมูลเจ้าหน้าที่เดิม")}`:""}</div><div class="button-row"><span class="small muted">Web</span>${statusBadge(v.web_status)}<span class="small muted">LINE</span>${statusBadge(v.line_status)}</div>`:""}<div class="button-row">${mine&&!v.acknowledged_at&&!v.checked_out_at?button("ack","รับทราบ","primary",v.id):""}${staff()?button("pass-view","ดูใบผ่าน","subtle",v.id)+button("print","พิมพ์ใบผ่าน","subtle",v.id):""}${staff()&&!v.checked_out_at?(v.recipient_name!=="ไม่ระบุ"?button("resend","แจ้งเตือนอีกครั้ง","subtle",v.id):"")+button("checkout-one","บันทึกออก","secondary",v.pass_no):""}</div></article>`
 }
 function home(){return staff()?servicePage(false):memberHome()}
+// Any pass in the loaded history can be reopened on screen without printing.
+function passView(v){return `<main class="shell flow-shell"><section class="card stack"><div class="flowtop"><h2>ใบผ่าน</h2>${button("pass-close","กลับ","subtle")}</div>${v.checked_out_at?`<p class="notice">บันทึกออกแล้ว ${fmt(v.checked_out_at)}</p>`:""}<div class="pass-view">${passMarkup(v)}</div>${button("print","พิมพ์ใบผ่าน","primary full",v.id)}</section></main>`}
 function memberHome(){
  const d=state.data,active=(d.visits||[]).filter(v=>!v.checked_out_at);
  return `<main class="shell member-shell"><section class="card stack"><h2>การแจ้งเตือน</h2><div class="devices member-status">${badge(d.push_devices?`Web Push ${d.push_devices} เครื่อง`:"Web Push ยังไม่เปิดรับ",d.push_devices?"good":"warn")}${badge(d.line_linked?"LINE เชื่อมแล้ว":d.line.configured?"LINE ยังไม่เชื่อม":"LINE ยังไม่ได้ตั้งค่า",d.line_linked?"info":"warn")}</div>${button("tab","ตั้งค่าการแจ้งเตือน","primary full","notify")}</section><div class="card-head member-heading"><h2>รายการติดต่อของฉัน · รอพบ ${active.length}</h2>${button("refresh","รีเฟรช","subtle")}</div><section class="card list">${active.length?active.map(visitCard).join(""):'<div class="empty">ยังไม่มีผู้มาติดต่อ</div>'}</section></main>`;
@@ -520,7 +522,8 @@ function render(){
  if(!state.data){root.innerHTML=header()+'<main class="loading"><p role="status">กำลังโหลดหน่วยงาน…</p></main>';return}
  let body;
  switch(state.tab){case"overview":body=staff()?overview():home();break;case"checkin":body=staff()?checkin():home();break;case"checkout":body=staff()?checkout():home();break;case"history":body=historyView();break;case"members":body=admin()?membersView():home();break;case"departments":body=admin()?departmentsView():home();break;case"settings":body=staff()?settingsView():home();break;case"service-settings":body=admin()?serviceSettings():home();break;case"notify":body=notifications();break;case"reader-settings":body=staff()?readerSettingsView():home();break;case"account":body=account();break;default:body=home()}
- root.innerHTML=header()+body+'<div id="busy-layer" class="busy"></div>';
+ const viewing=state.viewPass&&staff()?(state.data.visits||[]).find(x=>x.id===state.viewPass):null;
+ root.innerHTML=header()+(viewing?passView(viewing):body)+'<div id="busy-layer" class="busy"></div>';
  if(state.working)document.getElementById("busy-layer")?.classList.add("show");
 }
 function makeQR(value){try{if(typeof window.qrcode!=="function")return '<p class="muted small">ไม่สามารถโหลดตัวสร้าง QR ได้ แต่ยังคัดลอกลิงก์หรือเลขใบผ่านได้</p>';const q=window.qrcode(0,"M");q.addData(value);q.make();return q.createSvgTag({cellSize:4,margin:4,scalable:true})}catch{return '<p class="muted small">ไม่สามารถสร้าง QR ได้</p>'}}
@@ -634,9 +637,12 @@ async function smartcard(){
  currentDraft();stopCamera();clearCardCapture();
  try{const r=await fetch("http://127.0.0.1:8765/read-idcard?address=false",{headers:{"X-WCS":"1"},cache:"no-store",signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error();const d=await r.json();const photo=await Card.normalizeCardPhoto(d.photo),name=Card.normalizeVisitorName(d.full_name);setDraft(Card.cardInputSafe(name)?name:"",photo,"SMARTCARD");state.autoSave=!!name;toast(photo?"อ่านชื่อและรูปจากบัตรแล้ว":"อ่านบัตรแล้ว · ยังไม่พบรูปจากชิป")}catch{toast("ไม่พบโปรแกรมอ่านบัตรที่เครื่องนี้ สามารถกรอกเองหรือใช้กล้องได้")}
 }
-function printPass(v,face=""){
+function passMarkup(v,face=""){
  const pass=v.pass_no,org=state.data.org.name;
- printEl.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><img class="print-logo" src="./assets/visitor-mark-r130.svg" alt=""><div><h2>X-Stage VISITOR</h2><p>${V(org)}</p></div></div><hr><h1>ใบผ่านผู้มาติดต่อ</h1><p><strong>${V(pass)}</strong></p>${face?`<img class="face-preview" src="data:image/jpeg;base64,${V(face)}" alt="ใบหน้าผู้มาติดต่อ">`:""}<p>ชื่อ: ${V(v.visitor_name||"")}</p><p>พบ: ${V(v.recipient_name||"")}</p>${v.department_name&&v.department_name!==v.recipient_name?`<p>ฝ่าย: ${V(v.department_name)}</p>`:""}<p>เรื่อง: ${V(v.purpose||"")}</p><p>เวลา: ${fmt(v.checked_in_at||new Date().toISOString())}</p><p>ทะเบียนรถ: ${V(v.vehicle_plate||"—")}</p>${makeQR(checkoutUrl(pass))}<p style="text-align:center">เจ้าหน้าที่สแกน QR เพื่อบันทึกออก</p>`;
+ return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><img class="print-logo" src="./assets/visitor-mark-r130.svg" alt=""><div><h2>X-Stage VISITOR</h2><p>${V(org)}</p></div></div><hr><h1>ใบผ่านผู้มาติดต่อ</h1><p><strong>${V(pass)}</strong></p>${face?`<img class="face-preview" src="data:image/jpeg;base64,${V(face)}" alt="ใบหน้าผู้มาติดต่อ">`:""}<p>ชื่อ: ${V(v.visitor_name||"")}</p><p>พบ: ${V(v.recipient_name||"")}</p>${v.department_name&&v.department_name!==v.recipient_name?`<p>ฝ่าย: ${V(v.department_name)}</p>`:""}<p>เรื่อง: ${V(v.purpose||"")}</p><p>เวลา: ${fmt(v.checked_in_at||new Date().toISOString())}</p><p>ทะเบียนรถ: ${V(v.vehicle_plate||"—")}</p>${makeQR(checkoutUrl(pass))}<p style="text-align:center">เจ้าหน้าที่สแกน QR เพื่อบันทึกออก</p>`;
+}
+function printPass(v,face=""){
+ printEl.innerHTML=passMarkup(v,face);
  window.print();setTimeout(()=>{printEl.innerHTML=""},60000)
 }
 async function getReg(){
@@ -748,7 +754,9 @@ root.addEventListener("click",e=>{
   if(v==="smartcard")await smartcard();else if(v==="camera")await openCamera();break}
  case"service-cancel":stopCamera();clearCardCapture();state.draft={};state.face="";state.source="MANUAL";state.entryMethod=null;state.tab="home";render();break;
  case"logout":await signOut();break;
- case"tab":await switchTab(v);break;
+ case"tab":state.viewPass=null;await switchTab(v);break;
+ case"pass-view":state.viewPass=v;render();window.scrollTo?.(0,0);break;
+ case"pass-close":state.viewPass=null;render();break;
  case"new-org":await switchTab("onboarding");break;
  case"back-org":await selectOrg(state.orgs[0].id);break;
  case"camera-reset":stopCamera();state.cameraPrefs=Camera.defaults();persistCameraPrefs();render();await refreshCameras();toast("คืนค่ากล้องแล้ว");break;
