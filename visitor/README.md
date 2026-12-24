@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v1.0.0
+# X-Stage VISITOR · v1.0.1
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -9,8 +9,8 @@ A separate, multi-organization visitor management PWA. Live path: https://webbas
 4. Guard/admin enters visitor name, purpose, and recipient, checks in and prints a pass; the chosen notification channel is attempted and its status recorded. Members acknowledge their own visits; staff check visitors out.
 
 ## Backend
-Supabase migration: `backend/visitor_schema.sql`. The private schema has tenant-level authorization, RLS and restricted RPC grants. `visitor-api` and `visitor-line-webhook` are the corresponding Edge Functions. `backend/test_tenants.sql` is a rollback-only regression script.
+Supabase migration: `backend/visitor_schema.sql`. The private schema has tenant-level authorization, RLS and restricted RPC grants. `visitor-api` and `visitor-line-webhook` are the corresponding Edge Functions. `backend/test_tenants.sql` and `backend/test_notifications.sql` are rollback-only regression scripts.
 
-The Google callback is the exact live app URL above. Web Push requires server-side VAPID_SUBJECT, VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY. LINE OA setup uses the organization-specific channel access token and channel secret in the settings form; configure the displayed webhook URL in LINE Developers. Secrets are stored via Supabase Vault and never returned to the frontend. Client config contains only the public Supabase key. Browser OCR and portrait cropping do not persist the card picture; raw full card data is not sent to the backend. Check-in works without the OCR or card reader.
+The Google callback is the exact live app URL above. Web Push requires server-side VISITOR_VAPID_SUBJECT, VISITOR_VAPID_PUBLIC_KEY and VISITOR_VAPID_PRIVATE_KEY. LINE OA setup uses the organization-specific channel access token and channel secret in the settings form; configure the displayed webhook URL in LINE Developers. Secrets are stored via Supabase Vault and never returned to the frontend. Client config contains only the public Supabase key. Browser OCR and portrait cropping do not persist the card picture; raw full card data is not sent to the backend. Check-in works without the OCR or card reader.
 
 This release does not modify the school WCS data or app. The actual delivery of push messages depends on browser permissions/platform and recipient subscription; LINE delivery requires the recipient to link an account to that organization's OA. Print uses the browser's print dialog.

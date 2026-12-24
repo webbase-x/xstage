@@ -10,7 +10,7 @@ const uuid=(x:unknown)=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{
 function fail(code:string,status=400){throw Object.assign(new Error(code),{status,publicCode:code})}
 function unwrap(r:any){if(r.error){const allowed=["line_already_used","forbidden","rate_limited","invalid_line_config","not_a_member"];fail(allowed.includes(r.error.message)?r.error.message:"database_error",r.error.code==="42501"?403:400)}return r.data}
 const service=(action:string,org:string,data:unknown={})=>db.rpc("visitor_service_action",{p_action:action,p_org:org,p_data:data}).then(unwrap);
-const vapid=()=>({subject:env("VAPID_SUBJECT"),publicKey:env("VAPID_PUBLIC_KEY"),privateKey:env("VAPID_PRIVATE_KEY")});
+const vapid=()=>({subject:env("VISITOR_VAPID_SUBJECT"),publicKey:env("VISITOR_VAPID_PUBLIC_KEY"),privateKey:env("VISITOR_VAPID_PRIVATE_KEY")});
 const pushReady=()=>Object.values(vapid()).every(Boolean);
 function safeEndpoint(value:string){try{const u=new URL(value);return u.protocol==="https:"&&!u.port&&!u.username&&!u.password&&/^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)$/.test(u.hostname)}catch{return false}}
 async function sendPush(org:string,s:any,payload:unknown){
