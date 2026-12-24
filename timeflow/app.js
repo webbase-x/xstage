@@ -819,6 +819,7 @@ function fingerPicker(registered=[]){
  };
  return '<fieldset class="fp-pick"><legend>เลือกนิ้วที่ต้องการบันทึก</legend><div class="fp-hands">'+hand(false)+hand(true)+'</div><div class="fp-key"><span>ลงทะเบียนแล้ว</span><span>กำลังเลือก</span></div><p class="fp-read">'+(used.size?'ลงทะเบียนแล้ว '+used.size+' นิ้ว · '+registered.join(', '):'ยังไม่พบเลขนิ้วที่เครื่องรายงาน')+'</p><output id="fp-choice" aria-live="polite">'+(used.size===10?'ลงทะเบียนครบทั้ง 10 นิ้วแล้ว':'แตะหมายเลขที่ต้องการลงทะเบียน')+'</output><small>สีขาวคือช่องที่ยังไม่พบข้อมูล กรุณาตรวจที่เครื่องก่อนบันทึก</small></fieldset>';
 }
+const biometricEnrollment=kind=>kind==='enrollfp'||kind==='enrollface';
 async function remoteTool({kind,pin}){
  const sn=selectedSN,c=await scanner('read',{serial:sn});
  if(!c.enabled||!c.online)throw Error('ต้องเปิดรับเวลาและรอให้เครื่องออนไลน์ก่อน');
@@ -840,7 +841,7 @@ async function remoteTool({kind,pin}){
  }else if(kind==='resync'){
    fields+='<p>ขอให้เครื่องโหลดค่าการส่งข้อมูลใหม่และรับเวลาเซิร์ฟเวอร์เขตไทย เครื่องอาจส่งประวัติซ้ำ ระบบตรวจข้อมูลซ้ำก่อนบันทึก โปรดตรวจเวลาบนจอหลังดำเนินการ</p>';
  }else fields+='<p>ขอให้เครื่องตรวจและส่งข้อมูลใหม่ที่ยังค้างอยู่ ตรวจผลในประวัติคำสั่งและรายการลงเวลา</p>';
- if(!['auditday','sendnew'].includes(kind))fields+=field('พิมพ์ SN เพื่อยืนยัน','confirm','','text','required autocomplete="off"');
+ if(!biometricEnrollment(kind)&&!['auditday','sendnew'].includes(kind))fields+=field('พิมพ์ SN เพื่อยืนยัน','confirm','','text','required autocomplete="off"');
  scannerScreen(toolLabels[kind],form('device-tool',fields,'ส่งคำสั่ง'),{page:'remoteTool',sn,kind,pin});
  if(kind==='enrollfp'&&!$('#device-tool [name=fid]:enabled'))$('#device-tool button[type=submit]').disabled=true;
  if(kind==='enrollfp')$('#device-tool .fp-pick').onchange=ev=>{
@@ -1219,9 +1220,14 @@ async function submit(id,p){
       const kind=scannerRoute?.kind;
       if(!Object.hasOwn(toolLabels,kind))return;
       if(!['auditday','sendnew'].includes(kind)){
-        if(p.confirm!==selectedSN)throw Error('SN ไม่ตรงกับเครื่องที่เลือก');
+        if(biometricEnrollment(kind)){
+          if(scannerRoute.page!=='remoteTool'||!selectedSN||scannerRoute.sn!==selectedSN||!p.pin||scannerRoute.pin!==p.pin)
+            throw Error('เครื่องหรือ PIN เปลี่ยนไป กรุณาเลือกผู้ใช้อีกครั้ง');
+          p.serial=selectedSN;
+          p.confirm=selectedSN;
+        }else if(p.confirm!==selectedSN)throw Error('SN ไม่ตรงกับเครื่องที่เลือก');
         if(kind==='enrollfp'&&(!/^[0-9]$/.test(p.fid)||!$('#device-tool [name=fid]:enabled:checked')))throw Error('กรุณาเลือกนิ้วที่ต้องการบันทึก');
-        if(!reviewScanner('ยืนยัน'+toolLabels[kind]+(kind==='enrollfp'?' '+fingerNames[p.fid]+' (หมายเลข '+p.fid+')':'')+(p.pin?' สำหรับ PIN '+p.pin:'')+' ที่ '+selectedSN))return;
+        if(!reviewScanner('ยืนยัน'+toolLabels[kind]+(kind==='enrollfp'?' '+fingerNames[p.fid]+' (หมายเลข '+p.fid+')':'')+(p.pin?' สำหรับ PIN '+p.pin:'')+(biometricEnrollment(kind)?'':' ที่ '+selectedSN)))return;
       }
       return queueScan(kind,p);
     }
