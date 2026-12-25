@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v2.4.0
+# X-Stage VISITOR · v2.4.1
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -159,3 +159,7 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 ## v2.4.0
 
 - บันทึกแล้วกลับไปที่วิธีเดิมสำหรับคนถัดไป: กล้องเปิดรอ (โหมดถ่ายอัตโนมัติรอให้นำบัตรเดิมออกก่อน) · กรอกเองได้ฟอร์มใหม่ · บัตรประชาชนรอบัตรใบถัดไป · กดยกเลิกเพื่อกลับหน้าหลัก
+
+## v2.4.1
+
+- ขยายภาพกล้องถ่ายบัตรให้กรอบบัตรเต็มพื้นที่ และเอาข้อความใต้ปุ่มถ่ายออก
