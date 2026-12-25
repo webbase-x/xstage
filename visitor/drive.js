@@ -3,7 +3,7 @@ const religion=/ศาสนา|religion|พุทธ(?!ศักราช)|อ�
 const address=/ที่อยู่|address/i;
 export const digits=s=>(String(s||"").match(/[0-9๐-๙]/g)||[]).length;
 export function redactText(raw){
- return String(raw||"").split("\n").filter(l=>!religion.test(l)).join("\n").replace(/(?:[0-9๐-๙][\s.\-–—\/]*){4,}/g,"[ตัดเลข] ").slice(0,4000);
+ return String(raw||"").split("\n").filter(l=>!religion.test(l)&&!address.test(l)).join("\n").replace(/(?:[0-9๐-๙][\s.\-–—\/]*){4,}/g,"[ตัดเลข] ").slice(0,4000);
 }
 // Full-width horizontal bands to paint black. Returns null when no 13-digit
 // number was located: then the picture must not be uploaded at all.

@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v1.8.0
+# X-Stage VISITOR · v1.9.6
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -25,7 +25,7 @@ Brand regression (offline): `node tests/brand-regression.cjs`.
 
 The current app version appears immediately after VISITOR in the header and drawer, and on the initial loading screen and document title. The installed PWA name and ID remain stable.
 
-Visitor check-in now uses one editable name field (120 characters) rather than raw OCR text. Automatic OCR fills only a plausible name; an on-device portrait detector uses the matching orientation and leaves a clear empty portrait state if no face was found. The app takes a single card photo; both OCR and automatic half-body portrait cropping use its pixels. Optional re-crop uses that same capture, not a second camera session. Full-card pixels stay only in temporary canvas memory until completing, cancelling, choosing another entry, changing organization, logging out or leaving the form/page. Smart-card chip portraits are normalized locally to JPEG. The crop is held in memory for preview and the immediate printed pass only, never sent to Supabase or LINE.
+Visitor check-in now uses one editable name field (120 characters) rather than raw OCR text. Automatic OCR fills only a plausible name; an on-device portrait detector uses the matching orientation and leaves a clear empty portrait state if no face was found. The app takes a single card photo; both OCR and automatic half-body portrait cropping use its pixels. Optional re-crop uses that same capture, not a second camera session. Full-card pixels stay only in temporary canvas memory until completing, cancelling, choosing another entry, changing organization, logging out or leaving the form/page. Smart-card chip portraits are normalized locally to JPEG. The crop is held in memory for preview and the immediate printed pass only, never sent to LINE, and not stored in Supabase. If an owner/admin connects Google Drive (v1.9.0), the portrait, a masked card picture or redacted OCR text pass through the `visitor-drive` Edge Function to that Drive, according to the settings.
 
 Portrait analysis combines native/CPU MediaPipe face detection, magnified candidate regions, local portrait structure and OCR word geometry to exclude text areas. It favors a portrait including head and shoulders; no facial identification is performed. Uncertain results leave the portrait blank. Administrative legends including registrar lines and their common OCR variants are rejected as names.
 
@@ -33,7 +33,7 @@ Pixel-structure and text-exclusion regression: `node tests/portrait-structure.mj
 
 Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpose is serialized as "ไม่ระบุ" (not specified) to remain compatible with the existing required nonempty database column and reporting/printing; no database migration is necessary. Visitor name and recipient remain required.
 
-- v1.5.1: ตรวจทิศทาง 0/90/180/270 องศาจากตำแหน่งตา จมูก ปาก โดยใช้ OCR และโครงสร้างรูปครึ่งตัวเป็นหลักฐานสำรอง หากรูปไม่ชัดสามารถหมุน 180 องศาจากรูปที่ครอปแล้วได้โดยไม่ถ่ายซ้ำ ไม่เก็บภาพบัตรต้นฉบับหรือส่งไปภายนอก
+- v1.5.1: ตรวจทิศทาง 0/90/180/270 องศาจากตำแหน่งตา จมูก ปาก โดยใช้ OCR และโครงสร้างรูปครึ่งตัวเป็นหลักฐานสำรอง หากรูปไม่ชัดสามารถหมุน 180 องศาจากรูปที่ครอปแล้วได้โดยไม่ถ่ายซ้ำ ไม่เก็บภาพบัตรต้นฉบับหรือส่งไปภายนอก (ตั้งแต่ v1.9.0 เก็บรูปลง Google Drive ได้ตามที่ผู้ดูแลตั้งค่า)
 - v1.5.2: OCR ภาษาไทยบนเครื่อง ตรวจคำนำหน้าแบบเต็ม/ย่อและหลายคำนำหน้า (รวมจุดและช่องว่างผิดรูป) จัดลำดับคำว่า ชื่อ–สกุล/ชื่อจริง/นามสกุล ตัดข้อความทะเบียนและคำกำกับ อ่านแบบข้อความกระจายและปรับแสงเทาเพื่ออ่านซ้ำ เปรียบเทียบความมั่นใจและเว้นชื่อที่กำกวมให้กรอกเอง โดยไม่เดาหรือเปลี่ยนอักษรของชื่อ
 - v1.5.3: เก็บโมเดลภาษาไทย/อังกฤษ tessdata_fast บนเว็บเดียวกัน (Apache-2.0), โหลดตามการใช้งาน, สำรองเส้นทาง runtime, ตรวจแยกข้อผิดพลาดโหลดโมเดลและการอ่าน, ขยายบริเวณบรรทัดชื่อและอ่านพื้นที่ข้างรูปบุคคลจากภาพเดิมอัตโนมัติเมื่อไม่พบชื่อ พร้อมปุ่มอ่านชื่ออีกครั้งและสถานะการอ่านที่ไม่เปิดเผยข้อความดิบ
 - v1.5.4: โหมดอ่านเร็ว เริ่มจากการหมุน 270° เมื่อวางบัตรแนวตั้งให้ด้านบนชี้ขวา (แนวนอนเริ่ม 0°) หยุด OCR ทันทีเมื่อได้ชื่อที่ผ่านเกณฑ์ ปรับภาพ/หมุนทิศอื่นเฉพาะเมื่อจำเป็น เตรียมโมเดลระหว่างเปิดกล้องโดยไม่ส่งภาพ และตรวจกรอบรูปทีละทิศจนพบใบหน้าตั้งตรง ไม่สแกนซ้ำทั้งรอบอัตโนมัติ; หากไม่พบชื่อยังอ่านภาพเดิมอีกครั้งได้
@@ -92,7 +92,7 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 ## v1.9.0 — Google Drive (ปิดไว้จนกว่า admin จะเชื่อม)
 
 - ตั้งค่า: เปิด/ปิด OCR, เก็บรูปหน้า, รูปบัตร (ไม่เก็บ/ถมดำ), ข้อความ OCR (ชื่อในระบบ/ข้อความตัดตัวเลขและศาสนา), ลบหลัง 30/90/365 วัน
-- ต้องตั้ง Supabase secrets VISITOR_GDRIVE_CLIENT_ID และ VISITOR_GDRIVE_CLIENT_SECRET และเพิ่ม redirect URI https://xnpzkhjodokvcgzovlxx.supabase.co/functions/v1/visitor-drive
+- ต้องตั้ง Supabase secrets XSTAGE_WEB_OAUTH_CLIENT_ID และ XSTAGE_WEB_OAUTH_CLIENT_SECRET (ดู v1.9.2) และเพิ่ม redirect URI https://xnpzkhjodokvcgzovlxx.supabase.co/functions/v1/visitor-drive
 - ไฟล์หมดอายุถูกลบตอนมีการอัปโหลดครั้งถัดไป
 - ยังไม่ได้ทดสอบกับ Google จริง และการถมดำยังไม่ได้ทดสอบกับบัตรจริง
 
@@ -117,3 +117,7 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 ## v1.9.5
 
 - หน้าบัญชีมี "ฝ่ายของฉัน": สมาชิกเลือกฝ่ายที่จะเป็นผู้รับพบ เจ้าของ/ผู้ดูแลพิมพ์เพิ่มฝ่ายใหม่ได้ · SQL: backend/visitor_v195_my_departments.sql
+
+## v1.9.6
+
+- ข้อความบนหน้าจอตรงกับการตั้งค่า Google Drive และ OCR จริง ข้อความ OCR ที่เก็บตัดบรรทัดที่อยู่เหมือนรูปถมดำ (ต้อง deploy `visitor-drive` ใหม่) และแสดงสาเหตุข้อผิดพลาดชัดขึ้น
