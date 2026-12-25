@@ -239,14 +239,14 @@ body.app-panel-open{overflow:hidden;overscroll-behavior:none}
 #card-active-camera{overflow-wrap:anywhere;flex:none;color:#f5d485}#checkout-active-camera,#camera-test-status{overflow-wrap:anywhere;font-weight:650}
 #camera-test-slot:empty{display:none}
 
-#service-settings .switch-row{display:flex;align-items:center;gap:12px;min-height:56px;position:relative;cursor:pointer}
-#service-settings .switch-row>span{flex:1;display:grid;gap:2px}
-#service-settings .switch-row input{position:absolute;right:0;width:52px;height:32px;min-height:0;margin:0;opacity:0;cursor:pointer}
-#service-settings .switch-row em{width:52px;height:32px;border-radius:16px;background:#aab3c2;position:relative;flex:none;pointer-events:none;transition:background .2s}
-#service-settings .switch-row em::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .2s}
-#service-settings .switch-row input:checked+em{background:#0f2c59}
-#service-settings .switch-row input:checked+em::after{transform:translateX(20px)}
-#service-settings .switch-row input:focus-visible+em{outline:3px solid #c8a24a;outline-offset:2px}
+#unified-settings .switch-row{display:flex;align-items:center;gap:12px;min-height:56px;position:relative;cursor:pointer}
+#unified-settings .switch-row>span{flex:1;display:grid;gap:2px}
+#unified-settings .switch-row input{position:absolute;right:0;width:52px;height:32px;min-height:0;margin:0;opacity:0;cursor:pointer}
+#unified-settings .switch-row em{width:52px;height:32px;border-radius:16px;background:#aab3c2;position:relative;flex:none;pointer-events:none;transition:background .2s}
+#unified-settings .switch-row em::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .2s}
+#unified-settings .switch-row input:checked+em{background:#0f2c59}
+#unified-settings .switch-row input:checked+em::after{transform:translateX(20px)}
+#unified-settings .switch-row input:focus-visible+em{outline:3px solid #c8a24a;outline-offset:2px}
 .route span{min-width:0;line-height:1.3;text-align:center}
 #reader-settings .switch-row{display:flex;align-items:center;gap:12px;min-height:56px;position:relative;cursor:pointer}
 #reader-settings .switch-row>span{flex:1;display:grid;gap:2px}
@@ -263,4 +263,6 @@ body.app-panel-open{overflow:hidden;overscroll-behavior:none}
 @media print{#card-banner{display:none}}
 
 .pass-view{background:#fff;color:#000;border:1px solid #d6e0ed;border-radius:12px;padding:16px;overflow-wrap:anywhere}.pass-view .print-logo{width:34px;height:34px}.pass-view svg{display:block;width:180px;height:180px;margin:8px auto}.pass-view p{margin:5px 0}.pass-view h1{font-size:20px}
-.settings-group{margin:26px 0 12px;padding-bottom:6px;border-bottom:2px solid var(--border);font-size:18px;color:var(--teal)}
+.settings-section{margin-bottom:12px}.settings-section>summary{font-size:18px;font-weight:750;cursor:pointer;min-height:32px;color:var(--navy)}.settings-section[open]>summary{margin-bottom:14px}.settings-section .card{padding:0;border:0;box-shadow:none}.settings-section h2{font-size:17px}
+#unified-settings{gap:0}#unified-settings [hidden]{display:none}.advanced>summary{cursor:pointer;font-weight:650;font-size:14px;min-height:32px}.advanced[open]>summary{margin-bottom:10px}
+.save-bar{position:sticky;bottom:0;z-index:5;padding:10px 0;margin-bottom:12px;background:var(--bg,#f4f7fa)}
