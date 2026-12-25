@@ -7,7 +7,20 @@ export function redactText(raw){
 }
 // A Thai ID card or driving licence, matched without the spaces OCR puts between Thai letters.
 const idCard=/ประชาชน|ใบอนุญาตขับ|ศาสนา|religion|nationalid|identification(?:number|card)|driv(?:ing|er'?s?)licen[cs]e/i;
-export function isIdCard(lines){return idCard.test((lines||[]).map(l=>l?.text||"").join("").replace(/\s+/g,""))}
+const compact=s=>String(s||"").replace(/\s+/g,"").replace(/\u0e4d\u0e32/g,"\u0e33");
+export function isIdCard(lines){return idCard.test(compact((lines||[]).map(l=>l?.text||"").join("")))}
+// 13 Thai or Arabic digits in a row, with or without spaces, dashes or the dots of a printed form line.
+const number13=/(?:[0-9๐-๙][\s.\-–—\/…·_:,|'"]*){13}/;
+export const has13=s=>number13.test(String(s||""));
+// Words of one printed row can come back as separate lines; join them left to right (one OCR pass at a time).
+export function numberRows(lines){
+ const rows=[];
+ for(const l of (lines||[]).filter(l=>l?.bbox).sort((a,b)=>(a.pass||0)-(b.pass||0)||a.bbox.y0-b.bbox.y0)){
+  const b=l.bbox,mid=(b.y0+b.y1)/2,row=rows.find(r=>r.pass===(l.pass||0)&&mid>r.y0&&mid<r.y1);
+  if(row){row.items.push(l);row.y0=Math.min(row.y0,b.y0);row.y1=Math.max(row.y1,b.y1)}else rows.push({pass:l.pass||0,y0:b.y0,y1:b.y1,items:[l]});
+ }
+ return rows.filter(r=>has13(r.items.sort((a,b)=>(a.bbox.x0||0)-(b.bbox.x0||0)).map(l=>l.text).join(" ")));
+}
 // Where a Thai ID card prints its 13-digit number, as a share of the upright card's height.
 export function numberBand(height){return {y:height*.05,height:height*.2}}
 // Full-width horizontal bands to paint black. Every picture is uploaded, by the organization's choice.
@@ -15,12 +28,19 @@ export function numberBand(height){return {y:height*.05,height:height*.2}}
 // painted as an estimate. Reading at least 10 of the 13 digits counts as finding the row.
 export function maskBands(lines,height){
  const bands=[];
- if(!(lines||[]).some(l=>l?.bbox&&digits(l.text)>=10)&&isIdCard(lines))bands.push(numberBand(height));
+ const found=numberRows(lines);
+ if(!found.length&&!(lines||[]).some(l=>l?.bbox&&digits(l.text)>=10)&&isIdCard(lines)){
+  // The usual place is only guessed when the number's own label was not read either.
+  if(!(lines||[]).some(l=>l?.bbox&&/เลขประจำตัว|identificationnumber/i.test(compact(l.text))))bands.push(numberBand(height));
+  for(const l of lines||[]){const b=l?.bbox;if(b&&/ประจำตัว|identification/i.test(compact(l.text))){const h=b.y1-b.y0,y=Math.max(0,b.y0-h*.5);bands.push({y,height:Math.min(height,b.y1+h*2)-y})}}
+ }
  for(const line of lines||[]){
   const b=line?.bbox;if(!b)continue;
   if(digits(line.text)<4&&!religion.test(line.text)&&!address.test(line.text))continue;
   const h=b.y1-b.y0,y=Math.max(0,b.y0-h*.5),bottom=Math.min(height,b.y1+h*(address.test(line.text)?2:.5));
   bands.push({y,height:bottom-y});
  }
+ // A number split across several lines still gets its whole row painted.
+ for(const r of found)if(!bands.some(b=>b.y<=r.y0&&b.y+b.height>=r.y1)){const h=r.y1-r.y0,y=Math.max(0,r.y0-h*.5);bands.push({y,height:Math.min(height,r.y1+h*.5)-y})}
  return bands;
 }
