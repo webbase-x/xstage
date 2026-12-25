@@ -1,9 +1,9 @@
 import {CONFIG} from "./config.js";
 import * as Card from "./card-ocr.js?v=9";
-import * as Drive from "./drive.js?v=3";
+import * as Drive from "./drive.js?v=4";
 import * as Camera from "./camera-capture.js?v=4";
 import * as Reader from "./card-bridge.js?v=4";
-const APP_VERSION="v2.5.0";
+const APP_VERSION="v2.5.1";
 function deviceStorage(){try{return localStorage}catch{return null}}
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,dirty:false,pendingCard:null,reader:{abort:null,key:"",status:"connecting",settings:null},pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
@@ -247,12 +247,14 @@ async function sendToDrive(visit,keep){
  let read=null;state.uploading=(state.uploading||0)+1;
  try{
   const data={visit_id:visit};if(keep.face)data.face=keep.face;
-  if(keep.card&&(read=await Card.recognizeCard(keep.card,keep.angle))){
-   if(keep.config.text_mode==="full")data.text=Drive.redactText(read.text);
+  if(keep.card){
+   read=await Card.recognizeCard(keep.card,keep.angle);const failed=!read;
+   // The picture is still uploaded when the text engine fails, with the number's usual place painted.
+   if(failed)read={canvas:Card.rotate(keep.card,keep.angle),text:"",lines:[]};
+   if(keep.config.text_mode==="full"&&read.text)data.text=Drive.redactText(read.text);
    if(keep.config.card_mode==="masked"){
-    const bands=Drive.maskBands(read.lines,read.canvas.height);
-    if(bands){const c=read.canvas.getContext("2d");c.fillStyle="#000";for(const b of bands)c.fillRect(0,b.y,read.canvas.width,b.height);data.card=read.canvas.toDataURL("image/jpeg",.8).split(",")[1]}
-    else{sound("error");toast("เป็นบัตรประชาชน/ใบขับขี่ที่อ่านเลขไม่ครบ จึงไม่อัปโหลดรูปบัตร กรุณาถ่ายใหม่")}
+    const height=read.canvas.height,bands=failed?[Drive.numberBand(height)]:Drive.maskBands(read.lines,height);
+    const c=read.canvas.getContext("2d");c.fillStyle="#000";for(const b of bands)c.fillRect(0,b.y,read.canvas.width,b.height);data.card=read.canvas.toDataURL("image/jpeg",.8).split(",")[1];
    }
   }
   if(data.face||data.card||data.text)await driveCall("upload",data,keep.org);

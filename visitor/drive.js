@@ -8,12 +8,14 @@ export function redactText(raw){
 // A Thai ID card or driving licence, matched without the spaces OCR puts between Thai letters.
 const idCard=/ประชาชน|ใบอนุญาตขับ|ศาสนา|religion|nationalid|identification(?:number|card)|driv(?:ing|er'?s?)licen[cs]e/i;
 export function isIdCard(lines){return idCard.test((lines||[]).map(l=>l?.text||"").join("").replace(/\s+/g,""))}
-// Full-width horizontal bands to paint black. Returns null (do not upload) only when the text marks
-// an ID card or driving licence whose 13-digit number was not located. Any other picture is uploaded,
-// by the organization's choice, even when it is too unclear to read.
+// Where a Thai ID card prints its 13-digit number, as a share of the upright card's height.
+export function numberBand(height){return {y:height*.05,height:height*.2}}
+// Full-width horizontal bands to paint black. Every picture is uploaded, by the organization's choice.
+// When the text marks an ID card but the number row was not read, the usual place of the number is
+// painted as an estimate. Reading at least 10 of the 13 digits counts as finding the row.
 export function maskBands(lines,height){
- if(!(lines||[]).some(l=>l?.bbox&&digits(l.text)>=13)&&isIdCard(lines))return null;
  const bands=[];
+ if(!(lines||[]).some(l=>l?.bbox&&digits(l.text)>=10)&&isIdCard(lines))bands.push(numberBand(height));
  for(const line of lines||[]){
   const b=line?.bbox;if(!b)continue;
   if(digits(line.text)<4&&!religion.test(line.text)&&!address.test(line.text))continue;

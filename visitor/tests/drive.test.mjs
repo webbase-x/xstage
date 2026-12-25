@@ -11,7 +11,7 @@ assert.equal(redactText("ชื่อ สมชาย\nที่อยู่ 1 �
 const other=[line("บริษัท ตัวอย่าง จำกัด บัตรพนักงาน",10),line("นายสมชาย ตัวอย่าง",40),line("รหัส 004521",100)];
 assert.deepEqual(maskBands(other,400).map(b=>b.y),[90]);
 for(const mark of ["บัตร ประจำ ตัว ประชา ชน","Thai National ID Card","ใบอนุญาตขับรถ","Driving Licence","Religion"])
- assert.equal(maskBands([...other,line(mark,160)],400),null,mark);
+ assert.deepEqual(maskBands([...other,line(mark,160)],400).map(b=>b.y).slice(0,2),[20,90],mark);
 assert.deepEqual(maskBands([line("ab 12",10)],400),[],"unreadable picture is uploaded");
 assert.deepEqual(maskBands([],400),[]);
-console.log("PASS drive redaction and card masking, ID cards without a located number held back");
+console.log("PASS drive redaction and card masking, ID cards without a located number get an estimated band");
