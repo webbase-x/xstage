@@ -263,3 +263,4 @@ body.app-panel-open{overflow:hidden;overscroll-behavior:none}
 @media print{#card-banner{display:none}}
 
 .pass-view{background:#fff;color:#000;border:1px solid #d6e0ed;border-radius:12px;padding:16px;overflow-wrap:anywhere}.pass-view .print-logo{width:34px;height:34px}.pass-view svg{display:block;width:180px;height:180px;margin:8px auto}.pass-view p{margin:5px 0}.pass-view h1{font-size:20px}
+.settings-group{margin:26px 0 12px;padding-bottom:6px;border-bottom:2px solid var(--border);font-size:18px;color:var(--teal)}
