@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v1.9.8
+# X-Stage VISITOR · v1.9.9
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -129,3 +129,7 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 ## v1.9.8
 
 - ใช้ชื่อหน้า ปุ่ม และสถานะเดียวกันทุกหน้า · คำค้นในหน้าประวัติไม่หายเมื่อรีเฟรชอัตโนมัติ · สร้างไฟล์ Bridge ZIP ใหม่
+
+## v1.9.9
+
+- หน้าตั้งค่าจัดเป็นหมวดหมู่ · เลือกไม่บันทึกชื่อ ไม่อ่านชื่อด้วย OCR ไม่ครอบรูปใบหน้า หรือโหมดเก็บรูปบัตรอย่างเดียว (ยังใช้ OCR บนเครื่องเพื่อถมดำเลข 13 หลัก) · เครื่องพิมพ์ที่ต่อกับ Bridge ยังพิมพ์ชื่อจากชิปลงกระดาษ · SQL: backend/visitor_v199_record_options.sql · ทดสอบ: backend/test_record_options.sql
