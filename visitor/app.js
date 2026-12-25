@@ -3,7 +3,7 @@ import * as Card from "./card-ocr.js?v=12";
 import * as Drive from "./drive.js?v=6";
 import * as Camera from "./camera-capture.js?v=4";
 import * as Reader from "./card-bridge.js?v=5";
-const APP_VERSION="v2.5.6";
+const APP_VERSION="v2.5.7";
 function deviceStorage(){try{return localStorage}catch{return null}}
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,dirty:false,pendingCard:null,reader:{abort:null,key:"",status:"connecting",settings:null},pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
@@ -223,6 +223,23 @@ function tryAutoSave(){
  if(recordName()&&(!name||!Card.cardInputSafe(name))||needRecipient()&&!d.recipient_id)return;
  form.requestSubmit();
 }
+// "บันทึกข้อความทั้งหมด": the text on the card gets its own box in the form, redacted before it is shown.
+const fullText=()=>recordName()&&driveConfig().text_mode==="full"&&driveConfig().ocr_enabled!==false;
+function cardTextField(d){
+ const reading=state.cardRead?.card===state.cardCapture&&state.cardRead&&!state.cardRead.done;
+ return `<label>ข้อความบนบัตร<textarea name="card_text" rows="6" maxlength="4000" placeholder="${reading?"กำลังอ่านข้อความบนบัตร…":"ข้อความที่อ่านจากบัตร หรือพิมพ์เอง"}">${V(d.card_text||"")}</textarea></label><p class="small muted">${driveConfig().connected?"เก็บเป็นไฟล์ใน Google Drive โดยตัดเลขบัตร ศาสนา และที่อยู่ เท่าที่อ่านพบ":"ยังไม่ได้เชื่อม Google Drive ข้อความนี้จะไม่ถูกเก็บ"}</p>`;
+}
+function readCardText(){
+ const card=state.cardCapture;if(!card||!fullText())return;
+ const read={card,done:false,promise:Card.recognizeCard(card,state.cardAnalysis?.angle||0).catch(()=>null)};state.cardRead=read;
+ read.promise.then(result=>{
+  read.done=true;if(state.cardCapture!==card)return;
+  const text=Drive.redactText(result?.text||""),box=document.querySelector('#checkin-form [name="card_text"]');
+  if(!box)return;
+  if(text&&!box.value.trim()){box.value=text;state.draft.card_text=text}
+  box.placeholder=text?"":"อ่านข้อความไม่ได้ พิมพ์เองได้";
+ });
+}
 // Google Drive uploads. Failures never block registration.
 const driveDefaults={connected:false,configured:false,ocr_enabled:true,card_mode:"none",text_mode:"name",store_face:true,retention_days:90};
 const driveConfig=()=>state.drive?.org===state.org?state.drive:driveDefaults;
@@ -240,18 +257,20 @@ function keepForDrive(face){
  const d=driveConfig(),card=state.cardCapture;let copy=null;
  if(!d.connected)return null;
  if(card&&(d.card_mode==="masked"||d.text_mode==="full"&&d.ocr_enabled)){copy=document.createElement("canvas");copy.width=card.width;copy.height=card.height;copy.getContext("2d").drawImage(card,0,0)}
- return {face:d.store_face?face:"",card:copy,angle:state.cardAnalysis?.angle||0,org:state.org,config:recordName()?d:{...d,text_mode:"name"}};
+ const typed=fullText()?String(state.draft.card_text||"").trim():"",read=state.cardRead&&state.cardRead.card===card?state.cardRead.promise:null;
+ return {typed,read,face:d.store_face?face:"",card:copy,angle:state.cardAnalysis?.angle||0,org:state.org,config:recordName()?d:{...d,text_mode:"name"}};
 }
 async function sendToDrive(visit,keep){
  if(!keep)return;
  let read=null;state.uploading=(state.uploading||0)+1;
  try{
   const data={visit_id:visit};if(keep.face)data.face=keep.face;
+  if(keep.typed)data.text=Drive.redactText(keep.typed);
   if(keep.card){
-   read=await Card.recognizeCard(keep.card,keep.angle);const failed=!read;
+   read=await keep.read||await Card.recognizeCard(keep.card,keep.angle);const failed=!read;
    // The picture is still uploaded when the text engine fails, with the number's usual place painted.
    if(failed)read={canvas:Card.rotate(keep.card,keep.angle),text:"",lines:[]};
-   if(keep.config.text_mode==="full"&&read.text)data.text=Drive.redactText(read.text);
+   if(keep.config.text_mode==="full"&&!data.text&&read.text)data.text=Drive.redactText(read.text);
    if(keep.config.card_mode==="masked"){
     const height=read.canvas.height,width=read.canvas.width,bands=failed?[Drive.numberBand(height,width)]:Drive.maskBands(read.lines,height,width);
     const c=read.canvas.getContext("2d");c.fillStyle="#000";for(const b of bands)c.fillRect(b.x,b.y,b.width,b.height);data.card=read.canvas.toDataURL("image/jpeg",.8).split(",")[1];
@@ -438,7 +457,7 @@ function driveNote(){
 function checkin(){
  const d=state.draft,recipients=state.data.members.filter(m=>m.active),method=state.entryMethod;
  const title=method==="smartcard"?"เสียบบัตรประชาชน":method==="camera"?"ถ่ายรูปบัตร":"กรอกข้อมูลผู้มาติดต่อ";
- return `<main class="shell flow-shell"><section class="card flow"><div class="flowtop"><h2>${title}</h2>${button("service-cancel","ยกเลิก","subtle")}</div><form class="form" id="checkin-form"><div class="method-bar">${button("manual","กรอกเอง",method==="manual"?"primary":"subtle")}${button("smartcard",method==="smartcard"?"อ่านบัตรอีกครั้ง":"เสียบบัตรประชาชน",method==="smartcard"?"primary":"subtle")}${button("camera","ถ่ายรูปบัตร",method==="camera"?"primary":"subtle")}</div><div id="camera-slot"></div><p class="small muted" id="ocr-status" role="status">${state.cardCapture&&state.cardAnalysis?.ocrStatus?V(state.cardAnalysis.ocrStatus):method==="smartcard"&&!d.visitor_name?"เสียบบัตรที่เครื่องอ่าน แล้วกดอ่านบัตรอีกครั้ง":driveNote()}</p>${cropPortrait()||state.face?portraitPanel():""}${recordName()?`<label>ชื่อ สกุล<input type="text" name="visitor_name" required maxlength="120" value="${V(d.visitor_name||"")}" placeholder="ระบุชื่อ สกุล" autocomplete="off" spellcheck="false" autocorrect="off"></label>`:'<p class="notice">หน่วยงานตั้งค่าไม่บันทึกชื่อผู้มาติดต่อ</p>'}${state.cardCapture&&recordName()&&driveConfig().ocr_enabled!==false?button("ocr-retry","อ่านชื่ออีกครั้งจากภาพเดิม","subtle full"):""}<label>เรื่องที่ติดต่อ (ถ้ามี)<input name="purpose" maxlength="200" value="${V(d.purpose||"")}" placeholder="ระบุเรื่องที่ติดต่อ"></label><label>ทะเบียนรถ (ถ้ามี)<input name="vehicle_plate" maxlength="40" value="${V(d.vehicle_plate||"")}"></label>${needRecipient()?destinationFields(d):""}<button class="primary full submit-pass" ${needRecipient()&&!recipients.length&&!(state.data.departments||[]).some(x=>x.active)?"disabled":""}>${autoPrint()?"บันทึกและพิมพ์ใบผ่าน":"บันทึกข้อมูล"}</button></form></section></main>`;
+ return `<main class="shell flow-shell"><section class="card flow"><div class="flowtop"><h2>${title}</h2>${button("service-cancel","ยกเลิก","subtle")}</div><form class="form" id="checkin-form"><div class="method-bar">${button("manual","กรอกเอง",method==="manual"?"primary":"subtle")}${button("smartcard",method==="smartcard"?"อ่านบัตรอีกครั้ง":"เสียบบัตรประชาชน",method==="smartcard"?"primary":"subtle")}${button("camera","ถ่ายรูปบัตร",method==="camera"?"primary":"subtle")}</div><div id="camera-slot"></div><p class="small muted" id="ocr-status" role="status">${state.cardCapture&&state.cardAnalysis?.ocrStatus?V(state.cardAnalysis.ocrStatus):method==="smartcard"&&!d.visitor_name?"เสียบบัตรที่เครื่องอ่าน แล้วกดอ่านบัตรอีกครั้ง":driveNote()}</p>${cropPortrait()||state.face?portraitPanel():""}${recordName()?`<label>ชื่อ สกุล<input type="text" name="visitor_name" required maxlength="120" value="${V(d.visitor_name||"")}" placeholder="ระบุชื่อ สกุล" autocomplete="off" spellcheck="false" autocorrect="off"></label>`:'<p class="notice">หน่วยงานตั้งค่าไม่บันทึกชื่อผู้มาติดต่อ</p>'}${state.cardCapture&&recordName()&&driveConfig().ocr_enabled!==false?button("ocr-retry","อ่านชื่ออีกครั้งจากภาพเดิม","subtle full"):""}${fullText()?cardTextField(d):""}<label>เรื่องที่ติดต่อ (ถ้ามี)<input name="purpose" maxlength="200" value="${V(d.purpose||"")}" placeholder="ระบุเรื่องที่ติดต่อ"></label><label>ทะเบียนรถ (ถ้ามี)<input name="vehicle_plate" maxlength="40" value="${V(d.vehicle_plate||"")}"></label>${needRecipient()?destinationFields(d):""}<button class="primary full submit-pass" ${needRecipient()&&!recipients.length&&!(state.data.departments||[]).some(x=>x.active)?"disabled":""}>${autoPrint()?"บันทึกและพิมพ์ใบผ่าน":"บันทึกข้อมูล"}</button></form></section></main>`;
 }
 function parsePass(value){
  const raw=String(value||"").trim();if(/^[a-f0-9]{10}$/i.test(raw))return {pass:raw.toUpperCase(),org:state.org};
@@ -604,7 +623,7 @@ function modeOf(record,face,card,ocr){
 }
 function registerFields(){
  const d=driveState(),face=faceChoice(cropPortrait(),!!d?.store_face),mode=d?modeOf(recordName(),face,d.card_mode,d.ocr_enabled):"custom";
- return `<label>รูปแบบ<select name="mode" ${d?"":"disabled"}>${optionList(mode,[["normal","ปกติ"],["card",d?.connected?"เก็บรูปบัตรอย่างเดียว":"เก็บรูปบัตรอย่างเดียว (ต้องเชื่อม Drive ก่อน)",!d?.connected&&mode!=="card"],["custom","กำหนดเอง"]])}</select></label><p class="small muted" data-show="card">ไม่บันทึกชื่อและไม่เก็บรูปหน้า เก็บเฉพาะรูปบัตรแบบถมดำ (ชื่อและใบหน้าบนบัตรยังเห็นได้) หาเลข 13 หลักไม่พบก็อัปโหลด (ภาพที่ไม่ชัดอาจไม่ถูกถมดำ) เว้นแต่อ่านเจอว่าเป็นบัตรประชาชน/ใบขับขี่ และต้องถ่ายด้วยกล้อง</p>${switchRow("record_name",recordName(),"บันทึกชื่อผู้มาติดต่อ")}${d?`<div data-show="name">${switchRow("ocr_enabled",d.ocr_enabled,"เปิด OCR","อ่านจากภาพบัตรอัตโนมัติ")}</div><div data-show="ocr"><label>เมื่อเปิด OCR<select name="text_mode">${optionList(d.text_mode,[["name","บันทึกชื่อ (แนะนำ)"],["full","บันทึกข้อความทั้งหมด"]])}</select></label><p class="small muted">ข้อความทั้งหมดเก็บเป็นไฟล์ใน Google Drive โดยตัดเลขบัตร ศาสนา และที่อยู่ เท่าที่ OCR อ่านพบ${d.connected?"":" · มีผลเมื่อเชื่อม Drive แล้ว"}</p></div>`:""}${switchRow("require_recipient",needRecipient(),"เลือกผู้รับพบ","ระบุฝ่ายหรือบุคคลที่ต้องการติดต่อ")}${switchRow("auto_print",autoPrint(),"พิมพ์ใบผ่าน","พิมพ์อัตโนมัติหลังบันทึกสำเร็จ")}<p class="small muted">คอมพิวเตอร์: ถ้าไม่ต้องการหน้าต่างยืนยันการพิมพ์ ให้ปิด Chrome/Edge ของโปรแกรมนี้ แล้วเปิดด้วยไฟล์ <a href="./downloads/VISITOR-print-now.bat" download>เปิดโหมดพิมพ์ทันที (Windows)</a> ซึ่งพิมพ์ออกเครื่องพิมพ์หลักของเครื่อง · มือถือและแท็บเล็ตยังต้องกดยืนยัน</p><strong>ขั้นตอนบนหน้าหลัก</strong><div class="route" id="flow-preview" aria-live="polite">${routeSteps(needRecipient(),autoPrint())}</div>`;
+ return `<label>รูปแบบ<select name="mode" ${d?"":"disabled"}>${optionList(mode,[["normal","ปกติ"],["card",d?.connected?"เก็บรูปบัตรอย่างเดียว":"เก็บรูปบัตรอย่างเดียว (ต้องเชื่อม Drive ก่อน)",!d?.connected&&mode!=="card"],["custom","กำหนดเอง"]])}</select></label><p class="small muted" data-show="card">ไม่บันทึกชื่อและไม่เก็บรูปหน้า เก็บเฉพาะรูปบัตรแบบถมดำ (ชื่อและใบหน้าบนบัตรยังเห็นได้) หาเลข 13 หลักไม่พบก็อัปโหลด (ภาพที่ไม่ชัดอาจไม่ถูกถมดำ) เว้นแต่อ่านเจอว่าเป็นบัตรประชาชน/ใบขับขี่ และต้องถ่ายด้วยกล้อง</p>${switchRow("record_name",recordName(),"บันทึกชื่อผู้มาติดต่อ")}${d?`<div data-show="name">${switchRow("ocr_enabled",d.ocr_enabled,"เปิด OCR","อ่านจากภาพบัตรอัตโนมัติ")}</div><div data-show="ocr"><label>เมื่อเปิด OCR<select name="text_mode">${optionList(d.text_mode,[["name","บันทึกชื่อ (แนะนำ)"],["full","บันทึกชื่อและข้อความทั้งหมด"]])}</select></label><p class="small muted">ข้อความทั้งหมดเก็บเป็นไฟล์ใน Google Drive โดยตัดเลขบัตร ศาสนา และที่อยู่ เท่าที่ OCR อ่านพบ${d.connected?"":" · มีผลเมื่อเชื่อม Drive แล้ว"}</p></div>`:""}${switchRow("require_recipient",needRecipient(),"เลือกผู้รับพบ","ระบุฝ่ายหรือบุคคลที่ต้องการติดต่อ")}${switchRow("auto_print",autoPrint(),"พิมพ์ใบผ่าน","พิมพ์อัตโนมัติหลังบันทึกสำเร็จ")}<p class="small muted">คอมพิวเตอร์: ถ้าไม่ต้องการหน้าต่างยืนยันการพิมพ์ ให้ปิด Chrome/Edge ของโปรแกรมนี้ แล้วเปิดด้วยไฟล์ <a href="./downloads/VISITOR-print-now.bat" download>เปิดโหมดพิมพ์ทันที (Windows)</a> ซึ่งพิมพ์ออกเครื่องพิมพ์หลักของเครื่อง · มือถือและแท็บเล็ตยังต้องกดยืนยัน</p><strong>ขั้นตอนบนหน้าหลัก</strong><div class="route" id="flow-preview" aria-live="polite">${routeSteps(needRecipient(),autoPrint())}</div>`;
 }
 function storageFields(){
  const d=driveState(),crop=cropPortrait();
@@ -703,7 +722,7 @@ async function copy(text){if(navigator.clipboard?.writeText){try{await navigator
 function saveQr(){if(!window.qrcode||!state.invite){toast("ยังไม่มี QR");return}const q=window.qrcode(0,"M");q.addData(CONFIG.appUrl+"#join="+state.invite.token);q.make();const a=document.createElement("a");a.href=q.createDataURL(8,4);a.download="X-Stage-VISITOR-invite.gif";a.click()}
 function currentDraft(){const f=document.getElementById("checkin-form");if(f)state.draft={...state.draft,...Object.fromEntries(new FormData(f))};return state.draft}
 function setDraft(name,face,source){currentDraft();state.draft.visitor_name=name||"";state.face=face||"";state.source=source;render()}
-function clearCardCapture(){Card.release(state.cardCapture);state.cardCapture=null;state.cardAnalysis=null}
+function clearCardCapture(){Card.release(state.cardCapture);state.cardCapture=null;state.cardAnalysis=null;state.cardRead=null;delete state.draft.card_text}
 function stopCardAuto(){
  const c=state.cardCameraSession;if(!c)return;
  clearTimeout(c.timer);c.timer=null;c.gate?.reset();if(c.canvas){c.canvas.width=0;c.canvas.height=0;c.canvas=null}
@@ -806,7 +825,7 @@ async function capture(){
    if(!recordName()||r.name&&Card.cardInputSafe(r.name)){await saveInPlace(session,r.name,portrait.photo);return}
    stopCamera();
   }
-  setDraft(r.name,portrait.photo,"OCR");state.autoSave=!!r.name||!recordName();
+  delete state.draft.card_text;setDraft(r.name,portrait.photo,"OCR");state.autoSave=!!r.name||!recordName();readCardText();
   toast(!recordName()||!cropPortrait()?(r.name?"อ่านชื่อแล้ว":"ถ่ายบัตรแล้ว"):portrait.photo?(r.name?"อ่านชื่อและครอปรูปจากบัตรแล้ว":"ครอปรูปจากบัตรแล้ว · สามารถกรอกชื่อเองได้"):(r.name?"อ่านชื่อแล้ว · สามารถค้นหารูปจากภาพเดิมได้":"ไม่พบชื่อหรือรูปที่ชัดเจน สามารถกรอกชื่อเองได้"));
  }catch{stopCamera();if(state.cardCapture===card)clearCardCapture();else Card.release(card);toast("อ่านบัตรไม่สำเร็จ สามารถกรอกชื่อเองได้")}finally{ocrPrepared?.dispose();portraitPrepared?.dispose()}
 }

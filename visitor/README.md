@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v2.5.6
+# X-Stage VISITOR · v2.5.7
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -206,3 +206,7 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 - อ่านชื่อ: เพิ่มรอบตัดตราประทับสีแดงและอ่านเฉพาะฝั่งข้อความ รองรับคำ ชื่อ ที่อ่านเพี้ยน
 - ไม่หยิบบรรทัดตำแหน่ง หรือชื่อผู้ลงนาม มาเป็นชื่อผู้มาติดต่อ
 - ข้อควรระวัง: สระหรือวรรณยุกต์อาจหล่นได้ ควรตรวจชื่อในประวัติ
+
+## v2.5.7
+
+- เลือก บันทึกชื่อและข้อความทั้งหมด: ฟอร์มลงทะเบียนมีช่อง ข้อความบนบัตร ให้ตรวจ แก้ หรือพิมพ์เองก่อนบันทึก
