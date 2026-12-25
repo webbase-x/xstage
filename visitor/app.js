@@ -1,9 +1,9 @@
 import {CONFIG} from "./config.js";
 import * as Card from "./card-ocr.js?v=9";
-import * as Drive from "./drive.js?v=2";
+import * as Drive from "./drive.js?v=3";
 import * as Camera from "./camera-capture.js?v=4";
 import * as Reader from "./card-bridge.js?v=1";
-const APP_VERSION="v2.0.0";
+const APP_VERSION="v2.0.1";
 function deviceStorage(){try{return localStorage}catch{return null}}
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,dirty:false,pendingCard:null,reader:{abort:null,key:"",status:"connecting",settings:null},pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
@@ -252,7 +252,7 @@ async function sendToDrive(visit,keep){
    if(keep.config.card_mode==="masked"){
     const bands=Drive.maskBands(read.lines,read.canvas.height);
     if(bands){const c=read.canvas.getContext("2d");c.fillStyle="#000";for(const b of bands)c.fillRect(0,b.y,read.canvas.width,b.height);data.card=read.canvas.toDataURL("image/jpeg",.8).split(",")[1]}
-    else toast("หาเลข 13 หลักในภาพไม่พบ จึงไม่อัปโหลดรูปบัตร");
+    else toast("เป็นบัตรประชาชน/ใบขับขี่ที่อ่านเลขไม่ครบ จึงไม่อัปโหลดรูปบัตร กรุณาถ่ายใหม่");
    }
   }
   if(data.face||data.card||data.text)await driveCall("upload",data,keep.org);
@@ -419,7 +419,7 @@ function destinationFields(d){
 // Says what actually leaves this device, following the organization's Drive settings.
 function driveNote(){
  const d=driveConfig(),kept=d.connected?[d.store_face?"รูปหน้า":"",d.card_mode==="masked"?"รูปบัตรแบบถมดำ":"",d.text_mode==="full"&&d.ocr_enabled?"ข้อความ OCR ที่ตัดข้อมูลแล้ว":""].filter(Boolean):[];
- return kept.length?"หน่วยงานเก็บ"+kept.join(" · ")+" ลง Google Drive ไม่เก็บภาพต้นฉบับหรือเลขประจำตัว":"ใช้ภาพบัตรชั่วคราวบนอุปกรณ์ ไม่บันทึกภาพต้นฉบับหรือเลขประจำตัว";
+ return kept.length?"หน่วยงานเก็บ"+kept.join(" · ")+" ลง Google Drive"+(d.card_mode==="masked"?" ระบบถมดำเลขประจำตัวที่อ่านพบ ภาพที่ไม่ชัดอาจไม่ถูกถมดำ":" ไม่เก็บภาพต้นฉบับหรือเลขประจำตัว"):"ใช้ภาพบัตรชั่วคราวบนอุปกรณ์ ไม่บันทึกภาพต้นฉบับหรือเลขประจำตัว";
 }
 function checkin(){
  const d=state.draft,recipients=state.data.members.filter(m=>m.active),method=state.entryMethod;
@@ -589,14 +589,14 @@ function modeOf(record,face,card,ocr){
 }
 function registerFields(){
  const d=driveState(),face=faceChoice(cropPortrait(),!!d?.store_face),mode=d?modeOf(recordName(),face,d.card_mode,d.ocr_enabled):"custom";
- return `<label>รูปแบบ<select name="mode" ${d?"":"disabled"}>${optionList(mode,[["normal","ปกติ"],["card",d?.connected?"เก็บรูปบัตรอย่างเดียว":"เก็บรูปบัตรอย่างเดียว (ต้องเชื่อม Drive ก่อน)",!d?.connected&&mode!=="card"],["custom","กำหนดเอง"]])}</select></label><p class="small muted" data-show="card">ไม่บันทึกชื่อและไม่เก็บรูปหน้า เก็บเฉพาะรูปบัตรแบบถมดำ (ชื่อและใบหน้าบนบัตรยังเห็นได้) ถ้าหาเลข 13 หลักไม่พบจะไม่เก็บรูป และต้องถ่ายด้วยกล้อง</p>${switchRow("record_name",recordName(),"บันทึกชื่อผู้มาติดต่อ")}${d?`<div data-show="name">${switchRow("ocr_enabled",d.ocr_enabled,"อ่านชื่ออัตโนมัติ","อ่านจากภาพบัตรด้วย OCR")}</div>`:""}${switchRow("require_recipient",needRecipient(),"เลือกผู้รับพบ","ระบุฝ่ายหรือบุคคลที่ต้องการติดต่อ")}${switchRow("auto_print",autoPrint(),"พิมพ์ใบผ่าน","พิมพ์อัตโนมัติหลังบันทึกสำเร็จ")}<strong>ขั้นตอนบนหน้าหลัก</strong><div class="route" id="flow-preview" aria-live="polite">${routeSteps(needRecipient(),autoPrint())}</div>`;
+ return `<label>รูปแบบ<select name="mode" ${d?"":"disabled"}>${optionList(mode,[["normal","ปกติ"],["card",d?.connected?"เก็บรูปบัตรอย่างเดียว":"เก็บรูปบัตรอย่างเดียว (ต้องเชื่อม Drive ก่อน)",!d?.connected&&mode!=="card"],["custom","กำหนดเอง"]])}</select></label><p class="small muted" data-show="card">ไม่บันทึกชื่อและไม่เก็บรูปหน้า เก็บเฉพาะรูปบัตรแบบถมดำ (ชื่อและใบหน้าบนบัตรยังเห็นได้) หาเลข 13 หลักไม่พบก็อัปโหลด (ภาพที่ไม่ชัดอาจไม่ถูกถมดำ) เว้นแต่อ่านเจอว่าเป็นบัตรประชาชน/ใบขับขี่ และต้องถ่ายด้วยกล้อง</p>${switchRow("record_name",recordName(),"บันทึกชื่อผู้มาติดต่อ")}${d?`<div data-show="name">${switchRow("ocr_enabled",d.ocr_enabled,"อ่านชื่ออัตโนมัติ","อ่านจากภาพบัตรด้วย OCR")}</div>`:""}${switchRow("require_recipient",needRecipient(),"เลือกผู้รับพบ","ระบุฝ่ายหรือบุคคลที่ต้องการติดต่อ")}${switchRow("auto_print",autoPrint(),"พิมพ์ใบผ่าน","พิมพ์อัตโนมัติหลังบันทึกสำเร็จ")}<strong>ขั้นตอนบนหน้าหลัก</strong><div class="route" id="flow-preview" aria-live="polite">${routeSteps(needRecipient(),autoPrint())}</div>`;
 }
 function storageFields(){
  const d=driveState(),crop=cropPortrait();
  if(!d){const face=crop?"show":"off";return `<label>รูปหน้า<select name="face">${optionList(face,[["off","ไม่ใช้"],["show","แสดงตอนลงทะเบียน"]])}</select></label>${state.driveError===state.org?`<p class="notice warn">โหลดการตั้งค่า Google Drive ไม่ได้</p>${button("drive-reload","ลองอีกครั้ง","subtle full")}`:'<p class="small muted">กำลังโหลดการตั้งค่า Google Drive…</p>'}`}
  const face=faceChoice(crop,d.store_face);
  const link=d.connected?`<p class="notice">เชื่อม Google Drive แล้ว: ${V(d.email||"")}<br>โฟลเดอร์: X-Stage VISITOR</p>${button("drive-disconnect","ยกเลิกการเชื่อม","subtle full")}`:button("drive-connect","เชื่อม Google Drive","secondary full")+(d.configured?'<p class="small muted">ยังไม่เชื่อม จึงยังไม่มีการเก็บรูป</p>':`<p class="notice warn">ผู้ดูแลระบบยังไม่ได้ใส่ OAuth Client บนเซิร์ฟเวอร์ ปุ่มจะใช้ได้หลังใส่ XSTAGE_WEB_OAUTH_CLIENT_ID และ XSTAGE_WEB_OAUTH_CLIENT_SECRET</p><p class="small muted">Redirect URI: ${V(d.callback||"")}</p>`);
- return `${link}<label>รูปหน้า<select name="face">${optionList(face,[["off","ไม่ใช้"],["show","แสดงตอนลงทะเบียน"],["drive","แสดง และเก็บลง Drive"],...(face==="chip"?[["chip","เก็บเฉพาะรูปจากชิปบัตรลง Drive"]]:[])])}</select></label><label>รูปบัตร<select name="card_mode">${optionList(d.card_mode,[["none","ไม่เก็บ (แนะนำ)"],["masked","เก็บแบบถมดำลง Drive"]])}</select></label><p class="small muted">การถมดำปิดเลขบัตร ศาสนา และที่อยู่</p><details class="advanced"><summary>ตัวเลือกขั้นสูง</summary><div class="stack"><div data-show="name"><label>ข้อความจาก OCR<select name="text_mode">${optionList(d.text_mode,[["name","ไม่เก็บไฟล์ข้อความ (แนะนำ)"],["full","เก็บข้อความทั้งหมดลง Drive (ตัดเลขบัตร ศาสนา ที่อยู่)"]])}</select></label></div><label>ลบไฟล์ใน Drive หลัง<select name="retention_days">${optionList(d.retention_days,[[30,"30 วัน"],[90,"90 วัน"],[365,"1 ปี"]])}</select></label></div></details>`;
+ return `${link}<label>รูปหน้า<select name="face">${optionList(face,[["off","ไม่ใช้"],["show","แสดงตอนลงทะเบียน"],["drive","แสดง และเก็บลง Drive"],...(face==="chip"?[["chip","เก็บเฉพาะรูปจากชิปบัตรลง Drive"]]:[])])}</select></label><label>รูปบัตร<select name="card_mode">${optionList(d.card_mode,[["none","ไม่เก็บ (แนะนำ)"],["masked","เก็บแบบถมดำลง Drive"]])}</select></label><p class="small muted">การถมดำปิดเลขบัตร ศาสนา และที่อยู่ เท่าที่ OCR อ่านพบ</p><details class="advanced"><summary>ตัวเลือกขั้นสูง</summary><div class="stack"><div data-show="name"><label>ข้อความจาก OCR<select name="text_mode">${optionList(d.text_mode,[["name","ไม่เก็บไฟล์ข้อความ (แนะนำ)"],["full","เก็บข้อความทั้งหมดลง Drive (ตัดเลขบัตร ศาสนา ที่อยู่)"]])}</select></label></div><label>ลบไฟล์ใน Drive หลัง<select name="retention_days">${optionList(d.retention_days,[[30,"30 วัน"],[90,"90 วัน"],[365,"1 ปี"]])}</select></label></div></details>`;
 }
 function orgFields(){
  const o=state.data.org;
