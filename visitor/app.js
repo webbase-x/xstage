@@ -2,8 +2,8 @@ import {CONFIG} from "./config.js";
 import * as Card from "./card-ocr.js?v=9";
 import * as Drive from "./drive.js?v=3";
 import * as Camera from "./camera-capture.js?v=4";
-import * as Reader from "./card-bridge.js?v=1";
-const APP_VERSION="v2.1.0";
+import * as Reader from "./card-bridge.js?v=2";
+const APP_VERSION="v2.2.0";
 function deviceStorage(){try{return localStorage}catch{return null}}
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,dirty:false,pendingCard:null,reader:{abort:null,key:"",status:"connecting",settings:null},pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
@@ -182,7 +182,7 @@ async function loadReaderSettings(changes){
 function readerPanel(){
  const link=activeLink(),s=state.reader.settings;
  const toggle=(name,on,title,detail="")=>`<label class="switch-row"><span><strong>${title}</strong>${detail?`<small class="muted">${detail}</small>`:""}</span><input type="checkbox" role="switch" name="${name}" ${on?"checked":""}><em aria-hidden="true"></em></label>`;
- const local=toggle("open",readerPref("open"),"แสดงหน้าลงทะเบียนเมื่ออ่านบัตร","ใช้เมื่อต้องเลือกผู้รับพบ")+toggle("sound",readerPref("sound"),"แจ้งเตือนด้วยเสียง");
+ const local=toggle("open",readerPref("open"),"แสดงหน้าลงทะเบียนเมื่ออ่านบัตร","ใช้เมื่อต้องเลือกผู้รับพบ");
  let body;
  if(!onDesktop())body='<p class="notice warn">โทรศัพท์และแท็บเล็ต (Android, iOS) เชื่อมเครื่องอ่านบัตรผ่านเบราว์เซอร์ไม่ได้ ใช้ “ถ่ายรูปบัตรอื่น” หรือกรอกเอง หรือเสียบเครื่องอ่านที่คอมพิวเตอร์ซึ่งติดตั้ง Bridge</p>';
  else if(!link)body=`<p class="muted">เปิด X-Stage VISITOR Bridge แล้วคลิกไอคอนที่ System Tray เพื่อดูรหัสจับคู่</p><form class="form" id="bridge-pair"><label>รหัสจับคู่ 6 หลัก<input name="code" required pattern="[0-9]{6}" inputmode="numeric" autocomplete="off"></label><button class="primary full">จับคู่</button></form><a class="secondary" href="./downloads/X-Stage-VISITOR-Bridge.zip" download>ดาวน์โหลด Bridge (Windows / macOS / Linux)</a><p class="small muted">ใช้ Chrome หรือ Edge · Safari ไม่รองรับ</p>`;
@@ -252,11 +252,11 @@ async function sendToDrive(visit,keep){
    if(keep.config.card_mode==="masked"){
     const bands=Drive.maskBands(read.lines,read.canvas.height);
     if(bands){const c=read.canvas.getContext("2d");c.fillStyle="#000";for(const b of bands)c.fillRect(0,b.y,read.canvas.width,b.height);data.card=read.canvas.toDataURL("image/jpeg",.8).split(",")[1]}
-    else toast("เป็นบัตรประชาชน/ใบขับขี่ที่อ่านเลขไม่ครบ จึงไม่อัปโหลดรูปบัตร กรุณาถ่ายใหม่");
+    else{sound("error");toast("เป็นบัตรประชาชน/ใบขับขี่ที่อ่านเลขไม่ครบ จึงไม่อัปโหลดรูปบัตร กรุณาถ่ายใหม่")}
    }
   }
   if(data.face||data.card||data.text)await driveCall("upload",data,keep.org);
- }catch(e){toast("บันทึกแล้ว แต่อัปโหลดไป Google Drive ไม่สำเร็จ"+(errors[e?.message]&&e.message!=="drive_upload_failed"?" · "+errors[e.message]:""))}
+ }catch(e){sound("error");toast("บันทึกแล้ว แต่อัปโหลดไป Google Drive ไม่สำเร็จ"+(errors[e?.message]&&e.message!=="drive_upload_failed"?" · "+errors[e.message]:""))}
  finally{state.uploading--;Card.release(keep.card);Card.release(read?.canvas)}
 }
 async function showPass(id){
@@ -619,7 +619,7 @@ function lineFields(){
  const d=state.data;
  return `${badge(d.line.configured?"ตั้งค่าแล้ว":"ยังไม่ได้ตั้งค่า",d.line.configured?"good":"warn")}${d.line.configured?`<p><strong>${V(d.line.bot_name)}</strong> · ${V(d.line.basic_id)}</p>`:""}<p class="small muted">ใช้ OA ของหน่วยงานคุณเอง เปิด Messaging API ใน LINE Developers แล้วนำ Channel access token กับ Channel secret มากรอก</p><form class="form" id="line-settings"><label>Channel access token<input type="password" name="token" autocomplete="off" required minlength="20" maxlength="3000"></label><label>Channel secret<input type="password" name="secret" autocomplete="off" required minlength="16" maxlength="300"></label><button class="secondary full">ตรวจสอบและบันทึก LINE OA</button></form><p class="small muted">นำ Webhook URL นี้ไปใส่ใน LINE Developers เปิด Use webhook แล้วกด Verify</p><div class="link-box">${V(webhook())}</div>${button("copy-webhook","คัดลอก Webhook URL","subtle full")}<a href="https://developers.line.biz/console/" target="_blank" rel="noopener noreferrer">เปิด LINE Developers ↗</a>`;
 }
-const deviceSection=()=>settingsSection("device","เครื่องนี้ · กล้องและเครื่องอ่านบัตร",`<p class="small muted">มีผลเฉพาะอุปกรณ์นี้ เปลี่ยนแล้วบันทึกทันที</p>${cameraSettingsView()}<section class="stack"><h2>เครื่องอ่านบัตร</h2>${readerPanel()}</section>`);
+const deviceSection=()=>settingsSection("device","เครื่องนี้ · กล้องและเครื่องอ่านบัตร",`<p class="small muted">มีผลเฉพาะอุปกรณ์นี้ เปลี่ยนแล้วบันทึกทันที</p><label class="small checkline"><input type="checkbox" id="sound-enabled" ${readerPref("sound")?"checked":""}> ส่งเสียงเมื่อบันทึก</label>${cameraSettingsView()}<section class="stack"><h2>เครื่องอ่านบัตร</h2>${readerPanel()}</section>`);
 function settingsView(){
  if(!admin()){(state.openSections||(state.openSections={register:true})).device??=true;return `<main class="shell flow-shell">${heading("ตั้งค่า","การตั้งค่าของอุปกรณ์นี้")}${deviceSection()}</main>`}
  return `<main class="shell flow-shell">${heading("ตั้งค่า","หน่วยงานและอุปกรณ์")}<form class="stack" id="unified-settings" data-org="${V(state.org)}">${settingsSection("register","การลงทะเบียน",registerFields())}${settingsSection("storage","รูปและการเก็บข้อมูล",storageFields())}${settingsSection("org","หน่วยงานและการแจ้งเตือน",orgFields())}<div class="save-bar"><button class="primary full">บันทึกการตั้งค่า</button></div></form>${settingsSection("line","LINE Official Account",lineFields())}${deviceSection()}</main>`;
@@ -841,6 +841,7 @@ async function switchTab(tab){if(!["home","overview","checkin","checkout","histo
 function filterHistory(s){const target=document.getElementById("history-list");if(!target)return;state.historyQuery=s;target.innerHTML=historyRows()}
 root.addEventListener("change",e=>{
  const id=e.target.id,value=e.target.value;
+ if(id==="sound-enabled"){localSet("visitor-reader-sound",e.target.checked?null:"off");state.dirty=false;sound("saved");return}
  if(["camera-settings-card","camera-settings-qr","camera-settings-mode","card-camera-choice","card-capture-mode","checkout-camera-choice"].includes(id)){
   const key=["camera-settings-card","card-camera-choice"].includes(id)?"cardId":["camera-settings-qr","checkout-camera-choice"].includes(id)?"qrId":"mode";
   state.dirty=false;saveCameraPreference(key,value);
@@ -853,7 +854,7 @@ root.addEventListener("change",e=>{
  }
 if(e.target.form?.id==="reader-settings"){
   const n=e.target.name;state.dirty=false;
-  if(n==="open"||n==="sound"){localSet("visitor-reader-"+n,e.target.checked?null:"off");return}
+  if(n==="open"){localSet("visitor-reader-"+n,e.target.checked?null:"off");return}
   loadReaderSettings({[n]:n==="reader"?value:e.target.checked}).catch(err=>toast(msg(err)));return
  }
  if(e.target.form?.id==="unified-settings"){e.target.form.dataset.changed="1";syncSettings(e.target.form,e.target.name);return}
@@ -877,7 +878,7 @@ root.addEventListener("submit",e=>{
  const contact=chosen.startsWith("contact:")?chosen.slice(8):null;
  const payload={visitor_name:d.visitor_name,purpose:d.purpose,vehicle_plate:d.vehicle_plate,department_id:dept,contact_id:contact,recipient_id:contact?null:chosen||null,request_id:requestID,source:state.source,auto:state.source!=="MANUAL"&&recordName()};
  const r=await rpc("checkin",state.org,payload);
- if(!r.duplicate&&!r.existing)sendToDrive(r.id,keepForDrive(face));
+ if(!r.duplicate&&!r.existing){sound("saved");sendToDrive(r.id,keepForDrive(face))}else sound("error");
  state.draft={};state.face="";state.source="MANUAL";stopCamera();clearCardCapture();
  if(r.duplicate){await reloadData(false);state.entryMethod=null;state.tab="home";render();toast("บุคคลนี้ยังไม่ได้บันทึกออก (ใบผ่าน "+r.pass_no+") ไม่บันทึกซ้ำ");break}
  const hasDestination=!!(dept||chosen),print=autoPrint();
@@ -895,6 +896,7 @@ root.addEventListener("submit",e=>{
  }
  });
 });
+root.addEventListener("pointerdown",()=>{if(readerPref("sound"))Reader.wakeAudio()});
 root.addEventListener("click",e=>{
  const b=e.target.closest("[data-action]");if(!b)return;const a=b.dataset.action,v=b.dataset.value;
  if(a==="panel-toggle"){if(!state.working&&["menu","profile"].includes(v))setPanel(state.panel===v?null:v);return}
