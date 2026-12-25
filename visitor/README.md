@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v1.9.6
+# X-Stage VISITOR · v1.9.7
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -121,3 +121,7 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 ## v1.9.6
 
 - ข้อความบนหน้าจอตรงกับการตั้งค่า Google Drive และ OCR จริง ข้อความ OCR ที่เก็บตัดบรรทัดที่อยู่เหมือนรูปถมดำ (ต้อง deploy `visitor-drive` ใหม่) และแสดงสาเหตุข้อผิดพลาดชัดขึ้น
+
+## v1.9.7
+
+- รายการจากการสแกน (กล้อง OCR และบัตรชิป) ของคนที่ยังไม่บันทึกออกจะไม่ถูกบันทึกซ้ำภายใน 24 ชั่วโมง ตรงกับ Bridge (แทนกติกา 2 นาทีของ v1.7.0) กรอกเองยังบันทึกได้ · SQL: backend/visitor_v197_duplicate_window.sql · ทดสอบ: backend/test_duplicate_window.sql

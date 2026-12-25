@@ -3,7 +3,7 @@ import * as Card from "./card-ocr.js?v=9";
 import * as Drive from "./drive.js?v=2";
 import * as Camera from "./camera-capture.js?v=4";
 import * as Reader from "./card-bridge.js?v=1";
-const APP_VERSION="v1.9.6";
+const APP_VERSION="v1.9.7";
 function deviceStorage(){try{return localStorage}catch{return null}}
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,dirty:false,pendingCard:null,reader:{abort:null,key:"",status:"connecting",settings:null},pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
@@ -120,7 +120,7 @@ async function releaseReader(){
  if(state.session&&client)await client.rpc("visitor_bridge_manage",{p_action:"revoke",p_org:null,p_data:{id:link.device}}).catch(()=>{});
  await Reader.request("/unpair",{key:link.key,body:{},timeout:4000}).catch(()=>{});
 }
-const stillInside=name=>!!name&&(state.data?.visits||[]).some(v=>v.visitor_name===name&&!v.checked_out_at);
+const stillInside=name=>!!name&&(state.data?.visits||[]).some(v=>v.visitor_name===name&&!v.checked_out_at&&Date.now()-Date.parse(v.checked_in_at)<864e5);
 function canInterrupt(){return !state.working&&!state.dirty&&!state.panel&&!state.cardCameraSession&&(state.tab!=="checkin"||!currentDraft().visitor_name&&!state.face)}
 function clearPendingCard(){state.pendingCard=null;const b=document.getElementById("card-banner");if(b){b.hidden=true;b.innerHTML=""}}
 function holdCard(e){
@@ -157,7 +157,7 @@ async function onCard(e,link,signal){
 // Saves without leaving the current page, so unsaved input elsewhere is kept.
 async function saveCard(e){
  const org=state.org,r=await rpc("checkin",org,{visitor_name:e.name,purpose:"ไม่ระบุ",source:"SMARTCARD",auto:true,request_id:e.id});
- if(r.duplicate||r.existing){toast("บันทึกรายการนี้ไว้แล้ว ไม่บันทึกซ้ำ");return}
+ if(r.duplicate||r.existing){toast("บุคคลนี้ยังไม่ได้บันทึกออก ไม่บันทึกซ้ำ");return}
  sound("saved");toast("บันทึกแล้ว · ใบผ่าน "+r.pass_no);if(driveConfig().connected&&driveConfig().store_face&&e.photo)sendToDrive(r.id,{face:e.photo,org,config:driveConfig()});await reloadData(false);
  const v=state.data.visits.find(v=>v.id===r.id);if(v&&autoPrint())printPass(v,e.photo);
  if(["home","overview","history"].includes(state.tab)&&!state.dirty)render();
@@ -806,7 +806,7 @@ root.addEventListener("submit",e=>{
  const r=await rpc("checkin",state.org,payload);
  if(!r.duplicate&&!r.existing)sendToDrive(r.id,keepForDrive(face));
  state.draft={};state.face="";state.source="MANUAL";stopCamera();clearCardCapture();
- if(r.duplicate){await reloadData(false);state.entryMethod=null;state.tab="home";render();toast("บันทึกรายการนี้ไว้แล้ว (ใบผ่าน "+r.pass_no+") ไม่บันทึกซ้ำ");break}
+ if(r.duplicate){await reloadData(false);state.entryMethod=null;state.tab="home";render();toast("บุคคลนี้ยังไม่ได้บันทึกออก (ใบผ่าน "+r.pass_no+") ไม่บันทึกซ้ำ");break}
  const hasDestination=!!(dept||chosen),print=autoPrint();
  let sent;if(hasDestination)try{sent=await api("notify",state.org,{visit_id:r.id})}catch{toast("บันทึกแล้ว แต่ยังไม่ยืนยันการแจ้งเตือน สามารถส่งซ้ำจากประวัติได้")}
  await reloadData(false);const v=state.data.visits.find(v=>v.id===r.id)||{...d,id:r.id,pass_no:r.pass_no,recipient_name:(state.data.contacts||[]).find(c=>c.id===contact)?.name||state.data.members.find(m=>m.user_id===d.recipient_id)?.display_name||(state.data.departments||[]).find(x=>x.id===dept)?.name||"ไม่ระบุ",department_name:(state.data.departments||[]).find(x=>x.id===dept)?.name,checked_in_at:new Date().toISOString()};
