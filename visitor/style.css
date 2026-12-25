@@ -267,3 +267,5 @@ body.app-panel-open{overflow:hidden;overscroll-behavior:none}
 #unified-settings{gap:0}#unified-settings [hidden]{display:none}.advanced>summary{cursor:pointer;font-weight:650;font-size:14px;min-height:32px}.advanced[open]>summary{margin-bottom:10px}
 .save-bar{position:sticky;bottom:0;z-index:5;padding:10px 0;margin-bottom:12px;background:var(--bg,#f4f7fa)}
 .history-item{display:grid;gap:6px}.card-view{width:min(94vw,640px);border:0;border-radius:16px;padding:16px}.card-view::backdrop{background:rgba(8,20,40,.7)}.card-view img{display:block;width:100%;margin-bottom:12px;border-radius:10px}
+/* Card camera: the picture grows until the card guide fills the preview. */
+.camera .camera-preview video.card-video{position:absolute;left:50%;top:50%;width:100%;height:100%;max-width:none;max-height:none;transform:translate(-50%,-50%)}
