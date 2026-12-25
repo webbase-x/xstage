@@ -105,3 +105,7 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 
 - ปุ่ม “เชื่อม Google Drive” แสดงเสมอสำหรับผู้ดูแล สร้างโฟลเดอร์ X-Stage VISITOR ให้อัตโนมัติและใช้โฟลเดอร์เดิมเมื่อเชื่อมซ้ำ
 - visitor-drive ใช้ XSTAGE_WEB_OAUTH_CLIENT_ID/SECRET ชุดเดียวกับเว็บ X-Stage (ตามที่เจ้าของเลือก) เว้นแต่ตั้ง VISITOR_GDRIVE_* แยก
+
+## v1.9.3
+
+- เพิ่มฝ่ายได้ครั้งละหลายฝ่าย คั่นด้วย , (ข้ามชื่อซ้ำ)

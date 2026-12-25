@@ -3,7 +3,7 @@ import * as Card from "./card-ocr.js?v=9";
 import * as Drive from "./drive.js?v=1";
 import * as Camera from "./camera-capture.js?v=4";
 import * as Reader from "./card-bridge.js?v=1";
-const APP_VERSION="v1.9.2";
+const APP_VERSION="v1.9.3";
 function deviceStorage(){try{return localStorage}catch{return null}}
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,dirty:false,pendingCard:null,reader:{abort:null,key:"",status:"connecting",settings:null},pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
@@ -537,11 +537,29 @@ function membersView(){
  return `<main class="shell">${heading("สมาชิกหน่วยงาน","สร้างลิงก์เชิญ กำหนดสิทธิ์ และจัดการสมาชิก")}<div class="grid"><section class="card stack"><h2>สร้างลิงก์เชิญสมาชิก</h2><form id="invite-form" class="form"><label>สิทธิ์ของผู้เข้าร่วม<select name="role"><option value="member">สมาชิก — รับแจ้งเตือนและรับทราบ</option><option value="guard">เจ้าหน้าที่ — ลงทะเบียนผู้มาติดต่อ</option></select></label><p class="notice">ไม่จำกัดจำนวนผู้เข้าร่วม · กำหนดวันหมดอายุและยกเลิกได้</p><label>อายุลิงก์ (วัน)<input name="days" type="number" min="1" max="30" value="7" required></label><button class="primary full">สร้างลิงก์และ QR</button></form>${inviteHtml()}<h3>ลิงก์ที่เคยสร้าง</h3><div class="list">${state.invites.length?state.invites.map(i=>`<div class="list-row"><div><strong>${V(roleNames[i.role])}</strong><p class="small muted">เข้าร่วม ${i.uses}${i.max_uses==null?" คน":"/"+i.max_uses+" ครั้ง"} · ถึง ${fmt(i.expires_at)}</p></div><div>${i.revoked?badge("ยกเลิกแล้ว"):(i.max_uses!=null&&i.uses>=i.max_uses)||new Date(i.expires_at)<=new Date()?badge("หมดอายุ"):button("revoke","ยกเลิกลิงก์","danger",i.id)}</div></div>`).join(""):'<p class="small muted">ยังไม่มีลิงก์เชิญ</p>'}</div></section><section class="card stack"><div class="card-head"><h2>สมาชิก (${d.members.length})</h2>${button("refresh","รีเฟรช","subtle")}</div>${d.members.map(m=>`<div class="list-row"><div class="profile-row"><span class="profile-avatar">${V(m.display_name.slice(0,1))}</span><div><strong>${V(m.display_name)}</strong><div class="small muted">${V(roleNames[m.role])} · ${m.active?"ใช้งาน":"ระงับ"}</div></div></div>${m.user_id!==my&&m.role!=="owner"&&(d.role==="owner"||m.role!=="admin")?`<form class="member-form" data-member="${V(m.user_id)}"><select name="role" aria-label="สิทธิ์ของ ${V(m.display_name)}">${(d.role==="owner"?["admin","guard","member"]:["guard","member"]).map(r=>`<option value="${r}" ${r===m.role?"selected":""}>${roleNames[r]}</option>`).join("")}</select><label class="small" style="display:flex;align-items:center;gap:4px"><input type="checkbox" name="active" ${m.active?"checked":""}>ใช้งาน</label><button class="subtle">บันทึก</button></form>`:badge(roleNames[m.role],m.role==="owner"?"info":"")}</div>`).join("")}</section></div></main>`
 }
 const webhook=()=>CONFIG.url+"/functions/v1/visitor-line-webhook?org="+state.org;
+// "ฝ่ายบุคคล, ฝ่ายวิชาการ" adds both; blanks, repeats and existing names are skipped.
+function departmentNames(text,existing=[]){
+ const key=n=>n.trim().replace(/\s+/g," ").toLowerCase(),seen=new Set(existing.map(key));
+ return String(text||"").split(/[,，]/).map(n=>n.trim().replace(/\s+/g," ")).filter(n=>n&&!seen.has(key(n))&&seen.add(key(n)));
+}
+async function addDepartments(text){
+ const names=departmentNames(text,(state.data.departments||[]).map(x=>x.name));
+ if(!names.length){toast("ไม่มีฝ่ายใหม่ให้เพิ่ม");return}
+ if(names.some(n=>n.length>120)){toast("ชื่อแต่ละฝ่ายยาวได้ไม่เกิน 120 ตัวอักษร");return}
+ let done=0;
+ try{for(const name of names){await rpc("department_save",state.org,{id:null,name,active:true});done++}}
+ catch(e){
+  await reloadData();
+  const input=root.querySelector('form[data-department=""] input[name="name"]');if(input)input.value=names.slice(done).join(", ");
+  toast("เพิ่มแล้ว "+done+" ฝ่าย · "+msg(e));return;
+ }
+ await reloadData();toast("เพิ่มแล้ว "+done+" ฝ่าย");
+}
 function departmentsView(){
  const ds=state.data.departments||[],cs=state.data.contacts||[],ms=state.data.members.filter(m=>m.active);
  const memberOptions=(id)=>`<option value="">ไม่เชื่อมบัญชี (แจ้งเตือนผู้ติดตามฝ่าย)</option>${ms.map(m=>`<option value="${V(m.user_id)}" ${m.user_id===id?"selected":""}>${V(m.display_name)}</option>`).join("")}`;
  const deptOptions=(id)=>ds.map(d=>`<option value="${V(d.id)}" ${d.id===id?"selected":""}>${V(d.name)}${d.active?"":" (ปิด)"}</option>`).join("");
- const deptForm=(d={})=>`<form class="form" data-department="${V(d.id||"")}"><label>ชื่อฝ่าย<input name="name" required maxlength="120" value="${V(d.name||"")}" placeholder="เช่น ฝ่ายบุคคล"></label>${d.id?`<label class="small checkline"><input name="active" type="checkbox" ${d.active?"checked":""}>เปิดใช้งาน</label>`:""}<button class="${d.id?"subtle":"primary"} full">${d.id?"บันทึกฝ่าย":"เพิ่มฝ่าย"}</button></form>`;
+ const deptForm=(d={})=>`<form class="form" data-department="${V(d.id||"")}"><label>ชื่อฝ่าย<input name="name" required maxlength="${d.id?120:2000}" value="${V(d.name||"")}" placeholder="${d.id?"เช่น ฝ่ายบุคคล":"เช่น ฝ่ายบุคคล, ฝ่ายวิชาการ"}"></label>${d.id?"":'<p class="small muted">เพิ่มหลายฝ่ายพร้อมกันได้ คั่นด้วยเครื่องหมาย ,</p>'}${d.id?`<label class="small checkline"><input name="active" type="checkbox" ${d.active?"checked":""}>เปิดใช้งาน</label>`:""}<button class="${d.id?"subtle":"primary"} full">${d.id?"บันทึกฝ่าย":"เพิ่มฝ่าย"}</button></form>`;
  const contactForm=(c={})=>`<form class="form" data-contact="${V(c.id||"")}"><label>ชื่อผู้รับพบ<input name="name" required maxlength="120" value="${V(c.name||"")}" placeholder="ชื่อ สกุล"></label><label>ฝ่าย<select name="department_id" required>${deptOptions(c.department_id)}</select></label><label>เชื่อมสมาชิก (ถ้ามี)<select name="user_id">${memberOptions(c.user_id)}</select></label>${c.id?`<label class="small checkline"><input name="active" type="checkbox" ${c.active?"checked":""}>เปิดใช้งาน</label>`:""}<button class="${c.id?"subtle":"primary"} full">${c.id?"บันทึกชื่อ":"เพิ่มชื่อผู้รับพบ"}</button></form>`;
  return `<main class="shell">${heading("ฝ่ายและผู้รับพบ","กำหนดจุดรับการติดต่อและรายชื่อบุคคลในหน่วยงาน")}<div class="grid equal"><section class="card stack"><h2>จัดการฝ่าย</h2>${deptForm()}${ds.map(d=>`<div class="hr"></div>${deptForm(d)}`).join("")}</section><section class="card stack"><h2>รายชื่อผู้รับพบ</h2>${ds.length?contactForm():"<p class='muted'>เพิ่มฝ่ายก่อนเพิ่มรายชื่อบุคคล</p>"}${cs.map(c=>`<div class="hr"></div>${contactForm(c)}`).join("")}</section></div></main>`;
 }
@@ -773,7 +791,7 @@ root.addEventListener("submit",e=>{
  case"org-settings":await rpc("org_update",state.org,d);await reloadData();toast("บันทึกการตั้งค่าแล้ว");break;
  case"line-settings":{const token=d.token,secret=d.secret;f.reset();await api("line_config",state.org,{channel_access_token:token,channel_secret:secret});await reloadData();toast("บันทึก LINE OA แล้ว กรุณาตั้ง Webhook ใน LINE Developers");break}
  case"profile-form":await rpc("profile",state.org,d);await reloadData();toast("บันทึกชื่อแล้ว");break;
- default:if(f.dataset.department!==undefined){await rpc("department_save",state.org,{id:f.dataset.department||null,name:d.name,active:f.elements.active?.checked??true});await reloadData();toast("บันทึกฝ่ายแล้ว")}else if(f.dataset.contact!==undefined){await rpc("contact_save",state.org,{id:f.dataset.contact||null,name:d.name,department_id:d.department_id,user_id:d.user_id||null,active:f.elements.active?.checked??true});await reloadData();toast("บันทึกผู้รับพบแล้ว")}else if(f.dataset.member){await rpc("member_update",state.org,{user_id:f.dataset.member,role:d.role,active:f.elements.active.checked});await reloadData();toast("ปรับสิทธิ์สมาชิกแล้ว")}
+ default:if(f.dataset.department!==undefined){if(f.dataset.department){await rpc("department_save",state.org,{id:f.dataset.department,name:d.name,active:f.elements.active?.checked??true});await reloadData();toast("บันทึกฝ่ายแล้ว")}else await addDepartments(d.name)}else if(f.dataset.contact!==undefined){await rpc("contact_save",state.org,{id:f.dataset.contact||null,name:d.name,department_id:d.department_id,user_id:d.user_id||null,active:f.elements.active?.checked??true});await reloadData();toast("บันทึกผู้รับพบแล้ว")}else if(f.dataset.member){await rpc("member_update",state.org,{user_id:f.dataset.member,role:d.role,active:f.elements.active.checked});await reloadData();toast("ปรับสิทธิ์สมาชิกแล้ว")}
  }
  });
 });

@@ -14,9 +14,9 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
  const store=m=>({getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)});
  let printCount=0;class SyntheticForm{constructor(values){this.id="checkin-form";this.values=values}}class SyntheticFormData{constructor(f){this.values=f.values}*[Symbol.iterator](){yield*Object.entries(this.values)}}
  const ctx=vm.createContext({HTMLFormElement:SyntheticForm,FormData:SyntheticFormData,crypto:{randomUUID:()=>require("node:crypto").randomUUID()},CONFIG:{appUrl:"https://webbase-x.github.io/xstage/visitor/",url:"https://example.test"},Card:cardMock,Camera,Reader,Drive,AbortController,document:doc,window:{addEventListener(){},print(){printCount++}},navigator:{userAgent:"Synthetic",platform:"Synthetic",maxTouchPoints:0},matchMedia:()=>({matches:false}),sessionStorage:store(dataStore),localStorage:store(local),location:{href:"https://webbase-x.github.io/xstage/visitor/"},history:{replaceState(){}},URL,URLSearchParams,Intl,setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,console});
- vm.runInContext(source+'\nstate.appReady=true;state.session=null;render();globalThis.test={settingsView,tryAutoSave,work,state,render,home,overview,checkin,nav,googleLogin,bootstrap,readEntry,checkoutUrl,parsePass,completeCheckout,checkoutDuration,cameraSettingsView,cameraOptions,saveCameraPreference,departmentsView,followPanel,destinationFields,setPanel,panelKeydown,setClient:v=>client=v};',ctx);
+ vm.runInContext(source+'\nstate.appReady=true;state.session=null;render();globalThis.test={departmentNames,settingsView,tryAutoSave,work,state,render,home,overview,checkin,nav,googleLogin,bootstrap,readEntry,checkoutUrl,parsePass,completeCheckout,checkoutDuration,cameraSettingsView,cameraOptions,saveCameraPreference,departmentsView,followPanel,destinationFields,setPanel,panelKeydown,setClient:v=>client=v};',ctx);
  const t=ctx.test,s=t.state;
- assert.match(root.innerHTML,/เสียบบัตรประชาชน/);assert.match(root.innerHTML,/ถ่ายรูปบัตรอื่น/);assert.match(root.innerHTML,/เข้าสู่ระบบด้วย Google/);assert.match(root.innerHTML,/VISITOR <small class="brand-version">v1\.9\.2<\/small>/);assert.doesNotMatch(root.innerHTML,/login-visual|checkin-form|ออกจากระบบ/);
+ assert.match(root.innerHTML,/เสียบบัตรประชาชน/);assert.match(root.innerHTML,/ถ่ายรูปบัตรอื่น/);assert.match(root.innerHTML,/เข้าสู่ระบบด้วย Google/);assert.match(root.innerHTML,/VISITOR <small class="brand-version">v1\.9\.3<\/small>/);assert.doesNotMatch(root.innerHTML,/login-visual|checkin-form|ออกจากระบบ/);
  // Public choices require Google, without accessing camera or card reader.
  let login=0;
  t.setClient({auth:{signInWithOAuth:async opt=>{assert.equal(opt.provider,"google");login++;return {error:null}}}});
@@ -28,7 +28,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
  s.session={user};s.org="tenant-a";s.orgs=[{id:"tenant-a",name:"หน่วยงานทดสอบ"}];s.data=makeData("owner");s.tab="home";t.render();
  assert.match(root.innerHTML,/หน้าบริการ/);assert.match(root.innerHTML,/ภาพรวม/);assert.match(root.innerHTML,/เสียบบัตรประชาชน/);assert.match(root.innerHTML,/ถ่ายรูปบัตรอื่น/);assert.match(root.innerHTML,/สมาชิก/);assert.match(root.innerHTML,/ตั้งค่า/);
  const headerOnly=root.innerHTML.split("</header>")[0];
- assert.match(headerOnly,/VISITOR <small class="brand-version">v1\.9\.2<\/small>/);assert.match(headerOnly,/id="menu-trigger"/);assert.match(headerOnly,/id="profile-trigger"/);
+ assert.match(headerOnly,/VISITOR <small class="brand-version">v1\.9\.3<\/small>/);assert.match(headerOnly,/id="menu-trigger"/);assert.match(headerOnly,/id="profile-trigger"/);
  assert.doesNotMatch(headerOnly,/ออกจากระบบ|org-switch|data-value="history"/);
  assert.match(root.innerHTML,/id="menu-panel".*?hidden/s);assert.match(root.innerHTML,/id="profile-panel".*?hidden/s);
  assert.match(root.innerHTML,/id="org-switch"/);assert.match(root.innerHTML,/บัญชีของฉัน/);assert.match(root.innerHTML,/ออกจากระบบ/);
@@ -85,7 +85,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
  assert.equal(saved.length,4);assert.equal(printCount,4);
  // Department directory and subscription settings are available only in the intended views.
  s.org="tenant-a";s.data={...makeData("owner"),departments:[{id:"department-a",name:"ฝ่ายธุรการ",active:true}],contacts:[{id:"contact-a",department_id:"department-a",name:"ผู้รับพบ A",active:true}],followed_departments:["department-a"]};
- assert.match(t.departmentsView(),/ฝ่ายธุรการ/);assert.match(t.departmentsView(),/ผู้รับพบ A/);
+ assert.match(t.departmentsView(),/ฝ่ายธุรการ/);assert.deepEqual([...t.departmentNames(" ฝ่ายบุคคล, ฝ่ายวิชาการ,,ฝ่ายบุคคล， ฝ่ายธุรการ ",["ฝ่ายธุรการ"])],["ฝ่ายบุคคล","ฝ่ายวิชาการ"]);assert.match(t.departmentsView(),/ผู้รับพบ A/);
  assert.match(t.followPanel(),/value="department-a" checked/);
  assert.match(t.destinationFields({department_id:"department-a",recipient_id:"contact:contact-a"}),/value="contact:contact-a" selected/);
  assert.match(t.destinationFields({department_id:"department-a"}),/ติดต่อฝ่ายโดยตรง/);
