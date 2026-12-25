@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v2.4.1
+# X-Stage VISITOR · v2.4.2
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -163,3 +163,8 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 ## v2.4.1
 
 - ขยายภาพกล้องถ่ายบัตรให้กรอบบัตรเต็มพื้นที่ และเอาข้อความใต้ปุ่มถ่ายออก
+
+## v2.4.2
+
+- มีเสียงชัตเตอร์เมื่อถ่ายบัตร ทั้งกดเองและอัตโนมัติ (ปิดได้ด้วยตัวเลือกเสียงเดิม)
+- ซ่อนบรรทัดชื่อกล้องที่กำลังใช้ และเอาข้อความให้วางบัตรในกรอบออก

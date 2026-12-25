@@ -2,8 +2,8 @@ import {CONFIG} from "./config.js";
 import * as Card from "./card-ocr.js?v=9";
 import * as Drive from "./drive.js?v=3";
 import * as Camera from "./camera-capture.js?v=4";
-import * as Reader from "./card-bridge.js?v=2";
-const APP_VERSION="v2.4.1";
+import * as Reader from "./card-bridge.js?v=3";
+const APP_VERSION="v2.4.2";
 function deviceStorage(){try{return localStorage}catch{return null}}
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,dirty:false,pendingCard:null,reader:{abort:null,key:"",status:"connecting",settings:null},pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
@@ -727,12 +727,12 @@ function startCardAuto(session){
     if(session.waitClear){
      session.clearFrames=match.ready||match.soft||match.reason==="quality"?0:session.clearFrames+1;
      if(session.clearFrames>=4){session.waitClear=false;session.gate.reset()}
-     if(status)status.textContent=session.waitClear?"นำบัตรเดิมออก แล้ววางบัตรคนถัดไป":"วางบัตรให้ขอบอยู่ในกรอบ";
+     if(status)status.textContent=session.waitClear?"นำบัตรเดิมออก แล้ววางบัตรคนถัดไป":"";
      session.timer=setTimeout(tick,190);return;
     }
     const result=session.gate.update(match,Date.now());
     if(guide)guide.classList.toggle("auto-ready",match.ready);
-    if(status)status.textContent=result.capture?"กำลังถ่ายบัตร…":match.ready||match.soft?"พบบัตรแล้ว · กำลังจะถ่าย":(match.reason==="quality"?"ภาพไม่ชัด ลองถอยบัตรออกจากกล้องเล็กน้อยหรือเพิ่มแสง":"วางบัตรให้ขอบอยู่ในกรอบ");
+    if(status)status.textContent=result.capture?"กำลังถ่ายบัตร…":match.ready||match.soft?"พบบัตรแล้ว · กำลังจะถ่าย":(match.reason==="quality"?"ภาพไม่ชัด ลองถอยบัตรออกจากกล้องเล็กน้อยหรือเพิ่มแสง":"");
     if(result.capture){stopCardAuto();work(capture);return}
    }else session.gate.reset();
   }catch{session.gate.reset();if(status)status.textContent="สามารถกดถ่ายเองได้"}
@@ -744,7 +744,7 @@ function updateCardCaptureMode(){
  const c=state.cardCameraSession,status=document.getElementById("card-auto-status");stopCardAuto();
  if(c?.guide)c.guide.classList.remove("auto-ready");
  if(!state.camera)return;
- if(status)status.textContent=state.cameraPrefs.mode==="auto"?"วางบัตรให้ขอบอยู่ในกรอบ":"กดปุ่มถ่ายภาพเมื่อบัตรอยู่ในกรอบ";
+ if(status)status.textContent=state.cameraPrefs.mode==="auto"?"":"";
  if(c&&state.cameraPrefs.mode==="auto")startCardAuto(c)
 }
 async function openCamera({waitClear=false}={}){
@@ -764,7 +764,7 @@ async function openCamera({waitClear=false}={}){
   const sync=()=>{if(state.cardCameraSession!==session||!v.videoWidth||!v.videoHeight)return;const box=v.parentElement||v,bw=box.clientWidth,bh=box.clientHeight;if(!bw||!bh)return;const g=Card.guideSize(v.videoWidth,v.videoHeight),scale=Math.max(Math.min(bw/v.videoWidth,bh/v.videoHeight),Math.min(bw/g.width,bh/g.height)*.97);v.style.width=(v.videoWidth*scale)+"px";v.style.height=(v.videoHeight*scale)+"px";guide.style.width=(g.width*scale)+"px";guide.style.height=(g.height*scale)+"px";const hint=s.querySelector("#card-orientation-hint");if(hint)hint.textContent=g.portrait?"วางบัตรแนวตั้ง · หันด้านบนของบัตรไปทางขวา →":"วางบัตรแนวนอน · ให้ตัวอักษรตั้งตรง";shot.disabled=false};
   v.addEventListener("loadeddata",sync);v.addEventListener("resize",sync);v.srcObject=stream;sync();
   if(typeof ResizeObserver!=="undefined"){state.cameraObserver=new ResizeObserver(sync);state.cameraObserver.observe(v.parentElement||v)}
-  rememberCamera("card",result);s.querySelector("#card-active-camera").textContent=cameraStatus(result);refreshCameras().catch(()=>{});updateCardCaptureMode();
+  rememberCamera("card",result);s.querySelector("#card-active-camera").dataset.camera=result.actual.label;s.querySelector("#card-active-camera").textContent=result.fallback?"ใช้กล้องสำรอง":"";s.querySelector("#card-active-camera").hidden=!result.fallback;refreshCameras().catch(()=>{});updateCardCaptureMode();
  }catch(e){if(state.cardCameraSession===session){cameraQueue.stop();state.camera=null;state.ocrPreparation?.dispose();state.portraitPreparation?.dispose();state.ocrPreparation=null;state.portraitPreparation=null;s.querySelector("#card-active-camera").textContent=cameraFailure(e);s.querySelector("#card-auto-status").textContent="เปลี่ยนกล้องได้ที่เมนูตั้งค่า หรือปิดเพื่อกรอกชื่อเอง"}}
 }
 // The next visitor starts with the same method as the one just saved.
@@ -777,7 +777,7 @@ async function capture(){
  const video=document.querySelector("#camera-slot video");if(!video?.videoWidth)return;currentDraft();let card;
  const ocrPrepared=state.ocrPreparation,portraitPrepared=state.portraitPreparation;state.ocrPreparation=null;state.portraitPreparation=null;
  try{
-  card=Card.captureVideo(video,true);stopCamera();clearCardCapture();state.cardCapture=card;
+  card=Card.captureVideo(video,true);sound("shutter");stopCamera();clearCardCapture();state.cardCapture=card;
   // Original card pixels stay in RAM while this form is active; never in
   // markup, storage or network requests. Only a small portrait is displayed.
   state.face="";const info=document.getElementById("ocr-status"),progress=t=>{if(info)info.textContent=t};

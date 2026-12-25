@@ -27,9 +27,16 @@ let audio;
 export function wakeAudio(){
  try{const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return null;audio||=new Ctx();audio.resume?.()?.catch?.(()=>{});return audio}catch{return null}
 }
+// A camera click: two very short bursts of noise, like a shutter opening and closing.
+function shutter(){
+ const rate=audio.sampleRate,buffer=audio.createBuffer(1,Math.floor(rate*.14),rate),data=buffer.getChannelData(0);
+ for(const start of [0,.085])for(let i=0,n=Math.floor(rate*.04),at=Math.floor(rate*start);i<n;i++)data[at+i]=(Math.random()*2-1)*Math.exp(-i/(rate*.008));
+ const source=audio.createBufferSource(),g=audio.createGain();source.buffer=buffer;g.gain.value=.35;source.connect(g).connect(audio.destination);source.start();
+}
 export function beep(kind){
  try{
   if(!wakeAudio())return;
+  if(kind==="shutter")return shutter();
   const o=audio.createOscillator(),g=audio.createGain();o.frequency.value={read:660,saved:990,error:220}[kind]||660;g.gain.value=.08;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+(kind==="error"?.45:.15));
  }catch{}
 }
