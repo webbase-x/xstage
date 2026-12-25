@@ -3,7 +3,7 @@ import * as Card from "./card-ocr.js?v=10";
 import * as Drive from "./drive.js?v=5";
 import * as Camera from "./camera-capture.js?v=4";
 import * as Reader from "./card-bridge.js?v=5";
-const APP_VERSION="v2.5.3";
+const APP_VERSION="v2.5.4";
 function deviceStorage(){try{return localStorage}catch{return null}}
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,dirty:false,pendingCard:null,reader:{abort:null,key:"",status:"connecting",settings:null},pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
@@ -715,7 +715,7 @@ function stopCamera(){
 }
 function startCardAuto(session){
  stopCardAuto();if(state.cameraPrefs.mode!=="auto"||state.cardCameraSession!==session||!session.video)return;
- session.gate=Camera.createAutoGate();session.canvas=document.createElement("canvas");const ctx=session.canvas.getContext("2d",{willReadFrequently:true});
+ session.gate=Camera.createAutoGate({holdMs:300,softHoldMs:700,maxWaitMs:1200,softMaxWaitMs:1800,graceMs:500,minFrames:3});session.canvas=document.createElement("canvas");const ctx=session.canvas.getContext("2d",{willReadFrequently:true});
  if(!ctx)return;
  const tick=()=>{
   if(state.cardCameraSession!==session||state.cameraPrefs.mode!=="auto"||!state.camera||state.tab!=="checkin")return;
@@ -730,7 +730,7 @@ function startCardAuto(session){
      session.clearFrames=match.ready||match.soft||match.reason==="quality"?0:session.clearFrames+1;
      if(session.clearFrames>=4){session.waitClear=false;session.gate.reset()}
      if(status)status.textContent=session.waitClear?"นำบัตรเดิมออก แล้ววางบัตรคนถัดไป":"";
-     session.timer=setTimeout(tick,190);return;
+     session.timer=setTimeout(tick,120);return;
     }
     const result=session.gate.update(match,Date.now());
     if(guide)guide.classList.toggle("auto-ready",match.ready);
@@ -738,9 +738,9 @@ function startCardAuto(session){
     if(result.capture){stopCardAuto();work(capture);return}
    }else session.gate.reset();
   }catch{session.gate.reset();if(status)status.textContent="สามารถกดถ่ายเองได้"}
-  session.timer=setTimeout(tick,190);
+  session.timer=setTimeout(tick,120);
  };
- session.timer=setTimeout(tick,200);
+ session.timer=setTimeout(tick,120);
 }
 function updateCardCaptureMode(){
  const c=state.cardCameraSession,status=document.getElementById("card-auto-status");stopCardAuto();
@@ -827,9 +827,9 @@ async function saveInPlace(session,name,face){
  if(!r.duplicate&&!r.existing){sound("saved");sendToDrive(r.id,keepForDrive(face))}else sound("error");
  state.draft={};state.face="";state.source="MANUAL";clearCardCapture();
  const message=r.duplicate?"ยังไม่ได้บันทึกออก (ใบผ่าน "+r.pass_no+") ไม่บันทึกซ้ำ":"บันทึกแล้ว · ใบผ่าน "+r.pass_no;
- try{await reloadData(false)}catch{}
  showResult(message,!!r.duplicate);
- if(!r.duplicate&&autoPrint())printPass(state.data.visits.find(v=>v.id===r.id)||{...payload,id:r.id,pass_no:r.pass_no,recipient_name:"ไม่ระบุ",checked_in_at:new Date().toISOString()},face);
+ const refresh=reloadData(false).catch(()=>{});
+ if(!r.duplicate&&autoPrint()){await refresh;printPass(state.data.visits.find(v=>v.id===r.id)||{...payload,id:r.id,pass_no:r.pass_no,recipient_name:"ไม่ระบุ",checked_in_at:new Date().toISOString()},face)}
  if(state.cardCameraSession!==session)return;
  session.video.play?.()?.catch?.(()=>{});prepareCardModels();
  if(status)status.textContent="";
