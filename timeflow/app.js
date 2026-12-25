@@ -687,6 +687,14 @@ function machineGrid(){
 }
 const mbBack=()=>btn('mbHome','เมนูเครื่อง','back','quiet');
 const mbInfo=c=>'<dl>'+Object.entries(c.info||{}).filter(([k])=>!['optionsAt','optionTimes'].includes(k)).map(([k,v])=>'<dt>'+e(deviceOptions[k]?.[0]||k)+'</dt><dd>'+e(v)+'</dd>').join('')+'</dl>';
+function systemInfo(c,sn,admins){
+ const i=c.info||{};
+ const group=(title,rows)=>'<section class="scanner"><h3>'+title+'</h3><dl>'+rows.map(([k,v])=>'<dt>'+e(k)+'</dt><dd>'+e(v??'เครื่องไม่ได้รายงาน')+'</dd>').join('')+'</dl></section>';
+ return group('จำนวนข้อมูลในเครื่อง',[['ผู้ใช้',i['ผู้ใช้']],['ผู้ดูแล',admins],['ลายนิ้วมือ',i['ลายนิ้วมือ']],['ใบหน้า',i['ใบหน้า']],['บันทึกลงเวลา',i['รายการลงเวลา']]])+
+  group('ความจุ (ค่าและหน่วยตามที่เครื่องรายงาน)',[['ผู้ใช้',i['ความจุผู้ใช้']],['ลายนิ้วมือ',i['ความจุลายนิ้วมือ']],['ใบหน้า',i['ความจุใบหน้า']],['บันทึกลงเวลา',i['ความจุลงเวลา']]])+
+  group('รายละเอียดเครื่อง',[['รุ่น',i['รุ่น']],['SN',sn],['IP ในเครือข่าย',i['IP']],['แพลตฟอร์ม',i['แพลตฟอร์ม']],['อัลกอริทึมลายนิ้วมือ',i['รุ่นอัลกอริทึมนิ้ว']],['อัลกอริทึมใบหน้า',i['รุ่นอัลกอริทึมใบหน้า']]])+
+  group('เฟิร์มแวร์',[['เวอร์ชันเฟิร์มแวร์',i['เฟิร์มแวร์']],['เวอร์ชัน PUSH',i['PUSH']]]);
+}
 let scannerEpoch=0, scannerRoute=null, restoring=false;
 const scannerSession=crypto.randomUUID();
 function resetScanner(){
@@ -929,7 +937,7 @@ async function requestRoster(){
   if(note.isConnected)setButton(retry,false);
  }
 }
-const toolLabels={reloadoptions:'โหลดค่าตั้งใหม่จากเครื่อง',enrollcard:'เริ่มลงทะเบียนบัตร',enrollfp:'เริ่มลงทะเบียนนิ้ว',enrollface:'เริ่มลงทะเบียนใบหน้า',sendnew:'ขอรายการใหม่',auditday:'เทียบจำนวนสแกน',resync:'ขอซิงก์เวลาและข้อมูล'};
+const toolLabels={reloadoptions:'โหลดค่าตั้งใหม่จากเครื่อง',enrollcard:'เริ่มลงทะเบียนบัตร',enrollfp:'เริ่มลงทะเบียนนิ้ว',enrollface:'เริ่มลงทะเบียนใบหน้า',sendnew:'ขอรายการใหม่',auditday:'เทียบจำนวนสแกน',resync:'ขอซิงก์เวลาและข้อมูล',clearlog:'ลบบันทึกเวลาทั้งหมดในเครื่อง',revokeadmin:'ถอนสิทธิ์ผู้ดูแลเครื่อง'};
 function toolButton(kind,pin=''){
  return btn('remoteTool',toolLabels[kind],kind==='enrollfp'?'finger':kind==='enrollface'?'user':'refresh','quiet','data-kind="'+kind+'" data-pin="'+e(pin)+'"');
 }
@@ -966,6 +974,16 @@ async function remoteTool({kind,pin}){
     '<input type="hidden" name="snapshot" value="'+roster.snapshot+'"><input type="hidden" name="pin" value="'+e(pin)+'">'+
     (kind==='enrollfp'?fingerPicker(user.fingers):'')+
     '<label class="option"><input type="checkbox" required>ตรวจตัวบุคคลและรหัสตรงกันแล้ว</label>';
+ }else if(kind==='clearlog'){
+   fields+='<p class="warning">ลบบันทึกเวลา<strong>ทั้งหมด</strong>ในเครื่อง กู้คืนในเครื่องไม่ได้ ลายนิ้วมือ ใบหน้า และรายชื่อไม่ถูกลบ ข้อมูลที่เซิร์ฟเวอร์รับแล้วยังอยู่</p><p>เครื่องรายงาน '+e(c.info?.['รายการลงเวลา']??'–')+' รายการ เมื่อ '+thai(c.info?.optionsAt,'stamp')+' · ต้องอ่านข้อมูลเครื่องภายใน 5 นาที ระบบจะไม่ส่งคำสั่งหากเครื่องมีรายการมากกว่าที่เซิร์ฟเวอร์รับไว้ (จำนวนเท่ากันยังไม่ยืนยันว่าเป็นรายการเดียวกันทั้งหมด)</p><label class="option"><input type="checkbox" required>ส่งออกหรือตรวจข้อมูลแล้ว และต้องการลบ</label>';
+ }else if(kind==='revokeadmin'){
+   const roster=await scanner('users',{serial:sn});
+   const admins=roster.users.filter(x=>x.role>0&&/^\d{1,9}$/.test(x.pin));
+   if(!roster.complete)throw Error('กรุณาอ่านรายชื่อจากเครื่องใหม่ก่อน');
+   if(!admins.length)throw Error('ไม่พบผู้ดูแลในเครื่อง');
+   fields+='<label for="f-pin">ผู้ดูแลที่จะถอนสิทธิ์</label><select id="f-pin" name="pin" required>'+admins.map(x=>'<option value="'+e(x.pin)+'">'+e(x.pin+' · '+(x.name||'ไม่มีชื่อ'))+'</option>').join('')+'</select><input type="hidden" name="snapshot" value="'+roster.snapshot+'">'+
+    (admins.length===1?'<p class="warning">นี่คือผู้ดูแลคนเดียวของเครื่อง หลังถอนสิทธิ์ <strong>ใครก็เข้าเมนูเครื่องได้</strong> รวมถึงลบข้อมูลทั้งหมด</p>':'')+
+    '<p>ผู้ใช้จะกลายเป็นผู้ใช้ทั่วไป ตรวจชื่อ บัตร และรหัสผ่านบนเครื่องหลังดำเนินการ</p><label class="option"><input type="checkbox" required>เข้าใจผลและต้องการถอนสิทธิ์</label>';
  }else if(kind==='auditday'){
    fields+=field('วันที่ตรวจสอบ','day',today(),'date','required min="'+c.since+'" max="'+today()+'"')+'<p>เปรียบเทียบจำนวนรายการทั้งวันกับข้อมูลที่รับแล้ว จำนวนเท่ากันยังไม่ยืนยันว่าครบทุกคน</p>';
  }else if(kind==='reloadoptions'){
@@ -998,6 +1016,7 @@ async function mbPage({index}){
  if(['5','10'].includes(index))tools+=btn('mbPage','ส่งออกรายชื่อและสิทธิ์ CSV','users','wide','data-index="1"');
  if(['2','12','13'].includes(index))tools+=deviceHealth(c);
  if(index==='9'||index==='12')tools+=localTest(index);
+ if(index==='5'&&c.enabled)tools+='<div class="buttons">'+btn('scanInfo','อ่านข้อมูลเครื่องใหม่','refresh','quiet')+btn('mbPage','อ่านรายชื่อจากเครื่อง','users','quiet','data-index="0"')+toolButton('clearlog')+toolButton('revokeadmin')+scanBtn('inspect','ติดตามคำสั่ง',sn)+'</div>';
  if(index==='2')tools+=scanBtn('configure','การรับข้อมูลของ TimeFlow',sn);
  if(['2','3','5','8','10','11','12','13'].includes(index)){
   tools+='<div class="buttons">'+(['2','3','12'].includes(index)?toolButton('resync'):'')+toolButton('sendnew')+toolButton('auditday')+'</div>';
@@ -1005,10 +1024,16 @@ async function mbPage({index}){
  if(index==='3')tools+=btn('mbPage','เลือกบุคลากรเพื่อลงทะเบียนบัตร ใบหน้า หรือนิ้ว','users','wide','data-index="0"');
  if(index==='3')tools+='<p>เวลาไทยขณะเปิดหน้า '+thai(new Date(),'stamp')+' น.</p>';
  if(['5','8','10','11'].includes(index))tools+=btn('mbRecords','ค้นหาข้อมูลที่รับแล้ว','search','primary')+scanBtn('inspect','ขอข้อมูลย้อนหลัง',sn);
- if(['2','12','13'].includes(index))tools+='<p>การเชื่อมต่อ '+(c.online?'ออนไลน์':'รอสัญญาณ')+' · เครื่องรายงาน '+thai(c.updated,'stamp')+'</p>'+mbInfo(c);
+ if(index==='13'){
+  let admins;
+  try{const roster=await scanner('users',{serial:sn});if(roster.snapshot)admins=roster.users.filter(x=>x.role>0).length;}catch{}
+  if(sn!==selectedSN)return;
+  tools+=systemInfo(c,sn,admins);
+ }
+ if(['2','12','13'].includes(index))tools+='<p>การเชื่อมต่อ '+(c.online?'ออนไลน์':'รอสัญญาณ')+' · เครื่องรายงาน '+thai(c.updated,'stamp')+'</p>'+(index==='13'?'':mbInfo(c));
  if(['2','3','4','12','13'].includes(index)&&c.enabled)tools+=btn('scanInfo','อ่านข้อมูลเครื่องใหม่','refresh','wide');
  scannerScreen(title,'<div class="buttons">'+mbBack()+'</div><p>'+e(sn)+' · คู่มือ MB10-VL หน้า '+page+'</p>'+tools+
- rows.map(([en,th,desc,keys])=>'<section class="scanner"><h3>'+e(th)+'</h3>'+(keys?'':'<small>ยังไม่มีคำสั่งระยะไกลที่ยืนยันได้</small><br>')+'<small>ที่เครื่อง · M/OK › '+e(path)+' › '+e(en)+'</small><p>'+e(desc)+'</p>'+(keys||[]).map(key=>mbOption(c,key)).join('')+'</section>').join(''),{page:'section',sn,index});
+ (index==='13'?[]:rows).map(([en,th,desc,keys])=>'<section class="scanner"><h3>'+e(th)+'</h3>'+(keys?'':'<small>ยังไม่มีคำสั่งระยะไกลที่ยืนยันได้</small><br>')+'<small>ที่เครื่อง · M/OK › '+e(path)+' › '+e(en)+'</small><p>'+e(desc)+'</p>'+(keys||[]).map(key=>mbOption(c,key)).join('')+'</section>').join(''),{page:'section',sn,index});
  if(planning)await mountPlan(index,sn);
  if($('#mb-health-export'))$('#mb-health-export').onclick=()=>scannerCSV([['รายการ','ค่าที่อ่านได้'],['SN',sn],['วันที่',today()],...Object.entries(c.info||{}).filter(([k])=>k!=='optionTimes')],'device-'+sn);
  if($('#mb-check-export'))$('#mb-check-export').onclick=()=>scannerCSV([['เครื่อง','วันที่','ตรวจที่ตัวเครื่อง','ผลตรวจ'],...Array.from(document.querySelectorAll('#mb-local select')).map(x=>[sn,today(),x.dataset.item,x.value])],'test-'+sn);
