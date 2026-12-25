@@ -3,7 +3,7 @@ import * as Card from "./card-ocr.js?v=9";
 import * as Drive from "./drive.js?v=1";
 import * as Camera from "./camera-capture.js?v=4";
 import * as Reader from "./card-bridge.js?v=1";
-const APP_VERSION="v1.9.4";
+const APP_VERSION="v1.9.5";
 function deviceStorage(){try{return localStorage}catch{return null}}
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,dirty:false,pendingCard:null,reader:{abort:null,key:"",status:"connecting",settings:null},pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
@@ -580,7 +580,29 @@ function notifications(){
  const d=state.data,ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1,standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
  return `<main class="shell ${staff()?"":"member-shell"}">${heading("รับการแจ้งเตือน","เลือกฝ่ายและช่องทางที่ต้องการใช้งาน")}${followPanel()}<div class="grid equal"><section class="card stack"><div class="card-head"><h2>Web App</h2>${badge(d.push_devices?`เปิดรับ ${d.push_devices} อุปกรณ์`:"ยังไม่เปิดรับ",d.push_devices?"good":"warn")}</div><p class="muted">รับการแจ้งเตือนเมื่อมีผู้มาติดต่อ แม้ไม่ได้เปิดหน้าจอแอป หากอุปกรณ์รองรับและอนุญาตแจ้งเตือน</p>${ios&&!standalone?'<div class="notice warn">iPhone / iPad: เปิดผ่าน Safari แตะปุ่มแชร์ แล้วเลือก “เพิ่มไปยังหน้าจอโฮม” จากนั้นเปิดแอปจากไอคอนเพื่อเปิดรับแจ้งเตือน</div>':""}${state.installPrompt?button("install","ติดตั้งเว็บแอป","secondary full"):""}${button("push-enable","เปิดรับแจ้งเตือนอุปกรณ์นี้","primary full")}${button("push-test","ทดสอบการแจ้งเตือน","subtle full")}${button("push-disable","ปิดรับแจ้งเตือนอุปกรณ์นี้","subtle full")}<p class="small muted">การอนุญาตแจ้งเตือนเป็นการตั้งค่าของเบราว์เซอร์หรือ iOS/Android จึงต้องอนุญาตบนอุปกรณ์ของคุณ</p></section><section class="card stack"><div class="card-head"><h2>LINE OA</h2>${badge(d.line_linked?"เชื่อมต่อแล้ว":"ยังไม่เชื่อมต่อ",d.line_linked?"good":"warn")}</div>${d.line.configured?`<p>เพิ่มเพื่อน LINE OA ของหน่วยงาน <strong>${V(d.line.bot_name)}</strong> แล้วส่งรหัสเชื่อมบัญชี</p><a class="secondary" href="https://line.me/R/ti/p/${encodeURIComponent(d.line.basic_id)}" target="_blank" rel="noopener noreferrer">เปิด LINE OA ${V(d.line.basic_id)}</a>${button("line-code",d.line_linked?"สร้างรหัสเชื่อมใหม่":"สร้างรหัสเชื่อม LINE","primary full")}${state.lineCode?`<div class="notice"><div class="code">LINK ${V(state.lineCode.code)}</div><p class="small">ส่งข้อความนี้ในแชท LINE OA ภายใน 15 นาที</p>${button("copy-line","คัดลอกข้อความ","secondary full")}</div>`:""}${button("refresh","ตรวจสถานะการเชื่อมต่อ","subtle full")}${d.line_linked?button("line-unlink","ยกเลิกการเชื่อม LINE","danger full"):""}`:'<p class="notice warn">ผู้ดูแลหน่วยงานยังไม่ได้ตั้งค่า LINE OA โปรดใช้ Web App หรือแจ้งผู้ดูแล</p>'}</section></div></main>`
 }
-function account(){const me=state.data.members.find(m=>m.user_id===state.session.user.id);return `<main class="shell">${heading("บัญชีของฉัน",roleNames[state.data.role])}<section class="card stack" style="max-width:620px"><div class="profile-row"><span class="profile-avatar">${V(displayName().slice(0,1))}</span><div><strong>${V(displayName())}</strong><div class="small muted">${V(state.session.user.email||"")}</div></div></div><form class="form" id="profile-form"><label>ชื่อที่แสดงในหน่วยงาน<input name="display_name" required maxlength="120" value="${V(me?.display_name||displayName())}"></label><button class="primary full">บันทึกชื่อ</button></form>${button("new-org","สร้างหรือเข้าร่วมหน่วยงานอื่น","secondary full")}${button("logout","ออกจากระบบเฉพาะ VISITOR","subtle full")}</section></main>`}
+// The departments that list this member as a person visitors can ask for.
+async function myDepartments(ids=null){
+ const {data,error}=await client.rpc("visitor_my_departments",{p_org:state.org,p_ids:ids});if(error)throw error;return data.ids||[];
+}
+function myDepartmentsCard(){
+ const key=state.org+":"+state.session.user.id;
+ if(state.mine?.key!==key){const mine=state.mine={key,ids:null};myDepartments().then(ids=>{mine.ids=ids;if(state.mine===mine&&state.tab==="account")render()}).catch(e=>toast(msg(e)))}
+ const list=(state.data.departments||[]).filter(x=>x.active),ids=state.mine.ids;
+ return `<section class="card stack" style="max-width:620px"><h2>ฝ่ายของฉัน</h2><p class="small muted">ฝ่ายที่เลือกจะมีชื่อคุณเป็นผู้รับพบ</p>${ids===null?'<p class="small muted">กำลังโหลด…</p>':`<form class="form" id="my-departments">${list.map(x=>`<label class="small checkline"><input type="checkbox" name="mine" value="${V(x.id)}" ${ids.includes(x.id)?"checked":""}>${V(x.name)}</label>`).join("")||'<p class="small muted">ยังไม่มีฝ่ายในระบบ</p>'}${admin()?'<label>เพิ่มฝ่ายใหม่ (คั่นด้วย ,)<input name="new_departments" maxlength="2000" placeholder="เช่น ฝ่ายวิชาการ, ฝ่ายบุคคล"></label>':""}<button class="primary full">บันทึกฝ่ายของฉัน</button></form>`}</section>`;
+}
+async function saveMyDepartments(form){
+ const data=new FormData(form),ids=new Set(data.getAll("mine"));
+ // New names are created first (owner/admin only); a name that already exists is just selected.
+ const typed=departmentNames(data.get("new_departments"));
+ if(typed.some(n=>n.length>120)){toast("ชื่อแต่ละฝ่ายยาวได้ไม่เกิน 120 ตัวอักษร");return}
+ for(const name of typed){
+  const found=(state.data.departments||[]).find(x=>x.name.trim().toLowerCase()===name.toLowerCase());
+  if(found&&!found.active){toast("ฝ่าย “"+found.name+"” ปิดใช้งานอยู่ เปิดใช้งานก่อน");return}
+  ids.add(found?found.id:(await rpc("department_save",state.org,{id:null,name,active:true})).id);
+ }
+ const saved=await myDepartments([...ids]);await reloadData(false);state.mine={key:state.org+":"+state.session.user.id,ids:saved};render();toast("บันทึกฝ่ายของฉันแล้ว");
+}
+function account(){const me=state.data.members.find(m=>m.user_id===state.session.user.id);return `<main class="shell">${heading("บัญชีของฉัน",roleNames[state.data.role])}<section class="card stack" style="max-width:620px"><div class="profile-row"><span class="profile-avatar">${V(displayName().slice(0,1))}</span><div><strong>${V(displayName())}</strong><div class="small muted">${V(state.session.user.email||"")}</div></div></div><form class="form" id="profile-form"><label>ชื่อที่แสดงในหน่วยงาน<input name="display_name" required maxlength="120" value="${V(me?.display_name||displayName())}"></label><button class="primary full">บันทึกชื่อ</button></form>${button("new-org","สร้างหรือเข้าร่วมหน่วยงานอื่น","secondary full")}${button("logout","ออกจากระบบเฉพาะ VISITOR","subtle full")}</section>${myDepartmentsCard()}</main>`}
 function render(){
  if(!state.appReady)return;
  syncReader();
@@ -790,6 +812,7 @@ root.addEventListener("submit",e=>{
  case"service-settings":await rpc("service_update",state.org,{auto_print:String(f.elements.auto_print.checked),require_recipient:String(f.elements.require_recipient.checked)});await reloadData();toast("บันทึกการตั้งค่าการให้บริการแล้ว");break;
  case"org-settings":await rpc("org_update",state.org,d);await reloadData();toast("บันทึกการตั้งค่าแล้ว");break;
  case"line-settings":{const token=d.token,secret=d.secret;f.reset();await api("line_config",state.org,{channel_access_token:token,channel_secret:secret});await reloadData();toast("บันทึก LINE OA แล้ว กรุณาตั้ง Webhook ใน LINE Developers");break}
+ case"my-departments":await saveMyDepartments(f);break;
  case"profile-form":await rpc("profile",state.org,d);await reloadData();toast("บันทึกชื่อแล้ว");break;
  default:if(f.dataset.department!==undefined){if(f.dataset.department){await rpc("department_save",state.org,{id:f.dataset.department,name:d.name,active:f.elements.active?.checked??true});await reloadData();toast("บันทึกฝ่ายแล้ว")}else await addDepartments(d.name)}else if(f.dataset.contact!==undefined){await rpc("contact_save",state.org,{id:f.dataset.contact||null,name:d.name,department_id:d.department_id,user_id:d.user_id||null,active:f.elements.active?.checked??true});await reloadData();toast("บันทึกผู้รับพบแล้ว")}else if(f.dataset.member){await rpc("member_update",state.org,{user_id:f.dataset.member,role:d.role,active:f.elements.active.checked});await reloadData();toast("ปรับสิทธิ์สมาชิกแล้ว")}
  }
