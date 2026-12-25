@@ -1511,6 +1511,14 @@ const actions={
   'manage-day':x=>manageDay(x.pid,x.date),'pick-day':pickDay,'edit-time':()=>dayMode(true),'edit-note':()=>dayMode(false),
   invite:x=>invite(x.pid),hub:hubLogin,userMenu,displayStyle,allDeviceUsers:()=>remotePeople(),removePerson,reconcile,recoverDate,compareDate:({key})=>queueScan('auditday',{day:key}),remoteTool,requestRoster,reloadRoster:()=>remotePeople({index:scannerRoute.index}),newScannerUser:()=>personOnScanner(),renameScannerUser:personOnScanner,mbHome,mbPage,mbRecords,mbEdit:x=>{if(Object.hasOwn(deviceOptions,x.key))return mbEdit(x);},mbRestart:()=>mbEdit({}),configure,inspect,registerScanner,scanInfo:()=>queueScan("info"),cancelScan:x=>queueScan("cancel",{id:x.id}),role:x=>editRole(x.pid),revoke:x=>revoke(x.pid),config:x=>editConfig(x.key),
   'day-detail':x=>go('home',{day:x.date,q:x.pid}),
+  'approve-ip':async()=>{
+    if(!await load())return;
+    const ip=data.hub?.pending;
+    if(!ip){toast('ไม่มี IP รออนุมัติ');return;}
+    if(!confirm('อนุมัติให้เครื่องสแกนส่งข้อมูลจาก IP '+ip+' ?\n\nกดตกลงเฉพาะเมื่อตรวจด้วย Wi-Fi โรงเรียน (ค้นคำว่า what is my ip) แล้วได้เลขตรงกัน'))return;
+    await rpc('network',{ip},token);
+    toast('อนุมัติแล้ว รอเครื่องเชื่อมต่อสักครู่');await load();
+  },
   copy:async()=>{try{await navigator.clipboard.writeText($('#f-invite').value);$('#modal [data-act="copy"]').textContent='คัดลอกแล้ว';}
     catch{$('#f-invite').select();message('#modal-error','เลือกข้อความแล้ว กรุณาคัดลอกรหัส');}},
   reveal:()=>{
