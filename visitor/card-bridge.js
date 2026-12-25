@@ -22,24 +22,35 @@ export async function listen({key,signal,onStatus,onEvent,fetcher=fetch,sleep=ms
   }
  }
 }
-let audio;
-// Browsers only allow sound after a tap, so the first tap wakes the audio for later automatic saves.
-export function wakeAudio(){
- try{const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return null;audio||=new Ctx();
-  // iPhone mutes web sounds in silent mode unless the page declares them as playback.
-  try{if(globalThis.navigator?.audioSession)globalThis.navigator.audioSession.type="playback"}catch{}
-  audio.resume?.()?.catch?.(()=>{});return audio}catch{return null}
+// Sounds are short WAV clips played by <audio> elements: on iPhone these keep working in silent mode
+// and while the camera is running, where Web Audio can be muted or left suspended.
+const RATE=22050;
+function wav(seconds,sample){
+ const n=Math.floor(RATE*seconds),view=new DataView(new ArrayBuffer(44+n*2));
+ const text=(at,t)=>{for(let i=0;i<t.length;i++)view.setUint8(at+i,t.charCodeAt(i))};
+ text(0,"RIFF");view.setUint32(4,36+n*2,true);text(8,"WAVEfmt ");view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);
+ view.setUint32(24,RATE,true);view.setUint32(28,RATE*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);text(36,"data");view.setUint32(40,n*2,true);
+ for(let i=0;i<n;i++)view.setInt16(44+i*2,Math.max(-1,Math.min(1,sample(i/RATE)))*32767,true);
+ return URL.createObjectURL(new Blob([view],{type:"audio/wav"}));
 }
+const tone=(hz,seconds)=>wav(seconds,t=>Math.sin(2*Math.PI*hz*t)*.35*Math.min(1,(seconds-t)*40));
 // A camera click: two very short bursts of noise, like a shutter opening and closing.
-function shutter(){
- const rate=audio.sampleRate,buffer=audio.createBuffer(1,Math.floor(rate*.14),rate),data=buffer.getChannelData(0);
- for(const start of [0,.085])for(let i=0,n=Math.floor(rate*.04),at=Math.floor(rate*start);i<n;i++)data[at+i]=(Math.random()*2-1)*Math.exp(-i/(rate*.008));
- const source=audio.createBufferSource(),g=audio.createGain();source.buffer=buffer;g.gain.value=.35;source.connect(g).connect(audio.destination);source.start();
+const click=()=>wav(.16,t=>[0,.085].reduce((sum,at)=>sum+(t>=at&&t<at+.045?(Math.random()*2-1)*Math.exp(-(t-at)*110):0),0)*.95);
+const clips={},players={};
+function clip(kind){return clips[kind]||=kind==="shutter"?click():kind==="silent"?wav(.02,()=>0):tone({read:660,saved:990,error:220}[kind]||660,kind==="error"?.45:.15)}
+function player(name){return players[name]||={el:new Audio(),ready:false}}
+// Browsers only allow sound after a tap, so a tap unlocks both players for later automatic saves.
+export function wakeAudio(){
+ try{
+  for(const name of ["shutter","notice"]){
+   const p=player(name);if(p.ready)continue;
+   p.el.src=clip("silent");p.el.play()?.then(()=>{p.ready=true}).catch(()=>{});
+  }
+ }catch{}
 }
 export function beep(kind){
  try{
-  if(!wakeAudio())return;
-  if(kind==="shutter")return shutter();
-  const o=audio.createOscillator(),g=audio.createGain();o.frequency.value={read:660,saved:990,error:220}[kind]||660;g.gain.value=.08;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+(kind==="error"?.45:.15));
+  const p=player(kind==="shutter"?"shutter":"notice");p.el.src=clip(kind);
+  p.el.play()?.then(()=>{p.ready=true}).catch(()=>{p.ready=false});
  }catch{}
 }
