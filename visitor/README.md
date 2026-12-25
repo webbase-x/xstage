@@ -109,3 +109,7 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 ## v1.9.3
 
 - เพิ่มฝ่ายได้ครั้งละหลายฝ่าย คั่นด้วย , (ข้ามชื่อซ้ำ)
+
+## v1.9.4
+
+- ลบฝ่ายได้ (เจ้าของ/ผู้ดูแล) ผู้รับพบในฝ่ายถูกลบด้วย ประวัติเดิมยังมีชื่อฝ่าย · SQL: backend/visitor_v194_department_delete.sql

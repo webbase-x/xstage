@@ -3,7 +3,7 @@ import * as Card from "./card-ocr.js?v=9";
 import * as Drive from "./drive.js?v=1";
 import * as Camera from "./camera-capture.js?v=4";
 import * as Reader from "./card-bridge.js?v=1";
-const APP_VERSION="v1.9.3";
+const APP_VERSION="v1.9.4";
 function deviceStorage(){try{return localStorage}catch{return null}}
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,dirty:false,pendingCard:null,reader:{abort:null,key:"",status:"connecting",settings:null},pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
@@ -559,7 +559,7 @@ function departmentsView(){
  const ds=state.data.departments||[],cs=state.data.contacts||[],ms=state.data.members.filter(m=>m.active);
  const memberOptions=(id)=>`<option value="">ไม่เชื่อมบัญชี (แจ้งเตือนผู้ติดตามฝ่าย)</option>${ms.map(m=>`<option value="${V(m.user_id)}" ${m.user_id===id?"selected":""}>${V(m.display_name)}</option>`).join("")}`;
  const deptOptions=(id)=>ds.map(d=>`<option value="${V(d.id)}" ${d.id===id?"selected":""}>${V(d.name)}${d.active?"":" (ปิด)"}</option>`).join("");
- const deptForm=(d={})=>`<form class="form" data-department="${V(d.id||"")}"><label>ชื่อฝ่าย<input name="name" required maxlength="${d.id?120:2000}" value="${V(d.name||"")}" placeholder="${d.id?"เช่น ฝ่ายบุคคล":"เช่น ฝ่ายบุคคล, ฝ่ายวิชาการ"}"></label>${d.id?"":'<p class="small muted">เพิ่มหลายฝ่ายพร้อมกันได้ คั่นด้วยเครื่องหมาย ,</p>'}${d.id?`<label class="small checkline"><input name="active" type="checkbox" ${d.active?"checked":""}>เปิดใช้งาน</label>`:""}<button class="${d.id?"subtle":"primary"} full">${d.id?"บันทึกฝ่าย":"เพิ่มฝ่าย"}</button></form>`;
+ const deptForm=(d={})=>`<form class="form" data-department="${V(d.id||"")}"><label>ชื่อฝ่าย<input name="name" required maxlength="${d.id?120:2000}" value="${V(d.name||"")}" placeholder="${d.id?"เช่น ฝ่ายบุคคล":"เช่น ฝ่ายบุคคล, ฝ่ายวิชาการ"}"></label>${d.id?"":'<p class="small muted">เพิ่มหลายฝ่ายพร้อมกันได้ คั่นด้วยเครื่องหมาย ,</p>'}${d.id?`<label class="small checkline"><input name="active" type="checkbox" ${d.active?"checked":""}>เปิดใช้งาน</label>`:""}<button class="${d.id?"subtle":"primary"} full">${d.id?"บันทึกฝ่าย":"เพิ่มฝ่าย"}</button>${d.id?`<button type="button" class="danger full" data-action="department-delete" data-value="${V(d.id)}">ลบฝ่าย</button>`:""}</form>`;
  const contactForm=(c={})=>`<form class="form" data-contact="${V(c.id||"")}"><label>ชื่อผู้รับพบ<input name="name" required maxlength="120" value="${V(c.name||"")}" placeholder="ชื่อ สกุล"></label><label>ฝ่าย<select name="department_id" required>${deptOptions(c.department_id)}</select></label><label>เชื่อมสมาชิก (ถ้ามี)<select name="user_id">${memberOptions(c.user_id)}</select></label>${c.id?`<label class="small checkline"><input name="active" type="checkbox" ${c.active?"checked":""}>เปิดใช้งาน</label>`:""}<button class="${c.id?"subtle":"primary"} full">${c.id?"บันทึกชื่อ":"เพิ่มชื่อผู้รับพบ"}</button></form>`;
  return `<main class="shell">${heading("ฝ่ายและผู้รับพบ","กำหนดจุดรับการติดต่อและรายชื่อบุคคลในหน่วยงาน")}<div class="grid equal"><section class="card stack"><h2>จัดการฝ่าย</h2>${deptForm()}${ds.map(d=>`<div class="hr"></div>${deptForm(d)}`).join("")}</section><section class="card stack"><h2>รายชื่อผู้รับพบ</h2>${ds.length?contactForm():"<p class='muted'>เพิ่มฝ่ายก่อนเพิ่มรายชื่อบุคคล</p>"}${cs.map(c=>`<div class="hr"></div>${contactForm(c)}`).join("")}</section></div></main>`;
 }
@@ -833,6 +833,12 @@ root.addEventListener("click",e=>{
   if(!s.configured){toast("ยังไม่ได้ใส่ OAuth Client บนเซิร์ฟเวอร์ Supabase จึงยังเชื่อมไม่ได้");break}
   const r=await driveCall("auth_url");location.assign(r.url);break}
  case"drive-disconnect":if(confirm("ยกเลิกการเชื่อม Google Drive? ไฟล์เดิมยังอยู่ใน Drive และจะไม่ถูกลบอัตโนมัติอีก")){await driveCall("disconnect");state.drive=null;await loadDrive();render()}break;
+ case"department-delete":{
+  const dept=(state.data.departments||[]).find(x=>x.id===v);if(!dept)break;
+  const people=(state.data.contacts||[]).filter(x=>x.department_id===v).length;
+  if(!confirm("ลบ “"+dept.name+"”?"+(people?"\nผู้รับพบในฝ่ายนี้ "+people+" รายชื่อจะถูกลบด้วย":"")+"\nประวัติผู้มาติดต่อเดิมยังอยู่ · ลบแล้วกู้คืนไม่ได้"))break;
+  const {error}=await client.rpc("visitor_department_delete",{p_org:state.org,p_id:v});if(error)throw error;
+  await reloadData();toast("ลบฝ่ายแล้ว");break}
  case"pass-close":state.viewPass=null;render();break;
  case"new-org":await switchTab("onboarding");break;
  case"back-org":await selectOrg(state.orgs[0].id);break;
