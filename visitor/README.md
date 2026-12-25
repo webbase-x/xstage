@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v2.4.2
+# X-Stage VISITOR · v2.4.3
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -168,3 +168,7 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 
 - มีเสียงชัตเตอร์เมื่อถ่ายบัตร ทั้งกดเองและอัตโนมัติ (ปิดได้ด้วยตัวเลือกเสียงเดิม)
 - ซ่อนบรรทัดชื่อกล้องที่กำลังใช้ และเอาข้อความให้วางบัตรในกรอบออก
+
+## v2.4.3
+
+- เปลี่ยนชื่อเมนู ถ่ายรูปบัตรอื่น เป็น ถ่ายรูปบัตร
