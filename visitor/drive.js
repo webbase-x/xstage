@@ -22,25 +22,35 @@ export function numberRows(lines){
  return rows.filter(r=>has13(r.items.sort((a,b)=>(a.bbox.x0||0)-(b.bbox.x0||0)).map(l=>l.text).join(" ")));
 }
 // Where a Thai ID card prints its 13-digit number, as a share of the upright card's height.
-export function numberBand(height){return {y:height*.05,height:height*.2}}
-// Full-width horizontal bands to paint black. Every picture is uploaded, by the organization's choice.
+export function numberBand(height,width=1000){return {x:width*.3,width:width*.65,y:height*.05,height:height*.2}}
+// Left and right edges of the digits in some lines, so only that part of the row is painted.
+// Words are used when OCR gives them, so a photo or a dotted rule on the same line stays visible.
+function span(lines,width,padding){
+ const boxes=lines.flatMap(l=>{const words=(l.words||[]).filter(w=>w?.bbox&&digits(w.text));return (words.length?words:[l]).map(w=>w.bbox)});
+ if(!boxes.length||!boxes.every(b=>Number.isFinite(b.x0)&&Number.isFinite(b.x1)))return {x:0,width};
+ const x=Math.max(0,Math.min(...boxes.map(b=>b.x0))-padding),right=Math.min(width,Math.max(...boxes.map(b=>b.x1))+padding);
+ return {x,width:right-x};
+}
+// Black boxes to paint over the digits. Every picture is uploaded, by the organization's choice.
 // When the text marks an ID card but the number row was not read, the usual place of the number is
 // painted as an estimate. Reading at least 10 of the 13 digits counts as finding the row.
-export function maskBands(lines,height){
+export function maskBands(lines,height,width=1000){
+ // A photo or emblem read as "digits" gives a very tall box; printed text on a card never is that tall.
+ lines=(lines||[]).filter(l=>!l?.bbox||l.bbox.y1-l.bbox.y0<=height*.15);
  const bands=[];
  const found=numberRows(lines);
  if(!found.length&&!(lines||[]).some(l=>l?.bbox&&digits(l.text)>=10)&&isIdCard(lines)){
   // The usual place is only guessed when the number's own label was not read either.
-  if(!(lines||[]).some(l=>l?.bbox&&/เลขประจำตัว|identificationnumber/i.test(compact(l.text))))bands.push(numberBand(height));
-  for(const l of lines||[]){const b=l?.bbox;if(b&&/ประจำตัว|identification/i.test(compact(l.text))){const h=b.y1-b.y0,y=Math.max(0,b.y0-h*.5);bands.push({y,height:Math.min(height,b.y1+h*2)-y})}}
+  if(!(lines||[]).some(l=>l?.bbox&&/เลขประจำตัว|identificationnumber/i.test(compact(l.text))))bands.push(numberBand(height,width));
+  for(const l of lines||[]){const b=l?.bbox;if(b&&/ประจำตัว|identification/i.test(compact(l.text))){const h=b.y1-b.y0,y=Math.max(0,b.y0-h*.5);bands.push({...span([{bbox:b}],width,h*.3),y,height:Math.min(height,b.y1+h*2)-y})}}
  }
  for(const line of lines||[]){
   const b=line?.bbox;if(!b)continue;
   if(digits(line.text)<4&&!religion.test(line.text)&&!address.test(line.text))continue;
   const h=b.y1-b.y0,y=Math.max(0,b.y0-h*.5),bottom=Math.min(height,b.y1+h*(address.test(line.text)?2:.5));
-  bands.push({y,height:bottom-y});
+  bands.push({...span([line],width,h*.3),y,height:bottom-y});
  }
  // A number split across several lines still gets its whole row painted.
- for(const r of found)if(!bands.some(b=>b.y<=r.y0&&b.y+b.height>=r.y1)){const h=r.y1-r.y0,y=Math.max(0,r.y0-h*.5);bands.push({y,height:Math.min(height,r.y1+h*.5)-y})}
+ for(const r of found)if(!bands.some(b=>b.y<=r.y0&&b.y+b.height>=r.y1)){const h=r.y1-r.y0,y=Math.max(0,r.y0-h*.5);bands.push({...span(r.items,width,h*.3),y,height:Math.min(height,r.y1+h*.5)-y})}
  return bands;
 }

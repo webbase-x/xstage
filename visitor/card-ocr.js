@@ -593,7 +593,7 @@ export async function recognizeCard(card,angle=0){
    try{
     if(!worker.setParameters)break;
     await timeout(worker.setParameters({tessedit_pageseg_mode:"11",tessedit_char_whitelist:whitelist}),5000);
-    lines.push(...ocrLines((await timeout(worker.recognize(upright),20000))?.data||{}).map(l=>({text:l.text,bbox:l.bbox,pass})));
+    lines.push(...ocrLines((await timeout(worker.recognize(upright),20000))?.data||{}).map(l=>({text:l.text,bbox:l.bbox,words:l.words,pass})));
    }catch{break}
   }
   return {canvas:upright,text:typeof data.text==="string"?data.text:"",lines};
