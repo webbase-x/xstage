@@ -23,9 +23,13 @@ export async function listen({key,signal,onStatus,onEvent,fetcher=fetch,sleep=ms
  }
 }
 let audio;
+// Browsers only allow sound after a tap, so the first tap wakes the audio for later automatic saves.
+export function wakeAudio(){
+ try{const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return null;audio||=new Ctx();audio.resume?.()?.catch?.(()=>{});return audio}catch{return null}
+}
 export function beep(kind){
  try{
-  const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;audio||=new Ctx();audio.resume?.();
+  if(!wakeAudio())return;
   const o=audio.createOscillator(),g=audio.createGain();o.frequency.value={read:660,saved:990,error:220}[kind]||660;g.gain.value=.08;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+(kind==="error"?.45:.15));
  }catch{}
 }

@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v2.1.0
+# X-Stage VISITOR · v2.2.0
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -145,3 +145,7 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 ## v2.1.0
 
 - หน้าประวัติ: เจ้าของและผู้ดูแลกด "ดูรูปบัตร" เพื่อเปิดรูปที่เก็บใน Google Drive · ต้อง deploy `visitor-drive` · ไม่ต้องรัน SQL
+
+## v2.2.0
+
+- มีเสียงเมื่อบันทึกสำเร็จทุกช่องทาง (เดิมเฉพาะเครื่องอ่านบัตร) และเสียงเตือนเมื่อไม่สำเร็จ · ปิดได้ที่ ตั้งค่า > เครื่องนี้ · ไม่ต้องรัน SQL หรือ deploy ฟังก์ชัน
