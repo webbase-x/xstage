@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v1.9.7
+# X-Stage VISITOR · v1.9.8
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -125,3 +125,7 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 ## v1.9.7
 
 - รายการจากการสแกน (กล้อง OCR และบัตรชิป) ของคนที่ยังไม่บันทึกออกจะไม่ถูกบันทึกซ้ำภายใน 24 ชั่วโมง ตรงกับ Bridge (แทนกติกา 2 นาทีของ v1.7.0) กรอกเองยังบันทึกได้ · SQL: backend/visitor_v197_duplicate_window.sql · ทดสอบ: backend/test_duplicate_window.sql
+
+## v1.9.8
+
+- ใช้ชื่อหน้า ปุ่ม และสถานะเดียวกันทุกหน้า · คำค้นในหน้าประวัติไม่หายเมื่อรีเฟรชอัตโนมัติ · สร้างไฟล์ Bridge ZIP ใหม่

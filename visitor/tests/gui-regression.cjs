@@ -16,7 +16,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
  const ctx=vm.createContext({HTMLFormElement:SyntheticForm,FormData:SyntheticFormData,crypto:{randomUUID:()=>require("node:crypto").randomUUID()},CONFIG:{appUrl:"https://webbase-x.github.io/xstage/visitor/",url:"https://example.test"},Card:cardMock,Camera,Reader,Drive,AbortController,document:doc,window:{addEventListener(){},print(){printCount++}},navigator:{userAgent:"Synthetic",platform:"Synthetic",maxTouchPoints:0},matchMedia:()=>({matches:false}),sessionStorage:store(dataStore),localStorage:store(local),location:{href:"https://webbase-x.github.io/xstage/visitor/"},history:{replaceState(){}},URL,URLSearchParams,Intl,setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,console});
  vm.runInContext(source+'\nstate.appReady=true;state.session=null;render();globalThis.test={departmentNames,settingsView,tryAutoSave,work,state,render,home,overview,checkin,nav,googleLogin,bootstrap,readEntry,checkoutUrl,parsePass,completeCheckout,checkoutDuration,cameraSettingsView,cameraOptions,saveCameraPreference,departmentsView,followPanel,destinationFields,setPanel,panelKeydown,setClient:v=>client=v};',ctx);
  const t=ctx.test,s=t.state;
- assert.match(root.innerHTML,/เสียบบัตรประชาชน/);assert.match(root.innerHTML,/ถ่ายรูปบัตรอื่น/);assert.match(root.innerHTML,/เข้าสู่ระบบด้วย Google/);assert.match(root.innerHTML,/VISITOR <small class="brand-version">v1\.9\.7<\/small>/);assert.doesNotMatch(root.innerHTML,/login-visual|checkin-form|ออกจากระบบ/);
+ assert.match(root.innerHTML,/เสียบบัตรประชาชน/);assert.match(root.innerHTML,/ถ่ายรูปบัตรอื่น/);assert.match(root.innerHTML,/เข้าสู่ระบบด้วย Google/);assert.match(root.innerHTML,/VISITOR <small class="brand-version">v1\.9\.8<\/small>/);assert.doesNotMatch(root.innerHTML,/login-visual|checkin-form|ออกจากระบบ/);
  // Public choices require Google, without accessing camera or card reader.
  let login=0;
  t.setClient({auth:{signInWithOAuth:async opt=>{assert.equal(opt.provider,"google");login++;return {error:null}}}});
@@ -28,7 +28,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
  s.session={user};s.org="tenant-a";s.orgs=[{id:"tenant-a",name:"หน่วยงานทดสอบ"}];s.data=makeData("owner");s.tab="home";t.render();
  assert.match(root.innerHTML,/หน้าบริการ/);assert.match(root.innerHTML,/ภาพรวม/);assert.match(root.innerHTML,/เสียบบัตรประชาชน/);assert.match(root.innerHTML,/ถ่ายรูปบัตรอื่น/);assert.match(root.innerHTML,/สมาชิก/);assert.match(root.innerHTML,/ตั้งค่า/);
  const headerOnly=root.innerHTML.split("</header>")[0];
- assert.match(headerOnly,/VISITOR <small class="brand-version">v1\.9\.7<\/small>/);assert.match(headerOnly,/id="menu-trigger"/);assert.match(headerOnly,/id="profile-trigger"/);
+ assert.match(headerOnly,/VISITOR <small class="brand-version">v1\.9\.8<\/small>/);assert.match(headerOnly,/id="menu-trigger"/);assert.match(headerOnly,/id="profile-trigger"/);
  assert.doesNotMatch(headerOnly,/ออกจากระบบ|org-switch|data-value="history"/);
  assert.match(root.innerHTML,/id="menu-panel".*?hidden/s);assert.match(root.innerHTML,/id="profile-panel".*?hidden/s);
  assert.match(root.innerHTML,/id="org-switch"/);assert.match(root.innerHTML,/บัญชีของฉัน/);assert.match(root.innerHTML,/ออกจากระบบ/);
@@ -122,7 +122,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
   const calls=[];let dup=false;
   const data=makeData("owner");data.org={id:"tenant-a",name:"Test",auto_print:false,require_recipient:false};
   s.session={user};s.org="tenant-a";s.data=data;s.tab="service-settings";t.render();assert.match(t.nav(),/data-value="service-settings"/);
-  assert.match(root.innerHTML,/ตั้งค่าการให้บริการ/);assert.doesNotMatch(root.innerHTML.match(/id="flow-preview"[^>]*>.*?<\/div>/)[0],/ข้อมูลที่ติดต่อ|รับใบผ่าน/);
+  assert.match(root.innerHTML,/ตั้งค่าการให้บริการ/);assert.doesNotMatch(root.innerHTML.match(/id="flow-preview"[^>]*>.*?<\/div>/)[0],/เลือกผู้รับพบ|รับใบผ่าน/);
   s.tab="home";t.render();assert.match(root.innerHTML,/เลือกวิธียืนยันตัวตนเพื่อลงทะเบียน/);assert.match(root.innerHTML,/<b>2<\/b><span>บันทึก<\/span>/);assert.doesNotMatch(root.innerHTML,/<b>3<\/b>/);
   s.tab="checkin";s.entryMethod="smartcard";s.source="SMARTCARD";s.draft={};t.render();
   assert.doesNotMatch(root.innerHTML,/name="recipient_id"|บันทึกและพิมพ์/);assert.match(root.innerHTML,/บันทึกข้อมูล<\/button>/);

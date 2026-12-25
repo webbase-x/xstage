@@ -280,7 +280,7 @@ def main():
         tray = pystray.Icon("visitor-bridge", icon_image, "X-Stage VISITOR Bridge", menu)
 
         def attention():
-            tray.notify("อ่านบัตรแล้ว กรุณาเลือกผู้เข้าพบ", "X-Stage VISITOR")
+            tray.notify("อ่านบัตรแล้ว กรุณาเลือกผู้รับพบ", "X-Stage VISITOR")
             webbrowser.open(APP_URL)
 
         core.attention = attention
