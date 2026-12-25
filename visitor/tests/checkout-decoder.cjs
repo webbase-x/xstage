@@ -1,5 +1,6 @@
 /* Real pinned jsQR decoder with synthetic QR pixel buffers; no camera or network. */
-const assert=require("node:assert/strict"),jsQR=require("../assets/qr/jsqr-1.4.0.js"),fixtures=require("./checkout-qr-fixtures.json");
+const assert=require("node:assert/strict"),// The repository is "type":"module", so require() cannot load the UMD bundle; evaluate it as CommonJS.
+ jsQR=(()=>{const module={exports:{}};new Function("module","exports",require("node:fs").readFileSync(require("node:path").join(__dirname,"../assets/qr/jsqr-1.4.0.js"),"utf8"))(module,module.exports);return module.exports})(),fixtures=require("./checkout-qr-fixtures.json");
 const org="00000000-0000-4000-8000-000000000001";
 const expected={url:"https://webbase-x.github.io/xstage/visitor/#checkout=EEEEEE2222&org="+org,legacy:"EEEEEE2222",foreign:"https://webbase-x.github.io/xstage/visitor/#checkout=EEEEEE2222&org=00000000-0000-4000-8000-000000000002"};
 for(const [kind,matrix] of Object.entries(fixtures)){

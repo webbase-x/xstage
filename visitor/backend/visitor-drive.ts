@@ -46,7 +46,7 @@ async function upload(token:string,folder:string,name:string,type:string,data:Ui
 const remove=(token:string,id:string)=>google("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(id),{method:"DELETE",headers:{Authorization:"Bearer "+token}});
 // Second line of defence; the browser redacts first. Keep in step with drive.js.
 export function redact(raw:string){
- return String(raw||"").split("\n").filter(l=>!/ศาสนา|religion|พุทธ(?!ศักราช)|อิสลาม|คริสต/i.test(l)).join("\n").replace(/(?:[0-9๐-๙][\s.\-–—\/]*){4,}/g,"[ตัดเลข] ").slice(0,4000);
+ return String(raw||"").split("\n").filter(l=>!/ศาสนา|religion|พุทธ(?!ศักราช)|อิสลาม|คริสต|ที่อยู่|address/i.test(l)).join("\n").replace(/(?:[0-9๐-๙][\s.\-–—\/]*){4,}/g,"[ตัดเลข] ").slice(0,4000);
 }
 const jpeg=(v:unknown)=>{if(typeof v!=="string"||!v.startsWith("/9j/")||v.length>2000000||!/^[A-Za-z0-9+/=]+$/.test(v))return null;return unb64(v)};
 const redirect=(q:string)=>new Response(null,{status:302,headers:{Location:APP+"?drive="+q,"Cache-Control":"no-store"}});
