@@ -269,3 +269,10 @@ body.app-panel-open{overflow:hidden;overscroll-behavior:none}
 .history-item{display:grid;gap:6px}.card-view{width:min(94vw,640px);border:0;border-radius:16px;padding:16px}.card-view::backdrop{background:rgba(8,20,40,.7)}.card-view img{display:block;width:100%;margin-bottom:12px;border-radius:10px}
 /* Card camera: the picture grows until the card guide fills the preview. */
 .camera .camera-preview video.card-video{position:absolute;left:50%;top:50%;width:100%;height:100%;max-width:none;max-height:none;transform:translate(-50%,-50%)}
+/* Shutter flash and the result shown on the camera screen. */
+.camera-flash{position:fixed;inset:0;z-index:60;background:#fff;pointer-events:none;animation:camera-flash .4s ease-out forwards}
+@keyframes camera-flash{from{opacity:.95}to{opacity:0}}
+.camera-result{position:absolute;left:12px;right:12px;bottom:12px;z-index:3;margin:0;padding:12px;border-radius:12px;background:#14663a;color:#fff;font-size:18px;text-align:center}
+.camera-result.warning{background:#8a5a00}
+.camera-icon.torch svg{display:block;margin:auto}
+.camera-icon.torch[aria-pressed="true"]{background:#f4c84a;color:#111821}

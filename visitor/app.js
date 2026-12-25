@@ -2,8 +2,8 @@ import {CONFIG} from "./config.js";
 import * as Card from "./card-ocr.js?v=9";
 import * as Drive from "./drive.js?v=3";
 import * as Camera from "./camera-capture.js?v=4";
-import * as Reader from "./card-bridge.js?v=3";
-const APP_VERSION="v2.4.3";
+import * as Reader from "./card-bridge.js?v=4";
+const APP_VERSION="v2.5.0";
 function deviceStorage(){try{return localStorage}catch{return null}}
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,dirty:false,pendingCard:null,reader:{abort:null,key:"",status:"connecting",settings:null},pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
@@ -751,10 +751,10 @@ async function openCamera({waitClear=false}={}){
  currentDraft();stopCamera();
  const s=document.getElementById("camera-slot");if(!s||!navigator.mediaDevices?.getUserMedia){toast("อุปกรณ์นี้ไม่รองรับกล้อง");return}
  const session={video:null,guide:null,canvas:null,gate:null,timer:null,waitClear,clearFrames:0};state.cardCameraSession=session;
- s.innerHTML=`<section class="camera" aria-label="กล้องถ่ายรูปบัตร"><div class="camera-top"><button type="button" class="camera-icon" data-action="camera-close" aria-label="ปิดกล้อง">×</button><h2>ถ่ายรูปบัตร</h2><button type="button" class="camera-icon torch" data-action="camera-torch" aria-label="ไฟฉาย" aria-pressed="false" hidden>☀</button></div><p class="small" id="card-orientation-hint">วางบัตรให้เต็มกรอบ · หากถือมือถือแนวตั้ง ให้หันด้านบนของบัตรไปทางขวา →</p><div class="camera-preview"><video class="card-video" autoplay muted playsinline></video><div class="camera-guide"><svg viewBox="0 0 320 202" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M32 2H2v30 M288 2h30v30 M318 170v30h-30 M32 200H2v-30" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M150 101h20 M160 91v20" stroke="white" stroke-opacity=".45"/></svg></div></div><p id="card-active-camera" class="small" role="status">กำลังเลือกกล้อง…</p><p id="card-auto-status" class="small" role="status">กำลังเปิดกล้อง…</p><div class="camera-toolbar"><button type="button" class="shutter" data-action="capture" disabled aria-label="ถ่ายภาพ"><span></span></button></div></section>`;
+ s.innerHTML=`<section class="camera" aria-label="กล้องถ่ายรูปบัตร"><div class="camera-top"><button type="button" class="camera-icon" data-action="camera-close" aria-label="ปิดกล้อง">×</button><h2>ถ่ายรูปบัตร</h2><button type="button" class="camera-icon torch" data-action="camera-torch" aria-label="ไฟฉาย" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10v4l-2 3v10a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V10L7 7z M7 7h10 M12 13v3"/></svg></button></div><p class="small" id="card-orientation-hint">วางบัตรให้เต็มกรอบ · หากถือมือถือแนวตั้ง ให้หันด้านบนของบัตรไปทางขวา →</p><div class="camera-preview"><video class="card-video" autoplay muted playsinline></video><div class="camera-guide"><svg viewBox="0 0 320 202" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M32 2H2v30 M288 2h30v30 M318 170v30h-30 M32 200H2v-30" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M150 101h20 M160 91v20" stroke="white" stroke-opacity=".45"/></svg></div></div><p id="card-active-camera" class="small" role="status">กำลังเลือกกล้อง…</p><p id="card-auto-status" class="small" role="status">กำลังเปิดกล้อง…</p><div class="camera-toolbar"><button type="button" class="shutter" data-action="capture" disabled aria-label="ถ่ายภาพ"><span></span></button></div></section>`;
 
  // Prepare the models while permission and framing are in progress.
- state.ocrPreparation=recordName()&&driveConfig().ocr_enabled!==false?Card.prepareLocalOcr():null;state.portraitPreparation=cropPortrait()?Card.preparePortrait():null;
+ prepareCardModels();
  try{
   const result=await requestDeviceCamera("card"),{stream}=result;
   if(!s.isConnected||state.cardCameraSession!==session){stream.getTracks().forEach(t=>t.stop());return}
@@ -775,12 +775,16 @@ async function nextVisitor(method,message,print){
 }
 async function capture(){
  const video=document.querySelector("#camera-slot video");if(!video?.videoWidth)return;currentDraft();let card;
+ // When nothing has to be chosen by hand, the card is saved without leaving the camera screen.
+ const session=state.cardCameraSession,inPlace=!!session&&!needRecipient()&&(!recordName()||driveConfig().ocr_enabled!==false);
  const ocrPrepared=state.ocrPreparation,portraitPrepared=state.portraitPreparation;state.ocrPreparation=null;state.portraitPreparation=null;
  try{
-  card=Card.captureVideo(video,true);sound("shutter");stopCamera();clearCardCapture();state.cardCapture=card;
+  card=Card.captureVideo(video,true);sound("shutter");flash();
+  if(inPlace){video.pause?.();stopCardAuto()}else stopCamera();
+  clearCardCapture();state.cardCapture=card;
   // Original card pixels stay in RAM while this form is active; never in
   // markup, storage or network requests. Only a small portrait is displayed.
-  state.face="";const info=document.getElementById("ocr-status"),progress=t=>{if(info)info.textContent=t};
+  state.face="";const info=document.getElementById(inPlace?"card-auto-status":"ocr-status"),progress=t=>{if(info)info.textContent=t};
   let r={name:"",angle:undefined,boxes:[],status:"ระบบ OCR ประมวลผลไม่สำเร็จ",code:"ocr_error"},portrait={photo:"",method:"none"};
   if(!recordName())r.status="ถ่ายบัตรแล้ว · ไม่บันทึกชื่อ";else if(driveConfig().ocr_enabled===false)r.status="ปิดการอ่าน OCR ในตั้งค่า · กรุณากรอกชื่อ";else{progress("กำลังอ่านชื่อ–สกุลจากบัตร…");try{r=await Card.scanLocalText(card,progress,{preferredAngle:Card.angles(card)[0],prepared:ocrPrepared})}catch{}}
   if(state.cardCapture!==card)return;
@@ -795,9 +799,45 @@ async function capture(){
   // Do not restart a full OCR cycle automatically. The first cycle
   // already tried likely orientations and name rows within a time budget.
   // Keep the image and offer the existing one-tap reread only if needed.
+  if(inPlace){
+   if(state.cardCameraSession!==session)return;
+   if(!recordName()||r.name&&Card.cardInputSafe(r.name)){await saveInPlace(session,r.name,portrait.photo);return}
+   stopCamera();
+  }
   setDraft(r.name,portrait.photo,"OCR");state.autoSave=!!r.name||!recordName();
   toast(!recordName()||!cropPortrait()?(r.name?"อ่านชื่อแล้ว":"ถ่ายบัตรแล้ว"):portrait.photo?(r.name?"อ่านชื่อและครอปรูปจากบัตรแล้ว":"ครอปรูปจากบัตรแล้ว · สามารถกรอกชื่อเองได้"):(r.name?"อ่านชื่อแล้ว · สามารถค้นหารูปจากภาพเดิมได้":"ไม่พบชื่อหรือรูปที่ชัดเจน สามารถกรอกชื่อเองได้"));
  }catch{stopCamera();if(state.cardCapture===card)clearCardCapture();else Card.release(card);toast("อ่านบัตรไม่สำเร็จ สามารถกรอกชื่อเองได้")}finally{ocrPrepared?.dispose();portraitPrepared?.dispose()}
+}
+function flash(){
+ const f=document.createElement("div");f.className="camera-flash";f.setAttribute("aria-hidden","true");document.body.append(f);setTimeout(()=>f.remove(),450);
+}
+function prepareCardModels(){
+ state.ocrPreparation=recordName()&&driveConfig().ocr_enabled!==false?Card.prepareLocalOcr():null;state.portraitPreparation=cropPortrait()?Card.preparePortrait():null;
+}
+async function saveInPlace(session,name,face){
+ const d=currentDraft(),visitor=recordName()?Card.normalizeVisitorName(name):NO_NAME;
+ const payload={visitor_name:visitor,purpose:String(d.purpose??"").trim()||"ไม่ระบุ",vehicle_plate:d.vehicle_plate||"",department_id:null,contact_id:null,recipient_id:null,request_id:crypto.randomUUID(),source:"OCR",auto:recordName()};
+ const status=document.getElementById("card-auto-status");if(status)status.textContent="กำลังบันทึก…";
+ let r;try{r=await rpc("checkin",state.org,payload)}catch(e){
+  // Keep the same request id so saving again from the form cannot create a second visit.
+  stopCamera();state.draft.request_id=payload.request_id;setDraft(recordName()?visitor:"",face,"OCR");sound("error");toast(msg(e));return
+ }
+ if(!r.duplicate&&!r.existing){sound("saved");sendToDrive(r.id,keepForDrive(face))}else sound("error");
+ state.draft={};state.face="";state.source="MANUAL";clearCardCapture();
+ const message=r.duplicate?"ยังไม่ได้บันทึกออก (ใบผ่าน "+r.pass_no+") ไม่บันทึกซ้ำ":"บันทึกแล้ว · ใบผ่าน "+r.pass_no;
+ try{await reloadData(false)}catch{}
+ showResult(message,!!r.duplicate);
+ if(!r.duplicate&&autoPrint())printPass(state.data.visits.find(v=>v.id===r.id)||{...payload,id:r.id,pass_no:r.pass_no,recipient_name:"ไม่ระบุ",checked_in_at:new Date().toISOString()},face);
+ if(state.cardCameraSession!==session)return;
+ session.video.play?.()?.catch?.(()=>{});prepareCardModels();
+ if(status)status.textContent="";
+ // The same card is usually still in view; wait for it to leave before the next automatic shot.
+ session.waitClear=true;session.clearFrames=0;startCardAuto(session);
+}
+function showResult(text,warning){
+ const box=document.querySelector("#camera-slot .camera-preview");if(!box){toast(text);return}
+ box.querySelector(".camera-result")?.remove();
+ const el=document.createElement("p");el.className="camera-result"+(warning?" warning":"");el.setAttribute("role","status");el.textContent=(warning?"! ":"✓ ")+text;box.append(el);setTimeout(()=>el.remove(),4000);
 }
 async function recropPortrait(){
  const card=state.cardCapture;if(!card||!staff()||state.tab!=="checkin")return;

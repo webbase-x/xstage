@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v2.4.3
+# X-Stage VISITOR · v2.5.0
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -172,3 +172,8 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 ## v2.4.3
 
 - เปลี่ยนชื่อเมนู ถ่ายรูปบัตรอื่น เป็น ถ่ายรูปบัตร
+
+## v2.5.0
+
+- ถ่ายแล้วบันทึกในหน้ากล้องเดียว เมื่อไม่ต้องเลือกผู้รับพบและได้ข้อมูลครบ (ถ้าอ่านชื่อไม่ได้หรือต้องเลือกผู้รับพบ จะเปิดฟอร์มเหมือนเดิม)
+- แฟลชและเสียงชัตเตอร์ตอนถ่าย เปลี่ยนไอคอนปุ่มไฟเป็นไฟฉาย
