@@ -1016,7 +1016,7 @@ async function mbPage({index}){
  if(['5','10'].includes(index))tools+=btn('mbPage','ส่งออกรายชื่อและสิทธิ์ CSV','users','wide','data-index="1"');
  if(['2','12','13'].includes(index))tools+=deviceHealth(c);
  if(index==='9'||index==='12')tools+=localTest(index);
- if(index==='5'&&c.enabled)tools+='<div class="buttons">'+btn('scanInfo','อ่านข้อมูลเครื่องใหม่','refresh','quiet')+btn('mbPage','อ่านรายชื่อจากเครื่อง','users','quiet','data-index="1"')+toolButton('clearlog')+toolButton('revokeadmin')+scanBtn('inspect','ติดตามคำสั่ง',sn)+'</div>';
+ if(index==='5'&&c.enabled)tools+='<div class="buttons">'+btn('scanInfo','อ่านข้อมูลเครื่องใหม่','refresh','quiet')+btn('mbPage','อ่านรายชื่อจากเครื่อง','users','quiet','data-index="0"')+toolButton('clearlog')+toolButton('revokeadmin')+scanBtn('inspect','ติดตามคำสั่ง',sn)+'</div>';
  if(index==='2')tools+=scanBtn('configure','การรับข้อมูลของ TimeFlow',sn);
  if(['2','3','5','8','10','11','12','13'].includes(index)){
   tools+='<div class="buttons">'+(['2','3','12'].includes(index)?toolButton('resync'):'')+toolButton('sendnew')+toolButton('auditday')+'</div>';
