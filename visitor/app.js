@@ -3,7 +3,7 @@ import * as Card from "./card-ocr.js?v=9";
 import * as Drive from "./drive.js?v=3";
 import * as Camera from "./camera-capture.js?v=4";
 import * as Reader from "./card-bridge.js?v=2";
-const APP_VERSION="v2.3.0";
+const APP_VERSION="v2.4.0";
 function deviceStorage(){try{return localStorage}catch{return null}}
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,dirty:false,pendingCard:null,reader:{abort:null,key:"",status:"connecting",settings:null},pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
@@ -723,6 +723,13 @@ function startCardAuto(session){
     const scale=Math.min(1,320/Math.max(v.videoWidth,v.videoHeight)),w=Math.round(v.videoWidth*scale),h=Math.round(v.videoHeight*scale);
     if(session.canvas.width!==w||session.canvas.height!==h){session.canvas.width=w;session.canvas.height=h;session.gate.reset()}
     ctx.drawImage(v,0,0,w,h);const frame=ctx.getImageData(0,0,w,h),g=Card.guideSize(w,h),match=Camera.inspectCardFrame(frame.data,w,h,g);
+    // After a save the same card is often still in view; arm again only once it has left the frame.
+    if(session.waitClear){
+     session.clearFrames=match.ready||match.soft||match.reason==="quality"?0:session.clearFrames+1;
+     if(session.clearFrames>=4){session.waitClear=false;session.gate.reset()}
+     if(status)status.textContent=session.waitClear?"นำบัตรเดิมออก แล้ววางบัตรคนถัดไป":"วางบัตรให้ขอบอยู่ในกรอบ";
+     session.timer=setTimeout(tick,190);return;
+    }
     const result=session.gate.update(match,Date.now());
     if(guide)guide.classList.toggle("auto-ready",match.ready);
     if(status)status.textContent=result.capture?"กำลังถ่ายบัตร…":match.ready||match.soft?"พบบัตรแล้ว · กำลังจะถ่าย":(match.reason==="quality"?"ภาพไม่ชัด ลองถอยบัตรออกจากกล้องเล็กน้อยหรือเพิ่มแสง":"วางบัตรให้ขอบอยู่ในกรอบ");
@@ -740,10 +747,10 @@ function updateCardCaptureMode(){
  if(status)status.textContent=state.cameraPrefs.mode==="auto"?"วางบัตรให้ขอบอยู่ในกรอบ":"กดปุ่มถ่ายภาพเมื่อบัตรอยู่ในกรอบ";
  if(c&&state.cameraPrefs.mode==="auto")startCardAuto(c)
 }
-async function openCamera(){
+async function openCamera({waitClear=false}={}){
  currentDraft();stopCamera();
  const s=document.getElementById("camera-slot");if(!s||!navigator.mediaDevices?.getUserMedia){toast("อุปกรณ์นี้ไม่รองรับกล้อง");return}
- const session={video:null,guide:null,canvas:null,gate:null,timer:null};state.cardCameraSession=session;
+ const session={video:null,guide:null,canvas:null,gate:null,timer:null,waitClear,clearFrames:0};state.cardCameraSession=session;
  s.innerHTML=`<section class="camera" aria-label="กล้องถ่ายรูปบัตร"><div class="camera-top"><button type="button" class="camera-icon" data-action="camera-close" aria-label="ปิดกล้อง">×</button><h2>ถ่ายรูปบัตรอื่น</h2><button type="button" class="camera-icon torch" data-action="camera-torch" aria-label="ไฟฉาย" aria-pressed="false" hidden>☀</button></div><p class="small" id="card-orientation-hint">วางบัตรให้เต็มกรอบ · หากถือมือถือแนวตั้ง ให้หันด้านบนของบัตรไปทางขวา →</p><div class="camera-preview"><video autoplay muted playsinline></video><div class="camera-guide"><svg viewBox="0 0 320 202" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M32 2H2v30 M288 2h30v30 M318 170v30h-30 M32 200H2v-30" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M150 101h20 M160 91v20" stroke="white" stroke-opacity=".45"/></svg></div></div><p id="card-active-camera" class="small" role="status">กำลังเลือกกล้อง…</p><p id="card-auto-status" class="small" role="status">กำลังเปิดกล้อง…</p><div class="camera-toolbar"><button type="button" class="shutter" data-action="capture" disabled aria-label="ถ่ายภาพ"><span></span></button><span class="camera-manual-label">กดถ่ายเองได้เสมอ</span></div></section>`;
 
  // Prepare the models while permission and framing are in progress.
@@ -759,6 +766,12 @@ async function openCamera(){
   if(typeof ResizeObserver!=="undefined"){state.cameraObserver=new ResizeObserver(sync);state.cameraObserver.observe(v)}
   rememberCamera("card",result);s.querySelector("#card-active-camera").textContent=cameraStatus(result);refreshCameras().catch(()=>{});updateCardCaptureMode();
  }catch(e){if(state.cardCameraSession===session){cameraQueue.stop();state.camera=null;state.ocrPreparation?.dispose();state.portraitPreparation?.dispose();state.ocrPreparation=null;state.portraitPreparation=null;s.querySelector("#card-active-camera").textContent=cameraFailure(e);s.querySelector("#card-auto-status").textContent="เปลี่ยนกล้องได้ที่เมนูตั้งค่า หรือปิดเพื่อกรอกชื่อเอง"}}
+}
+// The next visitor starts with the same method as the one just saved.
+async function nextVisitor(method,message,print){
+ state.entryMethod=method;state.tab=method?"checkin":"home";render();toast(message);if(print)print();
+ if(method==="camera")await openCamera({waitClear:true});
+ else if(method==="manual")document.querySelector('#checkin-form [name="visitor_name"]')?.focus();
 }
 async function capture(){
  const video=document.querySelector("#camera-slot video");if(!video?.videoWidth)return;currentDraft();let card;
@@ -879,12 +892,13 @@ root.addEventListener("submit",e=>{
  const payload={visitor_name:d.visitor_name,purpose:d.purpose,vehicle_plate:d.vehicle_plate,department_id:dept,contact_id:contact,recipient_id:contact?null:chosen||null,request_id:requestID,source:state.source,auto:state.source!=="MANUAL"&&recordName()};
  const r=await rpc("checkin",state.org,payload);
  if(!r.duplicate&&!r.existing){sound("saved");sendToDrive(r.id,keepForDrive(face))}else sound("error");
+ const method=state.entryMethod;
  state.draft={};state.face="";state.source="MANUAL";stopCamera();clearCardCapture();
- if(r.duplicate){await reloadData(false);state.entryMethod=null;state.tab="home";render();toast("บุคคลนี้ยังไม่ได้บันทึกออก (ใบผ่าน "+r.pass_no+") ไม่บันทึกซ้ำ");break}
+ if(r.duplicate){await reloadData(false);await nextVisitor(method,"บุคคลนี้ยังไม่ได้บันทึกออก (ใบผ่าน "+r.pass_no+") ไม่บันทึกซ้ำ");break}
  const hasDestination=!!(dept||chosen),print=autoPrint();
  let sent;if(hasDestination)try{sent=await api("notify",state.org,{visit_id:r.id})}catch{toast("บันทึกแล้ว แต่ยังไม่ยืนยันการแจ้งเตือน สามารถส่งซ้ำจากประวัติได้")}
  await reloadData(false);const v=state.data.visits.find(v=>v.id===r.id)||{...d,id:r.id,pass_no:r.pass_no,recipient_name:(state.data.contacts||[]).find(c=>c.id===contact)?.name||state.data.members.find(m=>m.user_id===d.recipient_id)?.display_name||(state.data.departments||[]).find(x=>x.id===dept)?.name||"ไม่ระบุ",department_name:(state.data.departments||[]).find(x=>x.id===dept)?.name,checked_in_at:new Date().toISOString()};
- state.entryMethod=null;state.tab="home";render();toast(sent?"บันทึกแล้ว · ตรวจสถานะการแจ้งเตือนในรายการ":"บันทึกแล้ว · ใบผ่าน "+r.pass_no+" · พร้อมรับคนถัดไป");if(print)printPass(v,face);break}
+ await nextVisitor(method,sent?"บันทึกแล้ว · ตรวจสถานะการแจ้งเตือนในรายการ":"บันทึกแล้ว · ใบผ่าน "+r.pass_no+" · พร้อมรับคนถัดไป",print?()=>printPass(v,face):null);break}
  case"checkout-form":{const parsed=parsePass(d.pass_no);if(!parsed){toast("เลขใบผ่านหรือ QR ไม่ถูกต้อง หรือเป็นของหน่วยงานอื่น");return}await completeCheckout(parsed.pass,parsed.org);break}
  case"invite-form":{state.invite=await rpc("create_invite",state.org,{role:d.role,days:Number(d.days)});state.invites=await rpc("invites");render();toast("สร้างลิงก์เชิญและ QR แล้ว");break}
  case"follow-form":await rpc("follow_departments",state.org,{department_ids:new FormData(f).getAll("departments")});await reloadData();toast("บันทึกฝ่ายที่รับแจ้งเตือนแล้ว");break;
