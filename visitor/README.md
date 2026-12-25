@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v2.2.0
+# X-Stage VISITOR · v2.3.0
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -149,3 +149,9 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 ## v2.2.0
 
 - มีเสียงเมื่อบันทึกสำเร็จทุกช่องทาง (เดิมเฉพาะเครื่องอ่านบัตร) และเสียงเตือนเมื่อไม่สำเร็จ · ปิดได้ที่ ตั้งค่า > เครื่องนี้ · ไม่ต้องรัน SQL หรือ deploy ฟังก์ชัน
+
+## v2.3.0
+
+- เมื่อเปิด OCR เลือกได้ว่าจะบันทึกชื่อ หรือบันทึกข้อความทั้งหมด
+- พิมพ์ทันทีโดยไม่มีหน้าต่างยืนยันบน Windows: `downloads/VISITOR-print-now.bat` (Chrome/Edge `--kiosk-printing`, โปรไฟล์แยก ต้องเข้าสู่ระบบและจับคู่ Bridge ใหม่ครั้งแรก)
+- ไม่ต้องรัน SQL หรือ deploy ฟังก์ชัน
