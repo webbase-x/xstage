@@ -64,8 +64,18 @@ const clean=s=>String(s??"").normalize("NFC").replace(/<[^>]*>/g," ").replace(/[
 const spaces=s=>s.replace(/[\s\u00a0]+/g," ").trim();
 export function hasIdentifier(s){return /(?:[0-9๐-๙][\s.\-–—]*){13,}/u.test(String(s??""))}
 function trimName(s){return spaces(s.split(stopRE)[0].replace(/^[\s:：-]+|[\s:：,.;-]+$/g,""))}
+const positionRE=/ช[ัํ]?\s*[าำ]?นาญการ|พ[ิี]?เศษ|เชี่ยวชาญ|เทศมนตรี|ผู้อำนวยการ|ตำแหน/u;
+// "ชื่อ" as OCR misreads it over a dotted form line, only when a title follows. Anything before
+// it on the line is noise from the photo or seal.
+const misreadLabel=/(?:^|[\s|;.…])(?:ชื่อ|ชื้อ|ชือ|ซื่อ|ซื้อ|ซือ|ข้อ|ชอ)[\s.…:_-]*(?=(?:นาย|นาง|น\s*\.\s*ส|เด็ก|ด\s*\.\s*[ชญ]))/u;
+// Title, first name and surname; stray marks OCR adds after them are dropped.
+function labelledName(line){
+ const rest=line.slice(line.search(misreadLabel)).replace(misreadLabel,"").split(/[^ก-๙\s.]/u)[0];
+ const {titles,rest:body}=consumeTitles(spaces(rest));
+ return [...titles,...body.split(/\s+/).slice(0,2)].join(" ");
+}
 function validName(s){
- if(officeRE.test(s))return "";
+ if(officeRE.test(s)||positionRE.test(s)||/[()]/.test(s))return "";
  let value=trimName(s);if(!value||privateRE.test(value)||headerRE.test(value)||officeRE.test(value)||hasIdentifier(value)||value.length>120)return "";
  const {titles,rest}=consumeTitles(value);
  let parts=rest.split(/\s+/);
@@ -84,12 +94,14 @@ const isThai=s=>/[ก-๙]/u.test(s);
 const safeLine=s=>s&&!privateRE.test(s)&&!headerRE.test(s)&&!officeRE.test(s)&&!noiseRE.test(s)&&!/[0-9๐-๙@]/u.test(s);
 const oneWord=s=>safeLine(s)&&wordRE.test(s)&&s.length>=2;
 function rankText(raw,preferThai=false){
- const lines=clean(raw).split("\n").map(spaces).filter(Boolean);
+ // Dotted form lines are not part of a name.
+ const lines=clean(raw).split("\n").map(l=>spaces(l.replace(/[.…·_]{2,}/g," "))).filter(Boolean);
  const candidates=[];
  const add=(value,score,evidence)=>{const name=validName(value);if(name)candidates.push({name,score:score+(isThai(name)?4:0),evidence,prefix:detectNamePrefix(name).prefix})};
  const first=[],last=[];
  for(let i=0;i<lines.length;i++){
   const line=lines[i];if(officeRE.test(line))continue;
+  if(misreadLabel.test(line)&&!fullLabel.test(line)&&validName(labelledName(line))){add(labelledName(line),101,"name-label");continue}
   if(fullLabel.test(line)){
    const rest=line.replace(fullLabel,"");add(rest,110,"full-label");
    if(!validName(rest)&&safeLine(lines[i+1])){add(rest+" "+lines[i+1],104,"full-label");if(!validName(rest+" "+lines[i+1])&&oneWord(lines[i+2]||""))add(rest+" "+lines[i+1]+" "+lines[i+2],100,"full-label")}
@@ -140,6 +152,8 @@ export function readVisitorName(raw){
   const possible=[...new Set(lines.filter(safeLine).map(validName).filter(v=>v&&isThai(v)&&v.split(/\s+/).length===2&&v.split(/\s+/).every(w=>w.length>=3)))];
   if(possible.length===1)name=possible[0];
  }
+ // On a card with a signatory, a name without a title is too easily the signatory or OCR noise.
+ if(name&&!detectNamePrefix(name).found&&/ผู้ออกบัตร|เทศมนตรี|ลายมือชื/u.test(raw))name="";
  return {name,text:name,score:name?50:0,evidence:name?"unlabelled":"none",prefix:name?detectNamePrefix(name).prefix:""};
 }
 export const normalizeVisitorName=raw=>spaces(clean(raw));
@@ -229,6 +243,20 @@ function prepareResource(start,close){
 export function prepareLocalOcr(){
  return prepareResource(()=>startOcrWorker(()=>{}),r=>r.worker?.terminate());
 }
+// The red channel drops red seals printed across a name. The card is scaled to `size` wide and only
+// the text side is kept, so the photo does not disturb the page layout.
+export function redTextImage(c,{size,region,blur=0}){
+ const scale=size/c.width,sx=region.x*c.width,sy=region.y*c.height,sw=region.width*c.width,sh=region.height*c.height;
+ const out=canvas(sw*scale,sh*scale);
+ try{
+  const ctx=out.getContext("2d");ctx.imageSmoothingQuality="high";if(blur)ctx.filter="blur("+blur+"px)";
+  ctx.drawImage(c,sx,sy,sw,sh,0,0,out.width,out.height);ctx.filter="none";
+  const data=ctx.getImageData(0,0,out.width,out.height),p=data.data;
+  for(let i=0;i<p.length;i+=4)p[i+1]=p[i+2]=p[i];
+  ctx.putImageData(data,0,0);return out;
+ }catch{release(out);return null}
+}
+const redPasses=[{mode:11,size:1300,blur:.6,region:{x:.27,y:0,width:.73,height:.7}},{mode:6,size:1100,region:{x:.3,y:.1,width:.7,height:.55}}];
 export function enhanceTextImage(c){
  const out=canvas(c.width,c.height);
  try{
@@ -313,18 +341,20 @@ async function localOcr(card,progress,parse=readCardText,options={}){
     await parameters(mode);c=rotate(card,angle);
     if(region)crop=cropText(c,region);
     if(region&&!crop)return null;
-    const src=crop||c;if(enhanced)processed=enhanceTextImage(src);
+    const src=crop||c;if(enhanced)processed=typeof enhanced==="object"?redTextImage(src,enhanced):enhanceTextImage(src);
     const input=processed||src;
     progress("กำลังอ่านชื่อภาษาไทย • "+angle+"°"+(region?" • ขยายส่วนข้อความ":enhanced?" • ปรับภาพ":""));
     const out=await timeout(worker.recognize(input),Math.max(100,Math.min(12000,deadline-Date.now()))),data=out?.data||{};
     const raw=typeof data.text==="string"?data.text:"";seenText=seenText||!!raw.trim();
     const result=parse(raw),confidence=Number(data.confidence)||0;
     const rr=region||fullRegion;
-    const boxes=wordGeometry(data,input.width,input.height).map(b=>mapTextBox(b,rr));
-    const candidate={...result,confidence,nameConfidence:ocrNameConfidence(data,result.name),angle,boxes,mode,enhanced,region:!!region};
+    const red=typeof enhanced==="object",boxes=red?[]:wordGeometry(data,input.width,input.height).map(b=>mapTextBox(b,rr));
+    // A cropped read may have lost the start of a line: only a labelled or titled name counts.
+    if(red&&result.evidence==="unlabelled")result.name="";
+    const candidate={...result,confidence,nameConfidence:ocrNameConfidence(data,result.name),angle,boxes,mode,enhanced,region:!!region||red,red};
     passes.push(candidate);if(quality(candidate)>quality(best))best=candidate;
     const orientationQuality=confidence+(candidate.name?35:0)+Math.min(15,boxes.length);
-    if(!region&&(!bestOrientation||orientationQuality>bestOrientation.quality)){
+    if(!region&&!red&&(!bestOrientation||orientationQuality>bestOrientation.quality)){
      bestOrientation={angle,quality:orientationQuality,regions:nameRegions(data,input.width,input.height)}
     }
     return candidate;
@@ -340,7 +370,7 @@ async function localOcr(card,progress,parse=readCardText,options={}){
    if(!r||!r.name)return false;
    if(acceptable(r)){accepted=r;return true}
    if(isThai(r.name)&&r.evidence!=="unlabelled"&&r.nameConfidence>=45){
-    const key=nameKey(r.name),others=passes.filter(p=>p!==r&&p.nameConfidence>=45&&nameKey(p.name)===key&&(p.mode!==r.mode||p.enhanced!==r.enhanced||p.region!==r.region));
+    const key=nameKey(r.name),others=passes.filter(p=>p!==r&&p.red===r.red&&p.nameConfidence>=45&&nameKey(p.name)===key&&(p.mode!==r.mode||p.enhanced!==r.enhanced||p.region!==r.region));
     if(others.length){const repeated={...r,confirmedRepeat:true};if(acceptable(repeated)){accepted=repeated;return true}}
    }
    return false
@@ -355,10 +385,15 @@ async function localOcr(card,progress,parse=readCardText,options={}){
   // before spending time on other rotations.
   if(!accepted&&!dead){
    const limit=options.retry?Math.min(2,rotations.length):rotations.length;
-   for(let i=0;i<limit;i++){
+   for(let i=0;i<limit&&!accepted;i++){
     const angle=rotations[i],r=await pass(angle,11);
     if(match(r)||dead)break;
     if(i===0){
+     // Page layout on the red channel reads names that a red seal or dotted rule hides.
+     if(!options.retry&&parse===readVisitorName){
+      for(const r of redPasses){if(match(await pass(angle,r.mode,r))||dead)break}
+      if(accepted||dead)break;
+     }
      if(bestOrientation?.regions?.length){
       const hit=await pass(angle,7,true,bestOrientation.regions[0]);
       if(match(hit)||dead)break;

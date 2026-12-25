@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v2.5.5
+# X-Stage VISITOR · v2.5.6
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -200,3 +200,9 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 ## v2.5.5
 
 - ถมดำเฉพาะช่วงตัวเลข ไม่พาดเต็มความกว้างบัตร (ยอมให้ถมไม่ครบได้ตามที่เจ้าของระบบเลือก)
+
+## v2.5.6
+
+- อ่านชื่อ: เพิ่มรอบตัดตราประทับสีแดงและอ่านเฉพาะฝั่งข้อความ รองรับคำ ชื่อ ที่อ่านเพี้ยน
+- ไม่หยิบบรรทัดตำแหน่ง หรือชื่อผู้ลงนาม มาเป็นชื่อผู้มาติดต่อ
+- ข้อควรระวัง: สระหรือวรรณยุกต์อาจหล่นได้ ควรตรวจชื่อในประวัติ

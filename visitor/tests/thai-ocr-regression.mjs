@@ -52,6 +52,10 @@ assert.deepEqual(detectNamePrefix("รศ . ดร.สมมติ ตัวอ�
 assert.equal(detectNamePrefix("ศิริพร ตัวอย่าง").found,false);
 assert.equal(detectNamePrefix("คุณธรรม ใจดี").found,false);
 for(const label of ["และชื่อสกุล","ชื่อตัวและชื่อสกุล","ชื่อตัว และ ชื่อสกุล"])assert.equal((await import("../card-ocr.js")).readCardText(label+" นาย สมชาย ตัวอย่าง").name,"นาย สมชาย ตัวอย่าง",label);
+const {readVisitorName:readName}=await import("../card-ocr.js");
+assert.match(readName("เลขประจำตัวประชาชน\nจ  ข้อ นางสมมติ...ตัวอย่าง......  ซี\nตำแหน่ง ครูชำนาญการพิเศษ\n(นายสมชาย ใจดี)").name,/^นาง ?สมมติ ตัวอย่าง$/);
+assert.equal(readName("ครูชำนาญ ารพิเศษ").name,"");
+assert.equal(readName("สมชาย ใจดี\nผู้ออกบัตร").name,"");
 console.log("PASS",cases.length,"Thai prefix, labels, exact name spelling, bilingual, administrative noise and ambiguous examples");
 
 // Mock the Tesseract worker API (not the recognition engine) to exercise flow,
@@ -119,7 +123,7 @@ const vertical={width:630,height:1000};
 calls=[];worker(c=>c.angle===270?result("นาย สมมติ ตัวอย่าง",91):result("",0));
 r=await scanLocalText(vertical);assert.equal(r.angle,270);assert.equal(r.name,"นาย สมมติ ตัวอย่าง");assert.deepEqual(calls.map(c=>c.angle),[270]);assert.deepEqual(angles(vertical),[270,90,0,180]);
 calls=[];worker(c=>c.angle===90?result("นาย สมมติ ตัวอย่าง",91):result("",0));
-r=await scanLocalText(vertical);assert.equal(r.angle,90);assert.deepEqual(calls.map(c=>c.angle),[270,90]);
+r=await scanLocalText(vertical);assert.equal(r.angle,90);assert.deepEqual([...new Set(calls.map(c=>c.angle))],[270,90]);
 calls=[];worker((c,m)=>result(m==="11"?"นาย สมมติ ตัวอย่าง":"นาย สมมดิ ตัวอย่าง",49));
 r=await scanLocalText(vertical);assert.equal(r.name,"");assert.ok(calls.some(c=>c.enhanced));
 assert.ok(pixelOutput[0]===pixelOutput[1]&&pixelOutput[1]===pixelOutput[2]);assert.equal(pixelOutput[3],255);
