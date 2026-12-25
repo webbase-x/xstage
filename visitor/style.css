@@ -266,3 +266,4 @@ body.app-panel-open{overflow:hidden;overscroll-behavior:none}
 .settings-section{margin-bottom:12px}.settings-section>summary{font-size:18px;font-weight:750;cursor:pointer;min-height:32px;color:var(--navy)}.settings-section[open]>summary{margin-bottom:14px}.settings-section .card{padding:0;border:0;box-shadow:none}.settings-section h2{font-size:17px}
 #unified-settings{gap:0}#unified-settings [hidden]{display:none}.advanced>summary{cursor:pointer;font-weight:650;font-size:14px;min-height:32px}.advanced[open]>summary{margin-bottom:10px}
 .save-bar{position:sticky;bottom:0;z-index:5;padding:10px 0;margin-bottom:12px;background:var(--bg,#f4f7fa)}
+.history-item{display:grid;gap:6px}.card-view{width:min(94vw,640px);border:0;border-radius:16px;padding:16px}.card-view::backdrop{background:rgba(8,20,40,.7)}.card-view img{display:block;width:100%;margin-bottom:12px;border-radius:10px}
