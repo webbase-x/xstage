@@ -715,7 +715,7 @@ function stopCamera(){
 }
 function startCardAuto(session){
  stopCardAuto();if(state.cameraPrefs.mode!=="auto"||state.cardCameraSession!==session||!session.video)return;
- session.gate=Camera.createAutoGate({holdMs:300,softHoldMs:700,maxWaitMs:1200,softMaxWaitMs:1800,graceMs:500,minFrames:3});session.canvas=document.createElement("canvas");const ctx=session.canvas.getContext("2d",{willReadFrequently:true});
+ session.gate=Camera.createAutoGate({holdMs:150,softHoldMs:450,maxWaitMs:700,softMaxWaitMs:1100,graceMs:400,minFrames:2});session.canvas=document.createElement("canvas");const ctx=session.canvas.getContext("2d",{willReadFrequently:true});
  if(!ctx)return;
  const tick=()=>{
   if(state.cardCameraSession!==session||state.cameraPrefs.mode!=="auto"||!state.camera||state.tab!=="checkin")return;
@@ -730,7 +730,7 @@ function startCardAuto(session){
      session.clearFrames=match.ready||match.soft||match.reason==="quality"?0:session.clearFrames+1;
      if(session.clearFrames>=4){session.waitClear=false;session.gate.reset()}
      if(status)status.textContent=session.waitClear?"นำบัตรเดิมออก แล้ววางบัตรคนถัดไป":"";
-     session.timer=setTimeout(tick,120);return;
+     session.timer=setTimeout(tick,90);return;
     }
     const result=session.gate.update(match,Date.now());
     if(guide)guide.classList.toggle("auto-ready",match.ready);
@@ -738,9 +738,9 @@ function startCardAuto(session){
     if(result.capture){stopCardAuto();work(capture);return}
    }else session.gate.reset();
   }catch{session.gate.reset();if(status)status.textContent="สามารถกดถ่ายเองได้"}
-  session.timer=setTimeout(tick,120);
+  session.timer=setTimeout(tick,90);
  };
- session.timer=setTimeout(tick,120);
+ session.timer=setTimeout(tick,90);
 }
 function updateCardCaptureMode(){
  const c=state.cardCameraSession,status=document.getElementById("card-auto-status");stopCardAuto();
