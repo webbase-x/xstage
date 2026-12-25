@@ -73,7 +73,7 @@ const server=http.createServer((req,res)=>{
   await page.locator('[data-action="camera-close"]').click();await settings();
   await page.locator("#camera-settings-mode").selectOption("manual");await page.locator("#camera-settings-card").selectOption("rear-qr");
   await page.locator('#menu-trigger').click();await page.locator('[data-action="tab"][data-value="home"]').first().click();
-  await page.locator('[data-action="service-start"][data-value="camera"]').click();await page.locator("#card-active-camera").filter({hasText:"Rear Camera"}).waitFor();
+  await page.locator('[data-action="service-start"][data-value="camera"]').click();await page.locator('#card-active-camera[data-camera*="Rear Camera"]').waitFor({state:"attached"});
   await page.waitForFunction(()=>document.querySelector('[data-action="capture"]')?.disabled===false);
   await page.evaluate(()=>window.__blank=false);
   await page.locator('[data-action="capture"]').click();
@@ -83,12 +83,12 @@ const server=http.createServer((req,res)=>{
   // The last live selection and shutter mode must reopen without another choice.
   await page.reload();await page.locator('[data-action="service-start"][data-value="camera"]').waitFor();
   await page.evaluate(()=>window.__blank=true);await page.locator('[data-action="service-start"][data-value="camera"]').click();
-  await page.locator("#card-active-camera").filter({hasText:"Rear Camera"}).waitFor();
+  await page.locator('#card-active-camera[data-camera*="Rear Camera"]').waitFor({state:"attached"});
   assert.equal(await page.evaluate(()=>document.querySelector("#camera-slot video").srcObject.getVideoTracks()[0].getSettings().deviceId),"rear-qr");
   // Automatic (chosen in Settings) reuses the last actual camera on the next open.
   await page.locator('[data-action="camera-close"]').click();await settings();await page.locator("#camera-settings-card").selectOption("");
   await page.locator('#menu-trigger').click();await page.locator('[data-action="tab"][data-value="home"]').first().click();
-  await page.locator('[data-action="service-start"][data-value="camera"]').click();await page.locator("#card-active-camera").filter({hasText:"Rear Camera"}).waitFor();
+  await page.locator('[data-action="service-start"][data-value="camera"]').click();await page.locator('#card-active-camera[data-camera*="Rear Camera"]').waitFor({state:"attached"});
   assert.equal(await page.evaluate(()=>window.__calls.at(-1).video.deviceId.exact),"rear-qr");
   await page.locator('[data-action="camera-close"]').click();assert.ok(await page.evaluate(()=>window.__streams.every(t=>t.readyState==="ended")));
   assert.deepEqual(errors,[]);
