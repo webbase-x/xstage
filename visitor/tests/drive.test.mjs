@@ -23,4 +23,8 @@ assert.ok(!has13("123456789012"));assert.ok(!has13("โทร 081 ชื่อ 2
 const split=[{text:"๓ ๘๐๐๑",bbox:{x0:0,x1:40,y0:100,y1:120}},{text:"๐๑๒๓๔ ๐๙ ๓",bbox:{x0:50,x1:100,y0:102,y1:122}}];
 assert.equal(numberRows(split).length,1);assert.ok(maskBands(split,400).some(b=>b.y<=100&&b.y+b.height>=122));
 assert.equal(numberRows([{...split[0],pass:1},{...split[0],text:"๐๑๒๓๔ ๐๙",pass:2}]).length,0,"different passes are not added together");
+// Only the digits are painted, not the whole width of the card.
+const wide=[{text:"รูป 1 2345 67890 12 3",bbox:{x0:0,x1:900,y0:100,y1:120},words:[{text:"รูป",bbox:{x0:0,x1:200}},{text:"1 2345 67890 12 3",bbox:{x0:400,x1:800}}]}];
+for(const b of maskBands(wide,400,1000))assert.ok(b.x>=390&&b.x+b.width<=810,JSON.stringify(b));
+assert.deepEqual(maskBands([{text:"1111111",bbox:{x0:0,x1:900,y0:0,y1:600}}],630,1000),[],"a picture read as digits paints nothing");
 console.log("PASS drive redaction and card masking, ID cards without a located number get an estimated band");

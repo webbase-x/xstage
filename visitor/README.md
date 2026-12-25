@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v2.5.4
+# X-Stage VISITOR · v2.5.5
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -196,3 +196,7 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 ## v2.5.4
 
 - จับภาพอัตโนมัติเร็วขึ้น (ถือนิ่ง 0.15 วินาทีจากเดิม 0.65) และขึ้นผลบันทึกทันทีโดยไม่รอโหลดรายการ
+
+## v2.5.5
+
+- ถมดำเฉพาะช่วงตัวเลข ไม่พาดเต็มความกว้างบัตร (ยอมให้ถมไม่ครบได้ตามที่เจ้าของระบบเลือก)

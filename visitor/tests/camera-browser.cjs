@@ -15,7 +15,7 @@ const server=http.createServer((req,res)=>{
  try{
   const context=await browser.newContext({viewport:{width:393,height:852},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:"block"});
   await context.route("https://**/*",r=>r.abort());
-  await context.route("**/card-ocr.js?v=10",r=>r.fulfill({contentType:"text/javascript",body:`
+  await context.route("**/card-ocr.js?v=11",r=>r.fulfill({contentType:"text/javascript",body:`
    export * from "./card-ocr.js?test=1";
    export function prepareLocalOcr(){return {dispose(){}}}
    export function preparePortrait(){return {dispose(){}}}
