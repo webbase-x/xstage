@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v2.0.1
+# X-Stage VISITOR · v2.1.0
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -141,3 +141,7 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 ## v2.0.1
 
 - หาเลข 13 หลักไม่พบ ให้อัปโหลดรูปบัตรได้ รวมถึงภาพที่อ่านไม่ออก (ยังถมดำตัวเลข ศาสนา ที่อยู่ ที่อ่านพบ) · ไม่อัปโหลดเฉพาะเมื่ออ่านเจอว่าเป็นบัตรประชาชน/ใบขับขี่แต่หาเลขไม่พบ · ข้อควรระวัง: บัตรประชาชนที่ภาพอ่านไม่ออกเลยอาจขึ้น Drive โดยไม่ถูกถมดำ
+
+## v2.1.0
+
+- หน้าประวัติ: เจ้าของและผู้ดูแลกด "ดูรูปบัตร" เพื่อเปิดรูปที่เก็บใน Google Drive · ต้อง deploy `visitor-drive` · ไม่ต้องรัน SQL

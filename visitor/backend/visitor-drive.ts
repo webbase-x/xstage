@@ -110,6 +110,16 @@ Deno.serve(async req=>{
    const r=await google("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(f.file_id)+"?alt=media",{headers:{Authorization:"Bearer "+await accessToken(c)}});
    return out({face:r.ok?b64(new Uint8Array(await r.arrayBuffer())):""});
   }
+  if(action==="card"){
+   // Card pictures show more than the pass does, so only owners and admins may open them.
+   if(!admin)fail("forbidden",403);
+   const f=await service("file_get",org,{...who,visit_id:p.visit_id,kind:"card"});
+   if(!f.file_id)return out({card:""});
+   const r=await google("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(f.file_id)+"?alt=media",{headers:{Authorization:"Bearer "+await accessToken(c)}});
+   if(r.status===404)return out({card:""});
+   if(!r.ok)fail("drive_read_failed",502);
+   return out({card:b64(new Uint8Array(await r.arrayBuffer()))});
+  }
   if(action!=="upload")fail("unknown_action");
   await service("claim_upload",org,{...who,visit_id:p.visit_id});
   const items:[string,string,string,Uint8Array][]=[];

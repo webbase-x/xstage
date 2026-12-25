@@ -3,7 +3,7 @@ import * as Card from "./card-ocr.js?v=9";
 import * as Drive from "./drive.js?v=3";
 import * as Camera from "./camera-capture.js?v=4";
 import * as Reader from "./card-bridge.js?v=1";
-const APP_VERSION="v2.0.1";
+const APP_VERSION="v2.1.0";
 function deviceStorage(){try{return localStorage}catch{return null}}
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,dirty:false,pendingCard:null,reader:{abort:null,key:"",status:"connecting",settings:null},pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
@@ -15,7 +15,7 @@ const roleNames={owner:"เจ้าของหน่วยงาน",admin:"�
 const kindNames={SCHOOL:"สถานศึกษา",GOVERNMENT:"หน่วยงานราชการ",COMPANY:"บริษัท / ธุรกิจ",HOSPITAL:"สถานพยาบาล",OTHER:"หน่วยงานอื่น"};
 const sourceNames={MANUAL:"กรอกเอง",OCR:"อ่านบัตรด้วย OCR",SMARTCARD:"อ่านชิปบัตร"};
 const statusNames={PENDING:"รอส่ง",PARTIAL:"ส่งสำเร็จบางส่วน",SENT:"ส่งแล้ว",DISABLED:"ปิด",FAILED:"ส่งไม่สำเร็จ",NO_SUBSCRIPTION:"ยังไม่เปิดรับ",NO_LINK:"ยังไม่เชื่อม LINE",NOT_CONFIGURED:"ยังไม่ตั้งค่า",ALREADY_SENT_OR_CLOSED:"ส่งไปแล้วหรือปิดรายการ"};
-const errors={google_required:"กรุณาเข้าสู่ระบบด้วย Google",invalid_invite:"ลิงก์เชิญไม่ถูกต้อง หมดอายุ หรือถูกยกเลิก",invite_full:"ลิงก์เชิญถูกใช้ครบจำนวนแล้ว",membership_disabled:"สมาชิกถูกระงับ กรุณาติดต่อผู้ดูแล",forbidden:"คุณไม่มีสิทธิ์ดำเนินการนี้",not_a_member:"คุณไม่ได้เป็นสมาชิกของหน่วยงานนี้",invalid_org:"กรอกข้อมูลหน่วยงานให้ถูกต้อง",invalid_department:"ไม่พบฝ่ายที่ใช้งานหรือชื่อฝ่ายไม่ถูกต้อง",invalid_contact:"ไม่พบรายชื่อผู้รับพบในฝ่ายนี้",invalid_visitor_text:"กรุณาระบุชื่อผู้มาติดต่อ และไม่ใส่เลขประจำตัวในข้อมูล",recipient_not_found:"ไม่พบผู้รับพบที่ยังใช้งาน",invalid_pass:"เลขใบผ่านไม่ถูกต้อง",line_not_configured:"ผู้ดูแลยังไม่ได้ตั้งค่า LINE OA",line_token_invalid:"Channel access token ไม่ถูกต้อง",line_already_used:"LINE OA นี้ถูกใช้กับหน่วยงานอื่นแล้ว",invalid_line_config:"ตรวจสอบ Channel access token และ Channel secret",rate_limited:"มีการดำเนินการถี่เกินไป กรุณารอสักครู่",device_in_use:"อุปกรณ์นี้เชื่อมกับบัญชีอื่น กรุณาลงชื่อออกจากบัญชีเดิม",device_limit:"จำนวนอุปกรณ์ถึงขีดจำกัด",database_error:"ไม่สามารถดำเนินการกับฐานข้อมูลได้",request_failed:"ดำเนินการไม่สำเร็จ",invalid_name:"กรุณาระบุชื่อ",invalid_role:"สิทธิ์ที่เลือกไม่ถูกต้อง",invalid_request:"ข้อมูลที่ส่งไม่ถูกต้อง กรุณาลองใหม่",invalid_visit:"ไม่พบรายการนี้ หรือเกินเวลาที่อัปโหลดได้",invalid_subscription:"อุปกรณ์นี้ส่งข้อมูลรับแจ้งเตือนไม่ถูกต้อง",invalid_line_bot:"ข้อมูล LINE OA ไม่ถูกต้อง",request_too_large:"ข้อมูลมีขนาดใหญ่เกินไป",push_unsupported:"อุปกรณ์นี้ยังไม่รองรับ Web Push",drive_not_configured:"ยังไม่ได้ใส่ OAuth Client บนเซิร์ฟเวอร์",drive_not_connected:"ยังไม่ได้เชื่อม Google Drive",drive_reconnect_required:"กรุณาเชื่อม Google Drive ใหม่",drive_upload_failed:"อัปโหลดไป Google Drive ไม่สำเร็จ",sign_in_required:"กรุณาเข้าสู่ระบบใหม่",invite_limit:"มีลิงก์เชิญที่ใช้งานได้เต็มจำนวน",org_limit:"จำนวนหน่วยงานที่สร้างถึงขีดจำกัด"};
+const errors={drive_read_failed:"อ่านรูปจาก Google Drive ไม่สำเร็จ",google_required:"กรุณาเข้าสู่ระบบด้วย Google",invalid_invite:"ลิงก์เชิญไม่ถูกต้อง หมดอายุ หรือถูกยกเลิก",invite_full:"ลิงก์เชิญถูกใช้ครบจำนวนแล้ว",membership_disabled:"สมาชิกถูกระงับ กรุณาติดต่อผู้ดูแล",forbidden:"คุณไม่มีสิทธิ์ดำเนินการนี้",not_a_member:"คุณไม่ได้เป็นสมาชิกของหน่วยงานนี้",invalid_org:"กรอกข้อมูลหน่วยงานให้ถูกต้อง",invalid_department:"ไม่พบฝ่ายที่ใช้งานหรือชื่อฝ่ายไม่ถูกต้อง",invalid_contact:"ไม่พบรายชื่อผู้รับพบในฝ่ายนี้",invalid_visitor_text:"กรุณาระบุชื่อผู้มาติดต่อ และไม่ใส่เลขประจำตัวในข้อมูล",recipient_not_found:"ไม่พบผู้รับพบที่ยังใช้งาน",invalid_pass:"เลขใบผ่านไม่ถูกต้อง",line_not_configured:"ผู้ดูแลยังไม่ได้ตั้งค่า LINE OA",line_token_invalid:"Channel access token ไม่ถูกต้อง",line_already_used:"LINE OA นี้ถูกใช้กับหน่วยงานอื่นแล้ว",invalid_line_config:"ตรวจสอบ Channel access token และ Channel secret",rate_limited:"มีการดำเนินการถี่เกินไป กรุณารอสักครู่",device_in_use:"อุปกรณ์นี้เชื่อมกับบัญชีอื่น กรุณาลงชื่อออกจากบัญชีเดิม",device_limit:"จำนวนอุปกรณ์ถึงขีดจำกัด",database_error:"ไม่สามารถดำเนินการกับฐานข้อมูลได้",request_failed:"ดำเนินการไม่สำเร็จ",invalid_name:"กรุณาระบุชื่อ",invalid_role:"สิทธิ์ที่เลือกไม่ถูกต้อง",invalid_request:"ข้อมูลที่ส่งไม่ถูกต้อง กรุณาลองใหม่",invalid_visit:"ไม่พบรายการนี้ หรือเกินเวลาที่อัปโหลดได้",invalid_subscription:"อุปกรณ์นี้ส่งข้อมูลรับแจ้งเตือนไม่ถูกต้อง",invalid_line_bot:"ข้อมูล LINE OA ไม่ถูกต้อง",request_too_large:"ข้อมูลมีขนาดใหญ่เกินไป",push_unsupported:"อุปกรณ์นี้ยังไม่รองรับ Web Push",drive_not_configured:"ยังไม่ได้ใส่ OAuth Client บนเซิร์ฟเวอร์",drive_not_connected:"ยังไม่ได้เชื่อม Google Drive",drive_reconnect_required:"กรุณาเชื่อม Google Drive ใหม่",drive_upload_failed:"อัปโหลดไป Google Drive ไม่สำเร็จ",sign_in_required:"กรุณาเข้าสู่ระบบใหม่",invite_limit:"มีลิงก์เชิญที่ใช้งานได้เต็มจำนวน",org_limit:"จำนวนหน่วยงานที่สร้างถึงขีดจำกัด"};
 function msg(e){const x=e?.message||e?.error||String(e||"");return errors[x]||"ดำเนินการไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตหรือสิทธิ์การใช้งาน"}
 function toast(t){clearTimeout(toastTimer);toastEl.textContent=t;toastEl.classList.add("show");toastTimer=setTimeout(()=>toastEl.classList.remove("show"),5200)}
 function fmt(d){return d?new Intl.DateTimeFormat("th-TH",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Bangkok"}).format(new Date(d)):"—"}
@@ -233,7 +233,7 @@ async function driveCall(action,data={},org=state.org){
 }
 async function loadDrive(){
  const org=state.org;if(!org||!staff()||state.drive?.org===org)return;
- try{const r=await driveCall("status",{},org);state.drive={...driveDefaults,...r,org};state.driveError=null;if(state.org===org&&state.tab==="settings"&&!state.dirty)render()}catch{state.driveError=org;if(state.org===org&&state.tab==="settings"&&!state.dirty)render()}
+ try{const r=await driveCall("status",{},org);state.drive={...driveDefaults,...r,org};state.driveError=null;if(state.org===org&&["settings","history"].includes(state.tab)&&!state.dirty)render()}catch{state.driveError=org;if(state.org===org&&state.tab==="settings"&&!state.dirty)render()}
 }
 // Takes its own copy of the card before the form clears it.
 function keepForDrive(face){
@@ -263,6 +263,18 @@ async function showPass(id){
  state.viewPass=id;state.viewFace="";render();window.scrollTo?.(0,0);
  if(!driveConfig().connected)return;
  try{const r=await driveCall("face",{visit_id:id});if(state.viewPass===id&&r.face){state.viewFace=r.face;render()}}catch{}
+}
+// A stored card picture opens in its own dialog, so a background repaint leaves it alone. Nothing is kept after closing.
+async function showCard(id){
+ const org=state.org,visit=state.data.visits.find(x=>x.id===id);if(!visit)return;
+ const r=await driveCall("card",{visit_id:id},org);
+ if(state.org!==org||!state.session)return;
+ if(!r.card){toast("ไม่มีรูปบัตรที่เก็บไว้ของรายการนี้ หรือครบกำหนดลบแล้ว");return}
+ document.getElementById("card-view")?.remove();
+ const box=document.createElement("dialog");box.id="card-view";box.className="card-view";
+ box.innerHTML=`<p><strong>${V(visit.visitor_name)}</strong> · ${fmt(visit.checked_in_at)}</p><img alt="รูปบัตรที่เก็บไว้" src="data:image/jpeg;base64,${V(r.card)}"><button type="button" class="primary full">ปิด</button>`;
+ box.addEventListener("close",()=>box.remove());box.querySelector("button").addEventListener("click",()=>box.close());
+ document.body.append(box);box.showModal();
 }
 async function reloadData(renderNow=true){
  if(!state.org)return;const target=state.org,epoch=authEpoch;
@@ -531,7 +543,8 @@ function historyView(){return `<main class="shell">${heading(staff()?"ประ�
 function historyRows(){
  const q=String(state.historyQuery||"").toLowerCase();
  const rows=state.data.visits.filter(v=>[v.visitor_name,v.purpose,v.pass_no,v.recipient_name,v.department_name,v.issued_by_name,v.checked_out_by_name].some(x=>String(x||"").toLowerCase().includes(q)));
- return rows.length?rows.map(visitCard).join(""):`<div class="empty">${q?"ไม่พบรายการ":"ยังไม่มีรายการ"}</div>`;
+ const cards=admin()&&driveState()?.connected;
+ return rows.length?rows.map(v=>cards?`<div class="history-item">${visitCard(v)}${button("card-view","ดูรูปบัตร","subtle full",v.id)}</div>`:visitCard(v)).join(""):`<div class="empty">${q?"ไม่พบรายการ":"ยังไม่มีรายการ"}</div>`;
 }
 function inviteHtml(){
  if(!state.invite)return "";
@@ -956,6 +969,7 @@ root.addEventListener("click",e=>{
  case"resend":{const r=await api("notify",state.org,{visit_id:v});await reloadData();toast(r.status==="ALREADY_SENT_OR_CLOSED"?"รายการนี้เพิ่งแจ้งเตือนไปหรือปิดแล้ว":"ตรวจสถานะการส่งในรายการ");break}
  case"checkout-reset":stopCheckoutScanner();state.checkoutResult=null;render();break;
  case"checkout-one":{await completeCheckout(v);break}
+ case"card-view":await showCard(v);break;
  case"print":{const item=state.data.visits.find(x=>x.id===v);if(item)printPass(item,state.viewPass===v?state.viewFace:"");break}
  }
  });
