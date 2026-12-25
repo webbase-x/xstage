@@ -113,3 +113,7 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 ## v1.9.4
 
 - ลบฝ่ายได้ (เจ้าของ/ผู้ดูแล) ผู้รับพบในฝ่ายถูกลบด้วย ประวัติเดิมยังมีชื่อฝ่าย · SQL: backend/visitor_v194_department_delete.sql
+
+## v1.9.5
+
+- หน้าบัญชีมี "ฝ่ายของฉัน": สมาชิกเลือกฝ่ายที่จะเป็นผู้รับพบ เจ้าของ/ผู้ดูแลพิมพ์เพิ่มฝ่ายใหม่ได้ · SQL: backend/visitor_v195_my_departments.sql
