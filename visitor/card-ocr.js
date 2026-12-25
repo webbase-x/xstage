@@ -179,7 +179,9 @@ export async function rotatePortraitPhoto(raw,angle=180){
   base=canvas(w,h);base.getContext("2d").drawImage(img,0,0,w,h);out=rotate(base,angle);return toPhoto(out);
  }catch{return ""}finally{if(img){img.onload=img.onerror=null;img.removeAttribute("src")}release(base);release(out)}
 }
-export function rotate(c,angle){const swap=angle%180!==0,r=canvas(swap?c.height:c.width,swap?c.width:c.height),ctx=r.getContext("2d");ctx.translate(r.width/2,r.height/2);ctx.rotate(angle*Math.PI/180);ctx.drawImage(c,-c.width/2,-c.height/2);return r}
+export function rotate(c,angle){const swap=angle%180!==0,r=canvas(swap?c.height:c.width,swap?c.width:c.height),ctx=r.getContext("2d");ctx.translate(r.width/2,r.height/2);ctx.rotate(angle*Math.PI/180);ctx.drawImage(c,-c.width/2,-c.height/2);
+ // Later drawing on the result (card masking) must use its own upright coordinates.
+ ctx.setTransform?.(1,0,0,1,0,0);return r}
 // In a portrait camera frame, the expected card is rotated clockwise:
 // its printed top edge points right. Rotate 270° (counterclockwise 90°).
 // A landscape capture normally has an upright card, so try zero first.
@@ -584,7 +586,17 @@ export async function recognizeCard(card,angle=0){
  try{
   if(worker.setParameters)await timeout(worker.setParameters({tessedit_pageseg_mode:"3",preserve_interword_spaces:"1"}),5000);
   const data=(await timeout(worker.recognize(upright),30000))?.data||{};
-  return {canvas:upright,text:typeof data.text==="string"?data.text:"",lines:ocrLines(data)};
+  const lines=ocrLines(data);
+  // Two more sparse-text passes only add places to paint: one for labels and text that page
+  // layout misses over stamps, one that reads nothing but Thai and Arabic digits.
+  for(const [pass,whitelist] of [[1,""],[2,"0123456789๐๑๒๓๔๕๖๗๘๙"]]){
+   try{
+    if(!worker.setParameters)break;
+    await timeout(worker.setParameters({tessedit_pageseg_mode:"11",tessedit_char_whitelist:whitelist}),5000);
+    lines.push(...ocrLines((await timeout(worker.recognize(upright),20000))?.data||{}).map(l=>({text:l.text,bbox:l.bbox,pass})));
+   }catch{break}
+  }
+  return {canvas:upright,text:typeof data.text==="string"?data.text:"",lines};
  }catch{release(upright);return null}
  finally{await timeout(Promise.resolve(worker.terminate()),2500).catch(()=>{})}
 }
