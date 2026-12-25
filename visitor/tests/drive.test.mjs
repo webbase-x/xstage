@@ -3,8 +3,15 @@ import {redactText,maskBands} from "../drive.js";
 const t=redactText("ชื่อ นายสมชาย ตัวอย่าง\n1 2345 67890 12 3\n๑-๒๓๔๕-๖๗๘๙๐-๑๒-๓\nศาสนา พุทธ\nเกิด 23 ม.ค. 2519");
 assert.ok(t.includes("สมชาย"));assert.ok(!/[0-9๐-๙]{4}|67890|พุทธ/.test(t),t);
 const line=(text,y)=>({text,bbox:{x0:0,x1:100,y0:y,y1:y+20}});
-assert.equal(maskBands([line("ชื่อ สมชาย",10),line("12345",40)],400),null);
+assert.deepEqual(maskBands([line("ชื่อ สมชาย",10),line("12345",40)],400).map(b=>b.y),[30]);
 const bands=maskBands([line("ชื่อ สมชาย",10),line("1 2345 67890 12 3",40),line("ศาสนา",100),line("ที่อยู่ บ้าน",200)],400);
 assert.deepEqual(bands.map(b=>b.y),[30,90,190]);assert.equal(bands[2].height,70);
 assert.equal(redactText("ชื่อ สมชาย\nที่อยู่ 1 หมู่ 2 บ้านตัวอย่าง\nAddress 9 Sample Road"),"ชื่อ สมชาย");
-console.log("PASS drive redaction and fail-closed card masking");
+// Other cards without a 13-digit number are kept, with any numbers still painted over.
+const other=[line("บริษัท ตัวอย่าง จำกัด บัตรพนักงาน",10),line("นายสมชาย ตัวอย่าง",40),line("รหัส 004521",100)];
+assert.deepEqual(maskBands(other,400).map(b=>b.y),[90]);
+for(const mark of ["บัตร ประจำ ตัว ประชา ชน","Thai National ID Card","ใบอนุญาตขับรถ","Driving Licence","Religion"])
+ assert.equal(maskBands([...other,line(mark,160)],400),null,mark);
+assert.deepEqual(maskBands([line("ab 12",10)],400),[],"unreadable picture is uploaded");
+assert.deepEqual(maskBands([],400),[]);
+console.log("PASS drive redaction and card masking, ID cards without a located number held back");
