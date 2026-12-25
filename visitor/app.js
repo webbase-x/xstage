@@ -2,8 +2,8 @@ import {CONFIG} from "./config.js";
 import * as Card from "./card-ocr.js?v=10";
 import * as Drive from "./drive.js?v=5";
 import * as Camera from "./camera-capture.js?v=4";
-import * as Reader from "./card-bridge.js?v=4";
-const APP_VERSION="v2.5.2";
+import * as Reader from "./card-bridge.js?v=5";
+const APP_VERSION="v2.5.3";
 function deviceStorage(){try{return localStorage}catch{return null}}
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,dirty:false,pendingCard:null,reader:{abort:null,key:"",status:"connecting",settings:null},pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
@@ -952,7 +952,8 @@ root.addEventListener("submit",e=>{
  }
  });
 });
-root.addEventListener("pointerdown",()=>{if(readerPref("sound"))Reader.wakeAudio()});
+// iPhone counts the end of a tap, not its start, as permission to play sound.
+ for(const type of ["pointerdown","touchend","click"])root.addEventListener(type,()=>{if(readerPref("sound"))Reader.wakeAudio()},true);
 root.addEventListener("click",e=>{
  const b=e.target.closest("[data-action]");if(!b)return;const a=b.dataset.action,v=b.dataset.value;
  if(a==="panel-toggle"){if(!state.working&&["menu","profile"].includes(v))setPanel(state.panel===v?null:v);return}
