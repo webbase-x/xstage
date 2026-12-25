@@ -25,7 +25,10 @@ export async function listen({key,signal,onStatus,onEvent,fetcher=fetch,sleep=ms
 let audio;
 // Browsers only allow sound after a tap, so the first tap wakes the audio for later automatic saves.
 export function wakeAudio(){
- try{const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return null;audio||=new Ctx();audio.resume?.()?.catch?.(()=>{});return audio}catch{return null}
+ try{const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return null;audio||=new Ctx();
+  // iPhone mutes web sounds in silent mode unless the page declares them as playback.
+  try{if(globalThis.navigator?.audioSession)globalThis.navigator.audioSession.type="playback"}catch{}
+  audio.resume?.()?.catch?.(()=>{});return audio}catch{return null}
 }
 // A camera click: two very short bursts of noise, like a shutter opening and closing.
 function shutter(){
