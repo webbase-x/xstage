@@ -9,7 +9,7 @@ const corsHeaders = {
 
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const ROOT_FOLDER_NAME = "LAO-EMS";
-const DEFAULT_RETURN_URL = "https://webbase-x.github.io/xstage/lao-ems/";
+const DEFAULT_RETURN_URL = "https://webbase-x.github.io/xstage/eduspace/";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -186,9 +186,20 @@ async function getGoogleJson(url: string, accessToken: string, init: RequestInit
   return data;
 }
 
-async function findOrCreateRootFolder(accessToken: string) {
+async function findOrCreateRootFolder(accessToken: string, previousId: string, folderName: string) {
+  // Reuse the folder already linked to this school, even if it has been renamed.
+  if (previousId) {
+    try {
+      const folder = await getGoogleJson(
+        "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(previousId) +
+          "?supportsAllDrives=true&fields=id,name,mimeType,trashed",
+        accessToken,
+      );
+      if (!folder.trashed && folder.mimeType === "application/vnd.google-apps.folder") return folder;
+    } catch (_) { /* another Google account cannot see it */ }
+  }
   const q = [
-    "name = '" + ROOT_FOLDER_NAME.replace(/'/g, "\\'") + "'",
+    "name = '" + folderName.replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'",
     "mimeType = 'application/vnd.google-apps.folder'",
     "trashed = false",
   ].join(" and ");
@@ -207,7 +218,7 @@ async function findOrCreateRootFolder(accessToken: string) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: ROOT_FOLDER_NAME,
+        name: folderName,
         mimeType: "application/vnd.google-apps.folder",
       }),
     },
@@ -388,6 +399,62 @@ Deno.serve(async (req: Request) => {
         }
       }
 
+      if (action === "rename") {
+        const name = String(payload?.name || "").replace(/[\u0000-\u001f\/\\]/g, "").trim();
+        if (!name || name.length > 100) return json({ error: "ชื่อโฟลเดอร์ต้องมี 1-100 ตัวอักษร และไม่มี / หรือ \\" }, 400);
+
+        const { data: connection, error: connectionError } = await admin
+          .from("lao_drive_connections")
+          .select("root_folder_id,root_folder_name,status")
+          .eq("school_id", schoolId)
+          .maybeSingle();
+        if (connectionError) throw connectionError;
+        if (!connection || connection.status !== "connected" || !connection.root_folder_id) {
+          return json({ error: "ยังไม่ได้เชื่อม Google Drive" }, 409);
+        }
+        const { data: credential, error: credentialError } = await admin
+          .from("lao_drive_credentials")
+          .select("token_ciphertext,token_iv")
+          .eq("school_id", schoolId)
+          .maybeSingle();
+        if (credentialError) throw credentialError;
+        if (!credential) return json({ error: "ไม่พบข้อมูลรับรอง กรุณาเชื่อมต่อใหม่" }, 409);
+
+        const tokenPayload = await decryptTokenPayload(
+          credential.token_ciphertext, credential.token_iv, cfg.tokenKey, schoolId,
+        );
+        const accessToken = await refreshGoogleAccessToken(
+          tokenPayload.refresh_token, cfg.googleClientId, cfg.googleClientSecret,
+        );
+        await getGoogleJson(
+          "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(connection.root_folder_id) +
+            "?supportsAllDrives=true&fields=id,name",
+          accessToken,
+          { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) },
+        );
+
+        const { error: updateError } = await admin.from("lao_drive_connections")
+          .update({ root_folder_name: name, last_error: null }).eq("school_id", schoolId);
+        if (updateError) throw updateError;
+        const { error: settingsError } = await admin.from("lao_school_settings")
+          .update({ drive_root_folder_name: name }).eq("school_id", schoolId);
+        if (settingsError) throw settingsError;
+
+        const { data: school } = await admin.from("lao_schools")
+          .select("organization_id").eq("id", schoolId).single();
+        await admin.from("lao_audit_logs").insert({
+          organization_id: school?.organization_id,
+          school_id: schoolId,
+          actor_user_id: caller.id,
+          action: "google_drive_folder_renamed",
+          entity_type: "drive_connection",
+          entity_id: schoolId,
+          after_data: { from: connection.root_folder_name, to: name },
+        });
+        return json({ ok: true, root_folder_name: name });
+      }
+      if (action !== "connect") return json({ error: "Unknown action" }, 400);
+
       const rawState = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
       const stateHash = await sha256Hex(rawState);
       const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
@@ -472,7 +539,18 @@ Deno.serve(async (req: Request) => {
         "https://www.googleapis.com/drive/v3/about?fields=user(displayName,emailAddress,permissionId)",
         tokens.access_token,
       );
-      const folder = await findOrCreateRootFolder(tokens.access_token);
+      const { data: previous, error: previousError } = await admin
+        .from("lao_drive_connections")
+        .select("root_folder_id,root_folder_name")
+        .eq("school_id", stateRow.school_id)
+        .maybeSingle();
+      if (previousError) throw previousError;
+      const folder = await findOrCreateRootFolder(
+        tokens.access_token,
+        String(previous?.root_folder_id || ""),
+        String(previous?.root_folder_name || ROOT_FOLDER_NAME),
+      );
+      const folderName = String(folder.name || ROOT_FOLDER_NAME);
 
       const encrypted = await encryptTokenPayload({
         refresh_token: tokens.refresh_token,
@@ -502,7 +580,7 @@ Deno.serve(async (req: Request) => {
         provider: "google_drive",
         google_account_email: googleEmail,
         root_folder_id: folder.id,
-        root_folder_name: ROOT_FOLDER_NAME,
+        root_folder_name: folderName,
         connection_ref: permissionId ? "google:" + permissionId : "google_drive",
         status: "connected",
         connected_by: stateRow.user_id,
@@ -513,6 +591,9 @@ Deno.serve(async (req: Request) => {
         folder_schema_version: 1,
       }, { onConflict: "school_id" });
       if (connectionError) throw connectionError;
+      await admin.from("lao_school_settings")
+        .update({ drive_root_folder_name: folderName })
+        .eq("school_id", stateRow.school_id);
 
       await admin.from("lao_audit_logs").insert({
         organization_id: school.organization_id,
@@ -525,7 +606,7 @@ Deno.serve(async (req: Request) => {
           provider: "google_drive",
           google_account_email: googleEmail,
           root_folder_id: folder.id,
-          root_folder_name: ROOT_FOLDER_NAME,
+          root_folder_name: folderName,
           scope: DRIVE_SCOPE,
         },
         context: { oauth_state_id: stateRow.id },
