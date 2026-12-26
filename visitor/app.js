@@ -3,7 +3,7 @@ import * as Card from "./card-ocr.js?v=12";
 import * as Drive from "./drive.js?v=6";
 import * as Camera from "./camera-capture.js?v=4";
 import * as Reader from "./card-bridge.js?v=5";
-const APP_VERSION="v2.5.8";
+const APP_VERSION="v2.5.9";
 function deviceStorage(){try{return localStorage}catch{return null}}
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,dirty:false,pendingCard:null,reader:{abort:null,key:"",status:"connecting",settings:null},pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
@@ -377,10 +377,11 @@ function navigationIcon(id){return `<svg viewBox="0 0 24 24" fill="none" stroke=
 function header(){
  if(!state.session)return `<header class="top"><div class="top-inner public-header">${brand()}<button class="header-action" data-action="login">${googleIcon} เข้าสู่ระบบด้วย Google</button></div></header>`;
  const orgName=state.data?.org?.name||state.orgs.find(o=>o.id===state.org)?.name||"ยังไม่ได้เลือกหน่วยงาน";
- return `<header class="top"><div class="top-inner compact-header"><button class="header-icon menu-trigger" id="menu-trigger" type="button" data-action="panel-toggle" data-value="menu" aria-label="เปิดเมนู" aria-controls="menu-panel" aria-expanded="false" aria-haspopup="dialog">${navigationIcon("menu")}</button>${brand()}<div class="header-title" title="${V(orgName)}"><strong>${V(orgName)}</strong>${activeLink()?`<small id="reader-chip" role="status">${V(Reader.STATUS[state.reader.status]||"")}</small>`:""}</div><button class="header-icon profile-trigger" id="profile-trigger" type="button" data-action="panel-toggle" data-value="profile" aria-label="บัญชีผู้ใช้" aria-controls="profile-panel" aria-expanded="false" aria-haspopup="dialog">${navigationIcon("user")}</button></div></header>${headerPanels()}`;
+ return `<header class="top"><div class="top-inner compact-header"><button class="header-icon menu-trigger" id="menu-trigger" type="button" data-action="panel-toggle" data-value="menu" aria-label="เปิดเมนู" aria-controls="menu-panel" aria-expanded="false" aria-haspopup="dialog">${navigationIcon("menu")}</button>${brand()}<div class="header-title" title="${V(orgName)}"><button type="button" class="org-name" ${state.data?'data-action="my-orgs"':"disabled"} aria-label="หน่วยงานของฉัน"><strong>${V(orgName)}</strong>${state.orgs.length>1?'<span aria-hidden="true"> ▾</span>':""}</button>${activeLink()?`<small id="reader-chip" role="status">${V(Reader.STATUS[state.reader.status]||"")}</small>`:""}</div><button class="header-icon profile-trigger" id="profile-trigger" type="button" data-action="panel-toggle" data-value="profile" aria-label="บัญชีผู้ใช้" aria-controls="profile-panel" aria-expanded="false" aria-haspopup="dialog">${navigationIcon("user")}</button></div></header>${headerPanels()}`;
 }
 function nav(){
  const tabs=!state.data?[["onboarding","สร้างหรือเข้าร่วมหน่วยงาน","org"]]:staff()?[["home","หน้าบริการ"],["overview","ภาพรวม"],["checkout","บันทึกออก"],["history","ประวัติ"],["notify","แจ้งเตือน"],["settings","ตั้งค่า"],...(admin()?[["members","สมาชิก"],["departments","ฝ่ายและผู้รับพบ","org"]]:[])]:[["home","ผู้มาติดต่อของฉัน"],["history","ประวัติ"],["notify","แจ้งเตือน"]];
+ if(state.data)tabs.push(["orgs","หน่วยงานของฉัน","org"]);
  return `<nav class="drawer-nav" aria-label="เมนูหลัก">${tabs.map(([id,label,icon])=>{const active=state.tab===id||id==="home"&&state.tab==="checkin";return `<button type="button" data-action="tab" data-value="${id}" class="drawer-link ${active?"active":""}" ${active?'aria-current="page"':""}>${navigationIcon(icon||id)}<span>${label}</span>${navigationIcon("chevron")}</button>`}).join("")}</nav>`;
 }
 function headerPanels(){
@@ -419,6 +420,16 @@ function panelKeydown(e){
  else if(!e.shiftKey&&(active===last||!panel.contains(active))){e.preventDefault();first.focus()}
 }
 function heading(title,sub="",right=""){return `<div class="title-row"><div><div class="eyebrow">${V(state.data?.org?.name||"X-Stage VISITOR")}</div><h1>${V(title)}</h1>${sub?`<p class="muted">${V(sub)}</p>`:""}</div>${right}</div>`}
+// One account can run several organisations: see each one's role and today's numbers, then switch.
+function orgsView(){
+ const rows=state.orgs.map(o=>{const s=state.orgStats?.[o.id],current=o.id===state.org;
+  return `<div class="visit ${current?"highlight":""}"><div class="visit-title"><strong>${V(o.name)}</strong>${current?'<span class="badge good">ใช้อยู่</span>':""}</div><div class="visit-meta">${V(roleNames[o.role]||"สมาชิก")} · ${s===undefined?"กำลังโหลดข้อมูล…":s?`อยู่ในพื้นที่ ${V(s.active)} · วันนี้ ${V(s.today)}`:"โหลดข้อมูลไม่สำเร็จ"}</div><div class="button-row"><button type="button" class="${current?"subtle":"primary"}" data-action="pick-org" data-value="${V(o.id)}">${current?"เปิดหน้าบริการ":"เข้าใช้งาน"}</button></div></div>`}).join("");
+ return `<main class="shell"><div class="title-row"><div><h1>หน่วยงานของฉัน</h1><p class="muted">${state.orgs.length} หน่วยงาน</p></div></div><section class="card stack"><div class="list">${rows}</div>${button("new-org","+ สร้างหรือเข้าร่วมหน่วยงาน","secondary full")}</section></main>`;
+}
+async function loadOrgStats(){
+ const stats=state.orgStats={};
+ await Promise.all(state.orgs.map(async o=>{try{stats[o.id]=(await rpc("dashboard",o.id)).stats||null}catch{stats[o.id]=null}if(state.orgStats===stats&&state.tab==="orgs")render()}));
+}
 function onboarding(){
  return `<main class="shell"><div class="title-row"><div><div class="eyebrow">X-STAGE VISITOR</div><h1>สร้างหรือเข้าร่วมหน่วยงาน</h1><p class="muted">สวัสดี ${V(displayName())} · ลงทะเบียนด้วย Google แล้ว</p></div></div><div class="grid equal"><section class="card"><div class="card-head"><div><h2>สร้างหน่วยงานใหม่</h2><p class="muted small">คุณจะเป็นเจ้าของและผู้ดูแลหน่วยงานโดยอัตโนมัติ</p></div></div><form class="form" id="create-org"><label>ชื่อหน่วยงาน<input name="name" required minlength="2" maxlength="120" placeholder="เช่น บริษัท ตัวอย่าง จำกัด"></label><label>ประเภทหน่วยงาน<select name="kind">${Object.entries(kindNames).map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select></label><label>ชื่อผู้ดูแล<input name="display_name" maxlength="120" required value="${V(displayName())}"></label><button class="primary full">ลงทะเบียนหน่วยงาน</button></form></section><section class="card"><div class="card-head"><div><h2>เข้าร่วมหน่วยงาน</h2><p class="muted small">ใช้ลิงก์หรือรหัสเชิญที่ผู้ดูแลส่งให้</p></div></div><form class="form" id="join-org"><label>ลิงก์เชิญ<input name="invite" required placeholder="วางลิงก์เชิญจากผู้ดูแล" autocomplete="off"></label><label>ชื่อที่ใช้รับการติดต่อ<input name="display_name" required maxlength="120" value="${V(displayName())}"></label><button class="secondary full">เข้าร่วมหน่วยงาน</button></form>${state.orgs.length?`<div class="hr"></div>${button("back-org","กลับหน่วยงานเดิม","subtle full")}`:""}</section></div></main>`
 }
@@ -723,7 +734,7 @@ function render(){
  if(!state.org||state.tab==="onboarding"){root.innerHTML=header()+onboarding()+'<div id="busy-layer" class="busy"></div>';if(state.working)document.getElementById("busy-layer")?.classList.add("show");return}
  if(!state.data){root.innerHTML=header()+'<main class="loading"><p role="status">กำลังโหลดหน่วยงาน…</p></main>';return}
  let body;
- switch(state.tab){case"overview":body=staff()?overview():home();break;case"checkin":body=staff()?checkin():home();break;case"checkout":body=staff()?checkout():home();break;case"history":body=historyView();break;case"members":body=admin()?membersView():home();break;case"departments":body=admin()?departmentsView():home();break;case"settings":body=staff()?settingsView():home();break;case"notify":body=notifications();break;case"account":body=account();break;default:body=home()}
+ switch(state.tab){case"overview":body=staff()?overview():home();break;case"checkin":body=staff()?checkin():home();break;case"checkout":body=staff()?checkout():home();break;case"history":body=historyView();break;case"members":body=admin()?membersView():home();break;case"departments":body=admin()?departmentsView():home();break;case"settings":body=staff()?settingsView():home();break;case"notify":body=notifications();break;case"account":body=account();break;case"orgs":body=orgsView();break;default:body=home()}
  const viewing=state.viewPass&&staff()?(state.data.visits||[]).find(x=>x.id===state.viewPass):null;
  const unsaved=state.tab==="settings"?unsavedSettings():null;
  root.innerHTML=header()+(viewing?passView(viewing,state.viewFace):body)+'<div id="busy-layer" class="busy"></div>';
@@ -924,7 +935,7 @@ async function pushEnable(){
 }
 async function pushDisable(){const reg=await getReg(),sub=await reg.pushManager.getSubscription();if(sub)await rpc("push_disable",state.org,{endpoint:sub.endpoint});toast("ปิดรับแจ้งเตือนหน่วยงานนี้แล้ว");await reloadData()}
 async function pushTest(){const reg=await getReg(),sub=await reg.pushManager.getSubscription();if(!sub){toast("ยังไม่ได้เปิดรับการแจ้งเตือน");return}const result=await api("test_push",state.org,{endpoint:sub.endpoint});toast(result.sent?"ส่งทดสอบแล้ว":statusNames[result.status]||"ส่งทดสอบไม่สำเร็จ")}
-async function switchTab(tab){if(!["home","overview","checkin","checkout","history","notify","members","departments","settings","service-settings","reader-settings","account","onboarding"].includes(tab))return;if(tab==="service-settings"||tab==="reader-settings")tab="settings";if(state.tab==="checkin"){currentDraft();if(tab!=="checkin")clearCardCapture()}stopCamera();state.checkoutResult=null;state.dirty=false;state.tab=tab;state.focusVisit=tab==="history"?state.focusVisit:null;if(tab==="members")state.invites=await rpc("invites");render();if(tab==="settings"&&staff()){await refreshCameras();await loadReaderSettings()}}
+async function switchTab(tab){if(!["home","overview","checkin","checkout","history","notify","members","departments","settings","service-settings","reader-settings","account","orgs","onboarding"].includes(tab))return;if(tab==="service-settings"||tab==="reader-settings")tab="settings";if(state.tab==="checkin"){currentDraft();if(tab!=="checkin")clearCardCapture()}stopCamera();state.checkoutResult=null;state.dirty=false;state.tab=tab;state.focusVisit=tab==="history"?state.focusVisit:null;if(tab==="members")state.invites=await rpc("invites");if(tab==="orgs")state.orgStats={};render();if(tab==="orgs")loadOrgStats();if(tab==="settings"&&staff()){await refreshCameras();await loadReaderSettings()}}
 function filterHistory(s){const target=document.getElementById("history-list");if(!target)return;state.historyQuery=s;target.innerHTML=historyRows()}
 root.addEventListener("change",e=>{
  const id=e.target.id,value=e.target.value;
@@ -1033,7 +1044,9 @@ root.addEventListener("click",e=>{
   const {error}=await client.rpc("visitor_department_delete",{p_org:state.org,p_id:v});if(error)throw error;
   await reloadData();toast("ลบฝ่ายแล้ว");break}
  case"pass-close":state.viewPass=null;render();break;
- case"new-org":await switchTab("onboarding");break;
+ case"my-orgs":await switchTab("orgs");break;
+  case"pick-org":await selectOrg(v);break;
+  case"new-org":await switchTab("onboarding");break;
  case"back-org":await selectOrg(state.orgs[0].id);break;
  case"camera-reset":stopCamera();state.cameraPrefs=Camera.defaults();persistCameraPrefs();render();await refreshCameras();toast("คืนค่ากล้องแล้ว");break;
  case"refresh":await reloadData(false);if(state.tab==="members")state.invites=await rpc("invites");render();toast("อัปเดตข้อมูลแล้ว");break;
