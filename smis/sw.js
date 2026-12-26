@@ -1,4 +1,4 @@
-const CACHE_NAME="smis-shell-v0.21.11-smis212";
+const CACHE_NAME="smis-shell-v0.21.12-smis212";
 const SHELL=[
   "./",
   "./index.html",
@@ -9,14 +9,14 @@ const SHELL=[
   "./assets/brand/logo-reverse.svg?v=smis212",
   "./assets/brand/wordmark.svg?v=smis212",
   "./assets/brand/wordmark-reverse.svg?v=smis212",
-  "./assets/icon.svg?v=smis212",
-  "./assets/smis-180.png?v=smis212",
-  "./assets/smis-192.png?v=smis212",
-  "./assets/smis-512.png?v=smis212",
-  "./assets/css/smis.css?v=0.21.11",
-  "./assets/css/app.css?v=0.21.11",
-  "./assets/js/app.js?v=0.21.11",
-  "./assets/js/version.js?v=0.21.11",
+  "./assets/icon.svg?v=smis214",
+  "./assets/smis-180.png?v=smis214",
+  "./assets/smis-192.png?v=smis214",
+  "./assets/smis-512.png?v=smis214",
+  "./assets/css/smis.css?v=0.21.12",
+  "./assets/css/app.css?v=0.21.12",
+  "./assets/js/app.js?v=0.21.12",
+  "./assets/js/version.js?v=0.21.12",
   "./assets/js/supabase.js?v=20261226-1",
   "./assets/js/vendor/supabase-js-2.121.0.js",
   "./assets/js/config.js"
