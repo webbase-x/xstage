@@ -8,8 +8,8 @@ const corsHeaders = {
 };
 
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
-const ROOT_FOLDER_NAME = "X-Stage EduSpace";
-const DEFAULT_RETURN_URL = "https://webbase-x.github.io/xstage/eduspace/";
+const ROOT_FOLDER_NAME = "X-Stage SMIS";
+const DEFAULT_RETURN_URL = "https://webbase-x.github.io/xstage/smis/";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -96,15 +96,15 @@ async function refreshGoogleAccessToken(refreshToken: string, clientId: string, 
 }
 
 async function createDriveTestFile(accessToken: string, folderId: string) {
-  const boundary = "eduspace_" + crypto.randomUUID().replace(/-/g, "");
-  const name = "EduSpace-connection-test-" + new Date().toISOString().replace(/[:.]/g, "-") + ".txt";
+  const boundary = "smis_" + crypto.randomUUID().replace(/-/g, "");
+  const name = "SMIS-connection-test-" + new Date().toISOString().replace(/[:.]/g, "-") + ".txt";
   const metadata = JSON.stringify({
     name,
     mimeType: "text/plain",
     parents: [folderId],
   });
   const content = [
-    "X-Stage EduSpace Google Drive connection test",
+    "X-Stage SMIS Google Drive connection test",
     "Created: " + new Date().toISOString(),
     "This temporary file should be deleted automatically after verification.",
   ].join("\n");
@@ -315,7 +315,7 @@ Deno.serve(async (req: Request) => {
             accessToken,
           );
           if (folder.trashed || folder.mimeType !== "application/vnd.google-apps.folder") {
-            throw new Error("โฟลเดอร์หลักของ X-Stage EduSpace ไม่พร้อมใช้งาน");
+            throw new Error("โฟลเดอร์หลักของ X-Stage SMIS ไม่พร้อมใช้งาน");
           }
 
           const testFile = await createDriveTestFile(accessToken, connection.root_folder_id);
