@@ -63,3 +63,14 @@
   #auth-screen .auth-form .form-field {gap:4px}
   #auth-screen .auth-footer {margin-top:8px}
 }
+/* จัดกลางแนวตั้งเมื่อมีที่เหลือ (margin auto ไม่ตัดส่วนบนเมื่อจอเตี้ย) */
+@media (max-width:960px) {
+  #auth-screen .auth-card {margin-top:auto}
+  #auth-screen .auth-footer {margin-bottom:auto}
+  #auth-screen .smis-mobile-logo {margin-bottom:16px}
+}
+@media (max-width:960px) and (min-height:760px) {
+  #auth-screen .auth-card {padding:24px 18px}
+  #auth-screen .smis-mobile-logo {width:min(100%,220px);margin-bottom:24px}
+  #auth-screen .auth-form {gap:14px}
+}
