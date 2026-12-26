@@ -158,3 +158,18 @@
   .profile-assignment-card .teaching-list {margin:6px 0 0}
 }
 .profile-assignment-title .dash-icon {width:18px;height:18px}
+/* หน้าตั้งค่าสถานศึกษา: ขั้นตอนบรรทัดเดียว ส่วนที่ตั้งแล้วพับไว้ */
+.setup-fold>summary {cursor:pointer;font-weight:700;font-size:14.5px}
+.setup-fold[open]>summary {margin-bottom:10px}
+.setup-fold .panel-head {display:none}
+@media (max-width:760px) {
+  .setup-hero p:not(.eyebrow),.setup-step small,.drive-setup-card .panel-sub,.drive-root-preview p,
+  .school-program-master-panel .panel-sub,.school-program-master-rule {display:none}
+  .setup-hero h2 {font-size:16px}
+  .setup-progress {gap:0;background:#fff;border:1px solid #e4e7ec;border-radius:14px;overflow:hidden}
+  .setup-progress .setup-step {display:flex;align-items:center;gap:10px;min-height:0;padding:8px 12px;border:none;border-radius:0;box-shadow:none;background:transparent}
+  .setup-progress .setup-step+.setup-step {border-top:1px solid #eef1f5}
+  .setup-progress .setup-step>span:first-child {width:26px;height:26px;flex-shrink:0;font-size:12px}
+  .setup-progress .setup-step>div {flex:1;min-width:0}
+  .setup-progress .setup-step>.pill {margin:0;flex-shrink:0}
+}
