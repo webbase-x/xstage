@@ -3,7 +3,7 @@ import * as Card from "./card-ocr.js?v=12";
 import * as Drive from "./drive.js?v=6";
 import * as Camera from "./camera-capture.js?v=4";
 import * as Reader from "./card-bridge.js?v=5";
-const APP_VERSION="v2.5.9";
+const APP_VERSION="v2.6.0";
 function deviceStorage(){try{return localStorage}catch{return null}}
 const root=document.getElementById("app"),toastEl=document.getElementById("toast"),printEl=document.getElementById("print-pass");
 const state={panel:null,session:null,orgs:[],org:null,data:null,tab:"home",working:false,invites:[],invite:null,lineCode:null,pushConfig:null,installPrompt:null,source:"MANUAL",face:"",cardCapture:null,cardAnalysis:null,draft:{},camera:null,cameraObserver:null,cardCameraSession:null,cameraDevices:[],cameraPreview:null,cameraPrefs:Camera.readSettings(deviceStorage()),ocrPreparation:null,portraitPreparation:null,entryMethod:null,focusVisit:null,dirty:false,pendingCard:null,reader:{abort:null,key:"",status:"connecting",settings:null},pendingJoin:null,pendingCheckout:null,checkoutResult:null,checkoutScanner:null,appReady:false};
@@ -128,11 +128,11 @@ function canInterrupt(){return !state.working&&!state.dirty&&!state.panel&&!stat
 function clearPendingCard(){state.pendingCard=null;const b=document.getElementById("card-banner");if(b){b.hidden=true;b.innerHTML=""}}
 function holdCard(e){
  state.pendingCard=e;const b=document.getElementById("card-banner");if(!b)return;
- b.innerHTML=`<span>มีบัตรรอดำเนินการ: ${V(e.name||(recordName()?"ไม่พบชื่อ":"ไม่บันทึกชื่อ"))}</span>${button("card-open","ดำเนินการ","primary")}${button("card-drop","ข้าม","subtle")}`;b.hidden=false;
+ b.innerHTML=`<span>มีบัตรรอดำเนินการ: ${V(e.name||"ไม่พบชื่อ")}</span>${button("card-open","ดำเนินการ","primary")}${button("card-drop","ข้าม","subtle")}`;b.hidden=false;
 }
 function openCard(e){
  clearPendingCard();stopCamera();clearCardCapture();state.dirty=false;
- state.draft={request_id:e.id,visitor_name:e.name};state.face=e.photo||"";state.source="SMARTCARD";state.entryMethod="smartcard";state.tab="checkin";render();
+ state.draft={request_id:e.id,visitor_name:e.name,address:e.address||""};state.face=e.photo||"";state.source="SMARTCARD";state.entryMethod="smartcard";state.tab="checkin";render();
 }
 async function onCard(e,link,signal){
  if(e.type==="queue_rejected"){sound("error");toast("มีรายการที่พักไว้ส่งไม่สำเร็จ กรุณาตรวจประวัติ");return}
@@ -141,11 +141,11 @@ async function onCard(e,link,signal){
  if(!claim.ok||signal.aborted)return;
  sound("read");
  const org=state.org;await reloadData(false);if(signal.aborted||state.org!==org)return;
- const name=Card.normalizeVisitorName(e.name);e.name=recordName()&&Card.cardInputSafe(name)?name:"";
+ const name=Card.normalizeVisitorName(e.name);e.name=Card.cardInputSafe(name)?name:"";
  if(e.saved){
   if(e.duplicate){sound("error");toast("บุคคลนี้ยังไม่ได้บันทึกออก ไม่บันทึกซ้ำ");return}
   sound("saved");toast("บันทึกแล้ว · ใบผ่าน "+e.pass_no);
-  if(driveConfig().connected&&driveConfig().store_face&&e.photo&&e.visit_id)sendToDrive(e.visit_id,{face:e.photo,org,config:driveConfig()});
+  if(driveConfig().connected&&e.photo&&e.visit_id)sendToDrive(e.visit_id,{face:e.photo,org,config:driveConfig()});
   const v=state.data.visits.find(v=>v.id===e.visit_id);
   if(v&&autoPrint()&&!e.printed)printPass(v,e.photo);
  }else{
@@ -159,9 +159,9 @@ async function onCard(e,link,signal){
 }
 // Saves without leaving the current page, so unsaved input elsewhere is kept.
 async function saveCard(e){
- const org=state.org,r=await rpc("checkin",org,{visitor_name:recordName()?e.name:NO_NAME,purpose:"ไม่ระบุ",source:"SMARTCARD",auto:recordName(),request_id:e.id});
+ const org=state.org,r=await rpc("checkin",org,{visitor_name:e.name||NO_NAME,address:e.address||"",purpose:"ไม่ระบุ",source:"SMARTCARD",auto:!!e.name,request_id:e.id});
  if(r.duplicate||r.existing){toast("บุคคลนี้ยังไม่ได้บันทึกออก ไม่บันทึกซ้ำ");return}
- sound("saved");toast("บันทึกแล้ว · ใบผ่าน "+r.pass_no);if(driveConfig().connected&&driveConfig().store_face&&e.photo)sendToDrive(r.id,{face:e.photo,org,config:driveConfig()});await reloadData(false);
+ sound("saved");toast("บันทึกแล้ว · ใบผ่าน "+r.pass_no);if(driveConfig().connected&&e.photo)sendToDrive(r.id,{face:e.photo,org,config:driveConfig()});await reloadData(false);
  const v=state.data.visits.find(v=>v.id===r.id);if(v&&autoPrint())printPass(v,e.photo);
  if(["home","overview","history"].includes(state.tab)&&!state.dirty)render();
 }
@@ -220,7 +220,7 @@ function tryAutoSave(){
  if(state.working||state.tab!=="checkin"||state.source==="MANUAL"||!staff())return;
  const form=document.getElementById("checkin-form");if(!form?.requestSubmit)return;
  const d=currentDraft(),name=Card.normalizeVisitorName(d.visitor_name);
- if(recordName()&&(!name||!Card.cardInputSafe(name))||needRecipient()&&!d.recipient_id)return;
+ if(namesOn()&&(!name||!Card.cardInputSafe(name))||needRecipient()&&!d.recipient_id)return;
  form.requestSubmit();
 }
 // "บันทึกข้อความทั้งหมด": the text on the card gets its own box in the form, redacted before it is shown.
@@ -258,7 +258,7 @@ function keepForDrive(face){
  if(!d.connected)return null;
  if(card&&(d.card_mode==="masked"||d.text_mode==="full"&&d.ocr_enabled)){copy=document.createElement("canvas");copy.width=card.width;copy.height=card.height;copy.getContext("2d").drawImage(card,0,0)}
  const typed=fullText()?String(state.draft.card_text||"").trim():"",read=state.cardRead&&state.cardRead.card===card?state.cardRead.promise:null;
- return {typed,read,face:d.store_face?face:"",card:copy,angle:state.cardAnalysis?.angle||0,org:state.org,config:recordName()?d:{...d,text_mode:"name"}};
+ return {typed,read,face:d.store_face||state.source==="SMARTCARD"?face:"",card:copy,angle:state.cardAnalysis?.angle||0,org:state.org,config:recordName()?d:{...d,text_mode:"name"}};
 }
 async function sendToDrive(visit,keep){
  if(!keep)return;
@@ -435,7 +435,7 @@ function onboarding(){
 }
 function visitCard(v){
  const highlight=state.focusVisit===v.id?" highlight":"",mine=v.can_acknowledge??(v.recipient_id===state.session?.user?.id);
- return `<article class="visit${highlight}"><div class="visit-title"><h3>${V(v.visitor_name)}</h3>${badge(v.checked_out_at?"ออกแล้ว":v.acknowledged_at?"รับทราบแล้ว":"รอรับทราบ",v.checked_out_at?"":v.acknowledged_at?"good":"warn")}</div><p>${V(v.purpose)}</p><div class="visit-meta">ใบผ่าน ${V(v.pass_no)} · พบ ${V(v.recipient_name)}${v.department_name&&v.department_name!==v.recipient_name?" · "+V(v.department_name):""} · ${fmt(v.checked_in_at)}${v.checked_out_at?" · ออก "+fmt(v.checked_out_at):""}</div>${staff()?`<div class="operator-meta small muted">ออกใบผ่าน: ${V(v.issued_by_name||"ไม่พบชื่อเจ้าหน้าที่เดิม")}${v.issued_by_legacy&&v.issued_by_name?" (ชื่อปัจจุบัน)":""}${v.checked_out_at?`<br>บันทึกออก: ${V(v.checked_out_by_name||"ไม่มีข้อมูลเจ้าหน้าที่เดิม")}`:""}</div><div class="button-row"><span class="small muted">Web</span>${statusBadge(v.web_status)}<span class="small muted">LINE</span>${statusBadge(v.line_status)}</div>`:""}<div class="button-row">${mine&&!v.acknowledged_at&&!v.checked_out_at?button("ack","รับทราบ","primary",v.id):""}${staff()?button("pass-view","ดูใบผ่าน","subtle",v.id)+button("print","พิมพ์ใบผ่าน","subtle",v.id):""}${staff()&&!v.checked_out_at?(v.recipient_name!=="ไม่ระบุ"?button("resend","แจ้งเตือนอีกครั้ง","subtle",v.id):"")+button("checkout-one","บันทึกออก","secondary",v.pass_no):""}</div></article>`
+ return `<article class="visit${highlight}"><div class="visit-title"><h3>${V(v.visitor_name)}</h3>${badge(v.checked_out_at?"ออกแล้ว":v.acknowledged_at?"รับทราบแล้ว":"รอรับทราบ",v.checked_out_at?"":v.acknowledged_at?"good":"warn")}</div><p>${V(v.purpose)}</p>${v.address?`<div class="visit-meta">ที่อยู่: ${V(v.address)}</div>`:""}<div class="visit-meta">ใบผ่าน ${V(v.pass_no)} · พบ ${V(v.recipient_name)}${v.department_name&&v.department_name!==v.recipient_name?" · "+V(v.department_name):""} · ${fmt(v.checked_in_at)}${v.checked_out_at?" · ออก "+fmt(v.checked_out_at):""}</div>${staff()?`<div class="operator-meta small muted">ออกใบผ่าน: ${V(v.issued_by_name||"ไม่พบชื่อเจ้าหน้าที่เดิม")}${v.issued_by_legacy&&v.issued_by_name?" (ชื่อปัจจุบัน)":""}${v.checked_out_at?`<br>บันทึกออก: ${V(v.checked_out_by_name||"ไม่มีข้อมูลเจ้าหน้าที่เดิม")}`:""}</div><div class="button-row"><span class="small muted">Web</span>${statusBadge(v.web_status)}<span class="small muted">LINE</span>${statusBadge(v.line_status)}</div>`:""}<div class="button-row">${mine&&!v.acknowledged_at&&!v.checked_out_at?button("ack","รับทราบ","primary",v.id):""}${staff()?button("pass-view","ดูใบผ่าน","subtle",v.id)+button("print","พิมพ์ใบผ่าน","subtle",v.id):""}${staff()&&!v.checked_out_at?(v.recipient_name!=="ไม่ระบุ"?button("resend","แจ้งเตือนอีกครั้ง","subtle",v.id):"")+button("checkout-one","บันทึกออก","secondary",v.pass_no):""}</div></article>`
 }
 function home(){return staff()?servicePage(false):memberHome()}
 // Any pass in the loaded history can be reopened on screen without printing.
@@ -447,6 +447,11 @@ function memberHome(){
 function overview(){
  const d=state.data,own=d.visits||[],active=own.filter(v=>!v.checked_out_at);const unseen=active.filter(v=>!v.acknowledged_at).length;
  return `<main class="shell ${staff()?"":"member-shell"}">${heading(staff()?"ภาพรวมผู้มาติดต่อ":"รายการติดต่อของฉัน",roleNames[d.role],staff()?button("tab","ลงทะเบียนผู้มาติดต่อ","primary","home"):button("tab","ตั้งค่าการแจ้งเตือน","primary","notify"))}<div class="metrics"><div class="metric"><span>วันนี้</span><strong>${d.stats.today}</strong></div><div class="metric"><span>ยังอยู่ในหน่วยงาน</span><strong>${d.stats.active}</strong></div><div class="metric"><span>รอรับทราบ (ล่าสุด)</span><strong>${unseen}</strong></div></div><div class="grid"><section class="card"><div class="card-head"><h2>รายการที่กำลังติดต่อ</h2>${button("refresh","รีเฟรช","subtle")}</div><div class="list">${active.length?active.slice(0,8).map(visitCard).join(""):'<div class="empty">ยังไม่มีผู้มาติดต่อ</div>'}</div></section><section class="card stack"><h2>การแจ้งเตือน</h2><div class="status-line"><span>Web App</span>${badge(d.push_devices?`เปิดรับ ${d.push_devices} อุปกรณ์`:"ยังไม่เปิดรับ",d.push_devices?"good":"warn")}</div><div class="status-line"><span>LINE OA</span>${badge(d.line_linked?"เชื่อมต่อแล้ว":d.line.configured?"ยังไม่เชื่อมบัญชี":"ยังไม่ได้ตั้งค่า",d.line_linked?"good":"warn")}</div>${button("tab","จัดการการแจ้งเตือน","secondary full","notify")}${admin()?'<div class="hr"></div><h3>เชิญสมาชิกเข้าหน่วยงาน</h3><p class="muted small">สร้างลิงก์หรือ QR ให้สมาชิกลงทะเบียนผ่าน Google แล้วรับแจ้งเตือนได้</p>'+button("tab","เชิญสมาชิก / QR","primary full","members"):""}</section></div></main>`;
+}
+// A chip-card entry keeps name, address and photo even where camera entries do not record names.
+const namesOn=()=>recordName()||state.source==="SMARTCARD";
+function chipFields(d){
+ return state.source==="SMARTCARD"?`<label>ที่อยู่<textarea name="address" rows="3" maxlength="300" placeholder="ที่อยู่ตามบัตรประชาชน">${V(d.address||"")}</textarea></label>`:"";
 }
 // A photo of the person taken from the form is kept when a card is read afterwards.
 const personFace=()=>state.face&&state.face===state.personPhoto?state.face:"";
@@ -481,7 +486,7 @@ function driveNote(){
 function checkin(){
  const d=state.draft,recipients=state.data.members.filter(m=>m.active),method=state.entryMethod;
  const title=method==="smartcard"?"เสียบบัตรประชาชน":method==="camera"?"ถ่ายรูปบัตร":"กรอกข้อมูลผู้มาติดต่อ";
- return `<main class="shell flow-shell"><section class="card flow"><div class="flowtop"><h2>${title}</h2>${button("service-cancel","ยกเลิก","subtle")}</div><form class="form" id="checkin-form"><div class="method-bar">${button("manual","กรอกเอง",method==="manual"?"primary":"subtle")}${button("smartcard",method==="smartcard"?"อ่านบัตรอีกครั้ง":"เสียบบัตรประชาชน",method==="smartcard"?"primary":"subtle")}${button("camera","ถ่ายรูปบัตร",method==="camera"?"primary":"subtle")}</div><div id="camera-slot"></div><p class="small muted" id="ocr-status" role="status">${state.cardCapture&&state.cardAnalysis?.ocrStatus?V(state.cardAnalysis.ocrStatus):method==="smartcard"&&!d.visitor_name?"เสียบบัตรที่เครื่องอ่าน แล้วกดอ่านบัตรอีกครั้ง":driveNote()}</p>${cropPortrait()||state.face?portraitPanel():""}${recordName()?`<label>ชื่อ สกุล<input type="text" name="visitor_name" required maxlength="120" value="${V(d.visitor_name||"")}" placeholder="ระบุชื่อ สกุล" autocomplete="off" spellcheck="false" autocorrect="off"></label>`:'<p class="notice">หน่วยงานตั้งค่าไม่บันทึกชื่อผู้มาติดต่อ</p>'}${state.cardCapture&&recordName()&&driveConfig().ocr_enabled!==false?button("ocr-retry","อ่านชื่ออีกครั้งจากภาพเดิม","subtle full"):""}${fullText()?cardTextField(d):""}<label>เรื่องที่ติดต่อ (ถ้ามี)<input name="purpose" maxlength="200" value="${V(d.purpose||"")}" placeholder="ระบุเรื่องที่ติดต่อ"></label><label>ทะเบียนรถ (ถ้ามี)<input name="vehicle_plate" maxlength="40" value="${V(d.vehicle_plate||"")}"></label>${needRecipient()?destinationFields(d):""}<button class="primary full submit-pass" ${needRecipient()&&!recipients.length&&!(state.data.departments||[]).some(x=>x.active)?"disabled":""}>${autoPrint()?"บันทึกและพิมพ์ใบผ่าน":"บันทึกข้อมูล"}</button></form></section></main>`;
+ return `<main class="shell flow-shell"><section class="card flow"><div class="flowtop"><h2>${title}</h2>${button("service-cancel","ยกเลิก","subtle")}</div><form class="form" id="checkin-form"><div class="method-bar">${button("manual","กรอกเอง",method==="manual"?"primary":"subtle")}${button("smartcard",method==="smartcard"?"อ่านบัตรอีกครั้ง":"เสียบบัตรประชาชน",method==="smartcard"?"primary":"subtle")}${button("camera","ถ่ายรูปบัตร",method==="camera"?"primary":"subtle")}</div><div id="camera-slot"></div><p class="small muted" id="ocr-status" role="status">${state.cardCapture&&state.cardAnalysis?.ocrStatus?V(state.cardAnalysis.ocrStatus):method==="smartcard"&&!d.visitor_name?"เสียบบัตรที่เครื่องอ่าน แล้วกดอ่านบัตรอีกครั้ง":driveNote()}</p>${cropPortrait()||state.face?portraitPanel():""}${namesOn()?`<label>ชื่อ สกุล<input type="text" name="visitor_name" required maxlength="120" value="${V(d.visitor_name||"")}" placeholder="ระบุชื่อ สกุล" autocomplete="off" spellcheck="false" autocorrect="off"></label>`:'<p class="notice">หน่วยงานตั้งค่าไม่บันทึกชื่อผู้มาติดต่อ</p>'}${state.cardCapture&&recordName()&&driveConfig().ocr_enabled!==false?button("ocr-retry","อ่านชื่ออีกครั้งจากภาพเดิม","subtle full"):""}${chipFields(d)}${fullText()?cardTextField(d):""}<label>เรื่องที่ติดต่อ (ถ้ามี)<input name="purpose" maxlength="200" value="${V(d.purpose||"")}" placeholder="ระบุเรื่องที่ติดต่อ"></label><label>ทะเบียนรถ (ถ้ามี)<input name="vehicle_plate" maxlength="40" value="${V(d.vehicle_plate||"")}"></label>${needRecipient()?destinationFields(d):""}<button class="primary full submit-pass" ${needRecipient()&&!recipients.length&&!(state.data.departments||[]).some(x=>x.active)?"disabled":""}>${autoPrint()?"บันทึกและพิมพ์ใบผ่าน":"บันทึกข้อมูล"}</button></form></section></main>`;
 }
 function parsePass(value){
  const raw=String(value||"").trim();if(/^[a-f0-9]{10}$/i.test(raw))return {pass:raw.toUpperCase(),org:state.org};
@@ -903,7 +908,7 @@ async function retryOcr(){
 }
 async function smartcard(){
  currentDraft();stopCamera();clearCardCapture();
- try{const r=await fetch("http://127.0.0.1:8765/read-idcard?address=false",{headers:{"X-WCS":"1"},cache:"no-store",signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error();const d=await r.json();const photo=await Card.normalizeCardPhoto(d.photo),name=recordName()?Card.normalizeVisitorName(d.full_name):"";setDraft(Card.cardInputSafe(name)?name:"",personFace()||photo,"SMARTCARD");state.autoSave=!!name||!recordName();toast(photo?"อ่านชื่อและรูปจากบัตรแล้ว":"อ่านบัตรแล้ว · ยังไม่พบรูปจากชิป")}catch{toast("ไม่พบโปรแกรมอ่านบัตรที่เครื่องนี้ สามารถกรอกเองหรือใช้กล้องได้")}
+ try{const r=await fetch("http://127.0.0.1:8765/read-idcard",{headers:{"X-WCS":"1"},cache:"no-store",signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error();const d=await r.json();const photo=await Card.normalizeCardPhoto(d.photo),name=Card.normalizeVisitorName(d.full_name);state.draft.address=String(d.address||"").slice(0,300);setDraft(Card.cardInputSafe(name)?name:"",personFace()||photo,"SMARTCARD");state.autoSave=!!name;toast(photo?"อ่านชื่อและรูปจากบัตรแล้ว":"อ่านบัตรแล้ว · ยังไม่พบรูปจากชิป")}catch{toast("ไม่พบโปรแกรมอ่านบัตรที่เครื่องนี้ สามารถกรอกเองหรือใช้กล้องได้")}
 }
 function passMarkup(v,face=""){
  const pass=v.pass_no,org=state.data.org.name;
@@ -971,11 +976,11 @@ root.addEventListener("submit",e=>{
  case"create-org":{const o=await rpc("create_org",null,d);storeSet("visitor-pending-org",o.id);await bootstrap(state.session);toast("ลงทะเบียนหน่วยงานแล้ว");break}
  case"join-org":{const token=parseInvite(d.invite||"");if(!token){toast("ลิงก์เชิญไม่ถูกต้อง");return}const o=await rpc("join",null,{token,display_name:d.display_name});storeSet("visitor-pending-org",o.id);await bootstrap(state.session);toast("เข้าร่วมหน่วยงานแล้ว");break}
  case"checkin-form":{
- currentDraft();const name=recordName()?Card.normalizeVisitorName(d.visitor_name):NO_NAME;if(recordName()&&!Card.cardInputSafe(name)){toast("กรุณากรอกชื่อ สกุล โดยไม่ใส่เลขประจำตัวหรือข้อมูลอื่น");return}d.visitor_name=name;d.purpose=String(d.purpose??"").trim()||"ไม่ระบุ";if(!state.draft.request_id)state.draft.request_id=crypto.randomUUID();const requestID=state.draft.request_id,face=state.face;
+ currentDraft();const name=namesOn()?Card.normalizeVisitorName(d.visitor_name):NO_NAME;if(namesOn()&&!Card.cardInputSafe(name)){toast("กรุณากรอกชื่อ สกุล โดยไม่ใส่เลขประจำตัวหรือข้อมูลอื่น");return}d.visitor_name=name;d.purpose=String(d.purpose??"").trim()||"ไม่ระบุ";if(!state.draft.request_id)state.draft.request_id=crypto.randomUUID();const requestID=state.draft.request_id,face=state.face;
  const dept=d.department_id||null,chosen=d.recipient_id||"";
  if(needRecipient()&&!dept&&!chosen){toast("กรุณาเลือกฝ่ายหรือผู้รับพบ");return}
  const contact=chosen.startsWith("contact:")?chosen.slice(8):null;
- const payload={visitor_name:d.visitor_name,purpose:d.purpose,vehicle_plate:d.vehicle_plate,department_id:dept,contact_id:contact,recipient_id:contact?null:chosen||null,request_id:requestID,source:state.source,auto:state.source!=="MANUAL"&&recordName()};
+ const payload={visitor_name:d.visitor_name,purpose:d.purpose,vehicle_plate:d.vehicle_plate,department_id:dept,contact_id:contact,recipient_id:contact?null:chosen||null,request_id:requestID,source:state.source,auto:state.source!=="MANUAL"&&namesOn()};if(state.source==="SMARTCARD")payload.address=String(d.address||"").trim();
  const r=await rpc("checkin",state.org,payload);
  if(!r.duplicate&&!r.existing){sound("saved");sendToDrive(r.id,keepForDrive(face))}else sound("error");
  const method=state.entryMethod;
