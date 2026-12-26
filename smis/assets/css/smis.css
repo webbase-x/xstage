@@ -34,7 +34,7 @@
 .primary-btn:not(:disabled):hover {background:#f59e0b;color:#102a46}
 .primary-btn:focus-visible {outline:3px solid #0ea5e9;outline-offset:3px}
 @media(max-width:960px) {
-  .smis-mobile-logo {display:block;width:min(100%,280px);margin:0 auto 14px;line-height:1}
+  .smis-mobile-logo {display:block;width:min(100%,220px);margin:0 auto 18px;line-height:1}
 }
 .smis-auth-options,.smis-roster-pages,.smis-slow-boot {display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;justify-content:space-between}
 .smis-text-btn {font:inherit;font-size:14px;font-weight:700;cursor:pointer;border:none;background:none;padding:6px 0;color:#105998}
@@ -51,3 +51,5 @@
 .assessment-draft-action [data-auto-grade-draft] {width:18px;height:18px;accent-color:#105998}
 .assessment-draft-action small {display:block}
 @media(max-width:480px){.smis-roster-pages span {order:-1;flex-basis:100%;text-align:center}}
+.google-signin-btn {display:flex;align-items:center;justify-content:center;gap:10px}
+.google-logo {display:flex;flex-shrink:0}

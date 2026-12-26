@@ -1,10 +1,11 @@
-const CACHE_NAME="smis-shell-v0.21.6-smis212";
+const CACHE_NAME="smis-shell-v0.21.7-smis212";
 const SHELL=[
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./VERSION",
   "./assets/brand/logo.svg?v=smis212",
+  "./assets/brand/logo-compact.svg?v=smis213",
   "./assets/brand/logo-reverse.svg?v=smis212",
   "./assets/brand/wordmark.svg?v=smis212",
   "./assets/brand/wordmark-reverse.svg?v=smis212",
@@ -12,10 +13,10 @@ const SHELL=[
   "./assets/smis-180.png?v=smis212",
   "./assets/smis-192.png?v=smis212",
   "./assets/smis-512.png?v=smis212",
-  "./assets/css/smis.css?v=0.21.6",
-  "./assets/css/app.css?v=0.21.6",
-  "./assets/js/app.js?v=0.21.6",
-  "./assets/js/version.js?v=0.21.6",
+  "./assets/css/smis.css?v=0.21.7",
+  "./assets/css/app.css?v=0.21.7",
+  "./assets/js/app.js?v=0.21.7",
+  "./assets/js/version.js?v=0.21.7",
   "./assets/js/supabase.js?v=20261226-1",
   "./assets/js/vendor/supabase-js-2.121.0.js",
   "./assets/js/config.js"

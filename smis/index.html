@@ -14,8 +14,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://xnpzkhjodokvcgzovlxx.supabase.co" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@500&family=Plus+Jakarta+Sans:wght@800&family=Prompt:wght@600&family=Sarabun:wght@400;600;700;800&display=swap" media="print" onload="this.media='all'">
-  <link rel="modulepreload" href="./assets/js/app.js?v=0.21.6">
-  <link rel="modulepreload" href="./assets/js/version.js?v=0.21.6">
+  <link rel="modulepreload" href="./assets/js/app.js?v=0.21.7">
+  <link rel="modulepreload" href="./assets/js/version.js?v=0.21.7">
   <link rel="modulepreload" href="./assets/js/supabase.js?v=20261226-1">
   <link rel="modulepreload" href="./assets/js/vendor/supabase-js-2.121.0.js">
   <link rel="modulepreload" href="./assets/js/config.js">
@@ -40,15 +40,15 @@
     @keyframes boot-pulse{0%{box-shadow:0 0 0 0 rgba(46,144,250,.28)}70%{box-shadow:0 0 0 8px rgba(46,144,250,0)}100%{box-shadow:0 0 0 0 rgba(46,144,250,0)}}
     @media(prefers-reduced-motion:reduce){#boot-screen .boot-pulse{animation:none}#boot-screen .boot-progress>i{transition:none}}
   </style>
-  <link rel="stylesheet" href="./assets/css/app.css?v=0.21.6">
-  <link rel="stylesheet" href="./assets/css/smis.css?v=0.21.6">
+  <link rel="stylesheet" href="./assets/css/app.css?v=0.21.7">
+  <link rel="stylesheet" href="./assets/css/smis.css?v=0.21.7">
 </head>
 <body>
   <a class="skip-link" href="#main">ข้ามไปยังเนื้อหาหลัก</a>
   <div id="boot-screen" class="boot-screen" aria-live="polite" aria-busy="true">
     <div class="boot-shell">
       <img class="boot-signature" fetchpriority="high" src="./assets/brand/logo.svg?v=smis212" alt="X-Stage SMIS ระบบสารสนเทศเพื่อการบริหารสถานศึกษา" width="1200" height="960">
-      <span class="boot-version" data-app-version>v0.21.6</span>
+      <span class="boot-version" data-app-version>v0.21.7</span>
       <div class="boot-status-card">
         <div class="boot-status-row"><span class="boot-pulse" aria-hidden="true"></span><span class="boot-status" data-boot-status>กำลังเตรียมระบบ...</span></div>
         <div class="boot-progress" aria-hidden="true"><i></i></div>
@@ -72,9 +72,9 @@
     </div>
     <div class="auth-panel">
       <div class="auth-card">
-        <h1 class="smis-logo smis-mobile-logo"><img src="./assets/brand/logo.svg?v=smis212" alt="X-Stage SMIS ระบบสารสนเทศเพื่อการบริหารสถานศึกษา" width="1200" height="960"><span class="smis-a11y">เชื่อมโยงทุกข้อมูล ยกระดับทุกการบริหาร</span></h1>
+        <h1 class="smis-logo smis-mobile-logo"><img src="./assets/brand/logo-compact.svg?v=smis213" alt="X-Stage SMIS ระบบสารสนเทศเพื่อการบริหารสถานศึกษา" width="1200" height="730"><span class="smis-a11y">เชื่อมโยงทุกข้อมูล ยกระดับทุกการบริหาร</span></h1>
         <form id="signin-form" class="auth-form" autocomplete="on">
-          <div class="form-heading"><h2>เข้าสู่ระบบ SMIS</h2><p>สำหรับผู้บริหาร ครู และบุคลากรของสถานศึกษา</p></div>
+          <h2 class="smis-a11y">เข้าสู่ระบบ SMIS</h2>
           <div class="form-field">
             <label for="signin-email">อีเมล</label>
             <input id="signin-email" name="email" type="email" autocomplete="email" required placeholder="name@example.com">
@@ -92,8 +92,9 @@
           </div>
           <button class="primary-btn wide" type="submit">เข้าสู่ระบบ</button>
           <div class="auth-divider"><span>หรือ</span></div>
-          <button class="google-signin-btn wide" type="button" data-google-signin><span class="google-mark" aria-hidden="true">G</span><span>เข้าสู่ระบบด้วย Google</span></button>
-          <p class="google-login-note">ใช้ได้เฉพาะอีเมลบุคลากรที่ผู้ดูแลบันทึกหรือเชิญไว้ใน X-Stage SMIS เท่านั้น</p><div class="auth-student-entry-note"><span>🎓</span><div><strong>สำหรับนักเรียนและผู้ปกครอง</strong><small>เข้าใช้งานผ่านเว็บไซต์ของโรงเรียน</small></div></div>
+          <button class="google-signin-btn wide" type="button" data-google-signin><span class="google-logo" aria-hidden="true"><svg viewBox="0 0 48 48" width="20" height="20"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg></span><span>เข้าสู่ระบบด้วย Google</span></button>
+          <p class="google-login-note">เฉพาะอีเมลบุคลากรที่ได้รับเชิญ</p>
+          <p class="google-login-note">นักเรียนและผู้ปกครอง ใช้งานผ่านเว็บไซต์ของโรงเรียน</p>
         </form>
         <form id="recover-password" class="auth-form hidden">
           <div class="form-heading"><h2>ลืมรหัสผ่าน</h2><p>กรอกอีเมลที่ใช้เข้าสู่ระบบเพื่อรับลิงก์ตั้งรหัสผ่านใหม่</p></div>
@@ -114,7 +115,7 @@
         <div id="personnel-join-screen" class="auth-form hidden"></div>
 
       </div>
-      <p class="auth-footer">© 2026 X-Stage SMIS <span data-app-version>v0.21.6</span> · Developed by X-Stage</p>
+      <p class="auth-footer">© 2026 X-Stage · <span data-app-version>v0.21.7</span></p>
     </div>
   </section>
 
@@ -122,7 +123,7 @@
     <aside class="sidebar" id="sidebar" aria-label="เมนูหลัก">
       <div class="brand">
         <img src="./assets/brand/wordmark-reverse.svg?v=smis212" alt="X-Stage SMIS" width="1172" height="508">
-        <span data-app-version>v0.21.6</span>
+        <span data-app-version>v0.21.7</span>
         <button class="icon-btn sidebar-close" type="button" data-sidebar-close aria-label="ปิดเมนู">×</button>
       </div>
       <div class="tenant-card"><span class="tenant-label">บริบทที่กำลังใช้งาน</span><select id="tenant-select" class="tenant-select" aria-label="เลือกสถานศึกษา"><option value="">ยังไม่มีสิทธิ์สถานศึกษา</option></select></div>
@@ -147,7 +148,7 @@
     <div class="page">
       <header class="topbar">
         <div class="topbar-start"><button class="icon-btn mobile-menu" type="button" data-sidebar-open aria-label="เปิดเมนู">☰</button><div><p class="eyebrow"><span class="system-name-responsive"><span>ระบบสารสนเทศ</span><span>เพื่อการบริหารสถานศึกษา</span></span></p><h1 data-page-title>ภาพรวมระบบ</h1></div></div>
-        <div class="topbar-actions"><button class="icon-btn topbar-refresh" type="button" data-manual-refresh aria-label="รีเฟรชข้อมูลและโหลดระบบล่าสุด" title="รีเฟรช">⟳</button><span class="topbar-version" data-app-version aria-label="รุ่นระบบ">v0.21.6</span><div class="view-switch hidden" data-view-switch><button type="button" data-view-mode="user">มุมมองผู้ใช้</button><button type="button" data-view-mode="admin">Admin</button></div><button class="profile-btn" type="button" aria-label="เปิดโปรไฟล์ของฉัน" title="โปรไฟล์ของฉัน"><span class="avatar" data-avatar>ผู้</span><span class="profile-copy"><strong data-profile-name>ผู้ใช้งาน</strong><small data-profile-role>กำลังตรวจสอบสิทธิ์</small></span></button></div>
+        <div class="topbar-actions"><button class="icon-btn topbar-refresh" type="button" data-manual-refresh aria-label="รีเฟรชข้อมูลและโหลดระบบล่าสุด" title="รีเฟรช">⟳</button><span class="topbar-version" data-app-version aria-label="รุ่นระบบ">v0.21.7</span><div class="view-switch hidden" data-view-switch><button type="button" data-view-mode="user">มุมมองผู้ใช้</button><button type="button" data-view-mode="admin">Admin</button></div><button class="profile-btn" type="button" aria-label="เปิดโปรไฟล์ของฉัน" title="โปรไฟล์ของฉัน"><span class="avatar" data-avatar>ผู้</span><span class="profile-copy"><strong data-profile-name>ผู้ใช้งาน</strong><small data-profile-role>กำลังตรวจสอบสิทธิ์</small></span></button></div>
       </header>
       <main id="main" class="content" tabindex="-1"></main>
     </div>
@@ -166,7 +167,7 @@
       boot.querySelector(".boot-shell").appendChild(notice);
     },8000);
   </script>
-  <script type="module" src="./assets/js/app.js?v=0.21.6"></script>
+  <script type="module" src="./assets/js/app.js?v=0.21.7"></script>
 
 </body>
 </html>
