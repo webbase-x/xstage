@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0f5bd3">
+  <meta name="application-name" content="LAO-EMS">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="LAO-EMS">
+  <meta name="description" content="LAO-EMS ระบบสารสนเทศเพื่อการบริหารสถานศึกษา">
+  <title>LAO-EMS | ระบบสารสนเทศเพื่อการบริหารสถานศึกษา</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+  <style>
+    html,body{margin:0;min-height:100%;background:#f5f8fc}
+    .hidden{display:none!important}
+    #boot-screen{--boot-progress:6%;position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 32%,#fff 0,#f8fbff 36%,#f2f6fb 100%);color:#101828;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+    #boot-screen .boot-shell{width:min(88vw,360px);display:grid;justify-items:center;text-align:center}
+    #boot-screen .boot-logo{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;background:linear-gradient(145deg,#1f6fe5,#109b8d);color:#fff;font-size:29px;font-weight:900;box-shadow:0 14px 34px rgba(15,91,211,.20)}
+    #boot-screen .boot-brand{margin-top:14px;font-size:25px;font-weight:900;letter-spacing:-.02em}
+    #boot-screen .boot-version{display:inline-flex;align-items:center;justify-content:center;min-height:22px;margin-top:6px;padding:2px 9px;border:1px solid #d9e2ec;border-radius:999px;background:rgba(255,255,255,.88);color:#667085;font-size:11px;font-weight:800;line-height:1.2}
+    #boot-screen .boot-status-card{width:100%;margin-top:24px;padding:16px;border:1px solid #e4eaf1;border-radius:18px;background:rgba(255,255,255,.84);box-shadow:0 12px 32px rgba(16,24,40,.06);backdrop-filter:blur(10px);box-sizing:border-box}
+    #boot-screen .boot-status-row{display:flex;align-items:center;justify-content:center;gap:9px}
+    #boot-screen .boot-pulse{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#2e90fa;box-shadow:0 0 0 0 rgba(46,144,250,.28);animation:boot-pulse 1.5s ease-out infinite}
+    #boot-screen .boot-status{color:#344054;font-size:13px;font-weight:800;line-height:1.45}
+    #boot-screen .boot-progress{height:4px;margin-top:13px;overflow:hidden;border-radius:999px;background:#edf1f5}
+    #boot-screen .boot-progress>i{display:block;width:var(--boot-progress);height:100%;border-radius:999px;background:linear-gradient(90deg,#2e90fa,#12b76a);transition:width .28s ease}
+    #boot-screen .boot-detail{min-height:18px;margin-top:9px;color:#98a2b3;font-size:10.5px;line-height:1.45}
+    @keyframes boot-pulse{0%{box-shadow:0 0 0 0 rgba(46,144,250,.28)}70%{box-shadow:0 0 0 8px rgba(46,144,250,0)}100%{box-shadow:0 0 0 0 rgba(46,144,250,0)}}
+    @media(prefers-reduced-motion:reduce){#boot-screen .boot-pulse{animation:none}#boot-screen .boot-progress>i{transition:none}}
+  </style>
+  <link rel="stylesheet" href="./assets/css/app.css?v=0.20.3">
+</head>
+<body>
+  <a class="skip-link" href="#main">ข้ามไปยังเนื้อหาหลัก</a>
+  <div id="boot-screen" class="boot-screen" aria-live="polite" aria-busy="true">
+    <div class="boot-shell">
+      <div class="boot-logo" aria-hidden="true">L</div>
+      <strong class="boot-brand">LAO-EMS</strong>
+      <small class="boot-version" data-app-version>v0.20.3</small>
+      <div class="boot-status-card">
+        <div class="boot-status-row"><span class="boot-pulse" aria-hidden="true"></span><span class="boot-status" data-boot-status>กำลังเตรียมระบบ...</span></div>
+        <div class="boot-progress" aria-hidden="true"><i></i></div>
+        <div class="boot-detail" data-boot-detail>ระบบกำลังทำงาน โปรดรอสักครู่</div>
+      </div>
+    </div>
+  </div>
+
+  <section id="auth-screen" class="auth-screen hidden" aria-label="เข้าสู่ระบบ LAO-EMS">
+    <div class="auth-hero">
+      <div class="auth-hero-inner">
+        <div class="hero-brand"><span>L</span><strong>LAO-EMS</strong></div>
+        <p class="hero-kicker">LOCAL ADMINISTRATIVE ORGANIZATION</p>
+        <h1><span class="system-name-responsive"><span>ระบบสารสนเทศ</span><span>เพื่อการบริหารสถานศึกษา</span></span></h1>
+        <p class="hero-copy">พื้นที่ทำงานสำหรับผู้บริหาร ครู และบุคลากรของสถานศึกษา เชื่อมข้อมูลต้นทางร่วมกัน ลดการกรอกข้อมูลซ้ำ และควบคุมสิทธิ์ตามบทบาทและขอบเขตงาน</p>
+        <div class="hero-points">
+          <div><span>01</span><strong>ข้อมูลเดียว</strong><small>บันทึก ณ แหล่งกำเนิด แล้วใช้ต่อได้ทุกระบบ</small></div>
+          <div><span>02</span><strong>หลายสถานศึกษา</strong><small>แยกข้อมูลและสิทธิ์ของแต่ละโรงเรียนอย่างชัดเจน</small></div>
+          <div><span>03</span><strong>ไฟล์แยกตามโรงเรียน</strong><small>เตรียมเชื่อม Google Drive ของแต่ละสถานศึกษา</small></div>
+        </div>
+      </div>
+    </div>
+    <div class="auth-panel">
+      <div class="auth-card">
+        <div class="auth-mobile-brand"><span>L</span><div><strong>LAO-EMS</strong><small><span class="system-name-responsive system-name-responsive--compact"><span>ระบบสารสนเทศ</span><span>เพื่อการบริหารสถานศึกษา</span></span></small></div></div>
+        <form id="signin-form" class="auth-form" autocomplete="on">
+          <div class="form-heading"><span class="auth-audience-badge">สำหรับบุคลากร</span><h2>เข้าสู่ระบบ LAO-EMS</h2><p>สำหรับผู้บริหาร ครู และบุคลากรของสถานศึกษา บัญชีสร้างหรือเชิญโดยผู้ดูแลสถานศึกษา</p></div>
+          <div class="form-field">
+            <label for="signin-email">อีเมล</label>
+            <input id="signin-email" name="email" type="email" autocomplete="email" required placeholder="name@example.com">
+          </div>
+          <div class="form-field">
+            <label for="signin-password">รหัสผ่าน</label>
+            <div class="input-with-action">
+              <input id="signin-password" name="password" type="password" autocomplete="current-password" required minlength="8" placeholder="อย่างน้อย 8 ตัวอักษร" data-password-input>
+              <button class="password-toggle" type="button" data-password-toggle aria-label="แสดงรหัสผ่าน" aria-pressed="false"><svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg><svg class="eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.2A10 10 0 0 1 12 6c6.1 0 9.5 6 9.5 6a16 16 0 0 1-3.1 3.8M6.1 6.1C3.8 7.8 2.5 12 2.5 12s3.4 6 9.5 6c1.7 0 3.2-.5 4.5-1.2"/><path d="M9.9 9.9A3 3 0 0 0 14.1 14.1"/></svg></button>
+            </div>
+          </div>
+          <label class="remember-row"><input name="remember_login" type="checkbox"><span>จำการเข้าสู่ระบบบนอุปกรณ์นี้</span></label>
+          <button class="primary-btn wide" type="submit">เข้าสู่ระบบ</button>
+          <div class="auth-divider"><span>หรือ</span></div>
+          <button class="google-signin-btn wide" type="button" data-google-signin><span class="google-mark" aria-hidden="true">G</span><span>เข้าสู่ระบบด้วย Google</span></button>
+          <p class="google-login-note">ใช้ได้เฉพาะอีเมลบุคลากรที่ผู้ดูแลบันทึกหรือเชิญไว้ใน LAO-EMS เท่านั้น</p><div class="auth-student-entry-note"><span>🎓</span><div><strong>นักเรียนไม่เข้าสู่ระบบจากหน้านี้</strong><small>นักเรียนและผู้ปกครองเข้าใช้งานผ่านหน้าเว็บไซต์ของโรงเรียน</small></div></div>
+        </form>
+        <div id="school-admin-application" class="auth-form hidden"></div>
+        <div id="personnel-join-screen" class="auth-form hidden"></div>
+
+      </div>
+      <p class="auth-footer">LAO-EMS · ระบบสารสนเทศเพื่อการบริหารสถานศึกษา · <span class="version-text" data-app-version>v0.20.3</span></p>
+    </div>
+  </section>
+
+  <div id="app-shell" class="app-shell hidden">
+    <aside class="sidebar" id="sidebar" aria-label="เมนูหลัก">
+      <div class="brand"><div class="brand-mark">L</div><div class="brand-copy"><strong>LAO-EMS</strong><span><span class="system-name-responsive system-name-responsive--compact"><span>ระบบสารสนเทศ</span><span>เพื่อการบริหารสถานศึกษา</span></span></span></div><button class="icon-btn sidebar-close" type="button" data-sidebar-close aria-label="ปิดเมนู">×</button></div>
+      <div class="tenant-card"><span class="tenant-label">บริบทที่กำลังใช้งาน</span><select id="tenant-select" class="tenant-select" aria-label="เลือกสถานศึกษา"><option value="">ยังไม่มีสิทธิ์สถานศึกษา</option></select></div>
+      <nav class="nav-list">
+        <a href="#/overview" data-route="overview" class="active"><span>▦</span>หน้าหลัก</a>
+        <a href="#/membership" data-route="membership"><span>✓</span>สิทธิ์การเข้าใช้งาน</a>
+        <a href="#/notifications" data-route="notifications"><span>🔔</span>การแจ้งเตือน <span class="nav-badge hidden" data-notification-count>0</span></a>
+        <a href="#/teacher-work" data-route="teacher-work" data-teacher-work-menu class="hidden"><span>👩‍🏫</span><strong>งานของฉัน</strong></a>
+        <a href="#/organization" data-route="organization" data-admin-menu><span>🏛</span>อปท. และสถานศึกษา</a>
+        <a href="#/users" data-route="users" data-admin-menu><span>👥</span>ผู้ใช้และสิทธิ์</a>
+        <a href="#/lec" data-route="lec" data-lec-menu class="hidden"><span>⇧</span>นำเข้าข้อมูล LEC</a>
+        <a href="#/personnel" data-route="personnel" data-personnel-menu class="nav-group-label hidden"><span>👥</span><strong>กลุ่มบริหารงานบุคคล</strong> <span class="nav-badge hidden" data-personnel-badge>0</span></a>
+        <a href="#/personnel/registry" data-personnel-menu class="nav-child hidden"><span>🪪</span>ทะเบียนบุคลากร</a>
+        <a href="#/work-authorities" data-route="work-authorities" data-work-authority-menu class="nav-child hidden"><span>🧩</span>สมาชิก/มอบหมายงาน</a>
+        <a href="#/students" data-route="students" data-student-menu class="hidden"><span>🎓</span>นักเรียน</a>
+        <a href="#/academic-group" data-route="academic-group" class="nav-group-label hidden" data-academic-group><span>📚</span><strong>กลุ่มบริหารงานวิชาการ</strong></a>
+        <a href="#/academics" data-route="academics" data-academic-menu class="nav-child hidden"><span>⚙</span>ข้อมูลกลางและโครงสร้างวิชาการ <span class="nav-badge hidden" data-academic-badge>0</span></a>
+        <a href="#/setup" data-route="setup" data-admin-menu><span>⚙</span>ตั้งค่าระบบ</a>
+      </nav>
+      <div class="sidebar-footer"><span class="status-dot"></span><div><strong>LAO-EMS</strong><small><span class="system-name-responsive system-name-responsive--compact"><span>ระบบสารสนเทศ</span><span>เพื่อการบริหารสถานศึกษา</span></span> <span class="version-text" data-app-version>v0.20.3</span></small></div></div>
+    </aside>
+
+    <div class="page">
+      <header class="topbar">
+        <div class="topbar-start"><button class="icon-btn mobile-menu" type="button" data-sidebar-open aria-label="เปิดเมนู">☰</button><div><p class="eyebrow"><span class="system-name-responsive"><span>ระบบสารสนเทศ</span><span>เพื่อการบริหารสถานศึกษา</span></span></p><h1 data-page-title>ภาพรวมระบบ</h1></div></div>
+        <div class="topbar-actions"><button class="icon-btn topbar-refresh" type="button" data-manual-refresh aria-label="รีเฟรชข้อมูลและโหลดระบบล่าสุด" title="รีเฟรช">⟳</button><span class="topbar-version" data-app-version aria-label="รุ่นระบบ">v0.20.3</span><div class="view-switch hidden" data-view-switch><button type="button" data-view-mode="user">มุมมองผู้ใช้</button><button type="button" data-view-mode="admin">Admin</button></div><button class="profile-btn" type="button" aria-label="เปิดโปรไฟล์ของฉัน" title="โปรไฟล์ของฉัน"><span class="avatar" data-avatar>ผู้</span><span class="profile-copy"><strong data-profile-name>ผู้ใช้งาน</strong><small data-profile-role>กำลังตรวจสอบสิทธิ์</small></span></button></div>
+      </header>
+      <main id="main" class="content" tabindex="-1"></main>
+    </div>
+    <div class="scrim" data-scrim></div>
+  </div>
+
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script type="module" src="./assets/js/app.js?v=0.20.3"></script>
+
+  <script>
+    window.setTimeout(function(){
+      var boot=document.getElementById("boot-screen");
+      var auth=document.getElementById("auth-screen");
+      if(boot&&!boot.classList.contains("hidden")){
+        boot.innerHTML='<div class="boot-logo">L</div><strong>LAO-EMS</strong><span>โหลดระบบไม่สำเร็จ</span><button type="button" onclick="location.href=location.pathname+\'?hard_refresh=\'+Date.now()">โหลดระบบอีกครั้ง</button>';
+        if(auth)auth.classList.add("hidden");
+      }
+    },8000);
+  </script>
+</body>
+</html>
