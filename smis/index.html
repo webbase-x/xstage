@@ -33,15 +33,15 @@
     @keyframes boot-pulse{0%{box-shadow:0 0 0 0 rgba(46,144,250,.28)}70%{box-shadow:0 0 0 8px rgba(46,144,250,0)}100%{box-shadow:0 0 0 0 rgba(46,144,250,0)}}
     @media(prefers-reduced-motion:reduce){#boot-screen .boot-pulse{animation:none}#boot-screen .boot-progress>i{transition:none}}
   </style>
-  <link rel="stylesheet" href="./assets/css/app.css?v=0.21.3">
-  <link rel="stylesheet" href="./assets/css/smis.css?v=0.21.3">
+  <link rel="stylesheet" href="./assets/css/app.css?v=0.21.4">
+  <link rel="stylesheet" href="./assets/css/smis.css?v=0.21.4">
 </head>
 <body>
   <a class="skip-link" href="#main">ข้ามไปยังเนื้อหาหลัก</a>
   <div id="boot-screen" class="boot-screen" aria-live="polite" aria-busy="true">
     <div class="boot-shell">
       <img class="boot-signature" fetchpriority="high" src="./assets/brand/logo.svg?v=smis212" alt="X-Stage SMIS ระบบสารสนเทศเพื่อการบริหารสถานศึกษา" width="1200" height="960">
-      <span class="boot-version" data-app-version>v0.21.3</span>
+      <span class="boot-version" data-app-version>v0.21.4</span>
       <div class="boot-status-card">
         <div class="boot-status-row"><span class="boot-pulse" aria-hidden="true"></span><span class="boot-status" data-boot-status>กำลังเตรียมระบบ...</span></div>
         <div class="boot-progress" aria-hidden="true"><i></i></div>
@@ -79,17 +79,35 @@
               <button class="password-toggle" type="button" data-password-toggle aria-label="แสดงรหัสผ่าน" aria-pressed="false"><svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg><svg class="eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.2A10 10 0 0 1 12 6c6.1 0 9.5 6 9.5 6a16 16 0 0 1-3.1 3.8M6.1 6.1C3.8 7.8 2.5 12 2.5 12s3.4 6 9.5 6c1.7 0 3.2-.5 4.5-1.2"/><path d="M9.9 9.9A3 3 0 0 0 14.1 14.1"/></svg></button>
             </div>
           </div>
-          <label class="remember-row"><input name="remember_login" type="checkbox"><span>จำการเข้าสู่ระบบบนอุปกรณ์นี้</span></label>
+          <div class="smis-auth-options">
+            <label class="remember-row"><input name="remember_login" type="checkbox"><span>จำการเข้าสู่ระบบ</span></label>
+            <button type="button" class="smis-text-btn" data-forgot-password>ลืมรหัสผ่าน?</button>
+          </div>
           <button class="primary-btn wide" type="submit">เข้าสู่ระบบ</button>
           <div class="auth-divider"><span>หรือ</span></div>
           <button class="google-signin-btn wide" type="button" data-google-signin><span class="google-mark" aria-hidden="true">G</span><span>เข้าสู่ระบบด้วย Google</span></button>
           <p class="google-login-note">ใช้ได้เฉพาะอีเมลบุคลากรที่ผู้ดูแลบันทึกหรือเชิญไว้ใน X-Stage SMIS เท่านั้น</p><div class="auth-student-entry-note"><span>🎓</span><div><strong>สำหรับนักเรียนและผู้ปกครอง</strong><small>เข้าใช้งานผ่านเว็บไซต์ของโรงเรียน</small></div></div>
         </form>
+        <form id="recover-password" class="auth-form hidden">
+          <div class="form-heading"><h2>ลืมรหัสผ่าน</h2><p>กรอกอีเมลที่ใช้เข้าสู่ระบบเพื่อรับลิงก์ตั้งรหัสผ่านใหม่</p></div>
+          <div class="form-field"><label for="recovery-email">อีเมล</label><input id="recovery-email" name="email" type="email" autocomplete="email" required placeholder="name@example.com"></div>
+          <p role="status"></p>
+          <button type="submit" class="primary-btn wide">ส่งลิงก์ตั้งรหัสผ่านใหม่</button>
+          <button type="button" class="smis-text-btn" data-back-signin>กลับไปเข้าสู่ระบบ</button>
+        </form>
+        <form id="new-password" class="auth-form hidden">
+          <div class="form-heading"><h2>ตั้งรหัสผ่านใหม่</h2><p data-recovery-account></p></div>
+          <div class="form-field"><label for="new-pass">รหัสผ่านใหม่</label><input id="new-pass" name="password" type="password" autocomplete="new-password" minlength="8" required placeholder="อย่างน้อย 8 ตัวอักษร"></div>
+          <div class="form-field"><label for="confirm-pass">ยืนยันรหัสผ่านใหม่</label><input id="confirm-pass" name="confirm_password" type="password" autocomplete="new-password" minlength="8" required></div>
+          <p role="status"></p>
+          <button type="submit" class="primary-btn wide">บันทึกรหัสผ่านใหม่</button>
+          <button type="button" class="smis-text-btn" data-cancel-recovery>ยกเลิก</button>
+        </form>
         <div id="school-admin-application" class="auth-form hidden"></div>
         <div id="personnel-join-screen" class="auth-form hidden"></div>
 
       </div>
-      <p class="auth-footer">© 2026 X-Stage SMIS <span data-app-version>v0.21.3</span> · Developed by X-Stage</p>
+      <p class="auth-footer">© 2026 X-Stage SMIS <span data-app-version>v0.21.4</span> · Developed by X-Stage</p>
     </div>
   </section>
 
@@ -97,7 +115,7 @@
     <aside class="sidebar" id="sidebar" aria-label="เมนูหลัก">
       <div class="brand">
         <img src="./assets/brand/wordmark-reverse.svg?v=smis212" alt="X-Stage SMIS" width="1172" height="508">
-        <span data-app-version>v0.21.3</span>
+        <span data-app-version>v0.21.4</span>
         <button class="icon-btn sidebar-close" type="button" data-sidebar-close aria-label="ปิดเมนู">×</button>
       </div>
       <div class="tenant-card"><span class="tenant-label">บริบทที่กำลังใช้งาน</span><select id="tenant-select" class="tenant-select" aria-label="เลือกสถานศึกษา"><option value="">ยังไม่มีสิทธิ์สถานศึกษา</option></select></div>
@@ -122,7 +140,7 @@
     <div class="page">
       <header class="topbar">
         <div class="topbar-start"><button class="icon-btn mobile-menu" type="button" data-sidebar-open aria-label="เปิดเมนู">☰</button><div><p class="eyebrow"><span class="system-name-responsive"><span>ระบบสารสนเทศ</span><span>เพื่อการบริหารสถานศึกษา</span></span></p><h1 data-page-title>ภาพรวมระบบ</h1></div></div>
-        <div class="topbar-actions"><button class="icon-btn topbar-refresh" type="button" data-manual-refresh aria-label="รีเฟรชข้อมูลและโหลดระบบล่าสุด" title="รีเฟรช">⟳</button><span class="topbar-version" data-app-version aria-label="รุ่นระบบ">v0.21.3</span><div class="view-switch hidden" data-view-switch><button type="button" data-view-mode="user">มุมมองผู้ใช้</button><button type="button" data-view-mode="admin">Admin</button></div><button class="profile-btn" type="button" aria-label="เปิดโปรไฟล์ของฉัน" title="โปรไฟล์ของฉัน"><span class="avatar" data-avatar>ผู้</span><span class="profile-copy"><strong data-profile-name>ผู้ใช้งาน</strong><small data-profile-role>กำลังตรวจสอบสิทธิ์</small></span></button></div>
+        <div class="topbar-actions"><button class="icon-btn topbar-refresh" type="button" data-manual-refresh aria-label="รีเฟรชข้อมูลและโหลดระบบล่าสุด" title="รีเฟรช">⟳</button><span class="topbar-version" data-app-version aria-label="รุ่นระบบ">v0.21.4</span><div class="view-switch hidden" data-view-switch><button type="button" data-view-mode="user">มุมมองผู้ใช้</button><button type="button" data-view-mode="admin">Admin</button></div><button class="profile-btn" type="button" aria-label="เปิดโปรไฟล์ของฉัน" title="โปรไฟล์ของฉัน"><span class="avatar" data-avatar>ผู้</span><span class="profile-copy"><strong data-profile-name>ผู้ใช้งาน</strong><small data-profile-role>กำลังตรวจสอบสิทธิ์</small></span></button></div>
       </header>
       <main id="main" class="content" tabindex="-1"></main>
     </div>
@@ -130,18 +148,19 @@
   </div>
 
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script type="module" src="./assets/js/app.js?v=0.21.3"></script>
-
   <script>
-    window.setTimeout(function(){
-      var boot=document.getElementById("boot-screen");
-      var auth=document.getElementById("auth-screen");
-      if(boot&&!boot.classList.contains("hidden")){
-        boot.innerHTML='<img class="boot-wordmark" src="./assets/brand/wordmark.svg?v=smis212" alt="X-Stage SMIS" width="1172" height="508"><span>โหลดระบบไม่สำเร็จ</span><button type="button" onclick="location.href=location.pathname+\'?hard_refresh=\'+Date.now()">โหลดระบบอีกครั้ง</button>';
-        if(auth)auth.classList.add("hidden");
-      }
+    window.smisSlowBootTimer=window.setTimeout(function(){
+      const boot=document.getElementById("boot-screen");
+      if(!boot||boot.classList.contains("hidden")||boot.classList.contains("is-leaving"))return;
+      const notice=document.createElement("div");
+      notice.className="smis-slow-boot";
+      notice.innerHTML='<span>กำลังโหลดนานกว่าปกติ รอต่อหรือลองใหม่ได้</span><button type="button" class="secondary-btn">ลองอีกครั้ง</button>';
+      notice.querySelector("button").addEventListener("click",()=>location.reload());
+      boot.querySelector(".boot-shell").appendChild(notice);
     },8000);
   </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script type="module" src="./assets/js/app.js?v=0.21.4"></script>
+
 </body>
 </html>

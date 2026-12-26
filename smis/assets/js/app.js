@@ -1,7 +1,7 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20260927-2";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.3";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.4";
 
-const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:"",offset:0,limit:2000},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
+const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:"",offset:0,limit:200},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
 const routeMeta={
   overview:["หน้าหลัก","งานของฉันและแอปที่บัญชีนี้มีสิทธิ์ใช้งาน"],
@@ -205,7 +205,7 @@ async function unregisterLaoServiceWorkers(){
     await Promise.all(regs.filter(reg=>{
       try{
         const scope=new URL(reg.scope);
-        return scope.origin===location.origin&&location.pathname.startsWith(scope.pathname);
+        return scope.href===new URL("./",location.href).href;
       }catch(_){return false;}
     }).map(async reg=>{
       try{await reg.update();}catch(_){}
@@ -214,6 +214,10 @@ async function unregisterLaoServiceWorkers(){
   }catch(_){}
 }
 async function forceRefreshCurrentPage(){
+  if(!allowContextChange()){
+    setPullRefreshState("idle",0);
+    return false;
+  }
   setPullRefreshState("refreshing",92);
   await unregisterLaoServiceWorkers();
   await clearAppRuntimeCache();
@@ -223,8 +227,10 @@ async function forceRefreshCurrentPage(){
     await fetch("./index.html?hard_refresh="+stamp,{cache:"no-store",headers:{"cache-control":"no-cache"}});
   }catch(_){}
   const url=new URL("./index.html",location.href);
+  const join=personnelJoinToken();
+  if(join)url.searchParams.set("personnel_join",join);
   url.searchParams.set("hard_refresh",String(stamp));
-  url.hash=location.hash||"#/overview";
+  url.hash=location.hash.startsWith("#/")?location.hash:"#/overview";
   location.replace(url.toString());
 }
 function bindPullToRefresh(){
@@ -689,7 +695,9 @@ function bindPwaInstallCard(){
 }
 function bindPwaRuntime(){
   if("serviceWorker" in navigator){
-    window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v="+encodeURIComponent(APP_VERSION),{scope:"./",updateViaCache:"none"}).catch(err=>console.error("PWA service worker",err)),{once:true});
+    const register=()=>navigator.serviceWorker.register("./sw.js?v="+encodeURIComponent(APP_VERSION),{scope:"./",updateViaCache:"none"}).catch(err=>console.error("PWA service worker",err));
+    if(document.readyState==="complete")register();
+    else window.addEventListener("load",register,{once:true});
   }
   window.addEventListener("beforeinstallprompt",event=>{
     event.preventDefault();
@@ -753,11 +761,36 @@ function bindManualRefresh(){
       setBusy(btn,true,"");
       btn.classList.add("is-refreshing");
       btn.setAttribute("aria-label","กำลังรีเฟรช");
-      await forceRefreshCurrentPage();
+      if(await forceRefreshCurrentPage()===false){
+        setBusy(btn,false);
+        btn.classList.remove("is-refreshing");
+        btn.setAttribute("aria-label","รีเฟรชข้อมูลและโหลดระบบล่าสุด");
+      }
     });
   });
 }
 
+// Recreate the per-school caches, filters and pending requests together. loadContext
+// reads the saved selection only after rechecking the user's active memberships.
+function reopenSchool(){
+  const main=q("#main");
+  if(main){main.inert=true;main.textContent="กำลังโหลดข้อมูลสถานศึกษา...";}
+  const route=["students","assessment","personnel","academics","teacher-work"].includes(routeName())?routeName():"overview";
+  history.replaceState(null,"",location.pathname+"#/"+route);
+  location.reload();
+}
+function allowContextChange(){
+  const form=q("#assessment-book-form");
+  if(state.lecImporting||state.timetableAutosaveInFlight||state.timetableSaving||form?.dataset.saving){
+    toast("กำลังบันทึกข้อมูล โปรดรอให้เสร็จก่อนเปลี่ยนหน้า","error");
+    return false;
+  }
+  if(state.timetableDirty&&!confirm("มีการแก้ไขตารางสอนที่ยังไม่ได้บันทึก ต้องการทิ้งร่างและเปลี่ยนหน้าหรือไม่?"))return false;
+  if(form?.dataset.unsaved&&!confirm("มีคะแนนหรือผลประเมินที่ยังไม่ได้บันทึก ต้องการทิ้งการแก้ไขหรือไม่?"))return false;
+  if(form?.dataset.unsaved){delete form.dataset.unsaved;form.dataset.discarded="1";}
+  state.timetableDirty=false;
+  return true;
+}
 function bindStaticUI(){
   q("#signin-form").addEventListener("submit",signIn);
   const googleBtn=q("[data-google-signin]");
@@ -775,16 +808,10 @@ function bindStaticUI(){
     button.setAttribute("aria-label",show?"ซ่อนรหัสผ่าน":"แสดงรหัสผ่าน");
   }));
   qa("[data-view-mode]").forEach(button=>button.addEventListener("click",()=>{
-    if(!state.isPlatformAdmin)return;
+    if(!state.isPlatformAdmin||state.viewMode===button.dataset.viewMode)return;
     state.viewMode=button.dataset.viewMode==="admin"?"admin":"user";
     localStorage.setItem("lao_view_mode",state.viewMode);
-    refreshHeader();
-    renderTenants();
-    if(state.viewMode==="user"&&!["overview","membership","notifications"].includes(routeName())){
-      location.hash="#/overview";
-    }else{
-      renderRoute();
-    }
+    reopenSchool();
   }));
   const sidebar=q("#sidebar"),scrim=q("[data-scrim]");
   q("[data-sidebar-open]").addEventListener("click",()=>{sidebar.classList.add("open");scrim.classList.add("show");});
@@ -801,16 +828,21 @@ function bindStaticUI(){
   if(profileButton)profileButton.addEventListener("click",()=>{location.hash="#/profile";});
   q("#tenant-select").addEventListener("change",async e=>{
     const value=e.target.value;
+    if(!allowContextChange()){
+      renderTenants();
+      return;
+    }
     if(state.isPlatformAdmin&&state.viewMode==="admin"){
       const id=value.startsWith("admin:")?value.slice(6):"";
-      state.adminSchool=state.adminSchools.find(s=>s.id===id)||null;
-      if(state.adminSchool)localStorage.setItem("lao_admin_school",state.adminSchool.id);
+      if(id&&!state.adminSchools.some(s=>s.id===id)){renderTenants();return;}
+      if(id)localStorage.setItem("lao_admin_school",id);
       else localStorage.removeItem("lao_admin_school");
-      state.academicYearId=null;state.academicTermId=null;state.academicData=null;state.teachingWorkloadData=null;state.teachingWorkloadPersonnelId=null;state.courseCurriculumData=null;state.courseCurriculumYearId=null;state.subjectGroupData=null;state.subjectGroupYearId=null;
-      await Promise.all([loadPersonnelWorkCounts(),loadAcademicWorkCounts(),loadWorkAuthorityAccess()]);refreshHeader();renderRoute();return;
+    }else{
+      const m=state.memberships.find(x=>x.id===value&&x.status==="active");
+      if(!m){renderTenants();return;}
+      localStorage.setItem("lao_current_membership",m.id);
     }
-    const m=state.memberships.find(x=>x.id===value&&x.status==="active");
-    if(m){state.currentMembership=m;localStorage.setItem("lao_current_membership",m.id);state.academicYearId=null;state.academicTermId=null;state.academicData=null;state.teachingWorkloadData=null;state.teachingWorkloadPersonnelId=null;state.courseCurriculumData=null;state.courseCurriculumYearId=null;state.subjectGroupData=null;state.subjectGroupYearId=null;await Promise.all([loadPersonnelWorkCounts(),loadAcademicWorkCounts(),loadWorkAuthorityAccess()]);refreshHeader();renderRoute();}
+    reopenSchool();
   });
 }
 
@@ -2313,47 +2345,33 @@ function lecCellText(cell){
 }
 function lecWorksheetMatrix(ws){
   if(!ws)return [];
-  const maxRows=12000,maxCols=180;
-  let matrix=[];
-
-  try{
-    const rows=XLSX.utils.sheet_to_json(ws,{
-      header:1,
-      raw:true,
-      defval:"",
-      blankrows:true
-    });
-    if(Array.isArray(rows)&&rows.length){
-      const rowLimit=Math.min(rows.length,maxRows);
-      let width=0;
-      for(let r=0;r<rowLimit;r++)width=Math.max(width,Array.isArray(rows[r])?rows[r].length:0);
-      width=Math.min(Math.max(width,1),maxCols);
-      matrix=Array.from({length:rowLimit},(_,r)=>{
-        const src=Array.isArray(rows[r])?rows[r]:[];
-        return Array.from({length:width},(_,c)=>lecCellText(src[c]));
-      });
+  // Validate the complete used range before allocating. Never pass a partial roster.
+  const checkRange=(rows,cols)=>{
+    if(rows>50000||cols>512||rows*cols>3000000){
+      throw new Error("ชีตมีขนาดใหญ่เกินไป ("+rows+" แถว × "+cols+" คอลัมน์) กรุณาลบแถวและคอลัมน์ว่างท้ายชีต แล้วเลือกไฟล์ที่มีนักเรียนครบทุกคน");
     }
-  }catch(_){}
-
-  if(!matrix.length&&ws["!ref"]){
-    const range=XLSX.utils.decode_range(ws["!ref"]);
-    const rowLimit=Math.min(range.e.r+1,maxRows),colLimit=Math.min(range.e.c+1,maxCols);
-    matrix=Array.from({length:rowLimit},()=>Array(colLimit).fill(""));
-    for(let r=0;r<rowLimit;r++)for(let col=0;col<colLimit;col++){
-      const cell=ws[XLSX.utils.encode_cell({r,col})];
-      if(cell){
-        const source=cell.v!=null?cell.v:cell.w;
-        matrix[r][col]=lecCellText(source);
-      }
-    }
+  };
+  let range=null;
+  if(ws["!ref"]){
+    range=XLSX.utils.decode_range(ws["!ref"]);
+    checkRange(range.e.r+1,range.e.c+1);
   }
-
-  if(!matrix.length)return [];
-  const width=Math.min(Math.max(...matrix.map(row=>row.length),1),maxCols);
-  matrix=matrix.slice(0,maxRows).map(row=>{
-    const out=Array.from({length:width},(_,c)=>lecCellText(row[c]));
-    return out;
-  });
+  let rows;
+  try{
+    rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:"",blankrows:true,range:0});
+  }catch(error){
+    if(!range)throw error;
+  }
+  if(!rows?.length&&range){
+    rows=Array.from({length:range.e.r+1},(_,r)=>Array.from({length:range.e.c+1},(_,c)=>{
+      const cell=ws[XLSX.utils.encode_cell({r,c})];
+      return cell?.v??cell?.w??"";
+    }));
+  }
+  if(!rows?.length)return [];
+  const width=rows.reduce((n,row)=>Math.max(n,row?.length||0),1);
+  checkRange(rows.length,width);
+  const matrix=rows.map(row=>Array.from({length:width},(_,c)=>lecCellText(row?.[c])));
 
   (ws["!merges"]||[]).forEach(m=>{
     if(m.s.r>=matrix.length||m.s.c>=width)return;
@@ -2408,10 +2426,15 @@ function lecFlattenHeaders(matrix,start){
 }
 function lecFindCol(headers,{include=[],exclude=[]}){
   const inc=include.map(lecHeaderNorm),exc=exclude.map(lecHeaderNorm);
-  return headers.findIndex(h=>{
-    const n=lecHeaderNorm(h);
-    return inc.every(x=>n.includes(x))&&!exc.some(x=>n.includes(x));
+  let best=-1,rank=0;
+  headers.forEach((header,col)=>{
+    const name=lecHeaderNorm(header);
+    if(!inc.every(x=>name.includes(x))||exc.some(x=>name.includes(x)))return;
+    const leaf=lecHeaderNorm(String(header).split("/").pop());
+    const score=name===inc.join("")?3:leaf===inc[inc.length-1]?2:1;
+    if(score>rank){best=col;rank=score;}
   });
+  return best;
 }
 function lecBuildMap(headers){
   const map={};
@@ -2421,15 +2444,29 @@ function lecBuildMap(headers){
   // Official school identity columns from the LEC report.
   put("school_province",["จังหวัด"],topExclude);
   put("school_district",["อำเภอ"],topExclude);
-  put("organization_name_th",["อปท"]);
-  put("school_name_th",["สถานศึกษา"]);
+  put("organization_name_th",["อปท"],["รหัส"]);
+  put("school_name_th",["สถานศึกษา"],["รหัส","ประเภท","ที่อยู่","โทรศัพท์","อีเมล"]);
+  if(map.school_name_th==null)put("school_name_th",["ชื่อโรงเรียน"],["รหัส"]);
   put("academic_year_be",["ปีการศึกษา"]);
   put("term_no",["ภาคเรียน"]);
 
   put("student_no",["เลขประจำตัวนักเรียน"]);
   put("prefix",["คำนำหน้า"],topExclude);
-  put("first_name_th",["ชื่อ"],["บิดา","มารดา","ผู้ปกครอง","ชื่อเรื่อง"]);
-  put("last_name_th",["นามสกุล"],topExclude);
+  const names=headers.map(h=>{
+    const full=lecHeaderNorm(h);
+    const leaf=lecHeaderNorm(String(h).split("/").pop());
+    if([...topExclude,"สถานศึกษา","โรงเรียน","อปท","องค์กร","คำนำหน้า","ชื่อเรื่อง","อังกฤษ"].some(x=>full.includes(x)))return "";
+    return /^(?:ชื่อ|ชื่อตัว|ชื่อจริง|ชื่อนักเรียน|ชื่อผู้เรียน|ชื่อเด็ก)(?:ภาษาไทย|ไทย)?$/.test(leaf)?leaf:"";
+  });
+  const first=names.indexOf("ชื่อ")>=0?names.indexOf("ชื่อ"):names.findIndex(Boolean);
+  if(first>=0)map.first_name_th=first;
+  const surname=headers.findIndex(h=>{
+    const full=lecHeaderNorm(h),leaf=lecHeaderNorm(String(h).split("/").pop());
+    return ![...topExclude,"อังกฤษ","สถานศึกษา","โรงเรียน"].some(x=>full.includes(x))
+      &&/^(?:นามสกุล|ชื่อสกุล|สกุล)(?:นักเรียน|ผู้เรียน)?(?:ภาษาไทย|ไทย)?$/.test(leaf);
+  });
+  if(surname>=0)map.last_name_th=surname;
+  if(map.first_name_th===map.last_name_th)delete map.last_name_th;
   put("birth_date",["วันเดือนปี","เกิด"]);
   put("race",["เชื้อชาติ"]);
   put("nationality",["สัญชาติ"]);
@@ -2568,8 +2605,12 @@ function lecPeriodFromSheet(matrix,headerStart,map,dataStart){
   const yearFromRows=yearValues.map(lecParseAcademicYear).filter(Boolean);
   const termFromRows=termValues.map(lecParseTerm).filter(Boolean);
   const topText=matrix.slice(0,Math.max(headerStart,0)).flat().map(lecHeaderText).filter(Boolean).join(" ");
-  const academicYearBe=yearFromRows[0]||lecParseAcademicYear(lecMetaFind(matrix,headerStart,["ปีการศึกษา"]))||lecParseAcademicYear(topText);
-  const termNo=termFromRows[0]||lecParseTerm(lecMetaFind(matrix,headerStart,["ภาคเรียนที่","ภาคเรียน"]))||lecParseTerm(topText);
+  const headerYear=lecParseAcademicYear(lecMetaFind(matrix,headerStart,["ปีการศึกษา"]));
+  const academicYearBe=yearFromRows[0]||headerYear||lecParseAcademicYear(topText);
+  const headerTerm=lecParseTerm(lecMetaFind(matrix,headerStart,["ภาคเรียนที่","ภาคเรียน"]))||lecParseTerm(topText);
+  const termNo=termFromRows[0]||headerTerm;
+  if(headerYear)yearFromRows.push(headerYear);
+  if(headerTerm)termFromRows.push(headerTerm);
   return {
     academic_year_be:academicYearBe,
     term_no:termNo,
@@ -2730,6 +2771,11 @@ function lecStandardSheet1PositionalProfile(wb,sheetName){
     return {sheetName,valid:false,rowCount:0,missing:["ไม่พบเลขประจำตัวนักเรียนในคอลัมน์ F ตั้งแต่แถว 4"],score:0,matrix,headerStart:1,flat:{headers,dataStart,studentNoCol},headers,map,metadata:{},positionalFallback:true,diagnostics};
   }
 
+  // Standard legacy Sheet1 may have extra period columns even without a student ID header.
+  const labelsFound=lecBuildMap(headers.map((_,column)=>matrix.slice(1,dataStart).map(row=>row[column]||"").join(" / ")));
+  for(const key of ["academic_year_be","term_no"]){
+    if(labelsFound[key]!=null)map[key]=labelsFound[key];
+  }
   const detected=lecDetectMetadata(matrix,1,map,dataStart)||{};
   const metadata={
     ...detected,
@@ -2751,6 +2797,8 @@ function lecStandardSheet1PositionalProfile(wb,sheetName){
   if(!metadata.district_name_th)missing.push("อำเภอ (คอลัมน์ C)");
   if(!metadata.organization_name_th)missing.push("อปท. (คอลัมน์ D)");
   if(!metadata.school_name_th)missing.push("สถานศึกษา (คอลัมน์ E)");
+  if(width<10||matrix.slice(dataStart).some(r=>r[5]&&!r[8]&&!r[9]))missing.push("ชื่อและนามสกุล (คอลัมน์ I และ J)");
+  if(metadata.period_conflicts?.length)missing.push(...metadata.period_conflicts.map(x=>x+"ไม่สอดคล้อง"));
   const corrupt=[metadata.province_name_th,metadata.district_name_th,metadata.organization_name_th,metadata.school_name_th]
     .filter(Boolean).some(v=>String(v).includes("�"));
   if(corrupt)missing.push("ข้อความภาษาไทยอ่านไม่สมบูรณ์");
@@ -2765,7 +2813,7 @@ function lecStandardSheet1PositionalProfile(wb,sheetName){
 }
 
 
-async function parseLecFile(file){
+async function parseLecFile(file,chosenSheet=""){
   if(!window.XLSX)throw new Error("ไม่สามารถโหลดตัวอ่านไฟล์ Excel ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่");
   const buffer=await file.arrayBuffer();
   const filePeriod=lecPeriodFromFileName(file.name);
@@ -2776,12 +2824,30 @@ async function parseLecFile(file){
     if(p.metadata){
       if(!p.metadata.academic_year_be&&filePeriod.academic_year_be)p.metadata.academic_year_be=filePeriod.academic_year_be;
       if(!p.metadata.term_no&&filePeriod.term_no)p.metadata.term_no=filePeriod.term_no;
-      if(filePeriod.source&&(filePeriod.academic_year_be||filePeriod.term_no))p.metadata.period_source=filePeriod.source;
+      if(filePeriod.source){
+        if(filePeriod.academic_year_be!==p.metadata.academic_year_be||filePeriod.term_no!==p.metadata.term_no)
+          p.missing.push("ปีหรือภาคเรียนในชื่อไฟล์ไม่ตรงกับข้อมูล");
+        else p.metadata.period_source=filePeriod.source;
+      }
+      if(p.metadata.school_metadata_conflicts?.length)p.missing.push("พบหลายค่าในช่อง "+p.metadata.school_metadata_conflicts.join(", "));
       p.missing=(p.missing||[]).filter(x=>x!=="ปีการศึกษา"&&x!=="ภาคเรียน");
       p.periodMissingFromSource={
         academic_year_be:!p.metadata.academic_year_be,
         term_no:!p.metadata.term_no
       };
+      if(p.rowCount>10000)p.missing.push("พบนักเรียน "+p.rowCount.toLocaleString("th-TH")+" คน เกินขีดจำกัดฐานข้อมูล 10,000 คนต่อรอบ กรุณาติดต่อผู้ดูแล อย่าแบ่งไฟล์เพราะจะทำให้ทะเบียนรอบล่าสุดไม่ครบ");
+      if(!p.missing.length&&p.rowCount>0){
+        const numbers=new Set();
+        for(let r=p.flat.dataStart;r<p.matrix.length;r++){
+          const studentNo=lecMappedValue(p.matrix[r],p.map,"student_no");
+          const first=lecMappedValue(p.matrix[r],p.map,"first_name_th");
+          const last=lecMappedValue(p.matrix[r],p.map,"last_name_th");
+          if(!studentNo&&!first&&!last)continue;
+          const problem=!studentNo?"ไม่มีเลขประจำตัวนักเรียน":!first&&!last?"ไม่มีชื่อนักเรียน":numbers.has(studentNo)?"เลขประจำตัวนักเรียนซ้ำ":"";
+          if(problem){p.missing.push("แถว "+(r+1)+" "+problem);break;}
+          numbers.add(studentNo);
+        }
+      }
       p.valid=p.missing.length===0&&p.rowCount>0;
       const corePresent=7-p.missing.filter(x=>!x.endsWith("ไม่สอดคล้อง")).length;
       p.score=(p.score&&p.positionalFallback?p.score:corePresent*100000+Math.min(p.rowCount,99999));
@@ -2792,7 +2858,8 @@ async function parseLecFile(file){
   const scanWorkbook=book=>book.SheetNames.map(name=>{
     const isSheet1=String(name).trim().toLowerCase()==="sheet1";
     let p=lecSheetProfile(book,name);
-    if(isSheet1&&(!p||!p.valid)){
+    // Do not let positional fallback bypass a header-based validation error.
+    if(isSheet1&&p?.missing?.includes("หัวตาราง LEC")){
       const positional=lecStandardSheet1PositionalProfile(book,name);
       if(positional&&(!p||positional.valid||positional.score>p.score))p=positional;
     }
@@ -2818,20 +2885,22 @@ async function parseLecFile(file){
   const candidates=allProfiles.filter(x=>x.valid).sort((a,b)=>{
     const aSheet1=String(a.sheetName).trim().toLowerCase()==="sheet1"?1:0;
     const bSheet1=String(b.sheetName).trim().toLowerCase()==="sheet1"?1:0;
-    return (b.score+(bSheet1*50000))-(a.score+(aSheet1*50000));
+    return Number(!!a.positionalFallback)-Number(!!b.positionalFallback)
+      || (b.score+bSheet1*50000)-(a.score+aSheet1*50000);
   });
   if(!candidates.length){
     const details=allProfiles.map(x=>{
-      const base=x.sheetName+": "+((x.missing&&x.missing.length)?("ขาด "+x.missing.join(", ")):"ไม่พบข้อมูลนักเรียน");
+      const base=x.sheetName+": "+((x.missing&&x.missing.length)?("กรุณาตรวจสอบ "+x.missing.join(", ")):"ไม่พบข้อมูลนักเรียน");
       if(x.positionalFallback&&x.diagnostics){
         return base+" [Sheet1 ตรงตำแหน่ง: แถว="+x.diagnostics.matrix_rows+", คอลัมน์="+x.diagnostics.width+", นักเรียน="+x.diagnostics.rowCount+"]";
       }
       return base;
     }).join(" | ");
-    const hint=" · ตัวอ่าน v0.2.5 เลือกหัวตาราง RPT318 ตามข้อมูลจริง และรองรับไฟล์ที่ไม่มีปีการศึกษา/ภาคเรียน";
+    const hint=" · ตัวอ่าน v0.2.6 เลือกหัวตาราง RPT318 ตามข้อมูลจริง และรองรับไฟล์ที่ไม่มีปีการศึกษา/ภาคเรียน";
     throw new Error("ยังไม่พบชีต LEC ที่พร้อมนำเข้า"+(details?" — "+details:"")+hint);
   }
-  const selected=candidates[0];
+  const selected=chosenSheet?candidates.find(c=>c.sheetName===chosenSheet):candidates[0];
+  if(!selected)throw new Error("ไม่พบชีตที่เลือก กรุณาตรวจสอบไฟล์อีกครั้ง");
   const standardSheet1=String(selected.sheetName).trim().toLowerCase()==="sheet1";
 
   const matrix=selected.matrix,headers=selected.headers,map=selected.map,flat=selected.flat;
@@ -2856,9 +2925,11 @@ async function parseLecFile(file){
   };
 
   const rows=[];
+  let incompleteNames=0;
   for(let r=flat.dataStart;r<matrix.length;r++){
     const canonical=lecBuildCanonical(matrix[r],map);
     if(!canonical.student_no)continue;
+    if(!canonical.first_name_th||!canonical.last_name_th)incompleteNames++;
     rows.push({source_row_no:r+1,raw:lecRowObject(headers,matrix[r]),canonical});
   }
   if(!rows.length)throw new Error("ไม่พบข้อมูลนักเรียนในชีต "+selected.sheetName);
@@ -2877,17 +2948,19 @@ async function parseLecFile(file){
   metadata.sheet_selection_rule=selected.positionalFallback?"lec_sheet1_positional_fallback":(standardSheet1?"lec_sheet1_two_row_merged_header":"content_detected_lec_sheet");
   metadata.template_status=standardSheet1?"lec_standard_format":"detected_from_content";
   metadata.xls_codepage=isLegacyXls?"thai_874_retry_enabled":null;
-  metadata.parser_version="0.2.5";
+  metadata.parser_version="0.2.6";
   if(!metadata.period_source&&(metadata.academic_year_be||metadata.term_no))metadata.period_source="lec_file";
 
   return {
     fileName:file.name,fileSize:file.size,sha256:await lecSha256(buffer),
     sheetName:selected.sheetName,
+    sheetChoices:candidates.map(c=>({name:c.sheetName,count:c.rowCount,legacy:!!c.positionalFallback})),
+    sheetConfirmed:!!chosenSheet||candidates.length===1,
     ignoredSheetCount:Math.max(0,wb.SheetNames.length-1),
     ignoredSheets:wb.SheetNames.filter(name=>name!==selected.sheetName),
     sheetScan:allProfiles.map(x=>({sheetName:x.sheetName,valid:x.valid,rowCount:x.rowCount,missing:x.missing,positionalFallback:Boolean(x.positionalFallback)})),
     headers,map,headerMap:lecHeaderMapForServer(headers,map),
-    missingRequired:[],periodMissingFromSource,rows,metadata
+    missingRequired:[],periodMissingFromSource,rows,metadata,incompleteNames
   };
 }
 
@@ -2989,10 +3062,15 @@ function renderLecPreview(preview){
   const sample=preview.rows.slice(0,5).map(r=>'<tr><td>'+esc(r.canonical.student_no||"-")+'</td><td>'+esc([r.canonical.prefix,r.canonical.first_name_th,r.canonical.last_name_th].filter(Boolean).join(" "))+'</td><td>'+esc(lecMaskId(r.canonical.citizen_id))+'</td><td>'+esc(r.canonical.grade_level||"-")+'</td><td>'+esc(r.canonical.classroom||"-")+'</td></tr>').join("");
   const ignored=preview.ignoredSheets.length?preview.ignoredSheets.map(esc).join(", "):"ไม่มี";
   const sourceOk=check.can_import!==false;
+  const picker=preview.sheetChoices?.length>1
+    ?'<label class="smis-sheet-choice"><strong>พบหลายชีต กรุณายืนยันชีตที่จะนำเข้า</strong><select data-lec-sheet><option value="">เลือกชีตข้อมูล</option>'+
+      preview.sheetChoices.map((sheet,i)=>'<option value="'+i+'" '+(preview.sheetConfirmed&&sheet.name===preview.sheetName?"selected":"")+'>'+esc(sheet.name)+' · '+sheet.count+' คน'+(sheet.legacy?" · อ่านตามตำแหน่ง":"")+'</option>').join("")+'</select></label>'
+    :"";
   const confirmOk=!check.requires_confirmation||preview.schoolResolution==="accept_new_lec";
-  const ready=missing.length===0&&period.ready&&sourceOk&&confirmOk;
+  const ready=missing.length===0&&period.ready&&sourceOk&&confirmOk&&preview.sheetConfirmed;
   const status=missing.length||!sourceOk
     ?'<span class="pill danger">ยังนำเข้าไม่ได้</span>'
+    :!preview.sheetConfirmed?'<span class="pill warning">รอเลือกชีต</span>'
     :!period.ready
       ?'<span class="pill warning">เลือกรอบนำเข้า</span>'
       :confirmOk
@@ -3006,9 +3084,17 @@ function renderLecPreview(preview){
         :'<div class="notice warning"><strong>ต้องระบุรอบนำเข้าก่อน</strong><br>รายงาน RPT318 รุ่นนี้ไม่มีปีการศึกษาและ/หรือภาคเรียนอยู่ในไฟล์ จึงไม่ถือว่าไฟล์เสีย</div>')
       :'<div class="notice success">ตรวจพบข้อมูลโรงเรียน รอบการศึกษา ชั้น ห้อง และนักเรียนจากไฟล์/ชื่อไฟล์ LEC พร้อมนำเข้า</div>';
 
-  box.innerHTML='<div class="lec-preview-card"><div class="lec-preview-head"><div><strong>'+esc(preview.fileName)+'</strong><small>แท็บที่ใช้: '+esc(preview.sheetName)+' · '+preview.rows.length+' รายการ</small></div>'+status+'</div>'+lecPeriodContextHtml(preview)+'<div class="lec-period-summary"><div><small>ปีการศึกษา</small><strong>'+(period.yearValid?esc(period.year):"รอเลือก")+'</strong></div><div><small>ภาคเรียน</small><strong>'+(period.termValid?("ภาคเรียนที่ "+esc(period.term)):"รอเลือก")+'</strong></div><div><small>นักเรียน</small><strong>'+preview.rows.length+' คน</strong></div></div><div class="lec-facts"><span>ชีตข้อมูล: '+esc(preview.sheetName)+'</span><span>'+(preview.metadata.template_status==="lec_standard_format"?"รูปแบบ LEC มาตรฐาน · ":"")+'หัวตาราง: แถว '+esc(preview.metadata.header_main_row||"-")+'–'+esc(preview.metadata.header_sub_row||"-")+' · ข้อมูลเริ่มแถว '+esc(preview.metadata.data_start_row||"-")+'</span><span>อ่านคอลัมน์ '+preview.headers.length+' ช่อง</span><span>ตัวอ่าน: '+esc(preview.metadata.parser_version||"-")+'</span><span>ข้ามชีต: '+ignored+'</span><span>SHA-256: '+esc((preview.sha256||"").slice(0,12))+'…</span></div>'+lecSchoolInfoHtml(preview)+periodNotice+'<div class="table-wrap"><table><thead><tr><th>รหัสนักเรียน</th><th>ชื่อ-สกุล</th><th>เลขประชาชน</th><th>ชั้น</th><th>ห้อง</th></tr></thead><tbody>'+sample+'</tbody></table></div></div>';
+  const namesWarning=preview.incompleteNames?'<div class="notice warning">พบข้อมูลที่มีเฉพาะชื่อหรือเฉพาะนามสกุล '+preview.incompleteNames+' คน กรุณาตรวจสอบก่อนยืนยัน</div>':"";
+  box.innerHTML=picker+namesWarning+'<div class="lec-preview-card"><div class="lec-preview-head"><div><strong>'+esc(preview.fileName)+'</strong><small>แท็บที่ใช้: '+esc(preview.sheetName)+' · '+preview.rows.length+' รายการ</small></div>'+status+'</div>'+lecPeriodContextHtml(preview)+'<div class="lec-period-summary"><div><small>ปีการศึกษา</small><strong>'+(period.yearValid?esc(period.year):"รอเลือก")+'</strong></div><div><small>ภาคเรียน</small><strong>'+(period.termValid?("ภาคเรียนที่ "+esc(period.term)):"รอเลือก")+'</strong></div><div><small>นักเรียน</small><strong>'+preview.rows.length+' คน</strong></div></div><div class="lec-facts"><span>ชีตข้อมูล: '+esc(preview.sheetName)+'</span><span>'+(preview.metadata.template_status==="lec_standard_format"?"รูปแบบ LEC มาตรฐาน · ":"")+'หัวตาราง: แถว '+esc(preview.metadata.header_main_row||"-")+'–'+esc(preview.metadata.header_sub_row||"-")+' · ข้อมูลเริ่มแถว '+esc(preview.metadata.data_start_row||"-")+'</span><span>อ่านคอลัมน์ '+preview.headers.length+' ช่อง</span><span>ตัวอ่าน: '+esc(preview.metadata.parser_version||"-")+'</span><span>ข้ามชีต: '+ignored+'</span><span>SHA-256: '+esc((preview.sha256||"").slice(0,12))+'…</span></div>'+lecSchoolInfoHtml(preview)+periodNotice+'<div class="table-wrap"><table><thead><tr><th>รหัสนักเรียน</th><th>ชื่อ-สกุล</th><th>เลขประชาชน</th><th>ชั้น</th><th>ห้อง</th></tr></thead><tbody>'+sample+'</tbody></table></div></div>';
   btn.disabled=!ready;
 
+  q("[data-lec-sheet]",box)?.addEventListener("change",event=>{
+    const choice=event.target.value;
+    if(choice===""){
+      preview.sheetConfirmed=false;
+      renderLecPreview(preview);
+    }else preview.selectSheet(preview.sheetChoices[Number(choice)].name);
+  });
   const periodYear=q("[data-lec-period-year]",box);
   if(periodYear)periodYear.addEventListener("change",()=>{
     const value=Number(periodYear.value);
@@ -3097,43 +3183,63 @@ function beginLecEstimatedProgress(){
 }
 function bindLec(){
   const form=q("#lec-import-form"),input=q("#lec-file"); if(!form||!input)return;
-  input.addEventListener("change",async()=>{
+  let revision=0,acceptedFile=null;
+  input.addEventListener("change",()=>readSelection());
+  async function readSelection(sheetName=""){
+    if(state.lecImporting)return;
+    const id=++revision;
+    acceptedFile=null;
     state.lecPreview=null; const btn=q("[data-lec-import]"); if(btn)btn.disabled=true;
     const box=q("#lec-preview"); if(box)box.innerHTML='<div class="loading-inline"><span class="spinner"></span>กำลังตรวจโครงสร้างไฟล์ LEC...</div>';
     const file=input.files&&input.files[0]; if(!file){if(box)box.innerHTML="";return;}
+    const school=currentSchool(),invitation=state.pendingInvitation?.id;
+    const current=()=>id===revision&&input.files?.[0]===file&&input.isConnected
+      &&school?.id===currentSchool()?.id&&invitation===state.pendingInvitation?.id;
     try{
       if(!/\.xlsx?$/i.test(file.name)){throw new Error("รองรับเฉพาะไฟล์ .xls หรือ .xlsx จาก LEC");}
-      state.lecPreview=await parseLecFile(file);
-      const school=currentSchool();
+      const preview=await parseLecFile(file,sheetName);
+      if(!current())return;
       const onboarding=Boolean(state.pendingInvitation&&state.pendingInvitation.status==="onboarding"&&state.pendingInvitation.invitation_mode==="platform_first_admin"&&!state.pendingInvitation.school_id);
       if(school){
-        const schoolCheck=await supabase.rpc("lao_lec_school_check",{p_school_id:school.id,p_metadata:state.lecPreview.metadata});
+        const schoolCheck=await supabase.rpc("lao_lec_school_check",{p_school_id:school.id,p_metadata:preview.metadata});
+        if(!current())return;
         if(schoolCheck.error)throw schoolCheck.error;
-        state.lecPreview.schoolCheck=schoolCheck.data||{};
+        if(!schoolCheck.data)throw new Error("ยังยืนยันสถานศึกษาไม่ได้ กรุณาลองอีกครั้ง");
+        preview.schoolCheck=schoolCheck.data;
       }else if(onboarding){
-        const incoming=state.lecPreview.metadata||{},diff={};
+        const incoming=preview.metadata||{},diff={};
         ["school_name_th","organization_name_th","province_name_th","district_name_th","school_code"].forEach(k=>{if(incoming[k])diff[k]={current:null,incoming:incoming[k]};});
-        state.lecPreview.schoolCheck={status:"first_import_confirmation",can_import:true,requires_confirmation:true,hard_block:false,is_first_import:true,incoming,diff};
+        preview.schoolCheck={status:"first_import_confirmation",can_import:true,requires_confirmation:true,hard_block:false,is_first_import:true,incoming,diff};
       }else{
         throw new Error("ยังไม่มีสิทธิ์นำเข้า LEC");
       }
-      state.lecPreview.schoolResolution=null;
-      renderLecPreview(state.lecPreview);
-    }catch(e){if(box)box.innerHTML='<div class="notice danger"><strong>อ่านไฟล์ไม่สำเร็จ</strong><br>'+esc(e.message||e)+'</div>';toast(e.message||String(e),"error");}
-  });
+      preview.schoolResolution=null;
+      preview.selectSheet=readSelection;
+      preview.targetSchool=school?.id;
+      preview.invitation=invitation;
+      renderLecPreview(preview);
+      acceptedFile=file;
+      state.lecPreview=preview;
+    }catch(e){if(!current())return;if(box)box.innerHTML='<div class="notice danger"><strong>อ่านไฟล์ไม่สำเร็จ</strong><br>'+esc(e.message||e)+'</div>';toast(e.message||String(e),"error");}
+  }
   form.addEventListener("submit",async e=>{
     e.preventDefault();
     const p=state.lecPreview,school=currentSchool();
     const onboarding=Boolean(state.pendingInvitation&&state.pendingInvitation.status==="onboarding"&&state.pendingInvitation.invitation_mode==="platform_first_admin"&&!state.pendingInvitation.school_id);
-    if(!p||(!school&&!onboarding))return;
+    if(state.lecImporting||!p||(!school&&!onboarding))return;
+    if(!p.sheetConfirmed||acceptedFile!==input.files?.[0]||p.targetSchool!==school?.id||p.invitation!==state.pendingInvitation?.id){
+      toast("กรุณาตรวจสอบไฟล์ ชีต และโรงเรียนอีกครั้ง","error");return;
+    }
     if(p.missingRequired.length){toast("โครงสร้างไฟล์ LEC ไม่ครบ","error");return;}
     const period=lecPeriodSelectionState(p);
     if(!period.ready){toast("กรุณาระบุปีการศึกษาและภาคเรียนของไฟล์นี้ก่อนนำเข้า","error");return;}
     if(p.schoolCheck&&p.schoolCheck.can_import===false){toast("ข้อมูลสถานศึกษาในไฟล์ไม่ตรงกับโรงเรียนนี้","error");return;}
     if(p.schoolCheck&&p.schoolCheck.requires_confirmation&&p.schoolResolution!=="accept_new_lec"){toast("กรุณายืนยันว่าจะใช้ข้อมูลสถานศึกษาจาก LEC ใหม่ก่อน","error");return;}
-    if(!confirm("ยืนยันนำเข้า LEC ปีการศึกษา "+p.metadata.academic_year_be+" ภาคเรียนที่ "+p.metadata.term_no+" จำนวน "+p.rows.length+" คน? ระบบจะรักษาประวัติเดิมไว้"))return;
+    const alertNames=p.incompleteNames?"พบชื่อหรือนามสกุลไม่ครบ "+p.incompleteNames+" คน กรุณาตรวจสอบก่อนยืนยัน\\n":"";
+    if(!confirm(alertNames+"ยืนยันนำเข้า "+p.fileName+" • "+p.sheetName+"\\n"+p.metadata.school_name_th+"\\nปีการศึกษา "+p.metadata.academic_year_be+" ภาคเรียนที่ "+p.metadata.term_no+" จำนวน "+p.rows.length+" คน? ระบบจะรักษาประวัติเดิมไว้"))return;
     const btn=q("[data-lec-import]");
     setBusy(btn,true,"กำลังนำเข้า LEC...");
+    input.disabled=true;
     startLecImportProgress();
     const progressTimer=beginLecEstimatedProgress();
     const rpcName=onboarding?"lao_onboard_school_from_lec":"lao_import_lec_students_auto";
@@ -3148,32 +3254,42 @@ function bindLec(){
       p_sheet_name:p.sheetName,p_ignored_sheet_count:p.ignoredSheetCount,
       p_header_map:p.headerMap,p_metadata:{...p.metadata,...(p.schoolResolution?{school_resolution:p.schoolResolution}:{})},p_rows:p.rows
     };
-    let res;
+    let committed=false;
     try{
-      updateLecImportProgress(20,"กำลังนำเข้าข้อมูล...","กรุณาอย่าออกจากหน้านี้ระหว่างที่ฐานข้อมูลกำลังประมวลผล");
-      res=await supabase.rpc(rpcName,rpcArgs);
-    }catch(error){
+      updateLecImportProgress(20,"กำลังนำเข้าข้อมูล...","โปรดรอการตอบกลับจากฐานข้อมูล");
+      const res=await supabase.rpc(rpcName,rpcArgs);
+      if(res.error)throw res.error;
+      committed=true;
       clearInterval(progressTimer);
+      state.lecPreview=null;
+      acceptedFile=null;
+      input.value="";
+      updateLecImportProgress(96,"กำลังตรวจสอบผลลัพธ์...","บันทึกแล้ว กำลังโหลดข้อมูลโรงเรียน");
+      await loadContext();
+      const imported=Number(res.data?.imported_rows??0);
+      if(imported!==p.rows.length||Number(res.data?.issues)>0){
+        toast("บันทึก "+imported+" จาก "+p.rows.length+" รายการ กรุณาตรวจประวัติการนำเข้าและรายการผิดปกติ","error");
+      }else toast("นำเข้า "+imported+" รายการเรียบร้อย","success");
+      if(onboarding)location.hash="#/setup";
+      else await renderRoute();
+    }catch(error){
+      if(!committed){
+        toast(error.message||String(error),"error");
+      }else{
+        const box=q("#lec-preview");
+        if(box){
+          box.innerHTML='<div class="notice warning" role="alert"><strong>บันทึกแล้ว แต่โหลดผลไม่สำเร็จ</strong><p>ไม่ต้องนำเข้าไฟล์ซ้ำ ให้โหลดข้อมูลล่าสุดเพื่อตรวจสอบประวัติ</p><button class="secondary-btn" type="button" data-lec-reload>โหลดผลอีกครั้ง</button></div>';
+          q("[data-lec-reload]",box)?.addEventListener("click",()=>location.reload());
+        }
+        toast("บันทึกแล้ว แต่โหลดผลไม่สำเร็จ กรุณาโหลดหน้าใหม่โดยไม่ส่งไฟล์ซ้ำ","error");
+      }
+    }finally{
+      clearInterval(progressTimer);
+      finishLecImportProgress(committed,committed?"ฐานข้อมูลบันทึกเรียบร้อยแล้ว":"ยังไม่ยืนยันการบันทึก");
       setBusy(btn,false);
-      finishLecImportProgress(false,error.message||String(error));
-      toast(error.message||String(error),"error");
-      return;
+      if(btn)btn.disabled=committed||!state.lecPreview;
+      input.disabled=committed;
     }
-    clearInterval(progressTimer);
-    setBusy(btn,false);
-    if(res.error){
-      finishLecImportProgress(false,res.error.message);
-      toast(res.error.message,"error");
-      return;
-    }
-    const x=res.data||{};
-    updateLecImportProgress(96,"กำลังตรวจสอบผลลัพธ์...","ฐานข้อมูลตอบกลับแล้ว กำลังอัปเดตหน้าจอและสิทธิ์การใช้งาน");
-    state.lecPreview=null;
-    await loadContext();
-    finishLecImportProgress(true,"นำเข้า "+(x.imported_rows||0)+" รายการเรียบร้อย");
-    toast((onboarding?"สร้างสถานศึกษาและนำเข้า LEC สำเร็จ: ":"นำเข้า LEC สำเร็จ: ")+(x.imported_rows||0)+" รายการ","success");
-    if(onboarding)location.hash="#/setup";
-    renderRoute();
   });
 }
 
@@ -3252,7 +3368,9 @@ async function studentsHtml(){
   if(!school)return '<section class="panel"><div class="empty-state"><div class="empty-icon">🏫</div><h3>เลือกสถานศึกษาก่อน</h3><p>เลือกโรงเรียนจากช่องบริบทด้านซ้ายเพื่อดูข้อมูลนักเรียนจาก LEC</p></div></section>';
   if(!canViewStudentDirectory())return '<section class="panel"><div class="empty-state"><div class="empty-icon">🔒</div><h3>ไม่มีสิทธิ์ดูทะเบียนนักเรียน</h3><p>เมนูนี้เปิดให้ผู้ดูแล ผู้บริหาร งานทะเบียน วิชาการ ครู และบุคลากรที่ได้รับสิทธิ์เท่านั้น</p></div></section>';
 
-  const f=state.studentFilters||{};
+  const f=state.studentFilters;
+  const limit=Math.max(1,Math.min(2000,Number(f.limit)||200));
+  const offset=Math.max(0,Number(f.offset)||0);
   const res=await supabase.rpc("lao_student_directory",{
     p_school_id:school.id,
     p_search:f.search||null,
@@ -3261,11 +3379,16 @@ async function studentsHtml(){
     p_grade_level:f.grade_level||null,
     p_classroom:f.classroom||null,
     p_presence:f.presence||null,
-    p_limit:Number(f.limit||2000),
-    p_offset:0
+    p_limit:limit,
+    p_offset:offset
   });
   if(res.error)throw res.error;
   const d=res.data||{},items=d.items||[],stats=d.stats||{},filters=d.filters||{};
+  if(f!==state.studentFilters||offset!==f.offset||school.id!==currentSchool()?.id)return "";
+  if(offset>0&&offset>=Number(d.total||0)){
+    f.offset=Math.max(0,Math.floor((Number(d.total||0)-1)/limit)*limit);
+    return studentsHtml();
+  }
   state.studentDirectory=d;
   if(!f.year_be&&d.selected_year)f.year_be=d.selected_year;
   if(!f.term_no&&d.selected_term)f.term_no=d.selected_term;
@@ -3276,29 +3399,33 @@ async function studentsHtml(){
   const gradeOptions=(filters.grades||[]).map(g=>option(g,shortGrade(g)+" · "+g,f.grade_level)).join("");
   const roomOptions=(filters.classrooms||[]).map(c=>option(c,"ห้อง "+c,f.classroom)).join("");
 
+  const total=Number(d.total||0),paged=total>limit;
   const groups=[];
-  items.forEach(item=>{
+  items.forEach((item,index)=>{
     const key=(item.grade_level||"-")+"||"+(item.classroom||"-");
     let group=groups.find(g=>g.key===key);
-    if(!group){group={key,grade_level:item.grade_level||"-",classroom:item.classroom||"-",items:[]};groups.push(group);}
+    if(!group){group={key,grade_level:item.grade_level||"-",classroom:item.classroom||"-",items:[],firstIndex:offset+index};groups.push(group);}
     group.items.push(item);
   });
   const roster=groups.map(group=>{
     const boys=group.items.filter(x=>x.gender==="ชาย").length;
     const girls=group.items.filter(x=>x.gender==="หญิง").length;
     const rows=group.items.map((x,i)=>'<div class="student-roster-row">'+
-      '<span class="roster-index">'+(i+1)+'</span>'+
+      '<span class="roster-index">'+(paged?group.firstIndex+i+1:i+1)+'</span>'+
       '<span class="roster-number">'+esc(x.student_no||"-")+'</span>'+
       '<span class="roster-name"><strong>'+esc(x.full_name||[x.prefix,x.first_name_th,x.last_name_th].filter(Boolean).join(" "))+'</strong></span>'+
       '<span class="gender-badge '+genderClass(x.gender)+'">'+esc(genderLabel(x.gender))+'</span>'+
       '<span class="roster-status '+(x.lec_presence_status==="present"?"is-present":"is-warning")+'">'+esc(studentPresenceLabel(x.lec_presence_status))+'</span>'+
       '<a class="secondary-btn compact-btn roster-open" href="#/students/'+esc(x.student_id)+'">ดูข้อมูลทั้งหมด</a>'+
     '</div>').join("");
-    return '<section class="student-room-group"><div class="student-room-head"><div><p class="eyebrow">CLASSROOM</p><h3>'+esc(shortGrade(group.grade_level))+' / ห้อง '+esc(group.classroom)+'</h3></div><div class="student-room-count"><strong>'+group.items.length+' คน</strong><span>ชาย '+boys+' · หญิง '+girls+'</span></div></div>'+
+    return '<section class="student-room-group"><div class="student-room-head"><div><p class="eyebrow">CLASSROOM</p><h3>'+esc(shortGrade(group.grade_level))+' / ห้อง '+esc(group.classroom)+'</h3></div><div class="student-room-count"><strong>'+group.items.length+' คน'+(paged?' ในหน้านี้':'')+'</strong><span>ชาย '+boys+' · หญิง '+girls+'</span></div></div>'+
       '<div class="student-roster-list"><div class="student-roster-head"><span>ลำดับ</span><span>เลขประจำตัว</span><span>ชื่อ–สกุล</span><span>เพศ</span><span>สถานะ</span><span></span></div>'+rows+'</div></section>';
   }).join("");
 
-  const total=Number(d.total||0);
+  const pager=paged?'<nav class="smis-roster-pages" aria-label="หน้าทะเบียนนักเรียน">'+
+    '<button type="button" class="secondary-btn compact-btn" data-roster-offset="'+Math.max(0,offset-limit)+'" '+(offset?"":"disabled")+'>ก่อนหน้า</button>'+
+    '<span>ลำดับ '+(offset+1).toLocaleString("th-TH")+'–'+(offset+items.length).toLocaleString("th-TH")+' จาก '+total.toLocaleString("th-TH")+' คน</span>'+
+    '<button type="button" class="secondary-btn compact-btn" data-roster-offset="'+(offset+limit)+'" '+(offset+limit<total?"":"disabled")+'>ถัดไป</button></nav>':"";
   const canResetYear=isSchoolAdminContext()&&Boolean(d.selected_year);
   const resetToolsHtml=canResetYear
     ?'<section class="panel student-year-reset-card"><div class="student-year-reset-head"><div><p class="eyebrow">DATA SAFETY</p><h2>จัดการข้อมูลนักเรียนรายปี</h2><p class="panel-sub">สำหรับข้อมูลทดลองหรือนำเข้าผิด ระบบจะลบเฉพาะข้อมูลนักเรียนและประวัติ LEC ของปีที่เลือก โดยคงปีการศึกษา ภาคเรียน หลักสูตร รายวิชา โปรแกรม เวลาเรียน และภาระงานสอนไว้</p></div><button type="button" class="secondary-btn" data-open-student-year-reset data-year="'+esc(d.selected_year)+'">ตรวจสอบก่อนล้าง</button></div><div class="student-year-reset-panel hidden" data-student-year-reset-panel><div class="student-reset-preview-loading hidden" data-student-reset-preview-loading><span class="spinner"></span>กำลังตรวจสอบข้อมูล...</div><div data-student-reset-preview></div></div></section>'
@@ -3323,13 +3450,20 @@ async function studentsHtml(){
     '</section>'+
     resetToolsHtml+
     '<section class="student-roster-stack"><div class="student-list-head"><div><h2>รายชื่อนักเรียนแยกตามห้อง</h2><p>'+esc(school.name_th||"")+' · ปีการศึกษา '+esc(d.selected_year||"-")+' · ภาคเรียนที่ '+esc(d.selected_term||"-")+'</p></div><strong>'+total.toLocaleString("th-TH")+' คน</strong></div>'+
-      (items.length?roster:'<section class="panel"><div class="empty-state compact-empty"><div class="empty-icon">🔎</div><h3>ไม่พบนักเรียนตามเงื่อนไข</h3><p>ลองเปลี่ยนคำค้นหาหรือตัวกรอง</p></div></section>')+
+      pager+(items.length?roster:'<section class="panel"><div class="empty-state compact-empty"><div class="empty-icon">🔎</div><h3>ไม่พบนักเรียนตามเงื่อนไข</h3><p>ลองเปลี่ยนคำค้นหาหรือตัวกรอง</p></div></section>')+pager+
     '</section>'+
   '</section>';
 }
 
 function bindStudents(){
   if(studentDetailId())return;
+  qa("[data-roster-offset]").forEach(btn=>btn.addEventListener("click",async()=>{
+    const offset=Number(btn.dataset.rosterOffset);
+    if(!Number.isInteger(offset)||offset<0||offset>=state.studentDirectory.total)return;
+    state.studentFilters.offset=offset;
+    await renderRoute();
+    q(".student-roster-stack")?.scrollIntoView({block:"start"});
+  }));
   const form=q("#student-filter-form");
   if(form){
     form.addEventListener("submit",e=>{
@@ -3344,7 +3478,7 @@ function bindStudents(){
         classroom:String(fd.get("classroom")||""),
         presence:String(fd.get("presence")||""),
         offset:0,
-        limit:2000
+        limit:200
       };
       renderRoute();
     });
@@ -3352,7 +3486,7 @@ function bindStudents(){
   }
   const reset=q("[data-student-reset]");
   if(reset)reset.addEventListener("click",()=>{
-    state.studentFilters={search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:"",offset:0,limit:2000};
+    state.studentFilters={search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:"",offset:0,limit:200};
     renderRoute();
   });
 
@@ -7834,6 +7968,7 @@ function timetableMarkDropTargets(payload){
 }
 
 async function timetableAutosavePlacement(){
+  if(state.timetableSaving)return;
   if(state.timetableAutosaveInFlight){
     state.timetableAutosaveQueued=true;
     return;
@@ -7854,7 +7989,8 @@ async function timetableAutosavePlacement(){
     badge.textContent="กำลังบันทึก...";
   }
 
-  const res=await supabase.rpc("lao_save_timetable_version_v3",{
+  let res;
+  try{res=await supabase.rpc("lao_save_timetable_version_v3",{
     p_school_id:school.id,
     p_term_id:page.selected_term_id,
     p_version_id:version.id,
@@ -7865,9 +8001,9 @@ async function timetableAutosavePlacement(){
     p_activate:false,
     p_grade_codes:gradeCodes,
     p_blocked_slots:blockedSlots
-  });
-
-  state.timetableAutosaveInFlight=false;
+  });}catch(error){res={error};}
+  finally{state.timetableAutosaveInFlight=false;}
+  if(page!==state.timetableData){state.timetableAutosaveQueued=false;return;}
   if(res.error){
     if(badge){
       badge.textContent="บันทึกอัตโนมัติไม่สำเร็จ";
@@ -8200,6 +8336,10 @@ async function academicTimetableHtml(data){
   '</section>';
 }
 async function timetableSaveCurrent(activate=false){
+  if(state.timetableSaving||state.timetableAutosaveInFlight){
+    toast("โปรดรอให้การบันทึกตารางสอนเสร็จก่อน","error");
+    return false;
+  }
   const page=state.timetableData||{},version=timetableSelectedVersion(),school=currentSchool();
   const form=q("[data-timetable-meta-form]");
   if(!version||!form||!school)return false;
@@ -8208,15 +8348,20 @@ async function timetableSaveCurrent(activate=false){
   if(timetableScopeHasOrphanEntries(gradeCodes)){toast("ยังมีคาบของระดับชั้นที่ถูกนำออก กรุณาลบคาบของระดับนั้นก่อน","error");return false;}
   const button=activate?q("[data-timetable-activate]"):form.querySelector('button[type="submit"]');
   setBusy(button,true,activate?"กำลังบันทึกและเปิดใช้...":"กำลังบันทึก...");
-  const res=await supabase.rpc("lao_save_timetable_version_v3",{
+  let res;
+  state.timetableSaving=true;
+  const sentRevision=state.timetableEditRevision;
+  try{res=await supabase.rpc("lao_save_timetable_version_v3",{
     p_school_id:school.id,p_term_id:page.selected_term_id,p_version_id:version.id,
     p_version_date:String(fd.get("version_date")||version.version_date),
     p_title:String(fd.get("title")||"").trim()||null,
     p_note:String(fd.get("note")||"").trim()||null,
     p_entries:state.timetableDraft||[],p_activate:Boolean(activate),p_grade_codes:gradeCodes,
     p_blocked_slots:state.timetableBlockedSlots||[]
-  });
-  setBusy(button,false);
+  });}catch(error){res={error};}
+  finally{setBusy(button,false);state.timetableSaving=false;}
+  if(page!==state.timetableData)return false;
+  if(state.timetableEditRevision!==sentRevision){toast("มีการแก้ไขเพิ่มเติม กรุณาบันทึกอีกครั้ง","error");return false;}
   if(res.error){toast(res.error.message,"error");return false;}
   state.timetableVersionId=res.data&&res.data.id||version.id;
   state.timetableData=null;state.timetableBlockedSlots=[];timetableSetDirty(false);
@@ -8434,6 +8579,21 @@ function bindAcademics(){
   if(academicMode==="timetable")bindTimetableControls();
   const yearSelect=q("[data-academic-year-select]");
   if(yearSelect)yearSelect.addEventListener("change",()=>{
+    const previous=state.academicYearId||state.timetableData?.selected_year_id||data.selected_year_id||"";
+    if(yearSelect.value===previous)return;
+    if(state.timetableAutosaveInFlight||state.timetableSaving){
+      yearSelect.value=previous;
+      toast("กำลังบันทึกตารางสอน กรุณารอแล้วเลือกปีอีกครั้ง","error");
+      return;
+    }
+    if(state.timetableDirty&&!confirm("มีร่างตารางสอนที่ยังไม่ได้บันทึก ต้องการทิ้งร่างและเปลี่ยนปีการศึกษาหรือไม่?")){
+      yearSelect.value=previous;
+      return;
+    }
+    state.timetableBlockedSlots=[];
+    state.timetableGradeCodes=[];
+    state.timetableClassId=null;
+    state.timetablePersonnelId=null;
     state.academicYearId=yearSelect.value||null;
     state.academicTermId=null;
     state.teachingWorkloadData=null;
@@ -10417,13 +10577,13 @@ async function loadAssessmentPage(bookId=null){
       supabase.rpc("lao_assessment_outcomes_page",{p_book_id:bookId}),
       supabase.rpc("lao_assessment_component_outcomes",{p_book_id:bookId})
     ]);
-    if(!outcomeRes.error){
-      const outcomeMap=new Map((outcomeRes.data&&outcomeRes.data.items||[]).map(x=>[x.student_id,x]));
-      state.assessmentData.book.students=(state.assessmentData.book.students||[]).map(student=>({
-        ...student,
-        outcome:outcomeMap.get(student.student_id)||null
-      }));
-    }
+    // A failed read must never look like an empty outcome form on the next save.
+    if(outcomeRes.error)throw outcomeRes.error;
+    const outcomeMap=new Map((outcomeRes.data&&outcomeRes.data.items||[]).map(x=>[x.student_id,x]));
+    state.assessmentData.book.students=(state.assessmentData.book.students||[]).map(student=>({
+      ...student,
+      outcome:outcomeMap.get(student.student_id)||null
+    }));
     if(!componentOutcomeRes.error){
       const componentMap=new Map((componentOutcomeRes.data&&componentOutcomeRes.data.items||[]).map(x=>[x.component_id,x]));
       state.assessmentData.book.components=(state.assessmentData.book.components||[]).map(component=>({
@@ -10435,6 +10595,9 @@ async function loadAssessmentPage(bookId=null){
   state.assessmentYearId=state.assessmentData.selected_year_id||null;
   state.assessmentTermId=state.assessmentData.selected_term_id||null;
   return state.assessmentData;
+}
+function scoreHundredths(value){
+  return Math.round(Number(value)*100);
 }
 function assessmentResult(total,complete,gradingType){
   if(!complete)return "—";
@@ -10512,9 +10675,9 @@ function assessmentBookMetrics(book){
   const comps=book&&book.components||[],students=book&&book.students||[];
   const missing=[];
   const results={};
-  let filledCells=0,totalCells=students.length*comps.length,completedStudents=0,totalOfCompleted=0;
+  let filledCells=0,totalCells=students.length*comps.length,completedStudents=0,totalOfCompletedUnits=0;
   students.forEach(student=>{
-    let total=0,complete=true;
+    let units=0,complete=true;
     const missingLabels=[];
     comps.forEach(comp=>{
       const value=assessmentScoreValue(student,comp.id);
@@ -10523,13 +10686,13 @@ function assessmentBookMetrics(book){
         missingLabels.push(comp.label);
       }else{
         filledCells++;
-        total+=value;
+        units+=scoreHundredths(value);
       }
     });
     if(complete){
       completedStudents++;
-      totalOfCompleted+=total;
-      const result=assessmentResult(total,true,book.grading_type);
+      totalOfCompletedUnits+=units;
+      const result=assessmentResult(units/100,true,book.grading_type);
       results[result]=(results[result]||0)+1;
     }else{
       missing.push({
@@ -10547,7 +10710,7 @@ function assessmentBookMetrics(book){
     missing,
     filledCells,totalCells,
     scorePercent:totalCells?Math.round(filledCells*100/totalCells):0,
-    average:completedStudents?totalOfCompleted/completedStudents:null,
+    average:completedStudents?totalOfCompletedUnits/(100*completedStudents):null,
     results,
     ready:students.length>0&&missing.length===0
   };
@@ -10718,18 +10881,18 @@ function assessmentBookHtml(data){
     '</th>';
   }).join("");
   const rows=students.map((s,idx)=>{
-    let total=0,complete=true;
+    let units=0,complete=true;
     const cells=comps.map(c=>{
       const value=assessmentScoreValue(s,c.id);
-      if(value==null)complete=false; else total+=value;
+      if(value==null)complete=false; else units+=scoreHundredths(value);
       return '<td class="assessment-score-cell">'+
         (editable
           ?'<input type="number" min="0" max="'+esc(c.max_score)+'" step="0.01" value="'+(value==null?"":esc(value))+'" data-assessment-score data-student="'+esc(s.student_id)+'" data-component="'+esc(c.id)+'" data-max="'+esc(c.max_score)+'" aria-label="'+esc(c.label+" "+s.full_name)+'">'
           :'<strong>'+(value==null?"—":Number(value).toLocaleString("th-TH",{maximumFractionDigits:2}))+'</strong>')+
       '</td>';
     }).join("");
-    const result=assessmentResult(total,complete,b.grading_type);
-    return '<tr data-assessment-student-row="'+esc(s.student_id)+'"><td class="assessment-no">'+(s.student_no?esc(s.student_no):(idx+1))+'</td><td class="assessment-student-name">'+esc(s.full_name)+'</td>'+cells+'<td class="assessment-total" data-assessment-total>'+ (complete?total.toLocaleString("th-TH",{maximumFractionDigits:2}):"—") +'</td><td class="assessment-result" data-assessment-result>'+esc(result)+'</td></tr>';
+    const result=assessmentResult(units/100,complete,b.grading_type);
+    return '<tr data-assessment-student-row="'+esc(s.student_id)+'"><td class="assessment-no">'+(s.student_no?esc(s.student_no):(idx+1))+'</td><td class="assessment-student-name">'+esc(s.full_name)+'</td>'+cells+'<td class="assessment-total" data-assessment-total>'+ (complete?(units/100).toLocaleString("th-TH",{maximumFractionDigits:2}):"—") +'</td><td class="assessment-result" data-assessment-result>'+esc(result)+'</td></tr>';
   }).join("");
   const statusInfo=b.status==="returned"&&b.review_note?'<div class="notice danger"><strong>ฝ่ายวิชาการส่งกลับให้แก้ไข</strong><br>'+esc(b.review_note)+'</div>':"";
   const program=b.program_code?'<span>'+esc(b.program_code)+'</span>':"";
@@ -10753,7 +10916,7 @@ function assessmentBookHtml(data){
       '<details class="panel assessment-workflow-panel assessment-score-workspace" id="assessment-step-4" open><summary><div><b>4</b><span><strong>บันทึกคะแนน</strong><small>กรอกคะแนนตามกิจกรรม/เครื่องมือที่กำหนดไว้</small></span></div><em>'+metrics.scorePercent.toLocaleString("th-TH")+'%</em></summary><div class="assessment-workflow-panel-body">'+
         '<div class="assessment-table-head"><div><h3>คะแนนนักเรียน</h3><p>'+(b.grading_type==="pass_fail"?"กิจกรรมพัฒนาผู้เรียน · ผ่านเมื่อคะแนนรวมตั้งแต่ 50":"คะแนนตามโครงสร้างที่อนุมัติแล้ว · ช่องว่างหมายถึงยังไม่มีคะแนน ไม่ใช่ศูนย์")+'</p></div><span>'+students.length.toLocaleString("th-TH")+' คน</span></div>'+
         '<div class="assessment-table-wrap"><table class="assessment-score-table"><thead><tr><th>เลขที่</th><th>ชื่อ–สกุล</th>'+compHeads+'<th>รวม</th><th>ผล</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
-        (editable?'<div class="assessment-draft-action"><span>บันทึกร่างได้ตลอด แล้วระบบจะอัปเดตขั้นตรวจคะแนนขาดให้</span><button type="button" class="secondary-btn" data-assessment-save="draft">บันทึกร่าง</button></div>':'')+
+        (editable?'<div class="assessment-draft-action"><span><label><input type="checkbox" data-auto-grade-draft> บันทึกร่างอัตโนมัติ</label><small data-grade-status role="status"> บันทึกร่างก่อนออกจากสมุดวัดผล</small></span><button type="button" class="secondary-btn" data-assessment-save="draft">บันทึกร่าง</button></div>':'')+
       '</div></details>'+
       assessmentMissingPanelHtml(metrics)+
       assessmentReassessmentPanelHtml(metrics)+
@@ -10775,16 +10938,126 @@ function assessmentRefreshRow(row){
   const form=q("#assessment-book-form");if(!row||!form)return;
   const grading=form.dataset.gradingType||"grade8";
   const inputs=qa("[data-assessment-score]",row);
-  let total=0,complete=true;
+  let units=0,complete=true;
   inputs.forEach(input=>{
     if(input.value===""){complete=false;return;}
     const n=Number(input.value);
-    if(!Number.isFinite(n)){complete=false;return;}
-    total+=n;
+    if(input.validity?.valid===false||!Number.isFinite(n)){complete=false;return;}
+    units+=scoreHundredths(n);
   });
   const totalEl=q("[data-assessment-total]",row),resultEl=q("[data-assessment-result]",row);
-  if(totalEl)totalEl.textContent=complete?total.toLocaleString("th-TH",{maximumFractionDigits:2}):"—";
-  if(resultEl)resultEl.textContent=assessmentResult(total,complete,grading);
+  if(totalEl)totalEl.textContent=complete?(units/100).toLocaleString("th-TH",{maximumFractionDigits:2}):"—";
+  if(resultEl)resultEl.textContent=assessmentResult(units/100,complete,grading);
+}
+function bindGradeDraft(form){
+  const auto=q("[data-auto-grade-draft]",form),status=q("[data-grade-status]",form);
+  const stillOpen=()=>form.isConnected&&!form.dataset.discarded&&form===q("#assessment-book-form");
+  const report=message=>{if(status)status.textContent=" "+message;};
+  let timer,revision=0,saving=false;
+  function schedule(){
+    clearTimeout(timer);
+    if(!auto?.checked||!form.dataset.unsaved||saving)return;
+    timer=setTimeout(()=>{if(stillOpen())void save("draft");},2200);
+  }
+  form.addEventListener("input",e=>{
+    if(e.target===auto)return;
+    revision++;
+    form.dataset.unsaved="1";
+    report("มีการแก้ไขที่ยังไม่บันทึก");
+    schedule();
+  });
+  auto?.addEventListener("change",schedule);
+  form.addEventListener("submit",e=>e.preventDefault());
+  form.addEventListener("click",e=>{
+    const button=e.target.closest("[data-assessment-save]");
+    if(button)void save(button.dataset.assessmentSave,button);
+  });
+  async function save(action,btn=null){
+    if(saving||!stillOpen())return;
+    const submit=action==="submit";
+    if(!form.checkValidity()){
+      report("ตรวจคะแนนให้อยู่ในช่วงที่กำหนดและมีทศนิยมไม่เกิน 2 ตำแหน่ง");
+      if(btn)form.reportValidity();
+      return;
+    }
+    if(submit&&!confirm("ยืนยันส่งผลการเรียนให้ฝ่ายวิชาการตรวจสอบ? หลังส่งแล้วจะล็อกการแก้ไขจนกว่าจะถูกส่งกลับ"))return;
+    clearTimeout(timer);
+    const scores=qa("[data-assessment-score]",form).map(input=>({
+      student_id:input.dataset.student,
+      component_id:input.dataset.component,
+      score:input.value===""?null:Number(input.value)
+    }));
+    const outcomesByStudent=new Map();
+    qa("[data-assessment-reading],[data-assessment-attribute],[data-assessment-comment]",form).forEach(input=>{
+      const studentId=input.dataset.student;
+      if(!studentId)return;
+      if(!outcomesByStudent.has(studentId))outcomesByStudent.set(studentId,{student_id:studentId,reading_level:null,attribute_level:null,teacher_comment:null});
+      const row=outcomesByStudent.get(studentId);
+      if(input.hasAttribute("data-assessment-reading"))row.reading_level=input.value||null;
+      else if(input.hasAttribute("data-assessment-attribute"))row.attribute_level=input.value||null;
+      else if(input.hasAttribute("data-assessment-comment"))row.teacher_comment=String(input.value||"").trim()||null;
+    });
+    const fd=new FormData(form);
+    const sentRevision=revision;
+    const controls=qa("[data-assessment-save]:not(:disabled)",form);
+    saving=true;
+    form.dataset.saving="1";
+    controls.forEach(b=>b.disabled=true);
+    if(submit)form.inert=true;
+    if(btn)setBusy(btn,true,submit?"กำลังส่ง...":"กำลังบันทึก...");
+    report("กำลังบันทึก...");
+    let saved=false;
+    try{
+      const res=await supabase.rpc("lao_save_assessment_bundle",{
+        p_book_id:form.dataset.bookId,
+        p_scores:scores,
+        p_outcomes:Array.from(outcomesByStudent.values()),
+        p_note:String(fd.get("note")||"").trim()||null,
+        p_action:action
+      });
+      if(res.error)throw res.error;
+      saved=true;
+      if(!stillOpen()||sentRevision!==revision)return;
+      delete form.dataset.unsaved;
+      report("บันทึกแล้ว "+new Date().toLocaleTimeString("th-TH"));
+      if(btn){
+        toast(submit?"ส่งฝ่ายวิชาการแล้ว":"บันทึกร่างแล้ว","success");
+        form.inert=true;
+        await renderRoute();
+      }else{
+        // Refresh summaries and submit availability without replacing teachers' inputs.
+        const book=state.assessmentData?.book;
+        if(!book||book.id!==form.dataset.bookId)return;
+        const rows=new Map();
+        for(const item of scores){
+          if(!rows.has(item.student_id))rows.set(item.student_id,[]);
+          rows.get(item.student_id).push(item);
+        }
+        const snapshot={...book,students:book.students.map(st=>({...st,scores:rows.get(st.student_id)||[]}))};
+        const metrics=assessmentBookMetrics(snapshot);
+        for(const [step,html] of [[5,assessmentMissingPanelHtml(metrics)],[6,assessmentReassessmentPanelHtml(metrics)],[7,assessmentSummaryPanelHtml(snapshot,metrics)],[8,assessmentSubmitPanelHtml(snapshot,metrics,true)]]){
+          const panel=q("#assessment-step-"+step,form);
+          if(!panel)continue;
+          const open=panel.open;
+          panel.outerHTML=html;
+          const updated=q("#assessment-step-"+step,form);
+          if(updated)updated.open=open;
+        }
+      }
+    }catch(error){
+      if(!stillOpen())return;
+      if(saved){report("บันทึกแล้ว กรุณาโหลดใหม่เพื่อตรวจผลสรุป");return;}
+      report("ยังไม่ยืนยันการบันทึก กรุณาตรวจสอบแล้วลองอีกครั้ง");
+      toast(error.message||"ไม่สามารถบันทึกคะแนนได้","error");
+    }finally{
+      saving=false;
+      delete form.dataset.saving;
+      form.inert=false;
+      if(btn)setBusy(btn,false);
+      controls.forEach(b=>b.disabled=false);
+      if(stillOpen()&&revision!==sentRevision)schedule();
+    }
+  }
 }
 function bindAssessment(){
   qa("[data-assessment-go-step]").forEach(btn=>btn.addEventListener("click",()=>{
@@ -10828,45 +11101,8 @@ function bindAssessment(){
       assessmentRefreshRow(input.closest("tr"));
     });
   });
-  qa("[data-assessment-save]").forEach(btn=>btn.addEventListener("click",async()=>{
-    const form=q("#assessment-book-form");if(!form)return;
-    const action=btn.dataset.assessmentSave;
-    if(action==="submit"&&!confirm("ยืนยันส่งผลการเรียนให้ฝ่ายวิชาการตรวจสอบ? หลังส่งแล้วจะล็อกการแก้ไขจนกว่าจะถูกส่งกลับ"))return;
-    const scores=qa("[data-assessment-score]",form).map(input=>({
-      student_id:input.dataset.student,
-      component_id:input.dataset.component,
-      score:input.value===""?null:Number(input.value)
-    }));
-    const outcomesByStudent=new Map();
-    qa("[data-assessment-reading],[data-assessment-attribute],[data-assessment-comment]",form).forEach(input=>{
-      const studentId=input.dataset.student;
-      if(!studentId)return;
-      if(!outcomesByStudent.has(studentId))outcomesByStudent.set(studentId,{student_id:studentId,reading_level:null,attribute_level:null,teacher_comment:null});
-      const row=outcomesByStudent.get(studentId);
-      if(input.hasAttribute("data-assessment-reading"))row.reading_level=input.value||null;
-      else if(input.hasAttribute("data-assessment-attribute"))row.attribute_level=input.value||null;
-      else if(input.hasAttribute("data-assessment-comment"))row.teacher_comment=String(input.value||"").trim()||null;
-    });
-    const fd=new FormData(form);
-    setBusy(btn,true,action==="submit"?"กำลังส่ง...":"กำลังบันทึก...");
-    if(outcomesByStudent.size){
-      const outcomeRes=await supabase.rpc("lao_save_assessment_outcomes",{
-        p_book_id:form.dataset.bookId,
-        p_outcomes:Array.from(outcomesByStudent.values())
-      });
-      if(outcomeRes.error){setBusy(btn,false);toast(outcomeRes.error.message,"error");return;}
-    }
-    const res=await supabase.rpc("lao_save_assessment_book",{
-      p_book_id:form.dataset.bookId,
-      p_scores:scores,
-      p_note:String(fd.get("note")||"").trim()||null,
-      p_action:action
-    });
-    setBusy(btn,false);
-    if(res.error){toast(res.error.message,"error");return;}
-    toast(action==="submit"?"ส่งฝ่ายวิชาการแล้ว":"บันทึกร่างแล้ว","success");
-    renderRoute();
-  }));
+  const bookForm=q("#assessment-book-form");
+  if(bookForm&&q("[data-assessment-save]",bookForm))bindGradeDraft(bookForm);
   qa("[data-assessment-review]").forEach(btn=>btn.addEventListener("click",async()=>{
     const decision=btn.dataset.assessmentReview;
     let note=null;
@@ -11362,6 +11598,7 @@ function dismissBootScreen(){
   const boot=q("#boot-screen");
   if(!boot||boot.classList.contains("hidden")||boot.classList.contains("is-leaving"))return;
   stopBootHeartbeat();
+  window.clearTimeout(window.smisSlowBootTimer);
   boot.setAttribute("aria-busy","false");
   boot.classList.add("is-leaving");
   window.setTimeout(()=>boot.classList.add("hidden"),220);
@@ -11511,6 +11748,8 @@ async function showApp(session){
   }
 }
 function showAuth(){
+  q("#recover-password")?.classList.add("hidden");
+  q("#new-password")?.classList.add("hidden");
   q("#app-shell").classList.add("hidden");q("#auth-screen").classList.remove("hidden");
   setBootStatus("พร้อมเข้าสู่ระบบ",100,"เปิดหน้าเข้าสู่ระบบแล้ว");
   window.setTimeout(dismissBootScreen,70);
@@ -11531,34 +11770,104 @@ function showAuth(){
 }
 
 window.addEventListener("beforeunload",event=>{
-  if(!state.lecImporting&&!state.timetableDirty)return;
+  if(!state.lecImporting&&!state.timetableDirty&&!state.timetableSaving&&!state.timetableAutosaveInFlight&&!q("#assessment-book-form[data-unsaved],#assessment-book-form[data-saving]"))return;
   event.preventDefault();
   event.returnValue="";
 });
 document.addEventListener("click",event=>{
   const target=event.target&&event.target.closest?event.target.closest("a[href^='#/'],[data-view-mode],[data-signout]"):null;
   if(!target)return;
-  if(state.lecImporting){
-    event.preventDefault();
-    event.stopPropagation();
-    toast("กำลังนำเข้า LEC กรุณารอจนกว่าระบบจะแจ้งว่าเสร็จ","error");
-    return;
-  }
-  if(state.timetableDirty&&routeName()==="academics"&&academicRouteState().mode==="timetable"){
-    const href=target.getAttribute&&target.getAttribute("href");
-    if(href==="#/academics/timetable")return;
-    if(!confirm("มีการแก้ไขตารางสอนที่ยังไม่ได้บันทึก ต้องการออกจากหน้านี้หรือไม่?")){
-      event.preventDefault();event.stopPropagation();return;
-    }
-    state.timetableDirty=false;
-  }
+  if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||target.target==="_blank")return;
+  if(target.getAttribute("href")===location.hash||target.dataset.viewMode===state.viewMode)return;
+  if(!allowContextChange()){event.preventDefault();event.stopPropagation();}
 },true);
 
+function bindPasswordRecovery(){
+  const signin=q("#signin-form"),request=q("#recover-password"),reset=q("#new-password");
+  q("[data-forgot-password]").addEventListener("click",()=>{
+    signin.classList.add("hidden");
+    request.classList.remove("hidden");
+    request.elements.email.value=signin.elements.email.value;
+    request.elements.email.focus();
+  });
+  q("[data-back-signin]").addEventListener("click",()=>{
+    request.classList.add("hidden");
+    signin.classList.remove("hidden");
+    signin.elements.email.focus();
+  });
+  request.addEventListener("submit",async event=>{
+    event.preventDefault();
+    const btn=q("button[type=submit]",request),message=q("[role=status]",request);
+    if(btn.disabled)return;
+    message.textContent="";
+    setBusy(btn,true,"กำลังส่ง...");
+    try{
+      const res=await supabase.auth.resetPasswordForEmail(request.elements.email.value.trim(),{
+        redirectTo:new URL("./",location.href).href
+      });
+      if(res.error)throw res.error;
+      message.textContent="หากอีเมลนี้มีบัญชีอยู่ ระบบจะส่งลิงก์สำหรับตั้งรหัสผ่านใหม่ กรุณาตรวจกล่องจดหมายและจดหมายขยะ";
+    }catch(error){
+      message.textContent=error.status===429?"กรุณารอสักครู่ก่อนขอลิงก์อีกครั้ง":"ส่งคำขอไม่สำเร็จ กรุณาลองใหม่อีกครั้ง";
+    }finally{setBusy(btn,false);}
+  });
+  let recoveryUser=null;
+  function endRecovery(){
+    recoveryUser=null;
+    reset.reset();
+    signin.elements.password.value="";
+    clearLaoAuthSession();
+    localStorage.setItem("lao_legacy_session_rejected","1");
+    history.replaceState(null,"",location.pathname);
+    showAuth();
+  }
+  q("[data-cancel-recovery]").addEventListener("click",endRecovery);
+  reset.addEventListener("submit",async event=>{
+    event.preventDefault();
+    const btn=q("button[type=submit]",reset),message=q("[role=status]",reset);
+    const password=reset.elements.password.value;
+    if(!recoveryUser||btn.disabled)return;
+    if(password!==reset.elements.confirm_password.value){
+      message.textContent="รหัสผ่านทั้งสองช่องไม่ตรงกัน";return;
+    }
+    setBusy(btn,true,"กำลังบันทึก...");
+    q("[data-cancel-recovery]").disabled=true;
+    try{
+      const active=await supabase.auth.getSession();
+      if(!recoveryUser||active.data.session?.user?.id!==recoveryUser){
+        message.textContent="ลิงก์หมดอายุ กรุณาขอลิงก์ใหม่";return;
+      }
+      const res=await supabase.auth.updateUser({password});
+      if(res.error){message.textContent=authMessage(res.error.message);return;}
+      await supabase.auth.signOut({scope:"local"}).catch(()=>{});
+      endRecovery();
+      toast("ตั้งรหัสผ่านแล้ว กรุณาเข้าสู่ระบบอีกครั้ง","success");
+    }catch(error){message.textContent="บันทึกไม่สำเร็จ กรุณาตรวจการเชื่อมต่อแล้วลองอีกครั้ง";}
+    finally{setBusy(btn,false);q("[data-cancel-recovery]").disabled=false;}
+  });
+  // Only an Auth recovery event can enable password changes.
+  supabase.auth.onAuthStateChange((event,session)=>{
+    if(event==="SIGNED_OUT"&&recoveryUser){recoveryUser=null;reset.reset();showAuth();}
+    if(event!=="PASSWORD_RECOVERY"||!session?.user?.id)return;
+    recoveryUser=session.user.id;
+    q("#app-shell").classList.add("hidden");
+    q("#auth-screen").classList.remove("hidden");
+    [signin,request,q("#school-admin-application"),q("#personnel-join-screen")].forEach(el=>el.classList.add("hidden"));
+    reset.classList.remove("hidden");
+    q("[data-recovery-account]",reset).textContent=session.user.email||"";
+    dismissBootScreen();
+    reset.elements.password.focus();
+  });
+  return ()=>Boolean(recoveryUser);
+}
 async function init(){
+  const callback=new URLSearchParams(location.hash.slice(1));
+  const recovering=bindPasswordRecovery();
+  const recoveryLink=callback.get("type")==="recovery";
   renderAppVersion();
   startBootHeartbeat();
   setBootStatus("กำลังตรวจสอบรุ่นระบบ...",10,"ตรวจสอบว่าเป็นรุ่นล่าสุด");
-  if(await checkLatestVersion())return;
+  if(!recoveryLink&&!recovering()&&await checkLatestVersion())return;
   setBootStatus("กำลังเตรียมระบบ...",22,"เตรียมส่วนติดต่อและบริการพื้นฐาน");
   applyInputDeviceUi();
   bindStaticUI();
@@ -11584,11 +11893,21 @@ async function init(){
   }
   const driveResult=query.get("drive");
   if(driveResult){
-    history.replaceState(null,"",location.pathname+location.hash);
+    const clean=new URL(location.href);
+    clean.searchParams.delete("drive");
+    clean.searchParams.delete("message");
+    history.replaceState(null,"",clean.pathname+clean.search+clean.hash);
     sessionStorage.setItem("lao_drive_notice",driveResult==="connected"?"connected":"error");
     if(query.get("message"))sessionStorage.setItem("lao_drive_message",query.get("message"));
   }
-  if(personnelJoinToken())await showPersonnelJoin(res.data.session||null);
+  if(recoveryLink&&!recovering())await academicReadDelay(150);
+  if(recovering()){
+    dismissBootScreen();
+  }else if(recoveryLink||callback.get("error_code")==="otp_expired"){
+    showAuth();
+    toast("ลิงก์ไม่ถูกต้องหรือหมดอายุ กรุณาขอลิงก์ใหม่","error");
+  }
+  else if(personnelJoinToken())await showPersonnelJoin(res.data.session||null);
   else if(schoolAdminApplyToken())showAuth();
   else if(res.data.session)await showApp(res.data.session);else{
     showAuth();
@@ -11604,6 +11923,7 @@ async function init(){
     }
   }
   supabase.auth.onAuthStateChange(async(event,session)=>{
+    if(recovering()||event==="PASSWORD_RECOVERY")return;
     if(event==="SIGNED_OUT"||!session){state.session=state.user=state.profile=state.currentMembership=null;state.memberships=[];showAuth();return;}
     if(event==="SIGNED_IN"&&state.reauthenticating)return;
     if(personnelJoinToken()){await showPersonnelJoin(session);return;}

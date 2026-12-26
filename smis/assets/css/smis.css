@@ -36,3 +36,18 @@
 @media(max-width:960px) {
   .smis-mobile-logo {display:block;width:min(100%,280px);margin:0 auto 14px;line-height:1}
 }
+.smis-auth-options,.smis-roster-pages,.smis-slow-boot {display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;justify-content:space-between}
+.smis-text-btn {font:inherit;font-size:14px;font-weight:700;cursor:pointer;border:none;background:none;padding:6px 0;color:#105998}
+.smis-text-btn:hover {text-decoration:underline}
+.smis-auth-options .remember-row {margin:0}
+.auth-form p[role=status],.smis-slow-boot {font-size:14px;line-height:1.6;color:#334c6d;margin:0;overflow-wrap:anywhere}
+.auth-form p[role=status]:empty {display:none}
+.smis-roster-pages,.smis-slow-boot {justify-content:center;color:#103b73;font-weight:700;margin:14px 0}
+.smis-roster-pages button:disabled {opacity:.45;cursor:default}
+.student-roster-stack {scroll-margin-top:86px}
+.smis-sheet-choice {display:grid;gap:6px;padding:16px;margin-bottom:12px;border:1px solid #efbb48;border-radius:14px;background:#fff9ec}
+.smis-sheet-choice select {width:100%;min-width:0}
+.assessment-draft-action label {display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.assessment-draft-action [data-auto-grade-draft] {width:18px;height:18px;accent-color:#105998}
+.assessment-draft-action small {display:block}
+@media(max-width:480px){.smis-roster-pages span {order:-1;flex-basis:100%;text-align:center}}
