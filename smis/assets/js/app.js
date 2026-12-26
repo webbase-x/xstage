@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.17";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.18";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:"",offset:0,limit:200},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -2127,18 +2127,17 @@ async function profileAssignmentSummaryHtml(){
     const res=await supabase.rpc("lao_my_profile_assignments",{p_school_id:school.id});
     if(res.error)throw res.error;
     const d=res.data||{},homerooms=d.homerooms||[],teaching=d.teaching||[],groups=d.subject_groups||[];
-    const teachingShown=teaching.slice(0,6);
     const groupShown=groups.slice(0,6);
     return '<section class="profile-assignment-card">'+
       '<div class="profile-assignment-head"><div><p class="eyebrow">MY ASSIGNMENTS</p><h3>บทบาทและงานที่ได้รับมอบหมาย</h3><p>ดึงจากงานบุคคล ภาระงานสอน และกลุ่มสาระโดยอัตโนมัติ ไม่ต้องกรอกซ้ำในโปรไฟล์</p></div><span>ปีการศึกษา '+esc(d.year_be||"—")+'</span></div>'+
       '<div class="profile-assignment-grid">'+
-        '<article><div class="profile-assignment-title"><span>🏫</span><strong>ครูประจำชั้น / ครูที่ปรึกษา</strong></div>'+
-          (homerooms.length?'<div class="profile-assignment-chips">'+homerooms.map(x=>'<span class="important">'+esc(profileAssignmentRoleLabel(x.assignment_role))+' · '+esc(x.class_short)+(x.program_code?' · '+esc(x.program_code):'')+(x.is_primary?' · หลัก':'')+'</span>').join("")+'</div>':'<small>ยังไม่มีการมอบหมายในปีการศึกษานี้</small>')+
+        '<article><div class="profile-assignment-title"><span>'+dashIcon("school")+'</span><strong>ครูประจำชั้น / ครูที่ปรึกษา</strong></div>'+
+          (homerooms.length?teacherWorkAssignmentContextHtml(homerooms,"homeroom"):'<small>ยังไม่มีการมอบหมายในปีการศึกษานี้</small>')+
         '</article>'+
-        '<article><div class="profile-assignment-title"><span>📘</span><strong>รายวิชาที่สอน</strong></div>'+
-          (teaching.length?'<div class="profile-assignment-chips">'+teachingShown.map(x=>'<span>'+esc((x.subject_code?x.subject_code+" · ":"")+x.subject_name)+' · '+esc(x.class_short)+' · ภาค '+esc(x.term_no)+'</span>').join("")+(teaching.length>teachingShown.length?'<span class="more">+'+(teaching.length-teachingShown.length).toLocaleString("th-TH")+' รายการ</span>':'')+'</div>':'<small>ยังไม่มีภาระงานสอนที่อนุมัติ</small>')+
+        '<article><div class="profile-assignment-title"><span>'+dashIcon("book")+'</span><strong>รายวิชาที่สอน</strong></div>'+
+          (teaching.length?teacherWorkAssignmentContextHtml(teaching,"teaching"):'<small>ยังไม่มีภาระงานสอนที่อนุมัติ</small>')+
         '</article>'+
-        '<article><div class="profile-assignment-title"><span>👥</span><strong>กลุ่มสาระและงานกลุ่มสาระ</strong></div>'+
+        '<article><div class="profile-assignment-title"><span>'+dashIcon("users")+'</span><strong>กลุ่มสาระและงานกลุ่มสาระ</strong></div>'+
           (groups.length?'<div class="profile-assignment-chips">'+groupShown.map(x=>'<span class="'+(x.is_head?"head":"")+'">'+(x.is_head?'หัวหน้า · ':'')+esc(x.learning_area)+(Number(x.my_open_tasks||0)?' · งาน '+Number(x.my_open_tasks).toLocaleString("th-TH"):'')+(Number(x.pending_confirmations||0)&&x.is_head?' · รอตรวจ '+Number(x.pending_confirmations).toLocaleString("th-TH"):'')+'</span>').join("")+(groups.length>groupShown.length?'<span class="more">+'+(groups.length-groupShown.length).toLocaleString("th-TH")+' กลุ่ม</span>':'')+'</div>':'<small>ยังไม่พบกลุ่มสาระจากภาระงานสอน</small>')+
         '</article>'+
       '</div>'+
@@ -2165,20 +2164,20 @@ async function profileHtml(){
       '<div class="profile-clean-avatar">'+avatarHtml(name,"profile-avatar-media")+'</div>'+
       '<div class="profile-clean-identity"><p class="eyebrow">MY PROFILE</p><h2>'+esc(name)+'</h2>'+
         '<div class="profile-clean-chips">'+
-          '<span>🏫 '+esc(school&&school.name_th||"ยังไม่เลือกสถานศึกษา")+'</span>'+
-          '<span>🪪 '+esc(roles)+'</span>'+
+          '<span>'+esc(school&&school.name_th||"ยังไม่เลือกสถานศึกษา")+'</span>'+
+          '<span>'+esc(roles)+'</span>'+
         '</div>'+
       '</div>'+
-      '<div class="profile-clean-actions"><a class="secondary-btn compact-btn" href="#/overview">← หน้าหลัก</a><button class="profile-signout-btn" type="button" data-signout>ออกจากระบบ</button></div>'+
+      '<div class="profile-clean-actions"><button class="profile-signout-btn" type="button" data-signout>ออกจากระบบ</button></div>'+
     '</section>'+
     assignmentSummaryHtml+
     '<form id="profile-form" class="profile-clean-form">'+
       '<section class="profile-clean-card">'+
-        '<div class="profile-clean-card-head"><span class="profile-clean-card-icon">👤</span><div><h3>ข้อมูลส่วนตัว</h3><p>ชื่อและข้อมูลติดต่อที่ใช้ภายใน SMIS</p></div></div>'+
+        '<div class="profile-clean-card-head"><span class="profile-clean-card-icon">'+dashIcon("user")+'</span><div><h3>ข้อมูลส่วนตัว</h3><p>ชื่อและข้อมูลติดต่อที่ใช้ภายใน SMIS</p></div></div>'+
         profileFieldsHtml("profile-personal")+
       '</section>'+
       '<section class="profile-clean-card">'+
-        '<div class="profile-clean-card-head"><span class="profile-clean-card-icon">🔐</span><div><h3>บัญชีและความปลอดภัย</h3><p>จัดการอีเมลและรหัสผ่านเมื่อจำเป็น</p></div><span class="profile-auth-badge">'+esc(authMethod)+'</span></div>'+
+        '<div class="profile-clean-card-head"><span class="profile-clean-card-icon">'+dashIcon("shield")+'</span><div><h3>บัญชีและความปลอดภัย</h3><p>จัดการอีเมลและรหัสผ่านเมื่อจำเป็น</p></div><span class="profile-auth-badge">'+esc(authMethod)+'</span></div>'+
         '<div class="field profile-email">'+
           '<span class="field-label-line">อีเมลบัญชี</span>'+
           '<div class="profile-email-input-wrap">'+
@@ -2188,7 +2187,7 @@ async function profileHtml(){
           '<small data-email-help>เปิดสวิตช์เมื่อต้องการเปลี่ยนอีเมล</small>'+
         '</div>'+
         '<details class="profile-security-details" data-profile-security-details>'+
-          '<summary><span>🔑 เปลี่ยนรหัสผ่าน / ยืนยันตัวตน</span><small>เปิดเฉพาะเมื่อต้องการแก้ข้อมูลความปลอดภัย</small></summary>'+
+          '<summary><span>เปลี่ยนรหัสผ่าน / ยืนยันตัวตน</span><small>เปิดเฉพาะเมื่อต้องการแก้ข้อมูลความปลอดภัย</small></summary>'+
           '<div class="profile-security-details-body">'+
             '<div class="form-field current-password-field"><label for="current-password">รหัสผ่านปัจจุบัน</label><div class="input-with-action"><input id="current-password" name="current_password" type="password" autocomplete="current-password" data-password-input placeholder="ใช้ยืนยันเมื่อเปลี่ยนอีเมลหรือรหัสผ่าน"><button class="password-toggle" type="button" data-password-toggle aria-label="แสดงรหัสผ่าน" aria-pressed="false"><svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg><svg class="eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.2A10 10 0 0 1 12 6c6.1 0 9.5 6 9.5 6a16 16 0 0 1-3.1 3.8M6.1 6.1C3.8 7.8 2.5 12 2.5 12s3.4 6 9.5 6c1.7 0 3.2-.5 4.5-1.2"/><path d="M9.9 9.9A3 3 0 0 0 14.1 14.1"/></svg></button></div></div>'+
             passwordFieldsHtml(false)+

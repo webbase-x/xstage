@@ -149,3 +149,12 @@
   .department-setup-timeline .department-resume-card div>span {display:none}
   .department-setup-timeline .department-steps-fold .department-step-copy>p {display:none}
 }
+/* หน้าโปรไฟล์: กระชับ */
+.profile-clean-actions .profile-signout-btn:only-child {grid-column:1/-1;width:100%}
+@media (max-width:760px) {
+  .profile-assignment-head p:not(.eyebrow),.profile-clean-card-head p {display:none}
+  .profile-assignment-card .profile-assignment-grid {gap:8px}
+  .profile-assignment-card .profile-assignment-grid>article {min-height:0;padding:9px 10px}
+  .profile-assignment-card .teaching-list {margin:6px 0 0}
+}
+.profile-assignment-title .dash-icon {width:18px;height:18px}
