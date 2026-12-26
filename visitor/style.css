@@ -276,3 +276,4 @@ body.app-panel-open{overflow:hidden;overscroll-behavior:none}
 .camera-result.warning{background:#8a5a00}
 .camera-icon.torch svg{display:block;margin:auto}
 .camera-icon.torch[aria-pressed="true"]{background:#f4c84a;color:#111821}
+.header-title .org-name{background:transparent;border:0;padding:0;margin:0;width:100%;min-height:0;color:#e6edf7;cursor:pointer;opacity:1;display:flex;justify-content:center;align-items:center;gap:5px;text-align:center}
