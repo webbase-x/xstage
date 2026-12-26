@@ -1,5 +1,5 @@
-import { supabase, clearLaoAuthSession } from "./supabase.js?v=20260927-2";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.5";
+import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.6";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:"",offset:0,limit:200},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -1201,39 +1201,41 @@ async function loadSchoolSetupStatus(){
 }
 async function loadContext(){
   setBootStatus("กำลังตรวจสอบสิทธิ์บัญชี...",50,"ตรวจสอบอีเมลและสิทธิ์เข้าใช้งาน");
-  const emailGate=await supabase.rpc("lao_email_is_authorized");
+  const [emailGate,adminRes,accessRes]=await Promise.all([
+    supabase.rpc("lao_email_is_authorized"),
+    supabase.rpc("lao_is_platform_admin"),
+    supabase.rpc("lao_has_lao_access")
+  ]);
   if(emailGate.error)throw emailGate.error;
   if(emailGate.data!==true)throw new Error("LAO_EMAIL_NOT_AUTHORIZED");
 
   setBootStatus("กำลังตรวจสอบบทบาทผู้ใช้...",58,"ตรวจสอบขอบเขตการบริหารและสิทธิ์ของบัญชี");
-  const adminRes=await supabase.rpc("lao_is_platform_admin");
   if(adminRes.error)throw adminRes.error;
   state.isPlatformAdmin=adminRes.data===true;
-  const accessRes=await supabase.rpc("lao_has_lao_access");
   if(accessRes.error)throw accessRes.error;
   if(accessRes.data!==true)throw new Error("LAO_ACCESS_REQUIRED");
   localStorage.removeItem("lao_legacy_session_rejected");
 
   setBootStatus("กำลังโหลดข้อมูลผู้ใช้...",68,"เตรียมโปรไฟล์และข้อมูลบัญชี");
   await ensureProfile();
-  const profileRes=await supabase.from("lao_profiles").select("*").eq("user_id",state.user.id).maybeSingle();
+  const [profileRes,invitationRes,memRes]=await Promise.all([
+    supabase.from("lao_profiles").select("*").eq("user_id",state.user.id).maybeSingle(),
+    supabase.rpc("lao_my_pending_invitation"),
+    supabase.from("lao_memberships").select("id,user_id,organization_id,school_id,requested_role_code,request_note,status,requested_at,reviewed_at,lao_organizations(id,name_th,name_en),lao_schools(id,name_th,name_en,slug),lao_membership_roles(lao_roles(code,name_th))").eq("user_id",state.user.id).order("requested_at",{ascending:false})
+  ]);
   if(profileRes.error)throw profileRes.error;
   state.profile=profileRes.data;
 
   setBootStatus("กำลังโหลดสิทธิ์และสถานศึกษา...",76,"ตรวจสอบคำเชิญ บทบาท และสถานศึกษาที่เข้าถึงได้");
-  const invitationRes=await supabase.rpc("lao_my_pending_invitation");
   if(invitationRes.error)throw invitationRes.error;
   state.pendingInvitation=invitationRes.data||null;
-  const memRes=await supabase.from("lao_memberships").select("id,user_id,organization_id,school_id,requested_role_code,request_note,status,requested_at,reviewed_at,lao_organizations(id,name_th,name_en),lao_schools(id,name_th,name_en,slug),lao_membership_roles(lao_roles(code,name_th))").eq("user_id",state.user.id).order("requested_at",{ascending:false});
   if(memRes.error)throw memRes.error;
   state.memberships=memRes.data||[];
   const active=state.memberships.filter(m=>m.status==="active"),saved=localStorage.getItem("lao_current_membership");
   state.currentMembership=active.find(m=>m.id===saved)||active[0]||null;
 
   setBootStatus("กำลังเตรียมข้อมูลสถานศึกษา...",84,"โหลดหน่วยงาน โรงเรียน และการแจ้งเตือน");
-  await loadOrganizations();
-  await loadAdminSchools();
-  await loadNotifications();
+  await Promise.all([loadOrganizations(),loadAdminSchools(),loadNotifications()]);
   if(state.isPlatformAdmin){
     const savedView=localStorage.getItem("lao_view_mode");
     state.viewMode=savedView==="user"?"user":"admin";
@@ -1243,8 +1245,7 @@ async function loadContext(){
   }
 
   setBootStatus("กำลังเตรียมพื้นที่ทำงาน...",92,"ตรวจสอบการตั้งค่าและงานที่ต้องดำเนินการ");
-  await loadSchoolSetupStatus();
-  await Promise.all([loadPersonnelWorkCounts(),loadAcademicWorkCounts(),loadWorkAuthorityAccess()]);
+  await Promise.all([loadSchoolSetupStatus(),loadPersonnelWorkCounts(),loadAcademicWorkCounts(),loadWorkAuthorityAccess()]);
   refreshHeader();
   renderTenants();
 }
@@ -2813,7 +2814,22 @@ function lecStandardSheet1PositionalProfile(wb,sheetName){
 }
 
 
+// The Excel reader is large and only the LEC import needs it, so it loads on first use.
+let xlsxLoading=null;
+function loadXlsx(){
+  if(window.XLSX)return Promise.resolve();
+  xlsxLoading=xlsxLoading||new Promise(resolve=>{
+    const script=document.createElement("script");
+    script.src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+    script.onload=resolve;
+    script.onerror=()=>{xlsxLoading=null;script.remove();resolve();};
+    document.head.appendChild(script);
+  });
+  return xlsxLoading;
+}
+
 async function parseLecFile(file,chosenSheet=""){
+  if(!window.XLSX)await loadXlsx();
   if(!window.XLSX)throw new Error("ไม่สามารถโหลดตัวอ่านไฟล์ Excel ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่");
   const buffer=await file.arrayBuffer();
   const filePeriod=lecPeriodFromFileName(file.name);
@@ -11867,7 +11883,8 @@ async function init(){
   renderAppVersion();
   startBootHeartbeat();
   setBootStatus("กำลังตรวจสอบรุ่นระบบ...",10,"ตรวจสอบว่าเป็นรุ่นล่าสุด");
-  if(!recoveryLink&&!recovering()&&await checkLatestVersion())return;
+  // Runs beside start-up so a slow network does not hold the first screen.
+  if(!recoveryLink&&!recovering())void checkLatestVersion();
   setBootStatus("กำลังเตรียมระบบ...",22,"เตรียมส่วนติดต่อและบริการพื้นฐาน");
   applyInputDeviceUi();
   bindStaticUI();
