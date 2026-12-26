@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20260927-2";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.20.6";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.20.7";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:"",offset:0,limit:2000},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -1359,13 +1359,12 @@ function adminOverviewHtml(){
   const tenant=(currentSchool()&&currentSchool().name_th)||(currentOrg()&&currentOrg().name_th)||"ยังไม่เลือกสถานศึกษา";
   const active=state.memberships.filter(m=>m.status==="active").length;
   const pending=state.memberships.filter(m=>m.status==="pending").length;
-  const moduleHtml=modules.map(m=>'<article class="module-card"><div class="module-top"><span class="module-icon">'+m[0]+'</span><span class="module-stage">'+m[3]+'</span></div><h3>'+esc(m[1])+'</h3><p>'+esc(m[2])+'</p></article>').join("");
-  return '<section class="system-banner"><div><span class="badge">Admin Console</span><h2>ศูนย์ควบคุม EduSpace</h2><p>มุมมองนี้แสดงสถานะระบบ โครงสร้างข้อมูล และเครื่องมือสำหรับผู้ดูแลแพลตฟอร์มหลัก</p></div><div class="banner-status"><span class="status-pill success">ฐานข้อมูล: เชื่อมแล้ว</span><span class="status-pill success">สิทธิ์ข้อมูล: เปิดใช้งาน</span><span class="status-pill warning">Google Drive: รอเชื่อม</span></div></section>'+
+  return '<section class="system-banner"><div><span class="badge">Admin Console</span><h2>ศูนย์ควบคุม EduSpace</h2><p>มุมมองนี้แสดงสถานะระบบ โครงสร้างข้อมูล และเครื่องมือสำหรับผู้ดูแลแพลตฟอร์มหลัก</p></div></section>'+
   '<section class="stats-grid">'+
   '<article class="stat-card"><span class="stat-icon">🏫</span><div><small>บริบทปัจจุบัน</small><strong>'+esc(tenant)+'</strong><p>เลือกสถานศึกษาเพื่อบริหารข้อมูลเฉพาะแห่ง</p></div></article>'+
   '<article class="stat-card"><span class="stat-icon">👥</span><div><small>Membership ที่ใช้งาน</small><strong>'+active+'</strong><p>สิทธิ์ที่อนุมัติแล้ว</p></div></article>'+
   '<article class="stat-card"><span class="stat-icon">⏳</span><div><small>คำขอรออนุมัติ</small><strong>'+pending+'</strong><p>ตรวจสอบจากเมนูผู้ใช้และสิทธิ์</p></div></article>'+
-  '<article class="stat-card"><span class="stat-icon">🗂️</span><div><small>ไฟล์</small><strong>Google Drive</strong><p>แยก Drive ตามแต่ละสถานศึกษา</p></div></article></section>'+
+  '</section>'+
   '<section class="content-grid"><article class="panel"><div class="panel-head"><div><p class="eyebrow">System setup</p><h2>งานของผู้ดูแลหลัก</h2></div></div><ol class="setup-list">'+
   '<li><span>1</span><div><strong>School Admin คนแรก</strong><small>เชิญด้วยอีเมล โดยยังไม่กรอกข้อมูล อปท. หรือสถานศึกษา</small></div><em>เชิญผู้ดูแล</em></li>'+
   '<li><span>2</span><div><strong>นำเข้า LEC ครั้งแรก</strong><small>School Admin ยืนยันบัญชีแล้วนำเข้า LEC เพื่อสร้าง อปท. และสถานศึกษา</small></div><em>อัตโนมัติ</em></li>'+
@@ -1375,8 +1374,7 @@ function adminOverviewHtml(){
   '<li><span>✓</span><div><strong>Supabase ISSQL</strong><small>ใช้ namespace lao_ แยกจากระบบเดิม</small></div><span class="pill success">พร้อม</span></li>'+
   '<li><span>✓</span><div><strong>RLS / Role + Scope</strong><small>แยกสิทธิ์ตาม อปท. และสถานศึกษา</small></div><span class="pill success">พร้อม</span></li>'+
   '<li><span>✓</span><div><strong>Audit Log</strong><small>รองรับการตรวจสอบเหตุการณ์สำคัญ</small></div><span class="pill success">พร้อม</span></li>'+
-  '<li><span>→</span><div><strong>Google OAuth</strong><small>ใช้สำหรับเชื่อม Drive ของแต่ละโรงเรียน</small></div><span class="pill warning">รอดำเนินการ</span></li></ul></article></section>'+
-  '<section class="module-section"><div class="section-head"><div><p class="eyebrow">Roadmap</p><h2>โมดูลทั้งหมด</h2></div></div><div class="module-grid">'+moduleHtml+'</div></section>';
+  '<li><span>→</span><div><strong>Google OAuth</strong><small>ใช้สำหรับเชื่อม Drive ของแต่ละโรงเรียน</small></div><span class="pill warning">รอดำเนินการ</span></li></ul></article></section>';
 }
 
 function workspaceRecentStorageKey(){
@@ -1769,7 +1767,7 @@ async function overviewHtml(){
     if(t.next_step)tasks.push({
       icon:t.department_code==="personnel"?"👥":"📚",
       title:(t.department_name||"งาน")+" · "+t.next_step.title,
-      desc:t.next_step.is_required?"ขั้นตอนจำเป็นตามลำดับงาน":"ขั้นตอนนี้ข้ามได้หากยังไม่กระทบงานถัดไป",
+      desc:(t.next_step.is_required?"ขั้นตอนจำเป็นตามลำดับงาน":"ขั้นตอนนี้ข้ามได้หากยังไม่กระทบงานถัดไป")+(function(){const left=Number(t.timeline_scope==="academic_year"?t.applicable_count:t.total_count||0)-Number(t.timeline_scope==="academic_year"?t.completed_count:t.resolved_count||0);return left>0?" · เหลือ "+left+" ขั้นตอน":"";})(),
       route:t.next_step.route,label:"ทำต่อ",tone:"primary"
     });
   });
@@ -1859,35 +1857,17 @@ async function overviewHtml(){
     '</a>'
   ).join("");
 
-  const recent=workspaceRecentItem(apps);
-  const recentHtml=recent
-    ?'<section class="workspace-recent"><div class="workspace-section-head"><div><p class="eyebrow">CONTINUE</p><h2>ทำต่อจากครั้งล่าสุด</h2></div></div><a href="'+esc(recent.hash)+'"><span>'+esc(recent.icon||"↗")+'</span><div><strong>'+esc(recent.label||"งานล่าสุด")+'</strong><small>กลับไปยังหน้าที่ใช้งานล่าสุด</small></div><em>เปิดต่อ →</em></a></section>'
-    :"";
 
   let onboardingNotice="";
   if(!school){
     onboardingNotice='<div class="notice"><strong>ยังไม่ได้เลือกหรือผูกสถานศึกษา</strong><br>เมื่อได้รับสิทธิ์แล้ว แอปและงานที่เกี่ยวข้องจะปรากฏบนหน้าหลักโดยอัตโนมัติ</div>';
-  }else if(schoolAdmin&&!schoolSetupReady()){
-    onboardingNotice='<div class="notice warning"><strong>การตั้งค่าสถานศึกษายังไม่สมบูรณ์</strong><br>รายการที่ต้องดำเนินการจะแสดงใน “งานของฉัน” ตามลำดับ</div>';
   }
 
-  const timelineHtml=timelines.length
-    ?'<section class="workspace-responsibility"><div class="workspace-section-head"><div><p class="eyebrow">RESPONSIBILITY</p><h2>งานที่ฉันรับผิดชอบ</h2><p>สรุปเฉพาะฝ่ายที่ได้รับสิทธิ์บริหารหรือได้รับมอบหมาย</p></div></div><div class="workspace-responsibility-list">'+timelines.map(t=>{
-      const total=Number(t.timeline_scope==="academic_year"?t.applicable_count:t.total_count||0);
-      const done=Number(t.timeline_scope==="academic_year"?t.completed_count:t.resolved_count||0);
-      const pending=Math.max(total-done,0);
-      const route=t.department_code==="personnel"?"#/personnel":"#/academics";
-      return '<a href="'+route+'"><span class="workspace-responsibility-icon">'+(t.department_code==="personnel"?"👥":"📚")+'</span><div><strong>'+esc(t.department_name||t.department_code)+'</strong><small>'+(pending>0?"เหลือ "+pending+" ขั้นตอน":"ดำเนินการครบแล้ว")+'</small></div><em>เปิด →</em></a>';
-    }).join("")+'</div></section>'
-    :"";
-
   return '<section class="workspace-home">'+
-    '<section class="workspace-hero"><div class="workspace-hero-avatar">'+avatarHtml(name,"workspace-avatar-media")+'</div><div class="workspace-hero-copy"><p class="eyebrow">MY WORKSPACE</p><h2>สวัสดี '+esc(name)+'</h2><p>'+esc(tenant)+' · '+esc(accessText)+'</p></div><div class="workspace-hero-summary"><span><b>'+uniqueTasks.length.toLocaleString("th-TH")+'</b><small>งานที่ต้องทำ</small></span><span><b>'+apps.length.toLocaleString("th-TH")+'</b><small>แอปที่ใช้ได้</small></span></div></section>'+
+    '<section class="workspace-hero"><div class="workspace-hero-avatar">'+avatarHtml(name,"workspace-avatar-media")+'</div><div class="workspace-hero-copy"><p class="eyebrow">MY WORKSPACE</p><h2>สวัสดี '+esc(name)+'</h2><p>'+esc(tenant)+' · '+esc(accessText)+'</p></div></section>'+
     onboardingNotice+
     '<section class="workspace-section workspace-task-section"><div class="workspace-section-head"><div><p class="eyebrow">TO DO</p><h2>งานของฉัน</h2><p>แสดงเฉพาะงานที่บัญชีนี้ต้องดำเนินการหรือติดตาม</p></div>'+(uniqueTasks.length?'<span class="counter">'+uniqueTasks.length.toLocaleString("th-TH")+' งาน</span>':'')+'</div><div class="workspace-task-list">'+taskHtml+'</div>'+waitingHtml+'</section>'+
     '<section class="workspace-section workspace-app-section"><div class="workspace-section-head"><div><p class="eyebrow">MY APPS</p><h2>แอปของฉัน</h2><p>แสดงเฉพาะโมดูลที่บัญชีนี้มีสิทธิ์เข้าถึง</p></div></div><div class="workspace-app-grid">'+appsHtml+'</div></section>'+
-    recentHtml+
-    timelineHtml+
   '</section>';
 }
 function membershipHtml(){
@@ -3848,7 +3828,6 @@ async function personnelDashboardHtml(){
 
   return '<section class="personnel-page personnel-group-page academic-group-page">'+
     '<section class="academic-group-hero panel"><div><p class="eyebrow">PERSONNEL MANAGEMENT</p><h2>กลุ่มบริหารงานบุคคล</h2><p>'+esc(school.name_th||"")+' · สำหรับผู้รับผิดชอบฝ่าย ใช้ดูแลข้อมูลกลางบุคลากร กรอบอัตรากำลัง การรับเข้า สิทธิ์ และงานอนุมัติ ไม่ใช่พื้นที่ทำงานส่วนบุคคลของครู</p></div><div class="academic-group-hero-actions">'+
-      (totalAttention>0?'<span class="academic-group-attention">'+totalAttention.toLocaleString("th-TH")+' งานต้องตรวจ</span>':'')+
       ((state.workAuthorityAccess&&state.workAuthorityAccess.can_view)?'<a class="secondary-btn compact-btn" href="#/work-authorities">👥 สมาชิกกลุ่ม / สิทธิ์</a>':'')+
     '</div></section>'+
     '<section class="personnel-summary-grid">'+
@@ -3859,7 +3838,6 @@ async function personnelDashboardHtml(){
     '</section>'+
     departmentSetupTimelineHtml(timeline)+
     '<section class="academic-workstream-grid personnel-workstream-grid">'+workstreams.map(personnelWorkstreamCard).join("")+'</section>'+
-    (work.can_review&&pending>0?'<section class="notice warning personnel-attention"><strong>มีคำขอที่ต้องตรวจ '+pending.toLocaleString("th-TH")+' รายการ</strong><br>เปิด “งานสรรหา บรรจุ แต่งตั้ง และรับบุคลากร” เพื่อดำเนินการต่อ</section>':'')+
   '</section>';
 }
 async function personnelIntakeHtml(){
@@ -5387,15 +5365,6 @@ async function academicDashboardHtml(data){
       '<article><small>โครงสร้างรายวิชา</small><strong>'+Number(stats.courses||0).toLocaleString("th-TH")+'</strong><span>รายการ</span></article>'+
     '</section>'+
     (noYear?'<section class="notice warning"><strong>ยังไม่มีโครงสร้างปีการศึกษาที่พร้อมใช้งาน</strong><br>เริ่มจากเพิ่มปีการศึกษา ระบบจะสร้างภาคเรียนที่ 1 และ 2 ให้เป็นค่าเริ่มต้น จากนั้นจึงกำหนดชั้น/ห้องและรายวิชา</section>':'')+
-    '<section class="academic-flow-grid">'+
-      '<a href="#/academics/periods"><b>01</b><div><strong>ปี/ภาคเรียน/ปฏิทิน</strong><small>กำหนดช่วงเวลาของปีและภาคเรียนให้พร้อม</small></div></a>'+
-      '<a href="#/academics/programs"><b>02</b><div><strong>โปรแกรมที่ใช้ในปีนี้</strong><small>เลือก MEP / MLP / โปรแกรมพิเศษจากคลังโรงเรียน</small></div></a>'+
-      '<a href="#/academics/time-frames"><b>03</b><div><strong>กรอบเวลาเรียน</strong><small>กำหนดกรอบปกติ และกรอบเฉพาะเฉพาะโปรแกรมที่เวลาแตกต่าง</small></div></a>'+
-      '<a href="#/academics/classes"><b>04</b><div><strong>ระดับชั้นและห้อง</strong><small>ผูกห้องจาก LEC กับโปรแกรมที่เลือกใช้ในปีนี้</small></div></a>'+
-      '<a href="#/academics/subjects"><b>05</b><div><strong>โครงสร้างหลักสูตรและเวลาเรียน</strong><small>เลือกรายวิชา กำหนดชั่วโมง/คาบ เทียบกรอบ และยืนยันความครบถ้วน</small></div></a>'+
-      '<a href="#/academics/workload"><b>06</b><div><strong>ภาระงานสอน</strong><small>จัดครูผู้สอนและอนุมัติภาระงานของปีการศึกษานี้</small></div></a>'+
-      '<a href="#/academics/timetable"><b>07</b><div><strong>จัดตารางสอน</strong><small>ใช้ภาระงานสอนที่อนุมัติแล้ว ตรวจครูชนคาบ เก็บเวอร์ชันตามวันที่ และส่งออก</small></div></a>'+
-    '</section>'+
   '</section>';
 }
 function academicDateAfterWeekdays(startIso,totalDays){
@@ -11074,7 +11043,6 @@ async function academicGroupHtml(){
     (workstreams.length
       ?'<section class="academic-workstream-grid">'+workstreams.map(academicWorkstreamCard).join("")+'</section>'
       :'<section class="panel"><div class="empty-state compact-empty"><div class="empty-icon">🔐</div><h3>ยังไม่มีขอบเขตงานวิชาการที่เปิดให้บัญชีนี้</h3><p>ระบบจะแสดงกลุ่มงานเมื่อได้รับสิทธิ์จาก School Admin หัวหน้ากลุ่ม หรือหัวหน้างานตามขอบเขตที่มอบหมาย</p></div></section>')+
-    (members.length?'<section class="panel academic-group-preview"><div class="panel-head"><div><p class="eyebrow">MEMBERS</p><h2>สมาชิกกลุ่ม</h2><p class="panel-sub">หัวหน้ากลุ่ม หัวหน้างาน และผู้ได้รับมอบหมายจากระบบสิทธิ์เดิม</p></div><a class="secondary-btn compact-btn" href="#/academic-group/members">ดูทั้งหมด</a></div><div class="academic-group-preview-list">'+members.slice(0,4).map(academicGroupMemberCard).join("")+'</div></section>':'')+
   '</section>';
 }
 function bindAcademicGroup(){
@@ -11435,6 +11403,7 @@ async function renderRoute(){
     main.innerHTML=routeBackNavigationHtml(route)+html;
     bindBuddhistDatePickers(main);
     if(bind)bind();
+    main.querySelectorAll("h2").forEach(h=>{if(h.textContent.trim()===meta[0])h.hidden=true;});
     if(route==="academics")focusActiveAcademicTimeline();
     rememberRecentWorkspaceRoute(route);
   }catch(e){
