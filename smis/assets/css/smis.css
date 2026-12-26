@@ -53,3 +53,13 @@
 @media(max-width:480px){.smis-roster-pages span {order:-1;flex-basis:100%;text-align:center}}
 .google-signin-btn {display:flex;align-items:center;justify-content:center;gap:10px}
 .google-logo {display:flex;flex-shrink:0}
+
+/* จอมือถือ: ชิดบนและกระชับ เพื่อให้ฟอร์มเข้าสู่ระบบอยู่ในจอเดียว แม้มีแถบเครื่องมือของเบราว์เซอร์ */
+@media (max-width:960px) {
+  #auth-screen .auth-panel {justify-content:flex-start;min-height:100vh;min-height:100dvh;padding:max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom))}
+  #auth-screen .auth-card {padding:14px 16px}
+  #auth-screen .smis-mobile-logo {width:min(100%,180px);margin:0 auto 8px}
+  #auth-screen .auth-form {gap:9px}
+  #auth-screen .auth-form .form-field {gap:4px}
+  #auth-screen .auth-footer {margin-top:8px}
+}
