@@ -13649,3 +13649,7 @@ h1,h2{font-family:"Prompt","Sarabun",sans-serif}
 .sidebar{background:#102A56}
 .nav-list a.active{background:#38BDF8;color:#102A56;box-shadow:inset 3px 0 0 #F5C451}
 .hero-brand span,.auth-mobile-brand>span,.brand-mark,.boot-logo,.pwa-install-icon{background:transparent;overflow:hidden;padding:0}
+
+/* brand type sizes */
+em.xs{font-style:normal;font-size:.62em;font-weight:700;opacity:.8}
+.boot-screen .boot-version,.topbar-version,.version-text{font-size:9px!important}

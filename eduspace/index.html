@@ -29,18 +29,20 @@
     #boot-screen .boot-progress{height:4px;margin-top:13px;overflow:hidden;border-radius:999px;background:#edf1f5}
     #boot-screen .boot-progress>i{display:block;width:var(--boot-progress);height:100%;border-radius:999px;background:linear-gradient(90deg,#4F46E5,#38BDF8);transition:width .28s ease}
     #boot-screen .boot-detail{min-height:18px;margin-top:9px;color:#98a2b3;font-size:10.5px;line-height:1.45}
+    em.xs{font-style:normal;font-size:.62em;font-weight:700;opacity:.8}
+    #boot-screen .boot-version{font-size:9px}
     @keyframes boot-pulse{0%{box-shadow:0 0 0 0 rgba(46,144,250,.28)}70%{box-shadow:0 0 0 8px rgba(46,144,250,0)}100%{box-shadow:0 0 0 0 rgba(46,144,250,0)}}
     @media(prefers-reduced-motion:reduce){#boot-screen .boot-pulse{animation:none}#boot-screen .boot-progress>i{transition:none}}
   </style>
-  <link rel="stylesheet" href="./assets/css/app.css?v=0.20.4">
+  <link rel="stylesheet" href="./assets/css/app.css?v=0.20.5">
 </head>
 <body>
   <a class="skip-link" href="#main">ข้ามไปยังเนื้อหาหลัก</a>
   <div id="boot-screen" class="boot-screen" aria-live="polite" aria-busy="true">
     <div class="boot-shell">
       <div class="boot-logo" aria-hidden="true"><img src="./assets/icon.svg" alt="" width="100%" height="100%"></div>
-      <strong class="boot-brand">X-Stage EduSpace</strong>
-      <small class="boot-version" data-app-version>v0.20.4</small>
+      <strong class="boot-brand"><em class="xs">X-Stage</em> EduSpace</strong>
+      <small class="boot-version" data-app-version>v0.20.5</small>
       <div class="boot-status-card">
         <div class="boot-status-row"><span class="boot-pulse" aria-hidden="true"></span><span class="boot-status" data-boot-status>กำลังเตรียมระบบ...</span></div>
         <div class="boot-progress" aria-hidden="true"><i></i></div>
@@ -52,7 +54,7 @@
   <section id="auth-screen" class="auth-screen hidden" aria-label="เข้าสู่ระบบ X-Stage EduSpace">
     <div class="auth-hero">
       <div class="auth-hero-inner">
-        <div class="hero-brand"><span><img src="./assets/icon.svg" alt="" width="100%" height="100%"></span><strong>X-Stage EduSpace</strong></div>
+        <div class="hero-brand"><span><img src="./assets/icon.svg" alt="" width="100%" height="100%"></span><strong><em class="xs">X-Stage</em> EduSpace</strong></div>
         <p class="hero-kicker">LOCAL ADMINISTRATIVE ORGANIZATION</p>
         <h1><span class="system-name-responsive"><span>ระบบสารสนเทศ</span><span>เพื่อการบริหารสถานศึกษา</span></span></h1>
         <p class="hero-copy"><strong>One Space. Endless Possibilities.</strong><br>หนึ่งพื้นที่ ทุกความเป็นไปได้ทางการศึกษา<br>พื้นที่ทำงานสำหรับผู้บริหาร ครู และบุคลากรของสถานศึกษา เชื่อมข้อมูลต้นทางร่วมกัน ลดการกรอกข้อมูลซ้ำ และควบคุมสิทธิ์ตามบทบาทและขอบเขตงาน</p>
@@ -65,9 +67,9 @@
     </div>
     <div class="auth-panel">
       <div class="auth-card">
-        <div class="auth-mobile-brand"><span><img src="./assets/icon.svg" alt="" width="100%" height="100%"></span><div><strong>X-Stage EduSpace</strong><small><span class="system-name-responsive system-name-responsive--compact"><span>ระบบสารสนเทศ</span><span>เพื่อการบริหารสถานศึกษา</span></span></small></div></div>
+        <div class="auth-mobile-brand"><span><img src="./assets/icon.svg" alt="" width="100%" height="100%"></span><div><strong><em class="xs">X-Stage</em> EduSpace</strong><small><span class="system-name-responsive system-name-responsive--compact"><span>ระบบสารสนเทศ</span><span>เพื่อการบริหารสถานศึกษา</span></span></small></div></div>
         <form id="signin-form" class="auth-form" autocomplete="on">
-          <div class="form-heading"><span class="auth-audience-badge">สำหรับบุคลากร</span><h2>ยินดีต้อนรับสู่ X-Stage EduSpace</h2><p>สำหรับผู้บริหาร ครู และบุคลากรของสถานศึกษา บัญชีสร้างหรือเชิญโดยผู้ดูแลสถานศึกษา</p></div>
+          <div class="form-heading"><span class="auth-audience-badge">สำหรับบุคลากร</span><h2>ยินดีต้อนรับสู่ <em class="xs">X-Stage</em> EduSpace</h2><p>สำหรับผู้บริหาร ครู และบุคลากรของสถานศึกษา บัญชีสร้างหรือเชิญโดยผู้ดูแลสถานศึกษา</p></div>
           <div class="form-field">
             <label for="signin-email">อีเมล</label>
             <input id="signin-email" name="email" type="email" autocomplete="email" required placeholder="name@example.com">
@@ -89,13 +91,13 @@
         <div id="personnel-join-screen" class="auth-form hidden"></div>
 
       </div>
-      <p class="auth-footer">© 2026 X-Stage EduSpace · Developed by X-Stage · <span class="version-text" data-app-version>v0.20.4</span></p>
+      <p class="auth-footer">© 2026 X-Stage EduSpace · Developed by X-Stage · <span class="version-text" data-app-version>v0.20.5</span></p>
     </div>
   </section>
 
   <div id="app-shell" class="app-shell hidden">
     <aside class="sidebar" id="sidebar" aria-label="เมนูหลัก">
-      <div class="brand"><div class="brand-mark"><img src="./assets/icon.svg" alt="" width="100%" height="100%"></div><div class="brand-copy"><strong>X-Stage EduSpace</strong><span><span class="system-name-responsive system-name-responsive--compact"><span>ระบบสารสนเทศ</span><span>เพื่อการบริหารสถานศึกษา</span></span></span></div><button class="icon-btn sidebar-close" type="button" data-sidebar-close aria-label="ปิดเมนู">×</button></div>
+      <div class="brand"><div class="brand-mark"><img src="./assets/icon.svg" alt="" width="100%" height="100%"></div><div class="brand-copy"><strong><em class="xs">X-Stage</em> EduSpace</strong><span><span class="system-name-responsive system-name-responsive--compact"><span>ระบบสารสนเทศ</span><span>เพื่อการบริหารสถานศึกษา</span></span></span></div><button class="icon-btn sidebar-close" type="button" data-sidebar-close aria-label="ปิดเมนู">×</button></div>
       <div class="tenant-card"><span class="tenant-label">บริบทที่กำลังใช้งาน</span><select id="tenant-select" class="tenant-select" aria-label="เลือกสถานศึกษา"><option value="">ยังไม่มีสิทธิ์สถานศึกษา</option></select></div>
       <nav class="nav-list">
         <a href="#/overview" data-route="overview" class="active"><span>▦</span>หน้าหลัก</a>
@@ -113,13 +115,13 @@
         <a href="#/academics" data-route="academics" data-academic-menu class="nav-child hidden"><span>⚙</span>ข้อมูลกลางและโครงสร้างวิชาการ <span class="nav-badge hidden" data-academic-badge>0</span></a>
         <a href="#/setup" data-route="setup" data-admin-menu><span>⚙</span>ตั้งค่าระบบ</a>
       </nav>
-      <div class="sidebar-footer"><span class="status-dot"></span><div><strong>X-Stage EduSpace</strong><small><span class="system-name-responsive system-name-responsive--compact"><span>ระบบสารสนเทศ</span><span>เพื่อการบริหารสถานศึกษา</span></span> <span class="version-text" data-app-version>v0.20.4</span></small></div></div>
+      <div class="sidebar-footer"><span class="status-dot"></span><div><strong><em class="xs">X-Stage</em> EduSpace</strong><small><span class="system-name-responsive system-name-responsive--compact"><span>ระบบสารสนเทศ</span><span>เพื่อการบริหารสถานศึกษา</span></span> <span class="version-text" data-app-version>v0.20.5</span></small></div></div>
     </aside>
 
     <div class="page">
       <header class="topbar">
         <div class="topbar-start"><button class="icon-btn mobile-menu" type="button" data-sidebar-open aria-label="เปิดเมนู">☰</button><div><p class="eyebrow"><span class="system-name-responsive"><span>ระบบสารสนเทศ</span><span>เพื่อการบริหารสถานศึกษา</span></span></p><h1 data-page-title>ภาพรวมระบบ</h1></div></div>
-        <div class="topbar-actions"><button class="icon-btn topbar-refresh" type="button" data-manual-refresh aria-label="รีเฟรชข้อมูลและโหลดระบบล่าสุด" title="รีเฟรช">⟳</button><span class="topbar-version" data-app-version aria-label="รุ่นระบบ">v0.20.4</span><div class="view-switch hidden" data-view-switch><button type="button" data-view-mode="user">มุมมองผู้ใช้</button><button type="button" data-view-mode="admin">Admin</button></div><button class="profile-btn" type="button" aria-label="เปิดโปรไฟล์ของฉัน" title="โปรไฟล์ของฉัน"><span class="avatar" data-avatar>ผู้</span><span class="profile-copy"><strong data-profile-name>ผู้ใช้งาน</strong><small data-profile-role>กำลังตรวจสอบสิทธิ์</small></span></button></div>
+        <div class="topbar-actions"><button class="icon-btn topbar-refresh" type="button" data-manual-refresh aria-label="รีเฟรชข้อมูลและโหลดระบบล่าสุด" title="รีเฟรช">⟳</button><span class="topbar-version" data-app-version aria-label="รุ่นระบบ">v0.20.5</span><div class="view-switch hidden" data-view-switch><button type="button" data-view-mode="user">มุมมองผู้ใช้</button><button type="button" data-view-mode="admin">Admin</button></div><button class="profile-btn" type="button" aria-label="เปิดโปรไฟล์ของฉัน" title="โปรไฟล์ของฉัน"><span class="avatar" data-avatar>ผู้</span><span class="profile-copy"><strong data-profile-name>ผู้ใช้งาน</strong><small data-profile-role>กำลังตรวจสอบสิทธิ์</small></span></button></div>
       </header>
       <main id="main" class="content" tabindex="-1"></main>
     </div>
@@ -128,14 +130,14 @@
 
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script type="module" src="./assets/js/app.js?v=0.20.4"></script>
+  <script type="module" src="./assets/js/app.js?v=0.20.5"></script>
 
   <script>
     window.setTimeout(function(){
       var boot=document.getElementById("boot-screen");
       var auth=document.getElementById("auth-screen");
       if(boot&&!boot.classList.contains("hidden")){
-        boot.innerHTML='<div class="boot-logo">E</div><strong>X-Stage EduSpace</strong><span>โหลดระบบไม่สำเร็จ</span><button type="button" onclick="location.href=location.pathname+\'?hard_refresh=\'+Date.now()">โหลดระบบอีกครั้ง</button>';
+        boot.innerHTML='<div class="boot-logo">E</div><strong><em class="xs">X-Stage</em> EduSpace</strong><span>โหลดระบบไม่สำเร็จ</span><button type="button" onclick="location.href=location.pathname+\'?hard_refresh=\'+Date.now()">โหลดระบบอีกครั้ง</button>';
         if(auth)auth.classList.add("hidden");
       }
     },8000);
