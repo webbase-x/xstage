@@ -9,7 +9,7 @@ const corsHeaders = {
 
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const ROOT_FOLDER_NAME = "LAO-EMS";
-const DEFAULT_RETURN_URL = "https://webbase-x.github.io/is/lao-ems/";
+const DEFAULT_RETURN_URL = "https://webbase-x.github.io/xstage/lao-ems/";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {

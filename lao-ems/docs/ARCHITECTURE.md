@@ -22,7 +22,7 @@ One Platform
 
 ## Deployment
 
-- Source: `webbase-x/is/lao-ems/`
+- Source: `webbase-x/xstage/lao-ems/`
 - Frontend: GitHub Pages
 - Database/Auth: Supabase ISSQL
 - Namespace: `lao_*`
@@ -95,8 +95,8 @@ Authenticated user
 ระยะแรก:
 
 ```text
-https://webbase-x.github.io/is/lao-ems/
-https://webbase-x.github.io/is/lao-ems/s/<school-slug>/
+https://webbase-x.github.io/xstage/lao-ems/
+https://webbase-x.github.io/xstage/lao-ems/s/<school-slug>/
 ```
 
 เมื่อมีโดเมนจริง ระบบต้องรองรับการ map ไปยัง subdomain หรือ custom domain โดยไม่เปลี่ยน `school_id`

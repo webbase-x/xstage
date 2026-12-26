@@ -31,7 +31,7 @@
     @keyframes boot-pulse{0%{box-shadow:0 0 0 0 rgba(46,144,250,.28)}70%{box-shadow:0 0 0 8px rgba(46,144,250,0)}100%{box-shadow:0 0 0 0 rgba(46,144,250,0)}}
     @media(prefers-reduced-motion:reduce){#boot-screen .boot-pulse{animation:none}#boot-screen .boot-progress>i{transition:none}}
   </style>
-  <link rel="stylesheet" href="./assets/css/app.css?v=0.20.2">
+  <link rel="stylesheet" href="./assets/css/app.css?v=0.20.3">
 </head>
 <body>
   <a class="skip-link" href="#main">ข้ามไปยังเนื้อหาหลัก</a>
@@ -39,7 +39,7 @@
     <div class="boot-shell">
       <div class="boot-logo" aria-hidden="true">L</div>
       <strong class="boot-brand">LAO-EMS</strong>
-      <small class="boot-version" data-app-version>v0.20.2</small>
+      <small class="boot-version" data-app-version>v0.20.3</small>
       <div class="boot-status-card">
         <div class="boot-status-row"><span class="boot-pulse" aria-hidden="true"></span><span class="boot-status" data-boot-status>กำลังเตรียมระบบ...</span></div>
         <div class="boot-progress" aria-hidden="true"><i></i></div>
@@ -88,7 +88,7 @@
         <div id="personnel-join-screen" class="auth-form hidden"></div>
 
       </div>
-      <p class="auth-footer">LAO-EMS · ระบบสารสนเทศเพื่อการบริหารสถานศึกษา · <span class="version-text" data-app-version>v0.20.2</span></p>
+      <p class="auth-footer">LAO-EMS · ระบบสารสนเทศเพื่อการบริหารสถานศึกษา · <span class="version-text" data-app-version>v0.20.3</span></p>
     </div>
   </section>
 
@@ -112,13 +112,13 @@
         <a href="#/academics" data-route="academics" data-academic-menu class="nav-child hidden"><span>⚙</span>ข้อมูลกลางและโครงสร้างวิชาการ <span class="nav-badge hidden" data-academic-badge>0</span></a>
         <a href="#/setup" data-route="setup" data-admin-menu><span>⚙</span>ตั้งค่าระบบ</a>
       </nav>
-      <div class="sidebar-footer"><span class="status-dot"></span><div><strong>LAO-EMS</strong><small><span class="system-name-responsive system-name-responsive--compact"><span>ระบบสารสนเทศ</span><span>เพื่อการบริหารสถานศึกษา</span></span> <span class="version-text" data-app-version>v0.20.2</span></small></div></div>
+      <div class="sidebar-footer"><span class="status-dot"></span><div><strong>LAO-EMS</strong><small><span class="system-name-responsive system-name-responsive--compact"><span>ระบบสารสนเทศ</span><span>เพื่อการบริหารสถานศึกษา</span></span> <span class="version-text" data-app-version>v0.20.3</span></small></div></div>
     </aside>
 
     <div class="page">
       <header class="topbar">
         <div class="topbar-start"><button class="icon-btn mobile-menu" type="button" data-sidebar-open aria-label="เปิดเมนู">☰</button><div><p class="eyebrow"><span class="system-name-responsive"><span>ระบบสารสนเทศ</span><span>เพื่อการบริหารสถานศึกษา</span></span></p><h1 data-page-title>ภาพรวมระบบ</h1></div></div>
-        <div class="topbar-actions"><button class="icon-btn topbar-refresh" type="button" data-manual-refresh aria-label="รีเฟรชข้อมูลและโหลดระบบล่าสุด" title="รีเฟรช">⟳</button><span class="topbar-version" data-app-version aria-label="รุ่นระบบ">v0.20.2</span><div class="view-switch hidden" data-view-switch><button type="button" data-view-mode="user">มุมมองผู้ใช้</button><button type="button" data-view-mode="admin">Admin</button></div><button class="profile-btn" type="button" aria-label="เปิดโปรไฟล์ของฉัน" title="โปรไฟล์ของฉัน"><span class="avatar" data-avatar>ผู้</span><span class="profile-copy"><strong data-profile-name>ผู้ใช้งาน</strong><small data-profile-role>กำลังตรวจสอบสิทธิ์</small></span></button></div>
+        <div class="topbar-actions"><button class="icon-btn topbar-refresh" type="button" data-manual-refresh aria-label="รีเฟรชข้อมูลและโหลดระบบล่าสุด" title="รีเฟรช">⟳</button><span class="topbar-version" data-app-version aria-label="รุ่นระบบ">v0.20.3</span><div class="view-switch hidden" data-view-switch><button type="button" data-view-mode="user">มุมมองผู้ใช้</button><button type="button" data-view-mode="admin">Admin</button></div><button class="profile-btn" type="button" aria-label="เปิดโปรไฟล์ของฉัน" title="โปรไฟล์ของฉัน"><span class="avatar" data-avatar>ผู้</span><span class="profile-copy"><strong data-profile-name>ผู้ใช้งาน</strong><small data-profile-role>กำลังตรวจสอบสิทธิ์</small></span></button></div>
       </header>
       <main id="main" class="content" tabindex="-1"></main>
     </div>
@@ -127,7 +127,7 @@
 
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script type="module" src="./assets/js/app.js?v=0.20.2"></script>
+  <script type="module" src="./assets/js/app.js?v=0.20.3"></script>
 
   <script>
     window.setTimeout(function(){

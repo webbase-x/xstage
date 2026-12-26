@@ -6,8 +6,8 @@ LAO-EMS เป็นแพลตฟอร์มเดียวสำหรับ
 
 ## โครงสร้างที่ใช้จริง
 
-- Frontend: `webbase-x/is/lao-ems/`
-- GitHub Pages: `https://webbase-x.github.io/is/lao-ems/`
+- Frontend: `webbase-x/xstage/lao-ems/`
+- GitHub Pages: `https://webbase-x.github.io/xstage/lao-ems/`
 - Supabase: Project `ISSQL`
 - Database objects ของระบบนี้: ใช้คำนำหน้า `lao_` ทั้งหมด
 - Authentication: ใช้ Supabase Auth ของ ISSQL แต่สิทธิ์ LAO-EMS แยกด้วย `lao_memberships`

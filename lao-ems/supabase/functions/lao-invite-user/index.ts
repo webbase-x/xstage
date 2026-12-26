@@ -210,7 +210,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "อีเมลนี้มีคำเชิญค้างอยู่ด้วยบทบาทอื่น กรุณายกเลิกคำเชิญเดิมก่อน" }, 409);
     }
 
-    const redirectTo = "https://webbase-x.github.io/is/lao-ems/";
+    const redirectTo = "https://webbase-x.github.io/xstage/lao-ems/";
     let invitedUserId: string | null = existingUser?.id ?? null;
     let delivery: "invite" | "magic_link";
 

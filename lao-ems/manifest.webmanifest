@@ -30,7 +30,7 @@
   "related_applications": [
     {
       "platform": "webapp",
-      "url": "https://webbase-x.github.io/is/lao-ems/manifest.webmanifest"
+      "url": "https://webbase-x.github.io/xstage/lao-ems/manifest.webmanifest"
     }
   ],
   "prefer_related_applications": false
