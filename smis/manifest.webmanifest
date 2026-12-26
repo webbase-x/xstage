@@ -1,7 +1,7 @@
 {
   "name": "X-Stage SMIS ระบบสารสนเทศเพื่อการบริหารสถานศึกษา",
   "short_name": "SMIS",
-  "description": "ระบบสารสนเทศเพื่อการบริหารสถานศึกษา",
+  "description": "ระบบสารสนเทศเพื่อการบริหารสถานศึกษา สำหรับผู้บริหาร ครู และบุคลากร รองรับหลายโรงเรียนในสังกัด อปท.",
   "lang": "th",
   "dir": "ltr",
   "start_url": "./",
@@ -13,27 +13,27 @@
     "standalone"
   ],
   "orientation": "any",
-  "background_color": "#F8FAFC",
-  "theme_color": "#102A56",
+  "background_color": "#F1F5F9",
+  "theme_color": "#103B73",
   "categories": [
     "education",
     "productivity"
   ],
   "icons": [
     {
-      "src": "./assets/icon.svg?v=smis1",
+      "src": "./assets/icon.svg?v=smis211",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "./assets/smis-192.png?v=smis1",
+      "src": "./assets/smis-192.png?v=smis211",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "./assets/smis-512.png?v=smis1",
+      "src": "./assets/smis-512.png?v=smis211",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
