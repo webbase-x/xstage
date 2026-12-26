@@ -1,0 +1,37 @@
+{
+  "name": "X-Stage EduSpace ระบบสารสนเทศเพื่อการบริหารสถานศึกษา",
+  "short_name": "EduSpace",
+  "description": "ระบบสารสนเทศเพื่อการบริหารสถานศึกษา",
+  "lang": "th",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#F8FAFC",
+  "theme_color": "#102A56",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://webbase-x.github.io/xstage/eduspace/manifest.webmanifest"
+    }
+  ],
+  "prefer_related_applications": false
+}
