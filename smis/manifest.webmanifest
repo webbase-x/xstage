@@ -1,6 +1,6 @@
 {
-  "name": "X-Stage EduSpace ระบบสารสนเทศเพื่อการบริหารสถานศึกษา",
-  "short_name": "EduSpace",
+  "name": "X-Stage SMIS ระบบสารสนเทศเพื่อการบริหารสถานศึกษา",
+  "short_name": "SMIS",
   "description": "ระบบสารสนเทศเพื่อการบริหารสถานศึกษา",
   "lang": "th",
   "dir": "ltr",
@@ -21,19 +21,19 @@
   ],
   "icons": [
     {
-      "src": "./assets/icon.svg?v=connect1",
+      "src": "./assets/icon.svg?v=smis1",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "./assets/edu-192.png?v=connect1",
+      "src": "./assets/smis-192.png?v=smis1",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "./assets/edu-512.png?v=connect1",
+      "src": "./assets/smis-512.png?v=smis1",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
@@ -42,7 +42,7 @@
   "related_applications": [
     {
       "platform": "webapp",
-      "url": "https://webbase-x.github.io/xstage/eduspace/manifest.webmanifest"
+      "url": "https://webbase-x.github.io/xstage/smis/manifest.webmanifest"
     }
   ],
   "prefer_related_applications": false
