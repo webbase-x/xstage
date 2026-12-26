@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.14";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.15";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:"",offset:0,limit:200},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -1470,7 +1470,10 @@ const DASH_ICONS={
   bell:'<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 8H4c0-1 2-2 2-8M10 21h4"/>',
   edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
   user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
-  key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>'
+  key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>',
+  calendar:'<path d="M4 6h16v15H4zM4 10h16M8 3v5M16 3v5"/>',
+  check:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
+  link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>'
 };
 const DASH_APP_ICONS={"academic-group":"book",students:"cap",personnel:"users",organization:"school",users:"shield",setup:"sliders",lec:"upload",notifications:"bell",profile:"user",membership:"key","teacher-work":"edit"};
 function dashIcon(name){
@@ -3967,9 +3970,6 @@ function personnelNavHtml(active){
     (state.workAuthorityAccess&&state.workAuthorityAccess.can_delegate_any?'<a href="#/work-authorities">ผู้รับผิดชอบ/มอบหมายงาน</a>':'')+
   '</nav>';
 }
-function personnelWorkstreamCard(group){
-  return academicWorkstreamCard(group);
-}
 function personnelGroupWorkstreams(work,pending,stats){
   const canManageRegistry=Boolean(work&&work.can_manage_intake)||Boolean(work&&work.can_review)||isSchoolAdminContext();
   return [
@@ -4006,11 +4006,9 @@ function personnelGroupWorkstreams(work,pending,stats){
       no:5,icon:"🛡",title:"งานวินัย การลา สวัสดิการ และการพ้นจากงาน",
       responsibilities:["การลาและเวลาปฏิบัติงาน","วินัยและการรักษาวินัย","สวัสดิการและสิทธิประโยชน์","การย้าย ลาออก เกษียณ หรือสิ้นสุดการจ้าง","สรุปข้อมูลกำลังคนเพื่อใช้ต่อในปีถัดไป"],
       visible:true,
-      apps:(state.workAuthorityAccess&&state.workAuthorityAccess.can_view)
-        ?[{title:"สมาชิกกลุ่มและการมอบหมาย",route:"#/work-authorities",icon:"🧩",badge:0,visible:true}]
-        :[]
+      apps:[]
     }
-  ].map(group=>({...group,apps:(group.apps||[]).filter(app=>app.visible)})).filter(group=>group.visible);
+  ].map(group=>({...group,planned:!(group.apps||[]).length,apps:(group.apps||[]).filter(app=>app.visible)})).filter(group=>group.visible);
 }
 async function personnelDashboardHtml(){
   const school=currentSchool();
@@ -4028,17 +4026,14 @@ async function personnelDashboardHtml(){
   const totalAttention=work.can_review?pending:0;
 
   return '<section class="personnel-page personnel-group-page academic-group-page">'+
-    '<section class="academic-group-hero panel"><div><p class="eyebrow">PERSONNEL MANAGEMENT</p><h2>กลุ่มบริหารงานบุคคล</h2><p>'+esc(school.name_th||"")+' · สำหรับผู้รับผิดชอบฝ่าย ใช้ดูแลข้อมูลกลางบุคลากร กรอบอัตรากำลัง การรับเข้า สิทธิ์ และงานอนุมัติ ไม่ใช่พื้นที่ทำงานส่วนบุคคลของครู</p></div><div class="academic-group-hero-actions">'+
-      ((state.workAuthorityAccess&&state.workAuthorityAccess.can_view)?'<a class="secondary-btn compact-btn" href="#/work-authorities">👥 สมาชิกกลุ่ม / สิทธิ์</a>':'')+
-    '</div></section>'+
     '<section class="personnel-summary-grid">'+
       '<article><small>บุคลากรทั้งหมด</small><strong>'+Number(stats.total||0).toLocaleString("th-TH")+'</strong><span>คน</span></article>'+
       '<article><small>ปฏิบัติงาน</small><strong>'+Number(stats.active||0).toLocaleString("th-TH")+'</strong><span>คน</span></article>'+
       '<article><small>เชื่อมบัญชี</small><strong>'+Number(stats.linked_accounts||0).toLocaleString("th-TH")+'</strong><span>บัญชี</span></article>'+
-      '<article class="'+(pending>0&&work.can_review?"needs-action":"")+'"><small>คำขอรอดำเนินการ</small><strong>'+pending.toLocaleString("th-TH")+'</strong><span>รายการ</span></article>'+
+      '<article class="'+(pending>0&&work.can_review?"needs-action":"")+'"><small>คำขอค้าง</small><strong>'+pending.toLocaleString("th-TH")+'</strong><span>รายการ</span></article>'+
     '</section>'+
     departmentSetupTimelineHtml(timeline)+
-    '<section class="academic-workstream-grid personnel-workstream-grid">'+workstreams.map(personnelWorkstreamCard).join("")+'</section>'+
+    workMenuHtml(workstreams,(state.workAuthorityAccess&&state.workAuthorityAccess.can_view)?workMenuRowHtml("#/work-authorities","สมาชิกกลุ่มและสิทธิ์",0):"")+
   '</section>';
 }
 async function personnelIntakeHtml(){
@@ -11290,18 +11285,24 @@ function academicGroupWorkstreams(access,pendingTeaching,assessmentAttention,pen
       apps:[]
     }
   ];
-  return groups.filter(group=>group.visible).map(group=>({...group,apps:group.apps.filter(app=>app.visible)}));
+  return groups.filter(group=>group.visible).map(group=>({...group,planned:!group.apps.length,apps:group.apps.filter(app=>app.visible)}));
 }
-function academicWorkstreamCard(group){
-  const actions=group.apps||[];
-  return '<article class="academic-workstream-card">'+
-    '<div class="academic-workstream-head"><span class="academic-workstream-no">'+Number(group.no).toLocaleString("th-TH")+'</span><span class="academic-workstream-icon">'+group.icon+'</span><div><small>กลุ่มงานที่ '+Number(group.no).toLocaleString("th-TH")+'</small><h3>'+esc(group.title)+'</h3></div></div>'+
-    '<ul class="academic-workstream-responsibilities">'+group.responsibilities.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>'+
-    (actions.length?'<div class="academic-workstream-actions">'+actions.map(app=>
-      '<a href="'+esc(app.route)+'"><span>'+app.icon+'</span><strong>'+esc(app.title)+'</strong>'+(Number(app.badge||0)>0?'<b>'+Number(app.badge).toLocaleString("th-TH")+'</b>':'')+'<em>เปิด →</em></a>'
-    ).join("")+'</div>':'<p class="academic-workstream-note">โครงสร้างงานพร้อมสำหรับการมอบหมายสิทธิ์ย่อย โดยยังไม่แสดงปุ่มจนกว่าโมดูลของงานนั้นจะเปิดใช้งาน</p>')+
-  '</article>';
+const WORK_MENU_ICONS={"#/academics":"sliders","#/academics/workload":"book","#/academics/timetable":"calendar","#/academics/my-courses":"edit","#/assessment":"check",
+  "#/personnel/registry":"user","#/personnel/homeroom":"school","#/personnel/authorities":"shield","#/personnel/requests":"check","#/personnel/intake":"link",
+  "#/work-authorities":"users","#/academic-group/members":"users"};
+function workMenuRowHtml(route,title,badge){
+  return '<a class="work-menu-row" href="'+esc(route)+'">'+dashIcon(WORK_MENU_ICONS[route]||"edit")+'<strong>'+esc(title)+'</strong>'+
+    (Number(badge||0)>0?'<b>'+Number(badge).toLocaleString("th-TH")+'</b>':'')+'<em aria-hidden="true">→</em></a>';
 }
+function workMenuHtml(groups,extraRows=""){
+  const open=groups.filter(g=>(g.apps||[]).length),soon=groups.filter(g=>g.planned);
+  return '<section class="work-menu">'+
+    open.map(g=>'<div class="work-menu-group"><h3>'+esc(g.title)+'</h3><div class="work-menu-list">'+g.apps.map(a=>workMenuRowHtml(a.route,a.title,a.badge)).join("")+'</div></div>').join("")+
+    (extraRows?'<div class="work-menu-list">'+extraRows+'</div>':'')+
+    (soon.length?'<p class="work-menu-soon"><strong>เร็ว ๆ นี้:</strong> '+soon.map(g=>esc(g.title)).join(" · ")+'</p>':'')+
+  '</section>';
+}
+
 async function academicGroupHtml(){
   if(!hasAcademicGroupResponsibility())return '<section class="panel"><div class="empty-state"><div class="empty-icon">🔒</div><h3>เมนูนี้สำหรับผู้รับผิดชอบกลุ่มบริหารงานวิชาการ</h3><p>ครูผู้สอนและครูประจำชั้นให้ทำงานจาก “งานครูผู้สอน / ครูประจำชั้น” เพื่อไม่ปะปนกับข้อมูลกลางของฝ่าย</p>'+(hasTeacherWorkspace()?'<a class="primary-btn" href="#/teacher-work">ไปงานของครู</a>':'')+'</div></section>';
   const school=currentSchool();
@@ -11339,12 +11340,9 @@ async function academicGroupHtml(){
   const workstreams=academicGroupWorkstreams(access,pendingTeaching,assessmentAttention,pendingCurriculum);
   const totalAttention=academicAttention+assessmentAttention;
   return '<section class="academic-group-page">'+
-    '<section class="academic-group-hero panel"><div><p class="eyebrow">ACADEMIC MANAGEMENT</p><h2>กลุ่มบริหารงานวิชาการ</h2><p>'+esc(school&&school.name_th||"")+' · สำหรับผู้รับผิดชอบฝ่าย ใช้จัดทำข้อมูลกลาง กำหนดกรอบ ตรวจสอบ และอนุมัติ ไม่ใช่พื้นที่กรอกคะแนนหรือข้อมูลรายวันของครู</p></div><div class="academic-group-hero-actions">'+
-      (totalAttention>0?'<span class="academic-group-attention">'+totalAttention.toLocaleString("th-TH")+' งานต้องตรวจ/แก้ไข</span>':'')+
-      '<a class="secondary-btn compact-btn" href="#/academic-group/members">👥 สมาชิกกลุ่ม · '+members.length.toLocaleString("th-TH")+'</a>'+
-    '</div></section>'+
+    (totalAttention>0?'<p class="work-menu-attention">'+totalAttention.toLocaleString("th-TH")+' งานต้องตรวจ/แก้ไข</p>':'')+
     (workstreams.length
-      ?'<section class="academic-workstream-grid">'+workstreams.map(academicWorkstreamCard).join("")+'</section>'
+      ?workMenuHtml(workstreams,workMenuRowHtml("#/academic-group/members","สมาชิกกลุ่ม · "+members.length.toLocaleString("th-TH")+" คน",0))
       :'<section class="panel"><div class="empty-state compact-empty"><div class="empty-icon">🔐</div><h3>ยังไม่มีขอบเขตงานวิชาการที่เปิดให้บัญชีนี้</h3><p>ระบบจะแสดงกลุ่มงานเมื่อได้รับสิทธิ์จาก School Admin หัวหน้ากลุ่ม หรือหัวหน้างานตามขอบเขตที่มอบหมาย</p></div></section>')+
   '</section>';
 }

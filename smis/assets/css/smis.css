@@ -118,3 +118,25 @@
 .subject-group-row-copy small {display:block;font-size:12px;color:#667085}
 .subject-group-row>em {font-style:normal;color:#105998;font-weight:800}
 .teacher-soon {margin:0;font-size:12.5px;line-height:1.6;color:#667085}
+/* เมนูกลุ่มงาน (ใช้ร่วมกันหน้าวิชาการและบุคคล) */
+.work-menu {display:grid;gap:14px}
+.work-menu-group h3 {margin:0 0 6px;font-size:13px;color:#475467}
+.work-menu-list {background:#fff;border:1px solid #e4e7ec;border-radius:14px;overflow:hidden}
+.work-menu-row {display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 12px;color:inherit;text-decoration:none}
+.work-menu-row+.work-menu-row {border-top:1px solid #eef1f5}
+.work-menu-row strong {flex:1;min-width:0;font-size:14.5px;line-height:1.4}
+.work-menu-row b {min-width:20px;padding:0 6px;border-radius:999px;background:#b42318;color:#fff;font-size:12px;text-align:center}
+.work-menu-row em {font-style:normal;color:#105998;font-weight:800}
+.work-menu-soon {margin:0;font-size:12.5px;line-height:1.6;color:#667085}
+.work-menu-attention {margin:0 0 10px;font-size:13px;font-weight:700;color:#b54708}
+.personnel-group-page .personnel-summary-grid {grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+@media (max-width:760px) {
+  .personnel-group-page .personnel-summary-grid article {padding:8px 4px;text-align:center}
+  .personnel-group-page .personnel-summary-grid span {display:none}
+  .personnel-group-page .personnel-summary-grid small {font-size:11px}
+}
+/* ปุ่มกลับ (ใช้ร่วมทุกหน้า): ลิงก์บรรทัดเดียว ไม่กินพื้นที่ */
+@media (max-width:760px) {
+  #main .route-back-nav,.route-back-nav {position:static;min-height:0;margin:0 0 6px;padding:0;background:transparent;border:none;box-shadow:none}
+  .route-back-nav .route-back-link,.route-back-nav .route-home-link {min-height:32px;padding:4px 2px;background:transparent;border:none;box-shadow:none;font-size:13px}
+}
