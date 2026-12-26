@@ -125,10 +125,10 @@ class Core:
         self.handle(card)
 
     def handle(self, card):
-        event = {"type": "card", "id": str(uuid.uuid4()), "name": card.get("full_name", ""),
+        event = {"type": "card", "id": str(uuid.uuid4()), "name": card.get("full_name", ""), "address": card.get("address", ""),
                  "photo": card.get("photo", ""), "saved": False, "printed": False}
         if self.state["settings"]["background"] and event["name"]:
-            item = {"visitor_name": event["name"], "request_id": event["id"],
+            item = {"visitor_name": event["name"], "address": event["address"], "request_id": event["id"],
                     "captured_at": datetime.now(timezone.utc).isoformat()}
             self.set_status("saving")
             try:

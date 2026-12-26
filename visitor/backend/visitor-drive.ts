@@ -121,9 +121,10 @@ Deno.serve(async req=>{
    return out({card:b64(new Uint8Array(await r.arrayBuffer()))});
   }
   if(action!=="upload")fail("unknown_action");
-  await service("claim_upload",org,{...who,visit_id:p.visit_id});
+  const claim=await service("claim_upload",org,{...who,visit_id:p.visit_id});
   const items:[string,string,string,Uint8Array][]=[];
-  const face=c.store_face?jpeg(p.face):null,card=c.card_mode==="masked"?jpeg(p.card):null;
+  // A chip-card check-in always keeps the chip photo.
+  const face=c.store_face||claim?.source==="SMARTCARD"?jpeg(p.face):null,card=c.card_mode==="masked"?jpeg(p.card):null;
   if(face)items.push(["face","face.jpg","image/jpeg",face]);
   if(card)items.push(["card","card-masked.jpg","image/jpeg",card]);
   if(c.text_mode==="full"&&c.ocr_enabled&&typeof p.text==="string"&&p.text.trim())items.push(["text","ocr.txt","text/plain; charset=UTF-8",bytes(redact(p.text))]);

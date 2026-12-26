@@ -75,7 +75,7 @@ def clean(s):
 
 
 def chip(c):
-    """Read name and photo only. The ID number and address are never read."""
+    """Read name, address and photo. The ID number is never read."""
     p2 = 1 if list(c.getATR()[:2]) == [0x3B, 0x67] else 0
 
     def tx(cmd):
@@ -95,12 +95,16 @@ def chip(c):
         return data
 
     name = clean(read(0x11, 100).decode("tis-620"))
+    try:
+        address = clean(read(0x1579, 100).decode("tis-620"))
+    except Exception:
+        address = ""
     raw = b"".join(read(0x17B + i * 255, 255) for i in range(20))
     im = Image.open(io.BytesIO(raw)).convert("RGB")
     im.thumbnail((520, 650))
     buf = io.BytesIO()
     im.save(buf, "JPEG", quality=88)
-    return {"full_name": name, "address": "", "photo": base64.b64encode(buf.getvalue()).decode()}
+    return {"full_name": name, "address": address, "photo": base64.b64encode(buf.getvalue()).decode()}
 
 
 def read_card(name):

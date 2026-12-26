@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v2.5.9
+# X-Stage VISITOR · v2.6.0
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -218,3 +218,9 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 ## v2.5.9
 
 - หน้า หน่วยงานของฉัน: บัญชีเดียวดูแลหลายหน่วยงาน เห็นสิทธิ์และยอดวันนี้ของแต่ละหน่วย แตะชื่อหน่วยงานบนหัวจอเพื่อเปิด
+
+## v2.6.0
+
+- เสียบบัตรประชาชน: เก็บรูปจากชิป (ลง Drive เมื่อเชื่อมแล้ว) ชื่อ สกุล และที่อยู่ แม้หน่วยงานปิดการบันทึกชื่อจากวิธีอื่น ที่อยู่เห็นได้เฉพาะเจ้าหน้าที่
+- ต้องดาวน์โหลด Bridge ใหม่จึงจะอ่านที่อยู่ได้
+- ฐานข้อมูล: backend/visitor_v260_smartcard_address.sql
