@@ -13653,3 +13653,24 @@ h1,h2{font-family:"Prompt","Sarabun",sans-serif}
 /* brand type sizes */
 em.xs{font-style:normal;font-size:.62em;font-weight:700;opacity:.8}
 .boot-screen .boot-version,.topbar-version,.version-text{font-size:9px!important}
+
+/* brand lockup and login layout */
+.lockup{display:flex!important;flex-direction:column;align-items:flex-start;line-height:1.1;text-align:left;font-family:"Plus Jakarta Sans",system-ui,sans-serif}
+.lockup .lk-x{font-size:11px!important;font-weight:700;letter-spacing:.14em;opacity:.72;color:inherit!important}
+.lockup .lk-n{font-size:23px!important;font-weight:800;color:inherit!important}
+.lockup .lk-v{font-size:8.5px!important;font-weight:600;letter-spacing:.04em;opacity:.55;color:inherit!important;margin-top:2px}
+.auth-mobile-brand{flex-direction:column;align-items:center!important;text-align:center;gap:10px!important}
+.auth-mobile-brand>span{width:76px!important;height:76px!important}
+.auth-mobile-brand>div,.auth-mobile-brand .lockup{display:flex;flex-direction:column;align-items:center;text-align:center}
+.auth-mobile-brand small{margin-top:8px}
+.auth-mobile-brand .system-name-responsive{justify-content:center}
+#signin-form .form-heading{text-align:center}
+.lockup>span{display:block!important;width:auto!important;height:auto!important;background:none!important;box-shadow:none!important;border-radius:0!important}
+.auth-mobile-brand small .system-name-responsive{display:flex;flex-direction:column;align-items:center}
+.brand .brand-copy>span{display:none}
+.brand{align-items:center}
+.sidebar-footer em.xs{display:block;font-size:10px;letter-spacing:.12em}
+.auth-hero-inner{min-width:0}
+.auth-hero h1 .system-name-responsive{display:flex;flex-direction:column;white-space:normal}
+.auth-hero h1{font-size:clamp(30px,3.4vw,52px)}
+.remember-row input[type=checkbox]{width:18px!important;height:18px!important;min-height:0!important;flex:0 0 18px;padding:0;accent-color:var(--primary)}
