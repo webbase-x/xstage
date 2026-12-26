@@ -13674,3 +13674,11 @@ em.xs{font-style:normal;font-size:.62em;font-weight:700;opacity:.8}
 .auth-hero h1 .system-name-responsive{display:flex;flex-direction:column;white-space:normal}
 .auth-hero h1{font-size:clamp(30px,3.4vw,52px)}
 .remember-row input[type=checkbox]{width:18px!important;height:18px!important;min-height:0!important;flex:0 0 18px;padding:0;accent-color:var(--primary)}
+
+/* remove repeated labels */
+.eyebrow,.topbar-version{display:none!important}
+.academic-toolbar .academic-timetable-link span{display:inline!important}
+.academic-toolbar .academic-timetable-link{font-size:13px}
+.topbar h1{white-space:normal!important;line-height:1.25}
+.topbar-start>div{max-width:60vw!important}
+.academic-toolbar .academic-timetable-link{white-space:nowrap;width:auto!important;min-width:max-content}
