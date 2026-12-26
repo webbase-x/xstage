@@ -1,4 +1,4 @@
-# X-Stage VISITOR · v2.5.7
+# X-Stage VISITOR · v2.5.8
 
 A separate, multi-organization visitor management PWA. Live path: https://webbase-x.github.io/xstage/visitor/
 
@@ -210,3 +210,7 @@ Purpose is optional in the check-in form. An omitted/blank/whitespace-only purpo
 ## v2.5.7
 
 - เลือก บันทึกชื่อและข้อความทั้งหมด: ฟอร์มลงทะเบียนมีช่อง ข้อความบนบัตร ให้ตรวจ แก้ หรือพิมพ์เองก่อนบันทึก
+
+## v2.5.8
+
+- ช่องรูปในฟอร์มเป็นไอคอนกล้อง เลือกถ่ายบัตร หรือถ่ายบุคคลที่เข้าพบได้
