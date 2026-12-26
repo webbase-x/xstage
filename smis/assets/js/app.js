@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.15";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.16";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:"",offset:0,limit:200},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -1344,7 +1344,7 @@ function refreshHeader(){
   if(teacherWorkLink)teacherWorkLink.classList.toggle("hidden",!hasMyWorkWorkspace());
 
   const setupLink=q('[data-route="setup"]');
-  if(setupLink)setupLink.textContent=adminMode?"⚙ ตั้งค่าระบบ":"⚙ ตั้งค่าสถานศึกษา";
+  if(setupLink)setupLink.innerHTML="<span>"+dashIcon("sliders")+"</span>"+(adminMode?"ตั้งค่าระบบ":"ตั้งค่าสถานศึกษา");
 
   const notif=q("[data-notification-count]");
   if(notif){
@@ -1460,6 +1460,7 @@ function rememberRecentWorkspaceRoute(route){
   }catch(_){}
 }
 const DASH_ICONS={
+  home:'<path d="M3 11l9-8 9 8M5 10v11h14V10"/>',
   book:'<path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14"/>',
   cap:'<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5M22 9v5"/>',
   users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.5c2.1.8 3.5 2.8 3.5 5.5"/>',
@@ -1484,6 +1485,14 @@ function dashTaskIcon(route){
   const rules=[["#/setup","sliders"],["#/personnel","users"],["#/academics","book"],["#/notifications","bell"],["#/students","cap"]];
   const found=rules.find(([prefix])=>h.startsWith(prefix));
   return dashIcon(found?found[1]:"edit");
+}
+// ไอคอนเมนูข้างใช้ชุดเดียวกับการ์ดหน้าหลักและเมนูกลุ่มงาน
+const NAV_ICONS={"#/overview":"home","#/notifications":"bell","#/teacher-work":"edit","#/organization":"school","#/users":"shield","#/lec":"upload","#/personnel":"users","#/personnel/registry":"user","#/work-authorities":"key","#/students":"cap","#/academic-group":"book","#/academics":"sliders","#/setup":"sliders"};
+function decorateSidebarIcons(){
+  qa(".nav-list a[href]").forEach(a=>{
+    const slot=a.querySelector("span"),name=NAV_ICONS[a.getAttribute("href")];
+    if(slot&&name)slot.innerHTML=dashIcon(name);
+  });
 }
 function workspaceAppItems(unreadCount,pendingJoin,pendingTeaching,assessmentAttention=0){
   const school=currentSchool();
@@ -11906,6 +11915,7 @@ function bindPasswordRecovery(){
   return ()=>Boolean(recoveryUser);
 }
 async function init(){
+  decorateSidebarIcons();
   const callback=new URLSearchParams(location.hash.slice(1));
   const recovering=bindPasswordRecovery();
   const recoveryLink=callback.get("type")==="recovery";

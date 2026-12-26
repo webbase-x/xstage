@@ -140,3 +140,4 @@
   #main .route-back-nav,.route-back-nav {position:static;min-height:0;margin:0 0 6px;padding:0;background:transparent;border:none;box-shadow:none}
   .route-back-nav .route-back-link,.route-back-nav .route-home-link {min-height:32px;padding:4px 2px;background:transparent;border:none;box-shadow:none;font-size:13px}
 }
+.nav-list a>span .dash-icon {color:currentColor;width:20px;height:20px}
