@@ -1,8 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="X-Stage EduSpace">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#102A56"/><stop offset="1" stop-color="#6366F1"/></linearGradient></defs>
-  <rect width="512" height="512" rx="112" fill="url(#g)"/>
-  <ellipse cx="256" cy="256" rx="210" ry="92" fill="none" stroke="#38BDF8" stroke-width="14" transform="rotate(-24 256 256)"/>
-  <path d="M168 122h170v50H226v52h94v48h-94v54h112v50H168Z" fill="#F8FAFC"/>
-  <path d="M104 392q76-30 152 18 76-48 152-18v30q-76-24-152 22-76-46-152-22Z" fill="#F8FAFC"/>
-  <path d="M400 60l15 39 42 2-33 26 11 41-35-23-35 23 11-41-33-26 42-2Z" fill="#F5C451"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="X-Stage EduSpace">
+  <rect width="512" height="512" rx="108" fill="#102A56"/>
+  <g transform="translate(10 6)">
+    <path fill="#fff" d="M88 185C158 173 225 193 249 239V403C214 363 147 352 88 377Z"/>
+    <path fill="#00D7F6" d="M260 239C285 196 335 178 389 184L366 215Q398 188 407 159C406 212 285 291 142 325C62 344 35 337 35 315Q35 293 87 266C-15 359 168 314 260 276Z"/>
+    <path fill="#00D7F6" d="M260 299C327 268 386 223 404 185L422 188V376C364 355 302 360 260 403Z"/>
+    <path fill="#FFC536" d="M416 88C423 115 428 121 455 127C428 133 423 139 416 167C410 139 404 133 377 127C404 121 410 115 416 88Z"/>
+  </g>
 </svg>
