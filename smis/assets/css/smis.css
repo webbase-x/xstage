@@ -141,3 +141,11 @@
   .route-back-nav .route-back-link,.route-back-nav .route-home-link {min-height:32px;padding:4px 2px;background:transparent;border:none;box-shadow:none;font-size:13px}
 }
 .nav-list a>span .dash-icon {color:currentColor;width:20px;height:20px}
+/* ขั้นตอนตั้งค่า (ใช้ร่วมฝ่ายบุคคลและวิชาการ): เห็นขั้นถัดไปก่อน ขั้นอื่นพับไว้ */
+.department-steps-fold>summary {cursor:pointer;padding:10px 2px;font-size:13px;font-weight:700;color:#105998}
+@media (max-width:760px) {
+  .department-setup-timeline .department-timeline-head .eyebrow,
+  .department-setup-timeline .department-timeline-head p:not(.eyebrow),
+  .department-setup-timeline .department-resume-card div>span {display:none}
+  .department-setup-timeline .department-steps-fold .department-step-copy>p {display:none}
+}
