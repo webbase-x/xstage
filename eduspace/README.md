@@ -1,8 +1,8 @@
-# LAO-EMS
+# X-Stage EduSpace
 
 **ระบบสารสนเทศเพื่อการบริหารสถานศึกษา**
 
-LAO-EMS เป็นแพลตฟอร์มเดียวสำหรับหลายสถานศึกษาในสังกัด อปท. ออกแบบตามแนวคิด **Single Data Entry + Single Source of Truth + Role & Scope Based Access**
+X-Stage EduSpace เป็นแพลตฟอร์มเดียวสำหรับหลายสถานศึกษาในสังกัด อปท. ออกแบบตามแนวคิด **Single Data Entry + Single Source of Truth + Role & Scope Based Access**
 
 ## โครงสร้างที่ใช้จริง
 
@@ -10,7 +10,7 @@ LAO-EMS เป็นแพลตฟอร์มเดียวสำหรับ
 - GitHub Pages: `https://webbase-x.github.io/xstage/eduspace/`
 - Supabase: Project `ISSQL`
 - Database objects ของระบบนี้: ใช้คำนำหน้า `lao_` ทั้งหมด
-- Authentication: ใช้ Supabase Auth ของ ISSQL แต่สิทธิ์ LAO-EMS แยกด้วย `lao_memberships`
+- Authentication: ใช้ Supabase Auth ของ ISSQL แต่สิทธิ์ X-Stage EduSpace แยกด้วย `lao_memberships`
 - ไฟล์จริง: Google Drive ของแต่ละสถานศึกษา
 - Metadata ไฟล์และสิทธิ์: Supabase
 - ความปลอดภัย: RLS + Role/Scope + Audit log
@@ -19,7 +19,7 @@ LAO-EMS เป็นแพลตฟอร์มเดียวสำหรับ
 
 1. Application shell แบบ responsive
 2. หน้าเข้าสู่ระบบและสมัครบัญชี
-3. โปรไฟล์ LAO-EMS แยกจากระบบเดิม
+3. โปรไฟล์ X-Stage EduSpace แยกจากระบบเดิม
 4. Membership request: สมัคร → ขอเข้าร่วมโรงเรียน → รออนุมัติ
 5. Role และขอบเขต อปท./โรงเรียน
 6. Platform admin bootstrap model
@@ -28,7 +28,7 @@ LAO-EMS เป็นแพลตฟอร์มเดียวสำหรับ
 9. Google Drive connection metadata
 10. File metadata และ Public/Internal/Private visibility
 11. Audit log foundation
-12. RLS สำหรับตาราง LAO-EMS
+12. RLS สำหรับตาราง X-Stage EduSpace
 
 ## ตารางหลัก
 
@@ -82,12 +82,12 @@ The same LEC file is also used to sync official school details. On first import,
 
 ## Admin-managed user accounts
 
-Public self-registration is not part of LAO-EMS. Accounts are initiated by administrators:
+Public self-registration is not part of X-Stage EduSpace. Accounts are initiated by administrators:
 - Platform Admin invites only the first School Admin of a school.
 - After that, the School Admin invites users and additional School Admins for that school.
 - The recipient receives an authentication email, opens the secure link, completes their profile, and sets their own password.
-- LAO-EMS does not email plaintext temporary passwords.
-- An Auth account from another app in the shared Supabase project does not grant LAO-EMS access unless it has a LAO invitation/membership or Platform Admin status.
+- X-Stage EduSpace does not email plaintext temporary passwords.
+- An Auth account from another app in the shared Supabase project does not grant X-Stage EduSpace access unless it has a LAO invitation/membership or Platform Admin status.
 
 
 ### Automatic LEC period import
@@ -102,17 +102,17 @@ Platform Admin no longer types official LGO or school master data. The first Sch
 After the first LEC import, School Admin must finish school readiness before inviting any users:
 1. LEC source is imported and the school has a stable `school_id`.
 2. School operational settings are confirmed.
-3. Google Drive is connected and a root folder named `/LAO-EMS/` is provisioned.
+3. Google Drive is connected and a root folder named `/X-Stage EduSpace/` is provisioned.
 4. Only then does the School Admin user-invitation workflow unlock.
 
-The folder root is fixed as `LAO-EMS`. Subfolders are intentionally provisioned later by each module as those modules are enabled, rather than creating an unused folder tree upfront.
+The folder root defaults to `X-Stage EduSpace` and can be renamed by the School Admin. Subfolders are intentionally provisioned later by each module as those modules are enabled, rather than creating an unused folder tree upfront.
 
 
-> Google Drive OAuth is implemented through the `lao-drive-oauth` Edge Function. It requests the narrow `drive.file` scope, provisions `/LAO-EMS/` after consent, stores only encrypted refresh-token material server-side, and records connection metadata in ISSQL. The Edge Function requires `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET`; its Google authorized redirect URI is `https://xnpzkhjodokvcgzovlxx.supabase.co/functions/v1/lao-drive-oauth`.
+> Google Drive OAuth is implemented through the `lao-drive-oauth` Edge Function. It requests the narrow `drive.file` scope, provisions `/X-Stage EduSpace/` after consent, stores only encrypted refresh-token material server-side, and records connection metadata in ISSQL. The Edge Function requires `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET`; its Google authorized redirect URI is `https://xnpzkhjodokvcgzovlxx.supabase.co/functions/v1/lao-drive-oauth`.
 
 
 ### Platform Admin School Admin invitation links
-Platform Admin can create copyable School Admin application links and turn each link on or off. The link does not grant access. Applicants must provide identity/contact details and upload a PDF/JPG/PNG verification document (maximum 10 MB). Platform Admin reviews the private document before approval; only approval triggers the actual LAO-EMS Auth invitation.
+Platform Admin can create copyable School Admin application links and turn each link on or off. The link does not grant access. Applicants must provide identity/contact details and upload a PDF/JPG/PNG verification document (maximum 10 MB). Platform Admin reviews the private document before approval; only approval triggers the actual X-Stage EduSpace Auth invitation.
 
 Verification files are temporarily stored in the private `lao-ems-admin-verification` bucket because the applicant's school Google Drive does not exist yet. Normal school files continue to use the per-school Google Drive architecture after school onboarding.
 
@@ -123,18 +123,18 @@ A Platform Admin who also manages a school can start their own School Admin cont
 The workbook currently used during development contains **older-year data**, but the LEC workbook format remains the same as the current system format: `Sheet1` uses row 1 for the report title, rows 2–3 for main/subheaders with merged groups, and student data starts on row 4. The importer therefore treats this structure as the normal LEC format while retaining content-based fallback detection for resilience.
 
 ### Versioning
-LAO-EMS uses Semantic Versioning (`MAJOR.MINOR.PATCH`) with `lao-ems/VERSION` as the release version source.
+X-Stage EduSpace uses Semantic Versioning (`MAJOR.MINOR.PATCH`) with `eduspace/VERSION` as the release version source.
 
 - `PATCH` (`0.1.0 → 0.1.1`): bug fixes, UI/text adjustments, small compatible changes.
 - `MINOR` (`0.1.x → 0.2.0`): new module, new workflow, new user-facing capability, or compatible schema expansion.
 - `MAJOR` (`1.x → 2.0.0`): incompatible production changes after the system reaches `1.0.0`.
-- During `0.x`, the project is still in active development. Every merged LAO-EMS change must still increase at least the patch number.
+- During `0.x`, the project is still in active development. Every merged X-Stage EduSpace change must still increase at least the patch number.
 
 The current version is shown on the sign-in screen, sidebar and top bar. The running app also fetches `VERSION` with `no-store`; if the browser is still running an older cached build, it displays a new-version reload notice.
 
 
 ### Pull to refresh
-On touch devices, pulling down from the top of a LAO-EMS page reloads the current route. The refresh removes only LAO-EMS-named Cache Storage entries, requests the current document again with a cache-busting query, and preserves authentication/session data. It does not clear other apps on the same GitHub Pages origin.
+On touch devices, pulling down from the top of a X-Stage EduSpace page reloads the current route. The refresh removes only X-Stage EduSpace-named Cache Storage entries, requests the current document again with a cache-busting query, and preserves authentication/session data. It does not clear other apps on the same GitHub Pages origin.
 
 
 ### LEC import progress
@@ -148,6 +148,6 @@ After a successful LEC import, authorized school staff can open **นักเ�
 
 ### PWA install and Google sign-in
 
-LAO-EMS is installable as a Progressive Web App from the signed-in overview page. The install card is hidden when the app is running in standalone mode or the browser reports the related web app as installed.
+X-Stage EduSpace is installable as a Progressive Web App from the signed-in overview page. The install card is hidden when the app is running in standalone mode or the browser reports the related web app as installed.
 
-Google sign-in uses the existing Supabase Google provider. After OAuth succeeds, LAO-EMS calls `lao_email_is_authorized()` before loading any application data. The signed-in email must match an existing LAO-EMS platform admin, membership, or pending invitation in ISSQL; otherwise the session is signed out and access is denied.
+Google sign-in uses the existing Supabase Google provider. After OAuth succeeds, X-Stage EduSpace calls `lao_email_is_authorized()` before loading any application data. The signed-in email must match an existing X-Stage EduSpace platform admin, membership, or pending invitation in ISSQL; otherwise the session is signed out and access is denied.

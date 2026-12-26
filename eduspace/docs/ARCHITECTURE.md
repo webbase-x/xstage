@@ -1,4 +1,4 @@
-# LAO-EMS Architecture — Foundation
+# X-Stage EduSpace Architecture — Foundation
 
 ## เป้าหมาย
 
@@ -55,7 +55,7 @@ One Platform
 
 ## Security baseline
 
-- RLS เปิดทุกตารางของ LAO-EMS
+- RLS เปิดทุกตารางของ X-Stage EduSpace
 - publishable key ใช้ใน browser ได้
 - service-role key ห้ามอยู่ใน browser/GitHub
 - anonymous Supabase users ไม่สามารถสร้าง LAO profile หรือ Membership
@@ -108,7 +108,7 @@ Foundation → Personnel → Students/Guardians → Academic → Assessment → 
 
 ## LEC authoritative data boundary
 
-LEC is the authoritative source for official school/student master fields. LAO-EMS does not expose normal client UPDATE paths for LEC-owned school fields and does not provide manual CRUD for LEC student master data.
+LEC is the authoritative source for official school/student master fields. X-Stage EduSpace does not expose normal client UPDATE paths for LEC-owned school fields and does not provide manual CRUD for LEC student master data.
 
 The importer does **not** assume that worksheet 1 is authoritative. It scans the workbook and selects the worksheet whose header contains the complete school identity columns: province, district, LGO, school, student number, first name and last name. This prevents derived sheets such as `stuent`, partial sheets, or ปพ.8 from being treated as the source table.
 
@@ -129,7 +129,7 @@ LEC school metadata and student rows are treated as one source snapshot. The sch
 
 ## Admin-managed authentication boundary
 
-LAO-EMS has no public self-signup workflow. `lao_user_invitations` is the admission boundary. A shared Supabase Auth identity from P1/P2/other apps does not become a LAO-EMS user merely by existing in `auth.users`; `lao_has_lao_access()` requires Platform Admin status, a LAO membership, or a pending LAO invitation.
+X-Stage EduSpace has no public self-signup workflow. `lao_user_invitations` is the admission boundary. A shared Supabase Auth identity from P1/P2/other apps does not become a X-Stage EduSpace user merely by existing in `auth.users`; `lao_has_lao_access()` requires Platform Admin status, a LAO membership, or a pending LAO invitation.
 
 The `lao-invite-user` Edge Function uses the service role only on the server. It verifies the calling JWT, enforces Platform Admin vs School Admin responsibility, sends an invite/magic-link email, and records the invitation. On first accepted invitation, the user completes profile data and sets their own password via the normal authenticated Auth API; `lao_complete_invitation()` then activates the approved membership.
 
@@ -139,13 +139,13 @@ Academic year and term are source-controlled by LEC. The browser parser extracts
 
 
 ### First school bootstrap from LEC
-A new school can enter LAO-EMS without pre-creating official master data. `lao_user_invitations` allows an unbound `platform_first_admin` invitation. After account activation it moves to `onboarding`. The invited School Admin is forced to the LEC importer. `lao_onboard_school_from_lec()` validates the invitation, derives the LGO/school identity from the LEC metadata, creates or reuses the LGO, creates/binds the school, grants the first School Admin membership, and performs the initial LEC import in one transaction. If import fails, the transaction rolls back so no half-created school remains.
+A new school can enter X-Stage EduSpace without pre-creating official master data. `lao_user_invitations` allows an unbound `platform_first_admin` invitation. After account activation it moves to `onboarding`. The invited School Admin is forced to the LEC importer. `lao_onboard_school_from_lec()` validates the invitation, derives the LGO/school identity from the LEC metadata, creates or reuses the LGO, creates/binds the school, grants the first School Admin membership, and performs the initial LEC import in one transaction. If import fails, the transaction rolls back so no half-created school remains.
 
 
 ### School readiness and user-invitation gate
 `lao_school_settings` stores operational settings only; official school identity remains LEC-controlled. `lao_school_setup_status()` computes readiness from three independent facts: successful LEC binding, confirmed school settings, and a connected Google Drive record with a provisioned root folder ID. School Admin invitations are rejected server-side by `lao-invite-user` until all three are true.
 
-The reserved Drive root is `/LAO-EMS/`. Future module folders are created beneath this root only when required. Google OAuth tokens must remain server-side; client code never stores provider secrets or refresh tokens.
+The reserved Drive root is `/X-Stage EduSpace/`. Future module folders are created beneath this root only when required. Google OAuth tokens must remain server-side; client code never stores provider secrets or refresh tokens.
 
 
 ### Google Drive activation status
