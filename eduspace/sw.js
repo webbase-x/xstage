@@ -1,13 +1,13 @@
-const CACHE_NAME="eduspace-shell-v0.20.10-orbit1";
+const CACHE_NAME="eduspace-shell-v0.20.10-admin1";
 const SHELL=[
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./VERSION",
-  "./assets/icon.svg?v=orbit1",
-  "./assets/edu-180.png",
-  "./assets/edu-192.png",
-  "./assets/edu-512.png",
+  "./assets/icon.svg?v=admin1",
+  "./assets/edu-180.png?v=admin1",
+  "./assets/edu-192.png?v=admin1",
+  "./assets/edu-512.png?v=admin1",
   "./assets/css/app.css?v=0.20.10",
   "./assets/js/app.js?v=0.20.10",
   "./assets/js/version.js?v=0.20.10",
