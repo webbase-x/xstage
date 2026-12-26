@@ -74,3 +74,8 @@
   #auth-screen .smis-mobile-logo {width:min(100%,220px);margin-bottom:24px}
   #auth-screen .auth-form {gap:14px}
 }
+/* ท้ายหน้าเข้าสู่ระบบ: ชื่ออังกฤษ (เฉพาะจอมือถือ จอกว้างมีอยู่แล้วด้านซ้าย) ผู้พัฒนา และรุ่น */
+#auth-screen .auth-footer {line-height:1.6;font-size:12.5px}
+#auth-screen .auth-footer>span {display:block}
+#auth-screen .auth-footer>.smis-footer-en {display:none}
+@media (max-width:960px) {#auth-screen .auth-footer>.smis-footer-en {display:block}}
