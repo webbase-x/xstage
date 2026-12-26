@@ -1,4 +1,4 @@
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { createClient } from "./vendor/supabase-js-2.121.0.js";
 import { CONFIG } from "./config.js";
 
 const scopedKey = key => "lao-ems:" + key;

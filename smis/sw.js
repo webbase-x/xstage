@@ -1,4 +1,4 @@
-const CACHE_NAME="smis-shell-v0.21.5-smis212";
+const CACHE_NAME="smis-shell-v0.21.6-smis212";
 const SHELL=[
   "./",
   "./index.html",
@@ -12,11 +12,12 @@ const SHELL=[
   "./assets/smis-180.png?v=smis212",
   "./assets/smis-192.png?v=smis212",
   "./assets/smis-512.png?v=smis212",
-  "./assets/css/smis.css?v=0.21.5",
-  "./assets/css/app.css?v=0.21.5",
-  "./assets/js/app.js?v=0.21.5",
-  "./assets/js/version.js?v=0.21.5",
-  "./assets/js/supabase.js?v=20260927-2",
+  "./assets/css/smis.css?v=0.21.6",
+  "./assets/css/app.css?v=0.21.6",
+  "./assets/js/app.js?v=0.21.6",
+  "./assets/js/version.js?v=0.21.6",
+  "./assets/js/supabase.js?v=20261226-1",
+  "./assets/js/vendor/supabase-js-2.121.0.js",
   "./assets/js/config.js"
 ];
 
@@ -59,13 +60,24 @@ self.addEventListener("fetch",event=>{
 
   if(!url.pathname.startsWith(new URL("./",self.location.href).pathname))return;
 
+  // Files whose address carries a version never change: serve them from the cache.
+  if(url.searchParams.has("v")||url.pathname.includes("/assets/js/vendor/")){
+    event.respondWith(
+      caches.match(request).then(hit=>hit||fetch(request).then(response=>{
+        if(response.ok){
+          const copy=response.clone();
+          caches.open(CACHE_NAME).then(cache=>cache.put(request,copy));
+        }
+        return response;
+      }))
+    );
+    return;
+  }
+
   const isFreshnessCritical=
     url.pathname.endsWith("/VERSION")||
     url.pathname.endsWith("/manifest.webmanifest")||
-    url.pathname.endsWith("/index.html")||
-    url.pathname.endsWith("/assets/js/app.js")||
-    url.pathname.endsWith("/assets/js/version.js")||
-    url.pathname.endsWith("/assets/css/app.css");
+    url.pathname.endsWith("/index.html");
 
   event.respondWith(
     fetch(request,isFreshnessCritical?{cache:"no-store"}:undefined)
