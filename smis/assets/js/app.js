@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.20";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.21";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:"",offset:0,limit:200},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -3498,11 +3498,12 @@ async function studentsHtml(){
     '<section class="panel student-filter-panel"><div class="panel-head"><div><p class="eyebrow">LEC STUDENT REGISTRY</p><h2>ค้นหาและเลือกรายชื่อนักเรียน</h2><p class="panel-sub">แยกตามห้อง ภายในแต่ละห้องเรียงชายก่อนหญิง และเรียงเลขประจำตัวนักเรียนจากน้อยไปมาก</p></div><span class="source-badge">ข้อมูลจาก LEC</span></div>'+
       '<form id="student-filter-form" class="student-filter-grid">'+
         '<label class="student-search-field"><span>ค้นหา</span><input name="search" value="'+esc(f.search||"")+'" placeholder="ชื่อ นามสกุล เลขประจำตัว หรือเลขประชาชน" autocomplete="off"></label>'+
+        filterFoldHtml(Boolean(f.year_be||f.term_no||f.grade_level||f.classroom||f.presence),"",
         '<label><span>ปีการศึกษา</span><select name="year_be"><option value="">ล่าสุด</option>'+yearOptions+'</select></label>'+
         '<label><span>ภาคเรียน</span><select name="term_no"><option value="">ล่าสุด</option>'+termOptions+'</select></label>'+
         '<label><span>ระดับชั้น</span><select name="grade_level"><option value="">ทุกชั้น</option>'+gradeOptions+'</select></label>'+
         '<label><span>ห้อง</span><select name="classroom"><option value="">ทุกห้อง</option>'+roomOptions+'</select></label>'+
-        '<label><span>สถานะ</span><select name="presence"><option value="">ทุกสถานะ</option>'+option("present","กำลังเรียน",f.presence)+option("not_in_latest_lec","ไม่พบใน LEC ล่าสุด",f.presence)+'</select></label>'+
+        '<label><span>สถานะ</span><select name="presence"><option value="">ทุกสถานะ</option>'+option("present","กำลังเรียน",f.presence)+option("not_in_latest_lec","ไม่พบใน LEC ล่าสุด",f.presence)+'</select></label>')+
         '<div class="student-filter-actions"><button class="primary-btn" type="submit">ค้นหา</button><button class="secondary-btn" type="button" data-student-reset>ล้างตัวกรอง</button></div>'+
       '</form>'+
     '</section>'+
@@ -4271,8 +4272,9 @@ async function personnelListHtml(){
     '<section class="panel personnel-filter-panel"><div class="panel-head"><div><p class="eyebrow">PERSONNEL REGISTRY</p><h2>ทะเบียนบุคลากร</h2><p class="panel-sub">'+esc(school.name_th||"")+' · ข้อมูลหลักสำหรับเชื่อมต่อระบบวิชาการและภาระงานในขั้นต่อไป</p></div>'+(canManage?'<a class="primary-btn" href="#/personnel/new">＋ เพิ่มบุคลากร</a>':'')+'</div>'+
       '<form id="personnel-filter-form" class="personnel-filter-grid">'+
         '<label class="personnel-search-field"><span>ค้นหา</span><input name="search" value="'+esc(f.search||"")+'" placeholder="ชื่อ นามสกุล ตำแหน่ง อีเมล หรือเลขประจำตัวบุคลากร"></label>'+
+        filterFoldHtml(Boolean(f.personnel_type),f.status==="active"?"เฉพาะปฏิบัติงาน":"",
         '<label><span>ประเภทบุคลากร</span><select name="personnel_type"><option value="">ทุกประเภท</option>'+personnelTypeOptions(f.personnel_type||"")+'</select></label>'+
-        '<label><span>สถานะ</span><select name="status"><option value="">ทุกสถานะ</option>'+personnelStatusOptions(f.status||"")+'</select></label>'+
+        '<label><span>สถานะ</span><select name="status"><option value="">ทุกสถานะ</option>'+personnelStatusOptions(f.status||"")+'</select></label>')+
         '<div class="personnel-filter-actions"><button class="primary-btn" type="submit">ค้นหา</button><button class="secondary-btn" type="button" data-personnel-reset>ล้างตัวกรอง</button></div>'+
       '</form>'+
     '</section>'+
@@ -11298,6 +11300,10 @@ function academicGroupWorkstreams(access,pendingTeaching,assessmentAttention,pen
 const WORK_MENU_ICONS={"#/academics":"sliders","#/academics/workload":"book","#/academics/timetable":"calendar","#/academics/my-courses":"edit","#/assessment":"check",
   "#/personnel/registry":"user","#/personnel/homeroom":"school","#/personnel/authorities":"shield","#/personnel/requests":"check","#/personnel/intake":"link",
   "#/work-authorities":"users","#/academic-group/members":"users"};
+// ตัวกรองแบบพับได้ ใช้ร่วมหน้ารายชื่อนักเรียนและบุคลากร (ช่องที่พับอยู่ยังถูกส่งไปกับฟอร์ม)
+function filterFoldHtml(open,note,fields){
+  return '<details class="filter-fold" '+(open?"open":"")+'><summary>ตัวกรอง'+(note?' · '+esc(note):'')+'</summary><div class="filter-fold-grid">'+fields+'</div></details>';
+}
 function workMenuRowHtml(route,title,badge){
   return '<a class="work-menu-row" href="'+esc(route)+'">'+dashIcon(WORK_MENU_ICONS[route]||"edit")+'<strong>'+esc(title)+'</strong>'+
     (Number(badge||0)>0?'<b>'+Number(badge).toLocaleString("th-TH")+'</b>':'')+'<em aria-hidden="true">→</em></a>';

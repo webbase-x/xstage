@@ -129,12 +129,6 @@
 .work-menu-row em {font-style:normal;color:#105998;font-weight:800}
 .work-menu-soon {margin:0;font-size:12.5px;line-height:1.6;color:#667085}
 .work-menu-attention {margin:0 0 10px;font-size:13px;font-weight:700;color:#b54708}
-.personnel-group-page .personnel-summary-grid {grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-@media (max-width:760px) {
-  .personnel-group-page .personnel-summary-grid article {padding:8px 4px;text-align:center}
-  .personnel-group-page .personnel-summary-grid span {display:none}
-  .personnel-group-page .personnel-summary-grid small {font-size:11px}
-}
 /* ปุ่มกลับ (ใช้ร่วมทุกหน้า): ลิงก์บรรทัดเดียว ไม่กินพื้นที่ */
 @media (max-width:760px) {
   #main .route-back-nav,.route-back-nav {position:static;min-height:0;margin:0 0 6px;padding:0;background:transparent;border:none;box-shadow:none}
@@ -175,4 +169,19 @@
 }
 @media (max-width:760px) {
   .setup-progress .setup-step>span.pill {width:auto;min-width:max-content;height:auto;padding:4px 10px;display:inline-block;white-space:nowrap;border-radius:999px;grid-column:auto}
+}
+/* หน้ารายชื่อ: ตัวเลขสรุปแถวเดียว และตัวกรองพับได้ (ใช้ร่วมนักเรียนและบุคลากร) */
+.filter-fold {grid-column:1/-1;min-width:0}
+.filter-fold>summary {cursor:pointer;padding:6px 0;font-size:13px;font-weight:700;color:#105998}
+.filter-fold-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;padding:6px 0}
+.filter-fold-grid label {display:grid;gap:4px;min-width:0}
+.filter-fold-grid select {width:100%}
+@media (max-width:760px) {
+  .student-summary-grid,.personnel-summary-grid {grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .student-summary-grid article,.personnel-summary-grid article {min-width:0;padding:8px 4px;text-align:center}
+  .student-summary-grid article span,.personnel-summary-grid article span {display:none}
+  .student-summary-grid small,.personnel-summary-grid small {font-size:11px;line-height:1.35}
+  .student-filter-panel .panel-head,.personnel-filter-panel .panel-sub,.personnel-filter-panel .eyebrow,.personnel-list-panel .student-list-head p,.personnel-list-hint {display:none}
+  .filter-fold-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .student-filter-actions,.personnel-filter-actions {display:grid;grid-template-columns:1fr 1fr;gap:8px;grid-column:1/-1}
 }
