@@ -85,3 +85,21 @@
   #auth-screen:not(.hidden) {position:fixed;inset:0;display:block;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:none;background:#f1f5f9}
   #auth-screen .auth-panel {min-height:100%}
 }
+/* หน้าหลัก: ไอคอนชุดเดียวกัน แถบติดตั้งบรรทัดเดียว กรอบงานกระชับ */
+.dash-icon {display:block;color:#105998}
+.dash-work-link {font-size:13px;font-weight:700;color:#105998;text-decoration:none;white-space:nowrap}
+.pwa-install-card.dash-install {display:flex;align-items:center;gap:10px;padding:8px 10px;margin-bottom:12px}
+.dash-install .pwa-install-icon {width:32px;height:32px;border-radius:9px;flex-shrink:0}
+.dash-install h2 {flex:1;min-width:0;margin:0;font-size:14px}
+.dash-install>.primary-btn {width:auto;white-space:nowrap}
+.dash-install-close {border:none;background:none;font-size:22px;line-height:1;color:#667085;cursor:pointer;padding:6px 8px}
+@media (max-width:760px) {
+  .workspace-home .workspace-section-head p:not(.eyebrow) {display:none}
+  .workspace-home .workspace-task small {display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+  .workspace-home .workspace-task small:empty {display:none}
+  .workspace-home .workspace-app-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .workspace-home .workspace-app-card {display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;gap:6px;min-height:0;padding:12px 4px}
+  .workspace-home .workspace-app-copy {display:block;width:100%}
+  .workspace-home .workspace-app-copy strong {font-size:12.5px;line-height:1.4}
+  .workspace-home .workspace-app-copy small {display:none}
+}

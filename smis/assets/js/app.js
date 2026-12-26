@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.12";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.13";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:"",offset:0,limit:200},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -669,10 +669,16 @@ async function detectPwaInstalled(){
 }
 function installCardHtml(){
   if(state.pwaInstalled||isStandalonePwa())return "";
+  if(localStorage.getItem("lao-ems:install-dismissed")==="1")return "";
   const ios=/iphone|ipad|ipod/i.test(navigator.userAgent||"");
-  return '<section class="pwa-install-card" data-pwa-install-card><div class="pwa-install-icon"><img src="./assets/icon.svg?v=smis214" alt="" width="100%" height="100%"></div><div class="pwa-install-copy"><p class="eyebrow">WEB APP</p><h2>ติดตั้ง X-Stage SMIS บนอุปกรณ์นี้</h2><p>'+(ios?'เพิ่มไว้บนหน้าจอโฮมเพื่อเปิดใช้งานเหมือนแอป และเข้าระบบได้สะดวกขึ้น':'ติดตั้งเป็น Web App เพื่อเปิดจากหน้าจอหลักหรือเดสก์ท็อปได้ทันที')+'</p></div><button class="primary-btn" type="button" data-pwa-install>'+(ios?'วิธีติดตั้ง':'ติดตั้งแอป')+'</button></section>';
+  return '<section class="pwa-install-card dash-install" data-pwa-install-card><div class="pwa-install-icon"><img src="./assets/icon.svg?v=smis214" alt="" width="100%" height="100%"></div><h2>ติดตั้งแอป SMIS</h2><button class="primary-btn compact-btn" type="button" data-pwa-install>'+(ios?'วิธีติดตั้ง':'ติดตั้ง')+'</button><button class="dash-install-close" type="button" data-pwa-install-dismiss aria-label="ปิดแถบติดตั้ง">×</button></section>';
 }
 function bindPwaInstallCard(){
+  const close=q("[data-pwa-install-dismiss]");
+  if(close)close.addEventListener("click",()=>{
+    localStorage.setItem("lao-ems:install-dismissed","1");
+    const card=close.closest("[data-pwa-install-card]");if(card)card.remove();
+  });
   const btn=q("[data-pwa-install]");if(!btn)return;
   btn.addEventListener("click",async()=>{
     if(state.installPrompt){
@@ -1453,6 +1459,29 @@ function rememberRecentWorkspaceRoute(route){
     localStorage.setItem(workspaceRecentStorageKey(),JSON.stringify({hash,label:info.label,icon:info.icon,at:Date.now()}));
   }catch(_){}
 }
+const DASH_ICONS={
+  book:'<path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14"/>',
+  cap:'<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5M22 9v5"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.5c2.1.8 3.5 2.8 3.5 5.5"/>',
+  school:'<path d="M3 21h18M5 21V10M19 21V10M2 10l10-7 10 7M9 21v-6h6v6"/>',
+  shield:'<path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  sliders:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  upload:'<path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/>',
+  bell:'<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 8H4c0-1 2-2 2-8M10 21h4"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
+  key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>'
+};
+const DASH_APP_ICONS={"academic-group":"book",students:"cap",personnel:"users",organization:"school",users:"shield",setup:"sliders",lec:"upload",notifications:"bell",profile:"user",membership:"key","teacher-work":"edit"};
+function dashIcon(name){
+  return '<svg class="dash-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(DASH_ICONS[name]||DASH_ICONS.edit)+'</svg>';
+}
+function dashTaskIcon(route){
+  const h=String(route||"");
+  const rules=[["#/setup","sliders"],["#/personnel","users"],["#/academics","book"],["#/notifications","bell"],["#/students","cap"]];
+  const found=rules.find(([prefix])=>h.startsWith(prefix));
+  return dashIcon(found?found[1]:"edit");
+}
 function workspaceAppItems(unreadCount,pendingJoin,pendingTeaching,assessmentAttention=0){
   const school=currentSchool();
   const schoolAdmin=isSchoolAdminContext();
@@ -1800,7 +1829,7 @@ async function overviewHtml(){
     if(t.next_step)tasks.push({
       icon:t.department_code==="personnel"?"👥":"📚",
       title:(t.department_name||"งาน")+" · "+t.next_step.title,
-      desc:(t.next_step.is_required?"ขั้นตอนจำเป็นตามลำดับงาน":"ขั้นตอนนี้ข้ามได้หากยังไม่กระทบงานถัดไป")+(function(){const left=Number(t.timeline_scope==="academic_year"?t.applicable_count:t.total_count||0)-Number(t.timeline_scope==="academic_year"?t.completed_count:t.resolved_count||0);return left>0?" · เหลือ "+left+" ขั้นตอน":"";})(),
+      desc:(function(){const left=Number(t.timeline_scope==="academic_year"?t.applicable_count:t.total_count||0)-Number(t.timeline_scope==="academic_year"?t.completed_count:t.resolved_count||0);return left>0?"เหลือ "+left+" ขั้นตอน":"";})(),
       route:t.next_step.route,label:"ทำต่อ",tone:"primary"
     });
   });
@@ -1875,16 +1904,17 @@ async function overviewHtml(){
   });
 
   const taskHtml=uniqueTasks.length
-    ?uniqueTasks.slice(0,6).map(item=>'<a class="workspace-task '+esc(item.tone||"")+'" href="'+esc(item.route)+'"><span class="workspace-task-icon">'+item.icon+'</span><span class="workspace-task-copy"><strong>'+esc(item.title)+'</strong><small>'+esc(item.desc)+'</small></span><em>'+esc(item.label)+'</em></a>').join("")
+    ?uniqueTasks.slice(0,6).map(item=>'<a class="workspace-task '+esc(item.tone||"")+'" href="'+esc(item.route)+'"><span class="workspace-task-icon">'+dashTaskIcon(item.route)+'</span><span class="workspace-task-copy"><strong>'+esc(item.title)+'</strong><small>'+esc(item.desc)+'</small></span><em>'+esc(item.label)+'</em></a>').join("")
     :'<div class="workspace-clear"><span>✓</span><div><strong>ไม่มีงานที่ต้องดำเนินการตอนนี้</strong><small>เมื่อมีงานส่งกลับ งานรออนุมัติ หรือขั้นตอนที่ต้องทำ ระบบจะแสดงตรงนี้</small></div></div>';
 
   const waitingHtml=waiting.length
     ?'<div class="workspace-status-strip">'+waiting.map(item=>'<div class="'+esc(item.tone||"")+'"><span>'+item.icon+'</span><div><strong>'+esc(item.title)+'</strong><small>'+esc(item.desc)+'</small></div></div>').join("")+'</div>'
     :"";
 
-  const appsHtml=apps.map(app=>
+  // การ์ดที่ซ้ำกับส่วนอื่นของหน้า: โปรไฟล์ (รูปมุมบน), งานของฉัน (หัวข้องานด้านบน), สิทธิ์ของฉัน (ในหน้าโปรไฟล์)
+  const appsHtml=apps.filter(app=>!school||!["profile","teacher-work","membership"].includes(app.key)).map(app=>
     '<a class="workspace-app-card" href="'+esc(app.route)+'" data-workspace-app="'+esc(app.key)+'">'+
-      '<span class="workspace-app-icon">'+app.icon+'</span>'+
+      '<span class="workspace-app-icon">'+dashIcon(DASH_APP_ICONS[app.key])+'</span>'+
       '<span class="workspace-app-copy"><strong>'+esc(app.title)+'</strong><small>'+esc(app.desc)+'</small></span>'+
       (Number(app.badge||0)>0?'<b class="workspace-app-badge">'+Number(app.badge).toLocaleString("th-TH")+'</b>':'')+
     '</a>'
@@ -1899,7 +1929,7 @@ async function overviewHtml(){
   return '<section class="workspace-home">'+
     '<section class="workspace-hero"><div class="workspace-hero-avatar">'+avatarHtml(name,"workspace-avatar-media")+'</div><div class="workspace-hero-copy"><p class="eyebrow">MY WORKSPACE</p><h2>สวัสดี '+esc(name)+'</h2><p>'+esc(tenant)+' · '+esc(accessText)+'</p></div></section>'+
     onboardingNotice+
-    '<section class="workspace-section workspace-task-section"><div class="workspace-section-head"><div><p class="eyebrow">TO DO</p><h2>งานของฉัน</h2><p>แสดงเฉพาะงานที่บัญชีนี้ต้องดำเนินการหรือติดตาม</p></div>'+(uniqueTasks.length?'<span class="counter">'+uniqueTasks.length.toLocaleString("th-TH")+' งาน</span>':'')+'</div><div class="workspace-task-list">'+taskHtml+'</div>'+waitingHtml+'</section>'+
+    '<section class="workspace-section workspace-task-section"><div class="workspace-section-head"><div><p class="eyebrow">TO DO</p><h2>งานของฉัน</h2><p>แสดงเฉพาะงานที่บัญชีนี้ต้องดำเนินการหรือติดตาม</p></div>'+(hasMyWorkWorkspace()?'<a class="dash-work-link" href="#/teacher-work">หน้างานของฉัน →</a>':(uniqueTasks.length?'<span class="counter">'+uniqueTasks.length.toLocaleString("th-TH")+' งาน</span>':''))+'</div><div class="workspace-task-list">'+taskHtml+'</div>'+waitingHtml+'</section>'+
     '<section class="workspace-section workspace-app-section"><div class="workspace-section-head"><div><p class="eyebrow">MY APPS</p><h2>แอปของฉัน</h2><p>แสดงเฉพาะโมดูลที่บัญชีนี้มีสิทธิ์เข้าถึง</p></div></div><div class="workspace-app-grid">'+appsHtml+'</div></section>'+
   '</section>';
 }
@@ -2156,6 +2186,7 @@ async function profileHtml(){
       '<div class="profile-clean-save"><span>บันทึกเฉพาะข้อมูลที่มีการเปลี่ยนแปลง</span><button class="primary-btn profile-save-btn" type="submit">บันทึกการเปลี่ยนแปลง</button></div>'+
     '</form>'+
     teachingWorkloadHtml+
+    '<p style="text-align:center;margin:16px 0 0"><a class="secondary-btn compact-btn" href="#/membership">สิทธิ์ของฉัน →</a></p>'+
     '<footer class="profile-credit" style="text-align:center;padding:20px 12px 8px;font-size:12px;line-height:1.7;opacity:.7">'+
       '<strong>X-Stage SMIS '+APP_VERSION_LABEL+'</strong><br>ระบบสารสนเทศเพื่อการบริหารสถานศึกษา<br><span lang="en">School Management Information System</span><br>พัฒนาโดย นายไพรัช อินควรชุม · X-Stage<br>© 2026'+
     '</footer>'+
