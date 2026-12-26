@@ -1,13 +1,13 @@
-const CACHE_NAME="eduspace-shell-v0.20.4";
+const CACHE_NAME="eduspace-shell-v0.20.5";
 const SHELL=[
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./VERSION",
   "./assets/icon.svg",
-  "./assets/css/app.css?v=0.20.4",
-  "./assets/js/app.js?v=0.20.4",
-  "./assets/js/version.js?v=0.20.4",
+  "./assets/css/app.css?v=0.20.5",
+  "./assets/js/app.js?v=0.20.5",
+  "./assets/js/version.js?v=0.20.5",
   "./assets/js/supabase.js?v=20260927-2",
   "./assets/js/config.js"
 ];
