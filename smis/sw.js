@@ -1,17 +1,21 @@
-const CACHE_NAME="smis-shell-v0.21.1-smis211";
+const CACHE_NAME="smis-shell-v0.21.2-smis212";
 const SHELL=[
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./VERSION",
-  "./assets/icon.svg?v=smis211",
-  "./assets/smis-180.png?v=smis211",
-  "./assets/smis-192.png?v=smis211",
-  "./assets/smis-512.png?v=smis211",
-  "./assets/css/smis.css?v=0.21.1",
-  "./assets/css/app.css?v=0.21.1",
-  "./assets/js/app.js?v=0.21.1",
-  "./assets/js/version.js?v=0.21.1",
+  "./assets/brand/logo.svg?v=smis212",
+  "./assets/brand/logo-reverse.svg?v=smis212",
+  "./assets/brand/wordmark.svg?v=smis212",
+  "./assets/brand/wordmark-reverse.svg?v=smis212",
+  "./assets/icon.svg?v=smis212",
+  "./assets/smis-180.png?v=smis212",
+  "./assets/smis-192.png?v=smis212",
+  "./assets/smis-512.png?v=smis212",
+  "./assets/css/smis.css?v=0.21.2",
+  "./assets/css/app.css?v=0.21.2",
+  "./assets/js/app.js?v=0.21.2",
+  "./assets/js/version.js?v=0.21.2",
   "./assets/js/supabase.js?v=20260927-2",
   "./assets/js/config.js"
 ];
@@ -57,6 +61,7 @@ self.addEventListener("fetch",event=>{
 
   const isFreshnessCritical=
     url.pathname.endsWith("/VERSION")||
+    url.pathname.endsWith("/manifest.webmanifest")||
     url.pathname.endsWith("/index.html")||
     url.pathname.endsWith("/assets/js/app.js")||
     url.pathname.endsWith("/assets/js/version.js")||

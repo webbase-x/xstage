@@ -1,6 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="X-Stage SMIS">
-  <rect width="512" height="512" rx="106" fill="#103B73"/>
-  <path fill="#13E1F2" d="M116 150 256 72 396 150V188L256 114 116 188Z"/>
-  <path fill="#fff" d="M390 245H327Q327 223 304 223H201C169 223 169 268 201 268H310C417 268 417 423 310 423H190Q115 423 115 345H179Q179 371 202 371H302C335 371 335 321 302 321H193C91 321 91 175 193 175H314Q390 175 390 245Z"/>
-  <circle cx="364" cy="398" r="33" fill="#FBBF24"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="name">
+<title id="name">X-Stage SMIS</title>
+
+<rect width="512" height="512" fill="#fff"/><g transform="translate(102.4 64) scale(.768)"><g id="school-data" fill="#0B3769">
+ <path d="M0 146 200 0 400 146H326L200 53 74 146Z"/>
+ <path d="M169 94h26v26h-26z M205 94h26v26h-26z M169 130h26v26h-26z M205 130h26v26h-26z"/>
+ <path d="M30 187 130 126V165L257 223 214 248A39 39 0 0 0 162 247L110 282 30 244Z"/>
+ <path d="M99 413 297 304 347 330V392L153 500Z"/>
+ <path fill="#049BE5" d="M14 353 150 289A39 39 0 0 0 221 259L281 221V187L261 181 348 156 366 243 342 226V254L88 392 215 465 153 500 14 422Z"/>
+ <circle cx="187" cy="277" r="24.5" fill="#FFB414"/>
+</g></g>
 </svg>

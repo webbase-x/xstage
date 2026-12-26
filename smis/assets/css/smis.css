@@ -2,36 +2,37 @@
   --bg:#f1f5f9; --primary:#105998; --primary-strong:#103b73;
   --primary-soft:#e7f4ff; --smis-gold:#fbbf24; --smis-sky:#0ea5e9;
 }
-#boot-screen .boot-logo {background:transparent}
 #boot-screen .boot-progress i {background:linear-gradient(90deg,#103b73,#0ea5e9)}
-.lockup .lk-n {letter-spacing:.035em;font-size:26px!important;font-weight:900}
-.lockup .lk-v {font-size:10px!important;opacity:.9}
 .auth-hero {
   background:radial-gradient(ellipse at 105% 100%,#0074a4,transparent 60%),
     linear-gradient(150deg,#09274d,#103b73 70%);
-  padding:clamp(32px,5vw,80px);
+  padding:clamp(24px,4vh,52px) clamp(30px,5vw,80px);justify-content:center;
 }
-.auth-hero-inner {width:100%}
-.hero-brand>span,.brand-mark {box-shadow:0 0 0 1px #ffffff40;border-radius:21%}
-.hero-kicker {letter-spacing:.09em;text-transform:uppercase;color:#a6e5ff;font-size:12px}
-.auth-hero h1 .system-name-responsive {line-height:1.28}
-.hero-copy strong {color:#fff;font-size:1.06em}
-.hero-copy {border-left:4px solid var(--smis-gold);padding-left:16px}
-.hero-points {grid-template-columns:1fr;gap:14px;margin-top:30px}
+.auth-hero-inner {width:100%;max-width:470px;text-align:center}
+.hero-kicker {letter-spacing:.09em;text-transform:uppercase;color:#a6e5ff;font-size:12px;margin-bottom:14px}
+.smis-a11y {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.smis-logo img,.sidebar .brand img {display:block;width:100%;height:auto}
+.auth-hero .smis-logo {width:min(100%,clamp(350px,48vh,448px));margin:0 auto;line-height:1}
+.hero-copy {color:#dcecff;font-size:15px;line-height:1.4;margin:0}
+.hero-points {grid-template-columns:1fr;gap:14px;width:min(100%,370px);margin:24px auto 0;padding-top:22px;border-top:1px solid #ffffff30;text-align:left}
 .hero-points>div {display:grid;grid-template-columns:40px 1fr;column-gap:16px;align-items:center;background:none;border:0;padding:0;backdrop-filter:none}
 .hero-points span {grid-row:span 2;display:grid;place-items:center;height:40px;background:#ffffff12;border-radius:12px;color:#ffda75}
 .hero-points strong {margin:0;font-size:16px}
 .hero-points small {color:#daeeff;font-size:14px}
 .auth-panel {background:#f1f5f9}
 .auth-card {background:white;border:1px solid #dbe5ef;box-shadow:0 14px 40px #103b7310}
-.auth-mobile-brand,.boot-brand,#signin-form h2 {color:#103b73}
-.smis-mobile-copy {display:none}
+#signin-form h2 {color:#103b73}
+.smis-mobile-logo {display:none}
+.auth-footer [data-app-version] {white-space:nowrap}
 .sidebar {background:#103b73}
+.sidebar .brand {gap:10px}
+.sidebar .brand img {width:134px;min-width:0;flex-shrink:1}
+.sidebar .brand [data-app-version] {font-size:11px;color:#c8e7ff;white-space:nowrap}
+.sidebar .brand .sidebar-close {flex-shrink:0}
 .sidebar .nav-list a.active {background:#dff3ff;color:#103b73;box-shadow:inset 4px 0 var(--smis-gold)}
 .primary-btn:not(:disabled) {background:#fbbf24;color:#102a46;border-color:#f59e0b;box-shadow:0 3px 8px #a667001a}
 .primary-btn:not(:disabled):hover {background:#f59e0b;color:#102a46}
 .primary-btn:focus-visible {outline:3px solid #0ea5e9;outline-offset:3px}
 @media(max-width:960px) {
-  .smis-mobile-copy {display:block;text-align:center;font-size:14px;color:#105998;margin:0 0 18px}
-  .auth-mobile-brand {margin-bottom:6px}
+  .smis-mobile-logo {display:block;width:min(100%,280px);margin:0 auto 14px;line-height:1}
 }
