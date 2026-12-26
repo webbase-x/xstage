@@ -1,11 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="X-Stage EduSpace">
   <rect width="512" height="512" rx="108" fill="#102A56"/>
-  <g fill="#fff">
-    <path d="M78 222 256 82 434 222V249H398V267H384V401H414V425H98V401H128V267H114V249H78Z"/>
-    <path fill="#102A56" d="M120 227 256 121 392 227H368L256 140 144 227ZM148 249H364V401H148Z"/>
-    <circle cx="256" cy="200" r="25" fill="#102A56"/>
-    <path fill="#00DFF4" d="M148 327H210V401H148Z"/>
-    <path fill="#34AFF9" d="M225 296H287V401H225Z"/>
-    <path fill="#FFC60A" d="M302 264H364V401H302Z"/>
+  <path fill="#fff" d="M230 190V87Q230 66 251 66H374L418 111V190Z"/>
+  <path stroke="#102A56" stroke-width="15" stroke-linecap="round" d="M263 105H362M263 145H385"/>
+  <path fill="#13E1F2" d="M60 409V145Q60 111 94 111H172Q190 111 200 130L228 182H415Q452 182 452 219V409Q452 447 414 447H98Q60 447 60 409Z"/>
+  <g fill="#102A56">
+    <path d="M95 268 186 210 277 268Q289 282 272 285H100Q83 282 95 268ZM111 296H145V356H111ZM169 296H203V356H169ZM227 296H261V356H227Z"/>
+    <circle cx="186" cy="253" r="14" fill="#13E1F2"/>
+    <rect x="94" y="350" width="180" height="21" rx="10"/>
+    <path d="M96 153Q130 122 164 153M111 169Q130 151 149 169" fill="none" stroke="#102A56" stroke-width="11" stroke-linecap="round"/>
+    <circle cx="130" cy="184" r="7"/>
+  </g>
+  <path fill="#FFCA15" stroke="#102A56" stroke-width="7" stroke-linejoin="round" d="M254 403 381 254 363 239 430 224 423 294 401 274 274 420Z"/>
+  <g fill="#fff" stroke="#102A56" stroke-width="13">
+    <circle cx="265" cy="410" r="21"/>
+    <circle cx="347" cy="315" r="21"/>
   </g>
 </svg>
