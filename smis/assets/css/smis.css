@@ -79,3 +79,9 @@
 #auth-screen .auth-footer>span {display:block}
 #auth-screen .auth-footer>.smis-footer-en {display:none}
 @media (max-width:960px) {#auth-screen .auth-footer>.smis-footer-en {display:block}}
+/* หน้าเข้าสู่ระบบบนมือถือ: ตรึงเต็มจอ ไม่ให้ลากเด้งขึ้นลง เลื่อนได้เฉพาะเมื่อเนื้อหาสูงกว่าจอ */
+@media (max-width:960px) {
+  html:has(#auth-screen:not(.hidden)),html:has(#auth-screen:not(.hidden)) body {height:100%;overflow:hidden;overscroll-behavior:none}
+  #auth-screen:not(.hidden) {position:fixed;inset:0;display:block;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:none;background:#f1f5f9}
+  #auth-screen .auth-panel {min-height:100%}
+}
