@@ -173,3 +173,6 @@
   .setup-progress .setup-step>div {flex:1;min-width:0}
   .setup-progress .setup-step>.pill {margin:0;flex-shrink:0}
 }
+@media (max-width:760px) {
+  .setup-progress .setup-step>span.pill {width:auto;min-width:max-content;height:auto;padding:4px 10px;display:inline-block;white-space:nowrap;border-radius:999px;grid-column:auto}
+}
