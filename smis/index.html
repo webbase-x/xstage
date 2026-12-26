@@ -33,15 +33,15 @@
     @keyframes boot-pulse{0%{box-shadow:0 0 0 0 rgba(46,144,250,.28)}70%{box-shadow:0 0 0 8px rgba(46,144,250,0)}100%{box-shadow:0 0 0 0 rgba(46,144,250,0)}}
     @media(prefers-reduced-motion:reduce){#boot-screen .boot-pulse{animation:none}#boot-screen .boot-progress>i{transition:none}}
   </style>
-  <link rel="stylesheet" href="./assets/css/app.css?v=0.21.2">
-  <link rel="stylesheet" href="./assets/css/smis.css?v=0.21.2">
+  <link rel="stylesheet" href="./assets/css/app.css?v=0.21.3">
+  <link rel="stylesheet" href="./assets/css/smis.css?v=0.21.3">
 </head>
 <body>
   <a class="skip-link" href="#main">ข้ามไปยังเนื้อหาหลัก</a>
   <div id="boot-screen" class="boot-screen" aria-live="polite" aria-busy="true">
     <div class="boot-shell">
       <img class="boot-signature" fetchpriority="high" src="./assets/brand/logo.svg?v=smis212" alt="X-Stage SMIS ระบบสารสนเทศเพื่อการบริหารสถานศึกษา" width="1200" height="960">
-      <span class="boot-version" data-app-version>v0.21.2</span>
+      <span class="boot-version" data-app-version>v0.21.3</span>
       <div class="boot-status-card">
         <div class="boot-status-row"><span class="boot-pulse" aria-hidden="true"></span><span class="boot-status" data-boot-status>กำลังเตรียมระบบ...</span></div>
         <div class="boot-progress" aria-hidden="true"><i></i></div>
@@ -89,7 +89,7 @@
         <div id="personnel-join-screen" class="auth-form hidden"></div>
 
       </div>
-      <p class="auth-footer">© 2026 X-Stage SMIS <span data-app-version>v0.21.2</span> · Developed by X-Stage</p>
+      <p class="auth-footer">© 2026 X-Stage SMIS <span data-app-version>v0.21.3</span> · Developed by X-Stage</p>
     </div>
   </section>
 
@@ -97,7 +97,7 @@
     <aside class="sidebar" id="sidebar" aria-label="เมนูหลัก">
       <div class="brand">
         <img src="./assets/brand/wordmark-reverse.svg?v=smis212" alt="X-Stage SMIS" width="1172" height="508">
-        <span data-app-version>v0.21.2</span>
+        <span data-app-version>v0.21.3</span>
         <button class="icon-btn sidebar-close" type="button" data-sidebar-close aria-label="ปิดเมนู">×</button>
       </div>
       <div class="tenant-card"><span class="tenant-label">บริบทที่กำลังใช้งาน</span><select id="tenant-select" class="tenant-select" aria-label="เลือกสถานศึกษา"><option value="">ยังไม่มีสิทธิ์สถานศึกษา</option></select></div>
@@ -122,7 +122,7 @@
     <div class="page">
       <header class="topbar">
         <div class="topbar-start"><button class="icon-btn mobile-menu" type="button" data-sidebar-open aria-label="เปิดเมนู">☰</button><div><p class="eyebrow"><span class="system-name-responsive"><span>ระบบสารสนเทศ</span><span>เพื่อการบริหารสถานศึกษา</span></span></p><h1 data-page-title>ภาพรวมระบบ</h1></div></div>
-        <div class="topbar-actions"><button class="icon-btn topbar-refresh" type="button" data-manual-refresh aria-label="รีเฟรชข้อมูลและโหลดระบบล่าสุด" title="รีเฟรช">⟳</button><span class="topbar-version" data-app-version aria-label="รุ่นระบบ">v0.21.2</span><div class="view-switch hidden" data-view-switch><button type="button" data-view-mode="user">มุมมองผู้ใช้</button><button type="button" data-view-mode="admin">Admin</button></div><button class="profile-btn" type="button" aria-label="เปิดโปรไฟล์ของฉัน" title="โปรไฟล์ของฉัน"><span class="avatar" data-avatar>ผู้</span><span class="profile-copy"><strong data-profile-name>ผู้ใช้งาน</strong><small data-profile-role>กำลังตรวจสอบสิทธิ์</small></span></button></div>
+        <div class="topbar-actions"><button class="icon-btn topbar-refresh" type="button" data-manual-refresh aria-label="รีเฟรชข้อมูลและโหลดระบบล่าสุด" title="รีเฟรช">⟳</button><span class="topbar-version" data-app-version aria-label="รุ่นระบบ">v0.21.3</span><div class="view-switch hidden" data-view-switch><button type="button" data-view-mode="user">มุมมองผู้ใช้</button><button type="button" data-view-mode="admin">Admin</button></div><button class="profile-btn" type="button" aria-label="เปิดโปรไฟล์ของฉัน" title="โปรไฟล์ของฉัน"><span class="avatar" data-avatar>ผู้</span><span class="profile-copy"><strong data-profile-name>ผู้ใช้งาน</strong><small data-profile-role>กำลังตรวจสอบสิทธิ์</small></span></button></div>
       </header>
       <main id="main" class="content" tabindex="-1"></main>
     </div>
@@ -131,7 +131,7 @@
 
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script type="module" src="./assets/js/app.js?v=0.21.2"></script>
+  <script type="module" src="./assets/js/app.js?v=0.21.3"></script>
 
   <script>
     window.setTimeout(function(){

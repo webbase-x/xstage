@@ -1,4 +1,4 @@
-const CACHE_NAME="smis-shell-v0.21.2-smis212";
+const CACHE_NAME="smis-shell-v0.21.3-smis212";
 const SHELL=[
   "./",
   "./index.html",
@@ -12,10 +12,10 @@ const SHELL=[
   "./assets/smis-180.png?v=smis212",
   "./assets/smis-192.png?v=smis212",
   "./assets/smis-512.png?v=smis212",
-  "./assets/css/smis.css?v=0.21.2",
-  "./assets/css/app.css?v=0.21.2",
-  "./assets/js/app.js?v=0.21.2",
-  "./assets/js/version.js?v=0.21.2",
+  "./assets/css/smis.css?v=0.21.3",
+  "./assets/css/app.css?v=0.21.3",
+  "./assets/js/app.js?v=0.21.3",
+  "./assets/js/version.js?v=0.21.3",
   "./assets/js/supabase.js?v=20260927-2",
   "./assets/js/config.js"
 ];
