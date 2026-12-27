@@ -292,3 +292,12 @@ test("join request matches one registry person by name",()=>{
   assert.equal(a.matchRegistryPerson({first_name_th:"สมชาย",last_name_th:"ใจดี"},people).id,"1");
   assert.equal(a.matchRegistryPerson({first_name_th:"ไม่มี",last_name_th:"ชื่อ"},people),null);
 });
+
+test("attendance summary flags students below 80 percent and lists months",()=>{
+  const a=app(),x={recorded:10,absent:2,on_leave:1,sick:0,late:3};
+  assert.equal(a.attendanceRate(x),70);
+  assert.equal(a.attendanceLow(x),true);
+  assert.equal(a.attendanceLow({...x,on_leave:0}),false);
+  assert.equal(a.attendanceRate({recorded:0,absent:0,on_leave:0,sick:0}),null);
+  assert.deepEqual(Array.from(a.attendanceMonths("2026-09-18","2026-12-27")),["2026-09","2026-10","2026-11","2026-12"]);
+});

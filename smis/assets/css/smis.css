@@ -385,3 +385,33 @@ button.att-tile:disabled {opacity:1;cursor:default}
 .att-push {display:grid;gap:8px;margin-top:14px}
 .att-push p {margin:0;color:var(--muted);font-size:14px}
 .att-push-actions {display:flex;gap:8px}
+.att-holiday {margin:10px 0;padding:14px;border-radius:12px;background:#eff6ff}
+.att-holiday strong {display:block;font-size:18px}
+.att-tools {display:flex;gap:8px;margin-top:12px}
+.att-tools > * {flex:1;text-align:center;text-decoration:none}
+.att-report-controls label {display:grid;gap:6px;margin-bottom:10px;font-weight:700}
+.att-note {color:var(--muted);font-size:13px}
+.att-sheet {margin-top:12px;overflow-x:auto}
+.att-sheet h3, .att-sheet p {margin:0 0 4px}
+.att-sheet table {width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+.att-sheet th, .att-sheet td {border:1px solid var(--line);padding:5px 3px;text-align:center}
+.att-sheet td:nth-child(2) {text-align:left}
+.att-sheet tr.is-low td {background:#fef3f2;color:#b42318;font-weight:700}
+.att-sign {display:none}
+@media print {
+  body * {visibility:hidden}
+  .att-sheet, .att-sheet * {visibility:visible}
+  .att-report-controls, .att-banner {display:none !important}
+  .att-sheet {border:0;box-shadow:none;break-after:page;overflow:visible}
+  .att-sheet table {font-size:11pt}
+  .att-sheet th, .att-sheet td {border-color:#000;color:#000 !important;background:#fff !important}
+  .att-sign {display:block;margin-top:28px;text-align:right}
+}
+.att-sheet table {min-width:0;table-layout:auto}
+.att-sheet th, .att-sheet td {white-space:normal;text-transform:none;letter-spacing:0}
+.att-sheet td:not(:nth-child(2)), .att-sheet th:not(:nth-child(2)) {width:1%;padding:5px 2px}
+.att-sheet td:nth-child(2) {padding:5px 4px}
+@media (max-width:480px) {.att-sheet {padding-left:8px;padding-right:8px} .att-sheet table {font-size:12px}}
+@media print {.att-sheet table {min-width:0;width:100%}}
+.att-sheet th:not(:nth-child(2)), .att-sheet td:not(:nth-child(2)) {white-space:nowrap;word-break:keep-all;overflow-wrap:normal}
+.att-sheet th:first-child {font-size:10px}
