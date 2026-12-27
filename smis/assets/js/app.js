@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.43";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.44";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:""},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -3599,7 +3599,7 @@ async function attendanceHtml(){
     const data=await attendanceRpc("lao_attendance_room",{p_date:date,p_grade_level:target.grade,p_classroom:target.room});
     const delegation=await attendanceRpc("lao_attendance_delegation",{p_grade_level:target.grade,p_classroom:target.room}).catch(()=>null);
     state.attendanceDelegation={target,info:delegation};
-    return attendanceRoomHtml(date,target,data?.students||[],data||{})+attendanceDelegationHtml(delegation);
+    return attendanceRoomHtml(date,target,data?.students||[],data||{},delegation);
   }
   const data=await attendanceRpc("lao_attendance_overview",{p_date:date});
   state.attendanceSnapshot=JSON.stringify(data);
@@ -3682,19 +3682,28 @@ function attendanceShortDate(iso){
 function attendancePeriodLabel(from,to){
   return from===to?attendanceShortDate(from):attendanceShortDate(from)+" – "+attendanceShortDate(to);
 }
-function attendanceDelegationHtml(info){
+const ATTENDANCE_SHARE_ICON='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
+function attendanceDelegationHtml(info,open){
   if(!info)return "";
-  const items=(info.items||[]).map(x=>'<li><span><strong>'+esc(x.name)+'</strong><small>'+esc(attendancePeriodLabel(x.starts_on,x.ends_on))+'</small></span>'+(x.can_revoke?'<button type="button" class="secondary-btn" data-att-revoke="'+esc(x.id)+'">ยกเลิก</button>':"")+'</li>').join("");
+  const items=(info.items||[]).map(x=>'<li><span><strong>'+esc(x.name)+'</strong><small>'+esc(attendancePeriodLabel(x.starts_on,x.ends_on))+'</small></span><span class="att-item-actions"><button type="button" class="secondary-btn" data-att-link>ส่งลิงก์</button>'+(x.can_revoke?'<button type="button" class="secondary-btn" data-att-revoke="'+esc(x.id)+'">ยกเลิก</button>':"")+'</span></li>').join("");
   if(!info.can_grant&&!items)return "";
   const teachers=info.teachers||[];
   const mode=(value,label,checked)=>'<label><input type="radio" name="att_mode" value="'+value+'"'+(checked?" checked":"")+'> '+label+'</label>';
   const form=!info.can_grant?"":!teachers.length?'<p>ยังไม่มีครูคนอื่นที่สมัครและอนุมัติแล้ว</p>':
-    '<form data-att-delegate><label>มอบให้<select name="personnel" required><option value="">เลือกครู</option>'+teachers.map(t=>'<option value="'+esc(t.personnel_id)+'">'+esc(t.name)+'</option>').join("")+'</select></label>'+
+    '<form data-att-delegate><label>ค้นชื่อครู<input type="search" data-att-search placeholder="พิมพ์ชื่อหรือนามสกุล" autocomplete="off"></label>'+
+    '<div class="att-people">'+teachers.map(t=>'<label><input type="radio" name="personnel" value="'+esc(t.personnel_id)+'"> <span>'+esc(t.name)+'</span></label>').join("")+'<p data-att-none hidden>ไม่พบชื่อ</p></div>'+
     (info.can_grant==="range"?'<div class="att-modes">'+mode("today","เฉพาะวันนี้",true)+mode("range","ช่วงวันที่")+(info.term_end?mode("term","ตลอดเทอม (ถึง "+esc(attendanceShortDate(info.term_end))+")"):"")+'</div>'+
       '<div class="att-range" data-att-range hidden><label>ตั้งแต่'+buddhistDateControlHtml("att_from",info.today)+'</label><label>ถึง'+buddhistDateControlHtml("att_to",info.today)+'</label></div>'
       :'<p>ครูในสายชั้นมอบหมายได้เฉพาะวันนี้</p>')+
     '<button type="submit" class="primary-btn">มอบหมาย</button></form>';
-  return '<section class="panel att-delegate"><details'+(items?" open":"")+'><summary>มอบหมายเช็กแทน</summary>'+(items?'<ul>'+items+'</ul>':"")+form+'</details></section>';
+  return '<section class="panel att-delegate" data-att-share-panel'+(open?"":" hidden")+'><strong>มอบหมายเช็กแทน</strong>'+(items?'<ul>'+items+'</ul>':"")+form+'</section>';
+}
+async function shareAttendanceLink(name){
+  const url=location.href,text="ฝากเช็กชื่อห้อง "+name+" (เปิดแล้วเข้าระบบด้วยบัญชีของคุณ)";
+  try{
+    if(navigator.share)await navigator.share({title:"เช็กชื่อห้อง "+name,text,url});
+    else{await navigator.clipboard.writeText(text+"\n"+url);toast("คัดลอกลิงก์แล้ว","success");}
+  }catch(err){if(err?.name!=="AbortError")toast("ส่งลิงก์ไม่สำเร็จ","error");}
 }
 function attendanceExportHtml(rooms,mine){
   const option=(value,label,selected)=>'<option value="'+esc(value)+'"'+(selected?" selected":"")+'>'+esc(label)+'</option>';
@@ -3705,7 +3714,8 @@ function attendanceExportHtml(rooms,mine){
     '<optgroup label="ห้อง">'+rooms.map(r=>option("r|"+r.grade_level+"|"+r.classroom,attendanceRoomName(r.grade_level,r.classroom),r===mine[0])).join("")+'</optgroup>'+
     '</select></label><button type="button" class="secondary-btn" data-att-export>ดาวน์โหลด Excel</button></section>';
 }
-function attendanceRoomHtml(date,target,students,info={}){
+function attendanceRoomHtml(date,target,students,info={},delegation=null){
+  const share=attendanceDelegationHtml(delegation,state.attendanceShareOpen===target.grade+"|"+target.room);
   const locked=info.can_edit===false;
   const key=[currentSchool().id,date,target.grade,target.room].join("|");
   const saved={};
@@ -3717,7 +3727,7 @@ function attendanceRoomHtml(date,target,students,info={}){
   const rows=students.map(x=>'<li class="att-row"><span class="att-no">'+esc(x.class_no||"-")+'</span><span class="att-name">'+esc(x.full_name)+'</span><span class="att-marks">'+
     Object.entries(ATTENDANCE_LABELS).map(([code,label])=>'<button type="button" data-att-mark="'+code+'" data-student="'+esc(x.student_id)+'" aria-pressed="'+(marks[x.student_id]===code)+'"'+(locked?" disabled":"")+'>'+label+'</button>').join("")+
     '</span></li>').join("");
-  return '<section class="panel att-head"><h2>ห้อง '+esc(attendanceRoomName(target.grade,target.room))+'</h2><p>'+esc(attendanceDateLabel(date))+'</p><p class="'+(recorded?"att-done":"att-todo")+'">'+(locked?"ดูได้อย่างเดียว · ต้องได้รับมอบหมายจากครูประจำชั้น ครูสายชั้น หรือผู้ดูแล":recorded?"บันทึกแล้ว แก้ไขได้":"ยังไม่เช็ก · ทุกคนเป็น “มา” แตะเฉพาะคนที่ไม่มาหรือมาสาย")+'</p>'+(info.recorded_by?'<p class="att-by">บันทึกโดย '+esc(info.recorded_by)+'</p>':'')+'</section>'+
+  return '<section class="panel att-head"><div class="att-room-title"><h2>ห้อง '+esc(attendanceRoomName(target.grade,target.room))+'</h2>'+(share?'<button type="button" class="att-share" data-att-share aria-label="มอบหมายเช็กแทน" aria-expanded="'+(state.attendanceShareOpen===target.grade+"|"+target.room)+'">'+ATTENDANCE_SHARE_ICON+'</button>':"")+'</div><p>'+esc(attendanceDateLabel(date))+'</p><p class="'+(recorded?"att-done":"att-todo")+'">'+(locked?"ดูได้อย่างเดียว · ต้องได้รับมอบหมายจากครูประจำชั้น ครูสายชั้น หรือผู้ดูแล":recorded?"บันทึกแล้ว แก้ไขได้":"ยังไม่เช็ก · ทุกคนเป็น “มา” แตะเฉพาะคนที่ไม่มาหรือมาสาย")+'</p>'+(info.recorded_by?'<p class="att-by">บันทึกโดย '+esc(info.recorded_by)+'</p>':'')+'</section>'+share+
     (students.length?'<ul class="att-list">'+rows+'</ul><div class="att-save"><span data-att-summary>'+attendanceSummary(marks,students.length)+'</span>'+(locked?'':'<button type="button" class="primary-btn" data-att-save>บันทึก</button>')+'</div>':'<section class="panel"><p>ไม่มีนักเรียนในห้องนี้ หรือคุณไม่ได้รับผิดชอบห้องนี้</p></section>');
 }
 function attendanceSummary(marks,total){
@@ -3769,19 +3779,36 @@ function bindAttendance(){
     await renderRoute();
   });
   const delegateForm=q("[data-att-delegate]");
+  q("[data-att-share]")?.addEventListener("click",e=>{
+    const panel=q("[data-att-share-panel]"),{target}=state.attendanceDelegation;
+    panel.hidden=!panel.hidden;
+    state.attendanceShareOpen=panel.hidden?null:target.grade+"|"+target.room;
+    e.currentTarget.setAttribute("aria-expanded",String(!panel.hidden));
+  });
+  qa("[data-att-link]").forEach(btn=>btn.addEventListener("click",()=>{
+    const {target}=state.attendanceDelegation;
+    shareAttendanceLink(attendanceRoomName(target.grade,target.room));
+  }));
+  q("[data-att-search]")?.addEventListener("input",e=>{
+    const term=e.target.value.trim().toLowerCase();
+    let found=0;
+    qa(".att-people label").forEach(label=>{label.hidden=!label.textContent.toLowerCase().includes(term);if(!label.hidden)found++;});
+    q("[data-att-none]").hidden=found>0;
+  });
   delegateForm?.addEventListener("change",e=>{
     if(e.target.name==="att_mode")q("[data-att-range]").hidden=e.target.value!=="range";
   });
   delegateForm?.addEventListener("submit",async e=>{
     e.preventDefault();
     const {target,info}=state.attendanceDelegation,form=new FormData(delegateForm),mode=form.get("att_mode")||"today";
+    if(!form.get("personnel")){toast("เลือกครูก่อน","error");return;}
     const from=mode==="range"?form.get("att_from"):info.today;
     const to=mode==="range"?form.get("att_to"):mode==="term"?info.term_end:info.today;
     if(!from||!to||to<from||from<info.today){toast("ช่วงวันที่ไม่ถูกต้อง เริ่มได้ตั้งแต่วันนี้","error");return;}
     const btn=q('button[type="submit"]',delegateForm);setBusy(btn,true,"กำลังบันทึก...");
     try{
       await attendanceRpc("lao_attendance_delegate",{p_grade_level:target.grade,p_classroom:target.room,p_personnel_id:form.get("personnel"),p_starts:from,p_ends:to});
-      toast("มอบหมายแล้ว","success");
+      toast("มอบหมายแล้ว กด “ส่งลิงก์” เพื่อแจ้งครู","success");
       await renderRoute();
     }catch(err){setBusy(btn,false);toast(err.message||String(err),"error");}
   });

@@ -344,8 +344,11 @@ details[data-tree][open] > summary::before {content:"▼"}
 .att-cal-grid button.is-today {border-color:#103b73}
 .att-cal-grid button[aria-pressed="true"] {background:#103b73;color:#fff;font-weight:700}
 .att-cal button:disabled {opacity:.3}
-.att-delegate {margin-bottom:96px}
-.att-delegate summary {cursor:pointer;font-weight:700}
+.att-delegate[hidden] {display:none}
+.att-room-title {display:flex;justify-content:space-between;align-items:center;gap:10px}
+.att-room-title h2 {margin:0;min-width:0}
+.att-share {flex:none;display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--line);border-radius:12px;background:#fff;color:#103b73}
+.att-share[aria-expanded="true"] {background:#103b73;color:#fff}
 .att-delegate ul {list-style:none;margin:10px 0;padding:0}
 .att-delegate li {display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
 .att-delegate li small {display:block;color:var(--muted)}
@@ -366,3 +369,9 @@ button.att-tile[aria-expanded="true"] {border-color:#103b73}
 .att-pending a {border-color:#103b73;font-weight:700}
 button.att-tile {align-content:start;height:100%;width:100%}
 button.att-tile:disabled {opacity:1;cursor:default}
+.att-item-actions {display:flex;gap:6px;flex:none}
+.att-people {max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.att-people label {display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.att-people label[hidden] {display:none}
+.att-people input {width:20px;height:20px;min-height:0;padding:0;flex:none}
+.att-people p {padding:0 12px}
