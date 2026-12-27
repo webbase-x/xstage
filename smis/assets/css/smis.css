@@ -249,3 +249,12 @@ details.lec-detail-section:not([open])>summary {margin-bottom:0;border-bottom:0;
 .student-holds li small {display:block;color:var(--muted)}
 .student-holds li p {margin:6px 0 8px;font-size:14px}
 .student-holds .hold-actions {display:flex;flex-wrap:wrap;gap:8px}
+
+/* สรุปก่อนนำเข้า และสำรองก่อนล้าง */
+.lec-diff ul {list-style:none;margin:8px 0 0;padding:0}
+.lec-diff li {border-bottom:1px solid #eaecf0;padding:8px 0}
+.lec-diff li > span, .lec-diff summary {display:flex;justify-content:space-between;gap:12px}
+.lec-diff li:has(> span) {display:flex;justify-content:space-between}
+.lec-diff summary {cursor:pointer}
+.lec-diff details small {display:block;padding:4px 0 0 12px;color:var(--muted)}
+.student-reset-backup {margin:12px 0}

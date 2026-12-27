@@ -262,3 +262,15 @@ test("dropped connection during import checks whether the file was saved",async(
   a.supabase={from:()=>query({error:{message:"offline"}})};
   assert.equal(await a.lecImportSaved("A","x"),null);
 });
+test("roster export makes one sheet per room and keeps student numbers as text",async()=>{
+  const sheets=[];let saved="";
+  const items=[{class_no:1,student_no:"00123",first_name_th:"ก",grade_level:"ประถมศึกษาปีที่ 1",classroom:"4",lec_presence_status:"present"},
+    {class_no:1,student_no:"9",first_name_th:"ข",grade_level:"อนุบาล 1",classroom:"1",lec_presence_status:"not_in_latest_lec"}];
+  const a=app();
+  a.supabase={rpc:async()=>({data:{items,total:2}})};
+  a.window.XLSX=a.XLSX={utils:{book_new:()=>({}),aoa_to_sheet:rows=>({rows}),book_append_sheet:(wb,ws,name)=>sheets.push([name,ws.rows])},writeFile:(wb,name)=>saved=name};
+  assert.equal(await a.exportStudentRoster("A",2569,2),2);
+  assert.deepEqual(sheets.map(s=>s[0]),["ป.1-4","อ.1-1"]);
+  assert.equal(sheets[0][1][1][1],"00123");
+  assert.equal(saved,"รายชื่อนักเรียน_2569_เทอม2.xlsx");
+});
