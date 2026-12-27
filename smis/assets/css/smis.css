@@ -185,3 +185,12 @@
   .filter-fold-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
   .student-filter-actions,.personnel-filter-actions {display:grid;grid-template-columns:1fr 1fr;gap:8px;grid-column:1/-1}
 }
+
+/* เมนูข้างแบ่งหมวด */
+.nav-list .nav-section {margin:12px 12px 2px;font-size:12px;font-weight:700;color:#9fc4ea}
+.nav-list .nav-section:first-child {margin-top:2px}
+.nav-list .nav-section.hidden {display:none}
+.school-source {display:grid;gap:8px;margin:12px 0 0}
+.school-source div {display:flex;justify-content:space-between;gap:12px}
+.school-source dt {color:var(--muted)}
+.school-source dd {margin:0;text-align:right;font-weight:600}

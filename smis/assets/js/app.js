@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.21";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.22";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:"",offset:0,limit:200},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -1300,6 +1300,8 @@ function refreshHeader(){
     item.classList.toggle("hidden",!(approvedFirstSchoolAdmin||schoolMode));
   });
 
+  qa("[data-platform-menu]").forEach(item=>item.classList.toggle("hidden",!adminMode));
+
   const usersLink=q('[data-route="users"]');
   if(usersLink)usersLink.classList.toggle("hidden",!(adminMode||(schoolMode&&schoolSetupReady())));
 
@@ -1321,24 +1323,21 @@ function refreshHeader(){
 
   const workAuthorityLink=q('[data-route="work-authorities"][data-work-authority-menu]');
   if(workAuthorityLink){
-    workAuthorityLink.classList.toggle("hidden",!(state.workAuthorityAccess&&state.workAuthorityAccess.can_view));
+    // หน้าบุคคลมีลิงก์นี้อยู่แล้ว เมนูข้างแสดงเฉพาะผู้ที่เข้าหน้าบุคคลไม่ได้
+    workAuthorityLink.classList.toggle("hidden",!(state.workAuthorityAccess&&state.workAuthorityAccess.can_view)||personnelGroupVisible);
   }
 
   const academicGroupVisible=hasAcademicGroupResponsibility();
-  const academicLinks=qa('[data-academic-menu]');
-  academicLinks.forEach(link=>link.classList.toggle("hidden",!academicGroupVisible));
-  const academicLink=q('[data-route="academics"][data-academic-menu]');
-  if(academicLink){
-    const badge=q("[data-academic-badge]",academicLink);
+  const academicGroup=q("[data-academic-group]");
+  if(academicGroup){
+    academicGroup.classList.toggle("hidden",!academicGroupVisible);
+    const badge=q("[data-academic-badge]",academicGroup);
     const attention=Number(state.academicWork&&state.academicWork.attention_count||0);
     if(badge){
       badge.textContent=String(attention);
       badge.classList.toggle("hidden",!(academicGroupVisible&&attention>0));
     }
   }
-
-  const academicGroup=q("[data-academic-group]");
-  if(academicGroup)academicGroup.classList.toggle("hidden",!academicGroupVisible);
 
   const teacherWorkLink=q('[data-route="teacher-work"][data-teacher-work-menu]');
   if(teacherWorkLink)teacherWorkLink.classList.toggle("hidden",!hasMyWorkWorkspace());
@@ -1357,6 +1356,13 @@ function refreshHeader(){
   if(nav&&state.isPlatformAdmin){
     nav.querySelectorAll("[data-full-admin]").forEach(item=>item.classList.toggle("hidden",!adminMode));
   }
+  qa("[data-nav-section]").forEach(head=>{
+    let visible=false;
+    for(let el=head.nextElementSibling;el&&!el.hasAttribute("data-nav-section");el=el.nextElementSibling){
+      if(!el.classList.contains("hidden"))visible=true;
+    }
+    head.classList.toggle("hidden",!visible);
+  });
 }
 
 function ensureAdminNavigation(){
@@ -1508,6 +1514,7 @@ function workspaceAppItems(unreadCount,pendingJoin,pendingTeaching,assessmentAtt
     routes:["#/teacher-work","#/academics/my-courses","#/assessment"],
     key:"teacher-work"
   });
+  if(canViewStudentDirectory())items.push({icon:"🎓",title:"นักเรียน",desc:"ค้นหาและดูข้อมูลนักเรียนตามสิทธิ์",route:"#/students",key:"students"});
   if(hasAcademicGroupResponsibility())items.push({
     icon:"📚",
     title:"กลุ่มบริหารงานวิชาการ",
@@ -1517,12 +1524,10 @@ function workspaceAppItems(unreadCount,pendingJoin,pendingTeaching,assessmentAtt
     key:"academic-group",
     badge:Number(pendingTeaching||0)+Number(assessmentAttention||0)
   });
-  if(canViewStudentDirectory())items.push({icon:"🎓",title:"นักเรียน",desc:"ค้นหาและดูข้อมูลนักเรียนตามสิทธิ์",route:"#/students",key:"students"});
   if(hasPersonnelGroupResponsibility())items.push({icon:"👥",title:"กลุ่มบริหารงานบุคคล",desc:"ข้อมูลกลางบุคลากร กรอบอัตรากำลัง การรับเข้า และงานอนุมัติ",route:"#/personnel",routes:["#/personnel"],key:"personnel",badge:Number(pendingJoin||0)});
-  if(schoolAdmin)items.push({icon:"🏛",title:"อปท. และสถานศึกษา",desc:"ข้อมูลโครงสร้างองค์กรและสถานศึกษาที่เกี่ยวข้อง",route:"#/organization",key:"organization"});
-  if(schoolAdmin&&schoolSetupReady())items.push({icon:"🔐",title:"ผู้ใช้และสิทธิ์",desc:"จัดการบัญชีและสิทธิ์ภายในโรงเรียน",route:"#/users",key:"users"});
-  if(schoolAdmin)items.push({icon:"⚙",title:"ตั้งค่าสถานศึกษา",desc:"ข้อมูลกลางและการเชื่อมบริการของโรงเรียน",route:"#/setup",key:"setup"});
   if(schoolAdmin)items.push({icon:"⬆",title:"นำเข้าข้อมูล LEC",desc:"อัปเดตข้อมูลต้นทางของสถานศึกษา",route:"#/lec",key:"lec"});
+  if(schoolAdmin)items.push({icon:"⚙",title:"ตั้งค่าสถานศึกษา",desc:"ข้อมูลกลางและการเชื่อมบริการของโรงเรียน",route:"#/setup",key:"setup"});
+  if(schoolAdmin&&schoolSetupReady())items.push({icon:"🔐",title:"ผู้ใช้และสิทธิ์",desc:"จัดการบัญชีและสิทธิ์ภายในโรงเรียน",route:"#/users",key:"users"});
   items.push({icon:"🔔",title:"การแจ้งเตือน",desc:"รายการที่เกี่ยวข้องกับบัญชีของฉัน",route:"#/notifications",key:"notifications",badge:Number(unreadCount||0)});
   items.push({icon:"🔑",title:"สิทธิ์ของฉัน",desc:"ดูสถานศึกษาและบทบาทที่ได้รับ",route:"#/membership",key:"membership"});
   return items.filter(item=>school||["profile","notifications","membership"].includes(item.key));
@@ -1727,7 +1732,6 @@ async function teacherWorkHtml(){
         teacherWorkDutyCard(dashIcon("edit"),"บันทึกคะแนนและผลการเรียน","ดำเนินการวัดผลตั้งแต่กิจกรรม/เครื่องมือ บันทึกคะแนน ตรวจคะแนนขาด จนส่งฝ่ายวิชาการ","#/assessment")+
       '</div></section>':'')+
     subjectGroupDashboardCardsHtml(subjectData||{})+
-    (hasHomeroom||hasTeaching?'<p class="teacher-soon"><strong>เร็ว ๆ นี้:</strong> '+[].concat(hasHomeroom?["เวลาเรียนประจำวัน","น้ำหนักและส่วนสูง","ข้อมูลดูแลนักเรียน"]:[],hasTeaching?["เวลาเรียนรายวิชา"]:[]).join(" · ")+'</p>':'')+
     (!hasAnyWork?'<section class="panel"><div class="empty-state compact-empty"><div class="empty-icon">✓</div><h3>ยังไม่มีงานที่ได้รับมอบหมาย</h3><p>เมื่อฝ่ายบุคคลแต่งตั้งครูประจำชั้น ฝ่ายวิชาการอนุมัติภาระงานสอน หรือมีงานกลุ่มสาระ ระบบจะแสดงที่หน้านี้อัตโนมัติ</p></div></section>':'')+
   '</section>';
 }
@@ -2237,6 +2241,17 @@ async function syncDriveFolderName(){
   if(routeName()==="setup")renderRoute();
 }
 
+// ข้อมูลต้นสังกัดจาก LEC (อ่านอย่างเดียว) แทนเมนู "อปท. และสถานศึกษา" ของผู้ดูแลโรงเรียน
+function schoolSourcePanelHtml(row){
+  if(!row)return "";
+  const org=row.lao_organizations&&row.lao_organizations.name_th||row.lec_organization_name_th||"-";
+  const area=[row.lec_district_name_th,row.lec_province_name_th].filter(Boolean).join(" · ")||"-";
+  const last=row.lec_synced_at?thaiDateTime(row.lec_synced_at):"ยังไม่เคยนำเข้า";
+  const item=(label,value)=>'<div><dt>'+label+'</dt><dd>'+esc(value)+'</dd></div>';
+  return '<section class="panel"><details class="setup-fold"><summary>ข้อมูลต้นสังกัด (จาก LEC)</summary><dl class="school-source">'+
+    item("อปท.",org)+item("สถานศึกษา",row.name_th||"-")+item("รหัส",row.code||"-")+item("พื้นที่",area)+item("นำเข้าล่าสุด",last)+
+  '</dl></details></section>';
+}
 async function setupHtml(){
   const school=currentSchool();
   if(isPlatformAdminMode()){
@@ -2246,9 +2261,10 @@ async function setupHtml(){
     return '<section class="panel"><div class="empty-state"><div class="empty-icon">🔒</div><h3>สำหรับ School Admin เท่านั้น</h3><p>ต้องมีสิทธิ์ผู้ดูแลสถานศึกษาและนำเข้า LEC สำเร็จก่อนตั้งค่าโรงเรียน</p></div></section>';
   }
 
-  const [setupRes,programRes]=await Promise.all([
+  const [setupRes,programRes,sourceRes]=await Promise.all([
     supabase.rpc("lao_ensure_school_settings",{p_school_id:school.id}),
-    supabase.rpc("lao_school_program_library",{p_school_id:school.id})
+    supabase.rpc("lao_school_program_library",{p_school_id:school.id}),
+    supabase.from("lao_schools").select("name_th,code,lec_synced_at,lec_province_name_th,lec_district_name_th,lec_organization_name_th,lao_organizations(name_th)").eq("id",school.id).maybeSingle()
   ]);
   if(setupRes.error)throw setupRes.error;
   if(programRes.error)throw programRes.error;
@@ -2267,6 +2283,7 @@ async function setupHtml(){
     '<article class="setup-step '+(s.drive_connected?"done":"")+'"><span>3</span><div><strong>Google Drive</strong><small>เชื่อมบัญชีและสร้างโฟลเดอร์หลัก '+root+'</small></div>'+status(s.drive_connected)+'</article>'+
     '<article class="setup-step '+(s.can_invite_users?"done":"")+'"><span>4</span><div><strong>เชิญผู้ใช้</strong><small>ปลดล็อกเมื่อขั้นตอนก่อนหน้าครบ</small></div>'+status(s.can_invite_users)+'</article>'+
   '</section>'+
+  schoolSourcePanelHtml(sourceRes&&sourceRes.data)+
   '<section class="content-grid"><article class="panel"><details class="setup-fold" '+(s.settings_ready?"":"open")+'><summary>ตั้งค่าพื้นฐาน (ภาษา เขตเวลา การมองเห็นไฟล์)</summary><div class="panel-head"><div><p class="eyebrow">ค่าการใช้งาน</p><h2>ตั้งค่าพื้นฐานของโรงเรียน</h2><p class="panel-sub">ข้อมูลชื่อโรงเรียน ที่อยู่ และข้อมูลทางราชการไม่แก้ที่หน้านี้ เพราะมาจาก LEC</p></div></div><form id="school-settings-form" class="form-grid compact-settings"><label class="field">เขตเวลา<select name="timezone"><option value="Asia/Bangkok" selected>ประเทศไทย (Asia/Bangkok)</option></select></label><label class="field">ภาษาหลัก<select name="locale"><option value="th-TH" '+(s.locale!=="en-US"?"selected":"")+'>ไทย</option><option value="en-US" '+(s.locale==="en-US"?"selected":"")+'>English</option></select></label><label class="field span-2">การมองเห็นไฟล์เริ่มต้น<select name="default_file_visibility"><option value="internal" '+(s.default_file_visibility==="internal"?"selected":"")+'>ภายในโรงเรียน</option><option value="private" '+(s.default_file_visibility==="private"?"selected":"")+'>เฉพาะผู้เกี่ยวข้อง</option><option value="public" '+(s.default_file_visibility==="public"?"selected":"")+'>สาธารณะ (เฉพาะไฟล์ที่อนุญาต)</option></select><small>สามารถกำหนดเป็นรายไฟล์ได้ภายหลัง</small></label><div class="span-2"><button class="primary-btn" type="submit">บันทึกการตั้งค่า</button></div></form></details></article>'+
   '<article class="panel drive-setup-card"><div class="panel-head"><div><p class="eyebrow">Google Drive</p><h2>พื้นที่จัดเก็บของสถานศึกษา</h2><p class="panel-sub">หนึ่งโรงเรียนเชื่อม Google Drive หนึ่งบัญชี/Shared Drive เพื่อเก็บไฟล์จริง ส่วน SMIS เก็บ metadata และสิทธิ์การเข้าถึง</p></div>'+status(s.drive_connected)+'</div><div class="drive-root-preview"><span class="drive-icon">▣</span><div><small>โฟลเดอร์หลักของระบบ</small><strong>'+root+'</strong><p>เมื่อเชื่อมสำเร็จ ระบบจะใช้โฟลเดอร์นี้เป็นราก และจะสร้างโฟลเดอร์ย่อยตามโมดูลเมื่อเปิดใช้งานในระยะต่อไป</p></div></div>'+(s.drive_connected?'<div class="drive-connected"><strong>'+esc(s.drive_account_email||"Google Drive")+'</strong><small>เชื่อมเมื่อ '+(s.drive_connected_at?thaiDateTime(s.drive_connected_at):"-")+'</small></div>':'<div class="notice warning"><strong>ยังไม่ได้เชื่อม Google Drive</strong><br>กด “เชื่อม Google Drive” เพื่อเลือกบัญชี Google ของสถานศึกษา ระบบจะขอสิทธิ์เฉพาะไฟล์ที่ SMIS สร้าง และสร้าง '+root+' อัตโนมัติ</div>')+(s.drive_connected?'<form class="drive-rename-form hidden" data-drive-rename-form><label class="field">ชื่อโฟลเดอร์ใหม่<input name="name" maxlength="100" required value="'+esc(folderName)+'"></label><div class="action-row"><button type="submit" class="primary-btn">บันทึกชื่อ</button><button type="button" class="secondary-btn" data-drive-rename-cancel>ยกเลิก</button></div></form>':'')+'<div class="action-row">'+(s.drive_connected?'<button class="secondary-btn" type="button" data-drive-refresh>ตรวจสอบสถานะอีกครั้ง</button><button class="secondary-btn" type="button" data-drive-connect data-reconnect>เชื่อมต่อใหม่</button><button class="secondary-btn" type="button" data-drive-rename>เปลี่ยนชื่อโฟลเดอร์</button>':'<button class="primary-btn" type="button" data-drive-connect>เชื่อม Google Drive</button>')+'</div></article></section>'+
   schoolProgramLibraryPanelHtml(programLibrary)+
@@ -11309,11 +11326,11 @@ function workMenuRowHtml(route,title,badge){
     (Number(badge||0)>0?'<b>'+Number(badge).toLocaleString("th-TH")+'</b>':'')+'<em aria-hidden="true">→</em></a>';
 }
 function workMenuHtml(groups,extraRows=""){
-  const open=groups.filter(g=>(g.apps||[]).length),soon=groups.filter(g=>g.planned);
+  // กลุ่มงานที่ยังไม่มีเมนูจะไม่แสดง จนกว่าจะทำเสร็จ
+  const open=groups.filter(g=>(g.apps||[]).length);
   return '<section class="work-menu">'+
     open.map(g=>'<div class="work-menu-group"><h3>'+esc(g.title)+'</h3><div class="work-menu-list">'+g.apps.map(a=>workMenuRowHtml(a.route,a.title,a.badge)).join("")+'</div></div>').join("")+
     (extraRows?'<div class="work-menu-list">'+extraRows+'</div>':'')+
-    (soon.length?'<p class="work-menu-soon"><strong>เร็ว ๆ นี้:</strong> '+soon.map(g=>esc(g.title)).join(" · ")+'</p>':'')+
   '</section>';
 }
 
@@ -11707,9 +11724,12 @@ async function renderRoute(){
   qa("[data-route]").forEach(a=>a.classList.toggle("active",a.dataset.route===route));
   const courseCurriculumRoute=route==="academics"&&(location.hash||"").startsWith("#/academics/my-courses");
   const teacherOperationalRoute=hasMyWorkWorkspace()&&(courseCurriculumRoute||route==="assessment"||route==="teacher-work");
-  if(courseCurriculumRoute){
-    const academicRoot=q('[data-route="academics"]');
-    if(academicRoot)academicRoot.classList.remove("active");
+  // เมนูวิชาการครอบคลุมหน้าย่อย ส่วนบุคลากรกับบุคคลแยกตามที่อยู่หน้า
+  if(route==="academics"&&!teacherOperationalRoute)q("[data-academic-group]")?.classList.add("active");
+  if(route==="personnel"){
+    const registry=(location.hash||"").startsWith("#/personnel/registry");
+    q('.nav-list a[href="#/personnel/registry"]')?.classList.toggle("active",registry);
+    q('.nav-list a[href="#/personnel"]')?.classList.toggle("active",!registry);
   }
   const teacherWorkNav=q('[data-route="teacher-work"]');
   if(teacherWorkNav&&teacherOperationalRoute)teacherWorkNav.classList.add("active");
