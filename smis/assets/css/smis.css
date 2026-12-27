@@ -194,3 +194,10 @@
 .school-source div {display:flex;justify-content:space-between;gap:12px}
 .school-source dt {color:var(--muted)}
 .school-source dd {margin:0;text-align:right;font-weight:600}
+
+/* ส่วนข้อมูลต้นทางในหน้านักเรียน พับไว้จนกว่าจะกดเปิด */
+details.lec-detail-section>summary.lec-section-head {cursor:pointer;list-style:none;align-items:center;justify-content:space-between}
+details.lec-detail-section>summary::-webkit-details-marker {display:none}
+details.lec-detail-section>summary::after {content:"▸";font-size:18px;color:var(--muted)}
+details.lec-detail-section[open]>summary::after {content:"▾"}
+details.lec-detail-section:not([open])>summary {margin-bottom:0;border-bottom:0;padding-bottom:0}
