@@ -64,6 +64,11 @@ export function navigation(data,page) {
   const keys=Object.keys(pages).filter(k=>canOpen(data,k));
   return keys.map(k=>btn('go',pages[k][1],pages[k][0],check(page,k),'data-page="'+k+'"'+(k===page?' aria-current="page"':''))).join('');
 }
+function newIp(d){
+  const h=d.hub;
+  if(!admin(d)||!h?.enabled||h.online||!h.pending)return '';
+  return box('เครื่องสแกนเปลี่ยน IP','<div class="textblock"><p>IP ปัจจุบันของเครื่องสแกน <strong>'+e(h.pending)+'</strong> รออนุมัติ</p><p class="hint">เปิดแอปบน Wi-Fi โรงเรียน ระบบจะอนุมัติให้อัตโนมัติ หรือกดอนุมัติเมื่อยืนยันแล้วว่าเป็น IP ของโรงเรียน</p>'+btn('approve-ip','อนุมัติ IP นี้','check','primary')+'</div>');
+}
 function heading(title,sub,tool=''){
   return '<div class="title row"><div><h1>'+e(title)+'</h1><p class="muted">'+sub+'</p></div><div class="buttons">'+tool+'</div></div>';
 }
@@ -156,7 +161,7 @@ function overview(d,s,rows) {
   const except=rows.filter(x=>x.kind==='except').length;
   return heading('การลงเวลารายวัน',thai(d.from,'full'),(s.day!==d.today?btn('today','วันนี้','','quiet'):'')+dateNav(s))+
     '<div class="line summary-line">'+hub(d)+'<small>อัปเดต '+thai(s.sync,'clock')+' น.</small>'+
-    (canSeeGaps(d)?btn('go','ผู้ไม่มีข้อมูลการลงเวลา','users','link','data-page="gaps"'):'')+'</div>'+
+    (canSeeGaps(d)?btn('go','ผู้ไม่มีข้อมูลการลงเวลา','users','link','data-page="gaps"'):'')+'</div>'+newIp(d)+
     stats(rows,s)+printHeading(d,'บัญชีลงเวลา '+thai(d.from,'full'))+
     box('รายการลงเวลา',find(s,[['','ทุกสถานะ'],...Object.entries(states),['late','มาสาย'],['early','กลับก่อนเวลา']])+
       '<div class="results">'+scanStrip(d,s,selected)+times(d,selected)+'</div>',
@@ -264,7 +269,7 @@ function device(d){
     '<div class="stats"><div><strong>'+d.scans.length+'</strong><span>รายการที่รับล่าสุด</span></div><div><strong>'+flagged.length+'</strong><span>รายการต้องตรวจสอบ</span></div></div>'+
     (flagged.length?'<p class="warning" role="status">พบรายการที่ต้องตรวจสอบ '+flagged.length+' รายการ กรุณาตรวจ PIN และทะเบียนบุคลากร แล้วเทียบกับเวลาในภาพรวมก่อนแก้ไข</p>':'<p class="success" role="status">ไม่พบรายการที่ถูกทำเครื่องหมายว่าต้องตรวจสอบในชุดข้อมูลล่าสุด</p>')+
     '<p class="hint">ตัวเลขนี้อ้างอิงเฉพาะประวัติสแกนล่าสุดที่เซิร์ฟเวอร์ส่งมา ไม่ใช่การยืนยันว่าทุกรายการในเครื่องถูกบันทึกลงทะเบียนเวลาแล้ว</p>');
-  return heading('เครื่องสแกน','Cloud ADMS · รับข้อมูลตรงจากเครื่องโดยไม่ต้องเปิดคอมพิวเตอร์',btn('hub','จัดการเครื่องสแกน','device','primary'))+cards+health+
+  return heading('เครื่องสแกน','Cloud ADMS · รับข้อมูลตรงจากเครื่องโดยไม่ต้องเปิดคอมพิวเตอร์',btn('hub','จัดการเครื่องสแกน','device','primary'))+newIp(d)+cards+health+
     box('ประวัติสแกนล่าสุด',table(['วันและเวลา','PIN','ชื่อบุคลากร','ผลการรับ'],scanRows,'ยังไม่มีรายการจากเครื่องนี้'),'<small>สูงสุด 30 รายการ</small>')+
     '<p class="hint">รายการที่ต้องตรวจสอบยังคงเวลาเดิมไว้ ตรวจเทียบได้ที่ภาพรวมรายวัน · รายงานฉบับเต็มใช้ข้อมูลจากทะเบียนลงเวลา</p>';
 }
