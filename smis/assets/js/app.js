@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.28";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.29";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:"",offset:0,limit:200},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -3251,9 +3251,29 @@ function finishLecImportProgress(success,message){
     state.lecImporting=false;
   }
 }
+// กันหน้าจอดับระหว่างนำเข้า (เฉพาะเครื่องที่รองรับ)
+async function holdScreenAwake(){
+  try{return await navigator.wakeLock.request("screen");}catch(_){return null;}
+}
+// การเชื่อมต่อหลุด: ถามฐานข้อมูลว่าไฟล์นี้บันทึกแล้วหรือยัง คืน null เมื่อยังตรวจไม่ได้
+async function lecImportSaved(schoolId,sha256){
+  let answer=null;
+  for(let i=0;i<5;i++){
+    await new Promise(done=>setTimeout(done,3000));
+    try{
+      const res=await supabase.from("lao_lec_import_batches").select("id")
+        .eq("school_id",schoolId).eq("source_file_sha256",sha256).eq("status","completed").limit(1);
+      if(!res.error){
+        if(res.data?.length)return true;
+        answer=false;
+      }
+    }catch(_){}
+  }
+  return answer;
+}
 function beginLecEstimatedProgress(){
   let value=18;
-  updateLecImportProgress(value,"กำลังส่งข้อมูล...","ส่งข้อมูลนักเรียนและข้อมูลสถานศึกษาไปยังระบบ");
+  updateLecImportProgress(value,"กำลังส่งข้อมูล...","อย่าเพิ่งสลับหรือปิดแอป จนกว่าจะเสร็จ");
   return setInterval(()=>{
     if(!state.lecImporting)return;
     if(value<62)value+=Math.max(1,Math.round((62-value)*0.12));
@@ -3336,6 +3356,7 @@ function bindLec(){
       p_header_map:p.headerMap,p_metadata:{...p.metadata,...(p.schoolResolution?{school_resolution:p.schoolResolution}:{})},p_rows:p.rows
     };
     let committed=false;
+    const screenLock=await holdScreenAwake();
     try{
       updateLecImportProgress(20,"กำลังนำเข้าข้อมูล...","โปรดรอการตอบกลับจากฐานข้อมูล");
       const res=await supabase.rpc(rpcName,rpcArgs);
@@ -3355,7 +3376,22 @@ function bindLec(){
       else await renderRoute();
     }catch(error){
       if(!committed){
-        toast(error.message||String(error),"error");
+        // มีรหัสข้อผิดพลาด = ฐานข้อมูลปฏิเสธ · ไม่มีรหัส = การเชื่อมต่อหลุด ต้องตรวจผล
+        let saved=false;
+        if(!error.code&&!onboarding){
+          updateLecImportProgress(90,"การเชื่อมต่อขาด กำลังตรวจผล...","อย่าเพิ่งส่งไฟล์ซ้ำ");
+          saved=await lecImportSaved(school.id,p.sha256);
+        }
+        if(saved){
+          committed=true;
+          state.lecPreview=null;acceptedFile=null;input.value="";
+          toast("ฐานข้อมูลบันทึกไฟล์นี้แล้ว ไม่ต้องส่งซ้ำ","success");
+          try{await loadContext();await renderRoute();}catch(_){}
+        }else if(saved===null){
+          toast("ยังตรวจผลไม่ได้ เมื่อเน็ตกลับมาให้ดูประวัติการนำเข้าก่อนส่งซ้ำ","error");
+        }else if(!error.code&&!onboarding){
+          toast("ยังไม่ได้บันทึก กดยืนยันนำเข้าอีกครั้งได้","error");
+        }else toast(error.message||String(error),"error");
       }else{
         const box=q("#lec-preview");
         if(box){
@@ -3365,6 +3401,7 @@ function bindLec(){
         toast("บันทึกแล้ว แต่โหลดผลไม่สำเร็จ กรุณาโหลดหน้าใหม่โดยไม่ส่งไฟล์ซ้ำ","error");
       }
     }finally{
+      screenLock?.release?.().catch(()=>{});
       clearInterval(progressTimer);
       finishLecImportProgress(committed,committed?"ฐานข้อมูลบันทึกเรียบร้อยแล้ว":"ยังไม่ยืนยันการบันทึก");
       setBusy(btn,false);

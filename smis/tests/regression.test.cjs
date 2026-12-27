@@ -252,3 +252,13 @@ test("password recovery requires an Auth event, matching passwords and the same 
   form.elements.confirm_password.value="demo-password";current="two";await send();assert.equal(writes.length,0);
   current="one";await send();assert.deepEqual(writes,["one"]);
 });
+test("dropped connection during import checks whether the file was saved",async()=>{
+  const a=app({setTimeout:fn=>fn()});
+  const query=rows=>({select(){return this;},eq(){return this;},limit:async()=>rows});
+  a.supabase={from:()=>query({data:[{id:1}]})};
+  assert.equal(await a.lecImportSaved("A","x"),true);
+  a.supabase={from:()=>query({data:[]})};
+  assert.equal(await a.lecImportSaved("A","x"),false);
+  a.supabase={from:()=>query({error:{message:"offline"}})};
+  assert.equal(await a.lecImportSaved("A","x"),null);
+});
