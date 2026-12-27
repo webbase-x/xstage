@@ -128,28 +128,24 @@ test("late result from first file cannot replace selection; reload failure after
   assert.equal(submitted,1);assert.equal(a.model.lecImporting,false);
   assert.equal(classes.has("is-lec-importing"),false);assert.match(elements["#lec-preview"].innerHTML,/บันทึกแล้ว/);
 });
-test("pagination reaches all 2001 students exactly once",async()=>{
-  const seen=new Set(),offsets=[];
+test("student page loads all 2001 students once, grouped and collapsed",async()=>{
+  const offsets=[];
   const a=app({supabase:{rpc:async(_,p)=>{
-    const start=p.p_offset;
-    offsets.push(start);
+    const start=p.p_offset;offsets.push(start);
     return {data:{total:2001,items:Array.from({length:Math.min(2001-start,p.p_limit)},(_,i)=>({
-      student_id:String(start+i),full_name:"ทดสอบ",grade_level:"ป.1",classroom:"1"
+      student_id:String(start+i),full_name:"ทดสอบ",grade_level:start+i<10?"อนุบาล 1":"ประถมศึกษาปีที่ 1",classroom:"1",lec_presence_status:"present"
     }))}};
   }}});
   a.location.hash="#/students";a.document.querySelector=()=>({});
   a.model.currentMembership={lao_schools:{id:"B"}};a.canViewStudentDirectory=()=>true;
-  const f=a.model.studentFilters;
-  for(let offset=0;offset<2001;offset+=f.limit){
-    f.offset=offset;
-    const html=await a.studentsHtml();
-    assert.match(html,/2,001 คน/);assert.match(html,/data-roster-offset/);
-    for(const match of html.matchAll(/href="#\/students\/(\d+)"/g)){
-      assert(!seen.has(match[1]));seen.add(match[1]);
-    }
-  }
-  assert.equal(seen.size,2001);assert.equal(offsets.at(-1),2000);
-  f.offset=2200;assert.match(await a.studentsHtml(),/href="#\/students\/2000"/);
+  const html=await a.studentsHtml();
+  assert.deepEqual(offsets,[0,1000,2000]);
+  const ids=[...html.matchAll(/href="#\/students\/(\d+)"/g)].map(m=>m[1]);
+  assert.equal(ids.length,2001);assert.equal(new Set(ids).size,2001);
+  assert.match(html,/class="tree-level" data-tree="อนุบาล"><summary>/);
+  assert.match(html,/ป\.1\/1/);assert.doesNotMatch(html,/data-roster-offset| open>/);
+  a.model.studentOpen=new Set(["อนุบาล"]);
+  assert.match(await a.studentsHtml(),/data-tree="อนุบาล" open>/);
 });
 test("switching schools starts a clean context without carrying book identifiers",()=>{
   const a=app();let reloaded=0,url;

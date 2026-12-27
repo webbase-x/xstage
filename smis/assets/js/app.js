@@ -1,7 +1,7 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.31";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.32";
 
-const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:"",offset:0,limit:200},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
+const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:""},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
 const routeMeta={
   overview:["หน้าหลัก","งานของฉันและแอปที่บัญชีนี้มีสิทธิ์ใช้งาน"],
@@ -3557,6 +3557,63 @@ async function exportStudentRoster(schoolId,year,term){
   XLSX.writeFile(wb,"รายชื่อนักเรียน_"+year+"_เทอม"+term+".xlsx");
   return items.length;
 }
+// รายชื่อแบบพับ: ระดับ → ชั้น → ห้อง เปิดเฉพาะที่ผู้ใช้กด
+function studentTreeHtml(items,openAll){
+  const opened=state.studentOpen||(state.studentOpen=new Set());
+  const levels=new Map();
+  items.forEach(x=>{
+    const grade=x.grade_level||"-",room=x.classroom||"-";
+    const level=grade.startsWith("อนุบาล")?"อนุบาล":grade.startsWith("ประถม")?"ประถมศึกษา":grade.startsWith("มัธยม")?"มัธยมศึกษา":"อื่นๆ";
+    if(!levels.has(level))levels.set(level,new Map());
+    const grades=levels.get(level);
+    if(!grades.has(grade))grades.set(grade,new Map());
+    const rooms=grades.get(grade);
+    if(!rooms.has(room))rooms.set(room,[]);
+    rooms.get(room).push(x);
+  });
+  const present=list=>list.filter(x=>x.lec_presence_status==="present");
+  const count=list=>{
+    const active=present(list).length,moved=list.length-active;
+    return '<span class="tree-count"><strong>'+active.toLocaleString("th-TH")+' คน</strong>'+(moved?'<small>ย้ายออก '+moved+'</small>':"")+'</span>';
+  };
+  const node=(cls,key,title,list,body)=>'<details class="'+cls+'" data-tree="'+esc(key)+'"'+(openAll||opened.has(key)?" open":"")+'><summary><span class="tree-title">'+esc(title)+'</span>'+count(list)+'</summary>'+body+'</details>';
+  return Array.from(levels,([level,grades])=>{
+    const levelList=[];
+    const gradeHtml=Array.from(grades,([grade,rooms])=>{
+      const gradeList=[],short=shortGrade(grade),primary=level!=="อนุบาล";
+      const roomHtml=Array.from(rooms,([room,list])=>{
+        gradeList.push(...list);
+        const active=present(list);
+        const rows=list.map(x=>'<div class="student-roster-row'+(x.lec_presence_status==="present"?'':' is-moved')+'">'+
+          '<span class="roster-index">'+esc(x.class_no||"-")+'</span>'+
+          '<span class="roster-number">'+esc(x.student_no||"-")+'</span>'+
+          '<span class="roster-name"><strong>'+esc(x.full_name||[x.prefix,x.first_name_th,x.last_name_th].filter(Boolean).join(" "))+'</strong>'+(x.lec_presence_status==="present"?'':'<small class="roster-moved">ย้ายออก/ไม่พบใน LEC</small>')+'</span>'+
+          '<span class="gender-badge '+genderClass(x.gender)+'">'+esc(genderLabel(x.gender))+'</span>'+
+          '<span class="roster-status '+(x.lec_presence_status==="present"?"is-present":"is-warning")+'">'+esc(studentPresenceLabel(x.lec_presence_status))+'</span>'+
+          '<a class="secondary-btn compact-btn roster-open" data-student-open="'+esc(x.student_id)+'" href="#/students/'+esc(x.student_id)+'">ดูข้อมูลทั้งหมด</a>'+
+        '</div>').join("");
+        const body='<p class="tree-gender">ชาย '+active.filter(x=>x.gender==="ชาย").length+' · หญิง '+active.filter(x=>x.gender==="หญิง").length+'</p>'+
+          '<div class="student-roster-list"><div class="student-roster-head"><span>เลขที่</span><span>เลขประจำตัว</span><span>ชื่อ–สกุล</span><span>เพศ</span><span>สถานะ</span><span></span></div>'+rows+'</div>';
+        return node("student-room-group tree-room",grade+"|"+room,primary?short+"/"+room:"ห้อง "+room,list,body);
+      }).join("");
+      levelList.push(...gradeList);
+      return node("tree-grade",grade,level==="อนุบาล"?grade:short,gradeList,roomHtml);
+    }).join("");
+    return node("tree-level",level,level,levelList,gradeHtml);
+  }).join("");
+}
+function bindStudentTree(){
+  qa("details[data-tree]").forEach(el=>el.addEventListener("toggle",()=>{
+    const opened=state.studentOpen||(state.studentOpen=new Set());
+    if(el.open)opened.add(el.dataset.tree);else opened.delete(el.dataset.tree);
+  }));
+  qa("[data-student-open]").forEach(a=>a.addEventListener("click",()=>{state.studentLastViewed=a.dataset.studentOpen;}));
+  // กลับจากหน้าข้อมูลนักเรียน เลื่อนมาที่คนเดิม
+  if(state.studentLastViewed){
+    q('[data-student-open="'+state.studentLastViewed+'"]')?.scrollIntoView({block:"center"});
+    state.studentLastViewed=null;
+  }
+}
 // รายการเลขประจำตัวที่ต้องแก้ ข้อมูลมาจากการนำเข้า LEC
 function studentHoldsHtml(holds){
   if(!holds.length)return "";
@@ -3608,26 +3665,27 @@ async function studentsHtml(){
   if(!canViewStudentDirectory())return '<section class="panel"><div class="empty-state"><div class="empty-icon">🔒</div><h3>ไม่มีสิทธิ์ดูทะเบียนนักเรียน</h3><p>เมนูนี้เปิดให้ผู้ดูแล ผู้บริหาร งานทะเบียน วิชาการ ครู และบุคลากรที่ได้รับสิทธิ์เท่านั้น</p></div></section>';
 
   const f=state.studentFilters;
-  const limit=Math.max(1,Math.min(2000,Number(f.limit)||200));
-  const offset=Math.max(0,Number(f.offset)||0);
-  const res=await supabase.rpc("lao_student_directory",{
-    p_school_id:school.id,
-    p_search:f.search||null,
-    p_year_be:f.year_be?Number(f.year_be):null,
-    p_term_no:f.term_no?Number(f.term_no):null,
-    p_grade_level:f.grade_level||null,
-    p_classroom:f.classroom||null,
-    p_presence:f.presence||null,
-    p_limit:limit,
-    p_offset:offset
-  });
-  if(res.error)throw res.error;
-  const d=res.data||{},items=d.items||[],stats=d.stats||{},filters=d.filters||{};
-  if(f!==state.studentFilters||offset!==f.offset||school.id!==currentSchool()?.id)return "";
-  if(offset>0&&offset>=Number(d.total||0)){
-    f.offset=Math.max(0,Math.floor((Number(d.total||0)-1)/limit)*limit);
-    return studentsHtml();
+  let d={},items=[];
+  for(let offset=0;;offset+=1000){
+    const res=await supabase.rpc("lao_student_directory",{
+      p_school_id:school.id,
+      p_search:f.search||null,
+      p_year_be:f.year_be?Number(f.year_be):null,
+      p_term_no:f.term_no?Number(f.term_no):null,
+      p_grade_level:f.grade_level||null,
+      p_classroom:f.classroom||null,
+      p_presence:f.presence||null,
+      p_limit:1000,
+      p_offset:offset
+    });
+    if(res.error)throw res.error;
+    if(f!==state.studentFilters||school.id!==currentSchool()?.id)return "";
+    d=res.data||{};
+    const page=d.items||[];
+    items=items.concat(page);
+    if(!page.length||items.length>=Number(d.total||0))break;
   }
+  const stats=d.stats||{},filters=d.filters||{};
   state.studentDirectory=d;
   if(!f.year_be&&d.selected_year)f.year_be=d.selected_year;
   if(!f.term_no&&d.selected_term)f.term_no=d.selected_term;
@@ -3638,34 +3696,8 @@ async function studentsHtml(){
   const gradeOptions=(filters.grades||[]).map(g=>option(g,shortGrade(g)+" · "+g,f.grade_level)).join("");
   const roomOptions=(filters.classrooms||[]).map(c=>option(c,"ห้อง "+c,f.classroom)).join("");
 
-  const total=Number(d.total||0),paged=total>limit;
-  const groups=[];
-  items.forEach((item,index)=>{
-    const key=(item.grade_level||"-")+"||"+(item.classroom||"-");
-    let group=groups.find(g=>g.key===key);
-    if(!group){group={key,grade_level:item.grade_level||"-",classroom:item.classroom||"-",items:[],firstIndex:offset+index};groups.push(group);}
-    group.items.push(item);
-  });
-  const roster=groups.map(group=>{
-    const active=group.items.filter(x=>x.lec_presence_status==="present"),moved=group.items.length-active.length;
-    const boys=active.filter(x=>x.gender==="ชาย").length;
-    const girls=active.filter(x=>x.gender==="หญิง").length;
-    const rows=group.items.map(x=>'<div class="student-roster-row'+(x.lec_presence_status==="present"?'':' is-moved')+'">'+
-      '<span class="roster-index">'+esc(x.class_no||"-")+'</span>'+
-      '<span class="roster-number">'+esc(x.student_no||"-")+'</span>'+
-      '<span class="roster-name"><strong>'+esc(x.full_name||[x.prefix,x.first_name_th,x.last_name_th].filter(Boolean).join(" "))+'</strong>'+(x.lec_presence_status==="present"?'':'<small class="roster-moved">ย้ายออก/ไม่พบใน LEC</small>')+'</span>'+
-      '<span class="gender-badge '+genderClass(x.gender)+'">'+esc(genderLabel(x.gender))+'</span>'+
-      '<span class="roster-status '+(x.lec_presence_status==="present"?"is-present":"is-warning")+'">'+esc(studentPresenceLabel(x.lec_presence_status))+'</span>'+
-      '<a class="secondary-btn compact-btn roster-open" href="#/students/'+esc(x.student_id)+'">ดูข้อมูลทั้งหมด</a>'+
-    '</div>').join("");
-    return '<section class="student-room-group"><div class="student-room-head"><div><p class="eyebrow">CLASSROOM</p><h3>'+esc(shortGrade(group.grade_level))+' / ห้อง '+esc(group.classroom)+'</h3></div><div class="student-room-count"><strong>'+active.length+' คน'+(paged?' ในหน้านี้':'')+'</strong><span>ชาย '+boys+' · หญิง '+girls+(moved?' · ย้ายออก '+moved:'')+'</span></div></div>'+
-      '<div class="student-roster-list"><div class="student-roster-head"><span>เลขที่</span><span>เลขประจำตัว</span><span>ชื่อ–สกุล</span><span>เพศ</span><span>สถานะ</span><span></span></div>'+rows+'</div></section>';
-  }).join("");
-
-  const pager=paged?'<nav class="smis-roster-pages" aria-label="หน้าทะเบียนนักเรียน">'+
-    '<button type="button" class="secondary-btn compact-btn" data-roster-offset="'+Math.max(0,offset-limit)+'" '+(offset?"":"disabled")+'>ก่อนหน้า</button>'+
-    '<span>ลำดับ '+(offset+1).toLocaleString("th-TH")+'–'+(offset+items.length).toLocaleString("th-TH")+' จาก '+total.toLocaleString("th-TH")+' คน</span>'+
-    '<button type="button" class="secondary-btn compact-btn" data-roster-offset="'+(offset+limit)+'" '+(offset+limit<total?"":"disabled")+'>ถัดไป</button></nav>':"";
+  const total=Number(d.total||0);
+  const roster=studentTreeHtml(items,Boolean(f.search||f.grade_level||f.classroom));
   let holds=[];
   if(isSchoolAdminContext()){
     const held=await supabase.rpc("lao_student_holds_list",{p_school_id:school.id});
@@ -3697,7 +3729,7 @@ async function studentsHtml(){
     '</section>'+
     resetToolsHtml+
     '<section class="student-roster-stack"><div class="student-list-head"><div><h2>รายชื่อนักเรียนแยกตามห้อง</h2><p>'+esc(school.name_th||"")+' · ปีการศึกษา '+esc(d.selected_year||"-")+' · ภาคเรียนที่ '+esc(d.selected_term||"-")+'</p>'+(isSchoolAdminContext()&&d.selected_year?'<button type="button" class="secondary-btn compact-btn" data-export-roster="'+esc(d.selected_year)+'" data-export-term="'+esc(d.selected_term)+'">ดาวน์โหลด Excel</button>':"")+'</div><strong>'+total.toLocaleString("th-TH")+' คน</strong></div>'+
-      pager+(items.length?roster:'<section class="panel"><div class="empty-state compact-empty"><div class="empty-icon">🔎</div><h3>ไม่พบนักเรียนตามเงื่อนไข</h3><p>ลองเปลี่ยนคำค้นหาหรือตัวกรอง</p></div></section>')+pager+
+      (items.length?roster:'<section class="panel"><div class="empty-state compact-empty"><div class="empty-icon">🔎</div><h3>ไม่พบนักเรียนตามเงื่อนไข</h3><p>ลองเปลี่ยนคำค้นหาหรือตัวกรอง</p></div></section>')+
     '</section>'+
   '</section>';
 }
@@ -3713,13 +3745,7 @@ function bindStudents(){
     }catch(err){toast(err.message||"สร้างไฟล์ไม่สำเร็จ","error");}
     setBusy(btn,false);
   }));
-  qa("[data-roster-offset]").forEach(btn=>btn.addEventListener("click",async()=>{
-    const offset=Number(btn.dataset.rosterOffset);
-    if(!Number.isInteger(offset)||offset<0||offset>=state.studentDirectory.total)return;
-    state.studentFilters.offset=offset;
-    await renderRoute();
-    q(".student-roster-stack")?.scrollIntoView({block:"start"});
-  }));
+  bindStudentTree();
   const form=q("#student-filter-form");
   if(form){
     form.addEventListener("submit",e=>{
@@ -3733,8 +3759,6 @@ function bindStudents(){
         grade_level:String(fd.get("grade_level")||""),
         classroom:String(fd.get("classroom")||""),
         presence:String(fd.get("presence")||""),
-        offset:0,
-        limit:200
       };
       renderRoute();
     });
@@ -3742,7 +3766,7 @@ function bindStudents(){
   }
   const reset=q("[data-student-reset]");
   if(reset)reset.addEventListener("click",()=>{
-    state.studentFilters={search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:"",offset:0,limit:200};
+    state.studentFilters={search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:""};
     renderRoute();
   });
 

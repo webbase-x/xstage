@@ -258,3 +258,20 @@ details.lec-detail-section:not([open])>summary {margin-bottom:0;border-bottom:0;
 .lec-diff summary {cursor:pointer}
 .lec-diff details small {display:block;padding:4px 0 0 12px;color:var(--muted)}
 .student-reset-backup {margin:12px 0}
+
+/* รายชื่อแบบพับ ระดับ → ชั้น → ห้อง */
+.tree-level, .tree-grade {display:block;min-width:0}
+.tree-level > summary, .tree-grade > summary, .tree-room > summary {display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;padding:13px 14px;min-height:48px}
+details[data-tree] > summary::-webkit-details-marker {display:none}
+details[data-tree] > summary::before {content:"▶";font-size:11px;color:#667085;width:14px;flex:none}
+details[data-tree][open] > summary::before {content:"▼"}
+.tree-title {flex:1;font-weight:700;color:#101828}
+.tree-count {display:flex;gap:8px;align-items:baseline;white-space:nowrap}
+.tree-count small {color:#b54708}
+.tree-level > summary {background:#103b73;border-radius:14px;margin-top:10px}
+.tree-level > summary::before, .tree-level > summary .tree-title, .tree-level > summary .tree-count, .tree-level > summary .tree-count small {color:#fff}
+.tree-level > summary .tree-title {color:#fff;font-size:17px}
+.tree-grade {margin:8px 0 0 8px}
+.tree-grade > summary {background:#eef4ff;border:1px solid var(--line);border-radius:12px}
+.tree-grade > .tree-room {margin:6px 0 0 10px}
+.tree-gender {margin:0;padding:6px 14px;color:var(--muted);font-size:13px;border-top:1px solid var(--line)}
