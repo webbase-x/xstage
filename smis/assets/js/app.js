@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.23";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.24";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:"",offset:0,limit:200},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -293,6 +293,7 @@ function setBusy(button,busy,label){
 function routeName(){return (location.hash.replace(/^#\//,"").split("/")[0]||"overview").toLowerCase();}
 function routeBackContext(route){
   const hash=location.hash||("#/"+route);
+  if(route==="students"&&/^#\/students\/[0-9a-f-]{36}$/i.test(hash))return {href:"#/students",label:"รายชื่อนักเรียน"};
   if(route==="academics"&&/^#\/academics\/my-courses\/[0-9a-f-]{36}\/?$/i.test(hash))return {href:"#/academics/my-courses",label:"รายวิชาและโครงสร้างคะแนนของฉัน"};
   if(route==="teacher-work"&&/^#\/teacher-work\/subject-group/i.test(hash))return {href:"#/teacher-work",label:"งานของฉัน"};
   if(route==="academics"&&/^#\/academics\/my-courses\/?$/i.test(hash)&&hasTeacherWorkspace())return {href:"#/teacher-work",label:"งานของฉัน"};
@@ -3378,6 +3379,28 @@ function genderLabel(value){
 function genderClass(value){
   return value==="ชาย"?"male":value==="หญิง"?"female":"neutral";
 }
+// เบอร์โทรจาก LEC: หนึ่งช่องอาจมีหลายเบอร์ และอาจเป็นค่าว่างอย่าง "-" หรือ "0"
+function phoneNumbers(value){
+  return String(value||"").split(/[,;\/]|หรือ/).map(text=>{
+    let digits=text.replace(/\D/g,"");
+    if(digits.length===11&&digits.startsWith("66"))digits="0"+digits.slice(2);
+    return {text:text.trim(),digits};
+  }).filter(n=>n.digits.length>=9&&n.digits.length<=10&&!/^0+$/.test(n.digits));
+}
+function phoneLinkHtml(n){return '<a class="phone-link" href="tel:'+n.digits+'">'+esc(n.text)+'</a>';}
+// เบอร์ซ้ำรวมเป็นบรรทัดเดียว และบอกว่าเป็นของใครบ้าง
+function studentContactsHtml(family){
+  const order={father:1,mother:2,guardian:3},seen=new Map();
+  (family||[]).slice().sort((a,b)=>(order[a.relation_type]||9)-(order[b.relation_type]||9)).forEach(f=>{
+    phoneNumbers(f.phone).forEach(n=>{
+      if(!seen.has(n.digits))seen.set(n.digits,{...n,who:[]});
+      const who=seen.get(n.digits).who,label=relationLabel(f.relation_type);
+      if(!who.includes(label))who.push(label);
+    });
+  });
+  const rows=[...seen.values()].map(n=>'<li><span>'+esc(n.who.join(" · "))+'</span>'+phoneLinkHtml(n)+'</li>').join("");
+  return rows?'<ul class="student-contacts">'+rows+'</ul>':'<p class="student-contacts-empty">ไม่มีเบอร์ติดต่อ</p>';
+}
 async function studentDetailPageHtml(studentId){
   const school=currentSchool();
   if(!school)return '<section class="panel"><div class="empty-state"><div class="empty-icon">🏫</div><h3>เลือกสถานศึกษาก่อน</h3></div></section>';
@@ -3388,15 +3411,14 @@ async function studentDetailPageHtml(studentId){
   const x=res.data||{};
   const latest=(x.enrollments||[])[0]||{};
   const history=(x.enrollments||[]).map(e=>'<tr><td>'+esc(e.year_be||"-")+'</td><td>'+esc(e.term_no||"-")+'</td><td>'+esc(shortGrade(e.grade_level))+'</td><td>'+esc(e.classroom||"-")+'</td><td>'+esc(studentPresenceLabel(e.presence_status))+'</td><td>'+esc(e.source_row_no||"-")+'</td></tr>').join("");
-  const family=(x.family||[]).map(f=>'<article class="lec-person-card"><div class="lec-card-title"><span>'+esc(relationLabel(f.relation_type))+'</span><strong>'+esc(f.full_name||"-")+'</strong></div><dl><div><dt>ศาสนา</dt><dd>'+esc(f.religion||"-")+'</dd></div><div><dt>อาชีพ</dt><dd>'+esc(f.occupation||"-")+'</dd></div><div><dt>รายได้/เดือน</dt><dd>'+esc(money(f.monthly_income))+'</dd></div><div><dt>โทรศัพท์</dt><dd>'+esc(f.phone||"-")+'</dd></div>'+(f.relation_type==="guardian"?'<div><dt>ความเกี่ยวข้อง</dt><dd>'+esc(f.relationship_text||"-")+'</dd></div>':'')+'</dl></article>').join("");
+  const family=(x.family||[]).map(f=>'<article class="lec-person-card"><div class="lec-card-title"><span>'+esc(relationLabel(f.relation_type))+'</span><strong>'+esc(f.full_name||"-")+'</strong></div><dl><div><dt>ศาสนา</dt><dd>'+esc(f.religion||"-")+'</dd></div><div><dt>อาชีพ</dt><dd>'+esc(f.occupation||"-")+'</dd></div><div><dt>รายได้/เดือน</dt><dd>'+esc(money(f.monthly_income))+'</dd></div><div><dt>โทรศัพท์</dt><dd>'+(phoneNumbers(f.phone).map(phoneLinkHtml).join(", ")||esc(f.phone||"-"))+'</dd></div>'+(f.relation_type==="guardian"?'<div><dt>ความเกี่ยวข้อง</dt><dd>'+esc(f.relationship_text||"-")+'</dd></div>':'')+'</dl></article>').join("");
   const addresses=(x.addresses||[]).map(a=>'<article class="lec-address-card"><strong>'+esc(addressLabel(a.address_type))+'</strong><p>'+esc(formatAddress(a))+'</p><div class="lec-mini-grid"><span><small>เลขที่</small>'+esc(a.house_no||"-")+'</span><span><small>หมู่</small>'+esc(a.moo||"-")+'</span><span><small>ถนน/ซอย</small>'+esc(a.road||"-")+'</span><span><small>ตำบล/แขวง</small>'+esc(a.subdistrict||"-")+'</span><span><small>อำเภอ/เขต</small>'+esc(a.district||"-")+'</span><span><small>จังหวัด</small>'+esc(a.province||"-")+'</span><span><small>รหัสไปรษณีย์</small>'+esc(a.postal_code||"-")+'</span></div></article>').join("");
   const measurement=x.measurement||{},benefits=x.benefits||{},source=x.source_import||{};
   const raw=Object.entries(x.source_fields||{}).filter(([key,value])=>hasDisplayValue(value)).sort((a,b)=>a[0].localeCompare(b[0],"th"));
   const rawFields=raw.map(([key,value])=>'<div class="lec-source-field"><dt>'+esc(key)+'</dt><dd>'+esc(typeof value==="object"?JSON.stringify(value):value)+'</dd></div>').join("");
 
   return '<section class="student-detail-page">'+
-    '<div class="student-detail-toolbar"><a class="secondary-btn" href="#/students">← กลับรายชื่อนักเรียน</a><span class="source-badge">ข้อมูลจาก LEC</span></div>'+
-    '<section class="student-detail-page-hero"><div class="student-detail-avatar">'+esc((x.first_name_th||"น")[0]||"น")+'</div><div class="student-detail-page-title"><p class="eyebrow">Student record</p><h2>'+esc(x.full_name||"-")+'</h2><p>เลขประจำตัวนักเรียน '+esc(x.student_no||"-")+(latest.grade_level?' · '+esc(shortGrade(latest.grade_level))+(latest.classroom?' / ห้อง '+esc(latest.classroom):''):'')+'</p><div class="student-detail-badges"><span class="pill '+(x.presence_status==="present"?"success":"warning")+'">'+esc(studentPresenceLabel(x.presence_status))+'</span><span class="pill neutral">'+esc(registryLabel(x.registry_status))+'</span></div></div></section>'+
+    '<section class="student-detail-page-hero"><div class="student-detail-avatar">'+esc((x.first_name_th||"น")[0]||"น")+'</div><div class="student-detail-page-title"><p class="eyebrow">Student record</p><h2>'+esc(x.full_name||"-")+'</h2><p>เลขประจำตัวนักเรียน '+esc(x.student_no||"-")+(latest.grade_level?' · '+esc(shortGrade(latest.grade_level))+(latest.classroom?' / ห้อง '+esc(latest.classroom):''):'')+(latest.year_be?' · ปีการศึกษา '+esc(latest.year_be)+(latest.term_no?' ภาคเรียน '+esc(latest.term_no):''):'')+'</p><div class="student-detail-badges"><span class="pill '+(x.presence_status==="present"?"success":"warning")+'">'+esc(studentPresenceLabel(x.presence_status))+'</span>'+(x.presence_status==="present"&&x.registry_status==="enrolled"?'':'<span class="pill neutral">'+esc(registryLabel(x.registry_status))+'</span>')+'<span class="pill neutral">ข้อมูลจาก LEC</span></div></div>'+studentContactsHtml(x.family)+'</section>'+
     '<section class="lec-detail-section"><div class="lec-section-head"><div><span>01</span><div><h3>ข้อมูลนักเรียน</h3><p>ข้อมูลประจำตัวและสถานะทะเบียน</p></div></div></div><div class="student-detail-grid">'+
       '<div><small>เลขประชาชน</small><strong>'+esc(x.citizen_id_masked||"-")+'</strong></div>'+
       '<div><small>วันเกิด</small><strong>'+esc(thaiDate(x.birth_date))+'</strong></div>'+
@@ -3405,11 +3427,6 @@ async function studentDetailPageHtml(studentId){
       '<div><small>ศาสนา</small><strong>'+esc(x.religion||"-")+'</strong></div>'+
       '<div><small>วันที่เข้าเรียน</small><strong>'+esc(thaiDate(x.admission_date))+'</strong></div>'+
       '<div><small>สภาพนักเรียน</small><strong>'+esc(x.student_condition||"-")+'</strong></div>'+
-      '<div><small>สถานะทะเบียน</small><strong>'+esc(registryLabel(x.registry_status))+'</strong></div>'+
-      '<div><small>ชั้นล่าสุด</small><strong>'+esc(shortGrade(latest.grade_level))+'</strong></div>'+
-      '<div><small>ห้องล่าสุด</small><strong>'+esc(latest.classroom||"-")+'</strong></div>'+
-      '<div><small>ปีการศึกษา</small><strong>'+esc(latest.year_be||"-")+'</strong></div>'+
-      '<div><small>ภาคเรียน</small><strong>'+esc(latest.term_no||"-")+'</strong></div>'+
     '</div></section>'+
     '<section class="lec-detail-section"><div class="lec-section-head"><div><span>02</span><div><h3>บิดา มารดา และผู้ปกครอง</h3><p>ข้อมูลบุคคล อาชีพ รายได้ และการติดต่อจาก LEC</p></div></div></div><div class="lec-person-grid">'+(family||'<p class="muted">ไม่มีข้อมูลครอบครัวใน LEC</p>')+'</div></section>'+
     '<section class="lec-detail-section"><div class="lec-section-head"><div><span>03</span><div><h3>ที่อยู่</h3><p>ที่อยู่ตามทะเบียนบ้านและที่อยู่ปัจจุบัน</p></div></div></div><div class="lec-address-grid">'+(addresses||'<p class="muted">ไม่มีข้อมูลที่อยู่ใน LEC</p>')+'</div></section>'+
