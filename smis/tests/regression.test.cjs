@@ -279,3 +279,10 @@ test("attendance counts late as present and keeps unsaved taps",()=>{
   const html=a.attendanceRoomHtml("2026-12-27",{grade:"อนุบาล 1",room:"1"},[{student_id:"x",class_no:1,full_name:"ทดสอบ",status:"present"}]);
   assert.match(html,/data-att-mark="absent" data-student="x" aria-pressed="true"/);
 });
+
+test("attendance dashboard percentages ignore unchecked rooms",()=>{
+  const a=app();
+  const t=a.attendanceTotals([{total:10,marked:10,absent:1,on_leave:0,sick:1,late:2},{total:20,marked:0,absent:0,on_leave:0,sick:0,late:0}]);
+  assert.deepEqual([t.done,t.rooms,t.present,t.percent,t.late],[1,2,8,80,2]);
+  assert.equal(a.attendanceTotals([]).percent,null);
+});

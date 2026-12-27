@@ -279,14 +279,25 @@ details[data-tree][open] > summary::before {content:"▼"}
 
 /* เช็กชื่อรายวัน */
 .att-head p {margin:8px 0 0}
-.att-head input {display:block;margin-top:4px;width:100%;max-width:260px}
 .att-head button {margin-top:12px}
 .att-todo {color:#b54708;font-style:normal}
 .att-done {color:#067647;font-style:normal}
-.att-rooms {display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
-.att-room {display:grid;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff;color:#101828;text-decoration:none;min-width:0}
+.att-tiles {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.att-tile {display:grid;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#f8fafc;min-width:0}
+.att-tile small, .att-tile span {color:var(--muted);font-size:12px}
+.att-tile strong {font-size:28px;line-height:1.15;color:#101828}
+.att-tile.is-good strong {color:#067647}
+.att-tile.is-bad strong {color:#b42318}
+.att-tile.is-warn strong {color:#b54708}
+.att-progress {width:100%;height:8px;margin-top:10px;accent-color:#067647}
+.att-names {margin-top:10px}
+.att-grade h3 {display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:16px 2px 8px;font-size:17px}
+.att-grade h3 span {font-size:12px;font-weight:400;color:var(--muted)}
+.att-rooms {display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}
+.att-room {display:grid;align-content:start;gap:1px;padding:9px 10px;border:1px solid var(--line);border-radius:12px;background:#fff;color:#101828;text-decoration:none;min-width:0}
 .att-room.is-done {background:#ecfdf3;border-color:#abefc6}
-.att-room strong {font-size:18px}
+.att-room strong {font-size:16px}
+.att-room small, .att-room em {font-size:12px}
 .att-room small {color:var(--muted)}
 .att-names ul {list-style:none;padding:0;margin:8px 0 0}
 .att-names li {display:grid;grid-template-columns:52px 1fr auto;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
