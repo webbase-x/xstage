@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.51";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.52";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:""},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -5077,14 +5077,14 @@ function personnelImportRows(table){
     let phone=get("phone").replace(/[^0-9]/g,"");
     if(phone.length===9&&phone[0]!=="0")phone="0"+phone; // Excel ตัดเลข 0 ตัวหน้า
     out.push({prefix,first_name_th:first,last_name_th:last,position_title:get("position_title"),academic_standing:get("academic_standing"),
-      employee_no:get("employee_no"),email:get("email"),phone,personnel_type:personnelImportType(get("personnel_type"),get("position_title"))});
+      employee_no:get("employee_no"),email:get("email"),phone,personnel_type:map.personnel_type===undefined&&map.position_title===undefined?"teacher":personnelImportType(get("personnel_type"),get("position_title"))});
   });
   if(!out.length)throw new Error("ไม่พบรายชื่อในไฟล์");
   return out;
 }
 function personnelImportHtml(){
   return '<section class="panel personnel-import hidden" data-personnel-import><div class="panel-head"><div><h2>นำเข้าจาก Excel</h2><p>คนที่มีอยู่แล้วจะเติมเฉพาะช่องที่ว่าง ไม่เขียนทับของเดิม</p></div></div>'+
-    '<h3>ขั้นที่ 1 · โหลดแบบฟอร์ม</h3><p>เปิดใน Excel แล้วกรอกคนละ 1 แถว (ต้องมีชื่อและนามสกุล) ห้ามเปลี่ยนชื่อหัวคอลัมน์</p>'+
+    '<h3>ขั้นที่ 1 · โหลดแบบฟอร์ม</h3><p>เปิดใน Excel แล้วกรอกคนละ 1 แถว: คำนำหน้าชื่อ ชื่อ สกุล ห้ามเปลี่ยนชื่อหัวคอลัมน์</p>'+
     '<div class="personnel-import-actions"><button class="primary-btn" type="button" data-personnel-import-template>ดาวน์โหลดแบบฟอร์ม</button></div>'+
     '<h3>ขั้นที่ 2 · เลือกไฟล์ที่กรอกแล้ว</h3><p>ระบบแสดงตัวอย่างให้ตรวจก่อน ยังไม่บันทึกจนกว่าจะกดยืนยัน</p>'+
     '<div class="personnel-import-actions"><label class="secondary-btn">เลือกไฟล์ Excel / CSV<input type="file" accept=".xlsx,.xls,.csv" hidden data-personnel-import-file></label></div>'+
@@ -5108,8 +5108,8 @@ function bindPersonnelImport(){
   q("[data-personnel-import-template]",box).addEventListener("click",async()=>{
     await loadXlsx();
     if(!window.XLSX){toast("โหลดตัวสร้างไฟล์ Excel ไม่สำเร็จ","error");return;}
-    const ws=XLSX.utils.aoa_to_sheet([["คำนำหน้า","ชื่อ","นามสกุล","ตำแหน่ง","วิทยฐานะ","เลขประจำตัวบุคลากร","อีเมล","โทรศัพท์","ประเภท"]]);
-    ws["!cols"]=[10,18,18,16,16,20,26,14,14].map(w=>({wch:w}));
+    const ws=XLSX.utils.aoa_to_sheet([["คำนำหน้าชื่อ","ชื่อ","สกุล"]]);
+    ws["!cols"]=[14,22,22].map(w=>({wch:w}));
     const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"บุคลากร");
     XLSX.writeFile(wb,"แบบฟอร์มนำเข้าบุคลากร.xlsx");
   });
