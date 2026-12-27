@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.55";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.56";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:""},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -1478,12 +1478,11 @@ function refreshHeader(){
   const setupLink=q('[data-route="setup"]');
   if(setupLink)setupLink.innerHTML="<span>"+dashIcon("sliders")+"</span>"+(adminMode?"ตั้งค่าระบบ":"ตั้งค่าสถานศึกษา");
 
-  const notif=q("[data-notification-count]");
-  if(notif){
-    const unread=state.notifications.filter(n=>!n.read_at).length;
-    notif.textContent=String(unread);
-    notif.classList.toggle("hidden",unread===0);
-  }
+  const unreadTotal=state.notifications.filter(n=>!n.read_at).length;
+  qa("[data-notification-count]").forEach(notif=>{
+    notif.textContent=unreadTotal>99?"99+":String(unreadTotal);
+    notif.classList.toggle("hidden",unreadTotal===0);
+  });
 
   const nav=q(".nav-list");
   if(nav&&state.isPlatformAdmin){
@@ -1979,7 +1978,7 @@ async function overviewHtml(){
   timelines.forEach(t=>{
     if(t.next_step)tasks.push({
       icon:t.department_code==="personnel"?"👥":"📚",
-      title:(t.department_name||"งาน")+" · "+t.next_step.title,
+      title:String(t.department_name||"งาน").replace(/^(กลุ่มบริหาร)?งาน(?=.)/,"")+" · "+String(t.next_step.title||"").replace("โครงสร้างหลักสูตรและเวลาเรียน","โครงสร้างหลักสูตร"),
       desc:(function(){const left=Number(t.timeline_scope==="academic_year"?t.applicable_count:t.total_count||0)-Number(t.timeline_scope==="academic_year"?t.completed_count:t.resolved_count||0);return left>0?"เหลือ "+left+" ขั้นตอน":"";})(),
       route:t.next_step.route,label:"ทำต่อ",tone:"primary"
     });
@@ -2042,10 +2041,6 @@ async function overviewHtml(){
     }catch(e){console.warn("overview own teaching workload",e);}
   }
 
-  if(unread.length>0){
-    tasks.push({icon:"🔔",title:"มีการแจ้งเตือนใหม่ "+unread.length+" รายการ",desc:"เปิดดูข้อความและรายการที่เกี่ยวข้องกับคุณ",route:"#/notifications",label:"เปิดดู",tone:"neutral"});
-  }
-
   const seen=new Set();
   const uniqueTasks=tasks.filter(item=>{
     const key=item.route+"|"+item.title;
@@ -2063,7 +2058,7 @@ async function overviewHtml(){
     :"";
 
   // การ์ดที่ซ้ำกับส่วนอื่นของหน้า: โปรไฟล์ (รูปมุมบน), งานของฉัน (หัวข้องานด้านบน), สิทธิ์ของฉัน (ในหน้าโปรไฟล์)
-  const appsHtml=apps.filter(app=>!school||!["profile","teacher-work","membership"].includes(app.key)).map(app=>
+  const appsHtml=apps.filter(app=>!school||!["profile","teacher-work","membership","notifications"].includes(app.key)).map(app=>
     '<a class="workspace-app-card" href="'+esc(app.route)+'" data-workspace-app="'+esc(app.key)+'">'+
       '<span class="workspace-app-icon">'+dashIcon(DASH_APP_ICONS[app.key])+'</span>'+
       '<span class="workspace-app-copy"><strong>'+esc(app.title)+'</strong><small>'+esc(app.desc)+'</small></span>'+
@@ -2078,7 +2073,7 @@ async function overviewHtml(){
   }
 
   return '<section class="workspace-home">'+
-    '<section class="workspace-hero"><div class="workspace-hero-avatar">'+avatarHtml(name,"workspace-avatar-media")+'</div><div class="workspace-hero-copy"><p class="eyebrow">MY WORKSPACE</p><h2>สวัสดี '+esc(name)+'</h2><p>'+esc(tenant)+' · '+esc(accessText)+'</p></div></section>'+
+    '<section class="workspace-hero"><div class="workspace-hero-avatar">'+avatarHtml(name,"workspace-avatar-media")+'</div><div class="workspace-hero-copy"><p class="eyebrow">MY WORKSPACE</p><h2>สวัสดี '+esc(String(name).replace(/^(นางสาว|นาง|นาย)\s+/,"$1"))+'</h2><p>'+esc(tenant)+' · '+esc(accessText)+'</p></div></section>'+
     onboardingNotice+
     '<section class="workspace-section workspace-task-section"><div class="workspace-section-head"><div><p class="eyebrow">TO DO</p><h2>งานของฉัน</h2><p>แสดงเฉพาะงานที่บัญชีนี้ต้องดำเนินการหรือติดตาม</p></div>'+(hasMyWorkWorkspace()?'<a class="dash-work-link" href="#/teacher-work">หน้างานของฉัน →</a>':(uniqueTasks.length?'<span class="counter">'+uniqueTasks.length.toLocaleString("th-TH")+' งาน</span>':''))+'</div><div class="workspace-task-list">'+taskHtml+'</div>'+waitingHtml+'</section>'+
     '<section class="workspace-section workspace-app-section"><div class="workspace-section-head"><div><p class="eyebrow">MY APPS</p><h2>แอปของฉัน</h2><p>แสดงเฉพาะโมดูลที่บัญชีนี้มีสิทธิ์เข้าถึง</p></div></div><div class="workspace-app-grid">'+appsHtml+'</div></section>'+

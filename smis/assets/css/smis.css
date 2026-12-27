@@ -449,3 +449,6 @@ button.att-tile:disabled {opacity:1;cursor:default}
 .personnel-import-list li.is-new small{color:#067647}
 .intake-life{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
 .account-revoke-actions{display:flex;flex-wrap:wrap;gap:8px}
+.topbar-bell{position:relative;display:inline-grid;place-items:center;text-decoration:none;color:inherit}
+.topbar-bell-count{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:#b42318;color:#fff;font-size:11.5px;line-height:18px;text-align:center}
+.topbar-bell-count.hidden{display:none}
