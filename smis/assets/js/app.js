@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.49";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.50";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:""},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -5652,6 +5652,101 @@ function courseCurriculumValidationHtml(validation){
     (issues.length?'<details '+(issues.length<=3?"open":"")+'><summary>รายการที่ต้องแก้ '+issues.length+' จุด</summary><ul>'+issues.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></details>':'')+
   '</section>';
 }
+// โครงสร้างรายปีแบบสั้น: หน่วย → ตัวชี้วัด → ชั่วโมง → คะแนน (บันทึกลงโครงสร้างเดียวกับแบบละเอียด)
+function courseSimpleFits(cur){
+  const units=cur?.units||[],seen=new Set();
+  if(new Set(units.map(u=>Number(u.unit_no))).size!==units.length)return false;
+  return (cur?.assessment_plan||[]).every(a=>{
+    const key=a.term_no+"|"+(a.unit_no||a.category);
+    if(seen.has(key))return false;
+    seen.add(key);
+    return a.unit_no?units.some(u=>Number(u.unit_no)===Number(a.unit_no)&&Number(u.term_no)===Number(a.term_no)):a.category==="final";
+  });
+}
+function courseSimpleRowHtml(unit,score,editable){
+  const lock=editable?"":" readonly";
+  return '<article class="course-simple-row" data-simple-unit data-unit-no="'+esc(unit.unit_no||"")+'">'+
+    '<div><input data-simple="title" value="'+esc(unit.title||"")+'" placeholder="ชื่อหน่วย" aria-label="ชื่อหน่วย"'+lock+'>'+(editable?'<button type="button" class="course-remove-row" data-simple-remove aria-label="ลบหน่วย">×</button>':'')+'</div>'+
+    '<textarea data-simple="codes" rows="2" placeholder="ตัวชี้วัด คั่นด้วยจุลภาค เช่น ท 1.1 ป.1/1, ท 1.1 ป.1/2" aria-label="ตัวชี้วัด"'+lock+'>'+esc((unit.outcome_codes||[]).join(", "))+'</textarea>'+
+    '<div><label>ชั่วโมง<input data-simple="hours" type="number" inputmode="decimal" min="0" step="0.5" value="'+esc(unit.hours||"")+'"'+lock+'></label>'+
+    '<label>คะแนน<input data-simple="score" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="'+esc(score||"")+'"'+lock+'></label></div></article>';
+}
+function courseSimpleFormHtml(cur,terms,editable){
+  const units=cur?.units||[],plan=cur?.assessment_plan||[];
+  return (terms.length?terms:[{term_no:1}]).map(t=>{
+    const no=Number(t.term_no);
+    const rows=units.filter(u=>Number(u.term_no)===no);
+    const scoreOf=u=>plan.find(a=>Number(a.term_no)===no&&Number(a.unit_no)===Number(u.unit_no))?.max_score;
+    const final=plan.find(a=>Number(a.term_no)===no&&!a.unit_no)?.max_score;
+    return '<section class="panel course-simple-term" data-simple-term="'+no+'"><h3>'+esc(t.name||"ภาคเรียนที่ "+no)+'</h3>'+
+      '<div data-simple-units>'+(rows.length?rows:editable?[{}]:[]).map(u=>courseSimpleRowHtml(u,u.unit_no?scoreOf(u):"",editable)).join("")+'</div>'+
+      (editable?'<button type="button" class="secondary-btn compact-btn" data-simple-add>+ เพิ่มหน่วย</button>':'')+
+      '<label class="course-simple-final">คะแนนสอบปลายภาค<input data-simple="final" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="'+esc(final||"")+'"'+(editable?"":" readonly")+'></label>'+
+      '<p data-simple-total role="status"></p></section>';
+  }).join("");
+}
+function courseSimplePayload(terms,cur){
+  const oldUnits=new Map((cur?.units||[]).map(u=>[Number(u.unit_no),u]));
+  const oldOutcomes=new Map((cur?.outcomes||[]).map(o=>[String(o.code).toLowerCase(),o]));
+  const units=[],plan=[],outcomes=new Map();
+  let next=Math.max(0,...oldUnits.keys(),...terms.flatMap(t=>t.units.map(u=>Number(u.unit_no)||0)))+1;
+  terms.forEach(t=>{
+    t.units.forEach(row=>{
+      const title=String(row.title||"").trim(),hours=String(row.hours||"").trim(),score=String(row.score||"").trim();
+      const codes=Array.from(new Set(String(row.codes||"").split(/[,;\n]+/).map(x=>x.trim().replace(/\s+/g," ")).filter(Boolean)));
+      if(!title&&!hours&&!score&&!codes.length)return;
+      const no=Number(row.unit_no)||next++;
+      codes.forEach(code=>{const key=code.toLowerCase();if(!outcomes.has(key))outcomes.set(key,oldOutcomes.get(key)||{type:"indicator",code,description:""});});
+      const used=codes.map(code=>outcomes.get(code.toLowerCase()).code);
+      units.push({...(oldUnits.get(no)||{}),unit_no:no,term_no:t.term_no,title,hours,outcome_codes:used});
+      if(score&&Number(score)!==0)plan.push({code:"u"+no,term_no:t.term_no,category:"coursework",label:title||"หน่วยที่ "+no,max_score:score,method:"",evidence:"",unit_no:String(no),outcome_codes:used});
+    });
+    const final=String(t.final||"").trim();
+    if(final&&Number(final)!==0)plan.push({code:"final_t"+t.term_no,term_no:t.term_no,category:"final",label:"สอบปลายภาค",max_score:final,method:"",evidence:"",unit_no:"",
+      // สอบปลายภาควัดตัวชี้วัดของทุกหน่วยในภาคนั้น (ระบบบังคับให้ระบุ)
+      outcome_codes:Array.from(new Set(units.filter(u=>u.term_no===t.term_no).flatMap(u=>u.outcome_codes)))});
+  });
+  return {course_description:cur?.course_description||"",key_concepts:cur?.key_concepts||"",competencies:cur?.competencies||"",
+    desirable_characteristics:cur?.desirable_characteristics||"",outcomes:Array.from(outcomes.values()),units,assessment_plan:plan};
+}
+function courseSimpleCollect(form){
+  const terms=qa("[data-simple-term]",form).map(section=>({
+    term_no:Number(section.dataset.simpleTerm),
+    final:q('[data-simple="final"]',section)?.value,
+    units:qa("[data-simple-unit]",section).map(row=>({unit_no:row.dataset.unitNo,
+      title:q('[data-simple="title"]',row).value,codes:q('[data-simple="codes"]',row).value,
+      hours:q('[data-simple="hours"]',row).value,score:q('[data-simple="score"]',row).value}))
+  }));
+  return courseSimplePayload(terms,state.courseCurriculumData?.detail?.curriculum);
+}
+function courseSimpleTotals(form){
+  const annual=Number(state.courseCurriculumData?.detail?.course?.annual_hours||0);
+  const sum=(root,selector)=>qa(selector,root).reduce((total,x)=>total+(Number(x.value)||0),0);
+  const all=sum(form,'[data-simple="hours"]');
+  qa("[data-simple-term]",form).forEach(section=>{
+    const score=sum(section,'[data-simple="score"],[data-simple="final"]');
+    const box=q("[data-simple-total]",section);
+    box.textContent="คะแนนภาคนี้ "+score+"/100 · ชั่วโมงภาคนี้ "+sum(section,'[data-simple="hours"]')+(annual?" · ทั้งปี "+all+"/"+annual:"");
+    box.className=Math.abs(score-100)<0.01&&(!annual||Math.abs(all-annual)<0.01)?"att-done":"att-bad";
+  });
+}
+function bindCourseSimple(form){
+  q("[data-course-mode]")?.addEventListener("click",async e=>{
+    if(form.dataset.unsaved&&!confirm("ข้อมูลที่ยังไม่บันทึกจะหาย เปลี่ยนแบบกรอกต่อหรือไม่"))return;
+    state.courseDetailFull=e.currentTarget.dataset.courseMode==="full";
+    await renderRoute();
+  });
+  form.addEventListener("input",()=>{form.dataset.unsaved="1";if(form.dataset.simple)courseSimpleTotals(form);});
+  if(!form.dataset.simple)return;
+  form.addEventListener("click",e=>{
+    const add=e.target.closest("[data-simple-add]"),remove=e.target.closest("[data-simple-remove]");
+    if(add)q("[data-simple-units]",add.closest("[data-simple-term]")).insertAdjacentHTML("beforeend",courseSimpleRowHtml({},"",true));
+    else if(remove){remove.closest("[data-simple-unit]").remove();form.dataset.unsaved="1";}
+    else return;
+    courseSimpleTotals(form);
+  });
+  courseSimpleTotals(form);
+}
 function courseCurriculumDetailHtml(data){
   const d=data&&data.detail;
   if(!d)return '<section class="panel"><div class="notice danger">ไม่พบข้อมูลรายวิชา</div></section>';
@@ -5681,10 +5776,18 @@ function courseCurriculumDetailHtml(data){
       :status==="returned"
         ?'<div class="notice danger"><strong>ส่งกลับให้แก้ไข</strong><br>'+esc(cur&&cur.review_note||"กรุณาตรวจรายการที่ฝ่ายวิชาการแจ้ง")+'</div>'
         :"";
-  return '<section class="course-curriculum-page course-curriculum-detail">'+
+  const fits=courseSimpleFits(cur),simple=fits&&!state.courseDetailFull;
+  const modeButton=fits?'<button type="button" class="secondary-btn compact-btn" data-course-mode="'+(simple?"full":"simple")+'">'+(simple?"กรอกแบบละเอียด":"กรอกแบบตารางสั้น")+'</button>':'';
+  const actions=editable?'<div class="course-sticky-actions"><span>ครูผู้สอนเป็นผู้จัดทำ · ระบบเก็บฉบับและผู้แก้ไข</span><div><button type="button" class="secondary-btn" data-course-save="draft">บันทึกร่าง</button><button type="button" class="primary-btn" data-course-save="submit">ส่งฝ่ายวิชาการตรวจ</button></div></div>':'';
+  const formOpen='<form id="course-curriculum-form" data-course-id="'+esc(course.course_id)+'" data-curriculum-id="'+esc(cur&&cur.id||"")+'" data-updated-at="'+esc(cur&&cur.updated_at||"")+'" data-editable="'+String(editable)+'"'+(simple?' data-simple="1"':'')+'>';
+  const reviewHtml=reviewable?'<section class="panel course-review-actions"><div><strong>รายการนี้รอการตรวจสอบ</strong><p>ตรวจความสอดคล้องของหลักสูตร หน่วย เวลาเรียน และโครงสร้างคะแนนก่อนอนุมัติ</p></div><div><button type="button" class="secondary-btn danger-text" data-course-review="returned">ส่งกลับแก้ไข</button><button type="button" class="primary-btn" data-course-review="approved">อนุมัติหลักสูตรรายวิชา</button></div></section>':'';
+  if(simple)return '<section class="course-curriculum-page course-curriculum-detail">'+
+    '<section class="course-detail-head panel"><div><h2>'+esc((course.subject_code?course.subject_code+" · ":"")+course.subject_name)+'</h2><p>'+esc(shortGrade(course.grade_label))+(course.program_code?' · '+esc(course.program_code):'')+' · '+Number(course.annual_hours||0)+' ชม./ปี · ใช้ร่วมกันทุกห้องของรายวิชานี้</p><span class="pill '+courseCurriculumStatusClass(status)+'">'+esc(courseCurriculumStatusLabel(status))+'</span></div>'+modeButton+'</section>'+
+    lockNote+formOpen+courseSimpleFormHtml(cur,terms,editable)+(cur?courseCurriculumValidationHtml(validation):'')+actions+'</form>'+reviewHtml+'</section>';
+  return '<section class="course-curriculum-page course-curriculum-detail">'+modeButton+
     '<section class="course-detail-head panel"><div><p class="eyebrow">COURSE CURRICULUM</p><h2>'+esc((course.subject_code?course.subject_code+" · ":"")+course.subject_name)+'</h2><p>'+esc(shortGrade(course.grade_label))+(course.program_code?' · '+esc(course.program_code):'')+' · '+Number(course.annual_hours||0).toLocaleString("th-TH",{maximumFractionDigits:2})+' ชม./ปี'+(course.credits!=null?' · '+Number(course.credits).toLocaleString("th-TH",{maximumFractionDigits:2})+' หน่วยกิต':'')+'</p><small>'+esc(assignmentText)+'</small></div><div class="course-detail-status"><span class="pill '+courseCurriculumStatusClass(status)+'">'+esc(courseCurriculumStatusLabel(status))+'</span>'+(cur?'<small>ฉบับที่ '+Number(cur.revision_no||1).toLocaleString("th-TH")+'</small>':'')+'</div></section>'+
     courseCurriculumFlowStrip(cur,validation)+lockNote+
-    '<form id="course-curriculum-form" data-course-id="'+esc(course.course_id)+'" data-curriculum-id="'+esc(cur&&cur.id||"")+'" data-updated-at="'+esc(cur&&cur.updated_at||"")+'" data-editable="'+String(editable)+'">'+
+    formOpen+
       '<details class="panel course-section" '+(firstIncomplete==="basic"?"open":"")+'><summary><div><b>1</b><span><strong>หลักสูตรรายวิชา</strong><small>คำอธิบาย สาระสำคัญ สมรรถนะ และคุณลักษณะ</small></span></div><em>เปิด/ปิด</em></summary><div class="course-section-body">'+
         '<label class="course-block-field"><span>คำอธิบายรายวิชา <i>*</i></span><textarea name="course_description" rows="5" '+(editable?"":"readonly")+' placeholder="เขียนคำอธิบายรายวิชาตามหลักสูตรของสถานศึกษา">'+esc(cur&&cur.course_description||"")+'</textarea></label>'+
         '<div class="course-two-col"><label class="course-block-field"><span>สาระสำคัญ / แนวคิดหลัก</span><textarea name="key_concepts" rows="3" '+(editable?"":"readonly")+'>'+esc(cur&&cur.key_concepts||"")+'</textarea></label><label class="course-block-field"><span>สมรรถนะที่เน้น</span><textarea name="competencies" rows="3" '+(editable?"":"readonly")+'>'+esc(cur&&cur.competencies||"")+'</textarea></label></div>'+
@@ -5696,9 +5799,9 @@ function courseCurriculumDetailHtml(data){
       '<details class="panel course-section course-review-section" '+(firstIncomplete==="review"?"open":"")+'><summary><div><b>5</b><span><strong>ตรวจความพร้อมและส่ง</strong><small>ระบบตรวจชั่วโมง ตัวชี้วัด และคะแนนก่อนส่งฝ่ายวิชาการ</small></span></div><em>เปิด/ปิด</em></summary><div class="course-section-body">'+courseCurriculumValidationHtml(validation)+
         (editable?'<div class="course-submit-help"><span>💡</span><p><strong>บันทึกร่างได้แม้ยังไม่ครบ</strong><br>เมื่อข้อมูลครบและคะแนนแต่ละภาครวม 100 จึงกด “ส่งตรวจ”</p></div>':'')+
       '</div></details>'+
-      (editable?'<div class="course-sticky-actions"><span>ครูผู้สอนเป็นผู้จัดทำ · ระบบเก็บฉบับและผู้แก้ไข</span><div><button type="button" class="secondary-btn" data-course-save="draft">บันทึกร่าง</button><button type="button" class="primary-btn" data-course-save="submit">ส่งฝ่ายวิชาการตรวจ</button></div></div>':'')+
+      actions+
     '</form>'+
-    (reviewable?'<section class="panel course-review-actions"><div><strong>รายการนี้รอการตรวจสอบ</strong><p>ตรวจความสอดคล้องของหลักสูตร หน่วย เวลาเรียน และโครงสร้างคะแนนก่อนอนุมัติ</p></div><div><button type="button" class="secondary-btn danger-text" data-course-review="returned">ส่งกลับแก้ไข</button><button type="button" class="primary-btn" data-course-review="approved">อนุมัติหลักสูตรรายวิชา</button></div></section>':'')+
+    reviewHtml+
     (status==="approved"?'<section class="course-next-step panel"><div><span>✓</span><div><strong>พร้อมเข้าสู่งานวัดผล</strong><p>เมื่อครูเปิดสมุดวัดผล ระบบจะสร้างหัวข้อคะแนนจากโครงสร้างที่อนุมัตินี้โดยอัตโนมัติ</p></div></div><a class="primary-btn" href="#/assessment">ไปการวัดผลรายวิชา →</a></section>':'')+
   '</section>';
 }
@@ -5790,6 +5893,7 @@ function bindCourseCurriculumControls(){
   });
   const form=q("#course-curriculum-form");
   if(!form)return;
+  bindCourseSimple(form);
   const detail=state.courseCurriculumData&&state.courseCurriculumData.detail||{};
   const terms=detail.terms||[];
   const editable=form.dataset.editable==="true";
@@ -5848,7 +5952,7 @@ function bindCourseCurriculumControls(){
     const res=await supabase.rpc("lao_save_course_curriculum",{
       p_school_id:school.id,
       p_course_id:form.dataset.courseId,
-      p_payload:courseCurriculumCollectPayload(form),
+      p_payload:form.dataset.simple?courseSimpleCollect(form):courseCurriculumCollectPayload(form),
       p_action:action,
       p_expected_updated_at:form.dataset.updatedAt||null
     });

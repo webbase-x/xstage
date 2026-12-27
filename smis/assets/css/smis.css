@@ -431,3 +431,10 @@ button.att-tile:disabled {opacity:1;cursor:default}
   .pp5 .pp5-names td:nth-child(2) {text-align:left}
   .pp5 .pp5-sign {text-align:center;margin-top:22px}
 }
+.course-simple-term {margin-top:12px}
+.course-simple-row {border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0;display:grid;gap:8px}
+.course-simple-row > div {display:flex;gap:8px;align-items:center}
+.course-simple-row input, .course-simple-row textarea {width:100%;min-width:0}
+.course-simple-row label {flex:1;display:flex;gap:6px;align-items:center;font-size:13px;white-space:nowrap}
+.course-simple-final {display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:12px;font-weight:700}
+.course-simple-final input {width:100px}

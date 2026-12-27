@@ -313,3 +313,13 @@ test("pp5 sheet totals scores and joins attendance by student number",()=>{
   assert.match(html,/<td>72<\/td><td>3<\/td>/);
   assert.match(html,/<td>80<\/td>/);
 });
+
+test("simple course table builds outcomes, units and a score plan",()=>{
+  const a=app();
+  const p=a.courseSimplePayload([{term_no:1,final:"30",units:[{title:"สระ",codes:"ท 1.1 ป.1/1,  ท 1.1 ป.1/2",hours:"10",score:"70"},{title:"",codes:"",hours:"",score:""}]}],null);
+  assert.equal(p.units.length,1);
+  assert.equal(p.outcomes.length,2);
+  assert.deepEqual(Array.from(p.assessment_plan,x=>[x.label,x.max_score,x.unit_no]),[["สระ","70","1"],["สอบปลายภาค","30",""]]);
+  assert.equal(a.courseSimpleFits(p),true);
+  assert.equal(a.courseSimpleFits({units:[],assessment_plan:[{term_no:1,category:"midterm"}]}),false);
+});
