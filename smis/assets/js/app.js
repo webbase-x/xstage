@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.56";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.57";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:""},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -203,13 +203,19 @@ async function clearAppRuntimeCache(){
 function pushSupported(){return "serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;}
 function pushEnabled(){return pushSupported()&&Notification.permission==="granted"&&localStorage.getItem("lao_push")==="1";}
 function pushCardHtml(manage){
-  const card=body=>'<section class="panel att-push"><strong>🔔 แจ้งเตือนบนมือถือ</strong>'+body+'</section>';
   const ios=/iphone|ipad|ipod/i.test(navigator.userAgent),installed=navigator.standalone||matchMedia("(display-mode: standalone)").matches;
-  if(ios&&!installed)return card('<p>แตะปุ่มแชร์ของ Safari → “เพิ่มไปยังหน้าจอโฮม” แล้วเปิดแอปจากไอคอนนั้น จึงจะเปิดแจ้งเตือนได้</p>');
-  if(!pushSupported())return manage?card('<p>อุปกรณ์นี้ไม่รองรับการแจ้งเตือน</p>'):"";
-  if(Notification.permission==="denied")return card('<p>การแจ้งเตือนถูกปิดไว้ เปิดได้ที่การตั้งค่าของเครื่อง → การแจ้งเตือน → SMIS</p>');
-  if(!pushEnabled())return card('<p>รับข้อความฝากเช็กชื่อแม้ปิดแอปอยู่</p><button type="button" class="primary-btn" data-push-on>เปิดแจ้งเตือน</button>');
-  return manage?card('<p>เปิดอยู่บนอุปกรณ์นี้</p><div class="att-push-actions"><button type="button" class="secondary-btn" data-push-test>ทดสอบ</button><button type="button" class="secondary-btn" data-push-off>ปิด</button></div>'):"";
+  const blocked=ios&&!installed?"แตะปุ่มแชร์ของ Safari แล้วเลือก เพิ่มไปยังหน้าจอโฮม จากนั้นเปิดแอปจากไอคอนนั้น":
+    !pushSupported()?"อุปกรณ์นี้ไม่รองรับการแจ้งเตือน":
+    Notification.permission==="denied"?"การแจ้งเตือนถูกปิดไว้ เปิดได้ที่การตั้งค่าของเครื่อง เลือก การแจ้งเตือน แล้วเลือก SMIS":"";
+  const on=!blocked&&pushEnabled();
+  if(!manage&&(on||(blocked&&!pushSupported()&&!(ios&&!installed))))return "";
+  const icon=d=>'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';
+  return '<section class="panel att-push">'+icon("M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2")+
+    icon("M18 9a6 6 0 0 0-12 0c0 7-2.5 8-2.5 8h17S18 16 18 9M10 20.5a2.2 2.2 0 0 0 4 0")+'<span class="att-push-space"></span>'+
+    (on?'<button type="button" class="icon-btn" data-push-test aria-label="ส่งแจ้งเตือนทดสอบ" title="ทดสอบ">'+icon("M21 3 10 14M21 3l-7 18-4-7-7-4 18-7z")+'</button>':'')+
+    (blocked?'<button type="button" class="att-switch blocked" data-push-help="'+esc(blocked)+'" role="switch" aria-checked="false" aria-label="แจ้งเตือนบนมือถือ (ใช้ไม่ได้ แตะเพื่อดูวิธีแก้)"><i>!</i></button>'
+      :'<button type="button" class="att-switch" '+(on?"data-push-off":"data-push-on")+' role="switch" aria-checked="'+on+'" aria-label="แจ้งเตือนบนมือถือ"><i></i></button>')+
+  '</section>';
 }
 async function pushInvoke(body){
   const res=await supabase.functions.invoke("lao-push",{body});
@@ -243,24 +249,25 @@ function bindPush(){
     // iOS ต้องขออนุญาตทันทีจากการแตะ
     const permission=await Notification.requestPermission();
     if(permission!=="granted"){toast("ยังไม่ได้อนุญาตการแจ้งเตือน","error");await renderRoute();return;}
-    setBusy(btn,true,"กำลังเปิด...");
+    btn.disabled=true;btn.setAttribute("aria-checked","true");
     try{
       await savePushSubscription();
       localStorage.setItem("lao_push","1");
       await pushInvoke({action:"test"});
       toast("เปิดแจ้งเตือนแล้ว","success");
       await renderRoute();
-    }catch(err){setBusy(btn,false);toast("เปิดแจ้งเตือนไม่สำเร็จ: "+(err.message||err),"error");}
+    }catch(err){btn.disabled=false;btn.setAttribute("aria-checked","false");toast("เปิดแจ้งเตือนไม่สำเร็จ: "+(err.message||err),"error");}
   });
   q("[data-push-test]")?.addEventListener("click",async e=>{
-    const btn=e.currentTarget;setBusy(btn,true,"กำลังส่ง...");
+    const btn=e.currentTarget;btn.disabled=true;
     try{
       await savePushSubscription();
       const res=await pushInvoke({action:"test"});
       toast(res.sent?"ส่งแจ้งเตือนทดสอบแล้ว":"ส่งไม่สำเร็จ ลองปิดแล้วเปิดใหม่",res.sent?"success":"error");
     }catch(err){toast(err.message||String(err),"error");}
-    setBusy(btn,false);
+    btn.disabled=false;
   });
+  q("[data-push-help]")?.addEventListener("click",e=>toast(e.currentTarget.dataset.pushHelp,"error"));
   q("[data-push-off]")?.addEventListener("click",async()=>{
     await disablePush().catch(()=>{});
     await renderRoute();
@@ -2512,12 +2519,26 @@ async function usersHtml(){
   return '<section class="content-grid">'+inviteForm+history+'</section>';
 }
 
+function noticeRoute(n){
+  const t=String(n?.notification_type||""),e=n?.entity_type;
+  if(e==="attendance_room")return attendanceNoticeRoute(n);
+  if(e==="attendance_delegation")return "#/attendance";
+  if(e==="personnel_join_request")return /request/.test(t)?"#/personnel/requests":/approved/.test(t)?"#/profile":"";
+  if(e==="personnel")return /authority/.test(t)?"#/personnel":"#/personnel/"+encodeURIComponent(n.entity_id||"registry");
+  if(e==="teaching_workload")return /submitted/.test(t)?"#/academics/workload":"#/teacher-work";
+  if(e==="subject_group_task")return "#/teacher-work/subject-group";
+  if(e==="course_curriculum")return "#/academics/subjects";
+  if(e==="assessment_book")return "#/academic-group";
+  if(e==="homeroom_assignment")return "#/attendance";
+  if(e==="membership")return /request/.test(t)?"#/users":"#/membership";
+  return "";
+}
 function notificationsHtml(){
   const rows=state.notifications.map(n=>{
-    const unread=!n.read_at;
-    return '<article class="notification-card '+(unread?"unread":"")+'"><div class="notification-icon">🔔</div><div class="notification-copy"><div class="notification-title"><strong>'+esc(n.title)+'</strong>'+(unread?'<span class="pill warning">ใหม่</span>':'')+'</div><p>'+esc(n.body||"")+'</p><small>'+thaiDateTime(n.created_at)+'</small>'+(attendanceNoticeRoute(n)?'<a class="secondary-btn" href="'+attendanceNoticeRoute(n)+'">เปิดห้องเช็กชื่อ</a>':'')+'</div>'+(unread?'<button class="secondary-btn" data-notification-read="'+n.id+'">ทำเครื่องหมายว่าอ่านแล้ว</button>':'')+'</article>';
+    const unread=!n.read_at,route=noticeRoute(n);
+    return '<article class="notification-card '+(unread?"unread":"")+(route||unread?" tappable":"")+'"'+(route||unread?' role="button" tabindex="0" data-notice="'+esc(n.id)+'"':'')+'><div class="notification-icon">🔔</div><div class="notification-copy"><div class="notification-title"><strong>'+esc(n.title)+'</strong>'+(unread?'<span class="notice-dot" aria-label="ยังไม่อ่าน"></span>':'')+'</div><p>'+esc(n.body||"")+'</p><small>'+thaiDateTime(n.created_at)+'</small></div><span class="notice-go" aria-hidden="true">'+(route?"›":"")+'</span></article>';
   }).join("");
-  return pushCardHtml(true)+'<section class="panel"><div class="panel-head"><div><p class="eyebrow">Notifications</p><h2>การแจ้งเตือน</h2><p class="panel-sub">แจ้งคำขอสมาชิก การแต่งตั้งผู้ดูแล และเหตุการณ์สำคัญของระบบ</p></div></div>'+(rows?'<div class="notification-list">'+rows+'</div>':'<div class="empty-state"><div class="empty-icon">🔔</div><h3>ยังไม่มีการแจ้งเตือน</h3><p>เมื่อมีรายการที่ต้องดำเนินการ ระบบจะแสดงที่นี่</p></div>')+'</section>';
+  return '<div class="notice-page">'+pushCardHtml(true)+'<section class="panel">'+(rows?'<div class="notification-list">'+rows+'</div>':'<div class="empty-state"><div class="empty-icon">🔔</div><h3>ยังไม่มีการแจ้งเตือน</h3></div>')+'</section></div>';
 }
 
 function lecHeaderText(v){return String(v==null?"":v).replace(/\u00a0/g," ").replace(/\s+/g," ").trim();}
@@ -5273,6 +5294,11 @@ async function personnelHtml(){
   return await personnelDashboardHtml();
 }
 function bindPersonnel(){
+  if(state.focusRequestId){
+    const card=qa("[data-request-card]").find(c=>c.dataset.requestCard===state.focusRequestId);
+    state.focusRequestId=null;
+    if(card)requestAnimationFrame(()=>card.scrollIntoView({block:"start",behavior:"smooth"}));
+  }
   bindDepartmentSetupTimeline();
   const root=q("#main");
   bindAvatarFallback(root||document);
@@ -12752,12 +12778,24 @@ function bindSetup(){
 
 function bindNotifications(){
   bindPush();
-  qa("[data-notification-read]").forEach(btn=>btn.addEventListener("click",async()=>{
-    setBusy(btn,true,"กำลังบันทึก...");
-    const res=await supabase.from("lao_notifications").update({read_at:new Date().toISOString()}).eq("id",btn.dataset.notificationRead).eq("user_id",state.user.id);
-    if(res.error){setBusy(btn,false);toast(res.error.message,"error");return;}
-    await loadNotifications();refreshHeader();renderRoute();
-  }));
+  qa("[data-notice]").forEach(card=>{
+    const open=async()=>{
+      const note=state.notifications.find(n=>String(n.id)===card.dataset.notice);
+      if(!note||card.dataset.busy)return;
+      card.dataset.busy="1";
+      const route=noticeRoute(note);
+      if(!note.read_at){
+        const res=await supabase.from("lao_notifications").update({read_at:new Date().toISOString()}).eq("id",note.id).eq("user_id",state.user.id);
+        if(res.error){delete card.dataset.busy;toast(res.error.message,"error");return;}
+        await loadNotifications();refreshHeader();
+      }
+      if(!route){await renderRoute();return;}
+      state.focusRequestId=note.entity_type==="personnel_join_request"?note.entity_id:null;
+      location.hash=route;
+    };
+    card.addEventListener("click",open);
+    card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open();}});
+  });
 }
 
 function dismissBootScreen(){

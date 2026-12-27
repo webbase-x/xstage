@@ -452,3 +452,15 @@ button.att-tile:disabled {opacity:1;cursor:default}
 .topbar-bell{position:relative;display:inline-grid;place-items:center;text-decoration:none;color:inherit}
 .topbar-bell-count{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:#b42318;color:#fff;font-size:11.5px;line-height:18px;text-align:center}
 .topbar-bell-count.hidden{display:none}
+.notice-page{display:grid;gap:12px}
+.panel.att-push{display:flex;align-items:center;gap:10px;margin:0;padding:10px 14px}
+.att-push-space{flex:1}
+.att-switch{position:relative;width:52px;height:32px;min-height:0;flex:0 0 52px;padding:0;border:0;border-radius:999px;background:#cbd2dc;cursor:pointer;transition:background .2s}
+.att-switch i{position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s;font:700 16px/26px system-ui;font-style:normal;color:#b54708}
+.att-switch[aria-checked="true"]{background:#12a05c}
+.att-switch[aria-checked="true"] i{left:23px}
+.att-switch:disabled{opacity:.6}
+.notification-card.tappable{cursor:pointer}
+.notice-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#b42318;flex:0 0 10px}
+.notice-go{font-size:26px;color:var(--muted)}
+.notification-card{grid-template-columns:38px 1fr 14px!important}
