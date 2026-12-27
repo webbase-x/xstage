@@ -382,3 +382,6 @@ button.att-tile:disabled {opacity:1;cursor:default}
 .att-banner div {flex:1;min-width:0}
 .att-banner small {display:block;color:var(--muted)}
 .att-banner button {flex:none}
+.att-push {display:grid;gap:8px;margin-top:14px}
+.att-push p {margin:0;color:var(--muted);font-size:14px}
+.att-push-actions {display:flex;gap:8px}

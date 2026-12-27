@@ -1,4 +1,4 @@
-const CACHE_NAME="smis-shell-v0.21.45-smis212";
+const CACHE_NAME="smis-shell-v0.21.46-smis212";
 const SHELL=[
   "./",
   "./index.html",
@@ -13,10 +13,10 @@ const SHELL=[
   "./assets/smis-180.png?v=smis214",
   "./assets/smis-192.png?v=smis214",
   "./assets/smis-512.png?v=smis214",
-  "./assets/css/smis.css?v=0.21.45",
-  "./assets/css/app.css?v=0.21.45",
-  "./assets/js/app.js?v=0.21.45",
-  "./assets/js/version.js?v=0.21.45",
+  "./assets/css/smis.css?v=0.21.46",
+  "./assets/css/app.css?v=0.21.46",
+  "./assets/js/app.js?v=0.21.46",
+  "./assets/js/version.js?v=0.21.46",
   "./assets/js/supabase.js?v=20261226-1",
   "./assets/js/vendor/supabase-js-2.121.0.js",
   "./assets/js/config.js"
@@ -90,5 +90,31 @@ self.addEventListener("fetch",event=>{
         return response;
       })
       .catch(()=>caches.match(request).then(hit=>hit||caches.match(url.pathname.endsWith("/index.html")?"./index.html":request)))
+  );
+});
+
+self.addEventListener("push",event=>{
+  let data={};
+  try{data=event.data?event.data.json():{};}catch(_){}
+  event.waitUntil(self.registration.showNotification(data.title||"X-Stage SMIS",{
+    body:data.body||"",
+    tag:data.tag||"smis",
+    renotify:true,
+    icon:"./assets/smis-192.png",
+    data:{url:data.url||""}
+  }));
+});
+
+self.addEventListener("notificationclick",event=>{
+  event.notification.close();
+  const hash=String(event.notification.data?.url||"");
+  const scope=self.registration.scope;
+  event.waitUntil(
+    self.clients.matchAll({type:"window",includeUncontrolled:true}).then(list=>{
+      const open=list.find(client=>client.url.startsWith(scope));
+      if(!open)return self.clients.openWindow(scope+hash);
+      open.postMessage({type:"smis-open",hash});
+      return open.focus();
+    })
   );
 });
