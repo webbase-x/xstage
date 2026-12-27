@@ -276,3 +276,29 @@ details[data-tree][open] > summary::before {content:"▼"}
 .tree-grade > .tree-room {margin:6px 0 0 10px}
 .tree-gender {margin:0;padding:6px 14px;color:var(--muted);font-size:13px;border-top:1px solid var(--line)}
 .hold-note {white-space:pre-line;font-variant-numeric:tabular-nums}
+
+/* เช็กชื่อรายวัน */
+.att-head p {margin:8px 0 0}
+.att-head input {display:block;margin-top:4px;width:100%;max-width:260px}
+.att-head button {margin-top:12px}
+.att-todo {color:#b54708;font-style:normal}
+.att-done {color:#067647;font-style:normal}
+.att-rooms {display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.att-room {display:grid;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff;color:#101828;text-decoration:none;min-width:0}
+.att-room.is-done {background:#ecfdf3;border-color:#abefc6}
+.att-room strong {font-size:18px}
+.att-room small {color:var(--muted)}
+.att-names ul {list-style:none;padding:0;margin:8px 0 0}
+.att-names li {display:grid;grid-template-columns:52px 1fr auto;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.att-list {list-style:none;padding:0;margin:12px 0 0;background:#fff;border:1px solid var(--line);border-radius:14px}
+.att-row {display:grid;grid-template-columns:30px minmax(0,1fr);gap:6px 8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.att-row:last-child {border-bottom:0}
+.att-no {font-weight:700;text-align:right}
+.att-marks {grid-column:2;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.att-marks button {min-height:42px;border:1px solid var(--line);border-radius:10px;background:#fff;color:#475467;font:inherit}
+.att-marks button[aria-pressed="true"] {background:#b42318;border-color:#b42318;color:#fff;font-weight:700}
+.att-marks button[data-att-mark="leave"][aria-pressed="true"], .att-marks button[data-att-mark="sick"][aria-pressed="true"] {background:#175cd3;border-color:#175cd3}
+.att-marks button[data-att-mark="late"][aria-pressed="true"] {background:#b54708;border-color:#b54708}
+.att-save {position:fixed;z-index:20;left:50%;transform:translateX(-50%);bottom:0;width:min(640px,100%);box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:#fff;border:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -6px 18px rgba(16,24,40,.12);font-weight:700}
+.att-list {margin-bottom:90px}
+.att-save button {min-width:120px}

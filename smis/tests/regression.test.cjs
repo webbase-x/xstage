@@ -270,3 +270,12 @@ test("roster export makes one sheet per room and keeps student numbers as text",
   assert.equal(sheets[0][1][1][1],"00123");
   assert.equal(saved,"รายชื่อนักเรียน_2569_เทอม2.xlsx");
 });
+
+test("attendance counts late as present and keeps unsaved taps",()=>{
+  const a=app();
+  assert.equal(a.attendanceSummary({a:"sick",b:"late"},12),"มา 11 · ไม่มา 1 · สาย 1");
+  a.model.currentMembership={lao_schools:{id:"B"}};
+  a.model.attendanceDrafts={"B|2026-12-27|อนุบาล 1|1":{x:"absent"}};
+  const html=a.attendanceRoomHtml("2026-12-27",{grade:"อนุบาล 1",room:"1"},[{student_id:"x",class_no:1,full_name:"ทดสอบ",status:"present"}]);
+  assert.match(html,/data-att-mark="absent" data-student="x" aria-pressed="true"/);
+});

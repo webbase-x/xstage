@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.34";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.35";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:""},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -16,6 +16,7 @@ const routeMeta={
   "work-authorities":["ผู้รับผิดชอบและการมอบหมายงาน","กำหนดหัวหน้าฝ่าย หัวหน้างาน และผู้ได้รับมอบหมายตามขอบเขตงาน"],
   lec:["นำเข้าข้อมูล LEC","นำเข้า XLS/XLSX โดยระบบเลือกชีตที่มีข้อมูลสถานศึกษาครบและรักษาประวัติทุกปีการศึกษา"],
   personnel:["กลุ่มบริหารงานบุคคล","ศูนย์รวมงานบุคคล 5 กลุ่มงาน ทะเบียน การรับเข้า การพัฒนา การประเมิน และสวัสดิการ"],
+  attendance:["เช็กชื่อ","เช็กชื่อนักเรียนรายวัน"],
   students:["นักเรียน","ค้นหาและดูข้อมูลนักเรียนจาก LEC ตามปีการศึกษา ชั้น และห้อง"],
   "academic-group":["กลุ่มบริหารงานวิชาการ","รวมแอป งาน และสมาชิกของกลุ่มบริหารงานวิชาการ"],
   academics:["โครงสร้างและตั้งค่าวิชาการ","ปีการศึกษา ชั้นเรียน รายวิชา โครงสร้างเวลาเรียน และภาระงานสอน"],
@@ -300,6 +301,7 @@ function routeBackContext(route){
   if(route==="assessment"&&hasTeacherWorkspace())return {href:"#/teacher-work",label:"งานของฉัน"};
   if(route==="academics"||route==="assessment")return {href:"#/academic-group",label:"กลุ่มบริหารงานวิชาการ"};
   if(route==="academic-group"&&/^#\/academic-group\//i.test(hash))return {href:"#/academic-group",label:"กลุ่มบริหารงานวิชาการ"};
+  if(route==="attendance"&&!/^#\/attendance\/?$/i.test(hash))return {href:"#/attendance",label:"เช็กชื่อ"};
   if(route==="personnel"&&!/^#\/personnel\/?$/i.test(hash))return {href:"#/personnel",label:"กลุ่มบริหารงานบุคคล"};
   return {href:"#/overview",label:"หน้าหลัก"};
 }
@@ -782,7 +784,7 @@ function bindManualRefresh(){
 function reopenSchool(){
   const main=q("#main");
   if(main){main.inert=true;main.textContent="กำลังโหลดข้อมูลสถานศึกษา...";}
-  const route=["students","assessment","personnel","academics","teacher-work"].includes(routeName())?routeName():"overview";
+  const route=["students","attendance","assessment","personnel","academics","teacher-work"].includes(routeName())?routeName():"overview";
   history.replaceState(null,"",location.pathname+"#/"+route);
   location.reload();
 }
@@ -1319,6 +1321,8 @@ function refreshHeader(){
     }
   }
 
+  q('[data-attendance-menu]')?.classList.toggle("hidden",!canTakeAttendance());
+
   const studentLink=q('[data-route="students"][data-student-menu]');
   if(studentLink)studentLink.classList.toggle("hidden",!canViewStudentDirectory());
 
@@ -1448,6 +1452,7 @@ function workspaceRecentRouteInfo(hash){
     ["#/personnel/registry","ทะเบียนบุคลากร","👥"],
     ["#/personnel","กลุ่มบริหารงานบุคคล","👥"],
     ["#/students","นักเรียน","🎓"],
+    ["#/attendance","เช็กชื่อ","✅"],
     ["#/work-authorities","ผู้รับผิดชอบและการมอบหมายงาน","🛡"],
     ["#/users","ผู้ใช้และสิทธิ์","🔐"],
     ["#/setup","ตั้งค่าสถานศึกษา","⚙"],
@@ -1483,18 +1488,18 @@ const DASH_ICONS={
   check:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
   link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>'
 };
-const DASH_APP_ICONS={"academic-group":"book",students:"cap",personnel:"users",organization:"school",users:"shield",setup:"sliders",lec:"upload",notifications:"bell",profile:"user",membership:"key","teacher-work":"edit"};
+const DASH_APP_ICONS={"academic-group":"book",students:"cap",attendance:"check",personnel:"users",organization:"school",users:"shield",setup:"sliders",lec:"upload",notifications:"bell",profile:"user",membership:"key","teacher-work":"edit"};
 function dashIcon(name){
   return '<svg class="dash-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(DASH_ICONS[name]||DASH_ICONS.edit)+'</svg>';
 }
 function dashTaskIcon(route){
   const h=String(route||"");
-  const rules=[["#/setup","sliders"],["#/personnel","users"],["#/academics","book"],["#/notifications","bell"],["#/students","cap"]];
+  const rules=[["#/setup","sliders"],["#/personnel","users"],["#/academics","book"],["#/notifications","bell"],["#/students","cap"],["#/attendance","check"]];
   const found=rules.find(([prefix])=>h.startsWith(prefix));
   return dashIcon(found?found[1]:"edit");
 }
 // ไอคอนเมนูข้างใช้ชุดเดียวกับการ์ดหน้าหลักและเมนูกลุ่มงาน
-const NAV_ICONS={"#/overview":"home","#/notifications":"bell","#/teacher-work":"edit","#/organization":"school","#/users":"shield","#/lec":"upload","#/personnel":"users","#/personnel/registry":"user","#/work-authorities":"key","#/students":"cap","#/academic-group":"book","#/academics":"sliders","#/setup":"sliders"};
+const NAV_ICONS={"#/overview":"home","#/notifications":"bell","#/teacher-work":"edit","#/organization":"school","#/users":"shield","#/lec":"upload","#/personnel":"users","#/personnel/registry":"user","#/work-authorities":"key","#/students":"cap","#/attendance":"check","#/academic-group":"book","#/academics":"sliders","#/setup":"sliders"};
 function decorateSidebarIcons(){
   qa(".nav-list a[href]").forEach(a=>{
     const slot=a.querySelector("span"),name=NAV_ICONS[a.getAttribute("href")];
@@ -1515,6 +1520,7 @@ function workspaceAppItems(unreadCount,pendingJoin,pendingTeaching,assessmentAtt
     routes:["#/teacher-work","#/academics/my-courses","#/assessment"],
     key:"teacher-work"
   });
+  if(canTakeAttendance())items.push({icon:"✅",title:"เช็กชื่อ",desc:"เช็กชื่อนักเรียนรายวัน",route:"#/attendance",key:"attendance"});
   if(canViewStudentDirectory())items.push({icon:"🎓",title:"นักเรียน",desc:"ค้นหาและดูข้อมูลนักเรียนตามสิทธิ์",route:"#/students",key:"students"});
   if(hasAcademicGroupResponsibility())items.push({
     icon:"📚",
@@ -3556,6 +3562,120 @@ async function exportStudentRoster(schoolId,year,term){
   });
   XLSX.writeFile(wb,"รายชื่อนักเรียน_"+year+"_เทอม"+term+".xlsx");
   return items.length;
+}
+// ---------- เช็กชื่อรายวัน ----------
+const ATTENDANCE_LABELS={absent:"ขาด",leave:"ลา",sick:"ป่วย",late:"สาย"};
+const ATTENDANCE_SYMBOLS={present:"/",absent:"ข",leave:"ล",sick:"ป",late:"ส"};
+function canTakeAttendance(){
+  return state.viewMode==="user"&&Boolean(currentSchool())&&(isSchoolAdminContext()||roleCodes().includes("teacher"));
+}
+function attendanceToday(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Bangkok"}).format(new Date());}
+function attendanceDateLabel(date){
+  return new Intl.DateTimeFormat("th-TH",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(date+"T00:00:00Z"));
+}
+function attendanceRoomName(grade,room){return shortGrade(grade)+"/"+room;}
+function attendanceRoomTarget(){
+  const m=(location.hash||"").match(/^#\/attendance\/([^/]+)\/([^/]+)$/);
+  return m?{grade:decodeURIComponent(m[1]),room:decodeURIComponent(m[2])}:null;
+}
+async function attendanceRpc(name,params){
+  const res=await supabase.rpc(name,{p_school_id:currentSchool().id,...params});
+  if(res.error)throw res.error;
+  return res.data;
+}
+async function attendanceHtml(){
+  if(!canTakeAttendance())return '<section class="panel"><p>ไม่มีสิทธิ์เช็กชื่อ</p></section>';
+  const date=state.attendanceDate||attendanceToday(),target=attendanceRoomTarget();
+  if(target){
+    const data=await attendanceRpc("lao_attendance_room",{p_date:date,p_grade_level:target.grade,p_classroom:target.room});
+    return attendanceRoomHtml(date,target,data?.students||[]);
+  }
+  const data=await attendanceRpc("lao_attendance_overview",{p_date:date});
+  return attendanceOverviewHtml(date,data?.rooms||[]);
+}
+function attendanceOverviewHtml(date,rooms){
+  const done=rooms.filter(r=>r.marked>0),away=done.reduce((n,r)=>n+r.absent+r.on_leave+r.sick,0),late=done.reduce((n,r)=>n+r.late,0);
+  const list=rooms.map(r=>{
+    const out=r.absent+r.on_leave+r.sick;
+    const status=!r.marked?'<em class="att-todo">ยังไม่เช็ก</em>':'<em class="att-done">'+(out||r.late?[out?"ไม่มา "+out:"",r.late?"สาย "+r.late:""].filter(Boolean).join(" · "):"มาครบ")+(r.marked<r.total?" · มีคนยังไม่เช็ก "+(r.total-r.marked):"")+'</em>';
+    return '<a class="att-room'+(r.marked?" is-done":"")+'" href="#/attendance/'+encodeURIComponent(r.grade_level)+'/'+encodeURIComponent(r.classroom)+'"><strong>'+esc(attendanceRoomName(r.grade_level,r.classroom))+'</strong><small>'+r.total+' คน</small>'+status+'</a>';
+  }).join("");
+  const names=done.flatMap(r=>(r.not_present||[]).map(x=>'<li><span>'+esc(attendanceRoomName(r.grade_level,r.classroom))+'</span><span>'+esc(x.full_name)+'</span><strong>'+esc(ATTENDANCE_LABELS[x.status]||"")+'</strong></li>'));
+  return '<section class="panel att-head"><label>วันที่<input type="date" data-att-date value="'+esc(date)+'" max="'+attendanceToday()+'"></label>'+
+    '<p><strong>'+esc(attendanceDateLabel(date))+'</strong></p>'+
+    '<p>เช็กแล้ว '+done.length+'/'+rooms.length+' ห้อง · ไม่มา '+away+' คน · สาย '+late+' คน</p>'+
+    (rooms.length?'<button type="button" class="secondary-btn compact-btn" data-att-export>ดาวน์โหลดสรุปเดือนนี้ (Excel)</button>':'')+'</section>'+
+    (names.length?'<section class="panel att-names"><details><summary>รายชื่อไม่มา/สาย ('+names.length+')</summary><ul>'+names.join("")+'</ul></details></section>':'')+
+    (rooms.length?'<div class="att-rooms">'+list+'</div>':'<section class="panel"><p>ยังไม่มีห้องที่คุณรับผิดชอบ</p></section>');
+}
+function attendanceRoomHtml(date,target,students){
+  const key=[currentSchool().id,date,target.grade,target.room].join("|");
+  const saved={};
+  students.forEach(x=>{if(x.status&&x.status!=="present")saved[x.student_id]=x.status;});
+  const drafts=state.attendanceDrafts||(state.attendanceDrafts={});
+  const marks=drafts[key]||saved;
+  state.attendanceView={key,date,target,marks:{...marks},total:students.length};
+  const recorded=students.some(x=>x.status);
+  const rows=students.map(x=>'<li class="att-row"><span class="att-no">'+esc(x.class_no||"-")+'</span><span class="att-name">'+esc(x.full_name)+'</span><span class="att-marks">'+
+    Object.entries(ATTENDANCE_LABELS).map(([code,label])=>'<button type="button" data-att-mark="'+code+'" data-student="'+esc(x.student_id)+'" aria-pressed="'+(marks[x.student_id]===code)+'">'+label+'</button>').join("")+
+    '</span></li>').join("");
+  return '<section class="panel att-head"><h2>ห้อง '+esc(attendanceRoomName(target.grade,target.room))+'</h2><p>'+esc(attendanceDateLabel(date))+'</p><p class="'+(recorded?"att-done":"att-todo")+'">'+(recorded?"บันทึกแล้ว แก้ไขได้":"ยังไม่เช็ก · ทุกคนเป็น “มา” แตะเฉพาะคนที่ไม่มาหรือมาสาย")+'</p></section>'+
+    (students.length?'<ul class="att-list">'+rows+'</ul><div class="att-save"><span data-att-summary>'+attendanceSummary(marks,students.length)+'</span><button type="button" class="primary-btn" data-att-save>บันทึก</button></div>':'<section class="panel"><p>ไม่มีนักเรียนในห้องนี้ หรือคุณไม่ได้รับผิดชอบห้องนี้</p></section>');
+}
+function attendanceSummary(marks,total){
+  const values=Object.values(marks),late=values.filter(v=>v==="late").length,out=values.length-late;
+  return "มา "+(total-out)+" · ไม่มา "+out+(late?" · สาย "+late:"");
+}
+function bindAttendance(){
+  q("[data-att-date]")?.addEventListener("change",async e=>{
+    state.attendanceDate=e.target.value&&e.target.value<attendanceToday()?e.target.value:null;
+    await renderRoute();
+  });
+  q("[data-att-export]")?.addEventListener("click",async e=>{
+    const btn=e.currentTarget;setBusy(btn,true,"กำลังสร้างไฟล์...");
+    try{await exportAttendanceMonth(state.attendanceDate||attendanceToday());}
+    catch(err){toast(err.message||String(err),"error");}
+    setBusy(btn,false);
+  });
+  const view=state.attendanceView;
+  qa("[data-att-mark]").forEach(btn=>btn.addEventListener("click",()=>{
+    const id=btn.dataset.student,code=btn.dataset.attMark;
+    if(view.marks[id]===code)delete view.marks[id];else view.marks[id]=code;
+    qa('[data-att-mark][data-student="'+id+'"]').forEach(b=>b.setAttribute("aria-pressed",String(view.marks[id]===b.dataset.attMark)));
+    state.attendanceDrafts[view.key]={...view.marks};
+    q("[data-att-summary]").textContent=attendanceSummary(view.marks,view.total);
+  }));
+  q("[data-att-save]")?.addEventListener("click",async e=>{
+    const btn=e.currentTarget;setBusy(btn,true,"กำลังบันทึก...");
+    try{
+      await attendanceRpc("lao_attendance_save",{p_date:view.date,p_grade_level:view.target.grade,p_classroom:view.target.room,p_marks:view.marks});
+      delete state.attendanceDrafts[view.key];
+      toast("บันทึกการเช็กชื่อแล้ว","success");
+      location.hash="#/attendance";
+    }catch(err){setBusy(btn,false);toast("ยังไม่ได้บันทึก: "+(err.message||err),"error");}
+  });
+}
+async function exportAttendanceMonth(date){
+  const data=await attendanceRpc("lao_attendance_month",{p_month:date});
+  const items=data?.items||[];
+  if(!items.some(x=>Object.keys(x.days||{}).length))throw new Error("เดือนนี้ยังไม่มีการเช็กชื่อ");
+  if(!window.XLSX)await loadXlsx();
+  const [y,m]=date.split("-").map(Number),last=new Date(Date.UTC(y,m,0)).getUTCDate();
+  const days=Array.from({length:last},(_,i)=>i+1),rooms=new Map();
+  items.forEach(x=>{
+    const name=(shortGrade(x.grade_level)+"-"+x.classroom).replace(/[\\/?*\[\]:]/g," ").slice(0,31);
+    if(!rooms.has(name))rooms.set(name,[["เลขที่","เลขประจำตัว","ชื่อ–สกุล",...days,"มา","ขาด","ลา","ป่วย","สาย"]]);
+    const marks=Object.values(x.days||{});
+    rooms.get(name).push([x.class_no||"",String(x.student_no||""),x.full_name,...days.map(d=>ATTENDANCE_SYMBOLS[x.days?.[d]]||""),
+      marks.filter(v=>v==="present"||v==="late").length,...["absent","leave","sick","late"].map(code=>marks.filter(v=>v===code).length)]);
+  });
+  const wb=XLSX.utils.book_new();
+  rooms.forEach((rows,name)=>{
+    const ws=XLSX.utils.aoa_to_sheet(rows);
+    ws["!cols"]=[{wch:6},{wch:12},{wch:30},...days.map(()=>({wch:3})),...Array(5).fill({wch:5})];
+    XLSX.utils.book_append_sheet(wb,ws,name);
+  });
+  XLSX.writeFile(wb,"เช็กชื่อ_"+date.slice(0,7)+".xlsx");
 }
 // รายชื่อแบบพับ: ระดับ → ชั้น → ห้อง เปิดเฉพาะที่ผู้ใช้กด
 function studentTreeHtml(items,openAll){
@@ -11977,6 +12097,7 @@ async function renderRoute(){
     else if(route==="work-authorities"){html=await workAuthoritiesHtml();bind=bindWorkAuthorities;}
     else if(route==="personnel"){html=await personnelHtml();bind=bindPersonnel;}
     else if(route==="students"){html=await studentsHtml();bind=bindStudents;}
+    else if(route==="attendance"){html=await attendanceHtml();bind=bindAttendance;}
     else if(route==="academic-group"){html=await academicGroupHtml();bind=bindAcademicGroup;}
     else if(route==="academics"){html=await academicsHtml();bind=bindAcademics;}
     else if(route==="assessment"){html=await assessmentHtml();bind=bindAssessment;}
