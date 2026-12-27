@@ -350,7 +350,7 @@ details[data-tree][open] > summary::before {content:"▼"}
 .att-share {flex:none;display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--line);border-radius:12px;background:#fff;color:#103b73}
 .att-share[aria-expanded="true"] {background:#103b73;color:#fff}
 .att-delegate ul {list-style:none;margin:10px 0;padding:0}
-.att-delegate li {display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.att-delegate li {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
 .att-delegate li small {display:block;color:var(--muted)}
 .att-delegate form {display:grid;gap:12px;margin-top:12px}
 .att-delegate form > label, .att-range label {display:grid;gap:6px;font-weight:700}
@@ -375,3 +375,10 @@ button.att-tile:disabled {opacity:1;cursor:default}
 .att-people label[hidden] {display:none}
 .att-people input {width:20px;height:20px;min-height:0;padding:0;flex:none}
 .att-people p {padding:0 12px}
+.att-send {display:flex;gap:8px;width:100%}
+.att-send[hidden] {display:none}
+.att-send button {flex:1}
+.att-banner {position:fixed;z-index:60;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);display:flex;align-items:center;gap:8px;max-width:520px;margin:0 auto;padding:12px;border:2px solid #103b73;border-radius:16px;background:#fff;box-shadow:0 8px 24px rgba(16,24,40,.2)}
+.att-banner div {flex:1;min-width:0}
+.att-banner small {display:block;color:var(--muted)}
+.att-banner button {flex:none}

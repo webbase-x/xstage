@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.44";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.45";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:""},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -1157,13 +1157,40 @@ async function loadAdminSchools(){
   const saved=localStorage.getItem("lao_admin_school");
   state.adminSchool=state.adminSchools.find(s=>s.id===saved)||null;
 }
+function attendanceNoticeRoute(n){
+  if(n?.entity_type!=="attendance_room")return "";
+  const [grade,room]=String(n.entity_id||"").split("|");
+  return room?"#/attendance/"+encodeURIComponent(grade)+"/"+encodeURIComponent(room):"";
+}
+// แถบแจ้งเตือนบนหน้าจอเมื่อมีคนฝากเช็กชื่อ
+function showAttendanceBanner(){
+  const note=(state.notifications||[]).find(n=>!n.read_at&&attendanceNoticeRoute(n));
+  let banner=q("[data-att-banner]");
+  if(!note){banner?.remove();return;}
+  if(!banner){banner=document.createElement("div");banner.className="att-banner";banner.dataset.attBanner="";banner.setAttribute("role","alert");document.body.appendChild(banner);}
+  if(banner.dataset.note===String(note.id)+note.created_at)return;
+  banner.dataset.note=String(note.id)+note.created_at;
+  banner.innerHTML='<div><strong>🔔 '+esc(note.title)+'</strong><small>'+esc(note.body||"")+'</small></div><button type="button" class="primary-btn" data-att-go>เช็กชื่อ</button><button type="button" class="secondary-btn" data-att-dismiss>ปิด</button>';
+  const read=async()=>{
+    banner.remove();
+    note.read_at=new Date().toISOString();refreshHeader();
+    await supabase.from("lao_notifications").update({read_at:note.read_at}).eq("id",note.id).eq("user_id",state.user.id);
+  };
+  q("[data-att-dismiss]",banner).addEventListener("click",()=>{void read().then(showAttendanceBanner);});
+  q("[data-att-go]",banner).addEventListener("click",async()=>{
+    const route=attendanceNoticeRoute(note);
+    await read();
+    if(location.hash===route)await renderRoute();else location.hash=route;
+  });
+}
 async function loadNotifications(){
-  if(!state.user){state.notifications=[];return;}
+  if(!state.user){state.notifications=[];showAttendanceBanner();return;}
   const res=await supabase.from("lao_notifications")
     .select("id,organization_id,school_id,notification_type,title,body,entity_type,entity_id,created_at,read_at")
     .eq("user_id",state.user.id).order("created_at",{ascending:false}).limit(100);
   if(res.error)throw res.error;
   state.notifications=res.data||[];
+  showAttendanceBanner();
 }
 async function loadPersonnelWorkCounts(){
   const school=currentSchool();
@@ -1207,6 +1234,9 @@ function bindAttentionRefresh(){
     if(!document.hidden)void refreshAttentionState();
   });
   window.setInterval(()=>{void refreshAttentionState();},60000);
+  window.setInterval(()=>{
+    if(state.user&&!document.hidden&&!personnelJoinToken())loadNotifications().then(refreshHeader).catch(()=>{});
+  },20000);
 }
 
 async function loadSchoolSetupStatus(){
@@ -2401,7 +2431,7 @@ async function usersHtml(){
 function notificationsHtml(){
   const rows=state.notifications.map(n=>{
     const unread=!n.read_at;
-    return '<article class="notification-card '+(unread?"unread":"")+'"><div class="notification-icon">🔔</div><div class="notification-copy"><div class="notification-title"><strong>'+esc(n.title)+'</strong>'+(unread?'<span class="pill warning">ใหม่</span>':'')+'</div><p>'+esc(n.body||"")+'</p><small>'+thaiDateTime(n.created_at)+'</small></div>'+(unread?'<button class="secondary-btn" data-notification-read="'+n.id+'">ทำเครื่องหมายว่าอ่านแล้ว</button>':'')+'</article>';
+    return '<article class="notification-card '+(unread?"unread":"")+'"><div class="notification-icon">🔔</div><div class="notification-copy"><div class="notification-title"><strong>'+esc(n.title)+'</strong>'+(unread?'<span class="pill warning">ใหม่</span>':'')+'</div><p>'+esc(n.body||"")+'</p><small>'+thaiDateTime(n.created_at)+'</small>'+(attendanceNoticeRoute(n)?'<a class="secondary-btn" href="'+attendanceNoticeRoute(n)+'">เปิดห้องเช็กชื่อ</a>':'')+'</div>'+(unread?'<button class="secondary-btn" data-notification-read="'+n.id+'">ทำเครื่องหมายว่าอ่านแล้ว</button>':'')+'</article>';
   }).join("");
   return '<section class="panel"><div class="panel-head"><div><p class="eyebrow">Notifications</p><h2>การแจ้งเตือน</h2><p class="panel-sub">แจ้งคำขอสมาชิก การแต่งตั้งผู้ดูแล และเหตุการณ์สำคัญของระบบ</p></div></div>'+(rows?'<div class="notification-list">'+rows+'</div>':'<div class="empty-state"><div class="empty-icon">🔔</div><h3>ยังไม่มีการแจ้งเตือน</h3><p>เมื่อมีรายการที่ต้องดำเนินการ ระบบจะแสดงที่นี่</p></div>')+'</section>';
 }
@@ -3685,7 +3715,8 @@ function attendancePeriodLabel(from,to){
 const ATTENDANCE_SHARE_ICON='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
 function attendanceDelegationHtml(info,open){
   if(!info)return "";
-  const items=(info.items||[]).map(x=>'<li><span><strong>'+esc(x.name)+'</strong><small>'+esc(attendancePeriodLabel(x.starts_on,x.ends_on))+'</small></span><span class="att-item-actions"><button type="button" class="secondary-btn" data-att-link>ส่งลิงก์</button>'+(x.can_revoke?'<button type="button" class="secondary-btn" data-att-revoke="'+esc(x.id)+'">ยกเลิก</button>':"")+'</span></li>').join("");
+  const items=(info.items||[]).map(x=>'<li><span><strong>'+esc(x.name)+'</strong><small>'+esc(attendancePeriodLabel(x.starts_on,x.ends_on))+'</small></span><span class="att-item-actions"><button type="button" class="secondary-btn" data-att-link aria-expanded="false">ส่งลิงก์</button>'+(x.can_revoke?'<button type="button" class="secondary-btn" data-att-revoke="'+esc(x.id)+'">ยกเลิก</button>':"")+'</span>'+
+    '<span class="att-send" hidden>'+(x.can_revoke?'<button type="button" class="primary-btn" data-att-notify="'+esc(x.id)+'">แจ้งเตือนในแอป</button>':"")+'<button type="button" class="secondary-btn" data-att-external>LINE / แอปอื่น</button></span></li>').join("");
   if(!info.can_grant&&!items)return "";
   const teachers=info.teachers||[];
   const mode=(value,label,checked)=>'<label><input type="radio" name="att_mode" value="'+value+'"'+(checked?" checked":"")+'> '+label+'</label>';
@@ -3786,6 +3817,17 @@ function bindAttendance(){
     e.currentTarget.setAttribute("aria-expanded",String(!panel.hidden));
   });
   qa("[data-att-link]").forEach(btn=>btn.addEventListener("click",()=>{
+    const menu=q(".att-send",btn.closest("li"));
+    menu.hidden=!menu.hidden;
+    btn.setAttribute("aria-expanded",String(!menu.hidden));
+  }));
+  qa("[data-att-notify]").forEach(btn=>btn.addEventListener("click",async()=>{
+    setBusy(btn,true,"กำลังส่ง...");
+    const res=await supabase.rpc("lao_attendance_notify",{p_id:btn.dataset.attNotify});
+    setBusy(btn,false);
+    toast(res.error?res.error.message:"ส่งแจ้งเตือนแล้ว",res.error?"error":"success");
+  }));
+  qa("[data-att-external]").forEach(btn=>btn.addEventListener("click",()=>{
     const {target}=state.attendanceDelegation;
     shareAttendanceLink(attendanceRoomName(target.grade,target.room));
   }));
@@ -3808,7 +3850,7 @@ function bindAttendance(){
     const btn=q('button[type="submit"]',delegateForm);setBusy(btn,true,"กำลังบันทึก...");
     try{
       await attendanceRpc("lao_attendance_delegate",{p_grade_level:target.grade,p_classroom:target.room,p_personnel_id:form.get("personnel"),p_starts:from,p_ends:to});
-      toast("มอบหมายแล้ว กด “ส่งลิงก์” เพื่อแจ้งครู","success");
+      toast("มอบหมายแล้ว ส่งแจ้งเตือนในแอปให้ครูแล้ว","success");
       await renderRoute();
     }catch(err){setBusy(btn,false);toast(err.message||String(err),"error");}
   });
