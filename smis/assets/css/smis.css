@@ -357,3 +357,12 @@ details[data-tree][open] > summary::before {content:"▼"}
 .att-range {display:grid;gap:10px}
 .att-range[hidden] {display:none}
 .att-modes input {width:20px;height:20px;min-height:0;padding:0;flex:none}
+button.att-tile {text-align:left;font:inherit;color:inherit;cursor:pointer}
+button.att-tile[aria-expanded="true"] {border-color:#103b73}
+.att-pending {margin-top:12px}
+.att-pending[hidden] {display:none}
+.att-pending div {display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.att-pending a, .att-pending span {padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-size:14px;color:#101828;text-decoration:none}
+.att-pending a {border-color:#103b73;font-weight:700}
+button.att-tile {align-content:start;height:100%;width:100%}
+button.att-tile:disabled {opacity:1;cursor:default}

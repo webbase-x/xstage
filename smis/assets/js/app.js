@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.42";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.43";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:""},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -3602,6 +3602,7 @@ async function attendanceHtml(){
     return attendanceRoomHtml(date,target,data?.students||[],data||{})+attendanceDelegationHtml(delegation);
   }
   const data=await attendanceRpc("lao_attendance_overview",{p_date:date});
+  state.attendanceSnapshot=JSON.stringify(data);
   return attendanceOverviewHtml(date,data?.rooms||[],Boolean(data?.is_admin));
 }
 function attendanceTotals(rooms){
@@ -3620,17 +3621,17 @@ function attendanceOverviewHtml(date,rooms,isAdmin){
   // ครูเห็นการ์ดเฉพาะห้องที่มีสิทธิ์ ผู้ดูแลเห็นทุกห้อง
   const others=isAdmin?rooms.filter(r=>r.scope!=="own"&&r.scope!=="grade"):[];
   others.forEach(r=>{const g=shortGrade(r.grade_level);if(!grades.has(g))grades.set(g,[]);grades.get(g).push(r);});
+  const link=r=>'#/attendance/'+encodeURIComponent(r.grade_level)+'/'+encodeURIComponent(r.classroom);
   const percent=t=>t.percent===null?"–":t.percent+"%";
   const tile=(label,value,sub,cls)=>'<div class="att-tile '+(cls||"")+'"><small>'+label+'</small><strong>'+value+'</strong><span>'+sub+'</span></div>';
   const tiles='<div class="att-tiles">'+
     tile("มาเรียน",percent(all),all.present+" จาก "+all.marked+" คนที่เช็กแล้ว","is-good")+
     tile("ไม่มา",all.away,"ขาด "+all.absent+" · ลา "+all.leave+" · ป่วย "+all.sick,all.away?"is-bad":"")+
     tile("มาสาย",all.late,"นับรวมในมาเรียน",all.late?"is-warn":"")+
-    tile("เช็กแล้ว",all.done+"/"+all.rooms,"ห้อง"+(all.rooms>all.done?" · เหลือ "+(all.rooms-all.done):" · ครบแล้ว"),"")+
+    '<button type="button" class="att-tile" data-att-pending aria-expanded="false"'+(all.rooms>all.done?"":" disabled")+'><small>เช็กแล้ว</small><strong>'+all.done+"/"+all.rooms+'</strong><span>'+(all.rooms>all.done?"เหลือ "+(all.rooms-all.done)+" ห้อง · แตะดู":"ครบแล้ว")+'</span></button>'+
   '</div>'+
   '<progress class="att-progress" max="'+(all.rooms||1)+'" value="'+all.done+'" aria-label="ห้องที่เช็กแล้ว"></progress>';
   const names=rooms.flatMap(r=>(r.not_present||[]).map(x=>'<li><span>'+esc(attendanceRoomName(r.grade_level,r.classroom))+'</span><span>'+esc(x.full_name)+'</span><strong>'+esc(ATTENDANCE_LABELS[x.status]||"")+'</strong></li>'));
-  const link=r=>'#/attendance/'+encodeURIComponent(r.grade_level)+'/'+encodeURIComponent(r.classroom);
   const counts=r=>{
     const c=attendanceTotals([r]);
     const count=(label,n,cls)=>'<span class="'+(n?cls:"")+'">'+label+' <b>'+n+'</b></span>';
@@ -3646,11 +3647,17 @@ function attendanceOverviewHtml(date,rooms,isAdmin){
     return section(grade,(t.done?"มา "+percent(t)+" · ":"")+'เช็ก '+t.done+'/'+t.rooms+' ห้อง',list);
   }).join("");
   const assignedHtml=assigned.length?section("ได้รับมอบหมาย","เช็กแทนตามช่วงที่กำหนด",assigned):"";
-  return '<section class="panel att-head">'+attendanceCalendarHtml(date,attendanceToday())+'<strong>ทั้งโรงเรียน</strong>'+tiles+'</section>'+
+  // ห้องที่ยังไม่เช็ก: กดเข้าได้เฉพาะห้องที่มีสิทธิ์
+  const pending=rooms.filter(r=>!r.marked).map(r=>{
+    const name=esc(attendanceRoomName(r.grade_level,r.classroom));
+    return isAdmin||["own","grade","delegated"].includes(r.scope)?'<a href="'+link(r)+'">'+name+'</a>':'<span>'+name+'</span>';
+  });
+  const pendingHtml=pending.length?'<div class="att-pending" data-att-pending-list hidden><strong>ยังไม่เช็ก '+pending.length+' ห้อง</strong><div>'+pending.join("")+'</div></div>':"";
+  return '<div data-att-page><section class="panel att-head">'+attendanceCalendarHtml(date,attendanceToday())+'<strong>ทั้งโรงเรียน</strong>'+tiles+pendingHtml+'</section>'+
     (names.length?'<section class="panel att-names"><details><summary>รายชื่อไม่มา/สาย ('+names.length+')</summary><ul>'+names.join("")+'</ul></details></section>':'')+
     own+gradeHtml+assignedHtml+
     (rooms.length?sections:'<section class="panel"><p>ยังไม่มีข้อมูลห้องเรียน</p></section>')+
-    (rooms.length?attendanceExportHtml(rooms,mine):'');
+    (rooms.length?attendanceExportHtml(rooms,mine):'')+'</div>';
 }
 // ปฏิทินรายเดือน ปี พ.ศ. (วันล่วงหน้ากดไม่ได้)
 function attendanceCalendarGrid(month,selected,today){
@@ -3717,7 +3724,43 @@ function attendanceSummary(marks,total){
   const values=Object.values(marks),late=values.filter(v=>v==="late").length,out=values.length-late;
   return "มา "+(total-out)+" · ไม่มา "+out+(late?" · สาย "+late:"");
 }
+// แดชบอร์ดอัปเดตเอง: ถามข้อมูลใหม่ทุก 10 วินาที และทันทีที่กลับมาที่แอป
+async function refreshAttendance(){
+  const page=q("[data-att-page]");
+  if(!page){clearInterval(state.attendanceTimer);state.attendanceTimer=null;return;}
+  if(document.hidden||state.attendanceRefreshing||routeName()!=="attendance")return;
+  if(q(".att-cal[open]",page)||page.contains(document.activeElement)&&document.activeElement.matches("select"))return;
+  state.attendanceRefreshing=true;
+  try{
+    const date=state.attendanceDate||attendanceToday();
+    const data=await attendanceRpc("lao_attendance_overview",{p_date:date});
+    const snapshot=JSON.stringify(data);
+    if(snapshot!==state.attendanceSnapshot&&page.isConnected&&date===(state.attendanceDate||attendanceToday())){
+      state.attendanceSnapshot=snapshot;
+      const namesOpen=q(".att-names details",page)?.open,pendingOpen=q("[data-att-pending-list]",page)?.hidden===false;
+      const scope=q("[data-att-export-scope]",page)?.value;
+      const box=document.createElement("div");
+      box.innerHTML=attendanceOverviewHtml(date,data?.rooms||[],Boolean(data?.is_admin));
+      const next=box.firstElementChild;
+      page.replaceWith(next);
+      bindAttendance();
+      if(namesOpen&&q(".att-names details",next))q(".att-names details",next).open=true;
+      if(pendingOpen)q("[data-att-pending]",next)?.click();
+      if(scope&&q("[data-att-export-scope]",next))q("[data-att-export-scope]",next).value=scope;
+    }
+  }catch(err){}
+  state.attendanceRefreshing=false;
+}
 function bindAttendance(){
+  if(q("[data-att-page]")&&!state.attendanceTimer){
+    state.attendanceTimer=setInterval(refreshAttendance,10000);
+    if(!state.attendanceVisible){state.attendanceVisible=true;document.addEventListener("visibilitychange",refreshAttendance);}
+  }
+  q("[data-att-pending]")?.addEventListener("click",e=>{
+    const list=q("[data-att-pending-list]");if(!list)return;
+    list.hidden=!list.hidden;
+    e.currentTarget.setAttribute("aria-expanded",String(!list.hidden));
+  });
   q("[data-att-cal]")?.addEventListener("click",async e=>{
     const day=e.target.closest("[data-att-day]"),month=e.target.closest("[data-att-month]");
     if(month){e.currentTarget.innerHTML=attendanceCalendarGrid(month.dataset.attMonth,state.attendanceDate||attendanceToday(),attendanceToday());return;}
