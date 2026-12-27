@@ -91,14 +91,16 @@ test("LEC ranks complete sheets before legacy pages and asks when ambiguous",asy
   assert.equal(scan.sheetName,"LEC");assert.equal(scan.sheetConfirmed,false);
   assert.equal((await a.parseLecFile(book,"Sheet1")).sheetConfirmed,true);
 });
-test("LEC reads beyond row 12000, never sends a partial roster, rejects duplicates",async()=>{
+test("LEC reads beyond row 12000, never sends a partial roster, keeps duplicates for review",async()=>{
   const a=app(),m=sheet();m[12000]=row.map((x,i)=>i===5?"003":x);
   const p=await a.parseLecFile(file({Sheet1:Array.from(m,x=>x||[])}));
   assert.equal(p.rows.length,3);assert.equal(p.rows[2].source_row_no,12001);
   assert.throws(()=>a.lecWorksheetMatrix([Array(513).fill("")]),/ขนาดใหญ่/);
   const many=sheet().slice(0,3).concat(Array.from({length:10001},(_,n)=>row.map((x,i)=>i===5?String(n+1):x)));
   await assert.rejects(a.parseLecFile(file({Sheet1:many})),/10,000/);
-  const same=sheet();same[4][5]="001";await assert.rejects(a.parseLecFile(file({Sheet1:same})),/ซ้ำ/);
+  // เลขซ้ำไม่บล็อกไฟล์: ส่งครบทุกแถว ให้ฐานข้อมูลกักไว้รอแก้
+  const same=sheet();same[4][5]="001";const d=await a.parseLecFile(file({Sheet1:same}));
+  assert.equal(d.rows.length,p.rows.length-1);assert.equal(d.duplicateRows.length,1);assert.equal(d.duplicateRows[0].student_no,"001");
 });
 function importHarness(){
   const handlers={},classes=new Set(),classList={add:s=>classes.add(s),remove:s=>classes.delete(s)};

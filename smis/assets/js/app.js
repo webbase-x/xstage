@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.25";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.26";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:"",offset:0,limit:200},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -2919,7 +2919,9 @@ async function parseLecFile(file,chosenSheet=""){
           const first=lecMappedValue(p.matrix[r],p.map,"first_name_th");
           const last=lecMappedValue(p.matrix[r],p.map,"last_name_th");
           if(!studentNo&&!first&&!last)continue;
-          const problem=!studentNo?"ไม่มีเลขประจำตัวนักเรียน":!first&&!last?"ไม่มีชื่อนักเรียน":numbers.has(studentNo)?"เลขประจำตัวนักเรียนซ้ำ":"";
+          const problem=!studentNo?"ไม่มีเลขประจำตัวนักเรียน":!first&&!last?"ไม่มีชื่อนักเรียน":"";
+          // เลขซ้ำไม่บล็อกไฟล์ ฐานข้อมูลจะกักไว้ให้แก้ในหน้านักเรียน
+          if(numbers.has(studentNo))(p.duplicateRows=p.duplicateRows||[]).push({row:r+1,student_no:studentNo});
           if(problem){p.missing.push("แถว "+(r+1)+" "+problem);break;}
           numbers.add(studentNo);
         }
@@ -3036,7 +3038,7 @@ async function parseLecFile(file,chosenSheet=""){
     ignoredSheets:wb.SheetNames.filter(name=>name!==selected.sheetName),
     sheetScan:allProfiles.map(x=>({sheetName:x.sheetName,valid:x.valid,rowCount:x.rowCount,missing:x.missing,positionalFallback:Boolean(x.positionalFallback)})),
     headers,map,headerMap:lecHeaderMapForServer(headers,map),
-    missingRequired:[],periodMissingFromSource,rows,metadata,incompleteNames
+    missingRequired:[],periodMissingFromSource,rows,metadata,incompleteNames,duplicateRows:selected.duplicateRows||[]
   };
 }
 
@@ -3161,7 +3163,10 @@ function renderLecPreview(preview){
       :'<div class="notice success">ตรวจพบข้อมูลโรงเรียน รอบการศึกษา ชั้น ห้อง และนักเรียนจากไฟล์/ชื่อไฟล์ LEC พร้อมนำเข้า</div>';
 
   const namesWarning=preview.incompleteNames?'<div class="notice warning">พบข้อมูลที่มีเฉพาะชื่อหรือเฉพาะนามสกุล '+preview.incompleteNames+' คน กรุณาตรวจสอบก่อนยืนยัน</div>':"";
-  box.innerHTML=picker+namesWarning+'<div class="lec-preview-card"><div class="lec-preview-head"><div><strong>'+esc(preview.fileName)+'</strong><small>แท็บที่ใช้: '+esc(preview.sheetName)+' · '+preview.rows.length+' รายการ</small></div>'+status+'</div>'+lecPeriodContextHtml(preview)+'<div class="lec-period-summary"><div><small>ปีการศึกษา</small><strong>'+(period.yearValid?esc(period.year):"รอเลือก")+'</strong></div><div><small>ภาคเรียน</small><strong>'+(period.termValid?("ภาคเรียนที่ "+esc(period.term)):"รอเลือก")+'</strong></div><div><small>นักเรียน</small><strong>'+preview.rows.length+' คน</strong></div></div><div class="lec-facts"><span>ชีตข้อมูล: '+esc(preview.sheetName)+'</span><span>'+(preview.metadata.template_status==="lec_standard_format"?"รูปแบบ LEC มาตรฐาน · ":"")+'หัวตาราง: แถว '+esc(preview.metadata.header_main_row||"-")+'–'+esc(preview.metadata.header_sub_row||"-")+' · ข้อมูลเริ่มแถว '+esc(preview.metadata.data_start_row||"-")+'</span><span>อ่านคอลัมน์ '+preview.headers.length+' ช่อง</span><span>ตัวอ่าน: '+esc(preview.metadata.parser_version||"-")+'</span><span>ข้ามชีต: '+ignored+'</span><span>SHA-256: '+esc((preview.sha256||"").slice(0,12))+'…</span></div>'+lecSchoolInfoHtml(preview)+periodNotice+'<div class="table-wrap"><table><thead><tr><th>รหัสนักเรียน</th><th>ชื่อ-สกุล</th><th>เลขประชาชน</th><th>ชั้น</th><th>ห้อง</th></tr></thead><tbody>'+sample+'</tbody></table></div></div>';
+  const duplicateWarning=preview.duplicateRows&&preview.duplicateRows.length
+    ?'<div class="notice warning"><strong>เลขประจำตัวซ้ำ '+preview.duplicateRows.length+' รายการ</strong><br>'+preview.duplicateRows.slice(0,5).map(x=>'แถว '+x.row+' เลข '+esc(x.student_no)).join(" · ")+'<br>นำเข้าได้ตามปกติ คนที่เลขชนจะอยู่ใน "รอแก้ไข" ที่หน้านักเรียน</div>'
+    :'';
+  box.innerHTML=picker+namesWarning+duplicateWarning+'<div class="lec-preview-card"><div class="lec-preview-head"><div><strong>'+esc(preview.fileName)+'</strong><small>แท็บที่ใช้: '+esc(preview.sheetName)+' · '+preview.rows.length+' รายการ</small></div>'+status+'</div>'+lecPeriodContextHtml(preview)+'<div class="lec-period-summary"><div><small>ปีการศึกษา</small><strong>'+(period.yearValid?esc(period.year):"รอเลือก")+'</strong></div><div><small>ภาคเรียน</small><strong>'+(period.termValid?("ภาคเรียนที่ "+esc(period.term)):"รอเลือก")+'</strong></div><div><small>นักเรียน</small><strong>'+preview.rows.length+' คน</strong></div></div><div class="lec-facts"><span>ชีตข้อมูล: '+esc(preview.sheetName)+'</span><span>'+(preview.metadata.template_status==="lec_standard_format"?"รูปแบบ LEC มาตรฐาน · ":"")+'หัวตาราง: แถว '+esc(preview.metadata.header_main_row||"-")+'–'+esc(preview.metadata.header_sub_row||"-")+' · ข้อมูลเริ่มแถว '+esc(preview.metadata.data_start_row||"-")+'</span><span>อ่านคอลัมน์ '+preview.headers.length+' ช่อง</span><span>ตัวอ่าน: '+esc(preview.metadata.parser_version||"-")+'</span><span>ข้ามชีต: '+ignored+'</span><span>SHA-256: '+esc((preview.sha256||"").slice(0,12))+'…</span></div>'+lecSchoolInfoHtml(preview)+periodNotice+'<div class="table-wrap"><table><thead><tr><th>รหัสนักเรียน</th><th>ชื่อ-สกุล</th><th>เลขประชาชน</th><th>ชั้น</th><th>ห้อง</th></tr></thead><tbody>'+sample+'</tbody></table></div></div>';
   btn.disabled=!ready;
 
   q("[data-lec-sheet]",box)?.addEventListener("change",event=>{
@@ -3452,6 +3457,48 @@ async function studentDetailPageHtml(studentId){
   '</section>';
 }
 
+// รายการเลขประจำตัวที่ต้องแก้ ข้อมูลมาจากการนำเข้า LEC
+function studentHoldsHtml(holds){
+  if(!holds.length)return "";
+  const button=(h,action,label,primary)=>'<button type="button" class="'+(primary?"primary-btn":"secondary-btn")+' compact-btn" data-hold="'+esc(h.id)+'" data-hold-action="'+action+'" data-hold-no="'+esc(h.file_student_no||"")+'">'+label+'</button>';
+  const items=holds.map(h=>{
+    let note,actions;
+    if(h.kind==="citizen_changed"){
+      note="เลขประชาชนใน LEC เปลี่ยน แต่ชื่อและวันเกิดตรงกัน";
+      actions=button(h,"confirm_citizen","ยืนยันว่าคนเดิม",true);
+    }else if(h.kind==="mismatch"){
+      note="ในแอปเป็นเลข "+h.student_no+" แต่ไฟล์ใหม่เป็น "+h.file_student_no;
+      actions=button(h,"keep_app","ใช้เลขในแอป",false)+button(h,"use_file","ใช้เลขจากไฟล์",true);
+    }else if(h.status==="fixed_app"){
+      note="แก้ในแอปเป็น "+h.student_no+" แล้ว แต่ LEC ยังเป็น "+h.file_student_no+" กรุณาแก้ใน LEC";
+      actions=button(h,"set_no","แก้เลขอีกครั้ง",false);
+    }else{
+      note="เลข "+h.file_student_no+" ซ้ำกับ"+(h.other_name?" "+h.other_name:"นักเรียนคนอื่น");
+      actions=button(h,"set_no","ใส่เลขที่ถูกต้อง",true);
+    }
+    return '<li><a href="#/students/'+esc(h.student_id)+'"><strong>'+esc(h.full_name)+'</strong></a><small>'+esc(h.room||"")+(h.row_no?" · แถว "+esc(h.row_no+1)+" ในไฟล์":"")+'</small><p>'+esc(note)+'</p><div class="hold-actions">'+actions+'</div></li>';
+  }).join("");
+  const open=holds.filter(h=>h.status==="open").length;
+  return '<section class="panel student-holds"><details'+(open?" open":"")+'><summary>รอแก้ไขเลขประจำตัว <span class="pill warning">'+holds.length+'</span></summary><ul>'+items+'</ul></details></section>';
+}
+function bindStudentHolds(){
+  qa("[data-hold-action]").forEach(btn=>btn.addEventListener("click",async()=>{
+    const action=btn.dataset.holdAction;
+    let number=null;
+    if(action==="set_no"){
+      number=(prompt("เลขประจำตัวที่ถูกต้อง")||"").trim();
+      if(!number)return;
+    }else{
+      const text=action==="confirm_citizen"?"ยืนยันว่าเป็นนักเรียนคนเดิม และใช้เลขประชาชนใหม่จาก LEC?":action==="use_file"?"เปลี่ยนเป็นเลข "+btn.dataset.holdNo+" ตามไฟล์?":"ใช้เลขในแอปต่อไป?";
+      if(!confirm(text))return;
+    }
+    setBusy(btn,true,"กำลังบันทึก...");
+    const res=await supabase.rpc("lao_student_hold_resolve",{p_school_id:currentSchool().id,p_hold_id:btn.dataset.hold,p_action:action,p_student_no:number});
+    if(res.error){setBusy(btn,false);toast(res.error.message,"error");return;}
+    toast("บันทึกแล้ว","success");
+    await renderRoute();
+  }));
+}
 async function studentsHtml(){
   const detailId=studentDetailId();
   if(detailId)return await studentDetailPageHtml(detailId);
@@ -3519,11 +3566,17 @@ async function studentsHtml(){
     '<button type="button" class="secondary-btn compact-btn" data-roster-offset="'+Math.max(0,offset-limit)+'" '+(offset?"":"disabled")+'>ก่อนหน้า</button>'+
     '<span>ลำดับ '+(offset+1).toLocaleString("th-TH")+'–'+(offset+items.length).toLocaleString("th-TH")+' จาก '+total.toLocaleString("th-TH")+' คน</span>'+
     '<button type="button" class="secondary-btn compact-btn" data-roster-offset="'+(offset+limit)+'" '+(offset+limit<total?"":"disabled")+'>ถัดไป</button></nav>':"";
+  let holds=[];
+  if(isSchoolAdminContext()){
+    const held=await supabase.rpc("lao_student_holds_list",{p_school_id:school.id});
+    if(!held.error&&Array.isArray(held.data))holds=held.data;
+  }
   const canResetYear=isSchoolAdminContext()&&Boolean(d.selected_year);
   const resetToolsHtml=canResetYear
     ?'<section class="panel student-year-reset-card"><div class="student-year-reset-head"><div><p class="eyebrow">DATA SAFETY</p><h2>จัดการข้อมูลนักเรียนรายปี</h2><p class="panel-sub">สำหรับข้อมูลทดลองหรือนำเข้าผิด ระบบจะลบเฉพาะข้อมูลนักเรียนและประวัติ LEC ของปีที่เลือก โดยคงปีการศึกษา ภาคเรียน หลักสูตร รายวิชา โปรแกรม เวลาเรียน และภาระงานสอนไว้</p></div><button type="button" class="secondary-btn" data-open-student-year-reset data-year="'+esc(d.selected_year)+'">ตรวจสอบก่อนล้าง</button></div><div class="student-year-reset-panel hidden" data-student-year-reset-panel><div class="student-reset-preview-loading hidden" data-student-reset-preview-loading><span class="spinner"></span>กำลังตรวจสอบข้อมูล...</div><div data-student-reset-preview></div></div></section>'
     :'';
   return '<section class="student-directory">'+
+    studentHoldsHtml(holds)+
     '<section class="student-summary-grid">'+
       '<article><small>นักเรียนในทะเบียน</small><strong>'+Number(stats.school_total||0).toLocaleString("th-TH")+'</strong><span>คน</span></article>'+
       '<article><small>ปี/ภาคเรียนนี้</small><strong>'+Number(stats.period_total||0).toLocaleString("th-TH")+'</strong><span>คน</span></article>'+
@@ -3551,6 +3604,7 @@ async function studentsHtml(){
 
 function bindStudents(){
   if(studentDetailId())return;
+  bindStudentHolds();
   qa("[data-roster-offset]").forEach(btn=>btn.addEventListener("click",async()=>{
     const offset=Number(btn.dataset.rosterOffset);
     if(!Number.isInteger(offset)||offset<0||offset>=state.studentDirectory.total)return;

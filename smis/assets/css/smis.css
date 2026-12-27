@@ -241,3 +241,11 @@ details.lec-detail-section:not([open])>summary {margin-bottom:0;border-bottom:0;
   .student-roster-list .student-roster-row .roster-open {grid-column:5}
   .student-roster-list .student-roster-row.is-moved .roster-index {color:var(--muted)}
 }
+
+/* รายการรอแก้ไขเลขประจำตัว */
+.student-holds summary {cursor:pointer;font-weight:700}
+.student-holds ul {list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px}
+.student-holds li {border:1px solid #fedf89;background:#fffaeb;border-radius:12px;padding:10px 12px}
+.student-holds li small {display:block;color:var(--muted)}
+.student-holds li p {margin:6px 0 8px;font-size:14px}
+.student-holds .hold-actions {display:flex;flex-wrap:wrap;gap:8px}
