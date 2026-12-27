@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.37";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.38";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:""},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -943,8 +943,17 @@ async function renderPublicPersonnelJoin(token,session=null,forceForm=false){
   if(!session||!session.user){
     box.innerHTML='<div class="form-heading"><p class="eyebrow">PERSONNEL JOIN</p><h2>เข้าร่วม '+esc(info.school_name||"สถานศึกษา")+'</h2><p>กรอกอีเมลของคุณ ระบบจะส่งลิงก์ยืนยันไปยังอีเมลก่อนให้กรอกข้อมูลบุคลากร</p></div>'+
       '<div class="join-flow-steps"><span class="current">1 ยืนยันอีเมล</span><span>2 กรอกข้อมูล</span><span>3 รออนุมัติ</span></div>'+
+      '<button type="button" class="google-signin-btn wide" data-join-google>สมัครด้วย Google (แนะนำ)</button>'+
+      '<p class="google-login-note">หรือรับลิงก์ยืนยันทางอีเมล</p>'+
       '<form id="personnel-join-email-form" class="auth-form"><label class="form-field"><span>อีเมล <span class="required-mark">*</span></span><input name="email" type="email" autocomplete="email" required placeholder="name@example.com"></label><button class="primary-btn wide" type="submit">ส่งลิงก์ยืนยันอีเมล</button></form>'+
       '<p class="google-login-note">ใช้ลิงก์ที่ได้รับทางอีเมลเพื่อยืนยันว่าอีเมลนี้เป็นของคุณจริง จากนั้นระบบจะพากลับมากรอกข้อมูลต่อ</p>';
+    q("[data-join-google]",box)?.addEventListener("click",async e=>{
+      const btn=e.currentTarget;setBusy(btn,true,"กำลังเปิด Google...");
+      const redirect=new URL(location.pathname,location.origin);
+      redirect.searchParams.set("personnel_join",token);
+      const res=await supabase.auth.signInWithOAuth({provider:"google",options:{redirectTo:redirect.href,queryParams:{prompt:"select_account"}}});
+      if(res.error){setBusy(btn,false);toast("เข้าด้วย Google ไม่สำเร็จ: "+res.error.message,"error");}
+    });
     const form=q("#personnel-join-email-form",box);
     form.addEventListener("submit",async e=>{
       e.preventDefault();
@@ -4442,28 +4451,37 @@ async function personnelIntakeHtml(){
     '<section class="panel"><div class="personnel-section-head"><span>?</span><div><h3>ขั้นตอนสำหรับผู้สมัคร</h3><p>ออกแบบให้ทำตามทีละขั้น เพื่อลดความสับสนของผู้ใช้</p></div></div><div class="intake-howto"><div><b>1</b><strong>เปิดลิงก์และกรอกอีเมล</strong><small>ระบบส่งลิงก์ยืนยันไปที่อีเมล</small></div><div><b>2</b><strong>ยืนยันอีเมล</strong><small>กลับมากรอกชื่อ ตำแหน่ง และวิทยฐานะ</small></div><div><b>3</b><strong>ส่งคำขอ</strong><small>ระบบแจ้งชัดเจนว่าไม่ต้องสมัครซ้ำ</small></div><div><b>4</b><strong>ผู้เกี่ยวข้องตรวจสอบ</strong><small>ฝ่ายบุคลากร / School Admin แก้ข้อมูลก่อนอนุมัติได้</small></div></div></section>'+
   '</section>';
 }
+// จับคู่ผู้สมัครกับทะเบียนเดิมด้วยชื่อ–สกุล โดยไม่สนช่องว่าง
+function matchRegistryPerson(request,registry){
+  const key=x=>String((x.first_name_th||"")+(x.last_name_th||"")).replace(/\s+/g,"");
+  const found=registry.filter(x=>key(x)===key(request));
+  return found.length===1?found[0]:null;
+}
 async function personnelRequestsHtml(){
   const school=currentSchool();
   if(!school)return '<section class="panel"><div class="empty-state"><h3>เลือกสถานศึกษาก่อน</h3></div></section>';
   const res=await supabase.rpc("lao_personnel_join_requests",{p_school_id:school.id,p_status:"pending_review"});
   if(res.error)return '<section class="personnel-page">'+personnelNavHtml("requests")+'<section class="panel"><div class="empty-state"><div class="empty-icon">🔒</div><h3>ไม่มีสิทธิ์ตรวจคำขอ</h3></div></section></section>';
   const d=res.data||{},items=d.items||[];
+  const registry=Array.isArray(d.registry)?d.registry:[];
   const cards=items.map(r=>{
-    const matches=Array.isArray(r.possible_matches)?r.possible_matches:[];
-    const exact=matches.find(m=>String(m.email||"").toLowerCase()===String(r.email||"").toLowerCase());
-    const matchOptions='<option value="">สร้างทะเบียนบุคลากรใหม่</option>'+matches.map(m=>'<option value="'+esc(m.id)+'" '+(exact&&exact.id===m.id?"selected":"")+'>'+esc(m.full_name||"-")+(m.position_title?' · '+esc(m.position_title):'')+(String(m.email||"").toLowerCase()===String(r.email||"").toLowerCase()?' · อีเมลตรงกัน':'')+'</option>').join("");
+    const match=matchRegistryPerson(r,registry);
+    const matchOptions='<option value="">— สร้างบุคลากรใหม่ (ไม่มีห้องประจำชั้น) —</option>'+registry.map(m=>'<option value="'+esc(m.id)+'"'+(match&&match.id===m.id?" selected":"")+
+      ' data-prefix="'+esc(m.prefix||"")+'" data-first="'+esc(m.first_name_th||"")+'" data-last="'+esc(m.last_name_th||"")+'" data-position="'+esc(m.position_title||"")+'" data-standing="'+esc(m.academic_standing||"")+'">'+
+      esc([m.first_name_th,m.last_name_th].join(" "))+(m.rooms?" · ประจำชั้น "+esc(shortGrade(m.rooms)):"")+'</option>').join("");
+    const value=key=>(match&&match[key])||r[key]||"";
     return '<article class="personnel-request-card" data-request-card="'+esc(r.id)+'">'+
       '<div class="personnel-request-head"><div><span class="request-waiting-dot"></span><div><strong>'+esc(r.full_name||"-")+'</strong><small>'+esc(r.email||"-")+' · ส่งเมื่อ '+esc(thaiDateTime(r.submitted_at))+'</small></div></div><span class="pill warning">รอตรวจสอบ</span></div>'+
       '<div class="request-compare-grid"><section><h4>ข้อมูลที่ผู้สมัครระบุ</h4><dl><div><dt>ประเภท</dt><dd>'+esc(personnelTypeLabel(r.personnel_type))+'</dd></div><div><dt>ตำแหน่ง</dt><dd>'+esc(r.position_title||"-")+'</dd></div><div><dt>วิทยฐานะ</dt><dd>'+esc(r.academic_standing||"-")+'</dd></div><div><dt>โทรศัพท์</dt><dd>'+esc(r.phone||"-")+'</dd></div>'+(r.applicant_note?'<div class="wide"><dt>หมายเหตุ</dt><dd>'+esc(r.applicant_note)+'</dd></div>':'')+'</dl></section>'+
       '<form class="request-review-form" data-request-review="'+esc(r.id)+'"><h4>ข้อมูลที่จะบันทึกจริง</h4>'+
-        (matches.length?'<label class="field request-existing-match"><span>ตรวจพบข้อมูลเดิมที่อาจตรงกัน</span><select name="existing_personnel_id">'+matchOptions+'</select><small>เลือกบุคลากรเดิมเพื่อเชื่อมบัญชี ป้องกันชื่อซ้ำ หรือเลือกสร้างรายการใหม่</small></label>':'')+
+        '<label class="field request-existing-match"><span>เชื่อมกับบุคลากรในทะเบียน</span><select name="existing_personnel_id">'+matchOptions+'</select><small>'+(match?"พบชื่อตรงกันในทะเบียน ตรวจอีกครั้งก่อนอนุมัติ":"ไม่พบชื่อที่ตรงกัน กรุณาเลือกชื่อจากรายการ")+'</small></label>'+
         '<div class="request-edit-grid">'+
-          '<label class="field"><span>คำนำหน้า</span><input name="prefix" value="'+esc(r.prefix||"")+'"></label>'+
-          '<label class="field"><span>ชื่อ *</span><input name="first_name_th" value="'+esc(r.first_name_th||"")+'" required></label>'+
-          '<label class="field"><span>นามสกุล *</span><input name="last_name_th" value="'+esc(r.last_name_th||"")+'" required></label>'+
+          '<label class="field"><span>คำนำหน้า</span><input name="prefix" value="'+esc(value("prefix"))+'"></label>'+
+          '<label class="field"><span>ชื่อ *</span><input name="first_name_th" value="'+esc(value("first_name_th"))+'" required></label>'+
+          '<label class="field"><span>นามสกุล *</span><input name="last_name_th" value="'+esc(value("last_name_th"))+'" required></label>'+
           '<label class="field"><span>ประเภท</span><select name="personnel_type">'+personnelTypeOptions(r.personnel_type||"other")+'</select></label>'+
-          '<label class="field"><span>ตำแหน่ง</span><input name="position_title" value="'+esc(r.position_title||"")+'"></label>'+
-          '<label class="field"><span>วิทยฐานะ</span><input name="academic_standing" value="'+esc(r.academic_standing||"")+'"></label>'+
+          '<label class="field"><span>ตำแหน่ง</span><input name="position_title" value="'+esc(value("position_title"))+'"></label>'+
+          '<label class="field"><span>วิทยฐานะ</span><input name="academic_standing" value="'+esc(value("academic_standing"))+'"></label>'+
           '<label class="field"><span>เลขประจำตัวบุคลากร</span><input name="employee_no" placeholder="เว้นว่างได้"></label>'+
           '<label class="field"><span>โทรศัพท์</span><input name="phone" value="'+esc(r.phone||"")+'"></label>'+
         '</div>'+
@@ -4817,10 +4835,17 @@ function bindPersonnel(){
     }
   });
 
+  qa('[data-request-review] select[name="existing_personnel_id"]').forEach(select=>select.addEventListener("change",()=>{
+    const option=select.selectedOptions[0],form=select.closest("form");
+    if(!select.value)return;
+    [["prefix","prefix"],["first_name_th","first"],["last_name_th","last"],["position_title","position"],["academic_standing","standing"]].forEach(([name,key])=>{
+      if(option.dataset[key])form.elements[name].value=option.dataset[key];
+    });
+  }));
   qa("[data-request-review]").forEach(reviewForm=>reviewForm.addEventListener("submit",async e=>{
     e.preventDefault();
     const fd=new FormData(reviewForm),btn=reviewForm.querySelector("button[type=submit]");
-    if(!confirm("ยืนยันอนุมัติบุคลากรรายนี้ และเชื่อมบัญชีกับทะเบียนบุคลากร?"))return;
+    if(!confirm(fd.get("existing_personnel_id")?"ยืนยันอนุมัติ และเชื่อมบัญชีกับบุคลากรที่เลือก?":"ยังไม่ได้เลือกชื่อจากทะเบียน จะสร้างบุคลากรใหม่ที่ไม่มีห้องประจำชั้น ยืนยันไหม?"))return;
     setBusy(btn,true,"กำลังอนุมัติ...");
     const res=await supabase.rpc("lao_review_personnel_join_request",{
       p_request_id:reviewForm.dataset.requestReview,

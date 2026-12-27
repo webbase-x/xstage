@@ -286,3 +286,9 @@ test("attendance dashboard percentages ignore unchecked rooms",()=>{
   assert.deepEqual([t.done,t.rooms,t.present,t.percent,t.late],[1,2,8,80,2]);
   assert.equal(a.attendanceTotals([]).percent,null);
 });
+
+test("join request matches one registry person by name",()=>{
+  const a=app(),people=[{id:"1",first_name_th:"สม ชาย",last_name_th:"ใจดี"},{id:"2",first_name_th:"ก",last_name_th:"ข"}];
+  assert.equal(a.matchRegistryPerson({first_name_th:"สมชาย",last_name_th:"ใจดี"},people).id,"1");
+  assert.equal(a.matchRegistryPerson({first_name_th:"ไม่มี",last_name_th:"ชื่อ"},people),null);
+});
