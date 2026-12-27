@@ -265,7 +265,8 @@ try {
           }
           await digits.nth(3).click();
           await test.locator('#device-tool input[type=checkbox]').check();
-          await test.locator('#device-tool [name=confirm]').fill('TEST123');
+          // v1.14.2: ลงทะเบียนใบหน้า/ลายนิ้วมือใช้เครื่องที่เลือกไว้ ไม่มีช่องพิมพ์ SN
+          assert.equal(await test.locator('#device-tool [name=confirm]').count(),0);
           await test.locator('#device-tool button[type=submit]').click();
           assert.match(await test.locator('#device-tool .scan-confirm').innerText(),/นิ้วชี้ซ้าย.*3/);
           await digits.nth(6).click();
