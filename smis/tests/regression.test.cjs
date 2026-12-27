@@ -301,3 +301,15 @@ test("attendance summary flags students below 80 percent and lists months",()=>{
   assert.equal(a.attendanceRate({recorded:0,absent:0,on_leave:0,sick:0}),null);
   assert.deepEqual(Array.from(a.attendanceMonths("2026-09-18","2026-12-27")),["2026-09","2026-10","2026-11","2026-12"]);
 });
+
+test("pp5 sheet totals scores and joins attendance by student number",()=>{
+  const a=app();
+  a.model.currentMembership={lao_schools:{id:"A",name_th:"ทดสอบ"}};
+  const data={years:[{id:"y",year_be:2569,terms:[{id:"t",name:"ภาคเรียนที่ 2",is_current:true}]}],selected_year_id:"y",selected_term_id:"t",
+    book:{class_short:"ป.1/4",subject_name:"ภาษาไทย",grading_type:"grade8",components:[{id:"c",label:"สอบ",max_score:100}],
+      students:[{student_no:"00007",class_no:1,full_name:"ก",scores:[{component_id:"c",score:72}],outcome:{reading_level:"good"}}]}};
+  const html=a.pp5Html(data,{school_days:5,items:[{student_no:"00007",recorded:5,absent:1,on_leave:0,sick:0}]});
+  assert.match(html,/ปพ\.5/);
+  assert.match(html,/<td>72<\/td><td>3<\/td>/);
+  assert.match(html,/<td>80<\/td>/);
+});

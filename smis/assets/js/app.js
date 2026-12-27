@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.48";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.49";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:""},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -2002,10 +2002,10 @@ async function overviewHtml(){
     const returned=Number(assessmentStats.returned||0);
     const assessmentItems=assessmentOverview.items||[];
     if(returned>0){
-      tasks.unshift({icon:"↩",title:"ผลการเรียนถูกส่งกลับ "+returned+" รายการ",desc:"ตรวจคะแนนหรือข้อมูล ปพ.6 ที่ฝ่ายวิชาการส่งกลับ แล้วส่งใหม่",route:"#/assessment",label:"แก้ไข",tone:"danger"});
+      tasks.unshift({icon:"↩",title:"ผลการเรียนถูกส่งกลับ "+returned+" รายการ",desc:"ตรวจคะแนนหรือข้อมูล ปพ.5 ที่ฝ่ายวิชาการส่งกลับ แล้วส่งใหม่",route:"#/assessment",label:"แก้ไข",tone:"danger"});
     }
     if(assessmentOverview.can_approve&&submitted>0){
-      tasks.push({icon:"📝",title:"ผลการเรียนรอตรวจสอบ "+submitted+" รายการ",desc:"ครูส่งคะแนนและ ปพ.6 มาให้ฝ่ายวิชาการตรวจสอบ",route:"#/assessment",label:"ตรวจสอบ",tone:"warning"});
+      tasks.push({icon:"📝",title:"ผลการเรียนรอตรวจสอบ "+submitted+" รายการ",desc:"ครูส่งคะแนนและ ปพ.5 มาให้ฝ่ายวิชาการตรวจสอบ",route:"#/assessment",label:"ตรวจสอบ",tone:"warning"});
     }
     if(roleCodes().includes("teacher")){
       const ownPending=assessmentItems.filter(item=>item.personnel_id===assessmentOverview.own_personnel_id&&["not_started","draft"].includes(item.status)).length;
@@ -11767,10 +11767,10 @@ function assessmentBookHtml(data){
       '<td>'+(editable?'<input type="text" maxlength="500" value="'+esc(outcome.teacher_comment||"")+'" data-assessment-comment data-student="'+esc(s.student_id)+'" placeholder="ถ้ามี">':'<span>'+esc(outcome.teacher_comment||"—")+'</span>')+'</td></tr>';
   }).join("");
   const outcomesHtml=b.subject_type==="activity"?"":'<details class="panel assessment-outcomes"><summary><div><strong>ข้อมูลประกอบผลการเรียน</strong><small>อ่าน คิดวิเคราะห์ และเขียน · คุณลักษณะอันพึงประสงค์</small></div><span>เปิดรายการ</span></summary><div class="assessment-outcomes-wrap"><table><thead><tr><th>เลขที่</th><th>ชื่อ–สกุล</th><th>อ่าน คิดวิเคราะห์ และเขียน</th><th>คุณลักษณะอันพึงประสงค์</th><th>ความเห็นครู</th></tr></thead><tbody>'+outcomeRows+'</tbody></table></div></details>';
-  const printHeading='<header class="assessment-print-heading"><h1>แบบบันทึกผลการเรียนประจำรายวิชา (ปพ.6)</h1><p>'+esc(school&&school.name_th||"")+'</p><div><span>ปีการศึกษา '+esc(year&&year.year_be||"—")+'</span><span>'+esc(term&&term.name||"")+'</span><span>'+esc(b.class_short)+'</span></div><strong>'+esc((b.subject_code?b.subject_code+" · ":"")+b.subject_name)+'</strong><small>ครูผู้สอน '+esc(b.personnel_name||"")+'</small></header>';
+  const printHeading='<header class="assessment-print-heading"><h1>แบบบันทึกผลการเรียนประจำรายวิชา (ปพ.5)</h1><p>'+esc(school&&school.name_th||"")+'</p><div><span>ปีการศึกษา '+esc(year&&year.year_be||"—")+'</span><span>'+esc(term&&term.name||"")+'</span><span>'+esc(b.class_short)+'</span></div><strong>'+esc((b.subject_code?b.subject_code+" · ":"")+b.subject_name)+'</strong><small>ครูผู้สอน '+esc(b.personnel_name||"")+'</small></header>';
   return '<section class="assessment-page assessment-book-page assessment-workflow-page">'+
     printHeading+
-    '<section class="assessment-book-head panel"><div class="assessment-book-title"><a class="assessment-back" href="#/assessment">←</a><div><p class="eyebrow">ASSESSMENT WORKSPACE</p><h2>'+esc((b.subject_code?b.subject_code+" · ":"")+b.subject_name)+'</h2><p>'+esc(b.class_short)+(program?' · '+program:'')+' · ครูผู้สอน '+esc(b.personnel_name||"")+'</p></div></div><div class="assessment-book-head-actions"><span class="pill '+assessmentStatusClass(b.status)+'">'+esc(assessmentStatusLabel(b.status))+'</span><button type="button" class="secondary-btn compact-btn" data-assessment-print>พิมพ์ ปพ.6</button></div></section>'+
+    '<section class="assessment-book-head panel"><div class="assessment-book-title"><a class="assessment-back" href="#/assessment">←</a><div><p class="eyebrow">ASSESSMENT WORKSPACE</p><h2>'+esc((b.subject_code?b.subject_code+" · ":"")+b.subject_name)+'</h2><p>'+esc(b.class_short)+(program?' · '+program:'')+' · ครูผู้สอน '+esc(b.personnel_name||"")+'</p></div></div><div class="assessment-book-head-actions"><span class="pill '+assessmentStatusClass(b.status)+'">'+esc(assessmentStatusLabel(b.status))+'</span><button type="button" class="secondary-btn compact-btn" data-assessment-print>พิมพ์ ปพ.5</button></div></section>'+
     assessmentWorkflowStepsHtml(activeStep,{done:doneSteps,attention:attentionSteps})+
     statusInfo+
     '<form id="assessment-book-form" class="assessment-book-form" data-book-id="'+esc(b.id)+'" data-grading-type="'+esc(b.grading_type)+'">'+
@@ -11972,7 +11972,7 @@ function bindAssessment(){
     if(decision==="returned"){
       note=prompt("ระบุสิ่งที่ต้องแก้ไขก่อนส่งกลับ")||"";
       if(!note.trim())return;
-    }else if(!confirm("ยืนยันอนุมัติผลการเรียนและ ปพ.6 รายการนี้?"))return;
+    }else if(!confirm("ยืนยันอนุมัติผลการเรียนและ ปพ.5 รายการนี้?"))return;
     setBusy(btn,true,decision==="approved"?"กำลังอนุมัติ...":"กำลังส่งกลับ...");
     const res=await supabase.rpc("lao_review_assessment_book",{
       p_book_id:q("#assessment-book-form").dataset.bookId,
@@ -11984,8 +11984,70 @@ function bindAssessment(){
     toast(decision==="approved"?"อนุมัติผลการเรียนแล้ว":"ส่งกลับให้ครูแก้ไขแล้ว","success");
     renderRoute();
   }));
-  q("[data-assessment-print]")?.addEventListener("click",()=>{
-    qa(".assessment-workflow-panel,.assessment-outcomes").forEach(panel=>{if(panel.tagName==="DETAILS")panel.open=true;});
+  bindPp5Print();
+}
+// ปพ.5: สร้างจากสมุดวัดผลที่บันทึกแล้ว เวลาเรียนมาจากการเช็กชื่อ (เฉพาะภาคเรียนปัจจุบัน)
+function pp5Html(data,attendance){
+  const b=data.book,school=currentSchool(),year=assessmentSelectedYear(data),term=assessmentSelectedTerm(data);
+  const comps=b.components||[],students=b.students||[],activity=b.subject_type==="activity";
+  const metrics=assessmentBookMetrics(b);
+  const n=v=>Number(v).toLocaleString("th-TH",{maximumFractionDigits:2});
+  const table=(head,rows)=>'<table'+(head[1]==="ชื่อ–สกุล"?' class="pp5-names"':'')+'><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join("")+'</tr></thead><tbody>'+
+    rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join("")+'</tr>').join("")+'</tbody></table>';
+  const head='<header><h1>แบบบันทึกผลการพัฒนาคุณภาพผู้เรียน (ปพ.5)</h1><p>'+esc(school&&school.name_th||"")+'</p>'+
+    '<p>ปีการศึกษา '+esc(year&&year.year_be||"—")+' · '+esc(term&&term.name||"")+' · ชั้น '+esc(b.class_short)+'</p>'+
+    '<p>รายวิชา '+esc((b.subject_code?b.subject_code+" ":"")+b.subject_name)+' · ครูผู้สอน '+esc(b.personnel_name||"")+'</p></header>';
+  const grades=activity?["ผ","มผ"]:["4","3.5","3","2.5","2","1.5","1","0"];
+  const summary='<h2>สรุปผลการเรียน</h2><p>นักเรียน '+students.length+' คน · คะแนนครบ '+metrics.completedStudents+' คน · ยังไม่ครบ '+metrics.missingStudents+' คน</p>'+
+    table(grades.map(g=>activity?g:"ระดับ "+g),[grades.map(g=>metrics.results[g]||0)]);
+  const levels=[["excellent","ดีเยี่ยม"],["good","ดี"],["pass","ผ่าน"],["fail","ไม่ผ่าน"]];
+  const count=(key,level)=>students.filter(x=>x.outcome?.[key]===level).length;
+  const quality=activity?"":table(["การประเมิน",...levels.map(l=>l[1])],[
+    ["อ่าน คิดวิเคราะห์ และเขียน",...levels.map(l=>count("reading_level",l[0]))],
+    ["คุณลักษณะอันพึงประสงค์",...levels.map(l=>count("attribute_level",l[0]))]]);
+  const signs=["ครูผู้สอน","หัวหน้ากลุ่มสาระการเรียนรู้","หัวหน้างานวัดและประเมินผล"].map(t=>'<p class="pp5-sign">ลงชื่อ ................................................<br>'+t+'</p>').join("")+
+    '<p class="pp5-sign">( ) อนุมัติ &nbsp; ( ) ไม่อนุมัติ<br><br>ลงชื่อ ................................................<br>ผู้อำนวยการสถานศึกษา</p>';
+  const byNo=new Map((attendance?.items||[]).map(x=>[String(x.student_no),x]));
+  const time=attendance?'<section><h2>เวลาเรียน (จากการเช็กชื่อประจำวัน)</h2><p>วันเรียน '+(attendance.school_days||0)+' วัน · มาสายนับเป็นมา</p>'+
+    table(["เลขที่","ชื่อ–สกุล","เช็กแล้ว","มา","ขาด","ลา","ป่วย","ร้อยละ"],students.map(x=>{
+      const t=byNo.get(String(x.student_no));
+      return [esc(x.class_no||""),esc(x.full_name),...(t?[t.recorded,t.recorded-t.absent-t.on_leave-t.sick,t.absent,t.on_leave,t.sick,attendanceRate(t)??"–"]:["–","–","–","–","–","–"])];
+    }))+'</section>':"";
+  const scores='<section><h2>คะแนนและผลการเรียน</h2>'+
+    table(["เลขที่","ชื่อ–สกุล",...comps.map(c=>esc(c.label)+"<br>("+n(c.max_score)+")"),"รวม","ผล"],students.map(x=>{
+      const values=comps.map(c=>assessmentScoreValue(x,c.id));
+      const complete=comps.length>0&&values.every(v=>v!=null);
+      const total=values.reduce((sum,v)=>sum+(v==null?0:scoreHundredths(v)),0)/100;
+      return [esc(x.class_no||""),esc(x.full_name),...values.map(v=>v==null?"":n(v)),complete?n(total):"",complete?assessmentResult(total,true,b.grading_type):""];
+    }))+'</section>';
+  const qualities=activity?"":'<section><h2>อ่าน คิดวิเคราะห์ เขียน และคุณลักษณะอันพึงประสงค์</h2>'+
+    table(["เลขที่","ชื่อ–สกุล","อ่าน คิดวิเคราะห์ เขียน","คุณลักษณะ","ความเห็นครู"],students.map(x=>[esc(x.class_no||""),esc(x.full_name),
+      assessmentOutcomeLabel(x.outcome?.reading_level),assessmentOutcomeLabel(x.outcome?.attribute_level),esc(x.outcome?.teacher_comment||"")]))+'</section>';
+  return '<section>'+head+summary+quality+signs+'</section>'+time+scores+qualities;
+}
+function bindPp5Print(){
+  const button=q("[data-assessment-print]");
+  if(!button)return;
+  let data=null,attendance=null;
+  const bookId=assessmentBookIdFromHash();
+  button.disabled=true;
+  // โหลดไว้ก่อน เพื่อให้สั่งพิมพ์ได้ทันทีตอนแตะปุ่ม (ข้อจำกัดของมือถือ)
+  (async()=>{
+    try{
+      data=await loadAssessmentPage(bookId);
+      if(assessmentSelectedTerm(data)?.is_current)attendance=await attendanceRpc("lao_attendance_summary",{p_from:null,p_to:null}).catch(()=>null);
+    }catch(e){toast(e.message||String(e),"error");}
+    button.disabled=false;
+  })();
+  button.addEventListener("click",()=>{
+    if(q("#assessment-book-form")?.dataset.unsaved){toast("กด “บันทึกร่าง” ก่อนพิมพ์ ปพ.5","error");return;}
+    if(!data?.book)return;
+    document.querySelector(".pp5")?.remove();
+    const sheet=document.createElement("div");
+    sheet.className="pp5";sheet.innerHTML=pp5Html(data,attendance);
+    document.body.appendChild(sheet);
+    window.addEventListener("hashchange",()=>sheet.remove(),{once:true});
+    window.addEventListener("afterprint",()=>sheet.remove(),{once:true});
     window.print();
   });
 }

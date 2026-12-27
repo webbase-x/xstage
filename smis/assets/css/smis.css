@@ -399,8 +399,8 @@ button.att-tile:disabled {opacity:1;cursor:default}
 .att-sheet tr.is-low td {background:#fef3f2;color:#b42318;font-weight:700}
 .att-sign {display:none}
 @media print {
-  body * {visibility:hidden}
-  .att-sheet, .att-sheet * {visibility:visible}
+  body:has(.att-sheet) * {visibility:hidden}
+  body:has(.att-sheet) .att-sheet, body:has(.att-sheet) .att-sheet * {visibility:visible}
   .att-report-controls, .att-banner {display:none !important}
   .att-sheet {border:0;box-shadow:none;break-after:page;overflow:visible}
   .att-sheet table {font-size:11pt}
@@ -415,3 +415,19 @@ button.att-tile:disabled {opacity:1;cursor:default}
 @media print {.att-sheet table {min-width:0;width:100%}}
 .att-sheet th:not(:nth-child(2)), .att-sheet td:not(:nth-child(2)) {white-space:nowrap;word-break:keep-all;overflow-wrap:normal}
 .att-sheet th:first-child {font-size:10px}
+.pp5 {display:none}
+@media print {
+  body:has(> .pp5) > *:not(.pp5) {display:none !important}
+  body > .pp5 {display:block;color:#000;background:#fff;font-size:11pt}
+  body > .pp5 * {visibility:visible !important}
+  .pp5 > section {break-after:page}
+  .pp5 > section:last-child {break-after:auto}
+  .pp5 header {text-align:center}
+  .pp5 h1 {font-size:16pt;margin:0 0 4px}
+  .pp5 h2 {font-size:13pt;margin:12px 0 6px}
+  .pp5 p {margin:2px 0}
+  .pp5 table {width:100%;min-width:0;border-collapse:collapse;margin:6px 0;font-size:10pt}
+  .pp5 th, .pp5 td {border:1px solid #000;padding:2px 4px;line-height:1.25;text-align:center;white-space:normal;text-transform:none;letter-spacing:0;color:#000;background:#fff}
+  .pp5 .pp5-names td:nth-child(2) {text-align:left}
+  .pp5 .pp5-sign {text-align:center;margin-top:22px}
+}
