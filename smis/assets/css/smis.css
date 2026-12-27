@@ -448,3 +448,4 @@ button.att-tile:disabled {opacity:1;cursor:default}
 .personnel-import-list li.is-skip small,.personnel-import-error{color:#b42318}
 .personnel-import-list li.is-new small{color:#067647}
 .intake-life{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.account-revoke-actions{display:flex;flex-wrap:wrap;gap:8px}

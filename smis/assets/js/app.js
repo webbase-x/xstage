@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.54";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.55";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:""},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -5223,6 +5223,8 @@ async function personnelDetailHtml(id){
       '<div><small>อีเมลบัญชีที่เชื่อม</small><strong>'+esc(p.linked_account_email||"-")+'</strong></div>'+
     '</div></section>'+
     '<section class="personnel-detail-section"><div class="personnel-section-head"><span>04</span><div><h3>หมายเหตุ</h3><p>ข้อมูลเพิ่มเติมภายในทะเบียนบุคลากร</p></div></div><div class="personnel-notes">'+esc(p.notes||"ยังไม่มีหมายเหตุ")+'</div></section>'+
+    (p.account_linked&&p.can_manage?'<section class="personnel-detail-section" data-account-box="'+esc(p.id)+'" data-name="'+esc(p.full_name||"")+'" data-email="'+esc(p.email||"")+'"><div class="personnel-section-head"><span>05</span><div><h3>บัญชีเข้าใช้งาน</h3><p>ใช้เมื่ออนุมัติผิดคน หรือผู้ใช้บัญชีไม่ใช่บุคลากร</p></div></div>'+
+      '<div class="account-revoke-actions"><button class="secondary-btn" type="button" data-account-revoke="relink">ยกเลิกการเชื่อมบัญชี (ผิดคน)</button><button class="danger-outline-btn" type="button" data-account-revoke="remove">ถอนสิทธิ์ (ไม่ใช่บุคลากร)</button></div></section>':'')+
     '<section class="personnel-next-module"><div><strong>ภาระงานสอนและงานที่ได้รับมอบหมาย</strong><p>ส่วนนี้จะเชื่อมจากโครงสร้างหลักสูตรรายปีและโมดูลภาระงานในขั้นถัดไป โดยไม่ต้องกรอกวิชาซ้ำในทะเบียนบุคลากร</p></div><span>ขั้นถัดไป</span></section>'+
   '</section>';
 }
@@ -5280,6 +5282,20 @@ function bindPersonnel(){
   const root=q("#main");
   bindAvatarFallback(root||document);
   bindPersonnelImport();
+  qa("[data-account-revoke]").forEach(btn=>btn.addEventListener("click",async()=>{
+    const box=btn.closest("[data-account-box]"),mode=btn.dataset.accountRevoke;
+    const who=box.dataset.name+(box.dataset.email?" ("+box.dataset.email+")":"");
+    if(!confirm((mode==="relink"?"ยกเลิกการเชื่อมบัญชีของ ":"ถอนสิทธิ์บัญชีของ ")+who+"?\n\nบัญชีนี้จะเข้าข้อมูลโรงเรียนไม่ได้ทันที "+
+      (mode==="relink"?"และคำขอจะกลับไปรออนุมัติใหม่":"และคำขอจะถูกปฏิเสธ")+"\nงานที่บัญชีนี้บันทึกไว้แล้วจะไม่ถูกลบ"))return;
+    setBusy(btn,true,"กำลังดำเนินการ...");
+    const res=await supabase.rpc("lao_revoke_personnel_account",{p_personnel_id:box.dataset.accountBox,p_mode:mode});
+    if(res.error){setBusy(btn,false);toast(res.error.message,"error");return;}
+    const d=res.data||{};
+    await Promise.all([loadPersonnelWorkCounts(),loadNotifications()]);
+    refreshHeader();
+    toast(d.returned_to_pending?"ยกเลิกแล้ว คำขอกลับมารออนุมัติ":mode==="relink"?"ยกเลิกการเชื่อมบัญชีแล้ว ให้ผู้ใช้สมัครผ่านลิงก์เชิญใหม่":"ถอนสิทธิ์แล้ว","success");
+    if(d.deleted)location.hash="#/personnel/registry";else await renderRoute();
+  }));
   q("[data-join-new-link]")?.addEventListener("click",async e=>{
     if(!confirm("สร้างลิงก์ใหม่? ลิงก์เดิมที่ส่งไปแล้วจะใช้ไม่ได้"))return;
     setBusy(e.currentTarget,true,"กำลังสร้าง...");
@@ -5363,7 +5379,11 @@ function bindPersonnel(){
   qa("[data-request-review]").forEach(reviewForm=>reviewForm.addEventListener("submit",async e=>{
     e.preventDefault();
     const fd=new FormData(reviewForm),btn=reviewForm.querySelector("button[type=submit]");
-    if(!confirm(fd.get("existing_personnel_id")?"ยืนยันอนุมัติ และเชื่อมบัญชีกับบุคลากรที่เลือก?":"ยังไม่ได้เลือกชื่อจากทะเบียน จะสร้างบุคลากรใหม่ที่ไม่มีห้องประจำชั้น ยืนยันไหม?"))return;
+    const card=reviewForm.closest("[data-request-card]"),pick=reviewForm.elements.existing_personnel_id;
+    const email=(card.querySelector(".personnel-request-head small")?.textContent||"").split(" · ")[0];
+    if(!confirm("ตรวจอีกครั้งก่อนอนุมัติ\n\nอีเมลผู้สมัคร: "+email+"\n"+(fd.get("existing_personnel_id")
+      ?"เชื่อมกับ: "+pick.options[pick.selectedIndex].text
+      :"ไม่ได้เลือกชื่อจากทะเบียน จะสร้างบุคลากรใหม่: "+fd.get("first_name_th")+" "+fd.get("last_name_th"))))return;
     setBusy(btn,true,"กำลังอนุมัติ...");
     const res=await supabase.rpc("lao_review_personnel_join_request",{
       p_request_id:reviewForm.dataset.requestReview,
