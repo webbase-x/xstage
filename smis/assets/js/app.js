@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.50";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.51";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:""},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -428,8 +428,10 @@ function displayName(){
   return p.display_name||[p.prefix,p.first_name_th,p.last_name_th].filter(Boolean).join(" ")||(state.user&&state.user.email)||"ผู้ใช้งาน";
 }
 function initials(name){
-  const parts=String(name||"ผู้").trim().split(/\s+/).filter(Boolean);
-  return ((parts[0]&&parts[0][0])||"ผู้")+((parts[1]&&parts[1][0])||"");
+  const clean=String(name||"ผู้").trim().replace(/^(นางสาว|น\.ส\.|นาง|นาย|ว่าที่\s*ร\.ต\.(หญิง)?|ดร\.)\s*/,"");
+  const parts=clean.split(/\s+/).filter(Boolean);
+  const first=w=>String(w||"").replace(/^[เแโใไ]+/,"").charAt(0);
+  return (first(parts[0])||"ผู้")+first(parts[1]);
 }
 function loginAvatarUrl(){
   const u=state.user||{};
@@ -5036,6 +5038,107 @@ async function personnelAuthoritiesHtml(){
   return '<section class="personnel-page">'+personnelNavHtml("authorities")+authorityPanel+'</section>';
 }
 
+// ---------- นำเข้าบุคลากรจาก Excel/CSV ----------
+const PERSONNEL_IMPORT_HEADS={
+  prefix:["คำนำหน้า","คำนำหน้าชื่อ"],first_name_th:["ชื่อ"],last_name_th:["นามสกุล","สกุล","ชื่อสกุล"],
+  full:["ชื่อ-สกุล","ชื่อ-นามสกุล","ชื่อสกุลเต็ม","ชื่อและนามสกุล"],position_title:["ตำแหน่ง"],academic_standing:["วิทยฐานะ"],
+  employee_no:["เลขประจำตัวบุคลากร","เลขประจำตัวครู","เลขตำแหน่ง"],email:["อีเมล","email","e-mail"],
+  phone:["โทรศัพท์","เบอร์โทร","เบอร์โทรศัพท์","โทร"],personnel_type:["ประเภท","ประเภทบุคลากร"]
+};
+function personnelImportType(type,position){
+  const t=String(type||"")+" "+String(position||"");
+  if(/ผู้อำนวยการ|ผู้บริหาร/.test(t))return "executive";
+  if(/จ้าง/.test(t))return "contract_employee";
+  if(/ครู/.test(t))return "teacher";
+  if(/ธุรการ|เจ้าหน้าที่|สนับสนุน/.test(t))return "support_staff";
+  return "other";
+}
+function personnelImportRows(table){
+  const norm=v=>String(v||"").replace(/\s+/g,"").replace(/[–—\/]/g,"-").toLowerCase();
+  let head=-1,map={};
+  for(let i=0;i<Math.min(table.length,15)&&head<0;i++){
+    const found={};
+    (table[i]||[]).forEach((cell,c)=>{
+      Object.keys(PERSONNEL_IMPORT_HEADS).forEach(k=>{
+        if(found[k]===undefined&&PERSONNEL_IMPORT_HEADS[k].some(h=>norm(h)===norm(cell)))found[k]=c;
+      });
+    });
+    if(found.full!==undefined||found.first_name_th!==undefined){head=i;map=found;}
+  }
+  if(head<0)throw new Error("ไม่พบหัวคอลัมน์ “ชื่อ” หรือ “ชื่อ-สกุล” ในไฟล์");
+  const out=[];
+  table.slice(head+1).forEach(line=>{
+    const get=k=>map[k]===undefined?"":String(line[map[k]]??"").trim();
+    let prefix=get("prefix"),first=get("first_name_th"),last=get("last_name_th");
+    if(!first&&get("full")){const p=get("full").split(/\s+/);first=p.shift()||"";last=last||p.join(" ");}
+    const m=first.match(/^(นางสาว|น\.ส\.|นาง|นาย)\s*(.*)$/);
+    if(m){prefix=prefix||m[1];first=m[2];if(!first&&last){const p=last.split(/\s+/);first=p.shift()||"";last=p.join(" ");}}
+    if(!first&&!last)return;
+    let phone=get("phone").replace(/[^0-9]/g,"");
+    if(phone.length===9&&phone[0]!=="0")phone="0"+phone; // Excel ตัดเลข 0 ตัวหน้า
+    out.push({prefix,first_name_th:first,last_name_th:last,position_title:get("position_title"),academic_standing:get("academic_standing"),
+      employee_no:get("employee_no"),email:get("email"),phone,personnel_type:personnelImportType(get("personnel_type"),get("position_title"))});
+  });
+  if(!out.length)throw new Error("ไม่พบรายชื่อในไฟล์");
+  return out;
+}
+function personnelImportHtml(){
+  return '<section class="panel personnel-import hidden" data-personnel-import><div class="panel-head"><div><h2>นำเข้าจาก Excel</h2><p>คนที่มีอยู่แล้วจะเติมเฉพาะช่องที่ว่าง ไม่เขียนทับของเดิม</p></div></div>'+
+    '<h3>ขั้นที่ 1 · โหลดแบบฟอร์ม</h3><p>เปิดใน Excel แล้วกรอกคนละ 1 แถว (ต้องมีชื่อและนามสกุล) ห้ามเปลี่ยนชื่อหัวคอลัมน์</p>'+
+    '<div class="personnel-import-actions"><button class="primary-btn" type="button" data-personnel-import-template>ดาวน์โหลดแบบฟอร์ม</button></div>'+
+    '<h3>ขั้นที่ 2 · เลือกไฟล์ที่กรอกแล้ว</h3><p>ระบบแสดงตัวอย่างให้ตรวจก่อน ยังไม่บันทึกจนกว่าจะกดยืนยัน</p>'+
+    '<div class="personnel-import-actions"><label class="secondary-btn">เลือกไฟล์ Excel / CSV<input type="file" accept=".xlsx,.xls,.csv" hidden data-personnel-import-file></label></div>'+
+    '<div data-personnel-import-result aria-live="polite"></div></section>';
+}
+function personnelImportPreviewHtml(d){
+  const label={new:"เพิ่มใหม่",fill:"เติมข้อมูล",same:"มีครบแล้ว",skip:"ข้าม"};
+  const order={skip:0,new:1,fill:2,same:3};
+  const n=Number(d.new||0)+Number(d.fill||0);
+  return '<p class="personnel-import-sum">เพิ่มใหม่ <b>'+d.new+'</b> · เติมข้อมูล <b>'+d.fill+'</b> · มีครบแล้ว <b>'+d.same+'</b> · ข้าม <b>'+d.skip+'</b></p>'+
+    (n?'<button class="primary-btn" type="button" data-personnel-import-confirm>ยืนยันนำเข้า '+n+' คน</button>':'<p>ไม่มีรายการที่ต้องบันทึก</p>')+
+    '<ul class="personnel-import-list">'+[...(d.rows||[])].sort((a,b)=>order[a.status]-order[b.status]).map(x=>
+      '<li class="is-'+esc(x.status)+'"><strong>'+esc(x.name||"-")+'</strong><small>'+label[x.status]+(x.reason?' · '+esc(x.reason):'')+((x.fill||[]).length?' · '+esc(x.fill.join(", ")):'')+'</small></li>').join("")+'</ul>';
+}
+function bindPersonnelImport(){
+  const box=q("[data-personnel-import]");
+  if(!box)return;
+  const open=q("[data-personnel-import-open]");
+  if(open)open.addEventListener("click",()=>{box.classList.toggle("hidden");if(!box.classList.contains("hidden"))box.scrollIntoView({behavior:"smooth",block:"start"});});
+  const result=q("[data-personnel-import-result]",box);
+  q("[data-personnel-import-template]",box).addEventListener("click",async()=>{
+    await loadXlsx();
+    if(!window.XLSX){toast("โหลดตัวสร้างไฟล์ Excel ไม่สำเร็จ","error");return;}
+    const ws=XLSX.utils.aoa_to_sheet([["คำนำหน้า","ชื่อ","นามสกุล","ตำแหน่ง","วิทยฐานะ","เลขประจำตัวบุคลากร","อีเมล","โทรศัพท์","ประเภท"]]);
+    ws["!cols"]=[10,18,18,16,16,20,26,14,14].map(w=>({wch:w}));
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"บุคลากร");
+    XLSX.writeFile(wb,"แบบฟอร์มนำเข้าบุคลากร.xlsx");
+  });
+  q("[data-personnel-import-file]",box).addEventListener("change",async e=>{
+    const file=e.target.files&&e.target.files[0];
+    e.target.value="";
+    if(!file)return;
+    result.innerHTML="<p>กำลังอ่านไฟล์...</p>";
+    try{
+      await loadXlsx();
+      if(!window.XLSX)throw new Error("โหลดตัวอ่าน Excel ไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่");
+      const wb=/\.csv$/i.test(file.name)?XLSX.read(await file.text(),{type:"string",raw:true}):XLSX.read(await file.arrayBuffer(),{type:"array",codepage:874});
+      const rows=personnelImportRows(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:""}));
+      const school=currentSchool().id;
+      const res=await supabase.rpc("lao_personnel_import",{p_school_id:school,p_rows:rows,p_dry_run:true});
+      if(res.error)throw res.error;
+      result.innerHTML=personnelImportPreviewHtml(res.data);
+      const confirmBtn=q("[data-personnel-import-confirm]",result);
+      if(confirmBtn)confirmBtn.addEventListener("click",async()=>{
+        setBusy(confirmBtn,true,"กำลังนำเข้า...");
+        const done=await supabase.rpc("lao_personnel_import",{p_school_id:school,p_rows:rows,p_dry_run:false});
+        setBusy(confirmBtn,false);
+        if(done.error){toast(done.error.message,"error");return;}
+        toast("นำเข้าแล้ว เพิ่ม "+done.data.new+" · เติมข้อมูล "+done.data.fill,"success");
+        await renderRoute();
+      });
+    }catch(err){result.innerHTML='<p class="personnel-import-error">'+esc(err.message||String(err))+'</p>';}
+  });
+}
 async function personnelListHtml(){
   const school=currentSchool();
   if(!school)return '<section class="panel"><div class="empty-state"><div class="empty-icon">🏫</div><h3>เลือกสถานศึกษาก่อน</h3><p>เลือกโรงเรียนจากบริบทด้านซ้ายเพื่อเปิดทะเบียนบุคลากร</p></div></section>';
@@ -5070,7 +5173,7 @@ async function personnelListHtml(){
       '<article><small>ครูผู้สอน</small><strong>'+Number(stats.teachers||0).toLocaleString("th-TH")+'</strong><span>คน</span></article>'+
       '<article><small>เชื่อมบัญชี SMIS</small><strong>'+Number(stats.linked_accounts||0).toLocaleString("th-TH")+'</strong><span>บัญชี</span></article>'+
     '</section>'+
-    '<section class="panel personnel-filter-panel"><div class="panel-head"><div><p class="eyebrow">PERSONNEL REGISTRY</p><h2>ทะเบียนบุคลากร</h2><p class="panel-sub">'+esc(school.name_th||"")+' · ข้อมูลหลักสำหรับเชื่อมต่อระบบวิชาการและภาระงานในขั้นต่อไป</p></div>'+(canManage?'<a class="primary-btn" href="#/personnel/new">＋ เพิ่มบุคลากร</a>':'')+'</div>'+
+    '<section class="panel personnel-filter-panel"><div class="panel-head"><div><p class="eyebrow">PERSONNEL REGISTRY</p><h2>ทะเบียนบุคลากร</h2><p class="panel-sub">'+esc(school.name_th||"")+' · ข้อมูลหลักสำหรับเชื่อมต่อระบบวิชาการและภาระงานในขั้นต่อไป</p></div>'+(canManage?'<div class="personnel-head-actions"><a class="primary-btn" href="#/personnel/new">＋ เพิ่มบุคลากร</a><button class="secondary-btn" type="button" data-personnel-import-open>นำเข้าจาก Excel</button></div>':'')+'</div>'+
       '<form id="personnel-filter-form" class="personnel-filter-grid">'+
         '<label class="personnel-search-field"><span>ค้นหา</span><input name="search" value="'+esc(f.search||"")+'" placeholder="ชื่อ นามสกุล ตำแหน่ง อีเมล หรือเลขประจำตัวบุคลากร"></label>'+
         filterFoldHtml(Boolean(f.personnel_type),f.status==="active"?"เฉพาะปฏิบัติงาน":"",
@@ -5079,6 +5182,7 @@ async function personnelListHtml(){
         '<div class="personnel-filter-actions"><button class="primary-btn" type="submit">ค้นหา</button><button class="secondary-btn" type="button" data-personnel-reset>ล้างตัวกรอง</button></div>'+
       '</form>'+
     '</section>'+
+    (canManage?personnelImportHtml():'')+
     '<section class="panel personnel-list-panel"><div class="student-list-head"><div><h2>รายชื่อบุคลากร</h2><p>เรียงเป็นแถวแนวนอน · กดที่แถวเพื่อเปิดดูข้อมูล</p></div><strong>'+Number(d.total||0).toLocaleString("th-TH")+' คน</strong></div>'+
       (items.length?'<div class="personnel-list-hint">แตะหรือคลิกแถวที่ต้องการเพื่อดูข้อมูลบุคลากร</div><div class="personnel-list-scroll" role="region" aria-label="รายชื่อบุคลากร" tabindex="0"><div class="personnel-list"><div class="personnel-list-head"><span>ลำดับ</span><span>ชื่อ–สกุล / ตำแหน่ง</span><span>ประเภท</span><span>ติดต่อ</span><span>บัญชี</span><span>สถานะ</span><span aria-hidden="true"></span></div>'+rows+'</div></div>':'<div class="empty-state compact-empty"><div class="empty-icon">🪪</div><h3>ยังไม่พบบุคลากร</h3><p>'+(canManage?'กด “เพิ่มบุคลากร” เพื่อเริ่มทะเบียน':'ยังไม่มีข้อมูลบุคลากรในสถานศึกษานี้')+'</p></div>')+
     '</section>'+
@@ -5172,6 +5276,7 @@ function bindPersonnel(){
   bindDepartmentSetupTimeline();
   const root=q("#main");
   bindAvatarFallback(root||document);
+  bindPersonnelImport();
 
   const filter=q("#personnel-filter-form");
   if(filter){

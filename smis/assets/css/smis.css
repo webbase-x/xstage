@@ -438,3 +438,12 @@ button.att-tile:disabled {opacity:1;cursor:default}
 .course-simple-row label {flex:1;display:flex;gap:6px;align-items:center;font-size:13px;white-space:nowrap}
 .course-simple-final {display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:12px;font-weight:700}
 .course-simple-final input {width:100px}
+
+/* นำเข้าบุคลากรจาก Excel */
+.personnel-head-actions,.personnel-import-actions{display:flex;flex-wrap:wrap;gap:8px}
+.personnel-import.hidden{display:none}
+.personnel-import-actions label{cursor:pointer}
+.personnel-import-list{list-style:none;margin:12px 0 0;padding:0;max-height:50vh;overflow:auto}
+.personnel-import-list li{display:flex;flex-direction:column;padding:8px 0;border-bottom:1px solid #e5e9f0}
+.personnel-import-list li.is-skip small,.personnel-import-error{color:#b42318}
+.personnel-import-list li.is-new small{color:#067647}
