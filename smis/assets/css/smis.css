@@ -334,3 +334,13 @@ details[data-tree][open] > summary::before {content:"▼"}
 .att-export {display:grid;gap:10px;margin-top:14px}
 .att-export label {display:grid;gap:6px;font-weight:700}
 .att-marks button:disabled {opacity:.7}
+.att-cal > summary {cursor:pointer;padding:12px 14px;border:1px solid var(--line);border-radius:12px;font-weight:700}
+.att-cal {margin-bottom:12px}
+.att-cal-nav {display:flex;justify-content:space-between;align-items:center;margin:10px 0}
+.att-cal-nav button {width:44px;height:44px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:22px}
+.att-cal-grid {display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;margin-bottom:8px}
+.att-cal-grid span {font-size:12px;color:var(--muted)}
+.att-cal-grid button {min-height:40px;border:1px solid transparent;border-radius:10px;background:#fff;color:#101828;font-size:15px}
+.att-cal-grid button.is-today {border-color:#103b73}
+.att-cal-grid button[aria-pressed="true"] {background:#103b73;color:#fff;font-weight:700}
+.att-cal button:disabled {opacity:.3}

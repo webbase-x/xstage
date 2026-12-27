@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.40";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.41";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:""},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -3643,12 +3643,28 @@ function attendanceOverviewHtml(date,rooms,isAdmin){
     return section(grade,(t.done?"มา "+percent(t)+" · ":"")+'เช็ก '+t.done+'/'+t.rooms+' ห้อง',list);
   }).join("");
   const rest=!others.length?"":isAdmin?sections:'<details class="att-others"><summary>เช็กแทนห้องอื่น ('+others.length+' ห้อง)</summary><p>เช็กได้เฉพาะวันนี้ และห้องที่ยังไม่มีใครเช็ก</p>'+sections+'</details>';
-  return '<section class="panel att-head"><div class="att-date">'+buddhistDateControlHtml("att_date",date)+'</div>'+
-    '<p><strong>'+esc(attendanceDateLabel(date))+'</strong></p></section>'+own+gradeHtml+
-    '<section class="panel att-head"><strong>ทั้งโรงเรียน</strong>'+tiles+'</section>'+
+  return '<section class="panel att-head">'+attendanceCalendarHtml(date,attendanceToday())+'<strong>ทั้งโรงเรียน</strong>'+tiles+'</section>'+
     (names.length?'<section class="panel att-names"><details><summary>รายชื่อไม่มา/สาย ('+names.length+')</summary><ul>'+names.join("")+'</ul></details></section>':'')+
+    own+gradeHtml+
     (rooms.length?rest:'<section class="panel"><p>ยังไม่มีข้อมูลห้องเรียน</p></section>')+
     (rooms.length?attendanceExportHtml(rooms,mine):'');
+}
+// ปฏิทินรายเดือน ปี พ.ศ. (วันล่วงหน้ากดไม่ได้)
+function attendanceCalendarGrid(month,selected,today){
+  const [y,m]=month.split("-").map(Number);
+  const first=new Date(Date.UTC(y,m-1,1)).getUTCDay(),last=new Date(Date.UTC(y,m,0)).getUTCDate();
+  const shift=n=>new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,7);
+  const name=new Intl.DateTimeFormat("th-TH",{month:"long",timeZone:"UTC"}).format(new Date(Date.UTC(y,m-1,1)));
+  const days=Array.from({length:last},(_,i)=>{
+    const iso=month+"-"+String(i+1).padStart(2,"0");
+    return '<button type="button" data-att-day="'+iso+'" class="'+(iso===today?"is-today":"")+'" aria-pressed="'+(iso===selected)+'"'+(iso>today?" disabled":"")+'>'+(i+1)+'</button>';
+  }).join("");
+  return '<div class="att-cal-nav"><button type="button" data-att-month="'+shift(-1)+'" aria-label="เดือนก่อน">‹</button><strong>'+name+" "+(y+543)+'</strong><button type="button" data-att-month="'+shift(1)+'" aria-label="เดือนถัดไป"'+(shift(1)>today.slice(0,7)?" disabled":"")+'>›</button></div>'+
+    '<div class="att-cal-grid">'+["อา","จ","อ","พ","พฤ","ศ","ส"].map(d=>"<span>"+d+"</span>").join("")+"<i></i>".repeat(first)+days+'</div>'+
+    (selected===today?"":'<button type="button" class="secondary-btn" data-att-day="'+today+'">กลับมาวันนี้</button>');
+}
+function attendanceCalendarHtml(date,today){
+  return '<details class="att-cal"><summary>'+esc(attendanceDateLabel(date))+'</summary><div data-att-cal>'+attendanceCalendarGrid(date.slice(0,7),date,today)+'</div></details>';
 }
 function attendanceExportHtml(rooms,mine){
   const option=(value,label,selected)=>'<option value="'+esc(value)+'"'+(selected?" selected":"")+'>'+esc(label)+'</option>';
@@ -3679,8 +3695,11 @@ function attendanceSummary(marks,total){
   return "มา "+(total-out)+" · ไม่มา "+out+(late?" · สาย "+late:"");
 }
 function bindAttendance(){
-  q(".att-date [data-be-date-value]")?.addEventListener("change",async e=>{
-    state.attendanceDate=e.target.value&&e.target.value<attendanceToday()?e.target.value:null;
+  q("[data-att-cal]")?.addEventListener("click",async e=>{
+    const day=e.target.closest("[data-att-day]"),month=e.target.closest("[data-att-month]");
+    if(month){e.currentTarget.innerHTML=attendanceCalendarGrid(month.dataset.attMonth,state.attendanceDate||attendanceToday(),attendanceToday());return;}
+    if(!day)return;
+    state.attendanceDate=day.dataset.attDay<attendanceToday()?day.dataset.attDay:null;
     await renderRoute();
   });
   q("[data-att-export]")?.addEventListener("click",async e=>{
