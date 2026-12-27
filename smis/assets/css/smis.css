@@ -319,3 +319,17 @@ details[data-tree][open] > summary::before {content:"▼"}
 .att-counts .att-bad, .att-counts .att-bad b {color:#b42318}
 .att-counts .att-info, .att-counts .att-info b {color:#175cd3}
 .att-counts .att-todo, .att-counts .att-todo b {color:#b54708}
+.att-mine {display:grid;gap:8px;margin-top:12px;padding:16px;border:2px solid #103b73;border-radius:18px;background:#fff;color:#101828;text-decoration:none}
+.att-mine.is-done {background:#ecfdf3;border-color:#067647}
+.att-mine-title {display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.att-mine-title strong {font-size:30px}
+.att-mine-title small {color:var(--muted)}
+.att-mine .att-counts {grid-template-columns:repeat(5,auto);justify-content:space-between;font-size:15px}
+.att-mine-action {display:block;text-align:center;padding:12px;border-radius:12px;background:#fbbf24;font-weight:700}
+.att-mine.is-done .att-mine-action {background:#fff;border:1px solid var(--line)}
+.att-by {color:var(--muted);font-size:11px}
+.att-others {margin-top:14px}
+.att-others > summary {cursor:pointer;padding:14px;border:1px solid var(--line);border-radius:14px;background:#fff;font-weight:700}
+.att-others > p {margin:8px 2px 0;color:var(--muted);font-size:13px}
+.att-export {margin-top:14px;width:100%}
+.att-marks button:disabled {opacity:.7}

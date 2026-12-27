@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.38";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.39";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:""},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -3597,10 +3597,10 @@ async function attendanceHtml(){
   const date=state.attendanceDate||attendanceToday(),target=attendanceRoomTarget();
   if(target){
     const data=await attendanceRpc("lao_attendance_room",{p_date:date,p_grade_level:target.grade,p_classroom:target.room});
-    return attendanceRoomHtml(date,target,data?.students||[]);
+    return attendanceRoomHtml(date,target,data?.students||[],data||{});
   }
   const data=await attendanceRpc("lao_attendance_overview",{p_date:date});
-  return attendanceOverviewHtml(date,data?.rooms||[]);
+  return attendanceOverviewHtml(date,data?.rooms||[],Boolean(data?.is_admin));
 }
 function attendanceTotals(rooms){
   const t={rooms:rooms.length,done:0,total:0,marked:0,absent:0,leave:0,sick:0,late:0};
@@ -3612,9 +3612,11 @@ function attendanceTotals(rooms){
   t.percent=t.marked?Math.floor(t.present*1000/t.marked)/10:null;
   return t;
 }
-function attendanceOverviewHtml(date,rooms){
+function attendanceOverviewHtml(date,rooms,isAdmin){
   const all=attendanceTotals(rooms),grades=new Map();
-  rooms.forEach(r=>{const g=shortGrade(r.grade_level);if(!grades.has(g))grades.set(g,[]);grades.get(g).push(r);});
+  const mine=rooms.filter(r=>r.scope==="own"),sameGrade=rooms.filter(r=>r.scope==="grade");
+  const others=rooms.filter(r=>r.scope!=="own"&&r.scope!=="grade");
+  others.forEach(r=>{const g=shortGrade(r.grade_level);if(!grades.has(g))grades.set(g,[]);grades.get(g).push(r);});
   const percent=t=>t.percent===null?"–":t.percent+"%";
   const tile=(label,value,sub,cls)=>'<div class="att-tile '+(cls||"")+'"><small>'+label+'</small><strong>'+value+'</strong><span>'+sub+'</span></div>';
   const tiles='<div class="att-tiles">'+
@@ -3625,35 +3627,43 @@ function attendanceOverviewHtml(date,rooms){
   '</div>'+
   '<progress class="att-progress" max="'+(all.rooms||1)+'" value="'+all.done+'" aria-label="ห้องที่เช็กแล้ว"></progress>';
   const names=rooms.flatMap(r=>(r.not_present||[]).map(x=>'<li><span>'+esc(attendanceRoomName(r.grade_level,r.classroom))+'</span><span>'+esc(x.full_name)+'</span><strong>'+esc(ATTENDANCE_LABELS[x.status]||"")+'</strong></li>'));
+  const link=r=>'#/attendance/'+encodeURIComponent(r.grade_level)+'/'+encodeURIComponent(r.classroom);
+  const counts=r=>{
+    const c=attendanceTotals([r]);
+    const count=(label,n,cls)=>'<span class="'+(n?cls:"")+'">'+label+' <b>'+n+'</b></span>';
+    return !r.marked?'<em class="att-todo">ยังไม่เช็ก</em>':'<span class="att-counts">'+count("มา",c.present,"att-done")+count("ขาด",c.absent,"att-bad")+count("ลา",c.leave,"att-info")+count("ป่วย",c.sick,"att-info")+count("สาย",c.late,"att-todo")+'</span>'+(r.marked<r.total?'<em class="att-todo">ค้าง '+(r.total-r.marked)+' คน</em>':"");
+  };
+  const by=r=>r.recorded_by?'<small class="att-by">บันทึกโดย '+esc(r.recorded_by)+'</small>':"";
+  const card=r=>'<a class="att-room'+(r.marked?" is-done":"")+'" href="'+link(r)+'"><strong>'+esc(attendanceRoomName(r.grade_level,r.classroom))+'</strong><small>รวม '+r.total+' คน</small>'+counts(r)+by(r)+'</a>';
+  const section=(title,sub,list)=>'<section class="att-grade"><h3>'+esc(title)+'<span>'+sub+'</span></h3><div class="att-rooms">'+list.map(card).join("")+'</div></section>';
+  const own=mine.map(r=>'<a class="att-mine'+(r.marked?" is-done":"")+'" href="'+link(r)+'"><span class="att-mine-title"><small>ห้องของฉัน</small><strong>'+esc(attendanceRoomName(r.grade_level,r.classroom))+'</strong><small>รวม '+r.total+' คน</small></span>'+counts(r)+by(r)+'<span class="att-mine-action">'+(r.marked?"ดู / แก้ไข":"เช็กชื่อ")+'</span></a>').join("");
+  const gradeHtml=sameGrade.length?section("สายชั้นเดียวกัน","เช็กแทนได้เฉพาะวันนี้",sameGrade):"";
   const sections=Array.from(grades,([grade,list])=>{
     const t=attendanceTotals(list);
-    const cards=list.map(r=>{
-      const c=attendanceTotals([r]);
-      const count=(label,n,cls)=>'<span class="'+(n?cls:"")+'">'+label+' <b>'+n+'</b></span>';
-      const status=!r.marked?'<em class="att-todo">ยังไม่เช็ก</em>':'<span class="att-counts">'+count("มา",c.present,"att-done")+count("ขาด",c.absent,"att-bad")+count("ลา",c.leave,"att-info")+count("ป่วย",c.sick,"att-info")+count("สาย",c.late,"att-todo")+'</span>'+(r.marked<r.total?'<em class="att-todo">ค้าง '+(r.total-r.marked)+' คน</em>':"");
-      return '<a class="att-room'+(r.marked?" is-done":"")+'" href="#/attendance/'+encodeURIComponent(r.grade_level)+'/'+encodeURIComponent(r.classroom)+'"><strong>'+esc(attendanceRoomName(r.grade_level,r.classroom))+'</strong><small>รวม '+r.total+' คน</small>'+status+'</a>';
-    }).join("");
-    return '<section class="att-grade"><h3>'+esc(grade)+'<span>'+(t.done?"มา "+percent(t)+" · ":"")+'เช็ก '+t.done+'/'+t.rooms+' ห้อง</span></h3><div class="att-rooms">'+cards+'</div></section>';
+    return section(grade,(t.done?"มา "+percent(t)+" · ":"")+'เช็ก '+t.done+'/'+t.rooms+' ห้อง',list);
   }).join("");
+  const rest=!others.length?"":isAdmin?sections:'<details class="att-others"><summary>เช็กแทนห้องอื่น ('+others.length+' ห้อง)</summary><p>เช็กได้เฉพาะวันนี้ และห้องที่ยังไม่มีใครเช็ก</p>'+sections+'</details>';
   return '<section class="panel att-head"><div class="att-date">'+buddhistDateControlHtml("att_date",date)+'</div>'+
-    '<p><strong>'+esc(attendanceDateLabel(date))+'</strong></p>'+tiles+
-    (rooms.length?'<button type="button" class="secondary-btn compact-btn" data-att-export>ดาวน์โหลดสรุปเดือนนี้ (Excel)</button>':'')+'</section>'+
+    '<p><strong>'+esc(attendanceDateLabel(date))+'</strong></p></section>'+own+gradeHtml+
+    (isAdmin?'<section class="panel att-head">'+tiles+'</section>':'')+
     (names.length?'<section class="panel att-names"><details><summary>รายชื่อไม่มา/สาย ('+names.length+')</summary><ul>'+names.join("")+'</ul></details></section>':'')+
-    (rooms.length?sections:'<section class="panel"><p>ยังไม่มีห้องที่คุณรับผิดชอบ</p></section>');
+    (rooms.length?rest:'<section class="panel"><p>ยังไม่มีข้อมูลห้องเรียน</p></section>')+
+    (isAdmin||mine.length?'<button type="button" class="secondary-btn att-export" data-att-export>ดาวน์โหลดสรุปเดือนนี้ (Excel)</button>':'');
 }
-function attendanceRoomHtml(date,target,students){
+function attendanceRoomHtml(date,target,students,info={}){
+  const locked=info.can_edit===false;
   const key=[currentSchool().id,date,target.grade,target.room].join("|");
   const saved={};
   students.forEach(x=>{if(x.status&&x.status!=="present")saved[x.student_id]=x.status;});
   const drafts=state.attendanceDrafts||(state.attendanceDrafts={});
-  const marks=drafts[key]||saved;
+  const marks=locked?saved:(drafts[key]||saved);
   state.attendanceView={key,date,target,marks:{...marks},total:students.length};
   const recorded=students.some(x=>x.status);
   const rows=students.map(x=>'<li class="att-row"><span class="att-no">'+esc(x.class_no||"-")+'</span><span class="att-name">'+esc(x.full_name)+'</span><span class="att-marks">'+
-    Object.entries(ATTENDANCE_LABELS).map(([code,label])=>'<button type="button" data-att-mark="'+code+'" data-student="'+esc(x.student_id)+'" aria-pressed="'+(marks[x.student_id]===code)+'">'+label+'</button>').join("")+
+    Object.entries(ATTENDANCE_LABELS).map(([code,label])=>'<button type="button" data-att-mark="'+code+'" data-student="'+esc(x.student_id)+'" aria-pressed="'+(marks[x.student_id]===code)+'"'+(locked?" disabled":"")+'>'+label+'</button>').join("")+
     '</span></li>').join("");
-  return '<section class="panel att-head"><h2>ห้อง '+esc(attendanceRoomName(target.grade,target.room))+'</h2><p>'+esc(attendanceDateLabel(date))+'</p><p class="'+(recorded?"att-done":"att-todo")+'">'+(recorded?"บันทึกแล้ว แก้ไขได้":"ยังไม่เช็ก · ทุกคนเป็น “มา” แตะเฉพาะคนที่ไม่มาหรือมาสาย")+'</p></section>'+
-    (students.length?'<ul class="att-list">'+rows+'</ul><div class="att-save"><span data-att-summary>'+attendanceSummary(marks,students.length)+'</span><button type="button" class="primary-btn" data-att-save>บันทึก</button></div>':'<section class="panel"><p>ไม่มีนักเรียนในห้องนี้ หรือคุณไม่ได้รับผิดชอบห้องนี้</p></section>');
+  return '<section class="panel att-head"><h2>ห้อง '+esc(attendanceRoomName(target.grade,target.room))+'</h2><p>'+esc(attendanceDateLabel(date))+'</p><p class="'+(recorded?"att-done":"att-todo")+'">'+(locked?"ดูได้อย่างเดียว · แก้ได้โดยครูประจำชั้นห้องนี้หรือผู้ดูแล":recorded?"บันทึกแล้ว แก้ไขได้":"ยังไม่เช็ก · ทุกคนเป็น “มา” แตะเฉพาะคนที่ไม่มาหรือมาสาย")+'</p>'+(info.recorded_by?'<p class="att-by">บันทึกโดย '+esc(info.recorded_by)+'</p>':'')+'</section>'+
+    (students.length?'<ul class="att-list">'+rows+'</ul><div class="att-save"><span data-att-summary>'+attendanceSummary(marks,students.length)+'</span>'+(locked?'':'<button type="button" class="primary-btn" data-att-save>บันทึก</button>')+'</div>':'<section class="panel"><p>ไม่มีนักเรียนในห้องนี้ หรือคุณไม่ได้รับผิดชอบห้องนี้</p></section>');
 }
 function attendanceSummary(marks,total){
   const values=Object.values(marks),late=values.filter(v=>v==="late").length,out=values.length-late;
