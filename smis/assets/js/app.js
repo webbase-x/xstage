@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.32";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.33";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:""},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -3621,8 +3621,10 @@ function studentHoldsHtml(holds){
   const items=holds.map(h=>{
     let note,actions;
     if(h.kind==="citizen_changed"){
-      note="เลขประชาชนใน LEC เปลี่ยน แต่ชื่อและวันเกิดตรงกัน";
-      actions=button(h,"confirm_citizen","ยืนยันว่าคนเดิม",true);
+      const kept=h.status==="fixed_app";
+      note=(kept?"ใช้เลขเดิมแล้ว แต่ LEC ยังไม่ตรง กรุณาแก้ใน LEC":"เลขประชาชนใน LEC เปลี่ยน แต่ชื่อและวันเกิดตรงกัน")+
+        "\nเลขเดิมในแอป: "+(h.app_citizen_id||"-")+"\nเลขใหม่จาก LEC: "+(h.file_citizen_id||"-");
+      actions=(kept?"":button(h,"keep_citizen","ใช้เลขเดิม",false))+button(h,"confirm_citizen","ใช้เลขใหม่ (คนเดิม)",!kept);
     }else if(h.kind==="mismatch"){
       note="ในแอปเป็นเลข "+h.student_no+" แต่ไฟล์ใหม่เป็น "+h.file_student_no;
       actions=button(h,"keep_app","ใช้เลขในแอป",false)+button(h,"use_file","ใช้เลขจากไฟล์",true);
@@ -3633,7 +3635,7 @@ function studentHoldsHtml(holds){
       note="เลข "+h.file_student_no+" ซ้ำกับ"+(h.other_name?" "+h.other_name:"นักเรียนคนอื่น");
       actions=button(h,"set_no","ใส่เลขที่ถูกต้อง",true);
     }
-    return '<li><a href="#/students/'+esc(h.student_id)+'"><strong>'+esc(h.full_name)+'</strong></a><small>'+esc(h.room||"")+(h.row_no?" · แถว "+esc(h.row_no+1)+" ในไฟล์":"")+'</small><p>'+esc(note)+'</p><div class="hold-actions">'+actions+'</div></li>';
+    return '<li><a href="#/students/'+esc(h.student_id)+'"><strong>'+esc(h.full_name)+'</strong></a><small>'+esc(h.room||"")+(h.row_no?" · แถว "+esc(h.row_no+1)+" ในไฟล์":"")+'</small><p class="hold-note">'+esc(note)+'</p><div class="hold-actions">'+actions+'</div></li>';
   }).join("");
   const open=holds.filter(h=>h.status==="open").length;
   return '<section class="panel student-holds"><details'+(open?" open":"")+'><summary>รอแก้ไขเลขประจำตัว <span class="pill warning">'+holds.length+'</span></summary><ul>'+items+'</ul></details></section>';
@@ -3646,7 +3648,7 @@ function bindStudentHolds(){
       number=(prompt("เลขประจำตัวที่ถูกต้อง")||"").trim();
       if(!number)return;
     }else{
-      const text=action==="confirm_citizen"?"ยืนยันว่าเป็นนักเรียนคนเดิม และใช้เลขประชาชนใหม่จาก LEC?":action==="use_file"?"เปลี่ยนเป็นเลข "+btn.dataset.holdNo+" ตามไฟล์?":"ใช้เลขในแอปต่อไป?";
+      const text=action==="confirm_citizen"?"ยืนยันว่าเป็นนักเรียนคนเดิม และใช้เลขประชาชนใหม่จาก LEC?":action==="keep_citizen"?"ใช้เลขประชาชนเดิมในแอปต่อไป? (ต้องแก้ใน LEC ด้วย)":action==="use_file"?"เปลี่ยนเป็นเลข "+btn.dataset.holdNo+" ตามไฟล์?":"ใช้เลขในแอปต่อไป?";
       if(!confirm(text))return;
     }
     setBusy(btn,true,"กำลังบันทึก...");

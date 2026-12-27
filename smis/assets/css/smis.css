@@ -275,3 +275,4 @@ details[data-tree][open] > summary::before {content:"▼"}
 .tree-grade > summary {background:#eef4ff;border:1px solid var(--line);border-radius:12px}
 .tree-grade > .tree-room {margin:6px 0 0 10px}
 .tree-gender {margin:0;padding:6px 14px;color:var(--muted);font-size:13px;border-top:1px solid var(--line)}
+.hold-note {white-space:pre-line;font-variant-numeric:tabular-nums}
