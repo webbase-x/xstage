@@ -344,3 +344,16 @@ details[data-tree][open] > summary::before {content:"▼"}
 .att-cal-grid button.is-today {border-color:#103b73}
 .att-cal-grid button[aria-pressed="true"] {background:#103b73;color:#fff;font-weight:700}
 .att-cal button:disabled {opacity:.3}
+.att-delegate {margin-bottom:96px}
+.att-delegate summary {cursor:pointer;font-weight:700}
+.att-delegate ul {list-style:none;margin:10px 0;padding:0}
+.att-delegate li {display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.att-delegate li small {display:block;color:var(--muted)}
+.att-delegate form {display:grid;gap:12px;margin-top:12px}
+.att-delegate form > label, .att-range label {display:grid;gap:6px;font-weight:700}
+.att-modes {display:grid;gap:8px}
+.att-modes label {display:flex;align-items:center;gap:8px}
+.att-modes input {width:auto}
+.att-range {display:grid;gap:10px}
+.att-range[hidden] {display:none}
+.att-modes input {width:20px;height:20px;min-height:0;padding:0;flex:none}
