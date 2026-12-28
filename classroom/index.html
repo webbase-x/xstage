@@ -264,22 +264,27 @@ img{-webkit-user-drag:none}
 #fprev{width:128px;height:112px;margin:6px auto 12px}#fcolors input[type=color]{width:40px;height:40px;padding:2px;border:1px solid var(--line);border-radius:50%;background:none}
 #lsel[aria-pressed="true"]{background:var(--brand);color:#fff}
 @media(max-width:480px){#lmain header{gap:6px}#ltitle{font-size:1.25rem;margin:0 auto 0 0}#lnew{padding:0 12px}#lsel,#lmode,#lcloud,#lclose{min-width:40px;width:40px;padding:0;flex:none}}
+body:not(.webmode) #top{display:none}#top .brand{display:none}
+#tabs #tLeft,#tabs #tPanel{flex:none;align-self:center;min-width:40px;min-height:32px;padding:0 8px;justify-content:center;background:#ffffff1f;border-color:transparent;color:#fff}
+#tabs #tLeft{margin-right:4px}#tabs #tPanel{margin-left:auto}#tabs #tLeft.on,#tabs #tPanel.on{background:var(--gold);color:var(--navy)}
+#tabs{padding-top:5px}
+#lurlbar{display:flex;gap:8px;padding:6px 26px;flex-wrap:wrap}#lurlbar[hidden]{display:none}#lurlbar input{flex:1;min-width:200px}
+@media(max-width:600px){#lurlbar{padding:6px 12px}#lurlbar input{flex:1 1 100%}}
+@media(max-width:600px){#top .address,#top .address~#go{order:-1}}
+#sidehead{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--card)}#sidehead b{margin-right:auto;font-size:1.05rem}#sidehead button{flex:none;min-width:38px;min-height:34px;padding:0;justify-content:center}
+#more{max-height:calc(100vh - 16px);overflow:auto}#more .tabs{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,92px);gap:4px;padding:0 0 8px;margin-bottom:4px;border:0;border-bottom:1px solid var(--line);background:none}
 @media(prefers-reduced-motion:reduce){.fill,.run{transition:none}.conf{display:none}}
 </style>
 </head>
 <body>
 <header id="top">
-  <button id="tLeft" class="on" title="ซ่อน/แสดงแถบเครื่องมือซ้าย" aria-label="ซ่อน/แสดงแถบเครื่องมือซ้าย"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
   <span class="brand" role="img" aria-label="X-Stage Board" title="X-Stage Board"><svg viewBox="0 0 40 40" width="38" height="38"><rect width="40" height="40" rx="10" fill="#4f46e5"/><rect x="7" y="9" width="26" height="19" rx="3" fill="#fff"/><path d="M14 13l12 11M26 13L14 24" stroke="#4f46e5" stroke-width="3.6" stroke-linecap="round"/><path d="M15 33l3-5M25 33l-3-5" stroke="#f5b62e" stroke-width="2.6" stroke-linecap="round"/></svg></span>
-  <button id="paper" title="เลือกกระดาษ" aria-label="เลือกกระดาษ" aria-haspopup="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6a1 1 0 01-1-1V4a1 1 0 011-1zM14 3v5h5M8 12h8M8 16h8"/></svg></button>
   <span class="address"><input type="text" id="url" placeholder="พิมพ์ชื่อเว็บ เช่น google หรือ www.youtube.com" aria-label="ลิงก์"><button id="star" title="เก็บเป็นรายการโปรด" aria-label="เก็บเป็นรายการโปรด">☆</button><button id="go" title="เปิดลิงก์" aria-label="เปิดลิงก์"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></span>
   <button id="pasteplay" type="button" title="วางลิงก์ที่คัดลอกมาแล้วเปิดเลย" aria-label="วางลิงก์ที่คัดลอกมาแล้วเปิดเลย">📋</button><button id="openfile" class="primary" title="เปิดไฟล์" aria-label="เปิดไฟล์"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></button>
   <input type="file" id="pick" multiple hidden accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.html,.htm,image/*,audio/*,video/*">
   <span id="nav"><button id="back" aria-label="ย้อนกลับ" title="ย้อนกลับ" disabled>←</button><button id="fwd" aria-label="ไปข้างหน้า" title="ไปข้างหน้า" disabled>→</button><button id="reload" aria-label="โหลดใหม่" title="โหลดใหม่" hidden>⟳</button></span>
-  <button id="rscreen" title="รีเซ็ตหน้าจอ" aria-label="รีเซ็ตหน้าจอ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 108-8 9 9 0 00-6 2.5L4 9M4 4v5h5"/></svg></button>
-  <button id="tPanel" class="on" title="ซ่อน/แสดงแผงเครื่องมือขวา" aria-label="ซ่อน/แสดงแผงเครื่องมือขวา"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
 </header>
-<nav id="tabs" aria-label="แท็บ"><button type="button" id="mlib" title="คลังเอกสาร" aria-label="คลังเอกสาร"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg><span>คลัง</span></button><div id="tablist" role="tablist"></div><button type="button" id="tadd" title="แท็บใหม่" aria-label="แท็บใหม่">+</button></nav>
+<nav id="tabs" aria-label="แท็บ"><button id="tLeft" class="on" title="ซ่อน/แสดงแถบเครื่องมือซ้าย" aria-label="ซ่อน/แสดงแถบเครื่องมือซ้าย"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button><button type="button" id="mlib" title="คลังเอกสาร" aria-label="คลังเอกสาร"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg><span>คลัง</span></button><div id="tablist" role="tablist"></div><button type="button" id="tadd" title="แท็บใหม่" aria-label="แท็บใหม่">+</button><button id="tPanel" class="on" title="ซ่อน/แสดงแผงเครื่องมือขวา" aria-label="ซ่อน/แสดงแผงเครื่องมือขวา"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button></nav>
   <nav id="tools" aria-label="เครื่องมือเขียน">
     <b class="tg">เขียน</b>
     <button data-tool="move" title="เลื่อน/กด"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6 1.5L10 19z"/></svg><span>เลื่อน/กด</span></button>
@@ -296,6 +301,7 @@ img{-webkit-user-drag:none}
     <b class="tg">สื่อ</b>
     <button data-tool="tape" title="เทปปิดคำตอบ" aria-label="เทปปิดคำตอบ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18l-2 4 2 4H3l2-4z"/><path d="M9 8l-2 8M15 8l-2 8"/></svg><span>เทปปิดคำตอบ</span></button>
     <button data-tool="stamp" title="สติกเกอร์" aria-label="สติกเกอร์"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 109 9l-9-9zM12 3v5a4 4 0 004 4h5"/><path d="M8 14c1.5 2 4 2 5.5 1"/></svg><span>สติกเกอร์</span></button>
+    <button id="paper" title="เลือกกระดาษ" aria-label="เลือกกระดาษ" aria-haspopup="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6a1 1 0 01-1-1V4a1 1 0 011-1zM14 3v5h5M8 12h8M8 16h8"/></svg><span>กระดาษ</span></button>
     <button id="addimg" title="แทรกรูปภาพ" aria-label="แทรกรูปภาพ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5L5 20"/></svg></button>
     <button id="tDraw" title="แสดง/ซ่อนลายเส้น" aria-label="แสดง/ซ่อนลายเส้น" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg></button>
     <hr>
@@ -324,9 +330,7 @@ img{-webkit-user-drag:none}
   <div id="zoombar" role="group" aria-label="ย่อขยาย"><button id="zout" aria-label="ย่อ">−</button><button id="zval" title="กลับเป็น 100%">100%</button><button id="zin" aria-label="ขยาย">+</button></div>
   </div>
   <aside id="side">
-    <nav class="tabs">
-      <button data-tab="spin" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg>วงล้อ</button><button data-tab="score"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h12l-2 4 2 4H5"/></svg>คะแนน/เส้นชัย</button><button data-tab="time"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>จับเวลา</button><button data-tab="setup"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 010 6M18 14c2 1 3 3 3 6"/></svg>รายชื่อ</button><button data-tab="fav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.8 6.4 20l1.3-6.2L3 9.5l6.3-.7z"/></svg>โปรด</button><button id="wide" title="ขยายเต็มจอ">⛶</button>
-    </nav>
+    <div id="sidehead"><b id="stitle">วงล้อ</b><button id="wide" title="ขยายเต็มจอ">⛶</button><button type="button" id="sclose" title="ปิดแผง" aria-label="ปิดแผง">✕</button></div>
     <div class="row" id="rooms"><select id="room" aria-label="ห้องเรียน"></select><button id="radd" title="เพิ่มห้อง" aria-label="เพิ่มห้อง">+</button><button id="rren" title="เปลี่ยนชื่อห้อง" aria-label="เปลี่ยนชื่อห้อง">✎</button><button id="rdel" title="ลบห้อง" aria-label="ลบห้อง">🗑</button></div>
     <div class="pane" data-pane="spin">
       <div class="row"><select id="wmode"><option value="no">สุ่มเลขที่</option><option value="name">สุ่มชื่อ</option><option value="group">สุ่มกลุ่ม</option><option value="pair">วงล้อคู่</option></select><select id="pwho" aria-label="วงแรกสุ่มอะไร" hidden><option value="no">เลขที่</option><option value="name">ชื่อ</option><option value="group">กลุ่ม</option></select>
@@ -371,19 +375,22 @@ img{-webkit-user-drag:none}
 </div>
 <div id="lib" hidden role="dialog" aria-label="คลังเอกสาร">
   <aside id="lnav"><h2>คลังของฉัน</h2><button data-view="docs" class="on">📁 <span>เอกสาร</span></button><button data-view="fav">🔖 <span>รายการโปรด</span></button><button data-view="web">🌐 <span>ลิงก์เว็บ</span></button></aside>
-  <section id="lmain"><header><button id="lback" type="button" hidden>‹ กลับ</button><h1 id="ltitle">เอกสาร</h1><input type="search" id="lfind" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ"><button id="lnew" type="button" class="primary" aria-haspopup="true">＋ ใหม่</button><button id="lsel" type="button" title="เลือกรายการ" aria-label="เลือกรายการ" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/></svg></button><button id="lmode" type="button" title="เลือก มุมมอง และเรียงลำดับ" aria-label="เลือก มุมมอง และเรียงลำดับ" aria-haspopup="true">☰</button><button id="lcloud" type="button" title="สถานะข้อมูลและแบ็คอัพ" aria-label="สถานะข้อมูลและแบ็คอัพ">☁</button><button id="lclose" type="button" aria-label="ปิดคลัง">✕</button></header><div id="selact" hidden><span id="selcount"></span><button type="button" data-act="all">เลือกทั้งหมด</button><button type="button" data-act="star">ติดดาว</button><button type="button" data-act="merge">รวม</button><button type="button" data-act="move">ย้าย</button><button type="button" data-act="del">ลบ</button><button type="button" data-act="done" class="primary">เสร็จ</button></div><div id="lgrid"></div></section>
+  <section id="lmain"><header><button id="lback" type="button" hidden>‹ กลับ</button><h1 id="ltitle">เอกสาร</h1><input type="search" id="lfind" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ"><button id="lnew" type="button" class="primary" aria-haspopup="true">＋ ใหม่</button><button id="lsel" type="button" title="เลือกรายการ" aria-label="เลือกรายการ" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/></svg></button><button id="lmode" type="button" title="เลือก มุมมอง และเรียงลำดับ" aria-label="เลือก มุมมอง และเรียงลำดับ" aria-haspopup="true">☰</button><button id="lcloud" type="button" title="สถานะข้อมูลและแบ็คอัพ" aria-label="สถานะข้อมูลและแบ็คอัพ">☁</button><button id="lclose" type="button" aria-label="ปิดคลัง">✕</button></header><form id="lurlbar" hidden><input type="text" id="lurl" list="lurls" placeholder="พิมพ์ชื่อเว็บหรือคำค้น เช่น google" aria-label="ที่อยู่เว็บ" autocomplete="off" autocapitalize="off" spellcheck="false"><datalist id="lurls"></datalist><button class="primary" value="go">เปิด</button><button type="button" id="lpaste">📋 วางและเปิด</button></form><div id="selact" hidden><span id="selcount"></span><button type="button" data-act="all">เลือกทั้งหมด</button><button type="button" data-act="star">ติดดาว</button><button type="button" data-act="merge">รวม</button><button type="button" data-act="move">ย้าย</button><button type="button" data-act="del">ลบ</button><button type="button" data-act="done" class="primary">เสร็จ</button></div><div id="lgrid"></div></section>
   <input type="file" id="lcam" hidden accept="image/*" capture="environment"><input type="file" id="limg" hidden multiple accept="image/*">
   <div id="viewmenu" hidden role="menu"><button type="button" data-v="pick">◉ เลือกรายการ</button><hr><button type="button" data-v="grid">▦ แบบตาราง</button><button type="button" data-v="list">☰ รายการ</button><hr><button type="button" data-s="c">วันที่สร้าง</button><button type="button" data-s="t">แก้ไขล่าสุด</button><button type="button" data-s="name">ชื่อ</button><button type="button" data-s="kind">ประเภท</button></div>
   <div id="newmenu" hidden role="menu"><div class="n3"><button type="button" data-new="note"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 3v18"/></svg><span>สมุดโน้ต</span></button><button type="button" data-new="white"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h.01M12 9h.01M17 9h.01M7 14h.01M12 14h.01M17 14h.01"/></svg><span>กระดาน<br>ไวท์บอร์ด</span></button><button type="button" data-new="text"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 7h3"/></svg><span>เอกสาร<br>ข้อความ</span></button></div><div class="n2"><button type="button" data-new="import"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>นำเข้า</span></button><button type="button" data-new="audio"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span>บันทึกเสียง</span></button></div><div class="nl"><button type="button" data-new="quick"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L16 5l3 3L9 18zM12 20h8"/></svg><span>จดด่วน</span></button><button type="button" data-new="camera"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>ถ่ายรูป / สแกนใบงาน</span></button><button type="button" data-new="image"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5L5 20"/></svg><span>รูปภาพ</span></button><button type="button" data-new="cards"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M4 16V5a1 1 0 011-1h11"/></svg><span>ชุดบัตรคำ</span></button><button type="button" data-new="folder"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z"/></svg><span>โฟลเดอร์</span></button></div></div>
   <input type="file" id="lpick" multiple hidden accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.html,.htm,image/*,audio/*,video/*">
 </div>
 <div id="more" hidden role="group" aria-label="เครื่องมือเพิ่มเติม">
+    <nav class="tabs" aria-label="เครื่องมือห้องเรียน">
+      <button data-tab="spin" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg>วงล้อ</button><button data-tab="score"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h12l-2 4 2 4H5"/></svg>คะแนน/เส้นชัย</button><button data-tab="time"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>จับเวลา</button><button data-tab="setup"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 010 6M18 14c2 1 3 3 3 6"/></svg>รายชื่อ</button><button data-tab="fav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.8 6.4 20l1.3-6.2L3 9.5l6.3-.7z"/></svg>โปรด/ประวัติ</button>
+    </nav>
   <button id="save" title="บันทึกภาพ" aria-label="บันทึกภาพ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>บันทึกภาพ</span></button>
   <button id="savepdf" title="บันทึกทุกหน้ากระดานเป็น PDF" aria-label="บันทึกทุกหน้ากระดานเป็น PDF"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"/></svg><span>บันทึก PDF</span></button>
   <button id="newtab" title="เปิดในเบราว์เซอร์" aria-label="เปิดในเบราว์เซอร์"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/></svg><span>เปิดในเบราว์เซอร์</span></button>
-  <button id="mfav" title="รายการโปรดและประวัติ" aria-label="รายการโปรดและประวัติ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l3 2M4 12a8 8 0 108-8 8 8 0 00-7 4M4 4v4h4"/></svg><span>โปรด/ประวัติ</span></button>
   <button id="tTop" title="ซ่อนเมนูทั้งหมด" aria-label="ซ่อนเมนูทั้งหมด"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16M7 16l5-5 5 5"/></svg><span>ซ่อนเมนู</span></button>
   <button id="full" title="เต็มจอ" aria-label="เต็มจอ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>เต็มจอ</span></button>
+  <button id="rscreen" title="รีเซ็ตหน้าจอ" aria-label="รีเซ็ตหน้าจอ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 108-8 9 9 0 00-6 2.5L4 9M4 4v5h5"/></svg><span>รีเซ็ตหน้าจอ</span></button>
   <button id="sound" title="เปิด/ปิดเสียง" aria-label="เปิด/ปิดเสียง" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg><span>เสียง</span></button>
   <button id="mremote" title="เชื่อม iPad" aria-label="เชื่อม iPad" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M11 18h2"/></svg><span>เชื่อม iPad</span></button>
   <button id="mabout" title="เกี่ยวกับ" aria-label="เกี่ยวกับ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>เกี่ยวกับ</span></button>
@@ -405,7 +412,7 @@ img{-webkit-user-drag:none}
 <dialog id="mrg"><form method="dialog"><h3 id="mrgtitle"></h3><ol id="mrglist"></ol><div class="row"><button class="primary" value="keep">รวม เก็บต้นฉบับไว้</button><button value="drop">รวม แล้วลบต้นฉบับ</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.21.0</p>
+  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.22.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และประวัติ เก็บในเครื่องนี้เท่านั้น<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -608,7 +615,7 @@ function makePdf(list){const enc=new TextEncoder(),parts=[],at=[];let size=0;
 /* เมนูเพิ่มเติม */
 $("#mmore").onclick=()=>{const m=$("#more");m.hidden=!m.hidden;if(m.hidden)return;const r=$("#mmore").getBoundingClientRect(),side=r.right+m.offsetWidth+8<innerWidth&&innerWidth>820;
   m.style.left=(side?r.right+8:Math.max(4,Math.min(innerWidth-m.offsetWidth-4,r.left-m.offsetWidth/2)))+"px";m.style.top=Math.max(4,Math.min(side?r.top-60:r.bottom+6,innerHeight-m.offsetHeight-4))+"px"};
-$("#more").addEventListener("click",e=>{const b=e.target.closest("button");if(b&&b.id!=="sound")$("#more").hidden=true});
+$("#more").addEventListener("click",e=>{const b=e.target.closest("button");if(b&&b.dataset.tab){$("#side").hidden=false;$("#tPanel").classList.add("on");if(b.dataset.tab==="spin")wheel();fit()}if(b&&b.id!=="sound")$("#more").hidden=true});
 document.addEventListener("pointerdown",e=>{if(!$("#more").contains(e.target)&&!e.target.closest("#mmore"))$("#more").hidden=true},true);
 const TKEY="xstage-tools-v1",DEF={pen:{c:"#e5322d",w:5},hi:{c:"#f59f00",w:6},line:{c:"#1457d9",w:5},rect:{c:"#168a45",w:5},oval:{c:"#9333ea",w:5},text:{c:"#111111",w:6},erase:{c:"#000000",w:8},tape:{c:"#f59f00",w:5},stamp:{c:"#111111",w:10}};
 let TS=JSON.parse(JSON.stringify(DEF));
@@ -681,7 +688,7 @@ function drawPmenu(){
   $("#pcols").replaceChildren(...PCOLS.map(([v,name])=>{const b=el("button",{type:"button",className:"sw"+(P.col===v?" on":""),title:name,ariaLabel:"สีกระดาษ "+name,onclick:()=>setPaper({col:v})});b.style.background=v;return b}));
   $("#psize").replaceChildren(...PSIZES.map(([v,name])=>el("button",{type:"button",textContent:name,className:P.size===v?"on":"",onclick:()=>setPaper({size:v})})))}
 const pmenu=$("#pmenu");
-$("#paper").onclick=()=>{if(!pmenu.hidden)return void(pmenu.hidden=true);drawPmenu();const r=$("#paper").getBoundingClientRect();pmenu.style.top=r.bottom+6+"px";pmenu.style.left=Math.max(8,Math.min(r.left,innerWidth-340))+"px";pmenu.hidden=false;
+$("#paper").onclick=()=>{if(!pmenu.hidden)return void(pmenu.hidden=true);drawPmenu();const r=$("#paper").getBoundingClientRect();pmenu.style.left=Math.max(8,Math.min(r.left-140,innerWidth-340))+"px";pmenu.hidden=false;pmenu.style.top=Math.max(8,Math.min(r.bottom+6,innerHeight-pmenu.offsetHeight-8))+"px";
   if(!$("#web").hidden||!$("#viewer").hidden){$("#url").value="";open("board")}};
 document.addEventListener("pointerdown",e=>{if(!pmenu.contains(e.target)&&!$("#paper").contains(e.target))pmenu.hidden=true},true);
 addEventListener("keydown",e=>{if(e.key==="Escape")pmenu.hidden=true});
@@ -772,7 +779,6 @@ urlBox.onkeydown=e=>{const n=sugList.length;
   else if(e.key==="Enter"){const x=!sug.hidden&&sugList[sugAt];if(x)pick(x);else{hideSug();$("#go").click()}}};
 $("#newtab").onclick=()=>{if(current)window.open(current,"_blank","noopener")};
 
-$("#mfav").onclick=()=>{$("#side").hidden=false;$("#tPanel").classList.add("on");$('[data-tab="fav"]').click();fit()};
 
 /* เปิดไฟล์ */
 const viewer=$("#viewer"),libs={};
@@ -954,8 +960,9 @@ $("#tPanel").onclick=()=>{side.hidden=!side.hidden;$("#tPanel").classList.toggle
 $("#tTop").onclick=()=>{$("#top").hidden=true;document.body.classList.add("clean");$("#show").hidden=false;fit()};
 $("#show").onclick=()=>{$("#top").hidden=false;document.body.classList.remove("clean");$("#show").hidden=true;fit()};
 $("#full").onclick=()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()};
+$("#sclose").onclick=()=>{side.hidden=true;side.classList.remove("wide");$("#wide").classList.remove("on");$("#tPanel").classList.remove("on");fit()};
 $("#wide").onclick=()=>{side.classList.toggle("wide");$("#wide").classList.toggle("on");fit()};
-$$("[data-tab]").forEach(b=>b.onclick=()=>{$$("[data-tab]").forEach(x=>x.classList.toggle("on",x===b));$$("[data-pane]").forEach(p=>p.hidden=p.dataset.pane!==b.dataset.tab);$("#rooms").hidden=b.dataset.tab==="time"||b.dataset.tab==="fav";if(b.dataset.tab==="spin")wheel()});
+$$("[data-tab]").forEach(b=>b.onclick=()=>{$$("[data-tab]").forEach(x=>x.classList.toggle("on",x===b));$("#stitle").textContent=b.textContent.trim();$$("[data-pane]").forEach(p=>p.hidden=p.dataset.pane!==b.dataset.tab);$("#rooms").hidden=b.dataset.tab==="time"||b.dataset.tab==="fav";if(b.dataset.tab==="spin")wheel()});
 
 /* ประวัติและรายการโปรด */
 const NAV="xstage-nav-v1";
@@ -1283,14 +1290,14 @@ function libSort(list){const key=pref("xstage-lib-sort","t"),dir=+pref("xstage-l
   return[...list].sort((a,b)=>dir*(key==="name"?byName(a,b):key==="kind"?kindOf(a).localeCompare(kindOf(b))||byName(a,b):key==="c"?(b.c||b.t)-(a.c||a.t):b.t-a.t))}
 function libRender(){const all=libSort(N.lib||[]),grid=$("#lgrid"),q=$("#lfind").value.trim().toLowerCase(),match=t=>t.toLowerCase().includes(q);
   $$("#lnav [data-view]").forEach(b=>b.classList.toggle("on",b.dataset.view===view));$("#lback").hidden=!(view==="docs"&&folder);
-  $("#lsel").hidden=view==="web";$("#lsel").setAttribute("aria-pressed",String(!!chosen&&view!=="web"));$("#ltitle").textContent=view==="fav"?"รายการโปรด":view==="web"?"ลิงก์เว็บ":folder||"เอกสาร";let cards=[];
+  $("#lsel").hidden=view==="web";$("#lurlbar").hidden=view!=="web";if(view==="web")$("#lurls").replaceChildren(...[...new Set([...N.fav,...N.log].map(x=>x.url).filter(u=>u&&safeUrl(u)))].slice(0,40).map(u=>el("option",{value:u})));$("#lsel").setAttribute("aria-pressed",String(!!chosen&&view!=="web"));$("#ltitle").textContent=view==="fav"?"รายการโปรด":view==="web"?"ลิงก์เว็บ":folder||"เอกสาร";let cards=[];
   if(view==="web")cards=N.fav.filter(x=>safeUrl(x.url)&&match(x.text)).map(x=>el("div",{className:"card"},el("button",{type:"button",className:"cover",ariaLabel:"เปิด "+x.text,onclick:()=>intoTab(()=>go(x.url))},"🌐"),el("span",{className:"cname",textContent:x.text}),el("small",{textContent:x.g||""})));
   else if(view==="fav")cards=all.filter(x=>starred(x)&&match(x.name)).map(card);
   else if(q)cards=all.filter(x=>match(x.name)).map(card);
   else cards=[...(folder?[]:folderNames().map(g=>folderCard(g,all))),...all.filter(x=>(x.g||"")===folder).map(card)];
   grid.classList.toggle("list",pref("xstage-lib-list","0")==="1");if(view==="web")chosen=null;grid.classList.toggle("picking",!!chosen);
   $("#selact").hidden=!chosen;if(chosen)$("#selcount").textContent="เลือก "+chosen.size+" รายการ";
-  grid.replaceChildren(...(cards.length?cards:[el("p",{textContent:q?"ไม่พบชื่อที่ค้นหา":view==="docs"?"ยังไม่มีเอกสาร กด ＋ ใหม่ เพื่อสร้างหรือนำเข้า":view==="fav"?"ยังไม่มีรายการโปรด กด ☆ บนปกเอกสาร":"ยังไม่มีลิงก์โปรด เปิดเว็บแล้วกด ☆ ข้างช่องที่อยู่"})]))}
+  grid.replaceChildren(...(cards.length?cards:[el("p",{textContent:q?"ไม่พบชื่อที่ค้นหา":view==="docs"?"ยังไม่มีเอกสาร กด ＋ ใหม่ เพื่อสร้างหรือนำเข้า":view==="fav"?"ยังไม่มีรายการโปรด กด ☆ บนปกเอกสาร":"ยังไม่มีลิงก์โปรด พิมพ์ที่อยู่ด้านบนเพื่อเปิดเว็บ แล้วกด ☆ บนแถบเว็บ"})]))}
 /* สร้างใหม่: สมุด กระดาน ข้อความ บัตรคำ เสียง รูป โฟลเดอร์ */
 const stampName=t=>t+" "+new Date().toLocaleString("th-TH",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
 function newEntry(kind,name,extra){const x={fid:"own:"+Date.now()+Math.random().toString(36).slice(2,6),kind,name:name.slice(0,100),t:Date.now(),c:Date.now(),...(view==="docs"&&folder?{g:folder}:{}),...extra};N.lib=N.lib||[];N.lib.unshift(x);navKeep();return x}
@@ -1338,6 +1345,12 @@ $("#newmenu").onclick=e=>{const b=e.target.closest("[data-new]");if(!b)return;co
   askText(name=>{if(k==="folder"){N.folders=[...new Set([...(N.folders||[]),name.slice(0,40)])];folder="";navKeep();return libRender()}
     const x=newEntry(k,name,k==="note"?{paper:{pat:"lines",col:"#ffffff",size:1}}:k==="white"?{paper:{pat:"plain",col:"#ffffff",size:1}}:{});libRender();openEntry(x)},title)};
 $("#lfind").oninput=libRender;
+$("#lurlbar").onsubmit=e=>{e.preventDefault();const u=toUrl($("#lurl").value);if(u===null)return alert("ใช้ได้เฉพาะลิงก์เว็บ http หรือ https");if(!u)return;$("#lurl").value="";intoTab(()=>go(u))};
+$("#lpaste").onclick=async()=>{let u="";try{u=linkIn(await readClip())}catch(e){$("#lurl").focus();return alert("เบราว์เซอร์ไม่ให้อ่านคลิปบอร์ด ให้แตะช่องที่อยู่แล้วเลือก \"วาง\" แล้วกดเปิด")}
+  if(!u)return alert("ยังไม่มีลิงก์ที่คัดลอกไว้");asked(u);intoTab(()=>go(u))};
+/* แถบที่อยู่เว็บแสดงเฉพาะตอนเปิดเว็บ กระดานและไฟล์จะได้พื้นที่เต็ม */
+const webMode=()=>{const on=!$("#web").hidden;if(document.body.classList.contains("webmode")===on)return;document.body.classList.toggle("webmode",on);if(!on)$("#sug").hidden=true;fit()};
+new MutationObserver(webMode).observe($("#zoomer"),{subtree:true,childList:true,attributes:true,attributeFilter:["hidden"]});webMode();
 $("#lsel").onclick=()=>{chosen=chosen?null:new Set();libRender()};
 $("#lmode").onclick=()=>{const m=$("#viewmenu");m.hidden=!m.hidden;$("#newmenu").hidden=true;if(m.hidden)return;
   const list=pref("xstage-lib-list","0")==="1",key=pref("xstage-lib-sort","t");m.querySelectorAll("[data-v],[data-s]").forEach(b=>b.setAttribute("aria-checked",String(b.dataset.s?b.dataset.s===key:b.dataset.v===(list?"list":"grid"))));
