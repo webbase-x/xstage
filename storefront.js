@@ -104,6 +104,17 @@
       note:"Preview v0.2.1 Build 4 · ส่วนขยาย Chrome/Edge ต้องเปิดใช้งานและจับคู่จากในแอปก่อน · ดาวน์โหลดเฉพาะไฟล์ที่เข้าถึงได้โดยชอบและไม่ข้าม DRM · Windows ยังไม่ได้ลงลายเซ็น Code Signing และยังไม่ได้ทดสอบเบราว์เซอร์จริงครบทุกเครื่อง",
       fallback:"กำลังสร้างตัวติดตั้ง Windows Preview"
     },
+    "board":{
+      title:"X-Stage Board",category:"WINDOWS · CLASSROOM",
+      subtitle:"กระดานและเครื่องมือหน้าชั้นเรียน",
+      description:"โปรแกรม Windows สำหรับครู เขียนทับหน้าเว็บและไฟล์ สุ่มเลขที่หรือชื่อ ให้คะแนนรายกลุ่มและรายคน จับเวลา และมีตัวติดตั้งแบบวิซาร์ด",
+      features:["เขียน เน้นคำ วาดรูปทรง บนเว็บ ไฟล์ หรือกระดาน","วงล้อสุ่ม คะแนนกับเส้นชัย และจับเวลา","เปิด PDF, Word, Excel, รูป, เสียง และวิดีโอ","ตรวจรุ่นใหม่เมื่อเปิดโปรแกรม และถามก่อนอัปเดต"],
+      hero:"กระดานหน้าชั้นในแอปเดียว",blurb:"เขียนจอ · วงล้อ · คะแนน",preview:"BOARD · WINDOWS",
+      type:"manifest",manifest:"https://api.github.com/repos/webbase-x/xstage/releases/tags/xstage-board-stable",
+      secondary:{label:"ใช้แบบเว็บไม่ต้องติดตั้ง",url:"./classroom/"},
+      note:"Windows 10/11 x64 · ตัวติดตั้งยังไม่ลงลายเซ็นดิจิทัล Windows SmartScreen อาจเตือน · รายชื่อและคะแนนเก็บในเครื่อง",
+      fallback:"กำลังสร้างตัวติดตั้ง Windows"
+    },
     "timeflow":{
       title:"X-Stage TimeFlow",category:"ระบบบริหารจัดการบุคลากร",
       subtitle:"ตรวจเวลาเข้าออกและวันลา",
@@ -268,6 +279,19 @@
   }
   function getRelease(id,data){
     if(!data||typeof data!=="object")throw Error("invalid release data");
+    if(id==="board"){
+      const pending={available:false,url:"",status:"ยังไม่มี Setup EXE ที่ตรวจสอบได้",kind:"pending"};
+      if(data.tag_name!=="xstage-board-stable"||data.draft!==false||!Array.isArray(data.assets))return pending;
+      let meta;
+      try{meta=JSON.parse(data.body);}catch{return pending;}
+      if(!meta||!/^\d+\.\d+\.\d+$/.test(meta.version||"")||!SHA256.test(meta.sha256||""))return pending;
+      const file="X-Stage-Board-Setup-"+meta.version+".exe";
+      const expected="https://github.com/webbase-x/xstage/releases/download/xstage-board-stable/"+file;
+      const asset=data.assets.find(a=>a&&a.name===file);
+      if(!asset||asset.state!=="uploaded"||asset.size!==meta.size||asset.browser_download_url!==expected||
+        String(asset.digest||"").toLowerCase()!=="sha256:"+meta.sha256.toLowerCase())return pending;
+      return {available:true,url:expected,status:"Setup EXE v"+meta.version,kind:"download",version:meta.version,installer:true};
+    }
     if(id==="timeasset"){
       const pending={available:false,url:"",status:"ยังไม่มี EXE TimeAsset ที่ตรวจสอบได้",kind:"pending"};
       if(data.tag_name!=="timeasset-stable"||data.draft!==false||data.prerelease!==false||!Array.isArray(data.assets))return pending;
@@ -440,7 +464,7 @@
           id==="touchpad"||id==="download-manager"||id==="mirror-pc"||id==="mirror-ios-pc"||id==="mirror-android-pc"?
           "⬇ ดาวน์โหลด Setup EXE v"+states[id].version+
             (Number.isSafeInteger(states[id].build)?" (Build "+states[id].build+")":""):
-          id==="timeasset"?"⬇ ดาวน์โหลด Setup EXE v"+states[id].version:
+          id==="timeasset"||id==="board"?"⬇ ดาวน์โหลด Setup EXE v"+states[id].version:
           "⬇ ดาวน์โหลด EXE สำหรับ Windows"):
           (id==="mirror-tv"&&states[id].direct?"⬇ ดาวน์โหลด APK สำหรับ TV":"⬇ ดาวน์โหลด APK รุ่นทดสอบ");
         attachDownloadIcon(quick,id);
@@ -533,7 +557,7 @@
       container.appendChild(disabled);
     }else if(state.available && isInstallableDownload(state.url)){
       const label=id==="download-manager"?"ดาวน์โหลด Setup EXE v"+state.version+" (Build "+state.build+") ↗":
-        id==="timeasset"?"ดาวน์โหลด Setup EXE v"+state.version+" ↗":
+        id==="timeasset"||id==="board"?"ดาวน์โหลด Setup EXE v"+state.version+" ↗":
         id==="touchpad"?"ดาวน์โหลด Setup EXE v"+state.version+" · Preview ↗":
         id==="studio-pro"?"ดาวน์โหลดตัวติดตั้ง Song Studio Pro ↗":
         (id==="mirror-pc"||id==="mirror-ios-pc"||id==="mirror-android-pc")?"ดาวน์โหลด Setup EXE พร้อมใช้ ↗":
@@ -609,7 +633,7 @@
       preview.appendChild(cardArt.firstElementChild.cloneNode(true));
     }else{
       const img=document.createElement("img");
-      img.src=({ "karaoke-web":"./assets/xstage-app-icon.svg","karaoke-pc":"./assets/app-icons/karaoke-pc.svg","touchpad":"./assets/app-icons/touchpad.svg","download-manager":"./assets/app-icons/download-manager.svg","timeflow":"./timeflow/assets/icon-192.png","timeasset":"./assets/app-icons/timeasset.svg","studio-pro":"./songstudio-plus/web/icon.svg","ag06-studio":"./ag06/icon.svg","karaoke-android":"./assets/app-icons/karaoke-android.svg","mirror-tv":"./assets/app-icons/mirror-tv.svg","mirror-pc":"./assets/app-icons/mirror-pc.svg","mirror-ios-pc":"./assets/app-icons/mirror-ios-pc.svg","mirror-android-pc":"./assets/app-icons/mirror-android-pc.svg","file-share":"./assets/app-icons/file-share.svg" })[id]||"./assets/xstage-stage-logo.png";
+      img.src=({ "karaoke-web":"./assets/xstage-app-icon.svg","karaoke-pc":"./assets/app-icons/karaoke-pc.svg","touchpad":"./assets/app-icons/touchpad.svg","download-manager":"./assets/app-icons/download-manager.svg","timeflow":"./timeflow/assets/icon-192.png","timeasset":"./assets/app-icons/timeasset.svg","board":"./assets/app-icons/board.svg","studio-pro":"./songstudio-plus/web/icon.svg","ag06-studio":"./ag06/icon.svg","karaoke-android":"./assets/app-icons/karaoke-android.svg","mirror-tv":"./assets/app-icons/mirror-tv.svg","mirror-pc":"./assets/app-icons/mirror-pc.svg","mirror-ios-pc":"./assets/app-icons/mirror-ios-pc.svg","mirror-android-pc":"./assets/app-icons/mirror-android-pc.svg","file-share":"./assets/app-icons/file-share.svg" })[id]||"./assets/xstage-stage-logo.png";
       img.alt="";
       preview.appendChild(img);
     }

@@ -1,14 +1,14 @@
 {
   "name": "xstage-classroom",
   "productName": "X-Stage Board",
-  "version": "3.7.2",
+  "version": "3.8.0",
   "description": "X-Stage classroom board tools",
   "author": "webbase-x",
   "main": "main.js",
   "scripts": {
     "prepare-page": "node -e \"require('fs').copyFileSync('../index.html','index.html');require('fs').cpSync('../vendor','vendor',{recursive:true})\"",
     "start": "npm run prepare-page && electron .",
-    "dist": "npm run prepare-page && electron-builder --win portable --x64 --publish never"
+    "dist": "npm run prepare-page && electron-builder --win nsis --x64 --publish never"
   },
   "devDependencies": {
     "electron": "^38.0.0",
@@ -16,8 +16,37 @@
   },
   "build": {
     "appId": "th.xstage.classroom",
-    "files": ["main.js", "index.html", "vendor/**"],
-    "win": { "signAndEditExecutable": false },
-    "portable": { "artifactName": "X-Stage-Board.exe" }
+    "files": [
+      "main.js",
+      "preload.js",
+      "updater.js",
+      "index.html",
+      "vendor/**"
+    ],
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/webbase-x/xstage/releases/download/xstage-board-stable"
+      }
+    ],
+    "win": {
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "artifactName": "X-Stage-Board-Setup-${version}.exe",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "X-Stage Board",
+      "installerLanguages": [
+        "th_TH"
+      ],
+      "language": "1054"
+    }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

@@ -1,0 +1,36 @@
+// อัปเดตจาก GitHub Release ของ X-Stage: ถามก่อนดาวน์โหลดและก่อนติดตั้งทุกครั้ง
+const { app, dialog } = require("electron");
+const { autoUpdater } = require("electron-updater");
+
+module.exports = function setupUpdater(win) {
+  let manual = false, busy = false;
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = false;
+  const ask = (options) => dialog.showMessageBox(win, { title: "X-Stage Board", ...options });
+  const fail = () => {
+    win.setProgressBar(-1);
+    if (manual) ask({ message: "ตรวจหรือดาวน์โหลดอัปเดตไม่สำเร็จ", detail: "ตรวจการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่" });
+    busy = false;
+  };
+  autoUpdater.on("error", fail);
+  autoUpdater.on("update-not-available", () => {
+    if (manual) ask({ message: "เป็นรุ่นล่าสุดแล้ว (" + app.getVersion() + ")" });
+    busy = false;
+  });
+  autoUpdater.on("update-available", async (info) => {
+    const { response } = await ask({ message: "มีรุ่นใหม่ " + info.version, detail: "ดาวน์โหลดตอนนี้ไหม ระหว่างดาวน์โหลดยังใช้งานต่อได้", buttons: ["ดาวน์โหลด", "ภายหลัง"], defaultId: 0, cancelId: 1 });
+    if (response === 0) { manual = true; autoUpdater.downloadUpdate().catch(() => {}); } else busy = false;
+  });
+  autoUpdater.on("download-progress", (p) => win.setProgressBar(p.percent / 100));
+  autoUpdater.on("update-downloaded", async () => {
+    win.setProgressBar(-1);
+    const { response } = await ask({ message: "ดาวน์โหลดเสร็จแล้ว", detail: "ปิดแอปและติดตั้งรุ่นใหม่ตอนนี้ไหม ลายเส้นบนกระดานจะหาย", buttons: ["ติดตั้งและเปิดใหม่", "ภายหลัง"], defaultId: 0, cancelId: 1 });
+    if (response === 0) autoUpdater.quitAndInstall(); else busy = false;
+  });
+  return (byUser) => {
+    if (!app.isPackaged) return;
+    if (busy) { if (byUser) ask({ message: "กำลังอัปเดตอยู่" }); return; }
+    busy = true; manual = byUser;
+    autoUpdater.checkForUpdates().catch(() => {});
+  };
+};
