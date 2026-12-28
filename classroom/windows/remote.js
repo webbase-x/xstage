@@ -23,7 +23,7 @@ module.exports = function setupRemote(win) {
   async function locate(p) {
     const [w, h] = win.getContentSize(), x = unit(p[0]) * (w - 1), y = unit(p[1]) * (h - 1);
     const web = await call({ a: "webat", x, y });
-    const guest = web && web.x !== undefined && webContents.getAllWebContents().find((c) => c.getType() === "webview" && c.hostWebContents === win.webContents);
+    const guest = web && web.id && webContents.fromId(web.id); // หน้าเว็บของแท็บที่แสดงอยู่
     return guest ? { wc: guest, map: (q) => [(unit(q[0]) * (w - 1) - web.x) * web.k, (unit(q[1]) * (h - 1) - web.y) * web.k] } : { wc: win.webContents, map: (q) => [unit(q[0]) * (w - 1), unit(q[1]) * (h - 1)] };
   }
   const input = (t, type, q, extra) => { const [x, y] = t.map(q); t.wc.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), ...extra }); };
