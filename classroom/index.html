@@ -533,7 +533,7 @@ $$("button").forEach(b=>{if(!b.title){const t=b.ariaLabel||b.textContent.trim();
 $("#wide").title=$("#wide").ariaLabel="ขยายแผงเต็มจอ";
 $("#mabout").onclick=()=>{const logo=$(".brand svg").cloneNode(true);logo.setAttribute("width",72);logo.setAttribute("height",72);$("#alogo").replaceChildren(logo);$("#about").showModal()};
 /* แคส: แอป Windows เปิดหน้าต่างเลือกจอของ Windows; เว็บสั่งเบราว์เซอร์แคสแท็บเองไม่ได้ จึงบอกวิธี */
-$("#cast").onclick=()=>{if(APP)return void window.open("ms-settings-connectabledevices:devicepicker");
+$("#cast").onclick=()=>{if(APP&&window.xstage)return void window.xstage.cast();
   alert("แคสแท็บ (ทีวีที่รองรับ Google Cast)\nChrome: ⋮ → แคสต์ บันทึก และแชร์ → แคสต์\nEdge: ⋯ → เครื่องมือเพิ่มเติม → แคสต์สื่อไปยังอุปกรณ์\n\nแคสทั้งหน้าจอ (Windows)\nกดปุ่ม Windows + K แล้วเลือกจอ")};
 /* กลับหน้าจอเริ่มต้น: ไม่แตะรายชื่อ คะแนน ประวัติ และรายการโปรด */
 $("#rscreen").onclick=()=>{if(!confirm("รีเซ็ตหน้าจอ? ลายเส้นทั้งหมดจะถูกล้าง (คะแนนและรายชื่อยังอยู่)"))return;
