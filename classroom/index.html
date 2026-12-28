@@ -167,7 +167,6 @@ body.clean #tools{display:none}
   <button id="openfile" class="primary" title="เปิดไฟล์" aria-label="เปิดไฟล์"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></button>
   <input type="file" id="pick" hidden accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.html,.htm,image/*,audio/*,video/*">
   <span id="nav"><button id="back" aria-label="ย้อนกลับ" title="ย้อนกลับ" disabled>←</button><button id="fwd" aria-label="ไปข้างหน้า" title="ไปข้างหน้า" disabled>→</button><button id="reload" aria-label="โหลดใหม่" title="โหลดใหม่" hidden>⟳</button></span>
-  <button id="cast" title="แคสหน้าจอ / แท็บ" aria-label="แคสหน้าจอหรือแท็บ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V6a2 2 0 012-2h14a2 2 0 012 2v12a2 2 0 01-2 2h-5M3 12a8 8 0 018 8M3 16a4 4 0 014 4M3 20h.01"/></svg></button>
   <button id="rscreen" title="รีเซ็ตหน้าจอ" aria-label="รีเซ็ตหน้าจอ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 108-8 9 9 0 00-6 2.5L4 9M4 4v5h5"/></svg></button>
   <button id="tPanel" class="on" title="ซ่อน/แสดงแผงเครื่องมือขวา" aria-label="ซ่อน/แสดงแผงเครื่องมือขวา"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
 </header>
@@ -533,8 +532,6 @@ $$("button").forEach(b=>{if(!b.title){const t=b.ariaLabel||b.textContent.trim();
 $("#wide").title=$("#wide").ariaLabel="ขยายแผงเต็มจอ";
 $("#mabout").onclick=()=>{const logo=$(".brand svg").cloneNode(true);logo.setAttribute("width",72);logo.setAttribute("height",72);$("#alogo").replaceChildren(logo);$("#about").showModal()};
 /* แคส: แอป Windows เปิดหน้าต่างเลือกจอของ Windows; เว็บสั่งเบราว์เซอร์แคสแท็บเองไม่ได้ จึงบอกวิธี */
-$("#cast").onclick=()=>{if(APP&&window.xstage)return void window.xstage.cast();
-  alert("แคสแท็บ (ทีวีที่รองรับ Google Cast)\nChrome: ⋮ → แคสต์ บันทึก และแชร์ → แคสต์\nEdge: ⋯ → เครื่องมือเพิ่มเติม → แคสต์สื่อไปยังอุปกรณ์\n\nแคสทั้งหน้าจอ (Windows)\nกดปุ่ม Windows + K แล้วเลือกจอ")};
 /* กลับหน้าจอเริ่มต้น: ไม่แตะรายชื่อ คะแนน ประวัติ และรายการโปรด */
 $("#rscreen").onclick=()=>{if(!confirm("รีเซ็ตหน้าจอ? ลายเส้นทั้งหมดจะถูกล้าง (คะแนนและรายชื่อยังอยู่)"))return;
   $("#tools").hidden=false;$("#tLeft").classList.add("on");side.hidden=false;side.classList.remove("wide");$("#wide").classList.remove("on");$("#tPanel").classList.add("on");

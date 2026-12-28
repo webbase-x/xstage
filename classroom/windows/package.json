@@ -1,7 +1,7 @@
 {
   "name": "xstage-classroom",
   "productName": "X-Stage Board",
-  "version": "3.7.1",
+  "version": "3.7.2",
   "description": "X-Stage classroom board tools",
   "author": "webbase-x",
   "main": "main.js",
@@ -16,7 +16,7 @@
   },
   "build": {
     "appId": "th.xstage.classroom",
-    "files": ["main.js", "preload.js", "index.html", "vendor/**"],
+    "files": ["main.js", "index.html", "vendor/**"],
     "win": { "signAndEditExecutable": false },
     "portable": { "artifactName": "X-Stage-Board.exe" }
   }
