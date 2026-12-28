@@ -1,0 +1,37 @@
+const { app, BrowserWindow, Menu, session, shell } = require("electron");
+const path = require("path");
+const isWeb = (u) => /^https?:\/\//i.test(u) || u === "about:blank";
+
+app.on("web-contents-created", (_e, contents) => {
+  // หน้าเว็บภายนอก: ไม่มีสิทธิ์ Node, เปิดได้เฉพาะ http/https
+  contents.on("will-attach-webview", (event, prefs, params) => {
+    delete prefs.preload;
+    prefs.nodeIntegration = false;
+    prefs.contextIsolation = true;
+    prefs.sandbox = true;
+    if (!isWeb(params.src || "about:blank")) event.preventDefault();
+  });
+  if (contents.getType() === "webview") {
+    contents.setWindowOpenHandler(({ url }) => {
+      if (isWeb(url)) contents.loadURL(url).catch(() => {});
+      return { action: "deny" };
+    });
+    contents.on("will-navigate", (event, url) => { if (!isWeb(url)) event.preventDefault(); });
+  } else {
+    contents.setWindowOpenHandler(({ url }) => {
+      if (isWeb(url)) shell.openExternal(url);
+      return { action: "deny" };
+    });
+    contents.on("will-navigate", (event) => event.preventDefault());
+  }
+});
+
+app.whenReady().then(() => {
+  // ไม่ให้เว็บภายนอกใช้กล้อง ไมค์ ตำแหน่ง หรือการแจ้งเตือน
+  session.fromPartition("classroom").setPermissionRequestHandler((_wc, permission, done) => done(permission === "fullscreen"));
+  Menu.setApplicationMenu(null);
+  const win = new BrowserWindow({ width: 1366, height: 768, title: "X-Stage หน้าชั้น", webPreferences: { webviewTag: true } });
+  win.maximize();
+  win.loadFile(path.join(__dirname, "index.html"));
+});
+app.on("window-all-closed", () => app.quit());

@@ -22,7 +22,7 @@ button:focus-visible{outline:3px solid var(--gold)}
 input[type=color]{width:38px;height:38px;border:0;padding:0;background:none}
 main{flex:1;display:flex;min-height:0}
 #stage{flex:1;position:relative;background:#fff;min-width:0}
-#stage iframe,#stage canvas,#bg{position:absolute;inset:0;width:100%;height:100%;border:0}
+#stage iframe,#stage webview,#stage canvas,#bg{position:absolute;inset:0;width:100%;height:100%;border:0}
 #cv{touch-action:none;cursor:crosshair}
 #cv.pass{pointer-events:none}
 #bg.lines{background:repeating-linear-gradient(#fff 0 63px,#9bb4e0 63px 65px,#fff 65px 96px)}
@@ -37,13 +37,15 @@ aside.wide{position:fixed;inset:0;width:auto;z-index:20}
 #wheel{display:block;margin:0 auto;width:100%;max-width:340px;aspect-ratio:1}
 aside.wide #wheel{max-width:min(70vh,90vw)}
 .big{font-size:2rem;font-weight:700;text-align:center;min-height:1.6em;margin:6px 0}
-.item{display:flex;gap:6px;align-items:center;background:var(--card);border-radius:12px;padding:6px 8px;margin-bottom:6px}
-.item .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.item b{font-size:1.4rem;min-width:2.4em;text-align:center}
-.item button{min-height:32px;padding:2px 9px}
+.item{display:flex;gap:6px;align-items:center;background:var(--card);border-radius:12px;padding:5px 8px;margin-bottom:5px}
+.item .nm{flex:1;min-width:0;text-align:left;border:0;padding:2px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item small{opacity:.65;white-space:nowrap}
 .masked .score{filter:blur(8px);user-select:none}
 .lane{margin-bottom:10px}
-.lane .top{display:flex;justify-content:space-between;gap:8px}
+.lane .top{display:flex;align-items:center;gap:6px}
+.lane .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lane b{font-size:1.2rem;min-width:3.4em;text-align:right}
+.lane button{min-height:32px;padding:2px 9px}
 .track{position:relative;height:42px;background:var(--card);border-radius:21px;border:1px solid var(--line);margin-top:2px}
 .fill{position:absolute;left:0;top:0;bottom:0;border-radius:21px;opacity:.35;transition:width .7s}
 .run{position:absolute;top:3px;font-size:28px;line-height:34px;transition:left .7s;transform:scaleX(-1)}
@@ -80,6 +82,8 @@ dialog .row{justify-content:center}
     </select>
     <input type="text" id="url" placeholder="วางลิงก์หน้าเว็บอื่น (https://...)" size="24">
     <button id="go">เปิด</button>
+    <span id="nav" hidden><button id="back" aria-label="ย้อนกลับ">←</button> <button id="fwd" aria-label="ไปข้างหน้า">→</button> <button id="reload" aria-label="โหลดใหม่">⟳</button></span>
+    <button id="star">☆ โปรด</button>
     <button id="newtab">เปิดแท็บใหม่</button>
     <span class="sep"></span>
     <button id="tPanel" class="on">แผงเครื่องมือ</button>
@@ -113,7 +117,7 @@ dialog .row{justify-content:center}
   <section id="stage"><div id="bg"></div><iframe id="web" title="เนื้อหา"></iframe><canvas id="cv"></canvas></section>
   <aside id="side">
     <nav class="tabs">
-      <button data-tab="spin" class="on">วงล้อ</button><button data-tab="score">คะแนน</button><button data-tab="race">เส้นชัย</button><button data-tab="time">จับเวลา</button><button data-tab="setup">รายชื่อ</button><button id="wide" title="ขยายเต็มจอ">⛶</button>
+      <button data-tab="spin" class="on">วงล้อ</button><button data-tab="score">คะแนน/เส้นชัย</button><button data-tab="time">จับเวลา</button><button data-tab="setup">รายชื่อ</button><button data-tab="fav">★ โปรด</button><button id="wide" title="ขยายเต็มจอ">⛶</button>
     </nav>
     <div class="pane" data-pane="spin">
       <div class="row"><select id="wmode"><option value="no">สุ่มเลขที่</option><option value="name">สุ่มชื่อ</option><option value="group">สุ่มกลุ่ม</option></select>
@@ -124,18 +128,18 @@ dialog .row{justify-content:center}
     </div>
     <div class="pane" data-pane="score" hidden>
       <div class="row"><button data-kind="g" class="on">รายกลุ่ม</button><button data-kind="s">รายคน</button><button class="mask">ซ่อนคะแนน</button><button id="uscore">ย้อนคะแนน</button></div>
-      <div id="slist"></div>
-      <div class="row"><button id="csv">ส่งออก CSV</button><button id="zero">ล้างคะแนน</button></div>
-    </div>
-    <div class="pane" data-pane="race" hidden>
-      <div class="row"><button data-kind="g" class="on">รายกลุ่ม</button><button data-kind="s">รายคน</button><button class="mask">ซ่อนคะแนน</button></div>
       <div class="row"><label>เส้นชัย <input type="number" id="goal" min="1" value="20" style="width:80px"> คะแนน</label></div>
       <div id="lanes"></div>
+      <div class="row"><button id="csv">ส่งออก CSV</button><button id="zero">ล้างคะแนน</button></div>
     </div>
     <div class="pane" data-pane="time" hidden>
       <div class="clock" id="clock">01:00</div>
       <div class="row" style="justify-content:center"><button data-sec="30">30 วิ</button><button data-sec="60">1 นาที</button><button data-sec="180">3 นาที</button><button data-sec="300">5 นาที</button><button data-sec="600">10 นาที</button></div>
       <div class="row" style="justify-content:center"><button class="primary" id="tgo">เริ่ม</button><button id="treset">ตั้งใหม่</button></div>
+    </div>
+    <div class="pane" data-pane="fav" hidden>
+      <h3>รายการโปรด (บุ๊กมาร์ก)</h3><div id="favs"></div>
+      <h3>ประวัติการใช้งาน</h3><div class="row"><button id="hcsv">ส่งออก CSV</button><button id="hclear">ล้างประวัติ</button></div><div id="hlist"></div>
     </div>
     <div class="pane" data-pane="setup" hidden>
       <p>พิมพ์หรือวางรายชื่อ บรรทัดละ 1 คน เรียงตามเลขที่</p>
@@ -148,6 +152,7 @@ dialog .row{justify-content:center}
   </aside>
 </main>
 <button id="show" hidden>แสดงเมนู</button>
+<dialog id="ask"><form method="dialog"><div class="row"><input type="text" id="atext" aria-label="ข้อความ" placeholder="พิมพ์ข้อความ" autocomplete="off"></div><div class="row"><button class="primary" value="ok">ตกลง</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="win">
   <div>ผู้โชคดีคือ</div><h2 id="wname"></h2>
   <div class="row"><button data-add="1" class="primary">+1</button><button data-add="2" class="primary">+2</button><button data-add="5" class="primary">+5</button><button data-add="0">ปิด</button></div>
@@ -186,10 +191,11 @@ function paint(k){const[a]=k.pts,b=k.pts[k.pts.length-1];cx.save();cx.lineCap=cx
     cx.stroke()}
   cx.restore()}
 function redraw(){cx.clearRect(0,0,cv.width,cv.height);page().s.forEach(paint);if(live)paint(live);$("#pno").textContent=(pi+1)+"/"+pages.length}
+function askText(done){const d=$("#ask");$("#atext").value="";d.returnValue="";d.onclose=()=>{const t=$("#atext").value.trim();if(d.returnValue==="ok"&&t)done(t)};d.showModal();$("#atext").focus()}
 const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
 const push=k=>{page().s.push(k);page().r=[]};
 cv.onpointerdown=e=>{if(live||e.button>0)return;const p=pos(e),w=+$("#size").value;
-  if(tool==="text"){e.preventDefault();const t=prompt("พิมพ์ข้อความ");if(t)push({t:"text",c:color,w,text:t,pts:[p]});redraw();return}
+  if(tool==="text"){e.preventDefault();askText(t=>{push({t:"text",c:color,w,text:t,pts:[p]});redraw()});return}
   cv.setPointerCapture(e.pointerId);live={t:tool,c:color,w,pts:[p],id:e.pointerId};redraw()};
 cv.onpointermove=e=>{if(live&&e.pointerId===live.id){live.pts.push(pos(e));redraw()}};
 cv.onpointerup=cv.onpointercancel=e=>{if(live&&e.pointerId===live.id){if(live.pts.length===1)live.pts.push([live.pts[0][0]+.1,live.pts[0][1]]);push(live);live=null;redraw()}};
@@ -204,9 +210,15 @@ $("#clear").onclick=()=>{if(page().s.length&&confirm("ล้างลายเ�
 $("#prev").onclick=()=>{if(pi){pi--;redraw()}};
 $("#next").onclick=()=>{if(pi===pages.length-1){if(!page().s.length)return;pages.push({s:[],r:[]})}pi++;redraw()};
 function download(name,blob){const a=el("a",{href:URL.createObjectURL(blob),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-$("#save").onclick=()=>{const o=el("canvas",{width:cv.width,height:cv.height}),c=o.getContext("2d");c.fillStyle=$("#bg").className==="green"?"#1f5c43":"#fff";c.fillRect(0,0,o.width,o.height);c.drawImage(cv,0,0);o.toBlob(b=>download("board-"+(pi+1)+".png",b))};
+$("#save").onclick=async()=>{const o=el("canvas",{width:cv.width,height:cv.height}),c=o.getContext("2d"),bg=$("#bg").className;c.fillStyle=bg==="green"?"#1f5c43":"#fff";c.fillRect(0,0,o.width,o.height);
+  if(APP&&current){try{const im=new Image();im.src=(await $("#web").capturePage()).toDataURL();await im.decode();c.drawImage(im,0,0,o.width,o.height)}catch(e){}}
+  c.drawImage(cv,0,0);o.toBlob(b=>download("board-"+(pi+1)+".png",b))};
 
 /* เนื้อหา */
+const APP=navigator.userAgent.includes("Electron");
+if(APP){const v=document.createElement("webview");v.id="web";v.setAttribute("partition","classroom");v.setAttribute("allowpopups","");v.src="about:blank";$("#web").replaceWith(v);
+  $("#nav").hidden=false;$("#save").textContent="บันทึกภาพหน้าจอ";$("#newtab").textContent="เปิดในเบราว์เซอร์";
+  $("#back").onclick=()=>{try{v.canGoBack()&&v.goBack()}catch(e){}};$("#fwd").onclick=()=>{try{v.canGoForward()&&v.goForward()}catch(e){}};$("#reload").onclick=()=>{try{v.reload()}catch(e){}}}
 let current="";
 /* บางเว็บห้ามแสดงในกรอบ: ใช้ตัวฝังทางการของเว็บนั้น ถ้าไม่มีให้คืน null */
 function framed(v){let u;try{u=new URL(v)}catch(e){return v}
@@ -219,8 +231,9 @@ function framed(v){let u;try{u=new URL(v)}catch(e){return v}
     return video||post?`https://www.facebook.com/plugins/${video?"video":"post"}.php?show_text=${!video}&href=${encodeURIComponent(v)}`:null}
   return v}
 function open(v){const web=$("#web"),board=!v.startsWith("http");web.hidden=board;$("#bg").className=board?v:"";
-  if(!board){current=v;const src=framed(v);setTool("move");
-    if(src)web.src=src;else{web.src="about:blank";if(confirm("เว็บนี้ไม่ยอมให้แสดงในกรอบ (Facebook และ YouTube ใช้ได้เฉพาะลิงก์โพสต์หรือวิดีโอ) เปิดในแท็บใหม่ไหม"))window.open(v,"_blank","noopener")}}else{current="";setTool("pen");setColor(v==="green"?"#ffffff":"#111111")}}
+  if(!board){current=v;const src=APP?v:framed(v);setTool("move");
+    if(src)web.src=src;else{web.src="about:blank";if(confirm("เว็บนี้ไม่ยอมให้แสดงในกรอบ (Facebook และ YouTube ใช้ได้เฉพาะลิงก์โพสต์หรือวิดีโอ) เปิดในแท็บใหม่ไหม"))window.open(v,"_blank","noopener")}}else{current="";setTool("pen");setColor(v==="green"?"#ffffff":"#111111")}
+  if(!board&&!APP)log(pageTitle(v),v);navRender()}
 $("#preset").onchange=e=>open(e.target.value);
 $("#go").onclick=()=>{let u=$("#url").value.trim();if(!u)return;if(!/^[a-z]+:/i.test(u))u="https://"+u;if(!/^https?:\/\//i.test(u))return alert("ใช้ได้เฉพาะลิงก์เว็บ http หรือ https");open(u)};
 $("#url").onkeydown=e=>{if(e.key==="Enter")$("#go").click()};
@@ -237,23 +250,46 @@ $("#full").onclick=()=>{document.fullscreenElement?document.exitFullscreen():doc
 $("#wide").onclick=()=>{side.classList.toggle("wide");$("#wide").classList.toggle("on");fit()};
 $$("[data-tab]").forEach(b=>b.onclick=()=>{$$("[data-tab]").forEach(x=>x.classList.toggle("on",x===b));$$("[data-pane]").forEach(p=>p.hidden=p.dataset.pane!==b.dataset.tab);if(b.dataset.tab==="spin")wheel()});
 
+/* ประวัติและรายการโปรด */
+const NAV="xstage-nav-v1";
+let N={fav:[],log:[]};
+try{const d=JSON.parse(localStorage.getItem(NAV));if(d&&Array.isArray(d.fav)&&Array.isArray(d.log))N=d}catch(e){}
+const navKeep=()=>{try{localStorage.setItem(NAV,JSON.stringify(N))}catch(e){}};
+const safeUrl=u=>typeof u==="string"&&/^https?:\/\//i.test(u);
+const when=t=>new Date(t).toLocaleString("th-TH",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+function log(text,url){const last=N.log[0];if(url&&last&&last.url===url){last.text=text}else N.log.unshift({t:Date.now(),text,url});N.log.length=Math.min(N.log.length,300);navKeep();navRender()}
+function visit(u){$("#preset").value=[...$("#preset").options].some(o=>o.value===u)?u:$("#preset").value;go(u)}
+function go(u){$("#url").value=u;open(u)}
+function navRender(){
+  const row=(x,extra)=>{const name=el("button",{className:"nm",textContent:x.text,title:x.url||x.text});if(safeUrl(x.url))name.onclick=()=>visit(x.url);else name.disabled=true;return el("div",{className:"item"},name,...extra)};
+  $("#favs").replaceChildren(...(N.fav.length?N.fav.map((x,i)=>row(x,[el("button",{textContent:"✕",ariaLabel:"ลบ "+x.text,onclick:()=>{N.fav.splice(i,1);navKeep();navRender()}})])):[el("p",{textContent:"ยังไม่มี กดปุ่ม ☆ โปรด ด้านบนเมื่อเปิดหน้าที่ต้องการ"})]));
+  $("#hlist").replaceChildren(...(N.log.length?N.log.map(x=>row(x,[el("small",{textContent:when(x.t)})])):[el("p",{textContent:"ยังไม่มีประวัติ"})]));
+  const on=N.fav.some(x=>x.url===current);$("#star").textContent=(on?"★":"☆")+" โปรด";$("#star").classList.toggle("on",on);
+}
+function pageTitle(u){if(APP){try{const t=$("#web").getTitle();if(t)return t}catch(e){}}const o=[...$("#preset").options].find(o=>o.value===u);return o?o.text:u.replace(/^https?:\/\/(www\.)?/i,"")}
+$("#star").onclick=()=>{if(!safeUrl(current))return alert("เปิดหน้าเว็บก่อน จึงเก็บเป็นรายการโปรดได้");const i=N.fav.findIndex(x=>x.url===current);
+  if(i>=0)N.fav.splice(i,1);else N.fav.unshift({text:pageTitle(current),url:current});navKeep();navRender()};
+$("#hclear").onclick=()=>{if(confirm("ล้างประวัติการใช้งานทั้งหมด? (รายการโปรดไม่ถูกลบ)")){N.log=[];navKeep();navRender()}};
+$("#hcsv").onclick=()=>{const q=v=>{v=String(v||"");if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
+  download("history.csv",new Blob(["\ufeff"+[["เวลา","รายการ","ลิงก์"],...N.log.map(x=>[new Date(x.t).toLocaleString("th-TH"),x.text,x.url])].map(r=>r.map(q).join(",")).join("\r\n")],{type:"text/csv"}))};
+
 /* คะแนน */
 let kind="g",masked=false,hist=[];
 const list=()=>kind==="g"?S.groups.map((p,i)=>({i,p,name:"กลุ่ม "+(i+1),g:i})):S.students.map((s,i)=>({i,p:s.p,name:(i+1)+". "+s.name,g:s.g}));
 const get=(k,i)=>k==="g"?S.groups[i]:S.students[i].p;
 const set=(k,i,v)=>{if(k==="g")S.groups[i]=v;else S.students[i].p=v};
-function add(k,i,n){const old=get(k,i),v=Math.max(0,old+n);if(v===old)return;hist.push([k,i,old]);set(k,i,v);
+function add(k,i,n){const old=get(k,i),v=Math.max(0,old+n);if(v===old)return;hist.push([k,i,old]);set(k,i,v);log(`คะแนน ${k==="g"?"กลุ่ม "+(i+1):"เลขที่ "+(i+1)}: ${n>0?"+":""}${v-old} (รวม ${v})`);
   if(old<S.goal&&v>=S.goal){fanfare();confetti()}else beep(n>0?880:300,.12);keep();render()}
 function render(){
-  const sl=$("#slist"),ln=$("#lanes");sl.replaceChildren();ln.replaceChildren();
+  const ln=$("#lanes");ln.replaceChildren();
   const max=Math.max(0,...list().map(x=>x.p));
   list().forEach(x=>{
     const btn=(t,n)=>el("button",{textContent:t,ariaLabel:x.name+" "+t,onclick:()=>add(kind,x.i,n)});
-    const nm=el("span",{className:"nm",textContent:x.name});nm.style.borderLeft="6px solid "+COL[x.g%10];nm.style.paddingLeft="6px";
-    sl.append(el("div",{className:"item"},nm,btn("−1",-1),el("b",{className:"score",textContent:x.p}),btn("+1",1),btn("+5",5)));
+    const nm=el("span",{className:"nm",textContent:(max&&x.p===max?"👑 ":"")+x.name});nm.style.borderLeft="6px solid "+COL[x.g%10];nm.style.paddingLeft="6px";
     const pct=Math.min(100,x.p/S.goal*100),fill=el("div",{className:"fill"}),run=el("span",{className:"run",textContent:RUN[x.i%10]});
     fill.style.width=pct+"%";fill.style.background=COL[x.g%10];run.style.left=`calc((100% - 76px)*${pct/100} + 6px)`;
-    ln.append(el("div",{className:"lane"},el("div",{className:"top"},el("span",{textContent:(max&&x.p===max?"👑 ":"")+x.name}),el("span",{className:"score",textContent:x.p>=S.goal?"ถึงเส้นชัย":x.p+"/"+S.goal})),
+    ln.append(el("div",{className:"lane"},
+      el("div",{className:"top"},nm,el("b",{className:"score",textContent:x.p+"/"+S.goal}),btn("−1",-1),btn("+1",1),btn("+5",5)),
       el("div",{className:"track score"},fill,run,el("span",{className:"flag",textContent:"🏁"}))));
   });
   $$("[data-kind]").forEach(b=>b.classList.toggle("on",b.dataset.kind===kind));
@@ -291,7 +327,7 @@ $("#spin").onclick=()=>{if(spinning)return;shown=items();const n=shown.length;if
     if(q<1)return requestAnimationFrame(step);
     lock(false);picked={m,i:shown[k].i};if($("#norep").checked){S.used[m].push(picked.i);keep()}
     const label=m==="group"?shown[k].label:`เลขที่ ${picked.i+1}`+(m==="name"?` ${S.students[picked.i].name}`:"");
-    $("#result").textContent=$("#wname").textContent=label;fanfare();$("#win").showModal()};
+    $("#result").textContent=$("#wname").textContent=label;log("สุ่มได้ "+label);fanfare();$("#win").showModal()};
   requestAnimationFrame(step)};
 $$("[data-add]").forEach(b=>b.onclick=()=>{$("#win").close();const n=+b.dataset.add;if(n&&picked)add(picked.m==="group"?"g":"s",picked.i,n)});
 $("#win").onclose=()=>wheel();
@@ -327,6 +363,8 @@ $("#tgo").onclick=()=>{if(timer)return stop();if(!left)left=total;end=Date.now()
   timer=setInterval(()=>{const v=Math.max(0,Math.ceil((end-Date.now())/1000));if(v===left)return;left=v;clock();if(v<=5&&v)beep(700,.1);if(!v){stop();fanfare()}},200)};
 
 new ResizeObserver(fit).observe($("#stage"));
+if(APP){const v=$("#web"),seen=()=>{if(v.hidden)return;let u="";try{u=v.getURL()}catch(e){return}if(safeUrl(u)){current=u;$("#url").value=u;log(pageTitle(u),u)}};
+  ["did-navigate","did-navigate-in-page","page-title-updated"].forEach(n=>v.addEventListener(n,seen))}
 setup();render();wheel();setColor(color);setTool("move");open($("#preset").value);
 </script>
 </body>
