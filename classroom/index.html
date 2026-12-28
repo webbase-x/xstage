@@ -257,7 +257,7 @@ body.clean #tools{display:none}
 <button id="show" hidden>แสดงเมนู</button>
 <dialog id="ask"><form method="dialog"><div class="row"><input type="text" id="atext" aria-label="ข้อความ" placeholder="พิมพ์ข้อความ" autocomplete="off"></div><div class="row"><button class="primary" value="ok">ตกลง</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.3.0</p>
+  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.4.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และประวัติ เก็บในเครื่องนี้เท่านั้น<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -496,7 +496,7 @@ async function xlsx(f,alive){await lib("exceljs");const wb=new ExcelJS.Workbook(
 async function openFile(f){if(!f)return;visitTrail({f});closeFile();setZoom(1);const id=fileNo,alive=()=>id===fileNo,ext=(f.name.split(".").pop()||"").toLowerCase();
   $("#web").hidden=true;$("#bg").hidden=true;current="";$("#url").value=f.name;viewer.hidden=false;viewer.scrollTop=viewer.scrollLeft=0;
   pages=[{s:[],r:[]}];pi=0;showDraw(true);setTool("move");const media=()=>fileUrl=URL.createObjectURL(f);
-  if(!replay)log("เปิดไฟล์ "+f.name);navRender();
+  if(!replay){const keepIt=f.size<=FMAX;if(keepIt)saveFile(f);log("เปิดไฟล์ "+f.name,undefined,keepIt?fileId(f):undefined)}navRender();
   try{
     if(f.type.startsWith("image/"))viewer.append(el("img",{src:media(),alt:f.name,onload:redraw}));
     else if(f.type.startsWith("video/")||f.type.startsWith("audio/")){const m=el(f.type.startsWith("video/")?"video":"audio",{controls:true,src:media()});m.onerror=()=>viewer.append(note("เล่นไฟล์นี้ไม่ได้ ลองแปลงเป็น MP4 หรือ MP3"));viewer.append(m)}
@@ -557,11 +557,22 @@ try{const d=JSON.parse(localStorage.getItem(NAV));if(d&&Array.isArray(d.fav)&&Ar
 const navKeep=()=>{try{localStorage.setItem(NAV,JSON.stringify(N))}catch(e){}};
 const safeUrl=u=>typeof u==="string"&&/^https?:\/\//i.test(u);
 const when=t=>new Date(t).toLocaleString("th-TH",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
-function log(text,url){const last=N.log[0];if(url&&last&&last.url===url){last.text=text}else N.log.unshift({t:Date.now(),text,url});N.log.length=Math.min(N.log.length,300);navKeep();navRender()}
+/* สำเนาไฟล์ที่เคยเปิด (ในเครื่องนี้) เพื่อเปิดซ้ำจากประวัติ: 20 ไฟล์ล่าสุด รวมไม่เกิน 500 MB */
+const FMAX=200*1048576,FALL=500*1048576,FNUM=20;
+let fdbp;
+const fdb=()=>fdbp||(fdbp=new Promise((ok,no)=>{const r=indexedDB.open("xstage-files",1);r.onupgradeneeded=()=>r.result.createObjectStore("f",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
+const fstore=async(mode,run)=>{const db=await fdb();return new Promise((ok,no)=>{const t=db.transaction("f",mode),q=run(t.objectStore("f"));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error)})};
+const fileId=f=>f.name+"|"+f.size+"|"+f.lastModified;
+async function saveFile(f){try{await fstore("readwrite",st=>st.put({id:fileId(f),file:f,t:Date.now()}));
+  const all=(await fstore("readonly",st=>st.getAll())).sort((a,b)=>b.t-a.t);let sum=0;
+  const old=all.filter((x,i)=>{sum+=x.file.size;return i>=FNUM||sum>FALL});if(old.length)await fstore("readwrite",st=>{old.forEach(x=>st.delete(x.id))})}catch(e){console.warn(e)}}
+async function openStored(id){let rec;try{rec=await fstore("readonly",st=>st.get(id))}catch(e){}
+  if(!rec){alert("ไม่มีสำเนาไฟล์นี้ในเครื่องแล้ว กรุณาเลือกไฟล์อีกครั้ง");return $("#pick").click()}openFile(rec.file)}
+function log(text,url,fid){if(fid)N.log=N.log.filter(x=>x.fid!==fid);const last=N.log[0];if(url&&last&&last.url===url){last.text=text}else N.log.unshift({t:Date.now(),text,url,fid});N.log.length=Math.min(N.log.length,300);navKeep();navRender()}
 function visit(u){go(u)}
 function go(u){$("#url").value=u;open(u)}
 function navRender(){
-  const row=(x,extra)=>{const name=el("button",{className:"nm",textContent:x.text,title:x.url||x.text});if(safeUrl(x.url))name.onclick=()=>visit(x.url);else name.disabled=true;return el("div",{className:"item"},name,...extra)};
+  const row=(x,extra)=>{const name=el("button",{className:"nm",textContent:x.text,title:x.url||x.text});if(safeUrl(x.url))name.onclick=()=>visit(x.url);else if(typeof x.fid==="string")name.onclick=()=>openStored(x.fid);else if(x.text.startsWith("เปิดไฟล์ "))name.onclick=()=>$("#pick").click();else name.disabled=true;return el("div",{className:"item"},name,...extra)};
   $("#favs").replaceChildren(...(N.fav.length?N.fav.map((x,i)=>row(x,[el("button",{textContent:"✕",ariaLabel:"ลบ "+x.text,onclick:()=>{N.fav.splice(i,1);navKeep();navRender()}})])):[el("p",{textContent:"ยังไม่มี กดปุ่ม ☆ โปรด ด้านบนเมื่อเปิดหน้าที่ต้องการ"})]));
   $("#hlist").replaceChildren(...(N.log.length?N.log.map(x=>row(x,[el("small",{textContent:when(x.t)})])):[el("p",{textContent:"ยังไม่มีประวัติ"})]));
   const on=N.fav.some(x=>x.url===current);$("#star").textContent=on?"★":"☆";$("#star").classList.toggle("on",on);
@@ -569,7 +580,7 @@ function navRender(){
 function pageTitle(u){if(APP){try{const t=$("#web").getTitle();if(t)return t}catch(e){}}return u.replace(/^https?:\/\/(www\.)?/i,"")}
 $("#star").onclick=()=>{if(!safeUrl(current))return alert("เปิดหน้าเว็บก่อน จึงเก็บเป็นรายการโปรดได้");const i=N.fav.findIndex(x=>x.url===current);
   if(i>=0)N.fav.splice(i,1);else N.fav.unshift({text:pageTitle(current),url:current});navKeep();navRender()};
-$("#hclear").onclick=()=>{if(confirm("ล้างประวัติการใช้งานทั้งหมด? (รายการโปรดไม่ถูกลบ)")){N.log=[];navKeep();navRender()}};
+$("#hclear").onclick=()=>{if(confirm("ล้างประวัติการใช้งานทั้งหมด? (รายการโปรดไม่ถูกลบ)")){N.log=[];navKeep();navRender();fstore("readwrite",st=>{st.clear()}).catch(()=>{})}};
 $("#hcsv").onclick=()=>{const q=v=>{v=String(v||"");if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
   download("history.csv",new Blob(["\ufeff"+[["เวลา","รายการ","ลิงก์"],...N.log.map(x=>[new Date(x.t).toLocaleString("th-TH"),x.text,x.url])].map(r=>r.map(q).join(",")).join("\r\n")],{type:"text/csv"}))};
 
