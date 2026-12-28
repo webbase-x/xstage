@@ -2,6 +2,9 @@ const { app, BrowserWindow, Menu, session, shell } = require("electron");
 const path = require("path");
 const isWeb = (u) => /^https?:\/\//i.test(u) || u === "about:blank";
 
+// ใช้โฟลเดอร์ข้อมูลเดิม รายชื่อและคะแนนจะไม่หายหลังเปลี่ยนชื่อแอป
+app.setPath("userData", path.join(app.getPath("appData"), "X-Stage Classroom"));
+
 app.on("web-contents-created", (_e, contents) => {
   // หน้าเว็บภายนอก: ไม่มีสิทธิ์ Node, เปิดได้เฉพาะ http/https
   contents.on("will-attach-webview", (event, prefs, params) => {
@@ -30,7 +33,7 @@ app.whenReady().then(() => {
   // ไม่ให้เว็บภายนอกใช้กล้อง ไมค์ ตำแหน่ง หรือการแจ้งเตือน
   session.fromPartition("classroom").setPermissionRequestHandler((_wc, permission, done) => done(permission === "fullscreen"));
   Menu.setApplicationMenu(null);
-  const win = new BrowserWindow({ width: 1366, height: 768, title: "X-Stage หน้าชั้น", webPreferences: { webviewTag: true } });
+  const win = new BrowserWindow({ width: 1366, height: 768, title: "X-Stage Paper", webPreferences: { webviewTag: true } });
   win.maximize();
   win.loadFile(path.join(__dirname, "index.html"));
 });

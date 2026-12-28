@@ -3,133 +3,176 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>X-Stage เครื่องมือหน้าชั้น</title>
+<title>X-Stage Paper</title>
 <style>
-:root{--ink:#14233b;--bg:#eef2f8;--card:#fff;--line:#d5ddea;--brand:#3346c8;--gold:#ffb020}
+:root{--ink:#17213a;--mute:#66728c;--bg:#f3f5fa;--card:#fff;--line:#e3e8f2;--brand:#4353e0;--brand2:#7a4ff0;--soft:#eef0ff;--gold:#ffb020;--navy:#161c3a;--r:12px}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{font-family:"Sarabun","Leelawadee UI",Tahoma,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;overflow:hidden}
+body{font-family:"Sarabun","Leelawadee UI","Segoe UI",Tahoma,sans-serif;font-size:15px;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;overflow:hidden}
 button,select,input,textarea{font:inherit;color:inherit}
-button,select,input[type=text],input[type=number]{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 11px;min-height:38px}
-button{cursor:pointer}
-button.on,button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
-button:focus-visible{outline:3px solid var(--gold)}
+button,select,input[type=text],input[type=number]{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:5px 12px;min-height:36px}
+button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background .15s,border-color .15s,box-shadow .15s}
+button:hover:not(:disabled){background:var(--soft);border-color:#c9cff7}
+button:disabled{opacity:.5;cursor:default}
+button.on,button.primary{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent;color:#fff;box-shadow:0 3px 10px #4353e040}
+button.primary{font-weight:700}
+button.on:hover:not(:disabled),button.primary:hover:not(:disabled),#spin:hover:not(:disabled){background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;filter:brightness(1.08)}
+#top button.on:hover:not(:disabled){background:var(--gold);color:var(--navy)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
 [hidden]{display:none!important}
-.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:7px 10px;background:var(--card);border-bottom:1px solid var(--line)}
-.sep{width:1px;height:28px;background:var(--line);margin:0 3px}
-.sw{width:30px;height:30px;min-height:30px;border-radius:50%;padding:0;border:3px solid #fff;box-shadow:0 0 0 1px var(--line)}
-.sw.on{box-shadow:0 0 0 3px var(--ink)}
-input[type=color]{width:38px;height:38px;border:0;padding:0;background:none}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none;pointer-events:none}
+h3{font-size:1rem;margin:12px 0 8px}
+
+#top{display:flex;gap:8px;align-items:center;padding:8px 10px;background:var(--navy);color:#fff}
+#top button,#top select,#top input[type=text]{background:#ffffff14;border-color:#ffffff24;color:#fff}
+#top button:hover:not(:disabled){background:#ffffff2b}
+#top button.on{background:var(--gold);color:var(--navy);box-shadow:none}
+#top option{color:var(--ink)}
+#top input::placeholder{color:#aeb6d8}
+#top .primary{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent}
+.brand{font-weight:800;white-space:nowrap;letter-spacing:.2px}
+.brand b{color:var(--gold)}
+.address{flex:1;display:flex;gap:6px;min-width:160px}
+#url{flex:1;min-width:0}
+#nav{display:flex;gap:4px}
+
 main{flex:1;display:flex;min-height:0}
-#stage{flex:1;position:relative;background:#fff;min-width:0}
-#stage iframe,#stage webview,#stage canvas,#bg{position:absolute;inset:0;width:100%;height:100%;border:0}
+#tools{width:74px;background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px;padding:8px 6px;overflow:auto}
+#tools button{flex-direction:column;gap:1px;min-height:50px;flex:none;padding:4px 0;border-color:transparent;font-size:11px;line-height:1.3}
+#center{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+#stage{flex:1;position:relative;background:#fff;min-height:0}
+#stage iframe,#stage webview,#stage>canvas,#bg,#viewer{position:absolute;inset:0;width:100%;height:100%;border:0}
 #cv{touch-action:none;cursor:crosshair}
 #cv.pass{pointer-events:none}
 #bg.lines{background:repeating-linear-gradient(#fff 0 63px,#9bb4e0 63px 65px,#fff 65px 96px)}
 #bg.grid{background:linear-gradient(#e3e9f4 1px,transparent 1px) 0 0/40px 40px,linear-gradient(90deg,#e3e9f4 1px,transparent 1px) 0 0/40px 40px,#fff}
 #bg.green{background:#1f5c43}
-aside{width:390px;border-left:1px solid var(--line);background:var(--bg);display:flex;flex-direction:column;min-height:0}
+#dock{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;padding:7px 10px;background:var(--card);border-top:1px solid var(--line)}
+#dock button{min-width:36px}
+#colors{display:flex;gap:6px}
+.sw{width:28px;height:28px;min-height:28px;min-width:28px!important;border-radius:50%;padding:0;border:3px solid #fff;box-shadow:0 0 0 1px #cfd6e6}
+.sw.on{box-shadow:0 0 0 3px var(--ink)}
+input[type=color]{width:34px;height:34px;border:0;padding:0;background:none}
+#size{width:90px;accent-color:var(--brand)}
+.sep{width:1px;height:24px;background:var(--line);margin:0 4px}
+#pno{min-width:2.8em;text-align:center;color:var(--mute)}
+
+#viewer{overflow:auto;background:#e9edf5;padding:16px}
+#viewer>*{margin:0 auto 16px;display:block;max-width:100%}
+#viewer canvas,#viewer img,#viewer pre,#viewer table{background:#fff;box-shadow:0 4px 18px #17213a22}
+#viewer video{width:100%;max-height:100%;background:#000;border-radius:var(--r)}
+#viewer audio{width:min(560px,100%);margin-top:15vh}
+#viewer pre{padding:20px;white-space:pre-wrap;word-break:break-word;font-size:17px;max-width:900px}
+#viewer iframe{width:100%;border:0;background:#fff}
+#viewer table{border-collapse:collapse;max-width:none;margin-left:0}
+#viewer td{border:1px solid #cfd6e6;padding:4px 10px;white-space:pre-wrap;vertical-align:top}
+#viewer .note{text-align:center;margin-top:18vh;font-size:1.2rem;color:var(--mute)}
+#viewer .sheets{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+#drop{position:absolute;inset:10px;z-index:5;border:3px dashed var(--brand);border-radius:18px;background:#eef0ffee;display:flex;align-items:center;justify-content:center;font-size:1.5rem;pointer-events:none}
+
+aside{width:370px;border-left:1px solid var(--line);background:var(--bg);display:flex;flex-direction:column;min-height:0}
 aside.wide{position:fixed;inset:0;width:auto;z-index:20}
-.tabs{display:flex;gap:4px;padding:6px;background:var(--card)}
-.tabs button{flex:1;padding:6px 2px}
-.pane{flex:1;overflow:auto;padding:10px}
+.tabs{display:flex;gap:2px;padding:6px;background:var(--card);border-bottom:1px solid var(--line)}
+.tabs button{flex:1;flex-direction:column;gap:2px;padding:5px 0;border-color:transparent;font-size:11.5px;line-height:1.3;white-space:nowrap}
+#wide{flex:0 0 34px}
+.pane{flex:1;overflow:auto;padding:12px}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
-#wheel{display:block;margin:0 auto;width:100%;max-width:340px;aspect-ratio:1}
-aside.wide #wheel{width:min(90vw,calc(100vh - 260px))}
-.big{font-size:2rem;font-weight:700;text-align:center;min-height:1.6em;margin:6px 0}
-.item{display:flex;gap:6px;align-items:center;background:var(--card);border-radius:12px;padding:5px 8px;margin-bottom:5px}
-.item .nm{flex:1;min-width:0;text-align:left;border:0;padding:2px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.item small{opacity:.65;white-space:nowrap}
-.masked .score{filter:blur(8px);user-select:none}
-.lane{margin-bottom:10px}
-.lane .top{display:flex;align-items:center;gap:6px}
-.lane .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lane b{font-size:1.2rem;min-width:3.4em;text-align:right}
-.lane button{min-height:32px;padding:2px 9px}
-.track{position:relative;height:42px;background:var(--card);border-radius:21px;border:1px solid var(--line);margin-top:2px}
-.fill{position:absolute;left:0;top:0;bottom:0;border-radius:21px;opacity:.35;transition:width .7s}
-.run{position:absolute;top:3px;font-size:28px;line-height:34px;transition:left .7s;transform:scaleX(-1)}
-.flag{position:absolute;right:6px;top:3px;font-size:26px}
+#wheel{display:block;margin:4px auto;aspect-ratio:1;cursor:pointer;width:min(100%,330px,max(190px,calc(100vh - 340px)));filter:drop-shadow(0 8px 16px #17213a30)}
 aside.wide .pane{max-width:1100px;width:100%;margin:auto}
-aside.wide .track{height:58px}aside.wide .run{font-size:42px;line-height:50px}aside.wide .lane{font-size:1.4rem}
-textarea{width:100%;min-height:190px;border-radius:10px;border:1px solid var(--line);padding:8px}
-.clock{font-size:4rem;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+aside.wide #wheel{width:min(90vw,calc(100vh - 260px))}
+.big{font-size:2rem;font-weight:800;text-align:center;min-height:1.5em;margin:2px 0}
+#spin{font-size:1.1rem;padding:8px 36px;border-radius:999px}
+.lane{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;margin-bottom:8px}
+.lane .top{display:flex;align-items:center;gap:5px}
+.lane .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.lane b{font-size:1.15rem;min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
+.lane button{min-height:30px;min-width:34px;padding:1px 6px;font-weight:700}
+.track{position:relative;height:36px;background:var(--bg);border-radius:18px;margin-top:6px;overflow:hidden}
+.fill{position:absolute;left:0;top:0;bottom:0;border-radius:18px;opacity:.35;transition:width .7s}
+.run{position:absolute;top:2px;font-size:25px;line-height:32px;transition:left .7s;transform:scaleX(-1)}
+.flag{position:absolute;right:6px;top:2px;font-size:23px}
+aside.wide .track{height:54px}aside.wide .run{font-size:40px;line-height:48px}aside.wide .lane{font-size:1.3rem}
+.item{display:flex;gap:6px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:4px 8px;margin-bottom:5px}
+.item .nm{flex:1;min-width:0;justify-content:flex-start;border:0;padding:2px 4px;overflow:hidden;white-space:nowrap}
+.item small{color:var(--mute);white-space:nowrap}
+.masked .score{filter:blur(8px);user-select:none}
+textarea{width:100%;min-height:190px;border-radius:var(--r);border:1px solid var(--line);padding:10px}
+.clock{font-size:4.6rem;text-align:center;font-weight:800;font-variant-numeric:tabular-nums;background:var(--card);border-radius:20px;border:1px solid var(--line);margin-bottom:10px}
 .clock.end{color:#d92d20}
 .groups{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.groups div{background:var(--card);border-radius:12px;padding:8px}
-dialog{border:0;border-radius:20px;padding:22px 28px;text-align:center;box-shadow:0 20px 60px #0005;min-width:300px}
-dialog h2{font-size:3rem;margin:6px 0 16px}
+.groups div{background:var(--card);border-radius:var(--r);padding:8px}
+dialog{border:0;border-radius:22px;padding:24px 28px;text-align:center;box-shadow:0 30px 80px #0007;min-width:340px}
+dialog::backdrop{background:#161c3a99}
+dialog h2{font-size:3.2rem;margin:4px 0 14px}
 dialog .row{justify-content:center}
-#show{position:fixed;left:8px;bottom:8px;z-index:30;opacity:.85}
+.pm button{min-width:66px;min-height:48px;font-size:1.3rem;font-weight:800}
+.pm .plus{background:#1f9d5b;border-color:#1f9d5b;color:#fff}
+.pm .minus{background:#fff0f0;border-color:#f3b4b4;color:#c62828}
+.pm .plus:hover:not(:disabled){background:#178049}
+#menu{position:fixed;left:8px;top:54px;z-index:50;display:flex;flex-direction:column;gap:4px;padding:8px;min-width:240px;max-height:calc(100vh - 64px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px #0005}
+#menu button{justify-content:flex-start;min-height:40px}
+#show{position:fixed;left:10px;bottom:10px;z-index:30;opacity:.9}
+body.clean #tools,body.clean #dock{display:none}
 .conf{position:fixed;top:-30px;z-index:40;font-size:26px;pointer-events:none;animation:fall 2.6s linear forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
-#wheel{cursor:pointer;width:min(100%,340px,max(190px,calc(100vh - 340px)))}
-.bar button,.bar select,.bar input[type=text]{font-size:13.5px;min-height:32px;padding:3px 8px}
-.bar{gap:4px;padding:4px 6px}.bar .sep{margin:0;height:22px}.bar .row{gap:4px}
-.bar .sw{width:23px;height:23px;min-height:23px;padding:0;border-width:2px}
-.bar input[type=color]{width:28px;height:28px}.bar input[type=range]{width:80px}
-#url{flex:1;min-width:120px}
-.tabs button{min-height:34px;font-size:13.5px}
-.pane .row{margin-bottom:6px}.big{margin:2px 0}
-@media(max-width:1450px){.bar strong,.bar .lbl{display:none}}
-#menu{position:fixed;left:6px;top:44px;z-index:50;display:flex;flex-direction:column;gap:4px;padding:8px;min-width:230px;max-height:calc(100vh - 54px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 40px #0004}
-#menu button{text-align:left;min-height:40px;padding:6px 12px}
-@media(max-width:820px){main{flex-direction:column}aside{width:auto;height:48%;border-left:0;border-top:1px solid var(--line)}.bar{flex-wrap:nowrap;overflow-x:auto}.bar>*{flex:none}}
+@media(max-width:1100px){.brand,#preset{display:none}}
+@media(max-width:820px){main{flex-direction:column}#tools{width:auto;flex-direction:row;border:0;border-bottom:1px solid var(--line)}#tools button{min-width:58px}#center{flex:1}aside{width:auto;height:44%;border-left:0}#top{overflow-x:auto}#top>*{flex:none}.address{width:260px}}
 @media(prefers-reduced-motion:reduce){.fill,.run{transition:none}.conf{display:none}}
 </style>
 </head>
 <body>
 <header id="top">
-  <div class="bar">
-    <button id="burger" aria-label="เมนู" aria-expanded="false" aria-controls="menu">☰</button>
-    <strong>X-Stage หน้าชั้น</strong>
-    <select id="preset" aria-label="เลือกเนื้อหา">
-      <option value="https://webbase-x.github.io/xstage/">X-Stage Apps</option>
-      <option value="https://webbase-x.github.io/is/P1/">บทเรียนภาษาไทย ป.๑</option>
-      <option value="https://webbase-x.github.io/is/P2/">เกมมาตราตัวสะกด ป.๒</option>
-      <option value="board">กระดานเปล่า</option>
-      <option value="lines">กระดานเส้นบรรทัด</option>
-      <option value="grid">กระดานตาราง</option>
-      <option value="green">กระดานเขียว</option>
-    </select>
-    <input type="text" id="url" placeholder="วางลิงก์หน้าเว็บอื่น (https://...)" size="24">
-    <button id="go">เปิด</button>
-    <span id="nav" hidden><button id="back" aria-label="ย้อนกลับ">←</button> <button id="fwd" aria-label="ไปข้างหน้า">→</button> <button id="reload" aria-label="โหลดใหม่">⟳</button></span>
-    <button id="star">☆ โปรด</button>
-    <button id="newtab">เปิดแท็บใหม่</button>
-    <span class="sep"></span>
-    <button id="tPanel" class="on">แผงเครื่องมือ</button>
-    <button id="tDraw" class="on">ลายเส้น</button>
-    <button id="tTop">ซ่อนเมนู</button>
-    <button id="full">เต็มจอ</button>
-    <button id="sound" class="on">เสียง</button>
-  </div>
-  <div class="bar" id="tools">
-    <button data-tool="move" title="กดหน้าเว็บ" aria-label="กดหน้าเว็บ">👆<span class="lbl"> กดหน้าเว็บ</span></button>
-    <button data-tool="pen" title="ปากกา" aria-label="ปากกา">✏️<span class="lbl"> ปากกา</span></button>
-    <button data-tool="hi" title="เน้นคำ" aria-label="เน้นคำ">🖍️<span class="lbl"> เน้นคำ</span></button>
-    <button data-tool="line" title="เส้น" aria-label="เส้น">／<span class="lbl"> เส้น</span></button>
-    <button data-tool="rect" title="สี่เหลี่ยม" aria-label="สี่เหลี่ยม">▭<span class="lbl"> สี่เหลี่ยม</span></button>
-    <button data-tool="oval" title="วงกลม" aria-label="วงกลม">◯<span class="lbl"> วงกลม</span></button>
-    <button data-tool="text">ก ข้อความ</button>
-    <button data-tool="erase" title="ยางลบ" aria-label="ยางลบ">🧽<span class="lbl"> ยางลบ</span></button>
-    <span class="sep"></span>
-    <span id="colors" class="row" style="margin:0"></span>
+  <button id="burger" aria-label="เมนู" aria-expanded="false" aria-controls="menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <span class="brand">X-Stage <b>Paper</b></span>
+  <select id="preset" aria-label="เลือกเนื้อหา">
+    <option value="https://webbase-x.github.io/xstage/">X-Stage Apps</option>
+    <option value="https://webbase-x.github.io/is/P1/">บทเรียนภาษาไทย ป.๑</option>
+    <option value="https://webbase-x.github.io/is/P2/">เกมมาตราตัวสะกด ป.๒</option>
+    <option value="board">กระดานเปล่า</option>
+    <option value="lines">กระดานเส้นบรรทัด</option>
+    <option value="grid">กระดานตาราง</option>
+    <option value="green">กระดานเขียว</option>
+  </select>
+  <span class="address"><input type="text" id="url" placeholder="วางลิงก์หน้าเว็บ (https://...)" aria-label="ลิงก์"><button id="go">เปิด</button></span>
+  <button id="openfile" class="primary"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>เปิดไฟล์</button>
+  <input type="file" id="pick" hidden accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.html,.htm,image/*,audio/*,video/*">
+  <span id="nav" hidden><button id="back" aria-label="ย้อนกลับ">←</button><button id="fwd" aria-label="ไปข้างหน้า">→</button><button id="reload" aria-label="โหลดใหม่">⟳</button></span>
+  <button id="star">☆ โปรด</button>
+  <button id="newtab">เปิดแท็บใหม่</button>
+  <button id="save">บันทึกภาพ</button>
+  <button id="tPanel" class="on">แผงเครื่องมือ</button>
+  <button id="tDraw" class="on">ลายเส้น</button>
+  <button id="tTop">ซ่อนเมนู</button>
+  <button id="full">เต็มจอ</button>
+  <button id="sound" class="on">เสียง</button>
+</header>
+<main>
+  <nav id="tools" aria-label="เครื่องมือเขียน">
+    <button data-tool="move" title="เลื่อน/กด"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6 1.5L10 19z"/></svg><span>เลื่อน/กด</span></button>
+    <button data-tool="pen" title="ปากกา"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg><span>ปากกา</span></button>
+    <button data-tool="hi" title="เน้นคำ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14l-3 3v3h4l2-2M9 14l7-10 4 3-8 11zM3 21h18"/></svg><span>เน้นคำ</span></button>
+    <button data-tool="line" title="เส้น"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5"/></svg><span>เส้น</span></button>
+    <button data-tool="rect" title="สี่เหลี่ยม"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1.5"/></svg><span>สี่เหลี่ยม</span></button>
+    <button data-tool="oval" title="วงกลม"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg><span>วงกลม</span></button>
+    <button data-tool="text" title="ข้อความ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg><span>ข้อความ</span></button>
+    <button data-tool="erase" title="ยางลบ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15l9-9 7 7-6 6H8zM9 10l7 7M8 19h12"/></svg><span>ยางลบ</span></button>
+  </nav>
+  <div id="center">
+  <section id="stage"><div id="bg"></div><iframe id="web" title="เนื้อหา"></iframe><div id="viewer" hidden></div><canvas id="cv"></canvas><div id="drop" hidden>วางไฟล์ที่นี่เพื่อเปิด</div></section>
+  <div id="dock">
+    <span id="colors"></span>
     <input type="color" id="color" value="#e5322d" aria-label="เลือกสีเอง">
     <input type="range" id="size" min="2" max="40" value="5" aria-label="ขนาดเส้น">
     <span class="sep"></span>
-    <button id="undo">↶ ย้อน</button>
-    <button id="redo">↷ ทำซ้ำ</button>
+    <button id="undo" title="ย้อน">↶ ย้อน</button>
+    <button id="redo" title="ทำซ้ำ">↷</button>
     <button id="clear">ล้างหน้า</button>
     <button id="prev" aria-label="หน้าก่อน">◀</button><span id="pno">1/1</span><button id="next" aria-label="หน้าถัดไป">▶</button>
-    <button id="save">บันทึกภาพ</button>
   </div>
-</header>
-<main>
-  <section id="stage"><div id="bg"></div><iframe id="web" title="เนื้อหา"></iframe><canvas id="cv"></canvas></section>
+  </div>
   <aside id="side">
     <nav class="tabs">
-      <button data-tab="spin" class="on">วงล้อ</button><button data-tab="score">คะแนน/เส้นชัย</button><button data-tab="time">จับเวลา</button><button data-tab="setup">รายชื่อ</button><button data-tab="fav">★ โปรด</button><button id="wide" title="ขยายเต็มจอ">⛶</button>
+      <button data-tab="spin" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg>วงล้อ</button><button data-tab="score"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h12l-2 4 2 4H5"/></svg>คะแนน/เส้นชัย</button><button data-tab="time"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>จับเวลา</button><button data-tab="setup"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 010 6M18 14c2 1 3 3 3 6"/></svg>รายชื่อ</button><button data-tab="fav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.8 6.4 20l1.3-6.2L3 9.5l6.3-.7z"/></svg>โปรด</button><button id="wide" title="ขยายเต็มจอ">⛶</button>
     </nav>
     <div class="pane" data-pane="spin">
       <div class="row"><select id="wmode"><option value="no">สุ่มเลขที่</option><option value="name">สุ่มชื่อ</option><option value="group">สุ่มกลุ่ม</option></select>
@@ -168,7 +211,9 @@ dialog .row{justify-content:center}
 <dialog id="ask"><form method="dialog"><div class="row"><input type="text" id="atext" aria-label="ข้อความ" placeholder="พิมพ์ข้อความ" autocomplete="off"></div><div class="row"><button class="primary" value="ok">ตกลง</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="win">
   <div>ผู้โชคดีคือ</div><h2 id="wname"></h2>
-  <div class="row"><button data-add="1" class="primary">+1</button><button data-add="2" class="primary">+2</button><button data-add="5" class="primary">+5</button><button data-add="0">ปิด</button></div>
+  <div class="row pm"><button data-add="1" class="plus">+1</button><button data-add="2" class="plus">+2</button><button data-add="5" class="plus">+5</button></div>
+  <div class="row pm"><button data-add="-1" class="minus">−1</button><button data-add="-2" class="minus">−2</button><button data-add="-5" class="minus">−5</button></div>
+  <div class="row"><button data-add="0">ปิด</button></div>
 </dialog>
 <script>
 "use strict";
@@ -203,9 +248,10 @@ function paint(k){const[a]=k.pts,b=k.pts[k.pts.length-1];cx.save();cx.lineCap=cx
     else{cx.moveTo(...a);(k.t==="line"?[b]:k.pts).forEach(p=>cx.lineTo(...p))}
     cx.stroke()}
   cx.restore()}
-function redraw(){cx.clearRect(0,0,cv.width,cv.height);page().s.forEach(paint);if(live)paint(live);$("#pno").textContent=(pi+1)+"/"+pages.length}
+const scrolled=()=>$("#viewer").hidden?[0,0]:[$("#viewer").scrollLeft,$("#viewer").scrollTop];
+function redraw(){cx.clearRect(0,0,cv.width,cv.height);const[sx,sy]=scrolled();cx.save();cx.translate(-sx,-sy);page().s.forEach(paint);if(live)paint(live);cx.restore();$("#pno").textContent=(pi+1)+"/"+pages.length}
 function askText(done){const d=$("#ask");$("#atext").value="";d.returnValue="";d.onclose=()=>{const t=$("#atext").value.trim();if(d.returnValue==="ok"&&t)done(t)};d.showModal();$("#atext").focus()}
-const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+const pos=e=>{const r=cv.getBoundingClientRect();const[sx,sy]=scrolled();return[e.clientX-r.left+sx,e.clientY-r.top+sy]};
 const push=k=>{page().s.push(k);page().r=[]};
 cv.onpointerdown=e=>{if(live||e.button>0)return;const p=pos(e),w=+$("#size").value;
   if(tool==="text"){e.preventDefault();askText(t=>{push({t:"text",c:color,w,text:t,pts:[p]});redraw()});return}
@@ -225,12 +271,14 @@ $("#next").onclick=()=>{if(pi===pages.length-1){if(!page().s.length)return;pages
 function download(name,blob){const a=el("a",{href:URL.createObjectURL(blob),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 $("#save").onclick=async()=>{const o=el("canvas",{width:cv.width,height:cv.height}),c=o.getContext("2d"),bg=$("#bg").className;c.fillStyle=bg==="green"?"#1f5c43":"#fff";c.fillRect(0,0,o.width,o.height);
   if(APP&&current){try{const im=new Image();im.src=(await $("#web").capturePage()).toDataURL();await im.decode();c.drawImage(im,0,0,o.width,o.height)}catch(e){}}
+  if(!$("#viewer").hidden){const R=cv.getBoundingClientRect(),d=cv.width/R.width;c.fillStyle="#e9edf5";c.fillRect(0,0,o.width,o.height);
+    $$("#viewer canvas,#viewer img,#viewer video").forEach(m=>{const r=m.getBoundingClientRect();try{c.drawImage(m,(r.left-R.left)*d,(r.top-R.top)*d,r.width*d,r.height*d)}catch(e){}})}
   c.drawImage(cv,0,0);o.toBlob(b=>download("board-"+(pi+1)+".png",b))};
 
 /* เนื้อหา */
 const APP=navigator.userAgent.includes("Electron");
 if(APP){const v=document.createElement("webview");v.id="web";v.setAttribute("partition","classroom");v.setAttribute("allowpopups","");v.src="about:blank";$("#web").replaceWith(v);
-  $("#nav").hidden=false;$("#save").textContent="บันทึกภาพ";$("#newtab").textContent="เปิดนอกแอป";
+  $("#nav").hidden=false;$("#newtab").textContent="เปิดนอกแอป";
   $("#back").onclick=()=>{try{v.canGoBack()&&v.goBack()}catch(e){}};$("#fwd").onclick=()=>{try{v.canGoForward()&&v.goForward()}catch(e){}};$("#reload").onclick=()=>{try{v.reload()}catch(e){}}}
 let current="";
 /* บางเว็บห้ามแสดงในกรอบ: ใช้ตัวฝังทางการของเว็บนั้น ถ้าไม่มีให้คืน null */
@@ -243,7 +291,7 @@ function framed(v){let u;try{u=new URL(v)}catch(e){return v}
     const post=/\/posts\/|^\/(permalink|story|photo)(\.php)?\/?$|^\/share\/p\//.test(path);
     return video||post?`https://www.facebook.com/plugins/${video?"video":"post"}.php?show_text=${!video}&href=${encodeURIComponent(v)}`:null}
   return v}
-function open(v){const web=$("#web"),board=!v.startsWith("http");web.hidden=board;$("#bg").className=board?v:"";
+function open(v){closeFile();const web=$("#web"),board=!v.startsWith("http");web.hidden=board;$("#bg").className=board?v:"";
   if(!board){current=v;const src=APP?v:framed(v);setTool("move");
     if(src)web.src=src;else{web.src="about:blank";if(confirm("เว็บนี้ไม่ยอมให้แสดงในกรอบ (Facebook และ YouTube ใช้ได้เฉพาะลิงก์โพสต์หรือวิดีโอ) เปิดในแท็บใหม่ไหม"))window.open(v,"_blank","noopener")}}else{current="";setTool("pen");setColor(v==="green"?"#ffffff":"#111111")}
   if(!board&&!APP)log(pageTitle(v),v);navRender()}
@@ -256,7 +304,6 @@ $("#newtab").onclick=()=>{if(current)window.open(current,"_blank","noopener")};
 const menu=$("#menu"),burger=$("#burger");
 const openMenu=v=>{menu.hidden=!v;burger.setAttribute("aria-expanded",v)};
 ["newtab","save","tPanel","tDraw","tTop","full","sound"].forEach(id=>menu.append($("#"+id)));
-$$("#top .bar:first-child .sep").forEach(x=>x.remove());
 burger.onclick=()=>openMenu(menu.hidden);
 menu.addEventListener("click",e=>{if(e.target.closest("button"))openMenu(false)});
 document.addEventListener("pointerdown",e=>{if(!menu.contains(e.target)&&e.target!==burger)openMenu(false)},true);
@@ -264,13 +311,65 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")openMenu(false)});
 addEventListener("blur",()=>openMenu(false));$("#web").addEventListener("focus",()=>openMenu(false));
 $("#mfav").onclick=()=>{$("#side").hidden=false;$("#tPanel").classList.add("on");$('[data-tab="fav"]').click();fit()};
 
+/* เปิดไฟล์ */
+const viewer=$("#viewer"),libs={};
+let fileUrl="",fileNo=0;
+const lib=n=>libs[n]||(libs[n]=new Promise((ok,no)=>{const t=document.createElement("script");t.src="vendor/"+n+".min.js";t.onload=ok;t.onerror=()=>{delete libs[n];t.remove();no(new Error("โหลดตัวอ่านไฟล์ไม่สำเร็จ"))};document.head.append(t)}));
+function closeFile(){fileNo++;viewer.querySelectorAll("video,audio").forEach(m=>m.pause());viewer.replaceChildren();viewer.hidden=true;if(fileUrl){URL.revokeObjectURL(fileUrl);fileUrl=""}}
+const note=t=>el("p",{className:"note",textContent:t});
+function frame(sandbox){const f=el("iframe");f.setAttribute("sandbox",sandbox);return f}
+function parseCsv(t){const rows=[[]];let v="",q=false;for(let i=0;i<t.length;i++){const c=t[i];
+  if(q){if(c!=='"')v+=c;else if(t[i+1]==='"'){v+='"';i++}else q=false}else if(c==='"')q=true;else if(c===",")rows.at(-1).push(v),v="";else if(c==="\n")rows.at(-1).push(v),rows.push([]),v="";else if(c!=="\r")v+=c}
+  rows.at(-1).push(v);return rows}
+const table=rows=>el("table",{},...rows.slice(0,2000).map(r=>el("tr",{},...r.slice(0,100).map(c=>el("td",{textContent:c})))));
+async function pdf(f,alive){await lib("pdf.worker");await lib("pdf");
+  const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;if(!alive())return;
+  const first=(await doc.getPage(1)).getViewport({scale:1}),width=Math.max(300,Math.min(1100,viewer.clientWidth-34));
+  const seen=new IntersectionObserver(list=>list.forEach(async en=>{if(!en.isIntersecting||!alive())return;const c=en.target;seen.unobserve(c);
+    const pg=await doc.getPage(+c.dataset.n),base=pg.getViewport({scale:1}),vp=pg.getViewport({scale:width/base.width*(devicePixelRatio||1)});
+    c.width=vp.width;c.height=vp.height;c.style.aspectRatio=base.width+"/"+base.height;await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;redraw()}),{root:viewer,rootMargin:"600px"});
+  for(let n=1;n<=doc.numPages;n++){const c=el("canvas");c.dataset.n=n;c.style.width=width+"px";c.style.aspectRatio=first.width+"/"+first.height;viewer.append(c);seen.observe(c)}}
+async function docx(f,alive){await lib("jszip");await lib("docx-preview");const fr=frame("allow-same-origin");viewer.append(fr);
+  await new Promise(r=>setTimeout(r,50));const d=fr.contentDocument;if(!alive())return;
+  await window.docx.renderAsync(await f.arrayBuffer(),d.body,d.head,{inWrapper:true,ignoreLastRenderedPageBreak:false});
+  const size=()=>{fr.style.height=d.documentElement.scrollHeight+"px"};size();setTimeout(size,400);setTimeout(size,1500)}
+async function xlsx(f,alive){await lib("exceljs");const wb=new ExcelJS.Workbook();await wb.xlsx.load(await f.arrayBuffer());if(!alive())return;
+  const tabs=el("div",{className:"sheets"}),box=el("div");
+  const show=ws=>{const rows=[];for(let r=1;r<=Math.min(ws.rowCount,2000);r++){const row=ws.getRow(r),out=[];for(let c=1;c<=Math.min(ws.columnCount,100);c++){let t="";try{t=row.getCell(c).text}catch(e){}out.push(t instanceof Object?"":String(t??""))}rows.push(out)}
+    box.replaceChildren(table(rows));[...tabs.children].forEach(b=>b.classList.toggle("on",b.textContent===ws.name))};
+  wb.worksheets.forEach(ws=>tabs.append(el("button",{textContent:ws.name,onclick:()=>show(ws)})));viewer.append(tabs,box);if(wb.worksheets[0])show(wb.worksheets[0])}
+async function openFile(f){if(!f)return;closeFile();const id=fileNo,alive=()=>id===fileNo,ext=(f.name.split(".").pop()||"").toLowerCase();
+  $("#web").hidden=true;$("#bg").className="";current="";$("#url").value=f.name;viewer.hidden=false;viewer.scrollTop=viewer.scrollLeft=0;
+  pages=[{s:[],r:[]}];pi=0;showDraw(true);setTool("move");const media=()=>fileUrl=URL.createObjectURL(f);
+  log("เปิดไฟล์ "+f.name);navRender();
+  try{
+    if(f.type.startsWith("image/"))viewer.append(el("img",{src:media(),alt:f.name,onload:redraw}));
+    else if(f.type.startsWith("video/")||f.type.startsWith("audio/")){const m=el(f.type.startsWith("video/")?"video":"audio",{controls:true,src:media()});m.onerror=()=>viewer.append(note("เล่นไฟล์นี้ไม่ได้ ลองแปลงเป็น MP4 หรือ MP3"));viewer.append(m)}
+    else if(ext==="pdf")await pdf(f,alive);
+    else if(ext==="docx")await docx(f,alive);
+    else if(ext==="xlsx")await xlsx(f,alive);
+    else if(ext==="csv")viewer.append(table(parseCsv((await f.text()).replace(/^\ufeff/,""))));
+    else if(ext==="txt"||ext==="md")viewer.append(el("pre",{textContent:await f.text()}));
+    else if(ext==="html"||ext==="htm"){const fr=frame("allow-scripts");fr.style.height="100%";fr.srcdoc=await f.text();viewer.append(fr)}
+    else viewer.append(note("ยังเปิดไฟล์ ."+ext+" ไม่ได้ ให้บันทึกเป็น PDF, DOCX หรือ XLSX ก่อน"));
+  }catch(e){if(alive())viewer.append(note("เปิดไฟล์ไม่สำเร็จ: "+f.name+" อาจเสียหายหรือมีรหัสผ่าน"));console.warn(e)}
+  redraw()}
+$("#openfile").onclick=()=>$("#pick").click();
+$("#pick").onchange=e=>{const f=e.target.files[0];e.target.value="";openFile(f)};
+viewer.addEventListener("scroll",redraw);
+cv.addEventListener("wheel",e=>{if(!viewer.hidden){viewer.scrollBy(e.deltaX,e.deltaY);e.preventDefault()}},{passive:false});
+const isFiles=e=>[...e.dataTransfer?.types||[]].includes("Files");
+addEventListener("dragover",e=>{if(isFiles(e)){e.preventDefault();$("#drop").hidden=false}});
+addEventListener("dragleave",e=>{if(!e.relatedTarget)$("#drop").hidden=true});
+addEventListener("drop",e=>{if(isFiles(e)){e.preventDefault();$("#drop").hidden=true;openFile(e.dataTransfer.files[0])}});
+
 /* ซ่อน/แสดง */
 const side=$("#side");
 function showDraw(v){cv.hidden=!v;$("#tDraw").classList.toggle("on",v);if(v)fit()}
 $("#tDraw").onclick=()=>showDraw(cv.hidden);
 $("#tPanel").onclick=()=>{side.hidden=!side.hidden;$("#tPanel").classList.toggle("on",!side.hidden);fit()};
-$("#tTop").onclick=()=>{$("#top").hidden=true;$("#show").hidden=false;fit()};
-$("#show").onclick=()=>{$("#top").hidden=false;$("#show").hidden=true;fit()};
+$("#tTop").onclick=()=>{$("#top").hidden=true;document.body.classList.add("clean");$("#show").hidden=false;fit()};
+$("#show").onclick=()=>{$("#top").hidden=false;document.body.classList.remove("clean");$("#show").hidden=true;fit()};
 $("#full").onclick=()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()};
 $("#wide").onclick=()=>{side.classList.toggle("wide");$("#wide").classList.toggle("on");fit()};
 $$("[data-tab]").forEach(b=>b.onclick=()=>{$$("[data-tab]").forEach(x=>x.classList.toggle("on",x===b));$$("[data-pane]").forEach(p=>p.hidden=p.dataset.pane!==b.dataset.tab);if(b.dataset.tab==="spin")wheel()});

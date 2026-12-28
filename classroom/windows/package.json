@@ -1,12 +1,12 @@
 {
   "name": "xstage-classroom",
-  "productName": "X-Stage Classroom",
-  "version": "1.0.2",
+  "productName": "X-Stage Paper",
+  "version": "2.0.0",
   "description": "X-Stage classroom board tools",
   "author": "webbase-x",
   "main": "main.js",
   "scripts": {
-    "prepare-page": "node -e \"require('fs').copyFileSync('../index.html','index.html')\"",
+    "prepare-page": "node -e \"require('fs').copyFileSync('../index.html','index.html');require('fs').cpSync('../vendor','vendor',{recursive:true})\"",
     "start": "npm run prepare-page && electron .",
     "dist": "npm run prepare-page && electron-builder --win portable --x64 --publish never"
   },
@@ -16,8 +16,8 @@
   },
   "build": {
     "appId": "th.xstage.classroom",
-    "files": ["main.js", "index.html"],
+    "files": ["main.js", "index.html", "vendor/**"],
     "win": { "signAndEditExecutable": false },
-    "portable": { "artifactName": "X-Stage-Classroom-${version}.exe" }
+    "portable": { "artifactName": "X-Stage-Paper-${version}.exe" }
   }
 }
