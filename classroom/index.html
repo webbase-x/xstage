@@ -148,7 +148,7 @@ body.clean #tools{display:none}
   <span class="address"><input type="text" id="url" placeholder="พิมพ์ชื่อเว็บ เช่น google หรือ www.youtube.com" aria-label="ลิงก์"><button id="go">เปิด</button></span>
   <button id="openfile" class="primary"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>เปิดไฟล์</button>
   <input type="file" id="pick" hidden accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.html,.htm,image/*,audio/*,video/*">
-  <span id="nav" hidden><button id="back" aria-label="ย้อนกลับ">←</button><button id="fwd" aria-label="ไปข้างหน้า">→</button><button id="reload" aria-label="โหลดใหม่">⟳</button></span>
+  <span id="nav"><button id="back" aria-label="ย้อนกลับ" title="ย้อนกลับ" disabled>←</button><button id="fwd" aria-label="ไปข้างหน้า" title="ไปข้างหน้า" disabled>→</button><button id="reload" aria-label="โหลดใหม่" title="โหลดใหม่" hidden>⟳</button></span>
   <button id="star">☆ โปรด</button>
   <button id="newtab">เปิดแท็บใหม่</button>
   <button id="save">บันทึกภาพ</button>
@@ -169,7 +169,8 @@ body.clean #tools{display:none}
     <button data-tool="text" title="ข้อความ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg><span>ข้อความ</span></button>
     <button data-tool="erase" title="ยางลบ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15l9-9 7 7-6 6H8zM9 10l7 7M8 19h12"/></svg><span>ยางลบ</span></button>
     <span class="grow"></span>
-    <button id="qundo" title="ย้อน (Ctrl+Z)">↶<span>ย้อน</span></button>
+    <button id="qundo" title="ย้อนลายเส้น (Ctrl+Z)">↶<span>ย้อน</span></button>
+    <button id="qredo" title="ทำซ้ำลายเส้น (Ctrl+Y)">↷<span>ทำซ้ำ</span></button>
   </nav>
   <div id="center">
   <section id="stage"><div id="zoomer"><div id="bg"></div><iframe id="web" title="เนื้อหา"></iframe><div id="viewer" hidden></div><canvas id="cv"></canvas></div><div id="drop" hidden>วางไฟล์ที่นี่เพื่อเปิด</div></section>
@@ -292,6 +293,7 @@ $("#color").oninput=e=>setColor(e.target.value);
 $("#size").oninput=e=>{if(TS[tool]){TS[tool].w=+e.target.value;toolKeep()}};
 document.addEventListener("pointerdown",e=>{const pop=$("#pop");if(!pop.contains(e.target)&&!e.target.closest("#tools"))pop.hidden=true},true);
 $("#qundo").onclick=()=>$("#undo").click();
+$("#qredo").onclick=()=>$("#redo").click();
 addEventListener("keydown",e=>{if(e.key==="Escape")$("#pop").hidden=true;if(!(e.ctrlKey||e.metaKey)||e.target.closest("input,textarea"))return;const k=e.key.toLowerCase();
   if(k==="z"&&!e.shiftKey){e.preventDefault();$("#undo").click()}else if(k==="y"||(k==="z"&&e.shiftKey)){e.preventDefault();$("#redo").click()}});
 $("#undo").onclick=()=>{const k=page().s.pop();if(k)page().r.push(k);redraw()};
@@ -309,9 +311,22 @@ $("#save").onclick=async()=>{const o=el("canvas",{width:cv.width,height:cv.heigh
 /* เนื้อหา */
 const APP=navigator.userAgent.includes("Electron");
 if(APP){const v=document.createElement("webview");v.id="web";v.setAttribute("partition","classroom");v.setAttribute("allowpopups","");v.src="about:blank";$("#web").replaceWith(v);
-  $("#nav").hidden=false;$("#newtab").textContent="เปิดนอกแอป";
-  $("#back").onclick=()=>{try{v.canGoBack()&&v.goBack()}catch(e){}};$("#fwd").onclick=()=>{try{v.canGoForward()&&v.goForward()}catch(e){}};$("#reload").onclick=()=>{try{v.reload()}catch(e){}}}
+  $("#reload").hidden=false;$("#newtab").textContent="เปิดนอกแอป";
+  v.addEventListener("did-finish-load",()=>{if(freshPage){freshPage=false;v.clearHistory()}navState()});v.addEventListener("did-navigate",()=>navState());v.addEventListener("did-navigate-in-page",()=>navState());
+  $("#reload").onclick=()=>{try{v.reload()}catch(e){}}}
 let current="";
+/* ย้อนกลับ/ไปข้างหน้า ระหว่างหน้าที่เปิด (ลายเส้นของแต่ละหน้ากลับมาด้วย) */
+let trail=[],ti=-1,replay=false,freshPage=false;
+const web_=()=>{const w=$("#web");return APP&&!w.hidden&&current?w:null};
+const inner=d=>{const w=web_();try{return w&&(d<0?w.canGoBack():w.canGoForward())?w:null}catch(e){return null}};
+function navState(){$("#back").disabled=!(ti>0||inner(-1));$("#fwd").disabled=!(ti<trail.length-1||inner(1))}
+function leave(){if(ti>=0)Object.assign(trail[ti],{pages,pi})}
+function visitTrail(entry){if(replay)return;leave();trail.splice(++ti);trail.push(entry);if(trail.length>50){trail.shift();ti--}navState()}
+function step(d){const w=inner(d);if(w)return d<0?w.goBack():w.goForward();
+  const e=trail[ti+d];if(!e)return;leave();ti+=d;const{pages:p,pi:n}=e;replay=true;
+  try{if(e.f)openFile(e.f);else{$("#url").value=e.v.startsWith("http")?e.v:"";if([...$("#preset").options].some(o=>o.value===e.v))$("#preset").value=e.v;open(e.v)}}finally{replay=false}
+  if(p){pages=p;pi=n;redraw()}navState()}
+$("#back").onclick=()=>step(-1);$("#fwd").onclick=()=>step(1);
 /* บางเว็บห้ามแสดงในกรอบ: ใช้ตัวฝังทางการของเว็บนั้น ถ้าไม่มีให้คืน null */
 function framed(v){let u;try{u=new URL(v)}catch(e){return v}
   const h=u.hostname.replace(/^(www|m|web)\./,""),path=u.pathname;
@@ -323,10 +338,10 @@ function framed(v){let u;try{u=new URL(v)}catch(e){return v}
     const post=/\/posts\/|^\/(permalink|story|photo)(\.php)?\/?$|^\/share\/p\//.test(path);
     return video||post?`https://www.facebook.com/plugins/${video?"video":"post"}.php?show_text=${!video}&href=${encodeURIComponent(v)}`:null}
   return v}
-function open(v){closeFile();setZoom(1);const web=$("#web"),board=!v.startsWith("http");web.hidden=board;$("#bg").className=board?v:"";
+function open(v){visitTrail({v});freshPage=true;closeFile();setZoom(1);const web=$("#web"),board=!v.startsWith("http");web.hidden=board;$("#bg").className=board?v:"";
   if(!board){current=v;const src=APP?v:framed(v);setTool("move");
     if(src)web.src=src;else{web.src="about:blank";if(confirm("เว็บนี้ไม่ยอมให้แสดงในกรอบ (Facebook และ YouTube ใช้ได้เฉพาะลิงก์โพสต์หรือวิดีโอ) เปิดในแท็บใหม่ไหม"))window.open(v,"_blank","noopener")}}else{current="";setTool("pen");setColor(v==="green"?"#ffffff":"#111111")}
-  if(!board&&!APP)log(pageTitle(v),v);navRender()}
+  if(!board&&!APP&&!replay)log(pageTitle(v),v);navRender()}
 $("#preset").onchange=e=>open(e.target.value);
 /* พิมพ์สั้น ๆ ได้: google → www.google.com ส่วนข้อความที่ไม่ใช่ที่อยู่เว็บจะค้นใน Google */
 function toUrl(t){t=t.trim();if(!t)return"";if(/^https?:\/\//i.test(t))return t;if(/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(t))return null;
@@ -378,10 +393,10 @@ async function xlsx(f,alive){await lib("exceljs");const wb=new ExcelJS.Workbook(
   const show=ws=>{const rows=[];for(let r=1;r<=Math.min(ws.rowCount,2000);r++){const row=ws.getRow(r),out=[];for(let c=1;c<=Math.min(ws.columnCount,100);c++){let t="";try{t=row.getCell(c).text}catch(e){}out.push(t instanceof Object?"":String(t??""))}rows.push(out)}
     box.replaceChildren(table(rows));[...tabs.children].forEach(b=>b.classList.toggle("on",b.textContent===ws.name))};
   wb.worksheets.forEach(ws=>tabs.append(el("button",{textContent:ws.name,onclick:()=>show(ws)})));viewer.append(tabs,box);if(wb.worksheets[0])show(wb.worksheets[0])}
-async function openFile(f){if(!f)return;closeFile();setZoom(1);const id=fileNo,alive=()=>id===fileNo,ext=(f.name.split(".").pop()||"").toLowerCase();
+async function openFile(f){if(!f)return;visitTrail({f});closeFile();setZoom(1);const id=fileNo,alive=()=>id===fileNo,ext=(f.name.split(".").pop()||"").toLowerCase();
   $("#web").hidden=true;$("#bg").className="";current="";$("#url").value=f.name;viewer.hidden=false;viewer.scrollTop=viewer.scrollLeft=0;
   pages=[{s:[],r:[]}];pi=0;showDraw(true);setTool("move");const media=()=>fileUrl=URL.createObjectURL(f);
-  log("เปิดไฟล์ "+f.name);navRender();
+  if(!replay)log("เปิดไฟล์ "+f.name);navRender();
   try{
     if(f.type.startsWith("image/"))viewer.append(el("img",{src:media(),alt:f.name,onload:redraw}));
     else if(f.type.startsWith("video/")||f.type.startsWith("audio/")){const m=el(f.type.startsWith("video/")?"video":"audio",{controls:true,src:media()});m.onerror=()=>viewer.append(note("เล่นไฟล์นี้ไม่ได้ ลองแปลงเป็น MP4 หรือ MP3"));viewer.append(m)}
