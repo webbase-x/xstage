@@ -1,5 +1,5 @@
 // รีโมต iPad: เว็บเซิร์ฟเวอร์ในวง LAN เปิดเฉพาะเมื่อครูกดปุ่ม และต้องมีรหัสลับใน URL
-const { ipcMain } = require("electron");
+const { ipcMain, webContents } = require("electron");
 const http = require("http");
 const crypto = require("crypto");
 const fs = require("fs");
@@ -8,7 +8,7 @@ const path = require("path");
 const QRCode = require("qrcode");
 
 module.exports = function setupRemote(win) {
-  let server = null, info = null, frame = null, frameAt = 0;
+  let server = null, info = null, frame = null, frameAt = 0, frameFull = false;
 
   const addresses = () => Object.entries(os.networkInterfaces())
     .flatMap(([name, list]) => (list || []).filter((a) => a.family === "IPv4" && !a.internal && !a.address.startsWith("169.254.")).map((a) => ({ name, ip: a.address })))
@@ -17,13 +17,44 @@ module.exports = function setupRemote(win) {
 
   const call = (msg) => win.webContents.executeJavaScript(`window.__remote(${JSON.stringify(msg)})`);
 
-  async function shot() {
-    if (frame && Date.now() - frameAt < 120) return frame;
-    const r = await call({ a: "rect" });
-    let img = await win.webContents.capturePage(r);
+  // โหมดจอคอม: แตะบน iPad = เมาส์บนคอม ถ้าจุดนั้นเป็นหน้าเว็บที่เปิดอยู่ ส่งเข้าหน้าเว็บโดยตรง
+  let target = null, typeInto = null;
+  const unit = (n) => Math.min(1, Math.max(0, +n || 0));
+  async function locate(p) {
+    const [w, h] = win.getContentSize(), x = unit(p[0]) * (w - 1), y = unit(p[1]) * (h - 1);
+    const web = await call({ a: "webat", x, y });
+    const guest = web && web.x !== undefined && webContents.getAllWebContents().find((c) => c.getType() === "webview" && c.hostWebContents === win.webContents);
+    return guest ? { wc: guest, map: (q) => [(unit(q[0]) * (w - 1) - web.x) * web.k, (unit(q[1]) * (h - 1) - web.y) * web.k] } : { wc: win.webContents, map: (q) => [unit(q[0]) * (w - 1), unit(q[1]) * (h - 1)] };
+  }
+  const input = (t, type, q, extra) => { const [x, y] = t.map(q); t.wc.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), ...extra }); };
+  async function control(m) {
+    if (m.a === "down" && Array.isArray(m.p)) {
+      target = await locate(m.p); target.last = m.p; typeInto = target.wc;
+      win.webContents.focus(); target.wc.focus();
+      input(target, "mouseMove", m.p);
+      input(target, "mouseDown", m.p, { button: "left", clickCount: 1 });
+    } else if (m.a === "drag" && target && Array.isArray(m.pts)) {
+      for (const q of m.pts.filter(Array.isArray)) { target.last = q; input(target, "mouseMove", q, { button: "left", modifiers: ["leftButtonDown"] }); }
+    } else if (m.a === "up" && target) {
+      input(target, "mouseUp", target.last, { button: "left", clickCount: 1 }); target = null;
+    } else if (m.a === "wheel" && Array.isArray(m.p)) {
+      const t = await locate(m.p), [w, h] = win.getContentSize();
+      input(t, "mouseWheel", m.p, { deltaX: Math.round((+m.dx || 0) * w), deltaY: Math.round((+m.dy || 0) * h), canScroll: true });
+    } else if (m.a === "type" && typeof m.text === "string") {
+      // พิมพ์ลงหน้าที่แตะล่าสุด
+      const wc = typeInto && !typeInto.isDestroyed() ? typeInto : win.webContents;
+      if (m.text) await wc.insertText(m.text.slice(0, 2000));
+      if (m.enter) for (const type of ["keyDown", "char", "keyUp"]) wc.sendInputEvent({ type, keyCode: type === "char" ? "\r" : "Enter" });
+    }
+    return {};
+  }
+
+  async function shot(full) {
+    if (frame && frameFull === full && Date.now() - frameAt < 100) return frame;
+    let img = await win.webContents.capturePage(full ? undefined : await call({ a: "rect" }));
     if (img.isEmpty()) return null;
-    if (img.getSize().width > 1280) img = img.resize({ width: 1280 });
-    frame = img.toJPEG(60); frameAt = Date.now();
+    if (img.getSize().width > 1600) img = img.resize({ width: 1600 });
+    frame = img.toJPEG(65); frameAt = Date.now(); frameFull = full;
     return frame;
   }
 
@@ -35,14 +66,14 @@ module.exports = function setupRemote(win) {
       if (!url.startsWith(`/${token}/`)) return send(404, "text/plain", "not found");
       const route = url.slice(token.length + 2);
       if (req.method === "GET" && route === "") return send(200, "text/html; charset=utf-8", fs.readFileSync(path.join(__dirname, "remote.html")));
-      if (req.method === "GET" && route === "frame") return shot().then((b) => (b ? send(200, "image/jpeg", b) : send(204, "text/plain", "")), fail);
+      if (req.method === "GET" && (route === "frame" || route === "screen")) return shot(route === "screen").then((b) => (b ? send(200, "image/jpeg", b) : send(204, "text/plain", "")), fail);
       if (req.method === "POST" && route === "cmd") {
         let body = "";
         req.on("data", (d) => { body += d; if (body.length > 100000) req.destroy(); });
         req.on("end", () => {
           let msg;
           try { msg = JSON.parse(body); } catch (e) { return send(400, "text/plain", "bad"); }
-          call(msg).then((out) => send(200, "application/json", JSON.stringify(out || {})), fail);
+          (["down", "drag", "up", "wheel", "type"].includes(msg.a) ? control(msg) : call(msg)).then((out) => send(200, "application/json", JSON.stringify(out || {})), fail);
         });
         return undefined;
       }

@@ -23,20 +23,25 @@ main{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;
 .r span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .r b{min-width:36px;text-align:right}
 [hidden]{display:none!important}
+body.full .board{display:none!important}
+body:not(.full) .screen{display:none!important}
+body.full #box{background:#000}
 </style>
 </head>
-<body>
+<body class="full">
 <nav id="tools">
-  <button data-t="pen" class="on">ปากกา</button><button data-t="hi">เน้นคำ</button><button data-t="erase">ยางลบ</button>
+  <button id="mode">โหมดกระดาน</button><button class="screen" id="type">พิมพ์ข้อความ</button><button class="screen" id="enter">Enter</button>
+  <span class="screen" style="opacity:.7;white-space:nowrap">แตะ = คลิก · ลาก = เขียน · สองนิ้ว = เลื่อน</span>
+  <span class="board" style="display:flex;gap:6px;align-items:center"><button data-t="pen" class="on">ปากกา</button><button data-t="hi">เน้นคำ</button><button data-t="erase">ยางลบ</button>
   <span id="colors" style="display:flex;gap:6px"></span>
-  <input type="range" id="size" min="2" max="40" value="5" aria-label="ขนาดเส้น">
+  <input type="range" id="size" min="2" max="40" value="5" aria-label="ขนาดเส้น"></span>
 </nav>
 <main>
   <div id="box"><img id="frame" alt=""><canvas id="ink"></canvas></div>
   <div id="msg" hidden></div>
   <aside id="panel" hidden><div class="r"><button id="kg" class="on">กลุ่ม</button><button id="kn">รายคน</button><span></span><button id="pclose">ปิด</button></div><div id="list"></div></aside>
 </main>
-<nav>
+<nav class="board">
   <button data-a="undo">ย้อน</button><button data-a="redo">ทำซ้ำ</button><button data-a="clear">ล้างหน้า</button>
   <button data-a="prev">◀</button><span id="pno">1/1</span><button data-a="next">▶</button>
   <button data-a="spin">สุ่มวงล้อ</button><button data-a="close">ปิดหน้าต่าง</button><button id="scores">คะแนน</button>
@@ -44,7 +49,7 @@ main{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;
 <script>
 "use strict";
 const $ = (s) => document.querySelector(s), box = $("#box"), img = $("#frame"), ink = $("#ink"), cx = ink.getContext("2d");
-let tool = "pen", color = "#e5322d", stroke = null, pen = false, queue = [], busy = false, ratio = 16 / 9, kind = "g", state = null, lastInk = 0;
+let full = true, two = null, tool = "pen", color = "#e5322d", stroke = null, pen = false, queue = [], busy = false, ratio = 16 / 9, kind = "g", state = null, lastInk = 0;
 
 function note(text) { $("#msg").textContent = text; $("#msg").hidden = !text; }
 function fit() {
@@ -57,7 +62,7 @@ addEventListener("resize", fit);
 // ส่งคำสั่งทีละชุดตามลำดับ จุดที่ค้างระหว่างรอจะรวมไปในชุดเดียว
 function send(msg) {
   const last = queue[queue.length - 1];
-  if (msg.a === "move" && last && last.a === "move") last.pts.push(...msg.pts); else queue.push(msg);
+  if ((msg.a === "move" || msg.a === "drag") && last && last.a === msg.a) last.pts.push(...msg.pts); else queue.push(msg);
   pump();
 }
 async function pump() {
@@ -77,7 +82,7 @@ async function pump() {
 async function frames() {
   for (;;) {
     try {
-      const res = await fetch("frame");
+      const res = await fetch(full ? "screen" : "frame");
       if (res.status === 404) throw new Error();
       if (res.status === 200) {
         const url = URL.createObjectURL(await res.blob()), old = img.src;
@@ -100,23 +105,36 @@ function preview(a, b) {
   cx.strokeStyle = tool === "erase" ? "#8888" : color; cx.lineWidth = w * (tool === "hi" ? 4 : tool === "erase" ? 5 : 1) * k * .8;
   cx.beginPath(); cx.moveTo(a[0] * ink.width, a[1] * ink.height); cx.lineTo(b[0] * ink.width, b[1] * ink.height); cx.stroke();
 }
+const fingers = new Map();
+const mid = () => { const v = [...fingers.values()]; return [(v[0][0] + v[1][0]) / 2, (v[0][1] + v[1][1]) / 2]; };
+function release() { if (!stroke) return; stroke = null; lastInk = Date.now(); send({ a: full ? "up" : "end" }); }
 box.onpointerdown = (e) => {
+  if (e.pointerType === "touch") {
+    fingers.set(e.pointerId, point(e));
+    if (full && fingers.size === 2 && !pen) { release(); two = mid(); return; }
+  }
   if (e.pointerType === "pen") pen = true;
   if (stroke || (pen && e.pointerType === "touch")) return; // ใช้ Pencil แล้ว ไม่รับฝ่ามือ
   box.setPointerCapture(e.pointerId);
   stroke = { id: e.pointerId, last: point(e) };
-  send({ a: "begin", t: tool, c: color, w: +$("#size").value, p: stroke.last });
+  send(full ? { a: "down", p: stroke.last } : { a: "begin", t: tool, c: color, w: +$("#size").value, p: stroke.last });
 };
 box.onpointermove = (e) => {
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, point(e));
+  if (two && fingers.size === 2) {
+    const m = mid(), dx = m[0] - two[0], dy = m[1] - two[1];
+    if (Math.abs(dx) + Math.abs(dy) > .008) { two = m; send({ a: "wheel", p: m, dx, dy }); }
+    return;
+  }
   if (!stroke || e.pointerId !== stroke.id) return;
   const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
   const pts = (list.length ? list : [e]).map(point);
-  for (const p of pts) { preview(stroke.last, p); stroke.last = p; }
-  send({ a: "move", pts });
+  for (const p of pts) { if (!full) preview(stroke.last, p); stroke.last = p; }
+  send({ a: full ? "drag" : "move", pts });
 };
 box.onpointerup = box.onpointercancel = (e) => {
-  if (!stroke || e.pointerId !== stroke.id) return;
-  stroke = null; lastInk = Date.now(); send({ a: "end" });
+  fingers.delete(e.pointerId); if (fingers.size < 2) two = null;
+  if (stroke && e.pointerId === stroke.id) release();
 };
 document.addEventListener("touchmove", (e) => { if (!e.target.closest("nav,#panel")) e.preventDefault(); }, { passive: false });
 
@@ -145,6 +163,13 @@ function drawList() {
 $("#scores").onclick = () => { $("#panel").hidden = !$("#panel").hidden; send({ a: "state" }); drawList(); };
 $("#pclose").onclick = () => ($("#panel").hidden = true);
 for (const [id, k] of [["#kg", "g"], ["#kn", "n"]]) $(id).onclick = () => { kind = k; setOn([$("#kg"), $("#kn")], $(id)); drawList(); };
+$("#mode").onclick = () => {
+  release(); full = !full; document.body.classList.toggle("full", full); $("#panel").hidden = true;
+  $("#mode").textContent = full ? "โหมดกระดาน" : "โหมดจอคอม";
+  cx.clearRect(0, 0, ink.width, ink.height); fit(); send({ a: "state" });
+};
+$("#type").onclick = () => { const text = prompt("พิมพ์ข้อความ (แตะช่องบนจอคอมก่อน)"); if (text) send({ a: "type", text }); };
+$("#enter").onclick = () => send({ a: "type", text: "", enter: true });
 fit(); send({ a: "state" }); frames();
 </script>
 </body>

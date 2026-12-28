@@ -257,7 +257,7 @@ body.clean #tools{display:none}
 <button id="show" hidden>แสดงเมนู</button>
 <dialog id="ask"><form method="dialog"><div class="row"><input type="text" id="atext" aria-label="ข้อความ" placeholder="พิมพ์ข้อความ" autocomplete="off"></div><div class="row"><button class="primary" value="ok">ตกลง</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.9.1</p>
+  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.10.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และประวัติ เก็บในเครื่องนี้เท่านั้น<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -544,6 +544,7 @@ if(window.xstage){$("#mremote").hidden=false;
     $("#mremote").classList.add("on");$("#rdlg").showModal()};
   $("#rstop").onclick=()=>{window.xstage.remote(false);$("#mremote").classList.remove("on");$("#rdlg").close()}}
 window.__remote=m=>{const a=m&&m.a,R=$("#stage").getBoundingClientRect();
+  if(a==="webat"){const e=document.elementFromPoint(+m.x,+m.y),w=$("#web");if(e!==w||w.tagName!=="WEBVIEW")return{};const b=w.getBoundingClientRect();return{x:b.left,y:b.top,k:w.clientWidth/b.width}}
   if(a==="rect")return{x:Math.round(R.left),y:Math.round(R.top),width:Math.round(R.width),height:Math.round(R.height)};
   const at=p=>pos({clientX:R.left+Math.min(1,Math.max(0,+p[0]||0))*R.width,clientY:R.top+Math.min(1,Math.max(0,+p[1]||0))*R.height});
   const done=()=>{if(!rlive)return;const k=rlive;rlive=null;if(k.pts.length===1)k.pts.push([k.pts[0][0]+.1,k.pts[0][1]]);push(k)};
