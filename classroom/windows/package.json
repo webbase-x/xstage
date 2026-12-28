@@ -1,7 +1,7 @@
 {
   "name": "xstage-classroom",
   "productName": "X-Stage Board",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "description": "X-Stage classroom board tools",
   "author": "webbase-x",
   "main": "main.js",

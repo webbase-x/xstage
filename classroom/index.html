@@ -40,8 +40,13 @@ main{flex:1;display:flex;min-height:0}
 #tools{width:74px;background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px;padding:8px 6px;overflow:auto}
 #tools button{flex-direction:column;gap:1px;min-height:50px;flex:none;padding:4px 0;border-color:transparent;font-size:11px;line-height:1.3}
 #center{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
-#stage{flex:1;position:relative;background:#fff;min-height:0}
-#stage iframe,#stage webview,#stage>canvas,#bg,#viewer{position:absolute;inset:0;width:100%;height:100%;border:0}
+#stage{flex:1;position:relative;background:#fff;min-height:0;overflow:auto}
+#zoomer{position:absolute;inset:0;transform-origin:0 0}
+#center{position:relative}
+#zoombar{position:absolute;right:18px;bottom:18px;z-index:6;display:flex;gap:2px;padding:3px;background:var(--card);border:1px solid var(--line);border-radius:999px;box-shadow:0 6px 20px #17213a33}
+#zoombar button{min-height:36px;min-width:40px;border:0;border-radius:999px;font-weight:700;justify-content:center}
+#zval{min-width:64px!important;font-variant-numeric:tabular-nums}
+#stage iframe,#stage webview,#cv,#bg,#viewer{position:absolute;inset:0;width:100%;height:100%;border:0}
 #cv{touch-action:none;cursor:crosshair}
 #cv.pass{pointer-events:none}
 #bg.lines{background:repeating-linear-gradient(#fff 0 63px,#9bb4e0 63px 65px,#fff 65px 96px)}
@@ -167,7 +172,8 @@ body.clean #tools{display:none}
     <button id="qundo" title="ย้อน (Ctrl+Z)">↶<span>ย้อน</span></button>
   </nav>
   <div id="center">
-  <section id="stage"><div id="bg"></div><iframe id="web" title="เนื้อหา"></iframe><div id="viewer" hidden></div><canvas id="cv"></canvas><div id="drop" hidden>วางไฟล์ที่นี่เพื่อเปิด</div></section>
+  <section id="stage"><div id="zoomer"><div id="bg"></div><iframe id="web" title="เนื้อหา"></iframe><div id="viewer" hidden></div><canvas id="cv"></canvas></div><div id="drop" hidden>วางไฟล์ที่นี่เพื่อเปิด</div></section>
+  <div id="zoombar" role="group" aria-label="ย่อขยาย"><button id="zout" aria-label="ย่อ">−</button><button id="zval" title="กลับเป็น 100%">100%</button><button id="zin" aria-label="ขยาย">+</button></div>
   </div>
   <aside id="side">
     <nav class="tabs">
@@ -181,7 +187,7 @@ body.clean #tools{display:none}
       <div class="row" style="justify-content:center"><button class="primary" id="spin">หมุนวงล้อ</button></div>
     </div>
     <div class="pane" data-pane="score" hidden>
-      <div class="row"><button data-kind="g" class="on">รายกลุ่ม</button><button data-kind="s">รายคน</button><button class="mask">ซ่อนคะแนน</button><button id="uscore">ย้อนคะแนน</button></div>
+      <div class="row"><button data-kind="g" class="on">รายกลุ่ม</button><button data-kind="s">รายคน</button><button id="sort" class="on" aria-pressed="true">เรียงตามคะแนน</button><button class="mask">ซ่อนคะแนน</button><button id="uscore">ย้อนคะแนน</button></div>
       <div class="row"><label>เส้นชัย <input type="number" id="goal" min="1" value="20" style="width:80px"> คะแนน</label></div>
       <div id="lanes"></div>
       <div class="row"><button id="csv">ส่งออก CSV</button><button id="zero">ล้างคะแนน</button></div>
@@ -249,7 +255,7 @@ $("#sound").onclick=e=>{soundOn=!soundOn;e.target.classList.toggle("on",soundOn)
 const cv=$("#cv"),cx=cv.getContext("2d");
 let pages=[{s:[],r:[]}],pi=0,tool="move",color="#e5322d",live=null;
 const page=()=>pages[pi];
-function fit(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;if(!r.width)return;cv.width=r.width*d;cv.height=r.height*d;cx.setTransform(d,0,0,d,0,0);redraw()}
+function fit(){const W=cv.clientWidth,H=cv.clientHeight,d=devicePixelRatio||1;if(!W)return;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);redraw()}
 function paint(k){const[a]=k.pts,b=k.pts[k.pts.length-1];cx.save();cx.lineCap=cx.lineJoin="round";cx.strokeStyle=cx.fillStyle=k.c;cx.lineWidth=k.w;
   if(k.t==="hi"){cx.globalAlpha=.35;cx.lineWidth=k.w*4}
   if(k.t==="erase"){cx.globalCompositeOperation="destination-out";cx.lineWidth=k.w*5}
@@ -263,7 +269,7 @@ function paint(k){const[a]=k.pts,b=k.pts[k.pts.length-1];cx.save();cx.lineCap=cx
 const scrolled=()=>$("#viewer").hidden?[0,0]:[$("#viewer").scrollLeft,$("#viewer").scrollTop];
 function redraw(){cx.clearRect(0,0,cv.width,cv.height);const[sx,sy]=scrolled();cx.save();cx.translate(-sx,-sy);page().s.forEach(paint);if(live)paint(live);cx.restore();$("#pno").textContent=(pi+1)+"/"+pages.length}
 function askText(done){const d=$("#ask");$("#atext").value="";d.returnValue="";d.onclose=()=>{const t=$("#atext").value.trim();if(d.returnValue==="ok"&&t)done(t)};d.showModal();$("#atext").focus()}
-const pos=e=>{const r=cv.getBoundingClientRect();const[sx,sy]=scrolled();return[e.clientX-r.left+sx,e.clientY-r.top+sy]};
+const pos=e=>{const r=cv.getBoundingClientRect();const[sx,sy]=scrolled();return[(e.clientX-r.left)/Z+sx,(e.clientY-r.top)/Z+sy]};
 const push=k=>{page().s.push(k);page().r=[]};
 cv.onpointerdown=e=>{if(live||e.button>0)return;const p=pos(e),w=+$("#size").value;
   if(tool==="text"){e.preventDefault();askText(t=>{push({t:"text",c:color,w,text:t,pts:[p]});redraw()});return}
@@ -317,7 +323,7 @@ function framed(v){let u;try{u=new URL(v)}catch(e){return v}
     const post=/\/posts\/|^\/(permalink|story|photo)(\.php)?\/?$|^\/share\/p\//.test(path);
     return video||post?`https://www.facebook.com/plugins/${video?"video":"post"}.php?show_text=${!video}&href=${encodeURIComponent(v)}`:null}
   return v}
-function open(v){closeFile();const web=$("#web"),board=!v.startsWith("http");web.hidden=board;$("#bg").className=board?v:"";
+function open(v){closeFile();setZoom(1);const web=$("#web"),board=!v.startsWith("http");web.hidden=board;$("#bg").className=board?v:"";
   if(!board){current=v;const src=APP?v:framed(v);setTool("move");
     if(src)web.src=src;else{web.src="about:blank";if(confirm("เว็บนี้ไม่ยอมให้แสดงในกรอบ (Facebook และ YouTube ใช้ได้เฉพาะลิงก์โพสต์หรือวิดีโอ) เปิดในแท็บใหม่ไหม"))window.open(v,"_blank","noopener")}}else{current="";setTool("pen");setColor(v==="green"?"#ffffff":"#111111")}
   if(!board&&!APP)log(pageTitle(v),v);navRender()}
@@ -372,7 +378,7 @@ async function xlsx(f,alive){await lib("exceljs");const wb=new ExcelJS.Workbook(
   const show=ws=>{const rows=[];for(let r=1;r<=Math.min(ws.rowCount,2000);r++){const row=ws.getRow(r),out=[];for(let c=1;c<=Math.min(ws.columnCount,100);c++){let t="";try{t=row.getCell(c).text}catch(e){}out.push(t instanceof Object?"":String(t??""))}rows.push(out)}
     box.replaceChildren(table(rows));[...tabs.children].forEach(b=>b.classList.toggle("on",b.textContent===ws.name))};
   wb.worksheets.forEach(ws=>tabs.append(el("button",{textContent:ws.name,onclick:()=>show(ws)})));viewer.append(tabs,box);if(wb.worksheets[0])show(wb.worksheets[0])}
-async function openFile(f){if(!f)return;closeFile();const id=fileNo,alive=()=>id===fileNo,ext=(f.name.split(".").pop()||"").toLowerCase();
+async function openFile(f){if(!f)return;closeFile();setZoom(1);const id=fileNo,alive=()=>id===fileNo,ext=(f.name.split(".").pop()||"").toLowerCase();
   $("#web").hidden=true;$("#bg").className="";current="";$("#url").value=f.name;viewer.hidden=false;viewer.scrollTop=viewer.scrollLeft=0;
   pages=[{s:[],r:[]}];pi=0;showDraw(true);setTool("move");const media=()=>fileUrl=URL.createObjectURL(f);
   log("เปิดไฟล์ "+f.name);navRender();
@@ -391,7 +397,16 @@ async function openFile(f){if(!f)return;closeFile();const id=fileNo,alive=()=>id
 $("#openfile").onclick=()=>$("#pick").click();
 $("#pick").onchange=e=>{const f=e.target.files[0];e.target.value="";openFile(f)};
 viewer.addEventListener("scroll",redraw);
-cv.addEventListener("wheel",e=>{if(!viewer.hidden){viewer.scrollBy(e.deltaX,e.deltaY);e.preventDefault()}},{passive:false});
+/* ย่อขยายเนื้อหาพร้อมลายเส้น */
+let Z=1;
+const stage=$("#stage"),zoomer=$("#zoomer");
+function setZoom(v){const n=Math.min(3,Math.max(.5,Math.round(v*4)/4)),k=n/Z,cx0=(stage.scrollLeft+stage.clientWidth/2)*k,cy0=(stage.scrollTop+stage.clientHeight/2)*k;Z=n;
+  zoomer.style.transform=Z===1?"":`translateX(${Math.max(0,(1-Z)*50)}%) scale(${Z})`;
+  stage.scrollLeft=cx0-stage.clientWidth/2;stage.scrollTop=cy0-stage.clientHeight/2;$("#zval").textContent=Math.round(Z*100)+"%"}
+$("#zin").onclick=()=>setZoom(Z+.25);$("#zout").onclick=()=>setZoom(Z-.25);$("#zval").onclick=()=>setZoom(1);
+addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey))return;if(e.key==="="||e.key==="+"){e.preventDefault();setZoom(Z+.25)}else if(e.key==="-"){e.preventDefault();setZoom(Z-.25)}else if(e.key==="0"){e.preventDefault();setZoom(1)}});
+stage.addEventListener("wheel",e=>{if(e.ctrlKey){e.preventDefault();setZoom(Z+(e.deltaY<0?.25:-.25))}},{passive:false});
+cv.addEventListener("wheel",e=>{if(e.ctrlKey||viewer.hidden)return;e.preventDefault();const x=stage.scrollLeft,y=stage.scrollTop;stage.scrollBy(e.deltaX,e.deltaY);if(x===stage.scrollLeft&&y===stage.scrollTop)viewer.scrollBy(e.deltaX/Z,e.deltaY/Z)},{passive:false});
 const isFiles=e=>[...e.dataTransfer?.types||[]].includes("Files");
 addEventListener("dragover",e=>{if(isFiles(e)){e.preventDefault();$("#drop").hidden=false}});
 addEventListener("dragleave",e=>{if(!e.relatedTarget)$("#drop").hidden=true});
@@ -432,7 +447,7 @@ $("#hcsv").onclick=()=>{const q=v=>{v=String(v||"");if(/^[=+\-@]/.test(v))v="'"+
   download("history.csv",new Blob(["\ufeff"+[["เวลา","รายการ","ลิงก์"],...N.log.map(x=>[new Date(x.t).toLocaleString("th-TH"),x.text,x.url])].map(r=>r.map(q).join(",")).join("\r\n")],{type:"text/csv"}))};
 
 /* คะแนน */
-let kind="g",masked=false,hist=[];
+let kind="g",masked=false,sorted=true,hist=[];
 const list=()=>kind==="g"?S.groups.map((p,i)=>({i,p,name:"กลุ่ม "+(i+1),g:i})):S.students.map((s,i)=>({i,p:s.p,name:(i+1)+". "+s.name,g:s.g}));
 const get=(k,i)=>k==="g"?S.groups[i]:S.students[i].p;
 const set=(k,i,v)=>{if(k==="g")S.groups[i]=v;else S.students[i].p=v};
@@ -441,7 +456,8 @@ function add(k,i,n){const old=get(k,i),v=Math.max(0,old+n);if(v===old)return;his
 function render(){
   const ln=$("#lanes");ln.replaceChildren();
   const max=Math.max(0,...list().map(x=>x.p));
-  list().forEach(x=>{
+  const rows=list();if(sorted&&!masked)rows.sort((a,b)=>b.p-a.p||a.i-b.i);
+  rows.forEach(x=>{
     const btn=(t,n)=>el("button",{textContent:t,ariaLabel:x.name+" "+t,onclick:()=>add(kind,x.i,n)});
     const nm=el("span",{className:"nm",textContent:(max&&x.p===max?"👑 ":"")+x.name});nm.style.borderLeft="6px solid "+COL[x.g%10];nm.style.paddingLeft="6px";
     const pct=Math.min(100,x.p/S.goal*100),fill=el("div",{className:"fill"}),run=el("span",{className:"run",textContent:RUN[x.i%10]});
@@ -455,6 +471,7 @@ function render(){
   side.classList.toggle("masked",masked);
 }
 $$("[data-kind]").forEach(b=>b.onclick=()=>{kind=b.dataset.kind;render()});
+$("#sort").onclick=e=>{sorted=!sorted;e.currentTarget.classList.toggle("on",sorted);e.currentTarget.setAttribute("aria-pressed",sorted);render()};
 $$(".mask").forEach(b=>b.onclick=()=>{masked=!masked;render()});
 $("#uscore").onclick=()=>{const h=hist.pop();if(h){set(...h);keep();render()}};
 $("#zero").onclick=()=>{if(confirm("ล้างคะแนนทุกกลุ่มและทุกคนเป็น 0?")){S.groups=S.groups.map(()=>0);S.students.forEach(s=>s.p=0);hist=[];keep();render()}};
