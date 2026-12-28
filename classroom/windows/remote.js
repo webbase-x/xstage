@@ -60,7 +60,8 @@ module.exports = function setupRemote(win) {
       const token = crypto.randomBytes(16).toString("hex");
       const s = http.createServer(handle(token));
       const listen = (port) => new Promise((ok, no) => { s.once("error", no); s.listen(port, "0.0.0.0", () => { s.removeListener("error", no); ok(); }); });
-      await listen(8765).catch(() => listen(0));
+      // ให้ Windows เลือกพอร์ตว่างเอง พอร์ตตายตัวอาจมีโปรแกรมอื่นใช้อยู่แล้ว iPad จะไปเจอโปรแกรมนั้นแทน
+      await listen(0);
       server = s;
       info = { token, port: s.address().port };
     }
