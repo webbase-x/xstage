@@ -208,8 +208,19 @@ $("#save").onclick=()=>{const o=el("canvas",{width:cv.width,height:cv.height}),c
 
 /* เนื้อหา */
 let current="";
+/* บางเว็บห้ามแสดงในกรอบ: ใช้ตัวฝังทางการของเว็บนั้น ถ้าไม่มีให้คืน null */
+function framed(v){let u;try{u=new URL(v)}catch(e){return v}
+  const h=u.hostname.replace(/^(www|m|web)\./,""),path=u.pathname;
+  if(h==="youtube.com"||h==="youtu.be"){const id=h==="youtu.be"?path.slice(1):u.searchParams.get("v")||(path.match(/^\/(?:shorts|live|embed)\/([\w-]+)/)||[])[1];
+    return /^[\w-]{11}$/.test(id||"")?"https://www.youtube-nocookie.com/embed/"+id:null}
+  if(h==="facebook.com"||h==="fb.watch"){if(path.startsWith("/plugins/"))return v;
+    const video=h==="fb.watch"||/\/(videos|reel)\/|^\/watch\/?$|^\/share\/[vr]\//.test(path)&&path+u.search!=="/watch"&&path+u.search!=="/watch/";
+    const post=/\/posts\/|^\/(permalink|story|photo)(\.php)?\/?$|^\/share\/p\//.test(path);
+    return video||post?`https://www.facebook.com/plugins/${video?"video":"post"}.php?show_text=${!video}&href=${encodeURIComponent(v)}`:null}
+  return v}
 function open(v){const web=$("#web"),board=!v.startsWith("http");web.hidden=board;$("#bg").className=board?v:"";
-  if(!board){current=v;web.src=v;setTool("move")}else{current="";setTool("pen");setColor(v==="green"?"#ffffff":"#111111")}}
+  if(!board){current=v;const src=framed(v);setTool("move");
+    if(src)web.src=src;else{web.src="about:blank";if(confirm("เว็บนี้ไม่ยอมให้แสดงในกรอบ (Facebook และ YouTube ใช้ได้เฉพาะลิงก์โพสต์หรือวิดีโอ) เปิดในแท็บใหม่ไหม"))window.open(v,"_blank","noopener")}}else{current="";setTool("pen");setColor(v==="green"?"#ffffff":"#111111")}}
 $("#preset").onchange=e=>open(e.target.value);
 $("#go").onclick=()=>{let u=$("#url").value.trim();if(!u)return;if(!/^[a-z]+:/i.test(u))u="https://"+u;if(!/^https?:\/\//i.test(u))return alert("ใช้ได้เฉพาะลิงก์เว็บ http หรือ https");open(u)};
 $("#url").onkeydown=e=>{if(e.key==="Enter")$("#go").click()};
