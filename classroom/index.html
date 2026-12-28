@@ -34,6 +34,9 @@ h3{font-size:1rem;margin:12px 0 8px}
 .brand b{color:var(--gold)}
 .address{flex:1;display:flex;gap:6px;min-width:160px}
 #url{flex:1;min-width:0}
+#sug{position:fixed;z-index:55;display:flex;flex-direction:column;padding:6px;max-height:60vh;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px #17213a55}
+#sug button{justify-content:flex-start;min-height:40px;flex:none;border:0;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block}
+#sug button.on{background:#e8ecff}
 #nav{display:flex;gap:4px}
 
 main{flex:1;display:flex;min-height:0}
@@ -230,6 +233,7 @@ body.clean #tools{display:none}
   <h4>มุมมอง</h4><div id="mview"></div>
   <h4>เว็บและไฟล์</h4><button id="mfav">★ รายการโปรดและประวัติ</button>
 </nav>
+<div id="sug" hidden role="listbox" aria-label="คำแนะนำ"></div>
 <div id="pop" hidden role="group" aria-label="สีและขนาดเส้น">
   <span id="colors"></span>
   <label class="custom">เลือกสีเอง <input type="color" id="color" value="#e5322d"></label>
@@ -360,7 +364,32 @@ function toUrl(t){t=t.trim();if(!t)return"";if(/^https?:\/\//i.test(t))return t;
   if(/^[^.]+\.(com|net|org|co)$/i.test(host))return"https://www."+t;
   return"https://"+t}
 $("#go").onclick=()=>{const u=toUrl($("#url").value);if(u===null)return alert("ใช้ได้เฉพาะลิงก์เว็บ http หรือ https");if(!u)return;$("#url").value=u;open(u)};
-$("#url").onkeydown=e=>{if(e.key==="Enter")$("#go").click()};
+/* คำแนะนำขณะพิมพ์: โปรด/ประวัติในเครื่อง + Google Suggest
+   สคริปต์จาก Google รันในกรอบปิด (sandbox) จึงอ่านรายชื่อและคะแนนไม่ได้ */
+const sug=$("#sug"),urlBox=$("#url");
+let sugList=[],sugAt=-1,sugTimer=0,sugFrame=null,sugQ="",remote=[];
+const hideSug=()=>{sug.hidden=true;sugAt=-1;sugQ="";clearTimeout(sugTimer)};
+function askGoogle(q){if(sugFrame)sugFrame.remove();
+  const f=sugFrame=document.createElement("iframe");f.hidden=true;f.setAttribute("sandbox","allow-scripts");
+  const src="https://suggestqueries.google.com/complete/search?client=chrome&hl=th&callback=cb&q="+encodeURIComponent(q);
+  f.srcdoc=`<script>function cb(d){parent.postMessage({sug:d[1],q:d[0]},"*")}<\/script><script src="${src}"><\/script>`;document.body.append(f)}
+addEventListener("message",e=>{if(!sugFrame||e.source!==sugFrame.contentWindow||!Array.isArray(e.data?.sug)||!sugQ)return;
+  remote=e.data.sug.filter(x=>typeof x==="string").slice(0,8);drawSug()});
+function drawSug(){const q=sugQ.toLowerCase(),seen=new Set(),out=[];
+  const local=[...N.fav.map(x=>({...x,icon:"★"})),...[...$("#preset").options].filter(o=>o.value.startsWith("http")).map(o=>({text:o.text,url:o.value,icon:"▣"})),...N.log.filter(x=>safeUrl(x.url)).map(x=>({...x,icon:"🕘"}))];
+  for(const x of local)if(out.length<5&&!seen.has(x.url)&&(x.text+" "+x.url).toLowerCase().includes(q)){seen.add(x.url);out.push({label:x.icon+" "+x.text,value:x.url})}
+  remote.forEach(t=>out.push({label:"🔍 "+t,value:t,search:!safeUrl(t)}));
+  sugList=out;sugAt=-1;if(!out.length)return void(sug.hidden=true);
+  sug.replaceChildren(...out.map(x=>{const b=el("button",{textContent:x.label,type:"button"});b.setAttribute("role","option");b.onpointerdown=e=>e.preventDefault();b.onclick=()=>pick(x);return b}));
+  const r=urlBox.getBoundingClientRect();sug.style.left=r.left+"px";sug.style.top=r.bottom+4+"px";sug.style.width=Math.max(r.width,260)+"px";sug.hidden=false}
+function pick(x){const u=x.search?"https://www.google.com/search?q="+encodeURIComponent(x.value):x.value;hideSug();urlBox.blur();go(u)}
+urlBox.oninput=()=>{clearTimeout(sugTimer);sugQ=urlBox.value.trim();remote=[];if(!sugQ)return hideSug();drawSug();
+  if(!/^[a-z]+:\/\//i.test(sugQ))sugTimer=setTimeout(()=>askGoogle(sugQ),180)};
+urlBox.onblur=()=>setTimeout(hideSug,150);
+urlBox.onkeydown=e=>{const n=sugList.length;
+  if(!sug.hidden&&n&&(e.key==="ArrowDown"||e.key==="ArrowUp")){e.preventDefault();sugAt=e.key==="ArrowDown"?(sugAt+1)%n:(sugAt<=0?n:sugAt)-1;[...sug.children].forEach((b,i)=>b.classList.toggle("on",i===sugAt));sug.children[sugAt].scrollIntoView({block:"nearest"})}
+  else if(e.key==="Escape")hideSug();
+  else if(e.key==="Enter"){const x=!sug.hidden&&sugList[sugAt];if(x)pick(x);else{hideSug();$("#go").click()}}};
 $("#newtab").onclick=()=>{if(current)window.open(current,"_blank","noopener")};
 
 /* เมนู ☰ */
