@@ -477,3 +477,10 @@ button.att-tile:disabled {opacity:1;cursor:default}
 .ui-confirm.danger{border-top-color:#d92d20}
 .ui-confirm.danger .ui-confirm-icon{background:#fee4e2;color:#b42318}
 .ui-confirm.danger .primary-btn{background:#b42318;border-color:#b42318;color:#fff}
+.work-authority-form>*{min-width:0}
+.work-authority-form .wa-date{display:grid;gap:5px;align-content:start;color:#344054;font-size:11px;font-weight:700}
+.work-authority-form .wa-date small{font-weight:400;color:#667085}
+.work-authority-form .work-authority-checks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.work-authority-form .work-authority-checks label{min-width:0;min-height:44px;font-size:13px;white-space:nowrap}
+.work-authority-form .work-authority-checks input{flex:0 0 20px;width:20px;height:20px;min-height:0;margin:0;padding:0}
+@media(max-width:620px){.work-authority-form .work-authority-checks{grid-template-columns:repeat(2,minmax(0,1fr))}}

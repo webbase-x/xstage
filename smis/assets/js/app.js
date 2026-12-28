@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.63";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.64";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:""},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -4511,11 +4511,11 @@ async function workAuthoritiesHtml(){
     '<section class="panel work-authority-hero"><div><p class="eyebrow">SCOPED WORK AUTHORITY</p><h2>ผู้รับผิดชอบและการมอบหมายงาน</h2><p>กำหนดสิทธิ์ตาม “ฝ่าย → งาน → ส่วนงาน” ผู้มอบหมายให้สิทธิ์ได้ไม่เกินสิทธิ์ของตนเอง และทุกการเปลี่ยนแปลงถูกบันทึกใน Audit Log</p></div><span class="pill '+(d.is_school_admin?"success":"")+'">'+(d.is_school_admin?"School Admin":"สิทธิ์ตามงานที่รับผิดชอบ")+'</span></section>'+
     (d.can_manage_any&&delegateScopes.length&&personnel.length?'<section class="panel"><div class="panel-head"><div><h2>มอบหมายผู้รับผิดชอบ</h2><p class="panel-sub">เลือกเฉพาะส่วนงานที่คุณมีสิทธิ์มอบหมายต่อ ระบบจะป้องกันการให้สิทธิ์เกินขอบเขตของผู้มอบหมาย</p></div></div>'+
       '<form class="work-authority-form" data-work-authority-form>'+
-        '<label>บุคลากร <span class="required-mark">*</span><select name="personnel_id" required><option value="">เลือกบุคลากรที่เชื่อมบัญชีแล้ว</option>'+personnelOptions+'</select></label>'+
-        '<label>ฝ่าย / งาน / ส่วนงาน <span class="required-mark">*</span><select name="scope_code" required><option value="">เลือกส่วนงาน</option>'+scopeOptions+'</select></label>'+
+        '<label><span>บุคลากร <span class="required-mark">*</span></span><select name="personnel_id" required><option value="">เลือกบุคลากรที่เชื่อมบัญชีแล้ว</option>'+personnelOptions+'</select></label>'+
+        '<label><span>ฝ่าย / งาน / ส่วนงาน <span class="required-mark">*</span></span><select name="scope_code" required><option value="">เลือกส่วนงาน</option>'+scopeOptions+'</select></label>'+
         '<label>ฐานะผู้รับผิดชอบ<select name="authority_role">'+roleOptions+'</select></label>'+
-        '<label>เริ่มมีสิทธิ์<input name="starts_on" type="date"></label>'+
-        '<label>สิ้นสุด<input name="ends_on" type="date"></label>'+
+        '<div class="wa-date"><span>เริ่มมีสิทธิ์ <small>(เว้นว่าง = ไม่กำหนด)</small></span>'+buddhistDateControlHtml("starts_on","")+'</div>'+
+        '<div class="wa-date"><span>สิ้นสุด <small>(เว้นว่าง = ไม่กำหนด)</small></span>'+buddhistDateControlHtml("ends_on","")+'</div>'+
         '<div class="work-authority-checks span-all">'+
           '<label><input type="checkbox" checked disabled><span>ดูข้อมูล</span></label>'+
           '<label><input name="can_edit" type="checkbox" checked><span>เพิ่ม/แก้ไข</span></label>'+
@@ -4533,6 +4533,7 @@ async function workAuthoritiesHtml(){
 function bindWorkAuthorities(){
   const form=q("[data-work-authority-form]");
   if(form){
+    bindBuddhistDatePickers(form);
     const role=form.elements.authority_role;
     const scope=form.elements.scope_code;
     const edit=form.elements.can_edit;
