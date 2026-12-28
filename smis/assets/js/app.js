@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.58";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.59";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:""},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -202,7 +202,9 @@ async function clearAppRuntimeCache(){
 // แจ้งเตือนบนมือถือ (Web Push)
 function pushSupported(){return "serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;}
 function pushEnabled(){return pushSupported()&&Notification.permission==="granted"&&localStorage.getItem("lao_push")==="1";}
+function syncPushBell(){q(".topbar-bell")?.classList.toggle("push-on",pushEnabled());}
 function pushCardHtml(manage){
+  syncPushBell();
   const ios=/iphone|ipad|ipod/i.test(navigator.userAgent),installed=navigator.standalone||matchMedia("(display-mode: standalone)").matches;
   const blocked=ios&&!installed?"แตะปุ่มแชร์ของ Safari แล้วเลือก เพิ่มไปยังหน้าจอโฮม จากนั้นเปิดแอปจากไอคอนนั้น":
     !pushSupported()?"อุปกรณ์นี้ไม่รองรับการแจ้งเตือน":
@@ -210,7 +212,7 @@ function pushCardHtml(manage){
   const on=!blocked&&pushEnabled();
   if(!manage&&(on||(blocked&&!pushSupported()&&!(ios&&!installed))))return "";
   const icon=d=>'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';
-  return '<section class="panel att-push">'+icon("M18 9a6 6 0 0 0-12 0c0 7-2.5 8-2.5 8h17S18 16 18 9M10 20.5a2.2 2.2 0 0 0 4 0")+'<span class="att-push-space"></span>'+
+  return '<section class="panel att-push'+(on?" push-on":"")+'">'+icon("M18 9a6 6 0 0 0-12 0c0 7-2.5 8-2.5 8h17S18 16 18 9M10 20.5a2.2 2.2 0 0 0 4 0")+'<span class="att-push-space"></span>'+
     (on?'<button type="button" class="icon-btn" data-push-test aria-label="ส่งแจ้งเตือนทดสอบ" title="ทดสอบ">'+icon("M21 3 10 14M21 3l-7 18-4-7-7-4 18-7z")+'</button>':'')+
     (blocked?'<button type="button" class="att-switch blocked" data-push-help="'+esc(blocked)+'" role="switch" aria-checked="false" aria-label="แจ้งเตือนบนมือถือ (ใช้ไม่ได้ แตะเพื่อดูวิธีแก้)"><i>!</i></button>'
       :'<button type="button" class="att-switch" '+(on?"data-push-off":"data-push-on")+' role="switch" aria-checked="'+on+'" aria-label="แจ้งเตือนบนมือถือ"><i></i></button>')+
@@ -1393,6 +1395,7 @@ async function loadContext(){
   renderTenants();
 }
 function refreshHeader(){
+  syncPushBell();
   const name=displayName();
   q("[data-profile-name]").textContent=name;
   const topAvatar=q("[data-avatar]");

@@ -464,3 +464,4 @@ button.att-tile:disabled {opacity:1;cursor:default}
 .notice-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#b42318;flex:0 0 10px}
 .notice-go{font-size:26px;color:var(--muted)}
 .notification-card{grid-template-columns:38px 1fr 14px!important}
+.topbar-bell.push-on svg,.att-push.push-on>svg{color:#d92d20}
