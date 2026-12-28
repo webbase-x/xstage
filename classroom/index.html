@@ -3,12 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="X-Stage Board">
 <title>X-Stage Board</title>
 <style>
 :root{--ink:#17213a;--mute:#66728c;--bg:#f3f5fa;--card:#fff;--line:#e3e8f2;--brand:#4353e0;--brand2:#7a4ff0;--soft:#eef0ff;--gold:#ffb020;--navy:#161c3a;--r:12px}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{font-family:"Sarabun","Leelawadee UI","Segoe UI",Tahoma,sans-serif;font-size:15px;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;overflow:hidden}
+body{height:100dvh!important;font-family:"Sarabun","Leelawadee UI","Segoe UI",Tahoma,sans-serif;font-size:15px;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;overflow:hidden}
 button,select,input,textarea{font:inherit;color:inherit}
 button,select,input[type=text],input[type=number]{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:5px 12px;min-height:36px}
 button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background .15s,border-color .15s,box-shadow .15s}
@@ -53,7 +55,8 @@ main{flex:1;display:flex;min-height:0}
 #zoombar button{min-height:36px;min-width:40px;border:0;border-radius:999px;font-weight:700;justify-content:center}
 #zval{min-width:64px!important;font-variant-numeric:tabular-nums}
 #stage iframe,#stage webview,#cv,#bg,#viewer{position:absolute;inset:0;width:100%;height:100%;border:0}
-#cv{touch-action:none;cursor:crosshair}
+#cv{touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#tools,header{-webkit-user-select:none;user-select:none;touch-action:manipulation}
 #cv.pass{pointer-events:none}
 .sw{width:28px;height:28px;min-height:28px;min-width:28px!important;border-radius:50%;padding:0;border:3px solid #fff;box-shadow:0 0 0 1px #cfd6e6}
 .sw.on{box-shadow:0 0 0 3px var(--ink)}
@@ -257,7 +260,7 @@ body.clean #tools{display:none}
 <button id="show" hidden>แสดงเมนู</button>
 <dialog id="ask"><form method="dialog"><div class="row"><input type="text" id="atext" aria-label="ข้อความ" placeholder="พิมพ์ข้อความ" autocomplete="off"></div><div class="row"><button class="primary" value="ok">ตกลง</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.11.1</p>
+  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.11.2</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และประวัติ เก็บในเครื่องนี้เท่านั้น<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -306,25 +309,36 @@ const cv=$("#cv"),cx=cv.getContext("2d");
 let pages=[{s:[],r:[]}],pi=0,tool="move",color="#e5322d",live=null,rlive=null;
 const page=()=>pages[pi];
 function fit(){const W=cv.clientWidth,H=cv.clientHeight,d=devicePixelRatio||1;if(!W)return;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);redraw()}
-function paint(k){const[a]=k.pts,b=k.pts[k.pts.length-1];cx.save();cx.lineCap=cx.lineJoin="round";cx.strokeStyle=cx.fillStyle=k.c;cx.lineWidth=k.w;
-  if(k.t==="hi"){cx.globalAlpha=.35;cx.lineWidth=k.w*4}
-  if(k.t==="erase"){cx.globalCompositeOperation="destination-out";cx.lineWidth=k.w*5}
-  if(k.t==="text"){cx.font=`700 ${k.w*4+20}px Sarabun,Tahoma,sans-serif`;cx.fillText(k.text,a[0],a[1])}
-  else{cx.beginPath();
-    if(k.t==="rect")cx.rect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
-    else if(k.t==="oval")cx.ellipse((a[0]+b[0])/2,(a[1]+b[1])/2,Math.abs(b[0]-a[0])/2,Math.abs(b[1]-a[1])/2,0,0,7);
-    else{cx.moveTo(...a);(k.t==="line"?[b]:k.pts).forEach(p=>cx.lineTo(...p))}
-    cx.stroke()}
-  cx.restore()}
+function paint(k,c=cx){const[a]=k.pts,b=k.pts[k.pts.length-1];c.save();c.lineCap=c.lineJoin="round";c.strokeStyle=c.fillStyle=k.c;c.lineWidth=k.w;
+  if(k.t==="hi"){c.globalAlpha=.35;c.lineWidth=k.w*4}
+  if(k.t==="erase"){c.globalCompositeOperation="destination-out";c.lineWidth=k.w*5}
+  if(k.t==="text"){c.font=`700 ${k.w*4+20}px Sarabun,Tahoma,sans-serif`;c.fillText(k.text,a[0],a[1])}
+  else{c.beginPath();
+    if(k.t==="rect")c.rect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
+    else if(k.t==="oval")c.ellipse((a[0]+b[0])/2,(a[1]+b[1])/2,Math.abs(b[0]-a[0])/2,Math.abs(b[1]-a[1])/2,0,0,7);
+    else if(k.t==="line"){c.moveTo(...a);c.lineTo(...b)}
+    else{c.moveTo(...a);for(let i=1;i<k.pts.length-1;i++){const p=k.pts[i],q=k.pts[i+1];c.quadraticCurveTo(p[0],p[1],(p[0]+q[0])/2,(p[1]+q[1])/2)}c.lineTo(...b)}
+    c.stroke()}
+  c.restore()}
 const scrolled=()=>$("#viewer").hidden?[0,0]:[$("#viewer").scrollLeft,$("#viewer").scrollTop];
-function redraw(){cx.clearRect(0,0,cv.width,cv.height);const[sx,sy]=scrolled();cx.save();cx.translate(-sx,-sy);page().s.forEach(paint);if(live)paint(live);if(rlive)paint(rlive);cx.restore();$("#pno").textContent=(pi+1)+"/"+pages.length}
+/* เส้นที่เขียนเสร็จแล้วเก็บเป็นภาพไว้ ระหว่างลากจึงวาดใหม่เฉพาะเส้นล่าสุด เขียนได้ลื่นแม้มีเส้นบนกระดานมาก */
+const done=document.createElement("canvas"),dx=done.getContext("2d");let doneKey=[];
+function redraw(){const[sx,sy]=scrolled(),list=page().s,d=devicePixelRatio||1,key=[page(),list.length,list[list.length-1],sx,sy,cv.width,cv.height,d];
+  if(key.some((v,i)=>v!==doneKey[i])){doneKey=key;done.width=cv.width||1;done.height=cv.height||1;dx.setTransform(d,0,0,d,0,0);dx.translate(-sx,-sy);list.forEach(k=>paint(k,dx))}
+  cx.save();cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);if(cv.width&&cv.height)cx.drawImage(done,0,0);cx.restore();
+  cx.save();cx.translate(-sx,-sy);if(live)paint(live);if(rlive)paint(rlive);cx.restore();$("#pno").textContent=(pi+1)+"/"+pages.length}
 function askText(done){const d=$("#ask");$("#atext").value="";d.returnValue="";d.onclose=()=>{const t=$("#atext").value.trim();if(d.returnValue==="ok"&&t)done(t)};d.showModal();$("#atext").focus()}
 const pos=e=>{const r=cv.getBoundingClientRect();const[sx,sy]=scrolled();return[(e.clientX-r.left)/Z+sx,(e.clientY-r.top)/Z+sy]};
 const push=k=>{page().s.push(k);page().r=[]};
-cv.onpointerdown=e=>{if(live||e.button>0)return;const p=pos(e),w=+$("#size").value;
+/* Apple Pencil: เมื่อใช้ปากกาแล้ว ไม่รับฝ่ามือหรือนิ้วเป็นเส้น */
+let penSeen=false;
+cv.onpointerdown=e=>{if(e.pointerType==="pen"){penSeen=true;if(live&&live.touch)live=null}else if(penSeen&&e.pointerType==="touch")return;
+  if(live||e.button>0)return;const p=pos(e),w=+$("#size").value;
   if(tool==="text"){e.preventDefault();askText(t=>{push({t:"text",c:color,w,text:t,pts:[p]});redraw()});return}
-  cv.setPointerCapture(e.pointerId);live={t:tool,c:color,w,pts:[p],id:e.pointerId};redraw()};
-cv.onpointermove=e=>{if(live&&e.pointerId===live.id){live.pts.push(pos(e));redraw()}};
+  cv.setPointerCapture(e.pointerId);live={t:tool,c:color,w,pts:[p],id:e.pointerId,touch:e.pointerType==="touch"};redraw()};
+cv.onpointermove=e=>{if(live&&e.pointerId===live.id){const all=e.getCoalescedEvents?e.getCoalescedEvents():[];for(const q of all.length?all:[e])live.pts.push(pos(q));redraw()}};
+/* iPad: ไม่ให้ Safari เลื่อนหน้า ซูม หรือขึ้นเมนูคัดลอกระหว่างเขียน */
+["touchstart","touchmove","touchend"].forEach(t=>cv.addEventListener(t,e=>{if(tool!=="move"&&tool!=="text")e.preventDefault()},{passive:false}));
 cv.onpointerup=cv.onpointercancel=e=>{if(live&&e.pointerId===live.id){if(live.pts.length===1)live.pts.push([live.pts[0][0]+.1,live.pts[0][1]]);push(live);live=null;redraw()}};
 const TKEY="xstage-tools-v1",DEF={pen:{c:"#e5322d",w:5},hi:{c:"#f59f00",w:6},line:{c:"#1457d9",w:5},rect:{c:"#168a45",w:5},oval:{c:"#9333ea",w:5},text:{c:"#111111",w:6},erase:{c:"#000000",w:8}};
 let TS=JSON.parse(JSON.stringify(DEF));
