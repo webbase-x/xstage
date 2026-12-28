@@ -99,6 +99,9 @@ aside.wide .track{height:54px}aside.wide .run{font-size:40px;line-height:48px}as
 .item small{color:var(--mute);white-space:nowrap}
 .masked .score{filter:blur(8px);user-select:none}
 .emo{min-width:40px;padding:2px 6px;font-size:1.4rem;justify-content:center}
+#about p{margin:8px 0;line-height:1.6}
+#about h3{font-size:1.5rem;margin:6px 0}
+#about .mute{color:var(--mute);font-size:.85rem}
 #egrid{display:grid;grid-template-columns:repeat(6,52px);gap:6px;justify-content:center;margin-bottom:12px}
 #egrid button{height:52px;padding:0;font-size:1.7rem;justify-content:center}
 #egrid button.on{outline:3px solid var(--brand)}
@@ -239,6 +242,7 @@ body.clean #tools{display:none}
   <div id="mfile"></div>
   <h4>มุมมอง</h4><div id="mview"></div>
   <h4>เว็บและไฟล์</h4><button id="mfav">★ รายการโปรดและประวัติ</button>
+  <h4>ช่วยเหลือ</h4><button id="mabout">ⓘ เกี่ยวกับ</button>
 </nav>
 <div id="sug" hidden role="listbox" aria-label="คำแนะนำ"></div>
 <div id="pmenu" hidden role="group" aria-label="เลือกกระดาษ">
@@ -253,6 +257,12 @@ body.clean #tools{display:none}
 </div>
 <button id="show" hidden>แสดงเมนู</button>
 <dialog id="ask"><form method="dialog"><div class="row"><input type="text" id="atext" aria-label="ข้อความ" placeholder="พิมพ์ข้อความ" autocomplete="off"></div><div class="row"><button class="primary" value="ok">ตกลง</button><button value="no">ยกเลิก</button></div></form></dialog>
+<dialog id="about"><form method="dialog">
+  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.1.0</p>
+  <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
+  <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
+  <p class="mute">รายชื่อ คะแนน และประวัติ เก็บในเครื่องนี้เท่านั้น<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
+  <div class="row"><button class="primary">ปิด</button></div></form></dialog>
 <dialog id="edlg"><form method="dialog"><h3 id="etitle"></h3><div id="egrid"></div><div class="row"><button>ปิด</button></div></form></dialog>
 <dialog id="win">
   <div>ผู้โชคดีคือ</div><h2 id="wname"></h2>
@@ -522,6 +532,7 @@ addEventListener("drop",e=>{if(isFiles(e)){e.preventDefault();$("#drop").hidden=
 
 /* ซ่อน/แสดง */
 const side=$("#side");
+$("#mabout").onclick=()=>{const logo=$(".brand svg").cloneNode(true);logo.setAttribute("width",72);logo.setAttribute("height",72);$("#alogo").replaceChildren(logo);$("#about").showModal()};
 /* แคส: แอป Windows เปิดหน้าต่างเลือกจอของ Windows; เว็บสั่งเบราว์เซอร์แคสแท็บเองไม่ได้ จึงบอกวิธี */
 $("#cast").onclick=()=>{if(APP)return void window.open("ms-settings-connectabledevices:devicepicker");
   alert("แคสแท็บ (ทีวีที่รองรับ Google Cast)\nChrome: ⋮ → แคสต์ บันทึก และแชร์ → แคสต์\nEdge: ⋯ → เครื่องมือเพิ่มเติม → แคสต์สื่อไปยังอุปกรณ์\n\nแคสทั้งหน้าจอ (Windows)\nกดปุ่ม Windows + K แล้วเลือกจอ")};
