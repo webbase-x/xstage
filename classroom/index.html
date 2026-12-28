@@ -110,10 +110,12 @@ dialog{border:0;border-radius:22px;padding:24px 28px;text-align:center;box-shado
 dialog::backdrop{background:#161c3a99}
 dialog h2{font-size:3.2rem;margin:4px 0 14px}
 dialog .row{justify-content:center}
-.pm button{min-width:66px;min-height:48px;font-size:1.3rem;font-weight:800}
-.pm .plus{background:#1f9d5b;border-color:#1f9d5b;color:#fff}
-.pm .minus{background:#fff0f0;border-color:#f3b4b4;color:#c62828}
-.pm .plus:hover:not(:disabled){background:#178049}
+.step{display:flex;gap:14px;justify-content:center;align-items:center;margin-bottom:16px}
+.step button{width:76px;height:76px;border-radius:50%;justify-content:center;font-size:2.4rem;font-weight:800}
+.step input{width:130px;height:76px;text-align:center;font-size:2.6rem;font-weight:800;border:2px solid var(--line);border-radius:16px}
+.step .plus{background:#1f9d5b;border-color:#1f9d5b;color:#fff}
+.step .minus{background:#fff0f0;border-color:#f3b4b4;color:#c62828}
+.step .plus:hover:not(:disabled){background:#178049}
 #menu{position:fixed;left:8px;top:54px;z-index:50;display:flex;flex-direction:column;gap:4px;padding:8px;min-width:240px;max-height:calc(100vh - 64px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px #0005}
 #menu button{justify-content:flex-start;min-height:38px}
 #menu h4{margin:6px 4px 0;font-size:.8rem;color:var(--mute)}
@@ -156,6 +158,7 @@ body.clean #tools{display:none}
   <button id="star">☆ โปรด</button>
   <button id="newtab">เปิดแท็บใหม่</button>
   <button id="save">บันทึกภาพ</button>
+  <button id="rscreen" title="รีเซ็ตหน้าจอ" aria-label="รีเซ็ตหน้าจอ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 108-8 9 9 0 00-6 2.5L4 9M4 4v5h5"/></svg></button>
   <button id="tPanel" class="on" title="ซ่อน/แสดงแผงเครื่องมือขวา" aria-label="ซ่อน/แสดงแผงเครื่องมือขวา"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
   <button id="tDraw" class="on">ลายเส้น</button>
   <button id="tTop">ซ่อนเมนู</button>
@@ -236,9 +239,8 @@ body.clean #tools{display:none}
 <dialog id="ask"><form method="dialog"><div class="row"><input type="text" id="atext" aria-label="ข้อความ" placeholder="พิมพ์ข้อความ" autocomplete="off"></div><div class="row"><button class="primary" value="ok">ตกลง</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="win">
   <div>ผู้โชคดีคือ</div><h2 id="wname"></h2>
-  <div class="row pm"><button data-add="1" class="plus">+1</button><button data-add="2" class="plus">+2</button><button data-add="5" class="plus">+5</button></div>
-  <div class="row pm"><button data-add="-1" class="minus">−1</button><button data-add="-2" class="minus">−2</button><button data-add="-5" class="minus">−5</button></div>
-  <div class="row"><button data-add="0">ปิด</button></div>
+  <div class="step"><button id="minus" class="minus" aria-label="ลดคะแนน">−</button><input type="number" id="pts" value="0" inputmode="numeric" aria-label="คะแนนที่ให้"><button id="plus" class="plus" aria-label="เพิ่มคะแนน">+</button></div>
+  <div class="row"><button id="pok" class="primary">ตกลง</button><button id="pno0">ปิด</button></div>
 </dialog>
 <script>
 "use strict";
@@ -435,6 +437,11 @@ addEventListener("drop",e=>{if(isFiles(e)){e.preventDefault();$("#drop").hidden=
 
 /* ซ่อน/แสดง */
 const side=$("#side");
+/* กลับหน้าจอเริ่มต้น: ไม่แตะรายชื่อ คะแนน ประวัติ และรายการโปรด */
+$("#rscreen").onclick=()=>{if(!confirm("รีเซ็ตหน้าจอ? ลายเส้นทั้งหมดจะถูกล้าง (คะแนนและรายชื่อยังอยู่)"))return;
+  $("#tools").hidden=false;$("#tLeft").classList.add("on");side.hidden=false;side.classList.remove("wide");$("#wide").classList.remove("on");$("#tPanel").classList.add("on");
+  $("#show").click();$("#preset").selectedIndex=0;$("#url").value="";open($("#preset").value);pages=[{s:[],r:[]}];pi=0;trail=[{v:$("#preset").value}];ti=0;navState();
+  setTool("move");showDraw(true);$("#treset").click();$('[data-tab="spin"]').click();redraw()};
 $("#tLeft").onclick=e=>{const t=$("#tools");t.hidden=!t.hidden;e.currentTarget.classList.toggle("on",!t.hidden);$("#pop").hidden=true;fit()};
 function showDraw(v){cv.hidden=!v;$("#tDraw").classList.toggle("on",v);if(v)fit()}
 $("#tDraw").onclick=()=>showDraw(cv.hidden);
@@ -524,9 +531,12 @@ $("#spin").onclick=()=>{if(spinning)return;shown=items();const n=shown.length;if
     if(q<1)return requestAnimationFrame(step);
     lock(false);picked={m,i:shown[k].i};if($("#norep").checked){S.used[m].push(picked.i);keep()}
     const label=m==="group"?shown[k].label:`เลขที่ ${picked.i+1}`+(m==="name"?` ${S.students[picked.i].name}`:"");
-    $("#result").textContent=$("#wname").textContent=label;log("สุ่มได้ "+label);fanfare();$("#win").showModal()};
+    $("#result").textContent=$("#wname").textContent=label;log("สุ่มได้ "+label);fanfare();$("#pts").value=0;$("#win").showModal();$("#plus").focus()};
   requestAnimationFrame(step)};
-$$("[data-add]").forEach(b=>b.onclick=()=>{$("#win").close();const n=+b.dataset.add;if(n&&picked)add(picked.m==="group"?"g":"s",picked.i,n)});
+const pts=$("#pts"),bump=d=>{pts.value=(Math.round(+pts.value)||0)+d;beep(d>0?880:300,.05)};
+$("#minus").onclick=()=>bump(-1);$("#plus").onclick=()=>bump(1);$("#pno0").onclick=()=>$("#win").close();
+$("#pok").onclick=()=>{const n=Math.round(+pts.value)||0;$("#win").close();if(n&&picked)add(picked.m==="group"?"g":"s",picked.i,n)};
+pts.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("#pok").click()}};
 $("#win").onclose=()=>wheel();
 $("#wheel").onclick=()=>$("#spin").click();
 $("#wmode").onchange=$("#norep").onchange=()=>{$("#result").textContent="";wheel()};
