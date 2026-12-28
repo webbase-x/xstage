@@ -52,8 +52,8 @@ body.full #box{background:#000}
 </nav>
 <script>
 "use strict";
-const $ = (s) => document.querySelector(s), box = $("#box"), img = $("#frame"), ink = $("#ink"), cx = ink.getContext("2d");
-let video = false, peer = null, stage = null, winRatio = 16 / 9, inkStyle = null, seen = "", fails = 0, full = true, two = null, tool = "pen", color = "#e5322d", stroke = null, pen = false, queue = [], busy = false, ratio = 16 / 9, kind = "g", state = null, lastInk = 0;
+const $ = (s) => document.querySelector(s), box = $("#box"), img = $("#frame"), ink = $("#ink"), cx = ink.getContext("2d", { desynchronized: true });
+let info = null, video = false, peer = null, stage = null, winRatio = 16 / 9, seen = "", fails = 0, full = true, two = null, tool = "pen", color = "#e5322d", stroke = null, pen = false, queue = [], busy = false, ratio = 16 / 9, kind = "g", state = null, lastInk = 0;
 
 function note(text) { $("#msg").textContent = text; $("#msg").hidden = !text; }
 function fit() {
@@ -80,8 +80,8 @@ async function pump() {
     const res = await fetch("cmd", { method: "POST", body: JSON.stringify(msg), signal: limit() });
     if (!res.ok) throw new Error();
     const out = await res.json();
-    if (msg.a === "down") inkStyle = out.ink || null;
-    if (out.page) { state = out; stage = out.stage; if (video) layout(); $("#pno").textContent = out.page; if (!$("#panel").hidden) drawList(); }
+    if (out.stage) { info = out; stage = out.stage; }
+    if (out.page) { state = out; if (video) layout(); $("#pno").textContent = out.page; if (!$("#panel").hidden) drawList(); }
     good();
   } catch (e) { bad(); }
   busy = false; pump();
@@ -127,7 +127,7 @@ async function frames() {
     let wait = 120;
     try {
       if (video) { // วิดีโอทำงานอยู่ ไม่ต้องดึงภาพนิ่ง
-        if (!stroke && !queue.length && Date.now() - lastInk > 300) cx.clearRect(0, 0, ink.width, ink.height);
+        if (!stroke && !queue.length && Date.now() - lastInk > 700) cx.clearRect(0, 0, ink.width, ink.height);
         await new Promise((ok) => setTimeout(ok, 150));
         continue;
       }
@@ -152,12 +152,14 @@ async function frames() {
 const point = (e) => { const r = box.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; };
 function preview(a, b) {
   // โหมดจอคอม ใช้เครื่องมือของคอม (คอมตอบกลับมาว่าจุดที่แตะเขียนได้) โหมดกระดาน ใช้เครื่องมือบน iPad
-  const s = full ? inkStyle : { t: tool, c: color, w: +$("#size").value * (tool === "hi" ? 4 : tool === "erase" ? 5 : 1) * .8 * devicePixelRatio / ink.width };
+  const s = full ? stroke.style : { t: tool, c: color, w: +$("#size").value * (tool === "hi" ? 4 : tool === "erase" ? 5 : 1) * .8 * devicePixelRatio / ink.width };
   if (!s) return;
   cx.lineCap = cx.lineJoin = "round"; cx.globalAlpha = s.t === "hi" ? .35 : 1;
-  cx.strokeStyle = s.t === "erase" ? "#8888" : s.c; cx.lineWidth = s.w * ink.width;
+  cx.strokeStyle = s.t === "erase" ? "#8888" : s.c; cx.lineWidth = Math.max(1, s.w * ink.width);
   cx.beginPath(); cx.moveTo(a[0] * ink.width, a[1] * ink.height); cx.lineTo(b[0] * ink.width, b[1] * ink.height); cx.stroke();
 }
+const within = (p, r) => !!r && p[0] >= r[0] && p[0] <= r[0] + r[2] && p[1] >= r[1] && p[1] <= r[1] + r[3];
+const styleAt = (p) => (info && within(p, info.stage) && !within(p, info.skip) ? info.ink : null);
 const fingers = new Map();
 const mid = () => { const v = [...fingers.values()]; return [(v[0][0] + v[1][0]) / 2, (v[0][1] + v[1][1]) / 2]; };
 function release() { if (!stroke) return; stroke = null; lastInk = Date.now(); send({ a: full ? "up" : "end" }); }
@@ -169,7 +171,9 @@ box.onpointerdown = (e) => {
   if (e.pointerType === "pen") pen = true;
   if (stroke || (pen && e.pointerType === "touch")) return; // ใช้ Pencil แล้ว ไม่รับฝ่ามือ
   box.setPointerCapture(e.pointerId);
-  inkStyle = null; stroke = { id: e.pointerId, last: point(e) };
+  const first = point(e);
+  stroke = { id: e.pointerId, last: first, style: styleAt(first) };
+  preview(first, first); // จุดแรกขึ้นทันที
   send(full ? { a: "down", p: stroke.last } : { a: "begin", t: tool, c: color, w: +$("#size").value, p: stroke.last });
 };
 box.onpointermove = (e) => {
@@ -224,7 +228,7 @@ $("#mode").onclick = () => {
 $("#type").onclick = () => { const text = prompt("พิมพ์ข้อความ (แตะช่องบนจอคอมก่อน)"); if (text) send({ a: "type", text }); };
 $("#enter").onclick = () => send({ a: "type", text: "", enter: true });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !video) connect(); });
-setInterval(() => { if (video && !full && !stroke) send({ a: "state" }); }, 2000);
+setInterval(() => { if (!stroke && !queue.length && !document.hidden) send({ a: !full && video ? "state" : "ink" }); }, 1200);
 fit(); send({ a: "state" }); frames(); connect();
 </script>
 </body>

@@ -42,13 +42,14 @@ module.exports = function setupRemote(win) {
       input(target, "mouseMove", m.p);
       input(target, "mouseDown", m.p, { button: "left", clickCount: 1 });
       hold();
-      const [w, h] = win.getContentSize();
-      return call({ a: "inkat", x: unit(m.p[0]) * (w - 1), y: unit(m.p[1]) * (h - 1) });
+      return {};
     } else if (m.a === "drag" && target && Array.isArray(m.pts)) {
       hold();
       for (const q of m.pts.filter(Array.isArray)) { target.last = q; input(target, "mouseMove", q, { button: "left", modifiers: ["leftButtonDown"] }); }
     } else if (m.a === "up" && target) {
       drop();
+      await new Promise((ok) => setTimeout(ok, 60)); // รอให้การคลิกมีผลก่อน แล้วบอกเครื่องมือปัจจุบัน
+      return call({ a: "ink" });
     } else if (m.a === "wheel" && Array.isArray(m.p)) {
       const t = await locate(m.p), [w, h] = win.getContentSize();
       input(t, "mouseWheel", m.p, { deltaX: Math.round((+m.dx || 0) * w), deltaY: Math.round((+m.dy || 0) * h), canScroll: true });
