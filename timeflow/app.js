@@ -937,7 +937,7 @@ async function requestRoster(){
   if(note.isConnected)setButton(retry,false);
  }
 }
-const toolLabels={reloadoptions:'โหลดค่าตั้งใหม่จากเครื่อง',enrollcard:'เริ่มลงทะเบียนบัตร',enrollfp:'เริ่มลงทะเบียนนิ้ว',enrollface:'เริ่มลงทะเบียนใบหน้า',sendnew:'ขอรายการใหม่',auditday:'เทียบจำนวนสแกน',resync:'ขอซิงก์เวลาและข้อมูล',clearlog:'ลบบันทึกเวลาทั้งหมดในเครื่อง',revokeadmin:'ถอนสิทธิ์ผู้ดูแลเครื่อง'};
+const toolLabels={reloadoptions:'โหลดค่าตั้งใหม่จากเครื่อง',enrollcard:'เริ่มลงทะเบียนบัตร',enrollfp:'เริ่มลงทะเบียนนิ้ว',enrollface:'เริ่มลงทะเบียนใบหน้า',sendnew:'ขอรายการใหม่',auditday:'เทียบจำนวนสแกน',resync:'ขอซิงก์เวลาและข้อมูล',clearlog:'ลบบันทึกเวลาทั้งหมดในเครื่อง',revokeadmin:'ถอนสิทธิ์ผู้ดูแลเครื่อง',server:'เปลี่ยน Server Address'};
 function toolButton(kind,pin=''){
  return btn('remoteTool',toolLabels[kind],kind==='enrollfp'?'finger':kind==='enrollface'?'user':'refresh','quiet','data-kind="'+kind+'" data-pin="'+e(pin)+'"');
 }
@@ -984,6 +984,8 @@ async function remoteTool({kind,pin}){
    fields+='<label for="f-pin">ผู้ดูแลที่จะถอนสิทธิ์</label><select id="f-pin" name="pin" required>'+admins.map(x=>'<option value="'+e(x.pin)+'">'+e(x.pin+' · '+(x.name||'ไม่มีชื่อ'))+'</option>').join('')+'</select><input type="hidden" name="snapshot" value="'+roster.snapshot+'">'+
     (admins.length===1?'<p class="warning">นี่คือผู้ดูแลคนเดียวของเครื่อง หลังถอนสิทธิ์ <strong>ใครก็เข้าเมนูเครื่องได้</strong> รวมถึงลบข้อมูลทั้งหมด</p>':'')+
     '<p>ผู้ใช้จะกลายเป็นผู้ใช้ทั่วไป ตรวจชื่อ บัตร และรหัสผ่านบนเครื่องหลังดำเนินการ</p><label class="option"><input type="checkbox" required>เข้าใจผลและต้องการถอนสิทธิ์</label>';
+ }else if(kind==='server'){
+   fields+='<p class="warning">ถ้าเครื่องรับค่าผิด เครื่องจะหลุดจากระบบและ<strong>แก้จากระยะไกลไม่ได้</strong> ควรส่งเมื่อมีคนไปแก้ที่เครื่องได้</p><p>เมื่อเครื่องตอบรับ ระบบจะสั่งรีสตาร์ตต่อ คำสั่งรอส่ง 2 นาที ตรวจสถานะออนไลน์หลังจากนั้น</p><label for="f-target">ปลายทาง</label><select id="f-target" name="target" required><option value="">เลือกปลายทาง</option><option value="relay">ที่อยู่ใหม่ (ไม่ขึ้นกับ IP โรงเรียน)</option><option value="direct">ที่อยู่เดิม (Supabase)</option></select>';
  }else if(kind==='auditday'){
    fields+=field('วันที่ตรวจสอบ','day',today(),'date','required min="'+c.since+'" max="'+today()+'"')+'<p>เปรียบเทียบจำนวนรายการทั้งวันกับข้อมูลที่รับแล้ว จำนวนเท่ากันยังไม่ยืนยันว่าครบทุกคน</p>';
  }else if(kind==='reloadoptions'){
@@ -1017,7 +1019,7 @@ async function mbPage({index}){
  if(['2','12','13'].includes(index))tools+=deviceHealth(c);
  if(index==='9'||index==='12')tools+=localTest(index);
  if(index==='5'&&c.enabled)tools+='<div class="buttons">'+btn('scanInfo','อ่านข้อมูลเครื่องใหม่','refresh','quiet')+btn('mbPage','อ่านรายชื่อจากเครื่อง','users','quiet','data-index="0"')+toolButton('clearlog')+toolButton('revokeadmin')+scanBtn('inspect','ติดตามคำสั่ง',sn)+'</div>';
- if(index==='2')tools+=scanBtn('configure','การรับข้อมูลของ TimeFlow',sn);
+ if(index==='2')tools+=scanBtn('configure','การรับข้อมูลของ TimeFlow',sn)+(c.enabled?toolButton('server'):'');
  if(['2','3','5','8','10','11','12','13'].includes(index)){
   tools+='<div class="buttons">'+(['2','3','12'].includes(index)?toolButton('resync'):'')+toolButton('sendnew')+toolButton('auditday')+'</div>';
  }
