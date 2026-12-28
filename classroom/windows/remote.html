@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>X-Stage Board · รีโมต</title>
+<style>
+*{box-sizing:border-box;margin:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{font:16px system-ui,"Sarabun",sans-serif;background:#17213a;color:#fff;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+nav{display:flex;gap:6px;padding:6px;overflow-x:auto;align-items:center;flex:none}
+button{font:inherit;color:#fff;background:#2b3757;border:0;border-radius:10px;padding:9px 13px;white-space:nowrap;touch-action:manipulation}
+button.on{background:#4f5bd5}
+.sw{width:34px;height:34px;padding:0;border-radius:50%;border:3px solid transparent;flex:none}
+.sw.on{border-color:#fff;box-shadow:0 0 0 2px #4f5bd5}
+input[type=range]{width:110px;flex:none}
+main{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
+#box{position:relative;touch-action:none;background:#fff}
+#box img,#box canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#msg{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:#b91c1c;padding:6px 14px;border-radius:8px}
+#panel{position:absolute;top:0;right:0;bottom:0;width:min(340px,90vw);background:#1f2a48;overflow:auto;padding:10px;box-shadow:-8px 0 24px #0008}
+.r{display:flex;gap:8px;align-items:center;padding:5px 0}
+.r span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r b{min-width:36px;text-align:right}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<nav id="tools">
+  <button data-t="pen" class="on">ปากกา</button><button data-t="hi">เน้นคำ</button><button data-t="erase">ยางลบ</button>
+  <span id="colors" style="display:flex;gap:6px"></span>
+  <input type="range" id="size" min="2" max="40" value="5" aria-label="ขนาดเส้น">
+</nav>
+<main>
+  <div id="box"><img id="frame" alt=""><canvas id="ink"></canvas></div>
+  <div id="msg" hidden></div>
+  <aside id="panel" hidden><div class="r"><button id="kg" class="on">กลุ่ม</button><button id="kn">รายคน</button><span></span><button id="pclose">ปิด</button></div><div id="list"></div></aside>
+</main>
+<nav>
+  <button data-a="undo">ย้อน</button><button data-a="redo">ทำซ้ำ</button><button data-a="clear">ล้างหน้า</button>
+  <button data-a="prev">◀</button><span id="pno">1/1</span><button data-a="next">▶</button>
+  <button data-a="spin">สุ่มวงล้อ</button><button data-a="close">ปิดหน้าต่าง</button><button id="scores">คะแนน</button>
+</nav>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s), box = $("#box"), img = $("#frame"), ink = $("#ink"), cx = ink.getContext("2d");
+let tool = "pen", color = "#e5322d", stroke = null, pen = false, queue = [], busy = false, ratio = 16 / 9, kind = "g", state = null, lastInk = 0;
+
+function note(text) { $("#msg").textContent = text; $("#msg").hidden = !text; }
+function fit() {
+  const m = $("main"), w = Math.min(m.clientWidth, m.clientHeight * ratio);
+  box.style.width = w + "px"; box.style.height = w / ratio + "px";
+  ink.width = w * devicePixelRatio; ink.height = (w / ratio) * devicePixelRatio;
+}
+addEventListener("resize", fit);
+
+// ส่งคำสั่งทีละชุดตามลำดับ จุดที่ค้างระหว่างรอจะรวมไปในชุดเดียว
+function send(msg) {
+  const last = queue[queue.length - 1];
+  if (msg.a === "move" && last && last.a === "move") last.pts.push(...msg.pts); else queue.push(msg);
+  pump();
+}
+async function pump() {
+  if (busy || !queue.length) return;
+  busy = true;
+  const msg = queue.shift();
+  try {
+    const res = await fetch("cmd", { method: "POST", body: JSON.stringify(msg) });
+    if (!res.ok) throw new Error();
+    const out = await res.json();
+    if (out.page) { state = out; $("#pno").textContent = out.page; if (!$("#panel").hidden) drawList(); }
+    note("");
+  } catch (e) { note("ติดต่อคอมไม่ได้ ตรวจ Wi-Fi หรือสแกน QR ใหม่"); }
+  busy = false; pump();
+}
+
+async function frames() {
+  for (;;) {
+    try {
+      const res = await fetch("frame");
+      if (res.status === 404) throw new Error();
+      if (res.status === 200) {
+        const url = URL.createObjectURL(await res.blob()), old = img.src;
+        await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
+        if (old) URL.revokeObjectURL(old);
+        const r = img.naturalWidth / img.naturalHeight;
+        if (Math.abs(r - ratio) > .01) { ratio = r; fit(); }
+        if (!stroke && !queue.length && Date.now() - lastInk > 500) cx.clearRect(0, 0, ink.width, ink.height);
+      }
+      note("");
+    } catch (e) { note("ติดต่อคอมไม่ได้ ตรวจ Wi-Fi หรือสแกน QR ใหม่"); await new Promise((ok) => setTimeout(ok, 1500)); }
+    await new Promise((ok) => setTimeout(ok, document.hidden ? 1500 : 150));
+  }
+}
+
+const point = (e) => { const r = box.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; };
+function preview(a, b) {
+  const k = devicePixelRatio, w = +$("#size").value;
+  cx.lineCap = cx.lineJoin = "round"; cx.globalAlpha = tool === "hi" ? .35 : 1;
+  cx.strokeStyle = tool === "erase" ? "#8888" : color; cx.lineWidth = w * (tool === "hi" ? 4 : tool === "erase" ? 5 : 1) * k * .8;
+  cx.beginPath(); cx.moveTo(a[0] * ink.width, a[1] * ink.height); cx.lineTo(b[0] * ink.width, b[1] * ink.height); cx.stroke();
+}
+box.onpointerdown = (e) => {
+  if (e.pointerType === "pen") pen = true;
+  if (stroke || (pen && e.pointerType === "touch")) return; // ใช้ Pencil แล้ว ไม่รับฝ่ามือ
+  box.setPointerCapture(e.pointerId);
+  stroke = { id: e.pointerId, last: point(e) };
+  send({ a: "begin", t: tool, c: color, w: +$("#size").value, p: stroke.last });
+};
+box.onpointermove = (e) => {
+  if (!stroke || e.pointerId !== stroke.id) return;
+  const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+  const pts = (list.length ? list : [e]).map(point);
+  for (const p of pts) { preview(stroke.last, p); stroke.last = p; }
+  send({ a: "move", pts });
+};
+box.onpointerup = box.onpointercancel = (e) => {
+  if (!stroke || e.pointerId !== stroke.id) return;
+  stroke = null; lastInk = Date.now(); send({ a: "end" });
+};
+document.addEventListener("touchmove", (e) => { if (!e.target.closest("nav,#panel")) e.preventDefault(); }, { passive: false });
+
+const setOn = (list, hit) => list.forEach((b) => b.classList.toggle("on", b === hit));
+document.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { tool = b.dataset.t; setOn(document.querySelectorAll("[data-t]"), b); }));
+["#e5322d", "#111111", "#1457d9", "#168a45", "#f59f00", "#9333ea", "#ffffff"].forEach((c, i) => {
+  const b = document.createElement("button"); b.className = "sw" + (i ? "" : " on"); b.style.background = c; b.ariaLabel = "สี " + c;
+  b.onclick = () => { color = c; setOn(document.querySelectorAll(".sw"), b); if (tool === "erase") document.querySelector('[data-t="pen"]').click(); };
+  $("#colors").append(b);
+});
+document.querySelectorAll("[data-a]").forEach((b) => (b.onclick = () => {
+  if (b.dataset.a === "clear" && !confirm("ล้างลายเส้นหน้านี้ทั้งหมด?")) return;
+  cx.clearRect(0, 0, ink.width, ink.height); send({ a: b.dataset.a });
+}));
+function drawList() {
+  if (!state) return;
+  $("#list").replaceChildren(...(kind === "g" ? state.groups : state.students).map((x, i) => {
+    const row = document.createElement("div"); row.className = "r";
+    const name = document.createElement("span"), score = document.createElement("b");
+    name.textContent = x.name; score.textContent = x.p;
+    const btn = (label, n) => { const b = document.createElement("button"); b.textContent = label; b.onclick = () => send({ a: "score", kind, i, n }); return b; };
+    row.append(name, btn("−", -1), score, btn("+", 1));
+    return row;
+  }));
+}
+$("#scores").onclick = () => { $("#panel").hidden = !$("#panel").hidden; send({ a: "state" }); drawList(); };
+$("#pclose").onclick = () => ($("#panel").hidden = true);
+for (const [id, k] of [["#kg", "g"], ["#kn", "n"]]) $(id).onclick = () => { kind = k; setOn([$("#kg"), $("#kn")], $(id)); drawList(); };
+fit(); send({ a: "state" }); frames();
+</script>
+</body>
+</html>

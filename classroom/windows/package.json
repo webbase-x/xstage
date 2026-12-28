@@ -1,7 +1,7 @@
 {
   "name": "xstage-classroom",
   "productName": "X-Stage Board",
-  "version": "3.8.0",
+  "version": "3.9.0",
   "description": "X-Stage classroom board tools",
   "author": "webbase-x",
   "main": "main.js",
@@ -20,6 +20,8 @@
       "main.js",
       "preload.js",
       "updater.js",
+      "remote.js",
+      "remote.html",
       "index.html",
       "vendor/**"
     ],
@@ -47,6 +49,7 @@
     }
   },
   "dependencies": {
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "qrcode": "^1.5.4"
   }
 }

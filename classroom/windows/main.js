@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain, Menu, session, shell } = require("electron");
 const setupUpdater = require("./updater");
+const setupRemote = require("./remote");
 const path = require("path");
 const isWeb = (u) => /^https?:\/\//i.test(u) || u === "about:blank";
 
@@ -32,6 +33,7 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   const win = new BrowserWindow({ width: 1366, height: 768, title: "X-Stage Board", webPreferences: { webviewTag: true, preload: path.join(__dirname, "preload.js") } });
   const checkUpdate = setupUpdater(win);
+  setupRemote(win);
   ipcMain.on("xstage-check-update", (event) => { if (event.sender === win.webContents) checkUpdate(true); });
   win.webContents.once("did-finish-load", () => setTimeout(() => checkUpdate(false), 5000));
   // ตั้งหลังสร้างหน้าต่างแล้ว ถ้าตั้งใน web-contents-created ค่าจะไม่ถูกใช้
