@@ -111,7 +111,7 @@
       features:["เขียน เน้นคำ วาดรูปทรง บนเว็บ ไฟล์ หรือกระดาน","วงล้อสุ่ม คะแนนกับเส้นชัย และจับเวลา","เปิด PDF, Word, Excel, รูป, เสียง และวิดีโอ","ตรวจรุ่นใหม่เมื่อเปิดโปรแกรม และถามก่อนอัปเดต"],
       hero:"กระดานหน้าชั้นในแอปเดียว",blurb:"เขียนจอ · วงล้อ · คะแนน",preview:"BOARD · WINDOWS",
       type:"manifest",manifest:"https://api.github.com/repos/webbase-x/xstage/releases/tags/xstage-board-stable",
-      secondary:{label:"ใช้แบบเว็บไม่ต้องติดตั้ง",url:"./classroom/"},
+      secondary:{label:"ใช้แบบเว็บไม่ต้องติดตั้ง",url:"./notes/"},
       note:"Windows 10/11 x64 · ตัวติดตั้งยังไม่ลงลายเซ็นดิจิทัล Windows SmartScreen อาจเตือน · รายชื่อและคะแนนเก็บในเครื่อง",
       fallback:"กำลังสร้างตัวติดตั้ง Windows"
     },

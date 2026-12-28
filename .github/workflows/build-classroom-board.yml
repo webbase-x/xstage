@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "classroom/**"
+      - "notes/**"
       - ".github/workflows/build-classroom-board.yml"
 
 permissions:
@@ -20,7 +20,7 @@ jobs:
     defaults:
       run:
         shell: pwsh
-        working-directory: classroom/windows
+        working-directory: notes/windows
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
