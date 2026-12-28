@@ -229,7 +229,7 @@ body.clean #tools{display:none}
     </div>
     <div class="pane" data-pane="fav" hidden>
       <h3>รายการโปรด (บุ๊กมาร์ก)</h3><div id="favs"></div>
-      <h3>ประวัติการใช้งาน</h3><div class="row"><button id="hcsv">ส่งออก CSV</button><button id="hclear">ล้างประวัติ</button></div><div id="hlist"></div>
+      <h3>ประวัติการใช้งาน</h3><div class="row"><button id="hcsv">ส่งออก CSV</button><select id="hclear" aria-label="ล้างประวัติ"><option value="">ล้างประวัติ…</option><option value="15">15 นาทีล่าสุด</option><option value="30">30 นาทีล่าสุด</option><option value="60">1 ชั่วโมงล่าสุด</option><option value="1440">24 ชั่วโมงล่าสุด</option><option value="10080">7 วันล่าสุด</option><option value="0">ทั้งหมด</option></select></div><div id="hlist"></div>
     </div>
     <div class="pane" data-pane="setup" hidden>
       <p>พิมพ์หรือวางรายชื่อ บรรทัดละ 1 คน เรียงตามเลขที่</p>
@@ -257,7 +257,7 @@ body.clean #tools{display:none}
 <button id="show" hidden>แสดงเมนู</button>
 <dialog id="ask"><form method="dialog"><div class="row"><input type="text" id="atext" aria-label="ข้อความ" placeholder="พิมพ์ข้อความ" autocomplete="off"></div><div class="row"><button class="primary" value="ok">ตกลง</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.6.0</p>
+  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.7.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และประวัติ เก็บในเครื่องนี้เท่านั้น<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -587,7 +587,11 @@ $("#star").onclick=async()=>{const f=curFile;
   else{if(!safeUrl(current))return alert("เปิดหน้าเว็บหรือไฟล์ก่อน จึงเก็บเป็นรายการโปรดได้");const i=N.fav.findIndex(x=>x.url===current);
     if(i>=0)N.fav.splice(i,1);else N.fav.unshift({text:pageTitle(current),url:current})}
   navKeep();navRender()};
-$("#hclear").onclick=()=>{if(confirm("ล้างประวัติการใช้งานทั้งหมด? (รายการโปรดไม่ถูกลบ)")){N.log=[];navKeep();navRender();fstore("readonly",st=>st.getAllKeys()).then(ks=>fstore("readwrite",st=>{ks.filter(k=>!favFile(k)).forEach(k=>st.delete(k))})).catch(()=>{})}};
+$("#hclear").onchange=e=>{const sel=e.target,v=sel.value,label=sel.options[sel.selectedIndex].text;sel.value="";if(v==="")return;
+  if(!confirm("ล้างประวัติ "+label+"? (รายการโปรดไม่ถูกลบ)"))return;
+  const from=+v?Date.now()-v*6e4:0;N.log=N.log.filter(x=>x.t<from);navKeep();navRender();
+  /* ลบสำเนาไฟล์ที่ไม่เหลือในประวัติหรือรายการโปรดแล้ว */
+  fstore("readonly",st=>st.getAllKeys()).then(ks=>fstore("readwrite",st=>{ks.filter(k=>!favFile(k)&&!N.log.some(x=>x.fid===k)).forEach(k=>st.delete(k))})).catch(()=>{})};
 $("#hcsv").onclick=()=>{const q=v=>{v=String(v||"");if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
   download("history.csv",new Blob(["\ufeff"+[["เวลา","รายการ","ลิงก์"],...N.log.map(x=>[new Date(x.t).toLocaleString("th-TH"),x.text,x.url])].map(r=>r.map(q).join(",")).join("\r\n")],{type:"text/csv"}))};
 
