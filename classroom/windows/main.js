@@ -22,7 +22,7 @@ app.on("web-contents-created", (_e, contents) => {
     contents.on("will-navigate", (event, url) => { if (!isWeb(url)) event.preventDefault(); });
   } else {
     contents.setWindowOpenHandler(({ url }) => {
-      if (isWeb(url)) shell.openExternal(url);
+      if (isWeb(url) || url === "ms-settings-connectabledevices:devicepicker") shell.openExternal(url);
       return { action: "deny" };
     });
     contents.on("will-navigate", (event) => event.preventDefault());
