@@ -465,3 +465,15 @@ button.att-tile:disabled {opacity:1;cursor:default}
 .notice-go{font-size:26px;color:var(--muted)}
 .notification-card{grid-template-columns:38px 1fr 14px!important}
 .topbar-bell.push-on svg,.att-push.push-on>svg{color:#d92d20}
+.ui-confirm{width:min(92vw,400px);padding:24px 22px 18px;border:0;border-top:6px solid #105998;border-radius:20px;background:#fff;color:#172033;text-align:center;box-shadow:0 24px 60px rgba(16,59,115,.35)}
+.ui-confirm::backdrop{background:rgba(9,30,66,.55);backdrop-filter:blur(3px)}
+.ui-confirm[open]{animation:ui-confirm-in .18s ease-out}
+@keyframes ui-confirm-in{from{opacity:0;transform:translateY(10px) scale(.96)}}
+.ui-confirm-icon{width:54px;height:54px;margin:0 auto 10px;border-radius:50%;background:#e7f4ff;color:#105998;font-size:28px;font-weight:800;line-height:54px}
+.ui-confirm h3{margin:0 0 8px;font-size:20px;color:#103b73}
+.ui-confirm p{margin:0;padding:12px 14px;border-radius:12px;background:#f5f8fc;text-align:left;white-space:pre-line;overflow-wrap:anywhere;font-size:15.5px;line-height:1.6}
+.ui-confirm-actions{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:18px}
+.ui-confirm-actions button{width:100%;justify-content:center}
+.ui-confirm.danger{border-top-color:#d92d20}
+.ui-confirm.danger .ui-confirm-icon{background:#fee4e2;color:#b42318}
+.ui-confirm.danger .primary-btn{background:#b42318;border-color:#b42318;color:#fff}

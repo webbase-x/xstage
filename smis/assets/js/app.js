@@ -1,5 +1,5 @@
 import { supabase, clearLaoAuthSession } from "./supabase.js?v=20261226-1";
-import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.60";
+import { APP_VERSION, APP_VERSION_LABEL } from "./version.js?v=0.21.61";
 
 const state={session:null,user:null,profile:null,memberships:[],currentMembership:null,organizations:[],schools:[],adminSchools:[],adminSchool:null,orgSchools:[],notifications:[],pendingInvitation:null,schoolSetup:null,lecPreview:null,lecImporting:false,studentDirectory:null,studentFilters:{search:"",year_be:null,term_no:null,grade_level:"",classroom:"",presence:""},personnelDirectory:null,personnelFilters:{search:"",personnel_type:"",status:"active"},personnelWork:{can_review:false,can_manage_intake:false,can_assign_authority:false,pending_join_requests:0},academicData:null,academicYearId:null,academicFilters:{grade_label:"",program_id:""},academicPreset:null,academicPresetGrade:"",academicTermId:null,academicWork:{can_manage:false,pending_teaching_workloads:0,my_returned_workloads:0,attention_count:0},teachingWorkloadData:null,teachingWorkloadPersonnelId:null,teachingWorkloadStatus:"",timetableData:null,timetableTermId:null,timetableVersionId:null,timetableViewMode:"overview",timetableAxisMode:"day-columns",timetableSidebarTab:"activities",timetableClassId:null,timetablePersonnelId:null,timetableGradeCodes:[],timetableGradeCode:null,timetableDayNo:1,timetableDraft:null,timetableBlockedSlots:[],timetableDirty:false,timetableEditRevision:0,timetableAutosaveInFlight:false,timetableAutosaveQueued:false,installPrompt:null,pwaInstalled:false,classProgramEditMode:false,classStageFilter:"",subjectEditMode:false,subjectCopyYearId:"",subjectCatalogScope:"core",subjectProgramId:"",subjectSetupTab:"target",subjectWorkspaceView:"selected",subjectMainView:"manage",subjectBoardExpanded:true,curriculumMatrixRows:[],curriculumMatrixCells:[],curriculumMatrixError:"",subjectBoardLoadingKey:"",subjectBoardLoadFailedKey:"",subjectParallelSelectionMode:false,subjectPendingTimeOpenId:null,subjectWorkspaceData:null,subjectWorkspaceCache:new Map(),subjectPresetCache:new Map(),centralTimeTemplatesCache:new Map(),subjectContextLoadId:0,curriculumReadiness:null,subjectReadiness:null,academicTimeline:null,assessmentData:null,assessmentYearId:null,assessmentTermId:null,courseCurriculumData:null,courseCurriculumYearId:null,subjectGroupData:null,subjectGroupYearId:null,homeroomAssignmentYearId:null,homeroomStageFilter:"",workAuthorityAccess:{can_view:false,can_delegate_any:false,is_school_admin:false},routeRenderId:0,isPlatformAdmin:false,viewMode:"user",reauthenticating:false};
 
@@ -367,6 +367,24 @@ function bindPullToRefresh(){
 }
 
 
+// กล่องยืนยันตามธีมแอป (ย่อหน้าแรกเป็นหัวข้อ)
+function uiConfirm(message,{ok="ตกลง",danger=false}={}){
+  return new Promise(resolve=>{
+    const parts=String(message).split("\n\n"),first=parts.shift();
+    const title=first.length<=60?first:"ยืนยันการทำรายการ",body=(first.length<=60?parts:[first,...parts]).join("\n\n");
+    const d=document.createElement("dialog");
+    d.className="ui-confirm"+(danger?" danger":"");
+    d.innerHTML='<div class="ui-confirm-icon" aria-hidden="true">'+(danger?"!":"✓")+'</div><h3>'+esc(title)+'</h3>'+(body?'<p>'+esc(body)+'</p>':'')+
+      '<div class="ui-confirm-actions"><button type="button" class="secondary-btn" data-no>ยกเลิก</button><button type="button" class="primary-btn" data-yes>'+esc(ok)+'</button></div>';
+    let answer=false;
+    d.querySelector("[data-yes]").addEventListener("click",()=>{answer=true;d.close();});
+    d.querySelector("[data-no]").addEventListener("click",()=>d.close());
+    d.addEventListener("close",()=>{d.remove();resolve(answer);},{once:true});
+    document.body.appendChild(d);
+    d.showModal();
+    d.querySelector("[data-no]").focus();
+  });
+}
 function toast(message,type){
   const box=document.createElement("div");
   box.className="toast "+(type||"");
@@ -4898,7 +4916,7 @@ async function personnelRequestsHtml(){
     return '<article class="personnel-request-card" data-request-card="'+esc(r.id)+'">'+
       '<div class="personnel-request-head"><div><span class="request-waiting-dot"></span><div><strong>'+esc(r.full_name||"-")+'</strong><small>'+esc(r.email||"-")+' · ส่งเมื่อ '+esc(thaiDateTime(r.submitted_at))+'</small></div></div><span class="pill warning">รอตรวจสอบ</span></div>'+
       '<div class="request-compare-grid"><section><h4>ข้อมูลที่ผู้สมัครระบุ</h4><dl><div><dt>ประเภท</dt><dd>'+esc(personnelTypeLabel(r.personnel_type))+'</dd></div><div><dt>ตำแหน่ง</dt><dd>'+esc(r.position_title||"-")+'</dd></div><div><dt>วิทยฐานะ</dt><dd>'+esc(r.academic_standing||"-")+'</dd></div><div><dt>โทรศัพท์</dt><dd>'+esc(r.phone||"-")+'</dd></div>'+(r.applicant_note?'<div class="wide"><dt>หมายเหตุ</dt><dd>'+esc(r.applicant_note)+'</dd></div>':'')+'</dl></section>'+
-      '<form class="request-review-form" data-request-review="'+esc(r.id)+'"><h4>ข้อมูลที่จะบันทึกจริง</h4>'+
+      '<form class="request-review-form" autocomplete="off" data-request-review="'+esc(r.id)+'"><h4>ข้อมูลที่จะบันทึกจริง</h4>'+
         '<label class="field request-existing-match"><span>เชื่อมกับบุคลากรในทะเบียน</span><select name="existing_personnel_id">'+matchOptions+'</select><small>'+(match?"พบชื่อตรงกันในทะเบียน ตรวจอีกครั้งก่อนอนุมัติ":"ไม่พบชื่อที่ตรงกัน กรุณาเลือกชื่อจากรายการ")+'</small></label>'+
         '<div class="request-edit-grid">'+
           '<label class="field"><span>คำนำหน้า</span><input name="prefix" value="'+esc(value("prefix"))+'"></label>'+
@@ -4907,8 +4925,8 @@ async function personnelRequestsHtml(){
           '<label class="field"><span>ประเภท</span><select name="personnel_type">'+personnelTypeOptions(r.personnel_type&&r.personnel_type!=="other"?r.personnel_type:"teacher")+'</select></label>'+
           '<label class="field"><span>ตำแหน่ง</span><input name="position_title" value="'+esc(value("position_title"))+'"></label>'+
           '<label class="field"><span>วิทยฐานะ</span><input name="academic_standing" value="'+esc(value("academic_standing"))+'"></label>'+
-          '<label class="field"><span>เลขประจำตัวบุคลากร</span><input name="employee_no" placeholder="เว้นว่างได้"></label>'+
-          '<label class="field"><span>โทรศัพท์</span><input name="phone" value="'+esc(r.phone||"")+'"></label>'+
+          '<label class="field"><span>เลขประจำตัวบุคลากร</span><input name="employee_no" placeholder="เว้นว่างได้" autocomplete="off" readonly data-no-autofill></label>'+
+          '<label class="field"><span>โทรศัพท์</span><input name="phone" type="tel" value="'+esc(r.phone||"")+'" autocomplete="off" readonly data-no-autofill></label>'+
         '</div>'+
         '<div class="request-approve-row"><button class="primary-btn" type="submit">อนุมัติและเชื่อมบัญชี</button></div>'+
       '</form></div>'+
@@ -5308,8 +5326,8 @@ function bindPersonnel(){
   qa("[data-account-revoke]").forEach(btn=>btn.addEventListener("click",async()=>{
     const box=btn.closest("[data-account-box]"),mode=btn.dataset.accountRevoke;
     const who=box.dataset.name+(box.dataset.email?" ("+box.dataset.email+")":"");
-    if(!confirm((mode==="relink"?"ยกเลิกการเชื่อมบัญชีของ ":"ถอนสิทธิ์บัญชีของ ")+who+"?\n\nบัญชีนี้จะเข้าข้อมูลโรงเรียนไม่ได้ทันที "+
-      (mode==="relink"?"และคำขอจะกลับไปรออนุมัติใหม่":"และคำขอจะถูกปฏิเสธ")+"\nงานที่บัญชีนี้บันทึกไว้แล้วจะไม่ถูกลบ"))return;
+    if(!await uiConfirm((mode==="relink"?"ยกเลิกการเชื่อมบัญชีของ ":"ถอนสิทธิ์บัญชีของ ")+who+"?\n\nบัญชีนี้จะเข้าข้อมูลโรงเรียนไม่ได้ทันที "+
+      (mode==="relink"?"และคำขอจะกลับไปรออนุมัติใหม่":"และคำขอจะถูกปฏิเสธ")+"\nงานที่บัญชีนี้บันทึกไว้แล้วจะไม่ถูกลบ",{ok:mode==="relink"?"ยกเลิกการเชื่อม":"ถอนสิทธิ์",danger:true}))return;
     setBusy(btn,true,"กำลังดำเนินการ...");
     const res=await supabase.rpc("lao_revoke_personnel_account",{p_personnel_id:box.dataset.accountBox,p_mode:mode});
     if(res.error){setBusy(btn,false);toast(res.error.message,"error");return;}
@@ -5320,8 +5338,9 @@ function bindPersonnel(){
     if(d.deleted)location.hash="#/personnel/registry";else await renderRoute();
   }));
   q("[data-join-new-link]")?.addEventListener("click",async e=>{
-    if(!confirm("สร้างลิงก์ใหม่? ลิงก์เดิมที่ส่งไปแล้วจะใช้ไม่ได้"))return;
-    setBusy(e.currentTarget,true,"กำลังสร้าง...");
+    const linkBtn=e.currentTarget;
+    if(!await uiConfirm("สร้างลิงก์ใหม่? ลิงก์เดิมที่ส่งไปแล้วจะใช้ไม่ได้",{ok:"สร้างลิงก์ใหม่"}))return;
+    setBusy(linkBtn,true,"กำลังสร้าง...");
     const res=await supabase.rpc("lao_set_personnel_join_open",{p_school_id:currentSchool().id,p_is_active:true,p_days:Number(q("[data-join-days]")?.value||7),p_new_link:true});
     if(res.error){toast(res.error.message,"error");return;}
     toast("สร้างลิงก์ใหม่แล้ว","success");
@@ -5368,7 +5387,7 @@ function bindPersonnel(){
   const intakeToggle=q("[data-personnel-intake-toggle]");
   if(intakeToggle)intakeToggle.addEventListener("click",async()=>{
     const next=intakeToggle.dataset.next==="true";
-    if(!next&&!confirm("ปิดรับสมัครชั่วคราว? ลิงก์เดิมจะยังอยู่และคำขอที่รอตรวจสอบจะไม่ถูกลบ"))return;
+    if(!next&&!await uiConfirm("ปิดรับสมัครชั่วคราว? ลิงก์เดิมจะยังอยู่และคำขอที่รอตรวจสอบจะไม่ถูกลบ",{ok:"ปิดรับสมัคร"}))return;
     setBusy(intakeToggle,true,next?"กำลังเปิด...":"กำลังปิด...");
     const res=await supabase.rpc("lao_set_personnel_join_open",{p_school_id:currentSchool().id,p_is_active:next,p_days:Number(q("[data-join-days]")?.value||7)});
     setBusy(intakeToggle,false);
@@ -5399,14 +5418,15 @@ function bindPersonnel(){
       if(option.dataset[key])form.elements[name].value=option.dataset[key];
     });
   }));
+  qa("[data-no-autofill]").forEach(input=>["pointerdown","focus"].forEach(type=>input.addEventListener(type,()=>{input.readOnly=false;})));
   qa("[data-request-review]").forEach(reviewForm=>reviewForm.addEventListener("submit",async e=>{
     e.preventDefault();
     const fd=new FormData(reviewForm),btn=reviewForm.querySelector("button[type=submit]");
     const card=reviewForm.closest("[data-request-card]"),pick=reviewForm.elements.existing_personnel_id;
     const email=(card.querySelector(".personnel-request-head small")?.textContent||"").split(" · ")[0];
-    if(!confirm("ตรวจอีกครั้งก่อนอนุมัติ\n\nอีเมลผู้สมัคร: "+email+"\n"+(fd.get("existing_personnel_id")
+    if(!await uiConfirm("ตรวจอีกครั้งก่อนอนุมัติ\n\nอีเมลผู้สมัคร: "+email+"\n"+(fd.get("existing_personnel_id")
       ?"เชื่อมกับ: "+pick.options[pick.selectedIndex].text
-      :"ไม่ได้เลือกชื่อจากทะเบียน จะสร้างบุคลากรใหม่: "+fd.get("first_name_th")+" "+fd.get("last_name_th"))))return;
+      :"ไม่ได้เลือกชื่อจากทะเบียน จะสร้างบุคลากรใหม่: "+fd.get("first_name_th")+" "+fd.get("last_name_th")),{ok:"อนุมัติ"}))return;
     setBusy(btn,true,"กำลังอนุมัติ...");
     const res=await supabase.rpc("lao_review_personnel_join_request",{
       p_request_id:reviewForm.dataset.requestReview,
@@ -5434,7 +5454,7 @@ function bindPersonnel(){
     const card=btn.closest("[data-request-card]");
     const reason=String(q("[data-reject-reason]",card)&&q("[data-reject-reason]",card).value||"").trim();
     if(!reason){toast("กรุณาระบุเหตุผลก่อนกดไม่อนุมัติ","error");return;}
-    if(!confirm("ยืนยันไม่อนุมัติคำขอนี้?"))return;
+    if(!await uiConfirm("ยืนยันไม่อนุมัติคำขอนี้?",{ok:"ไม่อนุมัติ",danger:true}))return;
     setBusy(btn,true,"กำลังบันทึก...");
     const res=await supabase.rpc("lao_review_personnel_join_request",{
       p_request_id:btn.dataset.rejectPersonnelRequest,
@@ -5479,7 +5499,7 @@ function bindPersonnel(){
       e.preventDefault();
       const btn=authorityForm.querySelector("button[type=submit]");
       const code=codeSelect.value;
-      if(code==="personnel_head"&&!confirm("ยืนยันมอบหมายเป็นหัวหน้างานบุคลากร? ผู้ใช้นี้จะจัดการทะเบียน เปิด/ปิดรับสมัคร และตรวจคำขอได้"))return;
+      if(code==="personnel_head"&&!await uiConfirm("ยืนยันมอบหมายเป็นหัวหน้างานบุคลากร? ผู้ใช้นี้จะจัดการทะเบียน เปิด/ปิดรับสมัคร และตรวจคำขอได้",{ok:"มอบหมาย"}))return;
       setBusy(btn,true,"กำลังบันทึก...");
       const res=await supabase.rpc("lao_save_personnel_authority",{
         p_school_id:currentSchool().id,
@@ -5546,7 +5566,7 @@ function bindPersonnel(){
     renderRoute();
   }));
   qa("[data-homeroom-remove]").forEach(btn=>btn.addEventListener("click",async()=>{
-    if(!confirm("ยืนยันยกเลิกการมอบหมายรายการนี้?"))return;
+    if(!await uiConfirm("ยืนยันยกเลิกการมอบหมายรายการนี้?",{ok:"ยกเลิกการมอบหมาย",danger:true}))return;
     setBusy(btn,true,"...");
     const res=await supabase.rpc("lao_save_homeroom_assignment",{
       p_school_id:currentSchool().id,
