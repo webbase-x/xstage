@@ -107,6 +107,9 @@ aside.wide{position:fixed;inset:0;width:auto;z-index:20}
 aside.wide .pane{max-width:1100px;width:100%;margin:auto}
 aside.wide #wheel{width:min(90vw,calc(100vh - 260px))}
 .big{font-size:2rem;font-weight:800;text-align:center;min-height:1.5em;margin:2px 0}
+#wheel2{display:block;margin:4px auto;aspect-ratio:1;cursor:pointer;filter:drop-shadow(0 8px 16px #17213a30)}
+#wheels.pair{display:flex;gap:6px;align-items:center}#wheels.pair canvas{width:calc(50% - 3px)!important;min-width:0}#wheel2[hidden],#pwho[hidden]{display:none}
+aside.wide #wheels.pair canvas{width:min(48%,calc(100vh - 300px))!important}#words{width:100%;box-sizing:border-box;resize:vertical}
 #spin{font-size:1.1rem;padding:8px 36px;border-radius:999px}
 .lane{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;margin-bottom:8px}
 .lane .top{display:flex;align-items:center;gap:5px}
@@ -248,11 +251,12 @@ body.clean #tools{display:none}
     </nav>
     <div class="row" id="rooms"><select id="room" aria-label="ห้องเรียน"></select><button id="radd" title="เพิ่มห้อง" aria-label="เพิ่มห้อง">+</button><button id="rren" title="เปลี่ยนชื่อห้อง" aria-label="เปลี่ยนชื่อห้อง">✎</button><button id="rdel" title="ลบห้อง" aria-label="ลบห้อง">🗑</button></div>
     <div class="pane" data-pane="spin">
-      <div class="row"><select id="wmode"><option value="no">สุ่มเลขที่</option><option value="name">สุ่มชื่อ</option><option value="group">สุ่มกลุ่ม</option></select>
+      <div class="row"><select id="wmode"><option value="no">สุ่มเลขที่</option><option value="name">สุ่มชื่อ</option><option value="group">สุ่มกลุ่ม</option><option value="pair">วงล้อคู่</option></select><select id="pwho" aria-label="วงแรกสุ่มอะไร" hidden><option value="no">เลขที่</option><option value="name">ชื่อ</option><option value="group">กลุ่ม</option></select>
       <label><input type="checkbox" id="norep" checked> ไม่ซ้ำคนเดิม</label><button id="rspin">เริ่มรอบใหม่</button></div>
-      <canvas id="wheel" width="640" height="640" role="img" aria-label="วงล้อสุ่ม"></canvas>
+      <div id="wheels"><canvas id="wheel" width="640" height="640" role="img" aria-label="วงล้อสุ่ม"></canvas><canvas id="wheel2" width="640" height="640" role="img" aria-label="วงล้อคำหรือกิจกรรม" hidden></canvas></div>
       <div class="big" id="result" aria-live="polite"></div>
       <div class="row" style="justify-content:center"><button class="primary" id="spin">หมุนวงล้อ</button></div>
+      <div id="wbox" hidden><h3>คำ / กิจกรรม ของวงที่สอง</h3><textarea id="words" rows="5" placeholder="พิมพ์บรรทัดละ 1 รายการ เช่น&#10;อ่านคำ กา&#10;แต่งประโยค&#10;สะกดคำ"></textarea></div>
     </div>
     <div class="pane" data-pane="score" hidden>
       <div class="row"><button data-kind="g" class="on">รายกลุ่ม</button><button data-kind="s">รายคน</button><button id="sort" class="on" aria-pressed="true">เรียงตามคะแนน</button><button class="mask">ซ่อนคะแนน</button><button id="uscore">ย้อนคะแนน</button></div>
@@ -277,7 +281,7 @@ body.clean #tools{display:none}
       <p>ลากชื่อไปวางในกลุ่มอื่นได้</p>
       <div class="groups" id="gview"></div>
       <p>ข้อมูลเก็บในเบราว์เซอร์ของเครื่องนี้เท่านั้น</p>
-      <div class="row"><button id="backup">สำรองข้อมูล</button><button id="restore">กู้คืน</button><input type="file" id="file" accept=".json" hidden></div>
+      <div class="row"><button id="backup">สำรองข้อมูล</button><button id="restore">นำเข้าข้อมูล</button><small>ข้อมูลเก็บเฉพาะในเครื่องนี้ ย้ายไปเครื่องอื่นด้วยไฟล์สำรอง (ห้องเรียน รายชื่อ คะแนน คำในวงล้อคู่ ลิงก์โปรด)</small><input type="file" id="file" accept=".json" hidden></div>
     </div>
   </aside>
 </main>
@@ -298,7 +302,7 @@ body.clean #tools{display:none}
 <dialog id="clip"><form method="dialog"><h3>พบลิงก์ที่คัดลอกไว้</h3><p id="cliptext"></p><div class="row"><button class="primary" value="ok">▶ วางและเปิดเลย</button><button value="no">ไม่วาง</button></div></form></dialog>
 <dialog id="mv"><form method="dialog"><h3>ย้ายไปกลุ่ม</h3><div class="row" id="mvlist"></div><div class="row"><input type="text" id="mvnew" aria-label="ชื่อกลุ่มใหม่" placeholder="ชื่อกลุ่มใหม่" autocomplete="off" maxlength="40"></div><div class="row"><button class="primary" value="new">สร้างกลุ่มและย้าย</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.14.0</p>
+  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.15.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และประวัติ เก็บในเครื่องนี้เท่านั้น<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -319,7 +323,7 @@ body.clean #tools{display:none}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
 const KEY="xstage-class-v1",COL=["#e5484d","#f5a524","#30a46c","#0090ff","#8e4ec6","#e93d82","#12a594","#ad7f58","#6e56cf","#5b8c00"],RUN=["🐘","🐇","🐢","🐅","🐎","🐈","🐕","🐒","🦆","🐝"];
-const fresh=()=>({students:Array.from({length:20},(_,i)=>({name:"นักเรียนคนที่ "+(i+1),g:i%4,p:0})),groups:[0,0,0,0],goal:20,used:{no:[],name:[],group:[]}});
+const fresh=()=>({students:Array.from({length:20},(_,i)=>({name:"นักเรียนคนที่ "+(i+1),g:i%4,p:0})),groups:[0,0,0,0],goal:20,words:[],used:{no:[],name:[],group:[],word:[]}});
 function valid(d){return d&&Array.isArray(d.students)&&d.students.length&&Array.isArray(d.groups)&&d.groups.length&&d.students.every(s=>typeof s.name==="string"&&Number.isFinite(s.p)&&s.g>=0&&s.g<d.groups.length)&&d.groups.every(Number.isFinite)}
 let S=fresh();
 try{const d=JSON.parse(localStorage.getItem(KEY));if(valid(d))S={...fresh(),...d}}catch(e){}
@@ -822,25 +826,34 @@ $("#csv").onclick=()=>{const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;ret
 /* วงล้อ */
 const wc=$("#wheel"),w=wc.getContext("2d");
 let angle=0,spinning=false,picked=null;
-const wm=()=>$("#wmode").value;
+const isPair=()=>$("#wmode").value==="pair",wm=()=>isPair()?$("#pwho").value:$("#wmode").value;
+const w2=$("#wheel2").getContext("2d");let angle2=0,shown2=[];
+function words(){const all=(S.words||[]).map((label,i)=>({i,label}));if(!$("#norep").checked)return all;
+  const left=all.filter(x=>!(S.used.word||[]).includes(x.i));if(left.length)return left;S.used.word=[];return all}
 function items(){const m=wm(),all=m==="group"?S.groups.map((_,i)=>({i,label:"กลุ่ม "+(i+1)})):S.students.map((s,i)=>({i,label:m==="no"?String(i+1):s.name}));
   return $("#norep").checked?all.filter(x=>!S.used[m].includes(x.i)):all}
 let shown=[];
-function wheel(keepItems){if(!keepItems)shown=items();const n=shown.length,a=Math.PI*2/(n||1);w.clearRect(0,0,640,640);
-  if(!n){w.fillStyle="#14233b";w.font="36px Tahoma";w.textAlign="center";w.fillText("ครบทุกคนแล้ว กด เริ่มรอบใหม่",320,320);return}
-  shown.forEach((x,j)=>{const s=angle+j*a;w.beginPath();w.moveTo(320,320);w.arc(320,320,300,s,s+a);w.fillStyle=COL[(j===n-1&&n%10===1)?5:j%10];w.fill();
-    w.save();w.translate(320,320);w.rotate(s+a/2);w.fillStyle="#fff";w.textAlign="right";w.textBaseline="middle";w.font=`700 ${Math.max(13,Math.min(34,900/n))}px Tahoma`;w.fillText(x.label.length>16?x.label.slice(0,15)+"…":x.label,286,0);w.restore()});
-  w.beginPath();w.arc(320,320,34,0,7);w.fillStyle="#fff";w.fill();
-  w.beginPath();w.moveTo(582,320);w.lineTo(636,292);w.lineTo(636,348);w.fillStyle="#14233b";w.fill()}
-function lock(v){spinning=v;["#spin","#wmode","#norep","#rspin","#apply","#shuffle","#restore","#room","#radd","#rren","#rdel"].forEach(s=>$(s).disabled=v)}
-$("#spin").onclick=()=>{if(spinning)return;shown=items();const n=shown.length;if(!n)return wheel();
-  const k=Math.random()*n|0,a=Math.PI*2/n,from=angle%(Math.PI*2),target=Math.PI*2*6-(k+.15+Math.random()*.7)*a;
-  const m=wm(),t0=performance.now(),dur=3800;let last=-1;lock(true);$("#result").textContent="";
-  const step=t=>{const q=Math.max(0,Math.min(1,(t-t0)/dur));angle=from+(target-from)*(1-Math.pow(1-q,3));wheel(true);
-    const tick=Math.floor(angle/a);if(tick!==last){last=tick;beep(620,.04)}
-    if(q<1)return requestAnimationFrame(step);
-    lock(false);picked={m,i:shown[k].i};if($("#norep").checked){S.used[m].push(picked.i);keep()}
-    const label=m==="group"?shown[k].label:`เลขที่ ${picked.i+1}`+(m==="name"?` ${S.students[picked.i].name}`:"");
+function disc(c,list,ang,empty){const n=list.length,a=Math.PI*2/(n||1);c.clearRect(0,0,640,640);
+  if(!n){c.fillStyle="#14233b";c.font="36px Tahoma";c.textAlign="center";c.fillText(empty,320,320);return}
+  list.forEach((x,j)=>{const s=ang+j*a;c.beginPath();c.moveTo(320,320);c.arc(320,320,300,s,s+a);c.fillStyle=COL[(j===n-1&&n%10===1)?5:j%10];c.fill();
+    c.save();c.translate(320,320);c.rotate(s+a/2);c.fillStyle="#fff";c.textAlign="right";c.textBaseline="middle";c.font=`700 ${Math.max(13,Math.min(34,900/n))}px Tahoma`;c.fillText(x.label.length>16?x.label.slice(0,15)+"…":x.label,286,0);c.restore()});
+  c.beginPath();c.arc(320,320,34,0,7);c.fillStyle="#fff";c.fill();
+  c.beginPath();c.moveTo(582,320);c.lineTo(636,292);c.lineTo(636,348);c.fillStyle="#14233b";c.fill()}
+function wheel(keepItems){const p=isPair();$("#wheels").classList.toggle("pair",p);$("#wheel2").hidden=$("#pwho").hidden=$("#wbox").hidden=!p;
+  if(!keepItems){shown=items();if(p){shown2=words();if(document.activeElement!==$("#words"))$("#words").value=(S.words||[]).join("\n")}}
+  disc(w,shown,angle,"ครบทุกคนแล้ว กด เริ่มรอบใหม่");if(p)disc(w2,shown2,angle2,"พิมพ์คำด้านล่าง")}
+function lock(v){spinning=v;["#spin","#wmode","#pwho","#words","#norep","#rspin","#apply","#shuffle","#restore","#room","#radd","#rren","#rdel"].forEach(s=>$(s).disabled=v)}
+$("#spin").onclick=()=>{if(spinning)return;const p=isPair();shown=items();const n=shown.length;if(!n)return wheel();
+  if(p){shown2=words();if(!shown2.length){$("#words").focus();return alert("พิมพ์คำหรือกิจกรรมของวงที่สองก่อน (บรรทัดละ 1 รายการ)")}}
+  const plan=(count,from,turns)=>{const k=Math.random()*count|0,a=Math.PI*2/count;return{k,a,from:from%(Math.PI*2),to:Math.PI*2*turns-(k+.15+Math.random()*.7)*a}};
+  const one=plan(n,angle,6),two=p?plan(shown2.length,angle2,8):null;
+  const m=wm(),t0=performance.now(),dur=3800,long=p?4600:dur;let last=-1;lock(true);$("#result").textContent="";
+  const at=(x,t,d)=>{const q=Math.max(0,Math.min(1,(t-t0)/d));return x.from+(x.to-x.from)*(1-Math.pow(1-q,3))};
+  const step=t=>{angle=at(one,t,dur);if(two)angle2=at(two,t,long);wheel(true);
+    const tick=Math.floor(angle/one.a)+(two?Math.floor(angle2/two.a):0);if(tick!==last){last=tick;beep(620,.04)}
+    if(t-t0<long)return requestAnimationFrame(step);
+    const k=one.k;lock(false);picked={m,i:shown[k].i};if($("#norep").checked){S.used[m].push(picked.i);if(two)(S.used.word||(S.used.word=[])).push(shown2[two.k].i);keep()}
+    let label=m==="group"?shown[k].label:`เลขที่ ${picked.i+1}`+(m==="name"?` ${S.students[picked.i].name}`:"");if(two)label+=" → "+shown2[two.k].label;
     $("#result").textContent=$("#wname").textContent=label;log("สุ่มได้ "+label);fanfare();$("#pts").value=0;$("#win").showModal();$("#plus").focus()};
   requestAnimationFrame(step)};
 const pts=$("#pts"),bump=d=>{pts.value=(Math.round(+pts.value)||0)+d;beep(d>0?880:300,.05)};
@@ -848,9 +861,10 @@ $("#minus").onclick=()=>bump(-1);$("#plus").onclick=()=>bump(1);$("#pno0").oncli
 $("#pok").onclick=()=>{const n=Math.round(+pts.value)||0;$("#win").close();if(n&&picked)add(picked.m==="group"?"g":"s",picked.i,n)};
 pts.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("#pok").click()}};
 $("#win").onclose=()=>wheel();
-$("#wheel").onclick=()=>$("#spin").click();
-$("#wmode").onchange=$("#norep").onchange=()=>{$("#result").textContent="";wheel()};
-$("#rspin").onclick=()=>{S.used[wm()]=[];$("#result").textContent="";keep();wheel()};
+$("#wheel").onclick=$("#wheel2").onclick=()=>$("#spin").click();
+$("#words").oninput=e=>{S.words=e.target.value.split("\n").map(t=>t.trim().slice(0,80)).filter(Boolean).slice(0,60);S.used.word=[];keep();wheel()};
+$("#wmode").onchange=$("#pwho").onchange=$("#norep").onchange=()=>{$("#result").textContent="";wheel()};
+$("#rspin").onclick=()=>{S.used[wm()]=[];if(isPair())S.used.word=[];$("#result").textContent="";keep();wheel()};
 
 /* รายชื่อและกลุ่ม */
 function setup(){$("#names").value=S.students.map(s=>s.name).join("\n");$("#ng").value=S.groups.length;$("#goal").value=S.goal;
@@ -886,10 +900,12 @@ $("#apply").onclick=()=>{const names=$("#names").value.split("\n").map(s=>s.repl
   S.students=names.map((name,i)=>({name,g:old[i]?old[i].g%n:i%n,p:(old.find(s=>s.name===name)||{p:0}).p}));
   if(changed)regroup(n,false);S.used={no:[],name:[],group:[]};hist=[];refresh()};
 $("#shuffle").onclick=()=>{if(confirm("สุ่มจัดกลุ่มใหม่? คะแนนกลุ่มจะยังอยู่ตามเลขกลุ่ม")){regroup(ngv(),true);refresh()}};
-$("#backup").onclick=()=>(keep(),download("class-backup.json",new Blob([JSON.stringify(R)],{type:"application/json"})));
+$("#backup").onclick=()=>(keep(),download("class-backup.json",new Blob([JSON.stringify({...R,fav:N.fav.filter(x=>safeUrl(x.url))})],{type:"application/json"})));
 $("#restore").onclick=()=>$("#file").click();
-$("#file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const d=JSON.parse(await f.text()),clean=x=>{if(!valid(x)||x.groups.length>10)throw 0;return{...fresh(),...x,goal:Math.max(1,+x.goal||20),used:fresh().used}};
-  if(goodRooms(d)){R={cur:d.cur,list:d.list.map(x=>({name:x.name.slice(0,30),data:clean(x.data)}))};useRoom(R.cur)}else{S=clean(d);hist=[];refresh()}}catch(x){alert("ไฟล์สำรองไม่ถูกต้อง")}};
+$("#file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const d=JSON.parse(await f.text()),clean=x=>{if(!valid(x)||x.groups.length>10)throw 0;return{...fresh(),...x,goal:Math.max(1,+x.goal||20),used:fresh().used,words:Array.isArray(x.words)?x.words.filter(t=>typeof t==="string").slice(0,60):[]}};
+  if(goodRooms(d)){R={cur:d.cur,list:d.list.map(x=>({name:x.name.slice(0,30),data:clean(x.data)}))};useRoom(R.cur)}else{S=clean(d);hist=[];refresh()}
+  if(Array.isArray(d.fav)){d.fav.filter(x=>x&&safeUrl(x.url)&&typeof x.text==="string"&&!N.fav.some(y=>y.url===x.url)).forEach(x=>N.fav.push({text:x.text.slice(0,80),url:x.url,...(typeof x.g==="string"&&x.g?{g:x.g.slice(0,40)}:{})}));navKeep();navRender()}
+  alert("นำข้อมูลเข้าแล้ว")}catch(x){alert("ไฟล์สำรองไม่ถูกต้อง")}};
 
 /* จับเวลา */
 let total=60,left=60,timer=null,end=0;
