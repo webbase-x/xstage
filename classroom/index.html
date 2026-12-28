@@ -154,6 +154,8 @@ dialog{border:0;border-radius:22px;padding:24px 28px;text-align:center;box-shado
 dialog::backdrop{background:#161c3a99}
 dialog h2{font-size:3.2rem;margin:4px 0 14px}
 dialog .row{justify-content:center}
+#cliptext{max-width:min(70vw,420px);word-break:break-all}#clip h3,#mv h3{margin-top:0;text-align:center}#mvlist button.on{outline:2px solid var(--brand)}
+#favs details{margin-bottom:8px}#favs summary{display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;padding:6px 2px;list-style:none}#favs summary::-webkit-details-marker{display:none}#favs summary b{flex:1}#favs summary b::before{content:"▸ "}#favs details[open] summary b::before{content:"▾ "}
 .step{display:flex;gap:14px;justify-content:center;align-items:center;margin-bottom:16px}
 .step button{width:76px;height:76px;border-radius:50%;justify-content:center;font-size:2.4rem;font-weight:800}
 .step input{width:130px;height:76px;text-align:center;font-size:2.6rem;font-weight:800;border:2px solid var(--line);border-radius:16px}
@@ -198,7 +200,7 @@ body.clean #tools{display:none}
   <span class="brand" role="img" aria-label="X-Stage Board" title="X-Stage Board"><svg viewBox="0 0 40 40" width="38" height="38"><rect width="40" height="40" rx="10" fill="#4f46e5"/><rect x="7" y="9" width="26" height="19" rx="3" fill="#fff"/><path d="M14 13l12 11M26 13L14 24" stroke="#4f46e5" stroke-width="3.6" stroke-linecap="round"/><path d="M15 33l3-5M25 33l-3-5" stroke="#f5b62e" stroke-width="2.6" stroke-linecap="round"/></svg></span>
   <button id="paper" title="เลือกกระดาษ" aria-label="เลือกกระดาษ" aria-haspopup="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6a1 1 0 01-1-1V4a1 1 0 011-1zM14 3v5h5M8 12h8M8 16h8"/></svg></button>
   <span class="address"><input type="text" id="url" placeholder="พิมพ์ชื่อเว็บ เช่น google หรือ www.youtube.com" aria-label="ลิงก์"><button id="star" title="เก็บเป็นรายการโปรด" aria-label="เก็บเป็นรายการโปรด">☆</button><button id="go" title="เปิดลิงก์" aria-label="เปิดลิงก์"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></span>
-  <button id="openfile" class="primary" title="เปิดไฟล์" aria-label="เปิดไฟล์"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></button>
+  <button id="pasteplay" type="button" title="วางลิงก์ที่คัดลอกมาแล้วเปิดเลย" aria-label="วางลิงก์ที่คัดลอกมาแล้วเปิดเลย">📋</button><button id="openfile" class="primary" title="เปิดไฟล์" aria-label="เปิดไฟล์"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></button>
   <input type="file" id="pick" multiple hidden accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.html,.htm,image/*,audio/*,video/*">
   <span id="nav"><button id="back" aria-label="ย้อนกลับ" title="ย้อนกลับ" disabled>←</button><button id="fwd" aria-label="ไปข้างหน้า" title="ไปข้างหน้า" disabled>→</button><button id="reload" aria-label="โหลดใหม่" title="โหลดใหม่" hidden>⟳</button></span>
   <button id="rscreen" title="รีเซ็ตหน้าจอ" aria-label="รีเซ็ตหน้าจอ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 108-8 9 9 0 00-6 2.5L4 9M4 4v5h5"/></svg></button>
@@ -237,7 +239,7 @@ body.clean #tools{display:none}
   <div id="center">
     <div id="thumbs" aria-label="เลือกหน้า"><div id="thead"><select id="tsort" aria-label="เรียงหน้า"><option value="">เรียง…</option><option value="import">ลำดับนำเข้า</option><option value="name">ตามชื่อ</option></select><button type="button" id="tfold" title="ยุบแถบ" aria-label="ยุบแถบ">«</button></div><div id="tlist"></div></div>
   <button type="button" id="tthumbs">☰ หน้า</button>
-  <section id="stage"><div id="zoomer"><div id="bg"></div><iframe id="web" title="เนื้อหา"></iframe><div id="viewer" hidden></div><canvas id="cv"></canvas><div id="ecur" hidden></div></div><div id="drop" hidden>วางไฟล์ที่นี่เพื่อเปิด</div></section>
+  <section id="stage"><div id="zoomer"><div id="bg"></div><iframe id="web" title="เนื้อหา" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe><div id="viewer" hidden></div><canvas id="cv"></canvas><div id="ecur" hidden></div></div><div id="drop" hidden>วางไฟล์ที่นี่เพื่อเปิด</div></section>
   <div id="zoombar" role="group" aria-label="ย่อขยาย"><button id="zout" aria-label="ย่อ">−</button><button id="zval" title="กลับเป็น 100%">100%</button><button id="zin" aria-label="ขยาย">+</button></div>
   </div>
   <aside id="side">
@@ -293,8 +295,10 @@ body.clean #tools{display:none}
 </div>
 <button id="show" hidden>แสดงเมนู</button>
 <dialog id="ask"><form method="dialog"><div class="row"><input type="text" id="atext" aria-label="ข้อความ" placeholder="พิมพ์ข้อความ" autocomplete="off"></div><div class="row"><button class="primary" value="ok">ตกลง</button><button value="no">ยกเลิก</button></div></form></dialog>
+<dialog id="clip"><form method="dialog"><h3>พบลิงก์ที่คัดลอกไว้</h3><p id="cliptext"></p><div class="row"><button class="primary" value="ok">▶ วางและเปิดเลย</button><button value="no">ไม่วาง</button></div></form></dialog>
+<dialog id="mv"><form method="dialog"><h3>ย้ายไปกลุ่ม</h3><div class="row" id="mvlist"></div><div class="row"><input type="text" id="mvnew" aria-label="ชื่อกลุ่มใหม่" placeholder="ชื่อกลุ่มใหม่" autocomplete="off" maxlength="40"></div><div class="row"><button class="primary" value="new">สร้างกลุ่มและย้าย</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.13.1</p>
+  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.14.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และประวัติ เก็บในเครื่องนี้เท่านั้น<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -472,12 +476,12 @@ $("#back").onclick=()=>step(-1);$("#fwd").onclick=()=>step(1);
 function framed(v){let u;try{u=new URL(v)}catch(e){return v}
   const h=u.hostname.replace(/^(www|m|web)\./,""),path=u.pathname;
   if(h==="youtube.com"||h==="youtu.be"){const id=h==="youtu.be"?path.slice(1):u.searchParams.get("v")||(path.match(/^\/(?:shorts|live|embed)\/([\w-]+)/)||[])[1];
-    return /^[\w-]{11}$/.test(id||"")?"https://www.youtube-nocookie.com/embed/"+id:null}
+    return /^[\w-]{11}$/.test(id||"")?"https://www.youtube-nocookie.com/embed/"+id+"?autoplay=1":null}
   if(h==="google.com"&&!path.startsWith("/maps/embed"))return null;
   if(h==="facebook.com"||h==="fb.watch"){if(path.startsWith("/plugins/"))return v;
     const video=h==="fb.watch"||/\/(videos|reel)\/|^\/watch\/?$|^\/share\/[vr]\//.test(path)&&path+u.search!=="/watch"&&path+u.search!=="/watch/";
     const post=/\/posts\/|^\/(permalink|story|photo)(\.php)?\/?$|^\/share\/p\//.test(path);
-    return video||post?`https://www.facebook.com/plugins/${video?"video":"post"}.php?show_text=${!video}&href=${encodeURIComponent(v)}`:null}
+    return video||post?`https://www.facebook.com/plugins/${video?"video":"post"}.php?autoplay=${video}&show_text=${!video}&href=${encodeURIComponent(v)}`:null}
   return v}
 function open(v){visitTrail({v});freshPage=true;closeFile();setZoom(1);const web=$("#web"),board=!v.startsWith("http");web.hidden=board;$("#bg").hidden=!board;if(board){current="";web.src="about:blank"}
   if(!board){current=v;const src=APP?v:framed(v);setTool("move");
@@ -492,6 +496,22 @@ function toUrl(t){t=t.trim();if(!t)return"";if(/^https?:\/\//i.test(t))return t;
   if(/^[^.]+\.(com|net|org|co)$/i.test(host))return"https://www."+t;
   return"https://"+t}
 $("#go").onclick=()=>{const u=toUrl($("#url").value);if(u===null)return alert("ใช้ได้เฉพาะลิงก์เว็บ http หรือ https");if(!u)return;$("#url").value=u;open(u)};
+/* ลิงก์ที่คัดลอกมา: ถามก่อนวาง วางแล้วเปิด (และเล่นวิดีโอ) ทันที
+   iPhone/iPad ไม่ให้เว็บอ่านคลิปบอร์ดเอง ต้องแตะปุ่ม 📋 แล้วกด "วาง" ที่ระบบถาม */
+const CKEY="xstage-clip-asked";
+const linkIn=t=>{t=String(t||"").trim();const m=t.match(/https?:\/\/[^\s<>"']+/i);if(m)return m[0];return /^(www\.|youtu\.be\/|youtube\.com\/)[^\s]+$/i.test(t)?"https://"+t:""};
+const openLink=u=>{$("#url").value=u;$("#sug").hidden=true;go(u)};
+const asked=u=>{try{localStorage.setItem(CKEY,u)}catch(e){}};
+function offer(u){const d=$("#clip");if(document.querySelector("dialog[open]"))return;asked(u);$("#cliptext").textContent=u;d.returnValue="";d.onclose=()=>{if(d.returnValue==="ok")openLink(u)};d.showModal()}
+async function readClip(){if(window.xstage&&window.xstage.clip)return window.xstage.clip();return navigator.clipboard.readText()}
+async function peek(){try{if(!(window.xstage&&window.xstage.clip)){const p=await navigator.permissions.query({name:"clipboard-read"});if(p.state!=="granted")return}
+  const u=linkIn(await readClip());let last="";try{last=localStorage.getItem(CKEY)}catch(e){}if(u&&u!==last&&u!==current)offer(u)}catch(e){}}
+addEventListener("focus",peek);document.addEventListener("visibilitychange",()=>{if(!document.hidden)peek()});setTimeout(peek,800);
+document.addEventListener("paste",e=>{const u=linkIn(e.clipboardData&&e.clipboardData.getData("text"));if(!u)return;
+  if(e.target.id==="url"){e.preventDefault();asked(u);openLink(u)}
+  else if(!e.target.closest||!e.target.closest("input,textarea,dialog")){e.preventDefault();offer(u)}});
+$("#pasteplay").onclick=async()=>{let u="";try{u=linkIn(await readClip())}catch(e){$("#url").focus();return alert("เบราว์เซอร์ไม่ให้อ่านคลิปบอร์ด ให้แตะช่องที่อยู่แล้วเลือก \"วาง\" ระบบจะเปิดให้ทันที")}
+  if(!u)return alert("ยังไม่มีลิงก์ที่คัดลอกไว้");asked(u);openLink(u)};
 /* คำแนะนำขณะพิมพ์: โปรด/ประวัติในเครื่อง + Google Suggest
    สคริปต์จาก Google รันในกรอบปิด (sandbox) จึงอ่านรายชื่อและคะแนนไม่ได้ */
 const sug=$("#sug"),urlBox=$("#url");
@@ -731,9 +751,22 @@ function visit(u){go(u)}
 /* ยุบรายการซ้ำที่บันทึกไว้ก่อนหน้า (ชื่อเดียวกัน ห่างกันไม่เกิน 5 นาที) */
 N.log=N.log.filter((x,i,a)=>!(x.url&&a.slice(0,i).some(y=>y.url&&(y.url===x.url||y.text===x.text)&&y.t-x.t<3e5)));
 function go(u){$("#url").value=u;open(u)}
+const shut=new Set(),favGroups=()=>[...new Set(N.fav.map(x=>x.g).filter(g=>typeof g==="string"&&g))].sort((a,b)=>a.localeCompare(b,"th"));
+function moveFav(x){const d=$("#mv"),to=g=>{if(g){x.g=g;shut.delete(g)}else delete x.g;navKeep();navRender()};
+  $("#mvnew").value="";d.returnValue="";
+  $("#mvlist").replaceChildren(...["",...favGroups()].map(g=>el("button",{type:"button",className:(x.g||"")===g?"on":"",textContent:g||"ไม่จัดกลุ่ม",onclick:()=>{d.close();to(g)}})));
+  d.onclose=()=>{const n=$("#mvnew").value.trim();if(d.returnValue==="new"&&n)to(n.slice(0,40))};d.showModal()}
 function navRender(){
   const row=(x,extra)=>{const name=el("button",{className:"nm",textContent:x.text,title:x.url||x.text});if(safeUrl(x.url))name.onclick=()=>visit(x.url);else if(typeof x.fid==="string")name.onclick=()=>openStored(x.fid);else if(x.text.startsWith("เปิดไฟล์ "))name.onclick=()=>$("#pick").click();else name.disabled=true;return el("div",{className:"item"},name,...extra)};
-  $("#favs").replaceChildren(...(N.fav.length?N.fav.map((x,i)=>row(x,[el("button",{textContent:"✎",title:"แก้ไขชื่อ",ariaLabel:"แก้ไขชื่อ "+x.text,onclick:()=>askText(t=>{x.text=t.slice(0,80);navKeep();navRender()},x.text)}),el("button",{textContent:"✕",ariaLabel:"ลบ "+x.text,onclick:()=>{N.fav.splice(i,1);navKeep();navRender()}})])):[el("p",{textContent:"ยังไม่มี กดปุ่ม ☆ โปรด ด้านบนเมื่อเปิดหน้าที่ต้องการ"})]));
+  const fav=x=>row(x,[el("button",{textContent:"📁",title:"ย้ายไปกลุ่ม",ariaLabel:"ย้าย "+x.text+" ไปกลุ่ม",onclick:()=>moveFav(x)}),el("button",{textContent:"✎",title:"แก้ไขชื่อ",ariaLabel:"แก้ไขชื่อ "+x.text,onclick:()=>askText(t=>{x.text=t.slice(0,80);navKeep();navRender()},x.text)}),el("button",{textContent:"✕",ariaLabel:"ลบ "+x.text,onclick:()=>{N.fav.splice(N.fav.indexOf(x),1);navKeep();navRender()}})]);
+  const groups=favGroups(),loose=N.fav.filter(x=>!x.g);
+  const boxes=groups.map(g=>{const items=N.fav.filter(x=>x.g===g);
+    const act=(text,title,run)=>el("button",{type:"button",textContent:text,title,ariaLabel:title+" "+g,onclick:e=>{e.preventDefault();run()}});
+    const d=el("details",{open:!shut.has(g)},el("summary",{},el("b",{textContent:g+" ("+items.length+")"}),
+      act("✎","เปลี่ยนชื่อกลุ่ม",()=>askText(t=>{const n=t.slice(0,40);items.forEach(x=>x.g=n);navKeep();navRender()},g)),
+      act("✕","เลิกจัดกลุ่ม (รายการไม่ถูกลบ)",()=>{if(!confirm("ยกเลิกกลุ่ม \""+g+"\"? รายการในกลุ่มไม่ถูกลบ"))return;items.forEach(x=>delete x.g);navKeep();navRender()})),...items.map(fav));
+    d.ontoggle=()=>d.open?shut.delete(g):shut.add(g);return d});
+  $("#favs").replaceChildren(...(N.fav.length?[...boxes,...loose.map(fav)]:[el("p",{textContent:"ยังไม่มี กดปุ่ม ☆ โปรด ด้านบนเมื่อเปิดหน้าที่ต้องการ"})]));
   $("#hlist").replaceChildren(...(N.log.length?N.log.map(x=>row(x,[el("small",{textContent:when(x.t)})])):[el("p",{textContent:"ยังไม่มีประวัติ"})]));
   const on=curFile?favFile(fileId(curFile)):!!current&&N.fav.some(x=>x.url===current);$("#star").textContent=on?"★":"☆";$("#star").classList.toggle("on",on);
 }
