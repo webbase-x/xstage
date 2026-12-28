@@ -32,6 +32,11 @@ app.whenReady().then(() => {
   session.fromPartition("classroom").setPermissionRequestHandler((_wc, permission, done) => done(permission === "fullscreen"));
   Menu.setApplicationMenu(null);
   const win = new BrowserWindow({ width: 1366, height: 768, title: "X-Stage Board", webPreferences: { webviewTag: true, backgroundThrottling: false, preload: path.join(__dirname, "preload.js") } });
+  // วิดีโอสดให้ iPad: จับภาพเฉพาะเนื้อหาของหน้าแอปเราเอง ไม่ใช่ทั้งจอคอม
+  session.defaultSession.setDisplayMediaRequestHandler((request, done) => {
+    if (request.frame === win.webContents.mainFrame) done({ video: win.webContents.mainFrame });
+    else done({});
+  });
   const checkUpdate = setupUpdater(win);
   setupRemote(win);
   ipcMain.on("xstage-check-update", (event) => { if (event.sender === win.webContents) checkUpdate(true); });

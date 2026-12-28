@@ -17,6 +17,10 @@ input[type=range]{width:110px;flex:none}
 main{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
 #box{position:relative;touch-action:none;background:#fff}
 #box canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#live{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;object-fit:fill;visibility:hidden}
+#box{overflow:hidden}
+#ink{z-index:2}
+body.video #live{visibility:visible}
 #msg{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:#b91c1c;padding:6px 14px;border-radius:8px}
 #panel{position:absolute;top:0;right:0;bottom:0;width:min(340px,90vw);background:#1f2a48;overflow:auto;padding:10px;box-shadow:-8px 0 24px #0008}
 .r{display:flex;gap:8px;align-items:center;padding:5px 0}
@@ -37,7 +41,7 @@ body.full #box{background:#000}
   <input type="range" id="size" min="2" max="40" value="5" aria-label="ขนาดเส้น"></span>
 </nav>
 <main>
-  <div id="box"><canvas id="frame"></canvas><canvas id="ink"></canvas></div>
+  <div id="box"><canvas id="frame"></canvas><video id="live" autoplay muted playsinline disablepictureinpicture></video><canvas id="ink"></canvas></div>
   <div id="msg" hidden></div>
   <aside id="panel" hidden><div class="r"><button id="kg" class="on">กลุ่ม</button><button id="kn">รายคน</button><span></span><button id="pclose">ปิด</button></div><div id="list"></div></aside>
 </main>
@@ -49,7 +53,7 @@ body.full #box{background:#000}
 <script>
 "use strict";
 const $ = (s) => document.querySelector(s), box = $("#box"), img = $("#frame"), ink = $("#ink"), cx = ink.getContext("2d");
-let inkStyle = null, seen = "", fails = 0, full = true, two = null, tool = "pen", color = "#e5322d", stroke = null, pen = false, queue = [], busy = false, ratio = 16 / 9, kind = "g", state = null, lastInk = 0;
+let video = false, peer = null, stage = null, winRatio = 16 / 9, inkStyle = null, seen = "", fails = 0, full = true, two = null, tool = "pen", color = "#e5322d", stroke = null, pen = false, queue = [], busy = false, ratio = 16 / 9, kind = "g", state = null, lastInk = 0;
 
 function note(text) { $("#msg").textContent = text; $("#msg").hidden = !text; }
 function fit() {
@@ -77,7 +81,7 @@ async function pump() {
     if (!res.ok) throw new Error();
     const out = await res.json();
     if (msg.a === "down") inkStyle = out.ink || null;
-    if (out.page) { state = out; $("#pno").textContent = out.page; if (!$("#panel").hidden) drawList(); }
+    if (out.page) { state = out; stage = out.stage; if (video) layout(); $("#pno").textContent = out.page; if (!$("#panel").hidden) drawList(); }
     good();
   } catch (e) { bad(); }
   busy = false; pump();
@@ -88,10 +92,45 @@ function decode(blob) {
   if (window.createImageBitmap) return createImageBitmap(blob);
   return new Promise((ok, no) => { const i = new Image(), u = URL.createObjectURL(blob); i.onload = () => { URL.revokeObjectURL(u); ok(i); }; i.onerror = no; i.src = u; });
 }
+// โหมดกระดาน: ขยายวิดีโอให้เห็นเฉพาะพื้นที่กระดาน
+function layout() {
+  const v = $("#live");
+  if (v.videoWidth) winRatio = v.videoWidth / v.videoHeight;
+  const s = !full && stage ? stage : [0, 0, 1, 1], r = winRatio * s[2] / s[3];
+  v.style.width = 100 / s[2] + "%"; v.style.height = 100 / s[3] + "%";
+  v.style.left = -100 * s[0] / s[2] + "%"; v.style.top = -100 * s[1] / s[3] + "%";
+  if (Math.abs(r - ratio) > .005) { ratio = r; fit(); }
+}
+function videoOff() { if (!video) return; video = false; seen = ""; document.body.classList.remove("video"); }
+async function connect() {
+  if (!window.RTCPeerConnection) return;
+  try {
+    if (peer) peer.close();
+    const pc = peer = new RTCPeerConnection({ iceServers: [] }), v = $("#live");
+    pc.addTransceiver("video", { direction: "recvonly" });
+    pc.ontrack = (e) => { v.srcObject = new MediaStream([e.track]); v.play().catch(() => {}); if (e.receiver && "playoutDelayHint" in e.receiver) e.receiver.playoutDelayHint = 0; };
+    v.onplaying = v.onresize = () => { if (pc !== peer) return; video = true; document.body.classList.add("video"); layout(); };
+    pc.onconnectionstatechange = () => {
+      if (pc !== peer || !["failed", "disconnected", "closed"].includes(pc.connectionState)) return;
+      videoOff(); setTimeout(() => { if (pc === peer && pc.connectionState !== "connected") connect(); }, 4000);
+    };
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise((ok) => { if (pc.iceGatheringState === "complete") return ok(); const t = setTimeout(ok, 1500); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); ok(); } }; });
+    const res = await fetch("cmd", { method: "POST", body: JSON.stringify({ a: "rtc", sdp: pc.localDescription.sdp }), signal: limit() });
+    const out = await res.json();
+    if (out.sdp) await pc.setRemoteDescription({ type: "answer", sdp: out.sdp });
+  } catch (e) { videoOff(); }
+}
+
 async function frames() {
   for (;;) {
     let wait = 120;
     try {
+      if (video) { // วิดีโอทำงานอยู่ ไม่ต้องดึงภาพนิ่ง
+        if (!stroke && !queue.length && Date.now() - lastInk > 300) cx.clearRect(0, 0, ink.width, ink.height);
+        await new Promise((ok) => setTimeout(ok, 150));
+        continue;
+      }
       const res = await fetch((full ? "screen" : "frame") + "?" + seen, { signal: limit() });
       if (res.status === 200) {
         const pic = await decode(await res.blob());
@@ -180,11 +219,13 @@ for (const [id, k] of [["#kg", "g"], ["#kn", "n"]]) $(id).onclick = () => { kind
 $("#mode").onclick = () => {
   release(); full = !full; document.body.classList.toggle("full", full); $("#panel").hidden = true;
   $("#mode").textContent = full ? "โหมดกระดาน" : "โหมดจอคอม";
-  cx.clearRect(0, 0, ink.width, ink.height); seen = ""; fit(); send({ a: "state" });
+  cx.clearRect(0, 0, ink.width, ink.height); seen = ""; if (video) layout(); else fit(); send({ a: "state" });
 };
 $("#type").onclick = () => { const text = prompt("พิมพ์ข้อความ (แตะช่องบนจอคอมก่อน)"); if (text) send({ a: "type", text }); };
 $("#enter").onclick = () => send({ a: "type", text: "", enter: true });
-fit(); send({ a: "state" }); frames();
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !video) connect(); });
+setInterval(() => { if (video && !full && !stroke) send({ a: "state" }); }, 2000);
+fit(); send({ a: "state" }); frames(); connect();
 </script>
 </body>
 </html>

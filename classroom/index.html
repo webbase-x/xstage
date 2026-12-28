@@ -257,7 +257,7 @@ body.clean #tools{display:none}
 <button id="show" hidden>แสดงเมนู</button>
 <dialog id="ask"><form method="dialog"><div class="row"><input type="text" id="atext" aria-label="ข้อความ" placeholder="พิมพ์ข้อความ" autocomplete="off"></div><div class="row"><button class="primary" value="ok">ตกลง</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.10.1</p>
+  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.11.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และประวัติ เก็บในเครื่องนี้เท่านั้น<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -542,8 +542,21 @@ if(window.xstage){$("#mremote").hidden=false;
   $("#mremote").onclick=async()=>{let r;try{r=await window.xstage.remote(true)}catch(e){return alert("เปิดรีโมตไม่สำเร็จ")}
     $("#rlinks").replaceChildren(...(r.links.length?r.links.map(x=>el("div",{},el("img",{src:x.qr,alt:"QR",width:r.links.length>1?220:300}),el("div",{textContent:x.name}),el("small",{textContent:x.link}))):[el("p",{textContent:"คอมยังไม่ได้ต่อเครือข่าย ต่อ Wi-Fi หรือเปิดฮอตสปอตก่อน"})]));
     $("#mremote").classList.add("on");$("#rdlg").showModal()};
-  $("#rstop").onclick=()=>{window.xstage.remote(false);$("#mremote").classList.remove("on");$("#rdlg").close()}}
+  $("#rstop").onclick=()=>{window.xstage.remote(false);rtcStop();$("#mremote").classList.remove("on");$("#rdlg").close()}}
+/* วิดีโอสดไป iPad (WebRTC ในวง LAN) ถ้าเชื่อมไม่ได้ iPad จะใช้ภาพนิ่งแทนเอง */
+let rtc=null,cast=null;
+function rtcStop(){if(rtc)rtc.close();rtc=null;if(cast)cast.getTracks().forEach(t=>t.stop());cast=null}
+async function rtcAnswer(sdp){rtcStop();
+  cast=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30},audio:false});
+  const pc=rtc=new RTCPeerConnection({iceServers:[]}),track=cast.getVideoTracks()[0];track.contentHint="detail";
+  const sender=pc.addTrack(track,cast);
+  await pc.setRemoteDescription({type:"offer",sdp});await pc.setLocalDescription(await pc.createAnswer());
+  try{const p=sender.getParameters();p.degradationPreference="maintain-framerate";(p.encodings||[]).forEach(e=>e.maxBitrate=8e6);await sender.setParameters(p)}catch(e){}
+  await new Promise(ok=>{if(pc.iceGatheringState==="complete")return ok();const t=setTimeout(ok,2000);pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==="complete"){clearTimeout(t);ok()}}});
+  return{sdp:pc.localDescription.sdp}}
 window.__remote=m=>{const a=m&&m.a,R=$("#stage").getBoundingClientRect();
+  if(a==="rtc"&&typeof m.sdp==="string")return rtcAnswer(m.sdp);
+  if(a==="rtcstop"){rtcStop();return{}}
   if(a==="webat"){const e=document.elementFromPoint(+m.x,+m.y),w=$("#web");if(e!==w||w.tagName!=="WEBVIEW")return{};const b=w.getBoundingClientRect();return{x:b.left,y:b.top,k:w.clientWidth/b.width}}
   if(a==="inkat"){if(document.elementFromPoint(+m.x,+m.y)!==cv||!["pen","hi","erase"].includes(tool))return{};return{ink:{t:tool,c:color,w:+$("#size").value*Z*(tool==="hi"?4:tool==="erase"?5:1)/innerWidth}}}
   if(a==="rect")return{x:Math.round(R.left),y:Math.round(R.top),width:Math.round(R.width),height:Math.round(R.height)};
@@ -559,7 +572,7 @@ window.__remote=m=>{const a=m&&m.a,R=$("#stage").getBoundingClientRect();
   else if(a==="score"&&(m.kind==="g"||m.kind==="n")&&(m.n===1||m.n===-1)&&Number.isInteger(m.i)&&m.i>=0&&m.i<(m.kind==="g"?S.groups:S.students).length)add(m.kind,m.i,m.n);
   redraw();
   if(a==="begin"||a==="move"||a==="end")return{};
-  return{page:(pi+1)+"/"+pages.length,groups:S.groups.map((p,i)=>({name:emos()[i]+" กลุ่ม "+(i+1),p})),students:S.students.map((s,i)=>({name:(i+1)+". "+s.name,p:s.p}))}};
+  return{stage:[R.left/innerWidth,R.top/innerHeight,R.width/innerWidth,R.height/innerHeight],page:(pi+1)+"/"+pages.length,groups:S.groups.map((p,i)=>({name:emos()[i]+" กลุ่ม "+(i+1),p})),students:S.students.map((s,i)=>({name:(i+1)+". "+s.name,p:s.p}))}};
 if(window.xstage){$("#upd").hidden=false;$("#upd").onclick=()=>{$("#about").close();window.xstage.checkUpdate()}}
 /* กลับหน้าจอเริ่มต้น: ไม่แตะรายชื่อ คะแนน ประวัติ และรายการโปรด */
 $("#rscreen").onclick=()=>{if(!confirm("รีเซ็ตหน้าจอ? ลายเส้นทั้งหมดจะถูกล้าง (คะแนนและรายชื่อยังอยู่)"))return;

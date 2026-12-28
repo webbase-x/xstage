@@ -15,7 +15,7 @@ module.exports = function setupRemote(win) {
     // การ์ดเสมือน (VPN, VM) ไว้ท้ายสุด
     .sort((a, b) => /virtual|vmware|vbox|hyper-v|vethernet|wsl|tailscale/i.test(a.name) - /virtual|vmware|vbox|hyper-v|vethernet|wsl|tailscale/i.test(b.name));
 
-  const call = (msg) => win.webContents.executeJavaScript(`window.__remote(${JSON.stringify(msg)})`);
+  const call = (msg) => win.webContents.executeJavaScript(`window.__remote(${JSON.stringify(msg)})`, true);
 
   // โหมดจอคอม: แตะบน iPad = เมาส์บนคอม ถ้าจุดนั้นเป็นหน้าเว็บที่เปิดอยู่ ส่งเข้าหน้าเว็บโดยตรง
   let target = null, typeInto = null;
@@ -82,7 +82,7 @@ module.exports = function setupRemote(win) {
       if (req.method === "GET" && (route === "frame" || route === "screen")) return shot(route === "screen").then((b) => (b && seen !== frameId ? send(200, "image/jpeg", b, { "x-frame": frameId }) : send(204, "text/plain", "")), fail);
       if (req.method === "POST" && route === "cmd") {
         let body = "";
-        req.on("data", (d) => { body += d; if (body.length > 100000) req.destroy(); });
+        req.on("data", (d) => { body += d; if (body.length > 200000) req.destroy(); });
         req.on("end", () => {
           let msg;
           try { msg = JSON.parse(body); } catch (e) { return send(400, "text/plain", "bad"); }
