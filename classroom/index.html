@@ -273,7 +273,7 @@ body.clean #tools{display:none}
 <button id="show" hidden>แสดงเมนู</button>
 <dialog id="ask"><form method="dialog"><div class="row"><input type="text" id="atext" aria-label="ข้อความ" placeholder="พิมพ์ข้อความ" autocomplete="off"></div><div class="row"><button class="primary" value="ok">ตกลง</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.12.0</p>
+  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.12.1</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และประวัติ เก็บในเครื่องนี้เท่านั้น<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -571,7 +571,7 @@ async function openFile(f){if(!f)return;const many=Array.isArray(f)?f:null;if(ma
     else if(ext==="txt"||ext==="md")viewer.append(el("pre",{textContent:await f.text()}));
     else if(ext==="html"||ext==="htm"){const fr=frame("allow-scripts");fr.style.height="100%";fr.srcdoc=await f.text();viewer.append(fr)}
     else viewer.append(note("ยังเปิดไฟล์ ."+ext+" ไม่ได้ ให้บันทึกเป็น PDF, DOCX หรือ XLSX ก่อน"));
-  }catch(e){if(alive())viewer.append(note("เปิดไฟล์ไม่สำเร็จ: "+f.name+" อาจเสียหายหรือมีรหัสผ่าน"));console.warn(e)}
+  }catch(e){if(alive())viewer.append(note("เปิดไฟล์ไม่สำเร็จ: "+first.name+(e&&e.name==="PasswordException"?" ไฟล์นี้มีรหัสผ่าน":" ("+((e&&(e.message||e.name))||"ไม่ทราบสาเหตุ")+")")));console.warn(e)}
   redraw()}
 $("#openfile").onclick=()=>$("#pick").click();
 /* เลือกหลายรูปได้ ถ้าปนไฟล์ชนิดอื่น เปิดไฟล์แรก */
@@ -668,11 +668,18 @@ const favFile=id=>N.fav.some(x=>x.fid===id);
 const fdb=()=>fdbp||(fdbp=new Promise((ok,no)=>{const r=indexedDB.open("xstage-files",1);r.onupgradeneeded=()=>r.result.createObjectStore("f",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
 const fstore=async(mode,run)=>{const db=await fdb();return new Promise((ok,no)=>{const t=db.transaction("f",mode),q=run(t.objectStore("f"));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error)})};
 const fileId=f=>f.name+"|"+f.size+"|"+f.lastModified;
-async function saveFile(f){try{await fstore("readwrite",st=>st.put({id:fileId(f),file:f,t:Date.now()}));
+/* เก็บเป็นข้อมูลดิบ (ไม่เก็บตัว File) เพราะ Safari บน iPad บางครั้งอ่าน File ที่เก็บไว้กลับมาไม่ได้ */
+const stSize=x=>x.buf?x.buf.byteLength:x.file.size;
+async function saveFile(f){try{const buf=await f.arrayBuffer();await fstore("readwrite",st=>st.put({id:fileId(f),buf,name:f.name,type:f.type,mod:f.lastModified,t:Date.now()}));
   const all=(await fstore("readonly",st=>st.getAll())).sort((a,b)=>b.t-a.t);let sum=0;
-  const old=all.filter(x=>!favFile(x.id)).filter((x,i)=>{sum+=x.file.size;return i>=FNUM||sum>FALL});if(old.length)await fstore("readwrite",st=>{old.forEach(x=>st.delete(x.id))})}catch(e){console.warn(e)}}
+  const old=all.filter(x=>!favFile(x.id)).filter((x,i)=>{sum+=stSize(x);return i>=FNUM||sum>FALL});if(old.length)await fstore("readwrite",st=>{old.forEach(x=>st.delete(x.id))})}catch(e){console.warn(e)}}
 async function openStored(id){let rec;try{rec=await fstore("readonly",st=>st.get(id))}catch(e){}
-  if(!rec){alert("ไม่มีสำเนาไฟล์นี้ในเครื่องแล้ว กรุณาเลือกไฟล์อีกครั้ง");return $("#pick").click()}openFile(rec.file)}
+  if(!rec){alert("ไม่มีสำเนาไฟล์นี้ในเครื่องแล้ว กรุณากดปุ่มโฟลเดอร์แล้วเลือกไฟล์อีกครั้ง");return}
+  let f;try{const buf=rec.buf||await rec.file.arrayBuffer();if(!buf.byteLength)throw new Error("empty");
+    f=new File([buf],rec.name||rec.file.name,{type:rec.buf?rec.type:rec.file.type,lastModified:rec.buf?rec.mod:rec.file.lastModified})}
+  catch(e){console.warn(e);try{await fstore("readwrite",st=>st.delete(id))}catch(x){}
+    alert("อ่านสำเนาไฟล์ในประวัติไม่ได้ กรุณากดปุ่มโฟลเดอร์แล้วเลือกไฟล์อีกครั้ง (ครั้งต่อไปจะเปิดจากประวัติได้)");return}
+  openFile(f)}
 function log(text,url,fid){if(fid)N.log=N.log.filter(x=>x.fid!==fid);if(url){const now=Date.now();N.log=N.log.filter(x=>!(x.url&&now-x.t<3e5&&(x.url===url||x.text===text)))}N.log.unshift({t:Date.now(),text,url,fid});N.log.length=Math.min(N.log.length,300);navKeep();navRender()}
 function visit(u){go(u)}
 /* ยุบรายการซ้ำที่บันทึกไว้ก่อนหน้า (ชื่อเดียวกัน ห่างกันไม่เกิน 5 นาที) */
