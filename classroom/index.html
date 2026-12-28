@@ -66,6 +66,17 @@ input[type=color]{width:34px;height:34px;border:0;padding:0;background:none}
 #pno{min-width:2.8em;text-align:center;color:var(--mute)}
 
 #viewer{overflow:auto;background:#e9edf5;padding:16px}
+#viewer.deck{overflow:hidden;padding:0;touch-action:none}
+#viewer.deck>*{position:absolute;margin:0;max-width:none}
+#center.deck.thumbs #stage{margin-left:128px}
+#center.deck.thumbs #tthumbs{left:138px}
+#thumbs{position:absolute;left:0;top:0;bottom:0;width:128px;z-index:6;overflow-y:auto;background:var(--card);border-right:1px solid var(--line);padding:8px;display:none;-webkit-overflow-scrolling:touch}
+#center.deck.thumbs #thumbs{display:block}
+#thumbs button{display:block;width:100%;margin:0 0 8px;padding:4px;border:3px solid transparent;border-radius:8px;background:var(--bg);text-align:center}
+#thumbs button.on,#thumbs button.on:hover{border-color:var(--brand);background:var(--soft);color:var(--ink);filter:none}
+#thumbs canvas,#thumbs img{display:block;width:100%;height:auto;background:#fff;min-height:40px}
+#tthumbs{position:absolute;left:10px;bottom:18px;z-index:6;display:none;box-shadow:0 6px 20px #17213a33;border-radius:999px}
+#center.deck.multi #tthumbs{display:inline-flex}
 #viewer>*{margin:0 auto 16px;display:block;max-width:100%}
 #viewer canvas,#viewer img,#viewer pre,#viewer table{background:#fff;box-shadow:0 4px 18px #17213a22}
 #viewer video{width:100%;max-height:100%;background:#000;border-radius:var(--r)}
@@ -168,7 +179,7 @@ body.clean #tools{display:none}
   <button id="paper" title="เลือกกระดาษ" aria-label="เลือกกระดาษ" aria-haspopup="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6a1 1 0 01-1-1V4a1 1 0 011-1zM14 3v5h5M8 12h8M8 16h8"/></svg></button>
   <span class="address"><input type="text" id="url" placeholder="พิมพ์ชื่อเว็บ เช่น google หรือ www.youtube.com" aria-label="ลิงก์"><button id="star" title="เก็บเป็นรายการโปรด" aria-label="เก็บเป็นรายการโปรด">☆</button><button id="go" title="เปิดลิงก์" aria-label="เปิดลิงก์"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></span>
   <button id="openfile" class="primary" title="เปิดไฟล์" aria-label="เปิดไฟล์"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></button>
-  <input type="file" id="pick" hidden accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.html,.htm,image/*,audio/*,video/*">
+  <input type="file" id="pick" multiple hidden accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.html,.htm,image/*,audio/*,video/*">
   <span id="nav"><button id="back" aria-label="ย้อนกลับ" title="ย้อนกลับ" disabled>←</button><button id="fwd" aria-label="ไปข้างหน้า" title="ไปข้างหน้า" disabled>→</button><button id="reload" aria-label="โหลดใหม่" title="โหลดใหม่" hidden>⟳</button></span>
   <button id="rscreen" title="รีเซ็ตหน้าจอ" aria-label="รีเซ็ตหน้าจอ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 108-8 9 9 0 00-6 2.5L4 9M4 4v5h5"/></svg></button>
   <button id="tPanel" class="on" title="ซ่อน/แสดงแผงเครื่องมือขวา" aria-label="ซ่อน/แสดงแผงเครื่องมือขวา"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
@@ -203,6 +214,8 @@ body.clean #tools{display:none}
     <button id="mabout" title="เกี่ยวกับ" aria-label="เกี่ยวกับ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button>
   </nav>
   <div id="center">
+    <aside id="thumbs" aria-label="เลือกหน้า"></aside>
+  <button type="button" id="tthumbs">☰ หน้า</button>
   <section id="stage"><div id="zoomer"><div id="bg"></div><iframe id="web" title="เนื้อหา"></iframe><div id="viewer" hidden></div><canvas id="cv"></canvas><div id="ecur" hidden></div></div><div id="drop" hidden>วางไฟล์ที่นี่เพื่อเปิด</div></section>
   <div id="zoombar" role="group" aria-label="ย่อขยาย"><button id="zout" aria-label="ย่อ">−</button><button id="zval" title="กลับเป็น 100%">100%</button><button id="zin" aria-label="ขยาย">+</button></div>
   </div>
@@ -260,7 +273,7 @@ body.clean #tools{display:none}
 <button id="show" hidden>แสดงเมนู</button>
 <dialog id="ask"><form method="dialog"><div class="row"><input type="text" id="atext" aria-label="ข้อความ" placeholder="พิมพ์ข้อความ" autocomplete="off"></div><div class="row"><button class="primary" value="ok">ตกลง</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.11.2</p>
+  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.12.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และประวัติ เก็บในเครื่องนี้เท่านั้น<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -308,7 +321,7 @@ $("#sound").onclick=e=>{soundOn=!soundOn;e.currentTarget.classList.toggle("on",s
 const cv=$("#cv"),cx=cv.getContext("2d");
 let pages=[{s:[],r:[]}],pi=0,tool="move",color="#e5322d",live=null,rlive=null;
 const page=()=>pages[pi];
-function fit(){const W=cv.clientWidth,H=cv.clientHeight,d=devicePixelRatio||1;if(!W)return;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);redraw()}
+function fit(){layoutDeck();const W=cv.clientWidth,H=cv.clientHeight,d=devicePixelRatio||1;if(!W)return;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);redraw()}
 function paint(k,c=cx){const[a]=k.pts,b=k.pts[k.pts.length-1];c.save();c.lineCap=c.lineJoin="round";c.strokeStyle=c.fillStyle=k.c;c.lineWidth=k.w;
   if(k.t==="hi"){c.globalAlpha=.35;c.lineWidth=k.w*4}
   if(k.t==="erase"){c.globalCompositeOperation="destination-out";c.lineWidth=k.w*5}
@@ -369,8 +382,8 @@ addEventListener("keydown",e=>{if(e.key==="Escape")$("#pop").hidden=true;if(!(e.
 $("#undo").onclick=()=>{const k=page().s.pop();if(k)page().r.push(k);redraw()};
 $("#redo").onclick=()=>{const k=page().r.pop();if(k)page().s.push(k);redraw()};
 $("#clear").onclick=()=>{if(page().s.length&&confirm("ล้างลายเส้นหน้านี้ทั้งหมด?")){pages[pi]={s:[],r:[]};redraw()}};
-$("#prev").onclick=()=>{if(pi){pi--;redraw()}};
-$("#next").onclick=()=>{if(pi===pages.length-1){if(!page().s.length)return;pages.push({s:[],r:[]})}pi++;redraw()};
+$("#prev").onclick=()=>{if(deck)return goSlide(pi-1);if(pi){pi--;redraw()}};
+$("#next").onclick=()=>{if(deck)return goSlide(pi+1);if(pi===pages.length-1){if(!page().s.length)return;pages.push({s:[],r:[]})}pi++;redraw()};
 function download(name,blob){const a=el("a",{href:URL.createObjectURL(blob),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 $("#save").onclick=async()=>{const o=el("canvas",{width:cv.width,height:cv.height}),c=o.getContext("2d"),onPaper=!$("#bg").hidden;c.fillStyle="#fff";if(onPaper){const t=paperTile(P.pat,P.col,P.size,o.width/cv.clientWidth);c.fillStyle=c.createPattern(t.canvas,"repeat")}c.fillRect(0,0,o.width,o.height);
   if(APP&&current){try{const im=new Image();im.src=(await $("#web").capturePage()).toDataURL();await im.decode();c.drawImage(im,0,0,o.width,o.height)}catch(e){}}
@@ -489,20 +502,51 @@ $("#mfav").onclick=()=>{$("#side").hidden=false;$("#tPanel").classList.add("on")
 const viewer=$("#viewer"),libs={};
 let fileUrl="",fileNo=0;
 const lib=n=>libs[n]||(libs[n]=new Promise((ok,no)=>{const t=document.createElement("script");t.src="vendor/"+n+".min.js";t.onload=ok;t.onerror=()=>{delete libs[n];t.remove();no(new Error("โหลดตัวอ่านไฟล์ไม่สำเร็จ"))};document.head.append(t)}));
-function closeFile(){fileNo++;curFile=null;viewer.querySelectorAll("video,audio").forEach(m=>m.pause());viewer.replaceChildren();viewer.hidden=true;if(fileUrl){URL.revokeObjectURL(fileUrl);fileUrl=""}}
+function closeFile(){endDeck();fileNo++;curFile=null;viewer.querySelectorAll("video,audio").forEach(m=>m.pause());viewer.replaceChildren();viewer.hidden=true;if(fileUrl){URL.revokeObjectURL(fileUrl);fileUrl=""}}
 const note=t=>el("p",{className:"note",textContent:t});
 function frame(sandbox){const f=el("iframe");f.setAttribute("sandbox",sandbox);return f}
 function parseCsv(t){const rows=[[]];let v="",q=false;for(let i=0;i<t.length;i++){const c=t[i];
   if(q){if(c!=='"')v+=c;else if(t[i+1]==='"'){v+='"';i++}else q=false}else if(c==='"')q=true;else if(c===",")rows.at(-1).push(v),v="";else if(c==="\n")rows.at(-1).push(v),rows.push([]),v="";else if(c!=="\r")v+=c}
   rows.at(-1).push(v);return rows}
 const table=rows=>el("table",{},...rows.slice(0,2000).map(r=>el("tr",{},...r.slice(0,100).map(c=>el("td",{textContent:c})))));
+/* แสดงทีละหน้า (PDF และรูปภาพ): แถบเลือกหน้า ปัดซ้ายขวา และลายเส้นแยกแต่ละหน้า */
+let deck=null;
+const center=$("#center"),thumbs=$("#thumbs");
+function endDeck(){if(!deck)return;deck.urls.forEach(u=>URL.revokeObjectURL(u));deck=null;center.classList.remove("deck","multi","thumbs");viewer.classList.remove("deck");thumbs.replaceChildren()}
+/* ขนาดหน้าเปลี่ยน (ซ่อนแถบ หมุนจอ) ลายเส้นต้องย่อขยายตามหน้า */
+function placeInk(pg,box){const o=pg.box;pg.box=box;if(!o||o.every((v,i)=>Math.abs(v-box[i])<.5))return;const k=box[2]/o[2],m=p=>[box[0]+(p[0]-o[0])*k,box[1]+(p[1]-o[1])*k];
+  for(const list of [pg.s,pg.r])list.forEach((t,i)=>list[i]={...t,w:t.w*k,pts:t.pts.map(m)})}
+function layoutDeck(){const d=deck;if(!d||!d.node)return;const W=viewer.clientWidth,H=viewer.clientHeight;if(!W||!H)return;
+  const w=Math.min(W-16,(H-16)*d.ratio),h=w/d.ratio,box=[(W-w)/2,(H-h)/2,w,h];
+  Object.assign(d.node.style,{left:box[0]+"px",top:box[1]+"px",width:w+"px",height:h+"px"});placeInk(page(),box)}
+async function showSlide(){const d=deck;if(!d)return;const n=pi,token=++d.token,made=await d.make(n);if(d!==deck||token!==d.token||n!==pi)return;
+  d.node=made.node;d.ratio=made.ratio;viewer.replaceChildren(made.node);layoutDeck();redraw();if(made.paint)await made.paint();
+  [...thumbs.children].forEach((b,i)=>b.classList.toggle("on",i===n));const on=thumbs.children[n];if(on&&center.classList.contains("thumbs"))on.scrollIntoView({block:"nearest"})}
+function goSlide(n){if(!deck||n<0||n>=deck.count||n===pi)return;live=rlive=null;pi=n;redraw();showSlide()}
+async function startDeck(count,make,thumb,urls){deck={count,make,urls,token:0};const d=deck;
+  await null;if(d!==deck)return;
+  while(pages.length<count)pages.push({s:[],r:[]});if(pi>=count)pi=0;
+  center.classList.add("deck");center.classList.toggle("multi",count>1);center.classList.toggle("thumbs",count>1&&innerWidth>700);viewer.classList.add("deck");
+  const seen=new IntersectionObserver(list=>list.forEach(en=>{if(!en.isIntersecting||d!==deck)return;seen.unobserve(en.target);thumb(+en.target.dataset.n,en.target).catch(e=>console.warn(e))}),{root:thumbs,rootMargin:"300px"});
+  for(let i=0;i<count;i++){const b=el("button",{type:"button",onclick:()=>goSlide(i)},el("canvas",{width:100,height:130}),el("small",{textContent:String(i+1)}));b.dataset.n=i;thumbs.append(b);seen.observe(b)}
+  await showSlide()}
+$("#tthumbs").onclick=()=>{center.classList.toggle("thumbs");fit()};
+/* ปัดซ้ายขวา: ใช้ได้ในโหมดเลื่อน/กด หรือปัดด้วยนิ้วเมื่อเขียนด้วย Apple Pencil */
+let swipe=null;
+$("#stage").addEventListener("pointerdown",e=>{swipe=deck&&Z===1&&e.isPrimary&&(tool==="move"||e.pointerType==="touch"&&penSeen)?{id:e.pointerId,x:e.clientX,y:e.clientY,t:Date.now()}:null});
+$("#stage").addEventListener("pointerup",e=>{const w=swipe;swipe=null;if(!w||e.pointerId!==w.id)return;const dx=e.clientX-w.x,dy=e.clientY-w.y;
+  if(Math.abs(dx)>60&&Math.abs(dx)>1.5*Math.abs(dy)&&Date.now()-w.t<900)goSlide(pi+(dx<0?1:-1))});
+addEventListener("keydown",e=>{if(!deck||e.target.closest("input,textarea,select")||$("dialog[open]"))return;
+  if(e.key==="ArrowRight"||e.key==="PageDown"){e.preventDefault();goSlide(pi+1)}else if(e.key==="ArrowLeft"||e.key==="PageUp"){e.preventDefault();goSlide(pi-1)}});
 async function pdf(f,alive){await lib("pdf.worker");await lib("pdf");
   const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;if(!alive())return;
-  const first=(await doc.getPage(1)).getViewport({scale:1}),width=Math.max(300,Math.min(1100,viewer.clientWidth-34));
-  const seen=new IntersectionObserver(list=>list.forEach(async en=>{if(!en.isIntersecting||!alive())return;const c=en.target;seen.unobserve(c);
-    const pg=await doc.getPage(+c.dataset.n),base=pg.getViewport({scale:1}),vp=pg.getViewport({scale:width/base.width*(devicePixelRatio||1)});
-    c.width=vp.width;c.height=vp.height;c.style.aspectRatio=base.width+"/"+base.height;await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;redraw()}),{root:viewer,rootMargin:"600px"});
-  for(let n=1;n<=doc.numPages;n++){const c=el("canvas");c.dataset.n=n;c.style.width=width+"px";c.style.aspectRatio=first.width+"/"+first.height;viewer.append(c);seen.observe(c)}}
+  const draw=async(pg,c,width)=>{const base=pg.getViewport({scale:1}),vp=pg.getViewport({scale:width/base.width});c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise};
+  await startDeck(doc.numPages,async n=>{const pg=await doc.getPage(n+1),base=pg.getViewport({scale:1}),c=el("canvas");
+      return{node:c,ratio:base.width/base.height,paint:()=>draw(pg,c,Math.min(2400,Math.max(viewer.clientWidth,800)*Math.min(2,devicePixelRatio||1)))}},
+    async(n,b)=>draw(await doc.getPage(n+1),b.firstChild,200),[])}
+async function pictures(files){const urls=files.map(f=>URL.createObjectURL(f));
+  await startDeck(files.length,n=>new Promise((ok,no)=>{const im=el("img",{src:urls[n],alt:files[n].name,draggable:false});im.onload=()=>ok({node:im,ratio:im.naturalWidth/im.naturalHeight||1});im.onerror=()=>ok({node:note("เปิดรูปนี้ไม่ได้: "+files[n].name),ratio:4/3})}),
+    async(n,b)=>{b.firstChild.replaceWith(el("img",{src:urls[n],alt:""}))},urls)}
 async function docx(f,alive){await lib("jszip");await lib("docx-preview");const fr=frame("allow-same-origin");viewer.append(fr);
   await new Promise(r=>setTimeout(r,50));const d=fr.contentDocument;if(!alive())return;
   await window.docx.renderAsync(await f.arrayBuffer(),d.body,d.head,{inWrapper:true,ignoreLastRenderedPageBreak:false});
@@ -512,12 +556,13 @@ async function xlsx(f,alive){await lib("exceljs");const wb=new ExcelJS.Workbook(
   const show=ws=>{const rows=[];for(let r=1;r<=Math.min(ws.rowCount,2000);r++){const row=ws.getRow(r),out=[];for(let c=1;c<=Math.min(ws.columnCount,100);c++){let t="";try{t=row.getCell(c).text}catch(e){}out.push(t instanceof Object?"":String(t??""))}rows.push(out)}
     box.replaceChildren(table(rows));[...tabs.children].forEach(b=>b.classList.toggle("on",b.textContent===ws.name))};
   wb.worksheets.forEach(ws=>tabs.append(el("button",{textContent:ws.name,onclick:()=>show(ws)})));viewer.append(tabs,box);if(wb.worksheets[0])show(wb.worksheets[0])}
-async function openFile(f){if(!f)return;visitTrail({f});closeFile();setZoom(1);curFile=f;const id=fileNo,alive=()=>id===fileNo,ext=(f.name.split(".").pop()||"").toLowerCase();
-  $("#web").hidden=true;$("#bg").hidden=true;current="";$("#url").value=f.name;viewer.hidden=false;viewer.scrollTop=viewer.scrollLeft=0;
+async function openFile(f){if(!f)return;const many=Array.isArray(f)?f:null;if(many&&!many.length)return;const first=many?many[0]:f;visitTrail({f});closeFile();setZoom(1);curFile=many?null:f;const id=fileNo,alive=()=>id===fileNo,ext=(first.name.split(".").pop()||"").toLowerCase();
+  $("#web").hidden=true;$("#bg").hidden=true;current="";$("#url").value=many?"รูปภาพ "+many.length+" รูป":f.name;viewer.hidden=false;viewer.scrollTop=viewer.scrollLeft=0;
   pages=[{s:[],r:[]}];pi=0;showDraw(true);setTool("move");const media=()=>fileUrl=URL.createObjectURL(f);
-  if(!replay){const keepIt=f.size<=FMAX;if(keepIt)saveFile(f);log("เปิดไฟล์ "+f.name,undefined,keepIt?fileId(f):undefined)}navRender();
+  if(!replay&&many)log("เปิดรูปภาพ "+many.length+" รูป");else if(!replay){const keepIt=f.size<=FMAX;if(keepIt)saveFile(f);log("เปิดไฟล์ "+f.name,undefined,keepIt?fileId(f):undefined)}navRender();
   try{
-    if(f.type.startsWith("image/"))viewer.append(el("img",{src:media(),alt:f.name,onload:redraw}));
+    if(many)await pictures(many);
+    else if(f.type.startsWith("image/"))await pictures([f]);
     else if(f.type.startsWith("video/")||f.type.startsWith("audio/")){const m=el(f.type.startsWith("video/")?"video":"audio",{controls:true,src:media()});m.onerror=()=>viewer.append(note("เล่นไฟล์นี้ไม่ได้ ลองแปลงเป็น MP4 หรือ MP3"));viewer.append(m)}
     else if(ext==="pdf")await pdf(f,alive);
     else if(ext==="docx")await docx(f,alive);
@@ -529,7 +574,9 @@ async function openFile(f){if(!f)return;visitTrail({f});closeFile();setZoom(1);c
   }catch(e){if(alive())viewer.append(note("เปิดไฟล์ไม่สำเร็จ: "+f.name+" อาจเสียหายหรือมีรหัสผ่าน"));console.warn(e)}
   redraw()}
 $("#openfile").onclick=()=>$("#pick").click();
-$("#pick").onchange=e=>{const f=e.target.files[0];e.target.value="";openFile(f)};
+/* เลือกหลายรูปได้ ถ้าปนไฟล์ชนิดอื่น เปิดไฟล์แรก */
+function openFiles(list){const all=[...list];if(!all.length)return;const pics=all.filter(f=>f.type.startsWith("image/"));openFile(pics.length>1?pics.sort((a,b)=>a.name.localeCompare(b.name,"th",{numeric:true})):all[0])}
+$("#pick").onchange=e=>{const list=[...e.target.files];e.target.value="";openFiles(list)};
 viewer.addEventListener("scroll",redraw);
 /* ย่อขยายเนื้อหาพร้อมลายเส้น */
 let Z=1;
@@ -544,7 +591,7 @@ cv.addEventListener("wheel",e=>{if(e.ctrlKey||viewer.hidden)return;e.preventDefa
 const isFiles=e=>[...e.dataTransfer?.types||[]].includes("Files");
 addEventListener("dragover",e=>{if(isFiles(e)){e.preventDefault();$("#drop").hidden=false}});
 addEventListener("dragleave",e=>{if(!e.relatedTarget)$("#drop").hidden=true});
-addEventListener("drop",e=>{if(isFiles(e)){e.preventDefault();$("#drop").hidden=true;openFile(e.dataTransfer.files[0])}});
+addEventListener("drop",e=>{if(isFiles(e)){e.preventDefault();$("#drop").hidden=true;openFiles(e.dataTransfer.files)}});
 
 /* ซ่อน/แสดง */
 const side=$("#side");
