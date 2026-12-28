@@ -47,13 +47,10 @@ main{flex:1;display:flex;min-height:0}
 #bg.lines{background:repeating-linear-gradient(#fff 0 63px,#9bb4e0 63px 65px,#fff 65px 96px)}
 #bg.grid{background:linear-gradient(#e3e9f4 1px,transparent 1px) 0 0/40px 40px,linear-gradient(90deg,#e3e9f4 1px,transparent 1px) 0 0/40px 40px,#fff}
 #bg.green{background:#1f5c43}
-#dock{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;padding:7px 10px;background:var(--card);border-top:1px solid var(--line)}
-#dock button{min-width:36px}
-#colors{display:flex;gap:6px}
 .sw{width:28px;height:28px;min-height:28px;min-width:28px!important;border-radius:50%;padding:0;border:3px solid #fff;box-shadow:0 0 0 1px #cfd6e6}
 .sw.on{box-shadow:0 0 0 3px var(--ink)}
 input[type=color]{width:34px;height:34px;border:0;padding:0;background:none}
-#size{width:90px;accent-color:var(--brand)}
+#size{width:120px;accent-color:var(--brand)}
 .sep{width:1px;height:24px;background:var(--line);margin:0 4px}
 #pno{min-width:2.8em;text-align:center;color:var(--mute)}
 
@@ -110,9 +107,19 @@ dialog .row{justify-content:center}
 .pm .minus{background:#fff0f0;border-color:#f3b4b4;color:#c62828}
 .pm .plus:hover:not(:disabled){background:#178049}
 #menu{position:fixed;left:8px;top:54px;z-index:50;display:flex;flex-direction:column;gap:4px;padding:8px;min-width:240px;max-height:calc(100vh - 64px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px #0005}
-#menu button{justify-content:flex-start;min-height:40px}
+#menu button{justify-content:flex-start;min-height:38px}
+#menu h4{margin:6px 4px 0;font-size:.8rem;color:var(--mute)}
+#mfile,#mview{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.mrow{display:flex;gap:4px;align-items:center}
+.mrow button{flex:1;justify-content:center!important}
+#pop{position:fixed;z-index:45;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 44px #17213a44;padding:12px;width:208px;display:flex;flex-direction:column;gap:10px}
+#colors{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;justify-items:center}
+#pop label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.9rem}
+#pop.nocolor #colors,#pop.nocolor .custom{display:none}
+#tools .grow{flex:1}
+#tools button[data-tool]:not([data-tool=move]):not([data-tool=erase])::after{content:"";width:26px;height:4px;border-radius:2px;background:var(--c,transparent);box-shadow:0 0 0 1px #fff}
 #show{position:fixed;left:10px;bottom:10px;z-index:30;opacity:.9}
-body.clean #tools,body.clean #dock{display:none}
+body.clean #tools{display:none}
 .conf{position:fixed;top:-30px;z-index:40;font-size:26px;pointer-events:none;animation:fall 2.6s linear forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
 @media(max-width:1100px){.brand,#preset{display:none}}
@@ -133,7 +140,7 @@ body.clean #tools,body.clean #dock{display:none}
     <option value="grid">กระดานตาราง</option>
     <option value="green">กระดานเขียว</option>
   </select>
-  <span class="address"><input type="text" id="url" placeholder="วางลิงก์หน้าเว็บ (https://...)" aria-label="ลิงก์"><button id="go">เปิด</button></span>
+  <span class="address"><input type="text" id="url" placeholder="พิมพ์ชื่อเว็บ เช่น google หรือ www.youtube.com" aria-label="ลิงก์"><button id="go">เปิด</button></span>
   <button id="openfile" class="primary"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>เปิดไฟล์</button>
   <input type="file" id="pick" hidden accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.html,.htm,image/*,audio/*,video/*">
   <span id="nav" hidden><button id="back" aria-label="ย้อนกลับ">←</button><button id="fwd" aria-label="ไปข้างหน้า">→</button><button id="reload" aria-label="โหลดใหม่">⟳</button></span>
@@ -156,19 +163,11 @@ body.clean #tools,body.clean #dock{display:none}
     <button data-tool="oval" title="วงกลม"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg><span>วงกลม</span></button>
     <button data-tool="text" title="ข้อความ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg><span>ข้อความ</span></button>
     <button data-tool="erase" title="ยางลบ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15l9-9 7 7-6 6H8zM9 10l7 7M8 19h12"/></svg><span>ยางลบ</span></button>
+    <span class="grow"></span>
+    <button id="qundo" title="ย้อน (Ctrl+Z)">↶<span>ย้อน</span></button>
   </nav>
   <div id="center">
   <section id="stage"><div id="bg"></div><iframe id="web" title="เนื้อหา"></iframe><div id="viewer" hidden></div><canvas id="cv"></canvas><div id="drop" hidden>วางไฟล์ที่นี่เพื่อเปิด</div></section>
-  <div id="dock">
-    <span id="colors"></span>
-    <input type="color" id="color" value="#e5322d" aria-label="เลือกสีเอง">
-    <input type="range" id="size" min="2" max="40" value="5" aria-label="ขนาดเส้น">
-    <span class="sep"></span>
-    <button id="undo" title="ย้อน">↶ ย้อน</button>
-    <button id="redo" title="ทำซ้ำ">↷</button>
-    <button id="clear">ล้างหน้า</button>
-    <button id="prev" aria-label="หน้าก่อน">◀</button><span id="pno">1/1</span><button id="next" aria-label="หน้าถัดไป">▶</button>
-  </div>
   </div>
   <aside id="side">
     <nav class="tabs">
@@ -206,7 +205,20 @@ body.clean #tools,body.clean #dock{display:none}
     </div>
   </aside>
 </main>
-<nav id="menu" hidden><button id="mfav">★ รายการโปรดและประวัติ</button></nav>
+<nav id="menu" hidden>
+  <h4>กระดาน</h4>
+  <div class="mrow stay"><button id="prev" aria-label="หน้าก่อน">◀</button><span id="pno">1/1</span><button id="next" aria-label="หน้าถัดไป">▶</button></div>
+  <div class="mrow stay"><button id="undo">↶ ย้อน</button><button id="redo">↷ ทำซ้ำ</button></div>
+  <button id="clear">ล้างหน้า</button>
+  <div id="mfile"></div>
+  <h4>มุมมอง</h4><div id="mview"></div>
+  <h4>เว็บและไฟล์</h4><button id="mfav">★ รายการโปรดและประวัติ</button>
+</nav>
+<div id="pop" hidden role="group" aria-label="สีและขนาดเส้น">
+  <span id="colors"></span>
+  <label class="custom">เลือกสีเอง <input type="color" id="color" value="#e5322d"></label>
+  <label>ขนาด <input type="range" id="size" min="2" max="40" value="5"></label>
+</div>
 <button id="show" hidden>แสดงเมนู</button>
 <dialog id="ask"><form method="dialog"><div class="row"><input type="text" id="atext" aria-label="ข้อความ" placeholder="พิมพ์ข้อความ" autocomplete="off"></div><div class="row"><button class="primary" value="ok">ตกลง</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="win">
@@ -258,11 +270,24 @@ cv.onpointerdown=e=>{if(live||e.button>0)return;const p=pos(e),w=+$("#size").val
   cv.setPointerCapture(e.pointerId);live={t:tool,c:color,w,pts:[p],id:e.pointerId};redraw()};
 cv.onpointermove=e=>{if(live&&e.pointerId===live.id){live.pts.push(pos(e));redraw()}};
 cv.onpointerup=cv.onpointercancel=e=>{if(live&&e.pointerId===live.id){if(live.pts.length===1)live.pts.push([live.pts[0][0]+.1,live.pts[0][1]]);push(live);live=null;redraw()}};
-function setTool(t){tool=t;$$("[data-tool]").forEach(b=>b.classList.toggle("on",b.dataset.tool===t));cv.classList.toggle("pass",t==="move")}
-$$("[data-tool]").forEach(b=>b.onclick=()=>{setTool(b.dataset.tool);showDraw(true)});
+const TKEY="xstage-tools-v1",DEF={pen:{c:"#e5322d",w:5},hi:{c:"#f59f00",w:6},line:{c:"#1457d9",w:5},rect:{c:"#168a45",w:5},oval:{c:"#9333ea",w:5},text:{c:"#111111",w:6},erase:{c:"#000000",w:8}};
+let TS=JSON.parse(JSON.stringify(DEF));
+try{const d=JSON.parse(localStorage.getItem(TKEY));for(const k in TS)if(d&&d[k]&&/^#[0-9a-f]{6}$/i.test(d[k].c)&&d[k].w>=2&&d[k].w<=40)TS[k]={c:d[k].c,w:+d[k].w}}catch(e){}
+const toolKeep=()=>{try{localStorage.setItem(TKEY,JSON.stringify(TS))}catch(e){}};
+const dots=()=>$$("#tools [data-tool]").forEach(b=>{const t=TS[b.dataset.tool];if(t)b.style.setProperty("--c",t.c)});
+const marks=()=>{$("#color").value=color;$$(".sw").forEach(b=>b.classList.toggle("on",b.dataset.c===color))};
+function showPop(btn){const pop=$("#pop");pop.classList.toggle("nocolor",btn.dataset.tool==="erase");pop.hidden=false;const r=btn.getBoundingClientRect(),h=pop.offsetHeight,side=r.right+pop.offsetWidth+8<innerWidth;
+  pop.style.left=(side?r.right+8:8)+"px";pop.style.top=Math.max(8,Math.min(side?r.top:r.bottom+6,innerHeight-h-8))+"px"}
+function setTool(t){tool=t;if(TS[t]){color=TS[t].c;$("#size").value=TS[t].w;marks()}$("#pop").hidden=true;$$("[data-tool]").forEach(b=>b.classList.toggle("on",b.dataset.tool===t));cv.classList.toggle("pass",t==="move")}
+$$("[data-tool]").forEach(b=>b.onclick=()=>{const again=tool===b.dataset.tool&&!$("#pop").hidden;setTool(b.dataset.tool);showDraw(true);if(TS[tool]&&!again)showPop(b)});
 ["#e5322d","#111111","#1457d9","#168a45","#f59f00","#9333ea","#ffffff"].forEach(c=>{const b=el("button",{className:"sw",ariaLabel:"สี "+c});b.style.background=c;b.dataset.c=c;b.onclick=()=>setColor(c);$("#colors").append(b)});
-function setColor(c){color=c;$("#color").value=c;$$(".sw").forEach(b=>b.classList.toggle("on",b.dataset.c===c));if(["move","erase"].includes(tool))setTool("pen")}
+function setColor(c){if(tool==="move"||tool==="erase")setTool("pen");color=c;TS[tool].c=c;toolKeep();marks();dots()}
 $("#color").oninput=e=>setColor(e.target.value);
+$("#size").oninput=e=>{if(TS[tool]){TS[tool].w=+e.target.value;toolKeep()}};
+document.addEventListener("pointerdown",e=>{const pop=$("#pop");if(!pop.contains(e.target)&&!e.target.closest("#tools"))pop.hidden=true},true);
+$("#qundo").onclick=()=>$("#undo").click();
+addEventListener("keydown",e=>{if(e.key==="Escape")$("#pop").hidden=true;if(!(e.ctrlKey||e.metaKey)||e.target.closest("input,textarea"))return;const k=e.key.toLowerCase();
+  if(k==="z"&&!e.shiftKey){e.preventDefault();$("#undo").click()}else if(k==="y"||(k==="z"&&e.shiftKey)){e.preventDefault();$("#redo").click()}});
 $("#undo").onclick=()=>{const k=page().s.pop();if(k)page().r.push(k);redraw()};
 $("#redo").onclick=()=>{const k=page().r.pop();if(k)page().s.push(k);redraw()};
 $("#clear").onclick=()=>{if(page().s.length&&confirm("ล้างลายเส้นหน้านี้ทั้งหมด?")){pages[pi]={s:[],r:[]};redraw()}};
@@ -286,6 +311,7 @@ function framed(v){let u;try{u=new URL(v)}catch(e){return v}
   const h=u.hostname.replace(/^(www|m|web)\./,""),path=u.pathname;
   if(h==="youtube.com"||h==="youtu.be"){const id=h==="youtu.be"?path.slice(1):u.searchParams.get("v")||(path.match(/^\/(?:shorts|live|embed)\/([\w-]+)/)||[])[1];
     return /^[\w-]{11}$/.test(id||"")?"https://www.youtube-nocookie.com/embed/"+id:null}
+  if(h==="google.com"&&!path.startsWith("/maps/embed"))return null;
   if(h==="facebook.com"||h==="fb.watch"){if(path.startsWith("/plugins/"))return v;
     const video=h==="fb.watch"||/\/(videos|reel)\/|^\/watch\/?$|^\/share\/[vr]\//.test(path)&&path+u.search!=="/watch"&&path+u.search!=="/watch/";
     const post=/\/posts\/|^\/(permalink|story|photo)(\.php)?\/?$|^\/share\/p\//.test(path);
@@ -296,16 +322,24 @@ function open(v){closeFile();const web=$("#web"),board=!v.startsWith("http");web
     if(src)web.src=src;else{web.src="about:blank";if(confirm("เว็บนี้ไม่ยอมให้แสดงในกรอบ (Facebook และ YouTube ใช้ได้เฉพาะลิงก์โพสต์หรือวิดีโอ) เปิดในแท็บใหม่ไหม"))window.open(v,"_blank","noopener")}}else{current="";setTool("pen");setColor(v==="green"?"#ffffff":"#111111")}
   if(!board&&!APP)log(pageTitle(v),v);navRender()}
 $("#preset").onchange=e=>open(e.target.value);
-$("#go").onclick=()=>{let u=$("#url").value.trim();if(!u)return;if(!/^[a-z]+:/i.test(u))u="https://"+u;if(!/^https?:\/\//i.test(u))return alert("ใช้ได้เฉพาะลิงก์เว็บ http หรือ https");open(u)};
+/* พิมพ์สั้น ๆ ได้: google → www.google.com ส่วนข้อความที่ไม่ใช่ที่อยู่เว็บจะค้นใน Google */
+function toUrl(t){t=t.trim();if(!t)return"";if(/^https?:\/\//i.test(t))return t;if(/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(t))return null;
+  const host=t.split(/[\/?#]/)[0],rest=t.slice(host.length);
+  if(/\s/.test(t)||!/^[\x21-\x7e]+$/.test(host))return"https://www.google.com/search?q="+encodeURIComponent(t);
+  if(/^(localhost|\d+(\.\d+){3})(:\d+)?$/i.test(host))return"http://"+t;
+  if(!host.includes("."))return"https://www."+host+".com"+rest;
+  if(/^[^.]+\.(com|net|org|co)$/i.test(host))return"https://www."+t;
+  return"https://"+t}
+$("#go").onclick=()=>{const u=toUrl($("#url").value);if(u===null)return alert("ใช้ได้เฉพาะลิงก์เว็บ http หรือ https");if(!u)return;$("#url").value=u;open(u)};
 $("#url").onkeydown=e=>{if(e.key==="Enter")$("#go").click()};
 $("#newtab").onclick=()=>{if(current)window.open(current,"_blank","noopener")};
 
 /* เมนู ☰ */
 const menu=$("#menu"),burger=$("#burger");
 const openMenu=v=>{menu.hidden=!v;burger.setAttribute("aria-expanded",v)};
-["newtab","save","tPanel","tDraw","tTop","full","sound"].forEach(id=>menu.append($("#"+id)));
+["save","newtab"].forEach(id=>$("#mfile").append($("#"+id)));["tPanel","tDraw","tTop","full","sound"].forEach(id=>$("#mview").append($("#"+id)));
 burger.onclick=()=>openMenu(menu.hidden);
-menu.addEventListener("click",e=>{if(e.target.closest("button"))openMenu(false)});
+menu.addEventListener("click",e=>{if(e.target.closest("button")&&!e.target.closest(".stay"))openMenu(false)});
 document.addEventListener("pointerdown",e=>{if(!menu.contains(e.target)&&e.target!==burger)openMenu(false)},true);
 document.addEventListener("keydown",e=>{if(e.key==="Escape")openMenu(false)});
 addEventListener("blur",()=>openMenu(false));$("#web").addEventListener("focus",()=>openMenu(false));
@@ -490,7 +524,7 @@ $("#tgo").onclick=()=>{if(timer)return stop();if(!left)left=total;end=Date.now()
 new ResizeObserver(fit).observe($("#stage"));
 if(APP){const v=$("#web"),seen=()=>{if(v.hidden)return;let u="";try{u=v.getURL()}catch(e){return}if(safeUrl(u)){current=u;$("#url").value=u;log(pageTitle(u),u)}};
   ["did-navigate","did-navigate-in-page","page-title-updated"].forEach(n=>v.addEventListener(n,seen))}
-setup();render();wheel();setColor(color);setTool("move");open($("#preset").value);
+setup();render();wheel();dots();setTool("move");open($("#preset").value);
 </script>
 </body>
 </html>
