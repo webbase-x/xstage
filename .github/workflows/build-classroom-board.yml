@@ -1,4 +1,4 @@
-name: Build X-Stage Board Windows installer
+name: Build X-Stage Notes Windows installer
 on:
   workflow_dispatch:
   push:
@@ -34,7 +34,7 @@ jobs:
           if (-not (Select-String -Path ../index.html -SimpleMatch "รุ่น $v<" -Quiet)) { throw "About dialog version differs from package.json" }
           $p = Start-Process "dist/X-Stage-Board-Setup-$v.exe" -ArgumentList "/S" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Installer exit code $($p.ExitCode)" }
-          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "X-Stage Board.exe" | Select-Object -First 1
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "X-Stage Notes.exe" | Select-Object -First 1
           if (-not $exe) { throw "Installed program not found" }
           $run = Start-Process $exe.FullName -PassThru
           Start-Sleep -Seconds 15
@@ -50,8 +50,8 @@ jobs:
           Set-Content -Path notes.json -Value $meta -NoNewline
           gh release view xstage-board-stable *> $null
           if ($LASTEXITCODE -ne 0) {
-            gh release create xstage-board-stable --target $env:GITHUB_SHA --title "X-Stage Board" --notes-file notes.json --latest=false
+            gh release create xstage-board-stable --target $env:GITHUB_SHA --title "X-Stage Notes" --notes-file notes.json --latest=false
           }
           gh release upload xstage-board-stable $setup "$setup.blockmap" --clobber
           gh release upload xstage-board-stable dist/latest.yml --clobber
-          gh release edit xstage-board-stable --title "X-Stage Board v$v" --notes-file notes.json
+          gh release edit xstage-board-stable --title "X-Stage Notes v$v" --notes-file notes.json

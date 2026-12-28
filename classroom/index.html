@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="X-Stage Board">
-<title>X-Stage Board</title>
+<meta name="apple-mobile-web-app-title" content="X-Stage Notes">
+<title>X-Stage Notes</title>
 <style>
 :root{--ink:#17213a;--mute:#66728c;--bg:#f3f5fa;--card:#fff;--line:#e3e8f2;--brand:#4353e0;--brand2:#7a4ff0;--soft:#eef0ff;--gold:#ffb020;--navy:#161c3a;--r:12px}
 *{box-sizing:border-box}
@@ -265,8 +265,8 @@ img{-webkit-user-drag:none}
 #lsel[aria-pressed="true"]{background:var(--brand);color:#fff}
 @media(max-width:480px){#lmain header{gap:6px}#ltitle{font-size:1.25rem;margin:0 auto 0 0}#lnew{padding:0 12px}#lsel,#lmode,#lcloud,#lclose{min-width:40px;width:40px;padding:0;flex:none}}
 body:not(.webmode) #top{display:none}#top .brand{display:none}
-#tabs #tLeft,#tabs #tPanel{flex:none;align-self:center;min-width:40px;min-height:32px;padding:0 8px;justify-content:center;background:#ffffff1f;border-color:transparent;color:#fff}
-#tabs #tLeft{margin-right:4px}#tabs #tPanel{margin-left:auto}#tabs #tLeft.on,#tabs #tPanel.on{background:var(--gold);color:var(--navy)}
+#tabs #tLeft{flex:none;align-self:center;min-width:40px;min-height:32px;padding:0 8px;justify-content:center;background:#ffffff1f;border-color:transparent;color:#fff}
+#tabs #tLeft{margin-right:4px}#tabs #tLeft.on{background:var(--gold);color:var(--navy)}
 #tabs{padding-top:5px}
 #lurlbar{display:flex;gap:8px;padding:6px 26px;flex-wrap:wrap}#lurlbar[hidden]{display:none}#lurlbar input{flex:1;min-width:200px}
 @media(max-width:600px){#lurlbar{padding:6px 12px}#lurlbar input{flex:1 1 100%}}
@@ -278,13 +278,13 @@ body:not(.webmode) #top{display:none}#top .brand{display:none}
 </head>
 <body>
 <header id="top">
-  <span class="brand" role="img" aria-label="X-Stage Board" title="X-Stage Board"><svg viewBox="0 0 40 40" width="38" height="38"><rect width="40" height="40" rx="10" fill="#4f46e5"/><rect x="7" y="9" width="26" height="19" rx="3" fill="#fff"/><path d="M14 13l12 11M26 13L14 24" stroke="#4f46e5" stroke-width="3.6" stroke-linecap="round"/><path d="M15 33l3-5M25 33l-3-5" stroke="#f5b62e" stroke-width="2.6" stroke-linecap="round"/></svg></span>
+  <span class="brand" role="img" aria-label="X-Stage Notes" title="X-Stage Notes"><svg viewBox="0 0 40 40" width="38" height="38"><rect width="40" height="40" rx="10" fill="#4f46e5"/><rect x="7" y="9" width="26" height="19" rx="3" fill="#fff"/><path d="M14 13l12 11M26 13L14 24" stroke="#4f46e5" stroke-width="3.6" stroke-linecap="round"/><path d="M15 33l3-5M25 33l-3-5" stroke="#f5b62e" stroke-width="2.6" stroke-linecap="round"/></svg></span>
   <span class="address"><input type="text" id="url" placeholder="พิมพ์ชื่อเว็บ เช่น google หรือ www.youtube.com" aria-label="ลิงก์"><button id="star" title="เก็บเป็นรายการโปรด" aria-label="เก็บเป็นรายการโปรด">☆</button><button id="go" title="เปิดลิงก์" aria-label="เปิดลิงก์"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></span>
   <button id="pasteplay" type="button" title="วางลิงก์ที่คัดลอกมาแล้วเปิดเลย" aria-label="วางลิงก์ที่คัดลอกมาแล้วเปิดเลย">📋</button><button id="openfile" class="primary" title="เปิดไฟล์" aria-label="เปิดไฟล์"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></button>
   <input type="file" id="pick" multiple hidden accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.html,.htm,image/*,audio/*,video/*">
   <span id="nav"><button id="back" aria-label="ย้อนกลับ" title="ย้อนกลับ" disabled>←</button><button id="fwd" aria-label="ไปข้างหน้า" title="ไปข้างหน้า" disabled>→</button><button id="reload" aria-label="โหลดใหม่" title="โหลดใหม่" hidden>⟳</button></span>
 </header>
-<nav id="tabs" aria-label="แท็บ"><button id="tLeft" class="on" title="ซ่อน/แสดงแถบเครื่องมือซ้าย" aria-label="ซ่อน/แสดงแถบเครื่องมือซ้าย"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button><button type="button" id="mlib" title="คลังเอกสาร" aria-label="คลังเอกสาร"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg><span>คลัง</span></button><div id="tablist" role="tablist"></div><button type="button" id="tadd" title="แท็บใหม่" aria-label="แท็บใหม่">+</button><button id="tPanel" class="on" title="ซ่อน/แสดงแผงเครื่องมือขวา" aria-label="ซ่อน/แสดงแผงเครื่องมือขวา"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button></nav>
+<nav id="tabs" aria-label="แท็บ"><button id="tLeft" class="on" title="ซ่อน/แสดงแถบเครื่องมือซ้าย" aria-label="ซ่อน/แสดงแถบเครื่องมือซ้าย"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button><button type="button" id="mlib" title="คลังเอกสาร" aria-label="คลังเอกสาร"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg><span>คลัง</span></button><div id="tablist" role="tablist"></div><button type="button" id="tadd" title="แท็บใหม่" aria-label="แท็บใหม่">+</button></nav>
   <nav id="tools" aria-label="เครื่องมือเขียน">
     <b class="tg">เขียน</b>
     <button data-tool="move" title="เลื่อน/กด"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6 1.5L10 19z"/></svg><span>เลื่อน/กด</span></button>
@@ -412,7 +412,7 @@ body:not(.webmode) #top{display:none}#top .brand{display:none}
 <dialog id="mrg"><form method="dialog"><h3 id="mrgtitle"></h3><ol id="mrglist"></ol><div class="row"><button class="primary" value="keep">รวม เก็บต้นฉบับไว้</button><button value="drop">รวม แล้วลบต้นฉบับ</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.22.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.23.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และประวัติ เก็บในเครื่องนี้เท่านั้น<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -615,7 +615,7 @@ function makePdf(list){const enc=new TextEncoder(),parts=[],at=[];let size=0;
 /* เมนูเพิ่มเติม */
 $("#mmore").onclick=()=>{const m=$("#more");m.hidden=!m.hidden;if(m.hidden)return;const r=$("#mmore").getBoundingClientRect(),side=r.right+m.offsetWidth+8<innerWidth&&innerWidth>820;
   m.style.left=(side?r.right+8:Math.max(4,Math.min(innerWidth-m.offsetWidth-4,r.left-m.offsetWidth/2)))+"px";m.style.top=Math.max(4,Math.min(side?r.top-60:r.bottom+6,innerHeight-m.offsetHeight-4))+"px"};
-$("#more").addEventListener("click",e=>{const b=e.target.closest("button");if(b&&b.dataset.tab){$("#side").hidden=false;$("#tPanel").classList.add("on");if(b.dataset.tab==="spin")wheel();fit()}if(b&&b.id!=="sound")$("#more").hidden=true});
+$("#more").addEventListener("click",e=>{const b=e.target.closest("button");if(b&&b.dataset.tab){$("#side").hidden=false;if(b.dataset.tab==="spin")wheel();fit()}if(b&&b.id!=="sound")$("#more").hidden=true});
 document.addEventListener("pointerdown",e=>{if(!$("#more").contains(e.target)&&!e.target.closest("#mmore"))$("#more").hidden=true},true);
 const TKEY="xstage-tools-v1",DEF={pen:{c:"#e5322d",w:5},hi:{c:"#f59f00",w:6},line:{c:"#1457d9",w:5},rect:{c:"#168a45",w:5},oval:{c:"#9333ea",w:5},text:{c:"#111111",w:6},erase:{c:"#000000",w:8},tape:{c:"#f59f00",w:5},stamp:{c:"#111111",w:10}};
 let TS=JSON.parse(JSON.stringify(DEF));
@@ -950,17 +950,16 @@ window.__remote=m=>{const a=m&&m.a,R=$("#stage").getBoundingClientRect();
 if(window.xstage){$("#upd").hidden=false;$("#upd").onclick=()=>{$("#about").close();window.xstage.checkUpdate()}}
 /* กลับหน้าจอเริ่มต้น: ไม่แตะรายชื่อ คะแนน ประวัติ และรายการโปรด */
 $("#rscreen").onclick=()=>{if(!confirm("รีเซ็ตหน้าจอ? ลายเส้นทั้งหมดจะถูกล้าง (คะแนนและรายชื่อยังอยู่)"))return;
-  $("#tools").hidden=$("#opts").hidden=false;$("#tLeft").classList.add("on");side.hidden=false;side.classList.remove("wide");$("#wide").classList.remove("on");$("#tPanel").classList.add("on");
+  $("#tools").hidden=$("#opts").hidden=false;$("#tLeft").classList.add("on");side.hidden=false;side.classList.remove("wide");$("#wide").classList.remove("on");
   while(tabs.length>1)closeTab(tabs.length-1);$("#show").click();$("#url").value="";open("board");pages=[{s:[],r:[]}];pi=0;trail=[{v:"board"}];ti=0;navState();
   setTool("move");showDraw(true);$("#treset").click();$('[data-tab="spin"]').click();redraw()};
 $("#tLeft").onclick=e=>{const t=$("#tools");t.hidden=!t.hidden;$("#opts").hidden=t.hidden;e.currentTarget.classList.toggle("on",!t.hidden);fit()};
 function showDraw(v){cv.hidden=!v;$("#tDraw").classList.toggle("on",v);if(v)fit()}
 $("#tDraw").onclick=()=>showDraw(cv.hidden);
-$("#tPanel").onclick=()=>{side.hidden=!side.hidden;$("#tPanel").classList.toggle("on",!side.hidden);fit()};
 $("#tTop").onclick=()=>{$("#top").hidden=true;document.body.classList.add("clean");$("#show").hidden=false;fit()};
 $("#show").onclick=()=>{$("#top").hidden=false;document.body.classList.remove("clean");$("#show").hidden=true;fit()};
 $("#full").onclick=()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()};
-$("#sclose").onclick=()=>{side.hidden=true;side.classList.remove("wide");$("#wide").classList.remove("on");$("#tPanel").classList.remove("on");fit()};
+$("#sclose").onclick=()=>{side.hidden=true;side.classList.remove("wide");$("#wide").classList.remove("on");fit()};
 $("#wide").onclick=()=>{side.classList.toggle("wide");$("#wide").classList.toggle("on");fit()};
 $$("[data-tab]").forEach(b=>b.onclick=()=>{$$("[data-tab]").forEach(x=>x.classList.toggle("on",x===b));$("#stitle").textContent=b.textContent.trim();$$("[data-pane]").forEach(p=>p.hidden=p.dataset.pane!==b.dataset.tab);$("#rooms").hidden=b.dataset.tab==="time"||b.dataset.tab==="fav";if(b.dataset.tab==="spin")wheel()});
 
@@ -1441,7 +1440,7 @@ function closeTab(i){const t=tabs[i];if(!t)return;
   t.web.remove();tabs.splice(i,1);if(at>i)at--;drawTabs()}
 $("#tadd").onclick=newTab;
 /* จอมือถือ: เริ่มด้วยพื้นที่กระดานเต็ม กดปุ่มแผงมุมขวาบนเมื่อจะใช้วงล้อหรือคะแนน */
-if(matchMedia("(max-width:600px)").matches)$("#tPanel").click();
+if(matchMedia("(max-width:600px)").matches){$("#side").hidden=true;fit()}
 addEventListener("focusout",()=>setTimeout(()=>{if(!document.activeElement||!document.activeElement.matches("input,textarea,select"))scrollTo(0,0)},100));
 roomList();setup();render();wheel();dots();setTool("move");applyPaper();fixInk();open("board");
 </script>

@@ -6,7 +6,7 @@ module.exports = function setupUpdater(win) {
   let manual = false, busy = false;
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
-  const ask = (options) => dialog.showMessageBox(win, { title: "X-Stage Board", ...options });
+  const ask = (options) => dialog.showMessageBox(win, { title: "X-Stage Notes", ...options });
   const fail = () => {
     win.setProgressBar(-1);
     if (manual) ask({ message: "ตรวจหรือดาวน์โหลดอัปเดตไม่สำเร็จ", detail: "ตรวจการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่" });
