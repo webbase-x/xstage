@@ -8,7 +8,7 @@ const path = require("path");
 const QRCode = require("qrcode");
 
 module.exports = function setupRemote(win) {
-  let server = null, info = null, frame = null, frameAt = 0, frameFull = false;
+  let server = null, info = null, frame = null, frameAt = 0, frameFull = false, frameId = "";
 
   const addresses = () => Object.entries(os.networkInterfaces())
     .flatMap(([name, list]) => (list || []).filter((a) => a.family === "IPv4" && !a.internal && !a.address.startsWith("169.254.")).map((a) => ({ name, ip: a.address })))
@@ -27,16 +27,28 @@ module.exports = function setupRemote(win) {
     return guest ? { wc: guest, map: (q) => [(unit(q[0]) * (w - 1) - web.x) * web.k, (unit(q[1]) * (h - 1) - web.y) * web.k] } : { wc: win.webContents, map: (q) => [unit(q[0]) * (w - 1), unit(q[1]) * (h - 1)] };
   }
   const input = (t, type, q, extra) => { const [x, y] = t.map(q); t.wc.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), ...extra }); };
+  let holdTimer = null;
+  function drop() {
+    clearTimeout(holdTimer);
+    if (target && !target.wc.isDestroyed()) input(target, "mouseUp", target.last, { button: "left", clickCount: 1 });
+    target = null;
+  }
+  const hold = () => { clearTimeout(holdTimer); holdTimer = setTimeout(drop, 8000); };
   async function control(m) {
     if (m.a === "down" && Array.isArray(m.p)) {
+      drop();
       target = await locate(m.p); target.last = m.p; typeInto = target.wc;
       win.webContents.focus(); target.wc.focus();
       input(target, "mouseMove", m.p);
       input(target, "mouseDown", m.p, { button: "left", clickCount: 1 });
+      hold();
+      const [w, h] = win.getContentSize();
+      return call({ a: "inkat", x: unit(m.p[0]) * (w - 1), y: unit(m.p[1]) * (h - 1) });
     } else if (m.a === "drag" && target && Array.isArray(m.pts)) {
+      hold();
       for (const q of m.pts.filter(Array.isArray)) { target.last = q; input(target, "mouseMove", q, { button: "left", modifiers: ["leftButtonDown"] }); }
     } else if (m.a === "up" && target) {
-      input(target, "mouseUp", target.last, { button: "left", clickCount: 1 }); target = null;
+      drop();
     } else if (m.a === "wheel" && Array.isArray(m.p)) {
       const t = await locate(m.p), [w, h] = win.getContentSize();
       input(t, "mouseWheel", m.p, { deltaX: Math.round((+m.dx || 0) * w), deltaY: Math.round((+m.dy || 0) * h), canScroll: true });
@@ -53,20 +65,21 @@ module.exports = function setupRemote(win) {
     if (frame && frameFull === full && Date.now() - frameAt < 100) return frame;
     let img = await win.webContents.capturePage(full ? undefined : await call({ a: "rect" }));
     if (img.isEmpty()) return null;
-    if (img.getSize().width > 1600) img = img.resize({ width: 1600 });
-    frame = img.toJPEG(65); frameAt = Date.now(); frameFull = full;
+    if (img.getSize().width > 1280) img = img.resize({ width: 1280, quality: "good" });
+    frame = img.toJPEG(60); frameAt = Date.now(); frameFull = full;
+    frameId = crypto.createHash("sha1").update(frame).digest("hex").slice(0, 12);
     return frame;
   }
 
   function handle(token) {
     return (req, res) => {
-      const send = (code, type, body) => { res.writeHead(code, { "content-type": type, "cache-control": "no-store", "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" }); res.end(body); };
+      const send = (code, type, body, extra) => { res.writeHead(code, { ...extra, "content-type": type, "cache-control": "no-store", "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" }); res.end(body); };
       const fail = () => send(500, "text/plain", "error");
-      const url = req.url.split("?")[0];
+      const [url, seen] = req.url.split("?");
       if (!url.startsWith(`/${token}/`)) return send(404, "text/plain", "not found");
       const route = url.slice(token.length + 2);
       if (req.method === "GET" && route === "") return send(200, "text/html; charset=utf-8", fs.readFileSync(path.join(__dirname, "remote.html")));
-      if (req.method === "GET" && (route === "frame" || route === "screen")) return shot(route === "screen").then((b) => (b ? send(200, "image/jpeg", b) : send(204, "text/plain", "")), fail);
+      if (req.method === "GET" && (route === "frame" || route === "screen")) return shot(route === "screen").then((b) => (b && seen !== frameId ? send(200, "image/jpeg", b, { "x-frame": frameId }) : send(204, "text/plain", "")), fail);
       if (req.method === "POST" && route === "cmd") {
         let body = "";
         req.on("data", (d) => { body += d; if (body.length > 100000) req.destroy(); });
@@ -93,6 +106,7 @@ module.exports = function setupRemote(win) {
       const listen = (port) => new Promise((ok, no) => { s.once("error", no); s.listen(port, "0.0.0.0", () => { s.removeListener("error", no); ok(); }); });
       // ให้ Windows เลือกพอร์ตว่างเอง พอร์ตตายตัวอาจมีโปรแกรมอื่นใช้อยู่แล้ว iPad จะไปเจอโปรแกรมนั้นแทน
       await listen(0);
+      s.keepAliveTimeout = 65000; // ค่าเดิม 5 วินาที ทำให้บางคำสั่งหลุดตอนเบราว์เซอร์ใช้การเชื่อมต่อเดิม
       server = s;
       info = { token, port: s.address().port };
     }

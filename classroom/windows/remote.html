@@ -16,7 +16,7 @@ button.on{background:#4f5bd5}
 input[type=range]{width:110px;flex:none}
 main{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
 #box{position:relative;touch-action:none;background:#fff}
-#box img,#box canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#box canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #msg{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:#b91c1c;padding:6px 14px;border-radius:8px}
 #panel{position:absolute;top:0;right:0;bottom:0;width:min(340px,90vw);background:#1f2a48;overflow:auto;padding:10px;box-shadow:-8px 0 24px #0008}
 .r{display:flex;gap:8px;align-items:center;padding:5px 0}
@@ -37,7 +37,7 @@ body.full #box{background:#000}
   <input type="range" id="size" min="2" max="40" value="5" aria-label="ขนาดเส้น"></span>
 </nav>
 <main>
-  <div id="box"><img id="frame" alt=""><canvas id="ink"></canvas></div>
+  <div id="box"><canvas id="frame"></canvas><canvas id="ink"></canvas></div>
   <div id="msg" hidden></div>
   <aside id="panel" hidden><div class="r"><button id="kg" class="on">กลุ่ม</button><button id="kn">รายคน</button><span></span><button id="pclose">ปิด</button></div><div id="list"></div></aside>
 </main>
@@ -49,7 +49,7 @@ body.full #box{background:#000}
 <script>
 "use strict";
 const $ = (s) => document.querySelector(s), box = $("#box"), img = $("#frame"), ink = $("#ink"), cx = ink.getContext("2d");
-let full = true, two = null, tool = "pen", color = "#e5322d", stroke = null, pen = false, queue = [], busy = false, ratio = 16 / 9, kind = "g", state = null, lastInk = 0;
+let inkStyle = null, seen = "", fails = 0, full = true, two = null, tool = "pen", color = "#e5322d", stroke = null, pen = false, queue = [], busy = false, ratio = 16 / 9, kind = "g", state = null, lastInk = 0;
 
 function note(text) { $("#msg").textContent = text; $("#msg").hidden = !text; }
 function fit() {
@@ -65,44 +65,58 @@ function send(msg) {
   if ((msg.a === "move" || msg.a === "drag") && last && last.a === msg.a) last.pts.push(...msg.pts); else queue.push(msg);
   pump();
 }
+const limit = () => (AbortSignal.timeout ? AbortSignal.timeout(5000) : undefined);
+const good = () => { fails = 0; note(""); };
+const bad = () => { if (++fails >= 3) note("ติดต่อคอมไม่ได้ ตรวจ Wi-Fi หรือสแกน QR ใหม่"); };
 async function pump() {
   if (busy || !queue.length) return;
   busy = true;
   const msg = queue.shift();
   try {
-    const res = await fetch("cmd", { method: "POST", body: JSON.stringify(msg) });
+    const res = await fetch("cmd", { method: "POST", body: JSON.stringify(msg), signal: limit() });
     if (!res.ok) throw new Error();
     const out = await res.json();
+    if (msg.a === "down") inkStyle = out.ink || null;
     if (out.page) { state = out; $("#pno").textContent = out.page; if (!$("#panel").hidden) drawList(); }
-    note("");
-  } catch (e) { note("ติดต่อคอมไม่ได้ ตรวจ Wi-Fi หรือสแกน QR ใหม่"); }
+    good();
+  } catch (e) { bad(); }
   busy = false; pump();
 }
 
+const view = $("#frame"), vx = view.getContext("2d");
+function decode(blob) {
+  if (window.createImageBitmap) return createImageBitmap(blob);
+  return new Promise((ok, no) => { const i = new Image(), u = URL.createObjectURL(blob); i.onload = () => { URL.revokeObjectURL(u); ok(i); }; i.onerror = no; i.src = u; });
+}
 async function frames() {
   for (;;) {
+    let wait = 120;
     try {
-      const res = await fetch(full ? "screen" : "frame");
-      if (res.status === 404) throw new Error();
+      const res = await fetch((full ? "screen" : "frame") + "?" + seen, { signal: limit() });
       if (res.status === 200) {
-        const url = URL.createObjectURL(await res.blob()), old = img.src;
-        await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
-        if (old) URL.revokeObjectURL(old);
-        const r = img.naturalWidth / img.naturalHeight;
+        const pic = await decode(await res.blob());
+        seen = res.headers.get("x-frame") || "";
+        if (view.width !== pic.width || view.height !== pic.height) { view.width = pic.width; view.height = pic.height; }
+        vx.drawImage(pic, 0, 0);
+        const r = pic.width / pic.height;
         if (Math.abs(r - ratio) > .01) { ratio = r; fit(); }
-        if (!stroke && !queue.length && Date.now() - lastInk > 500) cx.clearRect(0, 0, ink.width, ink.height);
-      }
-      note("");
-    } catch (e) { note("ติดต่อคอมไม่ได้ ตรวจ Wi-Fi หรือสแกน QR ใหม่"); await new Promise((ok) => setTimeout(ok, 1500)); }
-    await new Promise((ok) => setTimeout(ok, document.hidden ? 1500 : 150));
+        if (pic.close) pic.close();
+      } else if (res.status !== 204) throw new Error();
+      // เส้นตัวอย่างบน iPad ลบเมื่อภาพจากคอมตามทันแล้ว
+      if (!stroke && !queue.length && Date.now() - lastInk > 700) cx.clearRect(0, 0, ink.width, ink.height);
+      good();
+    } catch (e) { bad(); wait = 800; }
+    await new Promise((ok) => setTimeout(ok, document.hidden ? 1500 : wait));
   }
 }
 
 const point = (e) => { const r = box.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; };
 function preview(a, b) {
-  const k = devicePixelRatio, w = +$("#size").value;
-  cx.lineCap = cx.lineJoin = "round"; cx.globalAlpha = tool === "hi" ? .35 : 1;
-  cx.strokeStyle = tool === "erase" ? "#8888" : color; cx.lineWidth = w * (tool === "hi" ? 4 : tool === "erase" ? 5 : 1) * k * .8;
+  // โหมดจอคอม ใช้เครื่องมือของคอม (คอมตอบกลับมาว่าจุดที่แตะเขียนได้) โหมดกระดาน ใช้เครื่องมือบน iPad
+  const s = full ? inkStyle : { t: tool, c: color, w: +$("#size").value * (tool === "hi" ? 4 : tool === "erase" ? 5 : 1) * .8 * devicePixelRatio / ink.width };
+  if (!s) return;
+  cx.lineCap = cx.lineJoin = "round"; cx.globalAlpha = s.t === "hi" ? .35 : 1;
+  cx.strokeStyle = s.t === "erase" ? "#8888" : s.c; cx.lineWidth = s.w * ink.width;
   cx.beginPath(); cx.moveTo(a[0] * ink.width, a[1] * ink.height); cx.lineTo(b[0] * ink.width, b[1] * ink.height); cx.stroke();
 }
 const fingers = new Map();
@@ -116,7 +130,7 @@ box.onpointerdown = (e) => {
   if (e.pointerType === "pen") pen = true;
   if (stroke || (pen && e.pointerType === "touch")) return; // ใช้ Pencil แล้ว ไม่รับฝ่ามือ
   box.setPointerCapture(e.pointerId);
-  stroke = { id: e.pointerId, last: point(e) };
+  inkStyle = null; stroke = { id: e.pointerId, last: point(e) };
   send(full ? { a: "down", p: stroke.last } : { a: "begin", t: tool, c: color, w: +$("#size").value, p: stroke.last });
 };
 box.onpointermove = (e) => {
@@ -129,7 +143,7 @@ box.onpointermove = (e) => {
   if (!stroke || e.pointerId !== stroke.id) return;
   const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
   const pts = (list.length ? list : [e]).map(point);
-  for (const p of pts) { if (!full) preview(stroke.last, p); stroke.last = p; }
+  for (const p of pts) { preview(stroke.last, p); stroke.last = p; }
   send({ a: full ? "drag" : "move", pts });
 };
 box.onpointerup = box.onpointercancel = (e) => {
@@ -166,7 +180,7 @@ for (const [id, k] of [["#kg", "g"], ["#kn", "n"]]) $(id).onclick = () => { kind
 $("#mode").onclick = () => {
   release(); full = !full; document.body.classList.toggle("full", full); $("#panel").hidden = true;
   $("#mode").textContent = full ? "โหมดกระดาน" : "โหมดจอคอม";
-  cx.clearRect(0, 0, ink.width, ink.height); fit(); send({ a: "state" });
+  cx.clearRect(0, 0, ink.width, ink.height); seen = ""; fit(); send({ a: "state" });
 };
 $("#type").onclick = () => { const text = prompt("พิมพ์ข้อความ (แตะช่องบนจอคอมก่อน)"); if (text) send({ a: "type", text }); };
 $("#enter").onclick = () => send({ a: "type", text: "", enter: true });

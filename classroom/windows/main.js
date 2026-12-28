@@ -31,7 +31,7 @@ app.whenReady().then(() => {
   // ไม่ให้เว็บภายนอกใช้กล้อง ไมค์ ตำแหน่ง หรือการแจ้งเตือน
   session.fromPartition("classroom").setPermissionRequestHandler((_wc, permission, done) => done(permission === "fullscreen"));
   Menu.setApplicationMenu(null);
-  const win = new BrowserWindow({ width: 1366, height: 768, title: "X-Stage Board", webPreferences: { webviewTag: true, preload: path.join(__dirname, "preload.js") } });
+  const win = new BrowserWindow({ width: 1366, height: 768, title: "X-Stage Board", webPreferences: { webviewTag: true, backgroundThrottling: false, preload: path.join(__dirname, "preload.js") } });
   const checkUpdate = setupUpdater(win);
   setupRemote(win);
   ipcMain.on("xstage-check-update", (event) => { if (event.sender === win.webContents) checkUpdate(true); });
