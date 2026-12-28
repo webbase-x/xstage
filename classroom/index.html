@@ -72,6 +72,8 @@ dialog .row{justify-content:center}
 .tabs button{min-height:34px;font-size:13.5px}
 .pane .row{margin-bottom:6px}.big{margin:2px 0}
 @media(max-width:1450px){.bar strong,.bar .lbl{display:none}}
+#menu{position:fixed;left:6px;top:44px;z-index:50;display:flex;flex-direction:column;gap:4px;padding:8px;min-width:230px;max-height:calc(100vh - 54px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 40px #0004}
+#menu button{text-align:left;min-height:40px;padding:6px 12px}
 @media(max-width:820px){main{flex-direction:column}aside{width:auto;height:48%;border-left:0;border-top:1px solid var(--line)}.bar{flex-wrap:nowrap;overflow-x:auto}.bar>*{flex:none}}
 @media(prefers-reduced-motion:reduce){.fill,.run{transition:none}.conf{display:none}}
 </style>
@@ -79,6 +81,7 @@ dialog .row{justify-content:center}
 <body>
 <header id="top">
   <div class="bar">
+    <button id="burger" aria-label="เมนู" aria-expanded="false" aria-controls="menu">☰</button>
     <strong>X-Stage หน้าชั้น</strong>
     <select id="preset" aria-label="เลือกเนื้อหา">
       <option value="https://webbase-x.github.io/xstage/">X-Stage Apps</option>
@@ -160,6 +163,7 @@ dialog .row{justify-content:center}
     </div>
   </aside>
 </main>
+<nav id="menu" hidden><button id="mfav">★ รายการโปรดและประวัติ</button></nav>
 <button id="show" hidden>แสดงเมนู</button>
 <dialog id="ask"><form method="dialog"><div class="row"><input type="text" id="atext" aria-label="ข้อความ" placeholder="พิมพ์ข้อความ" autocomplete="off"></div><div class="row"><button class="primary" value="ok">ตกลง</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="win">
@@ -247,6 +251,18 @@ $("#preset").onchange=e=>open(e.target.value);
 $("#go").onclick=()=>{let u=$("#url").value.trim();if(!u)return;if(!/^[a-z]+:/i.test(u))u="https://"+u;if(!/^https?:\/\//i.test(u))return alert("ใช้ได้เฉพาะลิงก์เว็บ http หรือ https");open(u)};
 $("#url").onkeydown=e=>{if(e.key==="Enter")$("#go").click()};
 $("#newtab").onclick=()=>{if(current)window.open(current,"_blank","noopener")};
+
+/* เมนู ☰ */
+const menu=$("#menu"),burger=$("#burger");
+const openMenu=v=>{menu.hidden=!v;burger.setAttribute("aria-expanded",v)};
+["newtab","save","tPanel","tDraw","tTop","full","sound"].forEach(id=>menu.append($("#"+id)));
+$$("#top .bar:first-child .sep").forEach(x=>x.remove());
+burger.onclick=()=>openMenu(menu.hidden);
+menu.addEventListener("click",e=>{if(e.target.closest("button"))openMenu(false)});
+document.addEventListener("pointerdown",e=>{if(!menu.contains(e.target)&&e.target!==burger)openMenu(false)},true);
+document.addEventListener("keydown",e=>{if(e.key==="Escape")openMenu(false)});
+addEventListener("blur",()=>openMenu(false));$("#web").addEventListener("focus",()=>openMenu(false));
+$("#mfav").onclick=()=>{$("#side").hidden=false;$("#tPanel").classList.add("on");$('[data-tab="fav"]').click();fit()};
 
 /* ซ่อน/แสดง */
 const side=$("#side");
