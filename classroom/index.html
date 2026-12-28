@@ -257,7 +257,7 @@ body.clean #tools{display:none}
 <button id="show" hidden>แสดงเมนู</button>
 <dialog id="ask"><form method="dialog"><div class="row"><input type="text" id="atext" aria-label="ข้อความ" placeholder="พิมพ์ข้อความ" autocomplete="off"></div><div class="row"><button class="primary" value="ok">ตกลง</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.5.0</p>
+  <div id="alogo"></div><h3>X-Stage Board</h3><p>รุ่น 3.6.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และประวัติ เก็บในเครื่องนี้เท่านั้น<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -569,8 +569,10 @@ async function saveFile(f){try{await fstore("readwrite",st=>st.put({id:fileId(f)
   const old=all.filter(x=>!favFile(x.id)).filter((x,i)=>{sum+=x.file.size;return i>=FNUM||sum>FALL});if(old.length)await fstore("readwrite",st=>{old.forEach(x=>st.delete(x.id))})}catch(e){console.warn(e)}}
 async function openStored(id){let rec;try{rec=await fstore("readonly",st=>st.get(id))}catch(e){}
   if(!rec){alert("ไม่มีสำเนาไฟล์นี้ในเครื่องแล้ว กรุณาเลือกไฟล์อีกครั้ง");return $("#pick").click()}openFile(rec.file)}
-function log(text,url,fid){if(fid)N.log=N.log.filter(x=>x.fid!==fid);const last=N.log[0];if(url&&last&&last.url===url){last.text=text}else N.log.unshift({t:Date.now(),text,url,fid});N.log.length=Math.min(N.log.length,300);navKeep();navRender()}
+function log(text,url,fid){if(fid)N.log=N.log.filter(x=>x.fid!==fid);if(url){const now=Date.now();N.log=N.log.filter(x=>!(x.url&&now-x.t<3e5&&(x.url===url||x.text===text)))}N.log.unshift({t:Date.now(),text,url,fid});N.log.length=Math.min(N.log.length,300);navKeep();navRender()}
 function visit(u){go(u)}
+/* ยุบรายการซ้ำที่บันทึกไว้ก่อนหน้า (ชื่อเดียวกัน ห่างกันไม่เกิน 5 นาที) */
+N.log=N.log.filter((x,i,a)=>!(x.url&&a.slice(0,i).some(y=>y.url&&(y.url===x.url||y.text===x.text)&&y.t-x.t<3e5)));
 function go(u){$("#url").value=u;open(u)}
 function navRender(){
   const row=(x,extra)=>{const name=el("button",{className:"nm",textContent:x.text,title:x.url||x.text});if(safeUrl(x.url))name.onclick=()=>visit(x.url);else if(typeof x.fid==="string")name.onclick=()=>openStored(x.fid);else if(x.text.startsWith("เปิดไฟล์ "))name.onclick=()=>$("#pick").click();else name.disabled=true;return el("div",{className:"item"},name,...extra)};
