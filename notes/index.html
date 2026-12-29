@@ -6,6 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="X-Stage Notes">
 <title>X-Stage Notes</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 512 512%22%3E%3Cdefs%3E%3ClinearGradient id=%22bg%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%235a7bff%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%236a45e8%22/%3E%3Cstop offset=%221%22 stop-color=%22%233a1d8f%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22gold%22 x1=%220%22 y1=%221%22 x2=%221%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%23ff8a1f%22/%3E%3Cstop offset=%221%22 stop-color=%22%23ffd85a%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22512%22 height=%22512%22 rx=%22116%22 fill=%22url(%23bg)%22/%3E%3Cpath d=%22M132 84h184l92 92v224a32 32 0 01-32 32H132a32 32 0 01-32-32V116a32 32 0 0132-32z%22 fill=%22%23fff%22/%3E%3Cpath d=%22M316 84l92 92h-64a28 28 0 01-28-28z%22 fill=%22%23cfd4ff%22/%3E%3Cpath d=%22M178 206l140 160%22 stroke=%22%234a37c8%22 stroke-width=%2250%22 stroke-linecap=%22round%22/%3E%3Cg transform=%22rotate(41 252 284)%22%3E%3Crect x=%22227%22 y=%22145%22 width=%2250%22 height=%22232%22 rx=%2222%22 fill=%22url(%23gold)%22/%3E%3Cpath d=%22M227 368h50l-25 58z%22 fill=%22%23ffc98a%22/%3E%3Cpath d=%22M241 401h22l-11 25z%22 fill=%22%23241a5e%22/%3E%3Crect x=%22227%22 y=%22182%22 width=%2250%22 height=%2214%22 fill=%22%23fff%22 opacity=%22.65%22/%3E%3C/g%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icon-180.png">
 <style>
 :root{--ink:#17213a;--mute:#66728c;--bg:#f3f5fa;--card:#fff;--line:#e3e8f2;--brand:#4353e0;--brand2:#7a4ff0;--soft:#eef0ff;--gold:#ffb020;--navy:#161c3a;--r:12px}
 *{box-sizing:border-box}
@@ -265,6 +267,9 @@ img{-webkit-user-drag:none}
 #fprev{width:128px;height:112px;margin:6px auto 12px}#fcolors input[type=color]{width:40px;height:40px;padding:2px;border:1px solid var(--line);border-radius:50%;background:none}
 #lsel[aria-pressed="true"]{background:var(--brand);color:#fff}
 @media(max-width:480px){#lmain header{gap:6px}#ltitle{font-size:1.25rem;margin:0 auto 0 0}#lnew{padding:0 12px}#lsel,#lmode,#lcloud,#lclose{min-width:40px;width:40px;padding:0;flex:none}}
+.logo{display:inline-block;width:38px;height:38px;flex:none;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 512 512%22%3E%3Cdefs%3E%3ClinearGradient id=%22bg%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%235a7bff%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%236a45e8%22/%3E%3Cstop offset=%221%22 stop-color=%22%233a1d8f%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22gold%22 x1=%220%22 y1=%221%22 x2=%221%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%23ff8a1f%22/%3E%3Cstop offset=%221%22 stop-color=%22%23ffd85a%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22512%22 height=%22512%22 rx=%22116%22 fill=%22url(%23bg)%22/%3E%3Cpath d=%22M132 84h184l92 92v224a32 32 0 01-32 32H132a32 32 0 01-32-32V116a32 32 0 0132-32z%22 fill=%22%23fff%22/%3E%3Cpath d=%22M316 84l92 92h-64a28 28 0 01-28-28z%22 fill=%22%23cfd4ff%22/%3E%3Cpath d=%22M178 206l140 160%22 stroke=%22%234a37c8%22 stroke-width=%2250%22 stroke-linecap=%22round%22/%3E%3Cg transform=%22rotate(41 252 284)%22%3E%3Crect x=%22227%22 y=%22145%22 width=%2250%22 height=%22232%22 rx=%2222%22 fill=%22url(%23gold)%22/%3E%3Cpath d=%22M227 368h50l-25 58z%22 fill=%22%23ffc98a%22/%3E%3Cpath d=%22M241 401h22l-11 25z%22 fill=%22%23241a5e%22/%3E%3Crect x=%22227%22 y=%22182%22 width=%2250%22 height=%2214%22 fill=%22%23fff%22 opacity=%22.65%22/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}
+#alogo .logo{width:88px;height:88px}#lnav h2{display:flex;align-items:center;gap:10px}#lnav h2 b{color:var(--brand)}
+@media(max-width:700px){#lnav h2{display:none}}
 #top:not(.show){display:none!important}#tabs{order:-2}#top{order:-1}#top .brand{display:none}
 #tabs #mlib,#tabs #murl{min-width:40px;min-height:32px;padding:0 8px;justify-content:center}
 #tabs #murl{flex:none;align-self:center;margin-right:4px;background:#ffffff1f;border-color:transparent;color:#fff}#tabs #murl.on{background:var(--gold);color:var(--navy)}
@@ -280,7 +285,7 @@ img{-webkit-user-drag:none}
 </head>
 <body>
 <header id="top">
-  <span class="brand" role="img" aria-label="X-Stage Notes" title="X-Stage Notes"><svg viewBox="0 0 40 40" width="38" height="38"><rect width="40" height="40" rx="10" fill="#4f46e5"/><rect x="7" y="9" width="26" height="19" rx="3" fill="#fff"/><path d="M14 13l12 11M26 13L14 24" stroke="#4f46e5" stroke-width="3.6" stroke-linecap="round"/><path d="M15 33l3-5M25 33l-3-5" stroke="#f5b62e" stroke-width="2.6" stroke-linecap="round"/></svg></span>
+  <span class="brand" role="img" aria-label="X-Stage Notes" title="X-Stage Notes"><i class="logo"></i></span>
   <span class="address"><input type="text" id="url" placeholder="พิมพ์ชื่อเว็บ เช่น google หรือ www.youtube.com" aria-label="ลิงก์"><button id="star" title="เก็บเป็นรายการโปรด" aria-label="เก็บเป็นรายการโปรด">☆</button><button id="go" title="เปิดลิงก์" aria-label="เปิดลิงก์"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></span>
   <button id="pasteplay" type="button" title="วางลิงก์ที่คัดลอกมาแล้วเปิดเลย" aria-label="วางลิงก์ที่คัดลอกมาแล้วเปิดเลย">📋</button><button id="openfile" class="primary" title="เปิดไฟล์" aria-label="เปิดไฟล์"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></button>
   <input type="file" id="pick" multiple hidden accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.html,.htm,image/*,audio/*,video/*">
@@ -376,7 +381,7 @@ img{-webkit-user-drag:none}
   <h4>ขนาดช่อง</h4><div id="psize" class="mrow"></div>
 </div>
 <div id="lib" hidden role="dialog" aria-label="คลังเอกสาร">
-  <aside id="lnav"><h2>คลังของฉัน</h2><button data-view="docs" class="on">📁 <span>เอกสาร</span></button><button data-view="fav">🔖 <span>รายการโปรด</span></button><button data-view="web">🌐 <span>ลิงก์เว็บ</span></button></aside>
+  <aside id="lnav"><h2><i class="logo"></i><span><b>X-Stage</b> Notes</span></h2><button data-view="docs" class="on">📁 <span>เอกสาร</span></button><button data-view="fav">🔖 <span>รายการโปรด</span></button><button data-view="web">🌐 <span>ลิงก์เว็บ</span></button></aside>
   <section id="lmain"><header><button id="lback" type="button" hidden>‹ กลับ</button><h1 id="ltitle">เอกสาร</h1><input type="search" id="lfind" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ"><button id="lnew" type="button" class="primary" aria-haspopup="true">＋ ใหม่</button><button id="lsel" type="button" title="เลือกรายการ" aria-label="เลือกรายการ" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/></svg></button><button id="lmode" type="button" title="เลือก มุมมอง และเรียงลำดับ" aria-label="เลือก มุมมอง และเรียงลำดับ" aria-haspopup="true">☰</button><button id="lcloud" type="button" title="สถานะข้อมูลและแบ็คอัพ" aria-label="สถานะข้อมูลและแบ็คอัพ">☁</button><button id="lclose" type="button" aria-label="ปิดคลัง">✕</button></header><div id="selact" hidden><span id="selcount"></span><button type="button" data-act="all">เลือกทั้งหมด</button><button type="button" data-act="star">ติดดาว</button><button type="button" data-act="merge">รวม</button><button type="button" data-act="move">ย้าย</button><button type="button" data-act="del">ลบ</button><button type="button" data-act="done" class="primary">เสร็จ</button></div><div id="lgrid"></div></section>
   <input type="file" id="lcam" hidden accept="image/*" capture="environment"><input type="file" id="limg" hidden multiple accept="image/*">
   <div id="viewmenu" hidden role="menu"><button type="button" data-v="pick">◉ เลือกรายการ</button><hr><button type="button" data-v="grid">▦ แบบตาราง</button><button type="button" data-v="list">☰ รายการ</button><hr><button type="button" data-s="c">วันที่สร้าง</button><button type="button" data-s="t">แก้ไขล่าสุด</button><button type="button" data-s="name">ชื่อ</button><button type="button" data-s="kind">ประเภท</button></div>
@@ -414,7 +419,7 @@ img{-webkit-user-drag:none}
 <dialog id="mrg"><form method="dialog"><h3 id="mrgtitle"></h3><ol id="mrglist"></ol><div class="row"><button class="primary" value="keep">รวม เก็บต้นฉบับไว้</button><button value="drop">รวม แล้วลบต้นฉบับ</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.26.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.27.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และประวัติ เก็บในเครื่องนี้เท่านั้น<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -911,7 +916,7 @@ addEventListener("drop",e=>{if(isFiles(e)){e.preventDefault();$("#drop").hidden=
 const side=$("#side");
 $$("button").forEach(b=>{if(!b.title){const t=b.ariaLabel||b.textContent.trim();if(t)b.title=t}});
 $("#wide").title=$("#wide").ariaLabel="ขยายแผงเต็มจอ";
-$("#mabout").onclick=()=>{const logo=$(".brand svg").cloneNode(true);logo.setAttribute("width",72);logo.setAttribute("height",72);$("#alogo").replaceChildren(logo);$("#about").showModal()};
+$("#mabout").onclick=()=>{$("#alogo").replaceChildren(el("i",{className:"logo"}));$("#about").showModal()};
 /* รีโมต iPad (เฉพาะแอป Windows) */
 if(window.xstage){$("#mremote").hidden=false;
   $("#mremote").onclick=async()=>{let r;try{r=await window.xstage.remote(true)}catch(e){return alert("เปิดรีโมตไม่สำเร็จ")}
