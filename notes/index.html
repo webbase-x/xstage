@@ -609,7 +609,7 @@ input.iname{width:100%;max-width:100%;height:auto;min-height:36px;box-sizing:bor
 </dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.69.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.70.0</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
@@ -2613,6 +2613,8 @@ async function syncRun(){
     if(!r||r.h!==M){await drivePut(k,r,JSON.stringify(all),M);sent++}});
   /* รอบสอง: ไฟล์ต้นฉบับและลายเส้นของเอกสารที่ยังอยู่ */
   const owners=new Set([...(N.lib||[]).filter(x=>!x.kind).map(x=>x.fid),...N.fav.filter(x=>x.fid).map(x=>x.fid)]);
+  /* สมุดโน้ต สมุดบันทึก และเอกสารข้อความ ไม่มีไฟล์ต้นฉบับ แต่มีลายเส้นที่ต้องซิงก์ */
+  const inkOwners=new Set([...owners,...(N.lib||[]).filter(x=>["note","white","text"].includes(x.kind)).map(x=>x.fid)]);
   const stored=new Set(await fstore("readonly",st=>st.getAllKeys()));
   for(const id of owners)await each("file:"+id,async()=>{const k="file:"+id,r=remote.get(k),here=stored.has(id);
     if(here){if(r&&r.h!==null){set(k,"1");return}const rec=await fstore("readonly",st=>st.get(id));if(stSize(rec)>FMAX)return;
@@ -2620,7 +2622,7 @@ async function syncRun(){
     else if(r&&r.h!==null){const blob=await(await driveGet(r)).blob(),head=await blob.slice(0,4000).text(),end=head.indexOf("\n");if(end<0)throw lost();
       const m=JSON.parse(head.slice(0,end)),buf=await blob.slice(new TextEncoder().encode(head.slice(0,end+1)).length).arrayBuffer();
       await fstore("readwrite",st=>st.put({id,buf,name:String(m.name),type:String(m.type||""),mod:+m.mod||Date.now(),t:Date.now()}));set(k,"1");got++;changed=true}});
-  for(const id of owners)await each("ink:"+id,async()=>{const k="ink:"+id,l=await inkLocal(id),L=l?l.h:null,r=remote.get(k),Rh=r?r.h:null,B=SY.base[k]??null;
+  for(const id of inkOwners)await each("ink:"+id,async()=>{const k="ink:"+id,l=await inkLocal(id),L=l?l.h:null,r=remote.get(k),Rh=r?r.h:null,B=SY.base[k]??null;
     if(L===Rh){set(k,L);return}
     const push=async()=>{await drivePut(k,r,JSON.stringify({order:l.rec.order||null,pages:l.rec.pages}),L);set(k,L);sent++};
     if(L!==null&&(Rh===null||Rh===B))return push();
@@ -2630,7 +2632,7 @@ async function syncRun(){
     if(L!==null&&L!==B)await copyDoc(id,l.rec);
     await inkStore("readwrite",st=>st.put({id,t:Date.now(),order:nv.order||null,pages:nv.pages}));inkHash.delete(id);set(k,Rh);got++;changed=true;await refreshOpen(id)});
   /* ของที่ลบจากเอกสารแล้ว ลบสำเนาบนคลาวด์ด้วย */
-  for(const k of Object.keys(SY.base).filter(k=>/^(file|ink):/.test(k)))if(!owners.has(k.slice(k.indexOf(":")+1)))await each(k,async()=>{const r=remote.get(k);if(r&&r.h!==null){await drivePut(k,r,"",null);sent++}set(k,null)});
+  for(const k of Object.keys(SY.base).filter(k=>/^(file|ink):/.test(k)))if(!(k.startsWith("ink:")?inkOwners:owners).has(k.slice(k.indexOf(":")+1)))await each(k,async()=>{const r=remote.get(k);if(r&&r.h!==null){await drivePut(k,r,"",null);sent++}set(k,null)});
   if(changed){hush(()=>{navKeep();if(rooms)useRoom(Math.min(R.cur,R.list.length-1));keep()});navRender();if(!$("#lib").hidden&&!$("#lib input.iname")){const grid=$("#lgrid"),y=grid.scrollTop;libRender();grid.scrollTop=y}}
   if(!failed)SY.last=Date.now();syKeep();
   return{sent,got,failed,why}}
