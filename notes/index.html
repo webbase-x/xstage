@@ -397,6 +397,10 @@ img{-webkit-user-drag:none}
 #lgrid:not(.list) .card.lcard>.cover{grid-area:1/1;margin-bottom:4px}
 #lgrid:not(.list) .card.lcard>.cmore{position:static;grid-area:1/1;align-self:end;justify-self:center;margin:0 0 8px;z-index:2;background:transparent;box-shadow:none;color:#fff;font-weight:800;font-size:1.3rem;text-shadow:0 0 3px #000,0 0 6px #000}
 #lgrid:not(.list) .card.lcard>.cname{justify-self:stretch}
+/* วงสีหมุนรอบรูปโปรไฟล์ขณะรับส่งข้อมูล */
+#lacct.in{position:relative;overflow:visible}#lacct .face{border-radius:999px}
+#lacct.busy::after{content:"";position:absolute;inset:-6px;border-radius:50%;pointer-events:none;background:conic-gradient(#4f46e5,#06b6d4,#22c55e,#f59e0b,#ec4899,#4f46e5);-webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px));animation:ringspin .8s linear infinite}
+#lacct.in.busy[data-sync]{box-shadow:none}@keyframes ringspin{to{transform:rotate(1turn)}}
 </style>
 </head>
 <body>
@@ -567,7 +571,7 @@ img{-webkit-user-drag:none}
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.57.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.58.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติซิงก์ด้วย<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -2261,12 +2265,12 @@ const lostInk=()=>tabs.some((t,i)=>unsaved(i));
    ใช้หน้า tv-oauth-callback.html ที่ลงทะเบียนกับ Google ไว้แล้ว หน้านั้นส่งผลต่อมาที่นี่เมื่อ state ขึ้นต้นด้วย notes. */
 const GSTATE="xstage-gstate",GBACK="https://webbase-x.github.io/xstage/tv-oauth-callback.html";
 const REDIR=!APP&&location.protocol==="https:"&&(navigator.standalone===true||/iP(ad|hone|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1));
-async function goGoogle(){
-  if(lostInk()&&!confirm("ลายเส้นบนกระดานที่ยังไม่บันทึกจะหายเมื่อไปหน้าล็อกอิน ไปต่อไหม"))return;
+async function goGoogle(quiet){
+  if(!quiet&&lostInk()&&!confirm("ลายเส้นบนกระดานที่ยังไม่บันทึกจะหายเมื่อไปหน้าล็อกอิน ไปต่อไหม"))return;
   try{await inkFlush()}catch(e){}
   const state="notes."+[...crypto.getRandomValues(new Uint8Array(18))].map(b=>b.toString(16).padStart(2,"0")).join("");
-  setPref(GSTATE,JSON.stringify({state,at:Date.now()}));
-  leaving=true;location.assign("https://accounts.google.com/o/oauth2/v2/auth?"+new URLSearchParams({client_id:GCID,redirect_uri:GBACK,response_type:"token",scope:GSCOPE,include_granted_scopes:"false",state,...(SY.email?{login_hint:SY.email}:{prompt:"select_account"})}))}
+  setPref(GSTATE,JSON.stringify({state,at:Date.now(),quiet:quiet===true}));
+  leaving=true;location.assign("https://accounts.google.com/o/oauth2/v2/auth?"+new URLSearchParams({client_id:GCID,redirect_uri:GBACK,response_type:"token",scope:GSCOPE,include_granted_scopes:"false",state,...(SY.email?{login_hint:SY.email}:{prompt:"select_account"}),...(quiet===true?{prompt:"none"}:{})}))}
 /* ต้องเรียกจากการแตะของผู้ใช้โดยตรง เบราว์เซอร์จึงจะยอมเปิดหน้าต่าง Google */
 function askToken(){
   if(APP){if(!window.xstage?.google)return Promise.reject(new Error("แอปรุ่นนี้ยังล็อกอินไม่ได้ กรุณาอัปเดตแอป"));return window.xstage.google()}
@@ -2286,10 +2290,12 @@ async function driveList(){const out=new Map(),extra=[];let page="";
     page=j.nextPageToken}while(page);
   for(const id of extra)await gfetch(DRIVE+"files/"+id,{method:"DELETE"}).catch(()=>{});
   return out}
-async function drivePut(key,remote,body,h){const del=h===null,meta={appProperties:{h:del?"":h,d:del?"1":"0"},...(remote?{}:{name:key,parents:["appDataFolder"]})};
+let ringT=0,ringAt=0;
+function ring(on){const b=$("#lacct");clearTimeout(ringT);if(on){if(!b.classList.contains("busy")){ringAt=Date.now();b.classList.add("busy")}}else ringT=setTimeout(()=>b.classList.remove("busy"),Math.max(0,900-(Date.now()-ringAt)))}
+async function drivePut(key,remote,body,h){ring(true);const del=h===null,meta={appProperties:{h:del?"":h,d:del?"1":"0"},...(remote?{}:{name:key,parents:["appDataFolder"]})};
   const start=await gfetch(UPLOAD+(remote?"/"+remote.id:"")+"?uploadType=resumable",{method:remote?"PATCH":"POST",headers:{"Content-Type":"application/json; charset=UTF-8"},body:JSON.stringify(meta)});
   const to=start.headers.get("Location");if(!to)throw new Error("อัปโหลดไม่ได้");await gfetch(to,{method:"PUT",body})}
-const driveGet=remote=>gfetch(DRIVE+"files/"+remote.id+"?alt=media");
+const driveGet=remote=>(ring(true),gfetch(DRIVE+"files/"+remote.id+"?alt=media"));
 
 /* ของในเครื่องที่ซิงก์: ห้องเรียน เอกสาร โฟลเดอร์ รายการโปรด (แยกเป็นชิ้น ของใครแก้ชิ้นไหนก็ไม่ทับชิ้นอื่น) */
 const roomKeys=()=>{const n={};return R.list.map(x=>{n[x.name]=(n[x.name]||0)+1;return"room:"+x.name+(n[x.name]>1?"\u0001"+n[x.name]:"")})};
@@ -2410,7 +2416,7 @@ function syncNow(){
   syncNote="กำลังซิงก์…";
   /* บัญชีที่ล็อกอินไว้ก่อนมีรูป ให้ดึงรูปในรอบซิงก์ถัดไป */
   if(SY.photo===undefined)gfetch(DRIVE+"about?fields=user(photoLink)").then(r=>r.json()).then(j=>{SY.photo=j.user?.photoLink||"";syKeep();syncUI()}).catch(()=>{});
-  syncing=syncRun().then(s=>{syncNote=s.failed?"ซิงก์ไม่ครบ "+s.failed+" รายการ: "+s.why:""}).catch(e=>{console.warn(e);syncNote=e.message||"ซิงก์ไม่สำเร็จ";syKeep()}).finally(()=>{syncing=null;if(dirty){dirty=false;soon()}syncUI();if($("#cloud").open||!SY.quota)quotaLoad()});
+  syncing=syncRun().then(s=>{syncNote=s.failed?"ซิงก์ไม่ครบ "+s.failed+" รายการ: "+s.why:""}).catch(e=>{console.warn(e);syncNote=e.message||"ซิงก์ไม่สำเร็จ";syKeep()}).finally(()=>{syncing=null;ring(false);if(dirty){dirty=false;soon()}syncUI();if($("#cloud").open||!SY.quota)quotaLoad()});
   syncUI();return syncing}
 /* ความจุ Google Drive ของบัญชี (รวม Gmail และ Photos) จำค่าล่าสุดไว้แสดงตอนยังไม่ได้เชื่อมต่อ */
 const size=n=>n>=1024**3?(n/1024**3).toFixed(1)+" GB":(n/1024**2).toFixed(n<1024**2*10?1:0)+" MB";
@@ -2438,11 +2444,20 @@ async function connect(ask){syncNote="รอการอนุญาตจาก
     SY={...SY,on:true,owner:u.permissionId,email:u.emailAddress,name:u.displayName,photo:u.photoLink||"",base:SY.base||{}};syKeep();setPref(GTKEY,JSON.stringify(TK));syncNote="";await syncNow()}
   catch(e){console.warn(e);syncNote=e.message||"เข้าสู่ระบบไม่สำเร็จ";syncUI()}}
 $("#gin").onclick=$("#gbar").onclick=signIn;
-$("#lacct").onclick=()=>{if(SY.on&&!tokenOk())signIn();$("#lcloud").click()};
+$("#lacct").onclick=()=>{if(SY.on&&!tokenOk())return signIn();$("#lcloud").click()};
 $("#gnow").onclick=syncNow;
 $("#gout").onclick=()=>{if(!confirm("ออกจากระบบ? ข้อมูลในเครื่องนี้และบนคลาวด์ยังอยู่"))return;dropToken();SY.on=false;syncNote="";syKeep();syncUI()};
 $("#lcloud").addEventListener("click",()=>{quotaLoad();if(!APP&&!REDIR)gsi().catch(()=>{});syncUI()});
 if(SY.on&&!APP&&!REDIR)gsi().catch(()=>{});
+/* สิทธิ์ของ Google หมดอายุทุกชั่วโมง บน iPad/iPhone ขอใหม่แบบไม่มีหน้าจอให้กด โดยพาไปแล้วกลับทันที
+   ทำเฉพาะตอนที่โหลดหน้าใหม่แล้วไม่เสียงานที่เปิดอยู่ และเว้นอย่างน้อย 10 นาทีต่อครั้ง กันวนซ้ำ */
+let touched=Date.now();["pointerdown","keydown"].forEach(t=>addEventListener(t,()=>{touched=Date.now()},true));
+function renew(){
+  if(!REDIR||!SY.on||!SY.email||tokenOk()||!navigator.onLine||document.hidden||leaving)return false;
+  if($("#lib").hidden||tabs.length>1||lostInk()||$("dialog[open]")||document.activeElement?.matches("input,textarea"))return false;
+  if(Date.now()-(+pref("xstage-silent","0")||0)<600000)return false;
+  setPref("xstage-silent",String(Date.now()));goGoogle(true);return true}
+setInterval(()=>{if(Date.now()-touched>20000)renew()},10000);
 const autoSync=()=>{if(!document.hidden&&navigator.onLine&&!(typeof live!=="undefined"&&live)&&!spinning&&SY.on)syncNow()};
 setInterval(autoSync,10000);
 /* แก้อะไรแล้วซิงก์ทันที: รอมือหยุดสั้น ๆ ถ้าแก้ระหว่างกำลังซิงก์ จะซิงก์ต่ออีกรอบ */
@@ -2450,15 +2465,18 @@ let soonT=0,dirty=false;const soon=()=>{clearTimeout(soonT);soonT=setTimeout(()=
 addEventListener("xsaved",()=>{if(!SY.on)return;if(syncing)dirty=true;else soon()});addEventListener("online",autoSync);addEventListener("visibilitychange",()=>{if(SY.on)autoSync()});
 syncUI();
 /* กลับมาจากหน้าล็อกอินของ Google: รับสิทธิ์เฉพาะเมื่อ state ตรงกับที่เครื่องนี้สร้างไว้ */
-(()=>{const q=new URLSearchParams(location.hash.slice(1));if(!String(q.get("state")||"").startsWith("notes."))return autoSync();
+(()=>{const q=new URLSearchParams(location.hash.slice(1));if(!String(q.get("state")||"").startsWith("notes."))return void(renew()||autoSync());
   history.replaceState(null,"",location.pathname+location.search);
   const want=jget(GSTATE);try{localStorage.removeItem(GSTATE)}catch(e){}
-  if(!want||want.state!==q.get("state")||Date.now()-want.at>600000){syncNote="ล็อกอินไม่สำเร็จ ลองกดเข้าสู่ระบบอีกครั้ง";syncUI();return $("#lcloud").click()}
+  const quiet=!!want?.quiet;
+  if(!want||want.state!==q.get("state")||Date.now()-want.at>600000){if(quiet)return syncUI();syncNote="ล็อกอินไม่สำเร็จ ลองกดเข้าสู่ระบบอีกครั้ง";syncUI();return $("#lcloud").click()}
   const ok=q.get("access_token")&&String(q.get("scope")||"").includes("drive.appdata");
-  $("#lcloud").click();
+  if(quiet&&!ok)return syncUI();
+  if(!ok)$("#lcloud").click();
   connect(ok?Promise.resolve({token:q.get("access_token"),expiresIn:+q.get("expires_in")}):Promise.reject(new Error(q.get("error")==="access_denied"?"Google ไม่อนุญาตให้บัญชีนี้เข้าใช้":"ยังไม่ได้อนุญาตให้เก็บข้อมูลใน Google Drive")))})();
 /* ล็อกอินเสร็จในหน้าต่างอื่นของเครื่องเดียวกัน ให้หน้านี้เห็นด้วย */
 addEventListener("visibilitychange",()=>{if(!document.hidden&&!tokenOk()&&jget(GTKEY)){TK=jget(GTKEY);SY=jget(SKEY)||SY;syncUI();autoSync()}});
+addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(renew,300)});
 </script>
 </body>
 </html>
