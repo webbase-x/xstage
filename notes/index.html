@@ -608,7 +608,7 @@ input.iname{width:100%;max-width:100%;height:auto;min-height:36px;box-sizing:bor
 </dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.67.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.68.0</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
@@ -1460,13 +1460,29 @@ async function inkLoad(id){try{if(inkJob&&inkJob.id===id)inkFlush();const rec=aw
 addEventListener("visibilitychange",()=>{if(document.hidden)inkFlush()});addEventListener("pagehide",inkFlush);
 const libHas=id=>(N.lib||[]).some(x=>x.fid===id);
 async function cover(f){const c=el("canvas",{width:200,height:260}),g=c.getContext("2d"),fill=(src,w,h)=>{const k=Math.max(200/w,260/h);g.fillStyle="#fff";g.fillRect(0,0,200,260);g.drawImage(src,(200-w*k)/2,0,w*k,h*k);return c.toDataURL("image/jpeg",.72)};
-  try{if(f.type.startsWith("image/")){const u=URL.createObjectURL(f),im=new Image();im.src=u;await im.decode();const out=fill(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(u);return out}
+  try{if(/^video\//.test(f.type)||mediaType({name:f.name})==="video")return await videoFrame(f,fill);
+    if(f.type.startsWith("image/")){const u=URL.createObjectURL(f),im=new Image();im.src=u;await im.decode();const out=fill(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(u);return out}
     if(/\.pdf$/i.test(f.name)){await lib("pdf.worker");await lib("pdf");const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise,pg=await doc.getPage(1),base=pg.getViewport({scale:1}),vp=pg.getViewport({scale:260/base.width}),p=el("canvas",{width:vp.width,height:vp.height});
       await pg.render({canvasContext:p.getContext("2d"),viewport:vp}).promise;const out=fill(p,p.width,p.height);doc.destroy();return out}}catch(e){console.warn(e)}return""}
+/* ปกวิดีโอ: ภาพจากในคลิป (iPad/iPhone ต้องปิดเสียง เล่นในหน้า และอยู่ในหน้าเว็บจึงยอมถอดภาพ) */
+async function videoFrame(f,fill){const u=URL.createObjectURL(f),v=el("video",{muted:true,playsInline:true,preload:"auto"});v.setAttribute("playsinline","");v.setAttribute("muted","");
+  v.style.cssText="position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none";document.body.append(v);
+  const until=(name,go)=>new Promise((ok,no)=>{const t=setTimeout(()=>no(new Error("อ่านภาพจากวิดีโอไม่ได้")),8000);v.addEventListener(name,()=>{clearTimeout(t);ok()},{once:true});v.onerror=()=>{clearTimeout(t);no(new Error("เปิดวิดีโอไม่ได้"))};go()});
+  try{await until("loadeddata",()=>{v.src=u;v.play().then(()=>v.pause()).catch(()=>{})});v.pause();
+    const at=Number.isFinite(v.duration)?Math.min(1,v.duration/3):.1;await until("seeked",()=>{v.currentTime=at});
+    return v.videoWidth?fill(v,v.videoWidth,v.videoHeight):""}
+  finally{v.removeAttribute("src");v.load();v.remove();URL.revokeObjectURL(u)}}
+/* คลิปที่นำเข้าไว้ก่อนหรือซิงก์มาจากเครื่องอื่น: ทำปกทีละคลิปเมื่อการ์ดแสดง */
+const coverTried=new Set();let coverQueue=Promise.resolve();
+function lateCover(x){if(x.th||x.kind||coverTried.has(x.fid)||mediaType(x)!=="video")return;coverTried.add(x.fid);
+  coverQueue=coverQueue.then(async()=>{const rec=await fstore("readonly",st=>st.get(x.fid));if(!rec){coverTried.delete(x.fid);return}
+    const th=await cover(new File([rec.buf||rec.file],rec.name||x.name,{type:rec.buf?rec.type:rec.file.type})),now=(N.lib||[]).find(y=>y.fid===x.fid);
+    if(!th||!now||now.th)return;now.th=th;navKeep();
+    if(!$("#lib").hidden&&!ldrag&&!$("#lib input.iname")){const grid=$("#lgrid"),y=grid.scrollTop;libRender();grid.scrollTop=y}}).catch(e=>console.warn(e))}
 /* เพิ่มเข้าคลังและเก็บสำเนาไว้เปิดซ้ำ (ไฟล์ในคลังจะไม่ถูกลบอัตโนมัติ) */
 async function libAdd(f,group){if(f.size>FMAX)return false;const fid=fileId(f);N.lib=N.lib||[];let x=N.lib.find(y=>y.fid===fid);
   if(x)return true;
-  touchFolder(group);x={fid,name:f.name,t:Date.now(),c:Date.now(),...(group?{g:group}:{})};N.lib.unshift(x);navKeep();await saveFile(f);x.th=await cover(f);navKeep();if(!$("#lib").hidden)libRender();return true}
+  touchFolder(group);x={fid,name:f.name,t:Date.now(),c:Date.now(),...(group?{g:group}:{})};N.lib.unshift(x);coverTried.add(fid);navKeep();await saveFile(f);x.th=await cover(f);navKeep();if(!$("#lib").hidden)libRender();return true}
 let view="docs",folder="",favOrigin="";
 /* ชนิดของเอกสาร: รูปภาพ เสียง และวิดีโอมีเมนูของตัวเอง ที่เหลือคือเอกสาร */
 const VIEWS={image:"รูปภาพ",audio:"เสียง/เพลง",video:"วิดีโอ"};
@@ -1506,7 +1522,7 @@ function setStar(g,items,on){
   }
   navKeep();navRender();libRender()
 }
-function card(x){const star=starred(x),kind=x.kind?({note:"📓",white:"⬜",text:"📝",cards:"🔤"})[x.kind]:(x.name.split(".").pop()||"").toUpperCase().slice(0,4);
+function card(x){lateCover(x);const star=starred(x),kind=x.kind?({note:"📓",white:"⬜",text:"📝",cards:"🔤"})[x.kind]:(x.name.split(".").pop()||"").toUpperCase().slice(0,4);
   const c=el("button",{type:"button",className:x.kind?"cover note":"cover",ariaLabel:"เปิด "+x.name,onclick:()=>libOpen(x)},x.th?el("img",{src:x.th,alt:""}):kind);
   if(chosen){c.onclick=()=>{chosen.has(x.fid)?chosen.delete(x.fid):chosen.add(x.fid);libRender()};c.ariaPressed=String(chosen.has(x.fid))}
   const box=el("div",{className:chosen&&chosen.has(x.fid)?"card picked":"card"},c,
