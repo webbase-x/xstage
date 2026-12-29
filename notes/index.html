@@ -427,7 +427,7 @@ img{-webkit-user-drag:none}
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.36.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.37.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติไม่ซิงก์<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -922,12 +922,8 @@ viewer.addEventListener("scroll",redraw);
 /* ย่อขยายเนื้อหาพร้อมลายเส้น */
 let Z=1;
 const stage=$("#stage"),zoomer=$("#zoomer");
-let wideBoard=false;
-function placeZoom(){const wide=Z<1&&$("#web").hidden&&$("#viewer").hidden&&!$("#bg").hidden;
-  zoomer.style.transform=Z===1?"":wide?`scale(${Z})`:`translateX(${Math.max(0,(1-Z)*50)}%) scale(${Z})`;
-  if(wide===wideBoard)return;wideBoard=wide;zoomer.style.width=zoomer.style.height=wide?"200%":"";stage.style.overflow=wide?"hidden":"";if(wide)stage.scrollLeft=stage.scrollTop=0;fit()}
 function setZoom(v){const n=Math.min(3,Math.max(.5,Math.round(v*4)/4)),k=n/Z,cx0=(stage.scrollLeft+stage.clientWidth/2)*k,cy0=(stage.scrollTop+stage.clientHeight/2)*k;Z=n;
-  placeZoom();
+  zoomer.style.transform=Z===1?"":`translateX(${Math.max(0,(1-Z)*50)}%) scale(${Z})`;
   stage.scrollLeft=cx0-stage.clientWidth/2;stage.scrollTop=cy0-stage.clientHeight/2;$("#zval").textContent=Math.round(Z*100)+"%"}
 $("#zin").onclick=()=>setZoom(Z+.25);$("#zout").onclick=()=>setZoom(Z-.25);$("#zval").onclick=()=>setZoom(1);
 addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey))return;if(e.key==="="||e.key==="+"){e.preventDefault();setZoom(Z+.25)}else if(e.key==="-"){e.preventDefault();setZoom(Z-.25)}else if(e.key==="0"){e.preventDefault();setZoom(1)}});
@@ -937,9 +933,9 @@ let pinch=null,pan=null;
 addEventListener("touchstart",()=>document.body.classList.add("touched"),{capture:true,passive:true,once:true});
 const fingers=e=>[...e.touches].filter(t=>t.touchType!=="stylus"&&stage.contains(t.target));
 const mid=(a,b)=>({x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1});
-const shift=z=>onBoard()?0:Math.max(0,(1-z)*.5)*stage.clientWidth;
+const shift=z=>Math.max(0,(1-z)*.5)*stage.clientWidth;
 function zoomTo(n,cxp,cyp,mx,my){const r=stage.getBoundingClientRect();Z=n;
-  placeZoom();
+  zoomer.style.transform=Z===1?"":`translateX(${Math.max(0,(1-Z)*50)}%) scale(${Z})`;
   stage.scrollLeft=cxp*Z+shift(Z)-(mx-r.left);stage.scrollTop=cyp*Z-(my-r.top);$("#zval").textContent=Math.round(Z*100)+"%"}
 function scrollBoth(dx,dy){const x=stage.scrollLeft,y=stage.scrollTop;stage.scrollLeft+=dx;stage.scrollTop+=dy;
   if(!viewer.hidden)viewer.scrollBy((dx-(stage.scrollLeft-x))/Z,(dy-(stage.scrollTop-y))/Z)}
