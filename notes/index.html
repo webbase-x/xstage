@@ -268,8 +268,9 @@ img{-webkit-user-drag:none}
 #lsel[aria-pressed="true"]{background:var(--brand);color:#fff}
 @media(max-width:480px){#lmain header{gap:6px}#ltitle{font-size:1.25rem;margin:0 auto 0 0}#lnew{padding:0 12px}#lsel,#lmode,#lcloud,#lclose{min-width:40px;width:40px;padding:0;flex:none}}
 .logo{display:inline-block;width:38px;height:38px;flex:none;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 512 512%22%3E%3Cdefs%3E%3ClinearGradient id=%22bg%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%235a7bff%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%236a45e8%22/%3E%3Cstop offset=%221%22 stop-color=%22%233a1d8f%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22gold%22 x1=%220%22 y1=%221%22 x2=%221%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%23ff8a1f%22/%3E%3Cstop offset=%221%22 stop-color=%22%23ffd85a%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22512%22 height=%22512%22 rx=%22116%22 fill=%22url(%23bg)%22/%3E%3Cpath d=%22M132 84h184l92 92v224a32 32 0 01-32 32H132a32 32 0 01-32-32V116a32 32 0 0132-32z%22 fill=%22%23fff%22/%3E%3Cpath d=%22M316 84l92 92h-64a28 28 0 01-28-28z%22 fill=%22%23cfd4ff%22/%3E%3Cpath d=%22M178 206l140 160%22 stroke=%22%234a37c8%22 stroke-width=%2250%22 stroke-linecap=%22round%22/%3E%3Cg transform=%22rotate(41 252 284)%22%3E%3Crect x=%22227%22 y=%22145%22 width=%2250%22 height=%22232%22 rx=%2222%22 fill=%22url(%23gold)%22/%3E%3Cpath d=%22M227 368h50l-25 58z%22 fill=%22%23ffc98a%22/%3E%3Cpath d=%22M241 401h22l-11 25z%22 fill=%22%23241a5e%22/%3E%3Crect x=%22227%22 y=%22182%22 width=%2250%22 height=%2214%22 fill=%22%23fff%22 opacity=%22.65%22/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}
-#alogo .logo{width:88px;height:88px}#lnav h2{display:flex;align-items:center;gap:10px}#lnav h2 b{color:var(--brand)}
+#alogo .logo{width:88px;height:88px}#lnav h2{display:flex;align-items:center;gap:10px}#lnav h2 .logo{width:44px;height:44px}.bn{display:flex;flex-direction:column;line-height:1.15}.bn small{font-size:.78rem;font-weight:700;color:var(--brand);letter-spacing:.04em}.bn>span{font-size:1.5rem;display:flex;align-items:baseline;gap:6px}.bn em{font-style:normal;font-weight:400;font-size:.68rem;color:var(--mute)}
 @media(max-width:700px){#lnav h2{display:none}}
+.card .cover img.shot.wide{object-fit:contain;background:#fff}#lgrid .card button.cname{display:block;border:0;background:none;box-shadow:none;padding:2px 4px;min-height:0;height:auto;width:100%;text-align:center;color:inherit;font:inherit;font-weight:600;white-space:normal;overflow-wrap:anywhere}#lgrid.list .card button.cname{text-align:left;width:auto}
 #top:not(.show){display:none!important}#tabs{order:-2}#top{order:-1}#top .brand{display:none}
 #tabs #mlib,#tabs #murl{min-width:40px;min-height:32px;padding:0 8px;justify-content:center}
 #tabs #murl{flex:none;align-self:center;margin-right:4px;background:#ffffff1f;border-color:transparent;color:#fff}#tabs #murl.on{background:var(--gold);color:var(--navy)}
@@ -381,7 +382,7 @@ img{-webkit-user-drag:none}
   <h4>ขนาดช่อง</h4><div id="psize" class="mrow"></div>
 </div>
 <div id="lib" hidden role="dialog" aria-label="คลังเอกสาร">
-  <aside id="lnav"><h2><i class="logo"></i><span><b>X-Stage</b> Notes</span></h2><button data-view="docs" class="on">📁 <span>เอกสาร</span></button><button data-view="fav">🔖 <span>รายการโปรด</span></button><button data-view="web">🌐 <span>ลิงก์เว็บ</span></button></aside>
+  <aside id="lnav"><h2><i class="logo"></i><span class="bn"><small>X-Stage</small><span>Notes<em id="lver"></em></span></span></h2><button data-view="docs" class="on">📁 <span>เอกสาร</span></button><button data-view="fav">🔖 <span>รายการโปรด</span></button><button data-view="web">🌐 <span>ลิงก์เว็บ</span></button></aside>
   <section id="lmain"><header><button id="lback" type="button" hidden>‹ กลับ</button><h1 id="ltitle">เอกสาร</h1><input type="search" id="lfind" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ"><button id="lnew" type="button" class="primary" aria-haspopup="true">＋ ใหม่</button><button id="lsel" type="button" title="เลือกรายการ" aria-label="เลือกรายการ" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/></svg></button><button id="lmode" type="button" title="เลือก มุมมอง และเรียงลำดับ" aria-label="เลือก มุมมอง และเรียงลำดับ" aria-haspopup="true">☰</button><button id="lcloud" type="button" title="สถานะข้อมูลและแบ็คอัพ" aria-label="สถานะข้อมูลและแบ็คอัพ">☁</button><button id="lclose" type="button" aria-label="ปิดคลัง">✕</button></header><div id="selact" hidden><span id="selcount"></span><button type="button" data-act="all">เลือกทั้งหมด</button><button type="button" data-act="star">ติดดาว</button><button type="button" data-act="merge">รวม</button><button type="button" data-act="move">ย้าย</button><button type="button" data-act="del">ลบ</button><button type="button" data-act="done" class="primary">เสร็จ</button></div><div id="lgrid"></div></section>
   <input type="file" id="lcam" hidden accept="image/*" capture="environment"><input type="file" id="limg" hidden multiple accept="image/*">
   <div id="viewmenu" hidden role="menu"><button type="button" data-v="pick">◉ เลือกรายการ</button><hr><button type="button" data-v="grid">▦ แบบตาราง</button><button type="button" data-v="list">☰ รายการ</button><hr><button type="button" data-s="c">วันที่สร้าง</button><button type="button" data-s="t">แก้ไขล่าสุด</button><button type="button" data-s="name">ชื่อ</button><button type="button" data-s="kind">ประเภท</button></div>
@@ -419,7 +420,7 @@ img{-webkit-user-drag:none}
 <dialog id="mrg"><form method="dialog"><h3 id="mrgtitle"></h3><ol id="mrglist"></ol><div class="row"><button class="primary" value="keep">รวม เก็บต้นฉบับไว้</button><button value="drop">รวม แล้วลบต้นฉบับ</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.27.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.28.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และประวัติ เก็บในเครื่องนี้เท่านั้น<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -744,12 +745,12 @@ function toUrl(t){t=t.trim();if(!t)return"";if(/^https?:\/\//i.test(t))return t;
   if(!host.includes("."))return"https://www."+host+".com"+rest;
   if(/^[^.]+\.(com|net|org|co)$/i.test(host))return"https://www."+t;
   return"https://"+t}
-$("#go").onclick=()=>{const u=toUrl($("#url").value);if(u===null)return alert("ใช้ได้เฉพาะลิงก์เว็บ http หรือ https");if(!u)return;$("#url").value=u;open(u)};
+$("#go").onclick=()=>{const u=toUrl($("#url").value);if(u===null)return alert("ใช้ได้เฉพาะลิงก์เว็บ http หรือ https");if(!u)return;const i=webTab(u);if(i>=0&&i!==at)return goTab(u);$("#url").value=u;open(u)};
 /* ลิงก์ที่คัดลอกมา: ถามก่อนวาง วางแล้วเปิด (และเล่นวิดีโอ) ทันที
    iPhone/iPad ไม่ให้เว็บอ่านคลิปบอร์ดเอง ต้องแตะปุ่ม 📋 แล้วกด "วาง" ที่ระบบถาม */
 const CKEY="xstage-clip-asked";
 const linkIn=t=>{t=String(t||"").trim();const m=t.match(/https?:\/\/[^\s<>"']+/i);if(m)return m[0];return /^(www\.|youtu\.be\/|youtube\.com\/)[^\s]+$/i.test(t)?"https://"+t:""};
-const openLink=u=>{$("#url").value=u;$("#sug").hidden=true;go(u)};
+const openLink=u=>{$("#sug").hidden=true;visit(u)};
 const asked=u=>{try{localStorage.setItem(CKEY,u)}catch(e){}};
 function offer(u){const d=$("#clip");if(document.querySelector("dialog[open]"))return;asked(u);$("#cliptext").textContent=u;d.returnValue="";d.onclose=()=>{if(d.returnValue==="ok")($("#lib").hidden?openLink:openSite)(u)};d.showModal()}
 async function readClip(){if(window.xstage&&window.xstage.clip)return window.xstage.clip();return navigator.clipboard.readText()}
@@ -779,7 +780,7 @@ function drawSug(){const q=sugQ.toLowerCase(),seen=new Set(),out=[];
   sugList=out;sugAt=-1;if(!out.length)return void(sug.hidden=true);
   sug.replaceChildren(...out.map(x=>{const b=el("button",{textContent:x.label,type:"button"});b.setAttribute("role","option");b.onpointerdown=e=>e.preventDefault();b.onclick=()=>pick(x);return b}));
   const r=urlBox.getBoundingClientRect();sug.style.left=r.left+"px";sug.style.top=r.bottom+4+"px";sug.style.width=Math.max(r.width,260)+"px";sug.hidden=false}
-function pick(x){const u=x.search?"https://www.google.com/search?q="+encodeURIComponent(x.value):x.value;hideSug();urlBox.blur();go(u)}
+function pick(x){const u=x.search?"https://www.google.com/search?q="+encodeURIComponent(x.value):x.value;hideSug();urlBox.blur();visit(u)}
 urlBox.oninput=()=>{clearTimeout(sugTimer);sugQ=urlBox.value.trim();remote=[];if(!sugQ)return hideSug();drawSug();
   if(!/^[a-z]+:\/\//i.test(sugQ))sugTimer=setTimeout(()=>askGoogle(sugQ),180)};
 urlBox.onblur=()=>setTimeout(hideSug,150);
@@ -1000,7 +1001,7 @@ async function openStored(id){const own=(N.lib||[]).find(y=>y.fid===id&&y.kind);
     alert("อ่านสำเนาไฟล์ในประวัติไม่ได้ กรุณากดปุ่มโฟลเดอร์แล้วเลือกไฟล์อีกครั้ง (ครั้งต่อไปจะเปิดจากประวัติได้)");return}
   openFile(f)}
 function log(text,url,fid){if(fid)N.log=N.log.filter(x=>x.fid!==fid);if(url){const now=Date.now();N.log=N.log.filter(x=>!(x.url&&now-x.t<3e5&&(x.url===url||x.text===text)))}N.log.unshift({t:Date.now(),text,url,fid});N.log.length=Math.min(N.log.length,300);navKeep();navRender()}
-function visit(u){go(u)}
+function visit(u){goTab(u,()=>go(u))}
 /* ยุบรายการซ้ำที่บันทึกไว้ก่อนหน้า (ชื่อเดียวกัน ห่างกันไม่เกิน 5 นาที) */
 N.log=N.log.filter((x,i,a)=>!(x.url&&a.slice(0,i).some(y=>y.url&&(y.url===x.url||y.text===x.text)&&y.t-x.t<3e5)));
 function go(u){$("#url").value=u;open(u)}
@@ -1195,6 +1196,10 @@ async function libAdd(f,group){if(f.size>FMAX)return false;const fid=fileId(f);N
   x={fid,name:f.name,t:Date.now(),c:Date.now(),...(group?{g:group}:{})};N.lib.unshift(x);navKeep();await saveFile(f);x.th=await cover(f);navKeep();if(!$("#lib").hidden)libRender();return true}
 let view="docs",folder="";
 const isBlank=()=>trail[ti]&&!trail[ti].f&&trail[ti].v==="board"&&!page().s.length&&pages.length===1;
+/* ลิงก์ที่เปิดอยู่แล้ว สลับไปแท็บนั้น ไม่เปิดซ้ำ */
+const sameUrl=u=>String(u||"").replace(/^https?:\/\/(www\.)?/i,"").replace(/\/+$/,"");
+function webTab(u){const k=sameUrl(u);return tabs.findIndex((t,i)=>{const e=i===at?trail[ti]:t.trail[t.ti];return !!e&&!e.f&&String(e.v).startsWith("http")&&(sameUrl(e.v)===k||sameUrl(i===at?current:t.current)===k)})}
+function goTab(u,run){const i=webTab(u);if(i<0)return run();$("#lib").hidden=true;if(i!==at){$("#url").value=$("#web").hidden?"":current;switchTab(i)}}
 function intoTab(run){$("#lib").hidden=true;if(!isBlank()&&tabs.length<8)newTab();run()}
 function libOpen(x){if(x.kind)return openEntry(x);const open=tabs.findIndex((t,i)=>{const e=i===at?trail[ti]:t.trail[t.ti];return e&&e.f&&!Array.isArray(e.f)&&fileId(e.f)===x.fid});
   if(open>=0){$("#lib").hidden=true;return switchTab(open)}intoTab(()=>openStored(x.fid))}
@@ -1305,24 +1310,28 @@ function shotUrl(u){let p;try{p=new URL(u)}catch(e){return""}const h=p.hostname.
   if(yt&&/^[\w-]{11}$/.test(yt))return"https://i.ytimg.com/vi/"+yt+"/hqdefault.jpg";
   if(p.username||p.password||p.port||!h.includes(".")||/^[\d.]+$/.test(h)||h.includes(":")||NOSHOT.test(h)||p.pathname.split("/").some(x=>/^[\w-]{24,}$/.test(x)&&/\d/.test(x)))return"";
   return"https://s.wordpress.com/mshots/v1/"+encodeURIComponent(p.origin+p.pathname)+"?w=320&h=420"}
-function shotImg(x){const own=String(x.th||"").startsWith("data:image/"),src=own?x.th:shotUrl(x.url);if(!src)return null;
-  const im=el("img",{alt:"",className:"shot",referrerPolicy:"no-referrer",draggable:false});let tries=0;
-  im.onload=()=>{if(!own&&im.naturalWidth===400&&im.naturalHeight===300){/* รูปรอของบริการ ยังสร้างภาพไม่เสร็จ */
-      if(++tries<6)setTimeout(()=>{if(im.isConnected)im.src=src+"&r="+tries},4000);return}im.classList.add("ready")};
-  im.onerror=()=>im.remove();im.src=src;return im}
-function linkCard(x){const c=el("button",{type:"button",className:"cover link",ariaLabel:"เปิด "+x.text,onclick:()=>intoTab(()=>go(x.url))},"🌐"),im=shotImg(x);if(im)c.append(im);
+/* รูปปก: รูปที่เลือกเอง > รูปประจำหน้าเพจ (og:image ผ่าน Microlink) > ภาพถ่ายหน้าเว็บ (mShots) */
+function shotImg(x){const own=String(x.th||"").startsWith("data:image/"),shot=own?"":shotUrl(x.url);if(!own&&!shot)return null;
+  const list=own?[x.th]:shot.startsWith("https://s.wordpress.com/")?["https://api.microlink.io/?url="+shot.slice(shot.indexOf("/v1/")+4,shot.indexOf("?"))+"&embed=image.url",shot]:[shot];
+  const im=el("img",{alt:"",className:"shot",referrerPolicy:"no-referrer",draggable:false});let at=0,tries=0;
+  im.onload=()=>{const src=list[at];if(src.startsWith("https://s.wordpress.com/")&&im.naturalWidth===400&&im.naturalHeight===300){/* รูปรอของบริการ ยังสร้างภาพไม่เสร็จ */
+      if(++tries<8)setTimeout(()=>{if(im.isConnected)im.src=src+"&r="+tries},4000);return}
+    im.classList.toggle("wide",src.startsWith("https://api.microlink.io/")&&im.naturalWidth>im.naturalHeight*1.2);im.classList.add("ready")};
+  im.onerror=()=>{if(++at<list.length)im.src=list[at];else im.remove()};im.src=list[0];return im}
+function linkCard(x){const c=el("button",{type:"button",className:"cover link",ariaLabel:"เปิด "+x.text,onclick:()=>goTab(x.url,()=>intoTab(()=>go(x.url)))},"🌐"),im=shotImg(x);if(im)c.append(im);
   return el("div",{className:"card"},c,el("button",{type:"button",className:"cmore",textContent:"⋯",title:"จัดการลิงก์",ariaLabel:"จัดการ "+x.text,onclick:()=>linkManage(x)}),
-    el("span",{className:"cname",textContent:x.text}),el("small",{textContent:x.g||""}))}
+    el("button",{type:"button",className:"cname",textContent:x.text,title:"แตะเพื่อเปลี่ยนชื่อ",ariaLabel:"เปลี่ยนชื่อ "+x.text,onclick:()=>renameLink(x)}),el("small",{textContent:x.g||""}))}
+function renameLink(x){askText(t=>{x.text=t.slice(0,80);navKeep();navRender();libRender()},x.text);$("#atext").select()}
 function linkManage(x){const d=$("#mv");$("#mvnew").value="";d.returnValue="";
   const done=()=>{navKeep();navRender();libRender()},to=g=>{if(g)x.g=g;else delete x.g;done()},btn=(t,run)=>el("button",{type:"button",textContent:t,onclick:()=>{d.close();run()}});
   $("#mvlist").replaceChildren(...["",...favGroups()].map(g=>btn(g||"ไม่จัดกลุ่ม",()=>to(g))),
-    btn("✎ เปลี่ยนชื่อ",()=>askText(t=>{x.text=t.slice(0,80);done()},x.text)),
+    btn("✎ เปลี่ยนชื่อ",()=>renameLink(x)),
     btn("🖼 เลือกรูปเอง",()=>{const i=el("input",{type:"file",accept:"image/*"});i.onchange=async()=>{const f=i.files[0];if(!f)return;const th=await cover(f);if(!th)return alert("เปิดรูปนี้ไม่ได้");x.th=th;done()};i.click()}),
     ...(x.th?[btn("↺ ใช้รูปหน้าเว็บ",()=>{delete x.th;done()})]:[]),
     btn("🗑 ลบลิงก์",()=>{if(!confirm("ลบลิงก์ \""+x.text+"\"?"))return;N.fav.splice(N.fav.indexOf(x),1);done()}));
   d.onclose=()=>{const n=$("#mvnew").value.trim();if(d.returnValue==="new"&&n)to(n.slice(0,40))};d.showModal()}
 /* เปิดเว็บจากคลังแล้วเก็บเป็นการ์ดให้เลย (ไม่เก็บหน้าค้นหา) */
-function openSite(u){if(!N.fav.some(x=>x.url===u)&&!u.startsWith("https://www.google.com/search?")){N.fav.unshift({text:pageTitle(u).replace(/\/$/,"").slice(0,80),url:u});navKeep();navRender()}intoTab(()=>go(u))}
+function openSite(u){if(!N.fav.some(x=>x.url===u)&&!u.startsWith("https://www.google.com/search?")){N.fav.unshift({text:pageTitle(u).replace(/\/$/,"").slice(0,80),url:u});navKeep();navRender()}goTab(u,()=>intoTab(()=>go(u)))}
 function libRender(){const all=libSort(N.lib||[]),grid=$("#lgrid"),q=$("#lfind").value.trim().toLowerCase(),match=t=>t.toLowerCase().includes(q);
   $$("#lnav [data-view]").forEach(b=>b.classList.toggle("on",b.dataset.view===view));$("#lback").hidden=!(view==="docs"&&folder);
   $("#lsel").hidden=view==="web";$("#lsel").setAttribute("aria-pressed",String(!!chosen&&view!=="web"));$("#ltitle").textContent=view==="fav"?"รายการโปรด":view==="web"?"ลิงก์เว็บ":folder||"เอกสาร";let cards=[];
@@ -1485,6 +1494,7 @@ $("#mlib").onclick(); /* หน้าแรกคือคลัง */
 function urlBar(on){$("#top").classList.toggle("show",on);$("#murl").classList.toggle("on",on);$("#murl").setAttribute("aria-pressed",String(on));if(!on)hideSug();fit()}
 $("#murl").onclick=()=>{const on=!$("#top").classList.contains("show");setPref("xstage-urlbar",on?"1":"0");urlBar(on)};
 urlBar(pref("xstage-urlbar","0")==="1");
+$("#lver").textContent=$("#about p").textContent.replace("รุ่น ","v");
 </script>
 </body>
 </html>
