@@ -441,11 +441,11 @@ input.iname{width:100%;max-width:100%;height:auto;min-height:36px;box-sizing:bor
     <button id="clear" title="ล้างหรือลบหน้านี้" aria-label="ล้างหรือลบหน้านี้"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>
     <button id="mmore" title="เพิ่มเติม" aria-label="เพิ่มเติม"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
     <hr>
-    <button id="prev" title="กระดานหน้าก่อน" aria-label="กระดานหน้าก่อน"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <button id="next" title="กระดานหน้าถัดไป (เพิ่มหน้า)" aria-label="กระดานหน้าถัดไป (เพิ่มหน้า)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-    <span id="pno" title="หน้ากระดาน">1/1</span>
+    <button id="prev" title="สมุดบันทึกหน้าก่อน" aria-label="สมุดบันทึกหน้าก่อน"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button id="next" title="สมุดบันทึกหน้าถัดไป (เพิ่มหน้า)" aria-label="สมุดบันทึกหน้าถัดไป (เพิ่มหน้า)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    <span id="pno" title="หน้าสมุดบันทึก">1/1</span>
   </nav>
-<div id="opts"><div id="hist"><button type="button" id="bdoc" title="บันทึกกระดาน / เปลี่ยนชื่อ" aria-label="บันทึกกระดาน หรือเปลี่ยนชื่อ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></svg></button><button id="undo" title="ย้อนลายเส้น (Ctrl+Z)" aria-label="ย้อนลายเส้น (Ctrl+Z)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 016 6"/></svg></button><button id="redo" title="ทำซ้ำลายเส้น (Ctrl+Y)" aria-label="ทำซ้ำลายเส้น (Ctrl+Y)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7l5 5-5 5M20 12H10a6 6 0 00-6 6"/></svg></button></div><div id="ohold"><div id="pop" hidden role="group" aria-label="ชนิด สี และขนาดเส้น">
+<div id="opts"><div id="hist"><button type="button" id="bdoc" title="บันทึกสมุดบันทึก / เปลี่ยนชื่อ" aria-label="บันทึกสมุดบันทึก หรือเปลี่ยนชื่อ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></svg></button><button id="undo" title="ย้อนลายเส้น (Ctrl+Z)" aria-label="ย้อนลายเส้น (Ctrl+Z)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 016 6"/></svg></button><button id="redo" title="ทำซ้ำลายเส้น (Ctrl+Y)" aria-label="ทำซ้ำลายเส้น (Ctrl+Y)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7l5 5-5 5M20 12H10a6 6 0 00-6 6"/></svg></button></div><div id="ohold"><div id="pop" hidden role="group" aria-label="ชนิด สี และขนาดเส้น">
   <span id="variants"></span>
   <span id="widths"></span>
   <span id="colors"></span>
@@ -511,7 +511,7 @@ input.iname{width:100%;max-width:100%;height:auto;min-height:36px;box-sizing:bor
   <section id="lmain"><button type="button" id="gbar" hidden>☁ แตะเพื่อซิงก์ข้อมูลต่อ</button><header><button id="lback" type="button" hidden>‹ กลับ</button><h1 id="ltitle">เอกสาร</h1><input type="search" id="lfind" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ"><button id="lnew" type="button" class="primary" aria-haspopup="true">＋ ใหม่</button><button id="lsel" type="button" title="เลือกรายการ" aria-label="เลือกรายการ" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/></svg></button><button id="lmode" type="button" title="เลือก มุมมอง และเรียงลำดับ" aria-label="เลือก มุมมอง และเรียงลำดับ" aria-haspopup="true">☰</button><button id="lcloud" type="button" title="สถานะข้อมูลและแบ็คอัพ" aria-label="สถานะข้อมูลและแบ็คอัพ">☁</button><button id="lclose" type="button" aria-label="ปิดคลัง">✕</button><button id="lacct" type="button"></button></header><div id="selact" hidden><span id="selcount"></span><button type="button" data-act="all">เลือกทั้งหมด</button><button type="button" data-act="star">ติดดาว</button><button type="button" data-act="merge">รวม</button><button type="button" data-act="move">ย้าย</button><button type="button" data-act="del">ลบ</button><button type="button" data-act="done" class="primary">เสร็จ</button></div><div id="lgrid"></div></section>
   <input type="file" id="lcam" hidden accept="image/*" capture="environment"><input type="file" id="limg" hidden multiple accept="image/*">
   <div id="viewmenu" hidden role="menu"><button type="button" data-v="pick">◉ เลือกรายการ</button><hr><button type="button" data-v="grid">▦ แบบตาราง</button><button type="button" data-v="list">☰ รายการ</button><hr><button type="button" data-s="manual">จัดเรียงเอง</button><button type="button" data-s="c">วันที่สร้าง</button><button type="button" data-s="t">แก้ไขล่าสุด</button><button type="button" data-s="name">ชื่อ</button><button type="button" data-s="kind">ประเภท</button></div>
-  <div id="newmenu" hidden role="menu"><div class="n3"><button type="button" data-new="note"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 3v18"/></svg><span>สมุดโน้ต</span></button><button type="button" data-new="white"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h.01M12 9h.01M17 9h.01M7 14h.01M12 14h.01M17 14h.01"/></svg><span>กระดาน<br>ไวท์บอร์ด</span></button><button type="button" data-new="text"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 7h3"/></svg><span>เอกสาร<br>ข้อความ</span></button></div><div class="n2"><button type="button" data-new="import"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>นำเข้า</span></button><button type="button" data-new="audio"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span>บันทึกเสียง</span></button></div><div class="nl"><button type="button" data-new="link"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span>ลิงก์เว็บ</span></button><button type="button" data-new="quick"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L16 5l3 3L9 18zM12 20h8"/></svg><span>จดด่วน</span></button><button type="button" data-new="camera"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>ถ่ายรูป / สแกนใบงาน</span></button><button type="button" data-new="image"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5L5 20"/></svg><span>รูปภาพ</span></button><button type="button" data-new="cards"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M4 16V5a1 1 0 011-1h11"/></svg><span>ชุดบัตรคำ</span></button><button type="button" data-new="folder"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z"/></svg><span>โฟลเดอร์</span></button></div></div>
+  <div id="newmenu" hidden role="menu"><div class="n3"><button type="button" data-new="note"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 3v18"/></svg><span>สมุดโน้ต</span></button><button type="button" data-new="white"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h.01M12 9h.01M17 9h.01M7 14h.01M12 14h.01M17 14h.01"/></svg><span>สมุด<br>บันทึก</span></button><button type="button" data-new="text"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 7h3"/></svg><span>เอกสาร<br>ข้อความ</span></button></div><div class="n2"><button type="button" data-new="import"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>นำเข้า</span></button><button type="button" data-new="audio"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span>บันทึกเสียง</span></button></div><div class="nl"><button type="button" data-new="link"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span>ลิงก์เว็บ</span></button><button type="button" data-new="quick"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L16 5l3 3L9 18zM12 20h8"/></svg><span>จดด่วน</span></button><button type="button" data-new="camera"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>ถ่ายรูป / สแกนใบงาน</span></button><button type="button" data-new="image"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5L5 20"/></svg><span>รูปภาพ</span></button><button type="button" data-new="cards"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M4 16V5a1 1 0 011-1h11"/></svg><span>ชุดบัตรคำ</span></button><button type="button" data-new="folder"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z"/></svg><span>โฟลเดอร์</span></button></div></div>
   <input type="file" id="lpick" multiple hidden accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.html,.htm,image/*,audio/*,video/*">
 </div>
 <div id="more" hidden role="group" aria-label="เครื่องมือเพิ่มเติม">
@@ -519,7 +519,7 @@ input.iname{width:100%;max-width:100%;height:auto;min-height:36px;box-sizing:bor
       <button data-tab="spin" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg>วงล้อ</button><button data-tab="score"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h12l-2 4 2 4H5"/></svg>คะแนน/เส้นชัย</button><button data-tab="time"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>จับเวลา</button><button data-tab="setup"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 010 6M18 14c2 1 3 3 3 6"/></svg>รายชื่อ</button><button data-tab="fav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.8 6.4 20l1.3-6.2L3 9.5l6.3-.7z"/></svg>โปรด/ประวัติ</button>
     </nav>
   <button id="save" title="บันทึกภาพ" aria-label="บันทึกภาพ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>บันทึกภาพ</span></button>
-  <button id="savepdf" title="บันทึกทุกหน้ากระดานเป็น PDF" aria-label="บันทึกทุกหน้ากระดานเป็น PDF"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"/></svg><span>บันทึก PDF</span></button>
+  <button id="savepdf" title="บันทึกทุกหน้าสมุดบันทึกเป็น PDF" aria-label="บันทึกทุกหน้าสมุดบันทึกเป็น PDF"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"/></svg><span>บันทึก PDF</span></button>
   <button id="newtab" title="เปิดในเบราว์เซอร์" aria-label="เปิดในเบราว์เซอร์"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/></svg><span>เปิดในเบราว์เซอร์</span></button>
   <button id="tTop" title="ซ่อนเมนูทั้งหมด" aria-label="ซ่อนเมนูทั้งหมด"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16M7 16l5-5 5 5"/></svg><span>ซ่อนเมนู</span></button>
   <button id="full" title="เต็มจอ" aria-label="เต็มจอ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>เต็มจอ</span></button>
@@ -534,7 +534,7 @@ input.iname{width:100%;max-width:100%;height:auto;min-height:36px;box-sizing:bor
 <dialog id="ask"><form method="dialog"><div class="row"><input type="text" id="atext" aria-label="ข้อความ" placeholder="พิมพ์ข้อความ" autocomplete="off"></div><div class="row"><button class="primary" value="ok">ตกลง</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="clip"><form method="dialog"><h3>พบลิงก์ที่คัดลอกไว้</h3><p id="cliptext"></p><div class="row"><button class="primary" value="ok">▶ วางและเปิดเลย</button><button value="no">ไม่วาง</button></div></form></dialog>
 <dialog id="mv"><form method="dialog"><h3>จัดการ / ย้ายไปกลุ่ม</h3><div class="row" id="mvlist"></div><div class="row"><input type="text" id="mvnew" aria-label="ชื่อกลุ่มใหม่" placeholder="ชื่อกลุ่มใหม่" autocomplete="off" maxlength="40"></div><div class="row"><button class="primary" value="new">สร้างกลุ่มและย้าย</button><button value="no">ยกเลิก</button></div></form></dialog>
-<dialog id="qclose"><form method="dialog"><h3>ยังไม่ได้บันทึกกระดาน</h3><p>ปิดแท็บนี้แล้วลายเส้นที่ยังไม่บันทึกจะหาย</p>
+<dialog id="qclose"><form method="dialog"><h3>ยังไม่ได้บันทึกสมุดบันทึก</h3><p>ปิดแท็บนี้แล้วลายเส้นที่ยังไม่บันทึกจะหาย</p>
   <div class="row"><button class="primary" value="save">บันทึก</button><button value="drop">ปิดโดยไม่บันทึก</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="tdoc"><h3 id="tname"></h3><textarea id="tbody" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ"></textarea><div class="row"><button type="button" id="tbig">ตัวใหญ่ / เล็ก</button><button type="button" class="primary" data-close>เสร็จ</button></div></dialog>
 <dialog id="cards"><h3 id="cname"></h3><div id="cedit"><textarea id="cwords" placeholder="พิมพ์บรรทัดละ 1 คำ" aria-label="รายการคำ"></textarea><div class="copts"><label><input type="checkbox" id="cemo"> อิโมจิ/รูปตามคำ</label><label><input type="checkbox" id="cfx"> เสียงและลูกเล่น</label><button type="button" id="cchoose">🖼 เลือกอิโมจิ/รูป</button></div><div class="row"><button type="button" class="primary" id="cplay">▶ เริ่มเล่น</button><button type="button" data-close>เสร็จ</button></div></div>
@@ -572,16 +572,16 @@ input.iname{width:100%;max-width:100%;height:auto;min-height:36px;box-sizing:bor
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.59.0</p>
-  <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.60.0</p>
+  <p>สมุดบันทึกและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติซิงก์ด้วย<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
-<dialog id="rdlg"><form method="dialog"><h3>เชื่อม iPad เป็นกระดานเขียน</h3>
+<dialog id="rdlg"><form method="dialog"><h3>เชื่อม iPad เป็นสมุดบันทึกเขียน</h3>
   <p>ให้ iPad ใช้ Wi-Fi หรือฮอตสปอตเดียวกับคอม แล้วสแกน QR ด้วยกล้อง</p>
   <div id="rlinks" style="display:flex;flex-wrap:wrap;gap:14px;justify-content:center;text-align:center;word-break:break-all;max-width:700px"></div>
-  <p class="mute">ถ้า Windows ถามเรื่องไฟร์วอลล์ ให้กด "อนุญาต"<br>ผู้ที่มี QR นี้ควบคุมกระดานได้ จนกว่าจะหยุดการเชื่อมต่อหรือปิดแอป</p>
+  <p class="mute">ถ้า Windows ถามเรื่องไฟร์วอลล์ ให้กด "อนุญาต"<br>ผู้ที่มี QR นี้ควบคุมสมุดบันทึกได้ จนกว่าจะหยุดการเชื่อมต่อหรือปิดแอป</p>
   <div class="row"><button type="button" id="rstop">หยุดการเชื่อมต่อ</button><button class="primary">ปิดหน้าต่าง</button></div></form></dialog>
 <dialog id="edlg"><form method="dialog"><h3 id="etitle"></h3><div id="egrid"></div><div class="row"><button>ปิด</button></div></form></dialog>
 <dialog id="win">
@@ -771,7 +771,7 @@ $("#imgpick").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(
   showDraw(true);setTool("lasso");const r=cv.getBoundingClientRect(),[sx,sy]=scrolled(),vw=r.width/Z,vh=r.height/Z,z=Math.min(vw*.6/o.width,vh*.6/o.height,1),W=o.width*z,H=o.height*z,x=sx+(vw-W)/2,y=sy+(vh-H)/2;
   const item={t:"img",img:o,c:"#000000",w:1,pts:[[x,y],[x+W,y+H]]};push(item);choose([item])};
 /* บันทึกทุกหน้ากระดานเป็น PDF ไฟล์เดียว */
-$("#savepdf").onclick=()=>{$("#more").hidden=true;if(deck||$("#bg").hidden)return alert("บันทึก PDF ใช้กับหน้ากระดานเท่านั้น ส่วนหน้าไฟล์หรือเว็บให้ใช้ บันทึกภาพ");
+$("#savepdf").onclick=()=>{$("#more").hidden=true;if(deck||$("#bg").hidden)return alert("บันทึก PDF ใช้กับหน้าสมุดบันทึกเท่านั้น ส่วนหน้าไฟล์หรือเว็บให้ใช้ บันทึกภาพ");
   const W=cv.clientWidth,H=cv.clientHeight,k=Math.min(2,1800/W);
   download("x-stage-board.pdf",makePdf(pages.filter((p,i)=>p.s.length||!i).map(pg=>{const o=el("canvas",{width:Math.round(W*k),height:Math.round(H*k)}),c=o.getContext("2d"),ink=el("canvas",{width:o.width,height:o.height}),d=ink.getContext("2d");
     c.fillStyle="#fff";c.fillRect(0,0,o.width,o.height);c.fillStyle=c.createPattern(paperTile(P.pat,P.col,P.size,k).canvas,"repeat");c.fillRect(0,0,o.width,o.height);
@@ -1168,7 +1168,7 @@ else if(location.protocol.startsWith("http")){
   const newer=(a,c)=>{const x=a.split(".").map(Number),y=c.split(".").map(Number);for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]>y[i];return false};
   let next="";b.hidden=false;
   b.onclick=async()=>{b.disabled=true;
-    if(next){if(lostInk()&&!confirm("ลายเส้นบนกระดานที่ยังไม่บันทึกจะหาย อัปเดตเลยไหม")){b.disabled=false;return}
+    if(next){if(lostInk()&&!confirm("ลายเส้นบนสมุดบันทึกที่ยังไม่บันทึกจะหาย อัปเดตเลยไหม")){b.disabled=false;return}
       say("กำลังอัปเดต…");try{await inkFlush();await fetch(location.pathname,{cache:"reload"})}catch(e){}leaving=true;location.replace(location.pathname+"?v="+next);return}
     say("กำลังตรวจหา…");
     try{const r=await fetch(location.pathname+"?check="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;
@@ -1826,7 +1826,7 @@ addEventListener("blur",dragEnd);document.addEventListener("visibilitychange",dr
 const mergeType=x=>x.kind?(x.kind==="note"||x.kind==="white"?"board":x.kind):/\.(pdf|png|jpe?g|gif|webp|bmp|heic|avif)$/i.test(x.name)?"media":"";
 function mergeAsk(ids){const items=ids.map(id=>(N.lib||[]).find(x=>x.fid===id)).filter(Boolean);
   if(items.length<2)return alert("เลือกอย่างน้อย 2 รายการเพื่อรวม");
-  const type=mergeType(items[0]);if(!type||items.some(x=>mergeType(x)!==type))return alert("รวมได้เฉพาะชนิดเดียวกัน: รูปกับ PDF, สมุดกับกระดาน, ข้อความ หรือบัตรคำ");
+  const type=mergeType(items[0]);if(!type||items.some(x=>mergeType(x)!==type))return alert("รวมได้เฉพาะชนิดเดียวกัน: รูปกับ PDF, สมุดกับสมุดบันทึก, ข้อความ หรือบัตรคำ");
   const d=$("#mrg");d.returnValue="";$("#mrgtitle").textContent="รวม "+items.length+" รายการเป็นเล่มเดียว";$("#mrglist").replaceChildren(...items.map(x=>el("li",{textContent:x.name})));
   d.onclose=async()=>{const how=d.returnValue;if(how!=="keep"&&how!=="drop")return;const t=$("#ltitle"),was=t.textContent;t.textContent="กำลังรวม…";
     try{await mergeDocs(items,type);if(how==="drop")await removeDocs(items.map(x=>x.fid));chosen=null}
@@ -1993,7 +1993,7 @@ $("#newmenu").onclick=e=>{const b=e.target.closest("[data-new]");if(!b)return;co
   if(k==="audio"){$("#rtime").textContent="00:00";return $("#rec").showModal()}
   if(k==="quick")return void openEntry(newEntry("white",stampName("จดด่วน")));
   if(k==="folder"){let n=1;const have=new Set(folderNames());while(have.has("โฟลเดอร์ "+n))n++;if(newFolder("โฟลเดอร์ "+n,folder)){navKeep();$("#lfind").value="";libRender();toast("สร้างแล้ว · แตะชื่อเพื่อแก้")}return}
-  const title={note:"สมุดโน้ต",white:"กระดานไวท์บอร์ด",text:"เอกสารข้อความ",cards:"ชุดบัตรคำ"}[k];
+  const title={note:"สมุดโน้ต",white:"สมุดบันทึก",text:"เอกสารข้อความ",cards:"ชุดบัตรคำ"}[k];
   const x=newEntry(k,autoName(title),k==="note"?{paper:{pat:"lines",col:"#ffffff",size:1}}:k==="white"?{paper:{pat:"plain",col:"#ffffff",size:1}}:{});libRender();openEntry(x)};
 $("#lfind").oninput=libRender;
 function addLink(){const i=$("#atext");askText(t=>{const u=toUrl(t);if(u===null)return alert("ใช้ได้เฉพาะลิงก์เว็บ http หรือ https");if(u){asked(u);openSite(u)}});
@@ -2076,10 +2076,10 @@ function bindWeb(v){if(!APP)return;const active=()=>v.id==="web"&&!v.hidden;
 const blankWeb=$("#web").cloneNode(false);blankWeb.removeAttribute("id");
 bindWeb($("#web"));
 let tabs=[{web:$("#web")}],at=0;
-function tabName(t,i){const tr=i===at?trail:t.trail,e=tr&&tr[i===at?ti:t.ti];if(!e)return"กระดาน";
+function tabName(t,i){const tr=i===at?trail:t.trail,e=tr&&tr[i===at?ti:t.ti];if(!e)return"สมุดบันทึก";
   if(e.doc)return e.name;
   if(e.f)return Array.isArray(e.f)?"รูปภาพ "+e.f.length+" รูป":e.f.name;
-  if(!e.v.startsWith("http"))return"กระดาน";
+  if(!e.v.startsWith("http"))return"สมุดบันทึก";
   if(APP){try{const n=t.web.getTitle();if(n&&n!=="about:blank")return n}catch(x){}}return e.v.replace(/^https?:\/\/(www\.)?/i,"")}
 /* กระดานที่เปิดอยู่ (ไม่ใช่เว็บหรือไฟล์) เปลี่ยนชื่อและบันทึกเข้าคลังได้ */
 function boardEntry(){const e=trail[ti];return e&&!e.f&&(e.doc||!String(e.v||"").startsWith("http"))&&$("#viewer").hidden?e:null}
@@ -2091,7 +2091,7 @@ function inlineName(node,set,value=node.textContent,max=100){endNames();const i=
   i.onblur=()=>i.done(true);i.onkeydown=e=>{e.stopPropagation();if(e.key==="Enter"){e.preventDefault();i.done(true)}else if(e.key==="Escape"){e.preventDefault();i.done(false)}};
   i.onclick=e=>e.stopPropagation();node.replaceWith(i);i.focus();i.select()}
 function saveBoard(done,quiet){const e=boardEntry();if(!e)return;let x=e.doc&&(N.lib||[]).find(y=>y.fid===e.doc);const first=!x;
-  if(first){x=newEntry(P.pat==="plain"?"white":"note",autoName("กระดาน"),{paper:{pat:P.pat,col:P.col,size:P.size}});Object.assign(e,{doc:x.fid,name:x.name,pages,pi})}
+  if(first){x=newEntry(P.pat==="plain"?"white":"note",autoName("สมุดบันทึก"),{paper:{pat:P.pat,col:P.col,size:P.size}});Object.assign(e,{doc:x.fid,name:x.name,pages,pi})}
   inkSoon();inkFlush();drawTabs();if(!quiet)toast(first?"บันทึกแล้ว · แตะชื่อแท็บเพื่อแก้":"บันทึกแล้ว");if(typeof done==="function")done();return x}
 function renameTab(){const x=saveBoard(null,true);if(!x)return;const b=$("#tablist .on .tname");if(!b)return;
   inlineName(b,t=>{x.name=t;x.t=Date.now();navKeep();for(const list of [trail,...tabs.filter((t,i)=>i!==at).map(t=>t.trail)])for(const y of list||[])if(y.doc===x.fid)y.name=t;drawTabs()},x.name)}
@@ -2278,7 +2278,7 @@ const lostInk=()=>tabs.some((t,i)=>unsaved(i));
 const GSTATE="xstage-gstate",GBACK="https://webbase-x.github.io/xstage/tv-oauth-callback.html";
 const REDIR=!APP&&location.protocol==="https:"&&(navigator.standalone===true||/iP(ad|hone|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1));
 async function goGoogle(quiet){
-  if(!quiet&&lostInk()&&!confirm("ลายเส้นบนกระดานที่ยังไม่บันทึกจะหายเมื่อไปหน้าล็อกอิน ไปต่อไหม"))return;
+  if(!quiet&&lostInk()&&!confirm("ลายเส้นบนสมุดบันทึกที่ยังไม่บันทึกจะหายเมื่อไปหน้าล็อกอิน ไปต่อไหม"))return;
   try{await inkFlush()}catch(e){}
   const state="notes."+[...crypto.getRandomValues(new Uint8Array(18))].map(b=>b.toString(16).padStart(2,"0")).join("");
   setPref(GSTATE,JSON.stringify({state,at:Date.now(),quiet:quiet===true}));
