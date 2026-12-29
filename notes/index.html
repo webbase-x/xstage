@@ -221,8 +221,8 @@ body.clean #tools,body.clean #opts{display:none}
 #lib{position:fixed;inset:0;z-index:48;display:flex;background:var(--card);color:var(--ink)}
 #lnav{width:250px;height:auto;flex:none;background:#eaedf3;border:0;padding:18px 14px;display:flex;flex-direction:column;gap:6px}#lnav h2{margin:4px 10px 14px;font-size:1.1rem}
 #lnav button{justify-content:flex-start;border:0;background:transparent;border-radius:999px;min-height:46px;padding:0 18px;font-size:1.05rem}#lnav button.on{background:#d5d9e3;color:var(--ink);font-weight:700;box-shadow:none}
-#lmain{flex:1;min-width:0;display:flex;flex-direction:column}#lmain header{display:flex;align-items:center;gap:12px;padding:18px 26px 6px}#lmain h1{flex:1;margin:0;font-size:2rem}
-#lgrid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:26px 18px;align-content:start;padding:18px 26px 40px}
+#lmain{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}#lmain header{display:flex;align-items:center;gap:12px;padding:18px 26px 6px}#lmain h1{flex:1;margin:0;font-size:2rem}
+#lgrid{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:26px 18px;align-content:start;padding:18px 26px 40px}
 .card{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
 .card .cover{width:132px;height:172px;border:0;padding:0;border-radius:6px 10px 10px 6px;background:#fff;box-shadow:0 1px 0 1px #d9dde8,0 8px 18px #17213a2e;overflow:hidden;font-size:1.2rem;font-weight:800;color:var(--mute)}
 .card .cover img{width:100%;height:100%;object-fit:cover}
@@ -572,7 +572,7 @@ input.iname{width:100%;max-width:100%;height:auto;min-height:36px;box-sizing:bor
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.60.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.61.0</p>
   <p>สมุดบันทึกและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติซิงก์ด้วย<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -2379,14 +2379,18 @@ async function syncRun(){
   if(!SY.owner){const u=(await(await gfetch(DRIVE+"about?fields=user(permissionId,emailAddress,displayName,photoLink)")).json()).user;SY.owner=u.permissionId;SY.email=u.emailAddress;SY.name=u.displayName;syKeep()}
   hush(inkFlush);const remote=await driveList();let changed=false,rooms=false,sent=0,got=0,failed=0,why="";
   const set=(k,h)=>{if(h==null)delete SY.base[k];else SY.base[k]=h};
+  /* แสดงรายการที่ได้มาทันทีระหว่างซิงก์ โดยคงตำแหน่งที่เลื่อนดูอยู่ */
+  let shownAt=0;const show=()=>{if($("#lib").hidden||ldrag||$("#lib input.iname")||Date.now()-shownAt<300)return;shownAt=Date.now();const grid=$("#lgrid"),y=grid.scrollTop;libRender();grid.scrollTop=y};
   const each=async(k,run)=>{try{await run()}catch(e){console.warn(k,e);failed++;why=e.message;if(!tokenOk())throw e}};
   /* รอบแรก: รายการต่างๆ */
   const local=metaLocal(),keys=new Set([...local.keys(),...[...remote.keys(),...Object.keys(SY.base)].filter(k=>/^(room|lib|folder|fmeta|order|fav|set):/.test(k))]);
-  for(const k of keys)await each(k,async()=>{
+  /* โฟลเดอร์มาก่อนเอกสาร เอกสารจะได้ลงถูกที่ตั้งแต่แรก */
+  const rank=k=>/^(folder|fmeta|order):/.test(k)?0:k.startsWith("lib:")?1:2;
+  for(const k of [...keys].sort((a,b)=>rank(a)-rank(b)))await each(k,async()=>{
     const v=local.get(k),L=v===undefined?null:await sha(v),r=remote.get(k),Rh=r?r.h:null,B=SY.base[k]??null;
     if(L===Rh){set(k,L);return}
     const push=async()=>{await drivePut(k,r,L===null?"":JSON.stringify(v),L);set(k,L);sent++};
-    const pull=async()=>{const nv=Rh===null?null:await(await driveGet(r)).json();applyMeta(k,nv);set(k,Rh);changed=true;got++;if(k.startsWith("room:"))rooms=true};
+    const pull=async()=>{const nv=Rh===null?null:await(await driveGet(r)).json();applyMeta(k,nv);set(k,Rh);changed=true;got++;if(k.startsWith("room:"))rooms=true;else if(/^(lib|folder|fmeta|order|fav):/.test(k))show()};
     if(!r||Rh===B){/* ฝั่งคลาวด์ไม่เปลี่ยน */ if(!r&&L===null){set(k,null);return}return push()}
     if(L===B||L===null)return pull();
     if(Rh===null)return push();
@@ -2420,7 +2424,7 @@ async function syncRun(){
     await inkStore("readwrite",st=>st.put({id,t:Date.now(),order:nv.order||null,pages:nv.pages}));inkHash.delete(id);set(k,Rh);got++;changed=true;await refreshOpen(id)});
   /* ของที่ลบจากเอกสารแล้ว ลบสำเนาบนคลาวด์ด้วย */
   for(const k of Object.keys(SY.base).filter(k=>/^(file|ink):/.test(k)))if(!owners.has(k.slice(k.indexOf(":")+1)))await each(k,async()=>{const r=remote.get(k);if(r&&r.h!==null){await drivePut(k,r,"",null);sent++}set(k,null)});
-  if(changed){hush(()=>{navKeep();if(rooms)useRoom(Math.min(R.cur,R.list.length-1));keep()});navRender();if(!$("#lib").hidden)libRender()}
+  if(changed){hush(()=>{navKeep();if(rooms)useRoom(Math.min(R.cur,R.list.length-1));keep()});navRender();if(!$("#lib").hidden&&!$("#lib input.iname")){const grid=$("#lgrid"),y=grid.scrollTop;libRender();grid.scrollTop=y}}
   if(!failed)SY.last=Date.now();syKeep();
   return{sent,got,failed,why}}
 function syncNow(){
