@@ -294,12 +294,42 @@ img{-webkit-user-drag:none}
 #gquota{display:flex;flex-direction:column;gap:4px}#gquota[hidden]{display:none}#gquota progress{width:100%;height:10px;accent-color:var(--brand)}#gquota.full progress{accent-color:#d32f2f}
 #sdoc form{display:flex;flex-direction:column;gap:12px;text-align:left}#sdoc h3{margin:0;text-align:center}#sdoc label{display:flex;flex-direction:column;gap:4px}#sdoc input,#sdoc select{width:100%;min-height:42px;font-size:1rem}#sdoc{width:min(420px,94vw);min-width:0}#bdoc[hidden]{display:none}
 #lmain header #lcloud,#lmain header #lsel{display:none}#lacct.in[data-sync="ok"]{box-shadow:0 0 0 2px var(--card),0 0 0 5px #22a05a}#lacct.in[data-sync="warn"]{box-shadow:0 0 0 2px var(--card),0 0 0 5px #f59e0b}
+/* แป้นไทย/อังกฤษเฉพาะช่องที่อยู่ ไม่ย่อกระดานหรือเปลี่ยนขนาดลายเส้น */
+#top #urlKeys{flex:none;padding:0 10px;min-width:44px;min-height:40px;touch-action:manipulation}
+#urlKeys svg.i{width:24px;height:24px;stroke-width:1.65}
+@media(min-width:601px) and (max-width:820px){#top .address:has(#urlKeys:not([hidden])){flex:1 1 auto;width:auto;min-width:260px}}
+#urlPad{
+  --gap:clamp(3px,.62vw,9px);
+  --key:clamp(44px,min(7.3dvh,6.9vw),70px);
+  display:flex;flex-direction:column;gap:var(--gap);position:fixed;inset:auto 0 0;z-index:56;
+  padding:10px max(8px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+  background:#d8dfed;border-top:1px solid #adb8ce;box-shadow:0 -6px 22px #15234224;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation
+}
+#urlPad>div{display:flex;gap:var(--gap);height:var(--key)}
+#urlPad button{
+  padding:0;min-width:0;min-height:0;flex:1 1 0;border:none;border-radius:clamp(5px,.85vw,11px);
+  background:#fff;box-shadow:0 2px 0 #9aa7bf;color:var(--navy);font-size:clamp(18px,2.25vw,27px);
+  font-weight:500;line-height:1.35;white-space:nowrap;touch-action:manipulation;transition:none;
+  -webkit-tap-highlight-color:transparent
+}
+#urlPad .fn{background:#b8c5db;font-size:clamp(14px,1.7vw,21px);font-weight:600}
+#urlPad .symbol{font-size:clamp(21px,2.4vw,30px)}
+#urlPad .space{font-size:clamp(14px,1.5vw,18px);color:#4a5773}
+#urlPad .submit,#urlPad .fn[aria-pressed=true]{background:var(--brand);color:white;box-shadow:0 2px 0 #29368f}
+#urlPad button:active{background:var(--gold);color:var(--navy);box-shadow:none;transform:translateY(2px)}
+@media(max-width:640px){
+  #urlPad{padding-inline:4px;--gap:3px}
+  #urlPad .fn{font-size:clamp(11px,2.8vw,15px)}#urlPad .symbol{font-size:19px}
+  #top #urlKeys{min-width:38px;padding:0 6px}
+}
+@media(max-height:580px){#urlPad{--key:min(9.5dvh,46px);--gap:3px;padding-block:5px max(6px,env(safe-area-inset-bottom))}#urlPad button{font-size:min(5dvh,21px)}}
 </style>
 </head>
 <body>
 <header id="top">
   <span class="brand" role="img" aria-label="X-Stage Notes" title="X-Stage Notes"><i class="logo"></i></span>
-  <span class="address"><input type="text" id="url" placeholder="พิมพ์ชื่อเว็บ เช่น google หรือ www.youtube.com" aria-label="ลิงก์"><button id="star" title="เก็บเป็นรายการโปรด" aria-label="เก็บเป็นรายการโปรด">☆</button><button id="go" title="เปิดลิงก์" aria-label="เปิดลิงก์"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></span>
+  <span class="address"><input type="text" id="url" placeholder="พิมพ์ชื่อเว็บ เช่น google หรือ www.youtube.com" aria-label="ลิงก์"><button id="star" title="เก็บเป็นรายการโปรด" aria-label="เก็บเป็นรายการโปรด">☆</button><button id="urlKeys" type="button" hidden title="แป้นพิมพ์เต็ม" aria-label="แป้นพิมพ์เต็ม" aria-controls="urlPad" aria-pressed="false" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4.5" width="21" height="15" rx="2.5"/><path d="M5 9h.3m3.1 0h.3m3.1 0h.3m3.1 0h.3m3.1 0h.3M5 12.25h.3m3.1 0h.3m3.1 0h.3m3.1 0h.3m3.1 0h.3M8 15.5h8"/></svg></button><button id="go" title="เปิดลิงก์" aria-label="เปิดลิงก์"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></span>
   <button id="pasteplay" type="button" title="วางลิงก์ที่คัดลอกมาแล้วเปิดเลย" aria-label="วางลิงก์ที่คัดลอกมาแล้วเปิดเลย">📋</button><button id="openfile" class="primary" title="เปิดไฟล์" aria-label="เปิดไฟล์"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></button>
   <input type="file" id="pick" multiple hidden accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.html,.htm,image/*,audio/*,video/*">
   <span id="nav"><button id="back" aria-label="ย้อนกลับ" title="ย้อนกลับ" disabled>←</button><button id="fwd" aria-label="ไปข้างหน้า" title="ไปข้างหน้า" disabled>→</button><button id="reload" aria-label="โหลดใหม่" title="โหลดใหม่" hidden>⟳</button></span>
@@ -439,7 +469,7 @@ img{-webkit-user-drag:none}
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.53.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.54.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติซิงก์ด้วย<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -828,7 +858,7 @@ function drawSug(){const q=sugQ.toLowerCase(),seen=new Set(),out=[];
 function pick(x){const u=x.search?"https://www.google.com/search?q="+encodeURIComponent(x.value):x.value;hideSug();urlBox.blur();visit(u)}
 urlBox.oninput=()=>{clearTimeout(sugTimer);sugQ=urlBox.value.trim();remote=[];if(!sugQ)return hideSug();drawSug();
   if(!/^[a-z]+:\/\//i.test(sugQ))sugTimer=setTimeout(()=>askGoogle(sugQ),180)};
-urlBox.onblur=()=>setTimeout(hideSug,150);
+urlBox.onblur=()=>setTimeout(()=>{if(document.activeElement!==urlBox)hideSug()},150);
 urlBox.onkeydown=e=>{const n=sugList.length;
   if(!sug.hidden&&n&&(e.key==="ArrowDown"||e.key==="ArrowUp")){e.preventDefault();sugAt=e.key==="ArrowDown"?(sugAt+1)%n:(sugAt<=0?n:sugAt)-1;[...sug.children].forEach((b,i)=>b.classList.toggle("on",i===sugAt));sug.children[sugAt].scrollIntoView({block:"nearest"})}
   else if(e.key==="Escape")hideSug();
@@ -1625,6 +1655,127 @@ $("#mlib").onclick(); /* หน้าแรกคือคลัง */
 function urlBar(on){$("#top").classList.toggle("show",on);$("#murl").classList.toggle("on",on);$("#murl").setAttribute("aria-pressed",String(on));if(!on)hideSug();fit()}
 $("#murl").onclick=()=>{const on=!$("#top").classList.contains("show");setPref("xstage-urlbar",on?"1":"0");urlBar(on)};
 urlBar(pref("xstage-urlbar","0")==="1");
+/* แป้นเต็มสำหรับแถบเว็บบนจอสัมผัส จำโหมดและภาษาเฉพาะเครื่องนี้ */
+(()=>{
+  if(APP||!(navigator.maxTouchPoints||matchMedia("(any-pointer:coarse)").matches))return;
+  const toggle=$("#urlKeys"),pad=el("section",{id:"urlPad",hidden:true,ariaLabel:"แป้นพิมพ์เต็มสำหรับช่องเว็บ"});
+  const MODE="xstage-notes-url-keyboard",LANG=MODE+"-lang";
+  let full=pref(MODE,"system")==="full",thai=pref(LANG,"en")==="th",shift=false,num=false;
+  const layouts={
+    en:["1234567890-=","qwertyuiop[]\\","asdfghjkl;'","zxcvbnm,./"],
+    upper:["!@#$%^&*()_+","QWERTYUIOP{}|",'ASDFGHJKL:"',"ZXCVBNM<>?"],
+    th:["ๅ/-ภถุึคตจขช","ๆไำพะัีรนยบลฃ","ฟหกดเ้่าสวง","ผปแอิืทมใฝ"],
+    thShift:["+๑๒๓๔ู฿๕๖๗๘๙",'๐"ฎฑธํ๊ณฯญฐ,ฅ',"ฤฆฏโฌ็๋ษศซ.","()ฉฮฺ์?ฒฬฦ"],
+    num:["1234567890-=","@#฿%&*()[]{}+",'~!?;:\'"<>|\\',["_","/","$","^",",",".","\x60","www.",".th",".org"]]
+  };
+  function draw(){
+    const chars=layouts[num?"num":thai?(shift?"thShift":"th"):(shift?"upper":"en")];
+    function key(text,action="type",width=1,cls="",label=text){
+      const b=el("button",{type:"button",className:cls,textContent:text,ariaLabel:label});
+      b.dataset.key=action;b.style.flexGrow=width;
+      if(action==="type"){b.dataset.value=text;if(/^[\u0e31\u0e34-\u0e3a\u0e47-\u0e4e]$/.test(text))b.textContent="◌"+text}
+      if(action==="shift")b.setAttribute("aria-pressed",String(shift));
+      return b
+    }
+    const row=(...keys)=>el("div",{},...keys),letters=i=>Array.from(chars[i],s=>s.length>1?key(s,"type",1.4,"fn"):key(s));
+    const lang=thai?"ABC":"ไทย",alpha=thai?"กขค":"ABC";
+    const space=key("เว้นวรรค","type",3.8,"space");space.dataset.value=" ";
+    const hide=key("","hide",1.1,"fn","ซ่อนแป้นพิมพ์");
+    const icon=toggle.firstElementChild.cloneNode(true);
+    icon.setAttribute("viewBox","0 1 24 27");
+    const down=document.createElementNS("http://www.w3.org/2000/svg","path");
+    down.setAttribute("d","m8.5 22 3.5 3 3.5-3");icon.append(down);hide.append(icon);
+    pad.replaceChildren(
+      row(...letters(0),key("⌫","del",1.55,"fn symbol","ลบตัวอักษร")),
+      row(...letters(1)),
+      row(...letters(2),key("ไป","go",2,"fn submit","เปิดเว็บหรือค้นหา")),
+      row(num?key("https://","type",1.9,"fn"):key("⇧","shift",1.6,"fn symbol","Shift"),...letters(3),key(".com","type",1.6,"fn")),
+      row(key(lang,"lang",1.4,"fn",thai?"เปลี่ยนเป็นภาษาอังกฤษ":"เปลี่ยนเป็นภาษาไทย"),
+        key(num?alpha:"123","num",1.2,"fn",num?"กลับไปใช้ตัวอักษร":"ตัวเลขและสัญลักษณ์"),
+        key("/"),space,key("."),key("←","left",1,"fn symbol","เลื่อนซ้าย"),key("→","right",1,"fn symbol","เลื่อนขวา"),
+        key("แป้นระบบ","system",2,"fn","ใช้แป้นพิมพ์ของเครื่อง"),hide)
+    )
+  }
+  function edit(action,text){
+    const v=urlBox.value,a=urlBox.selectionStart,b=urlBox.selectionEnd;
+    const left=Math.max(0,a-(a>1&&v.codePointAt(a-2)>65535?2:1));
+    const right=Math.min(v.length,b+(v.codePointAt(b)>65535?2:1));
+    if(action==="left"||action==="right"){
+      const at=action==="left"?(a===b?left:a):(a===b?right:b);urlBox.setSelectionRange(at,at)
+    }else{
+      const del=action==="del";if(del&&!b)return;
+      urlBox.setRangeText(del?"":text,del&&a===b?left:a,b,"end");
+      urlBox.dispatchEvent(new InputEvent("input",{bubbles:true,inputType:del?"deleteContentBackward":"insertText",data:del?null:text}));
+      if(shift&&!del){shift=false;draw()}
+    }
+    if(urlBox.selectionEnd===urlBox.value.length)urlBox.scrollLeft=urlBox.scrollWidth;
+    else if(!urlBox.selectionStart)urlBox.scrollLeft=0
+  }
+  function fitMenu(){
+    if(pad.hidden)return;
+    const r=urlBox.getBoundingClientRect();
+    sug.style.maxHeight=Math.max(0,pad.getBoundingClientRect().top-r.bottom-12)+"px";
+    if(!sug.hidden){sug.style.left=r.left+"px";sug.style.top=r.bottom+4+"px";sug.style.width=Math.max(r.width,260)+"px"}
+  }
+  let repeat=0,held=false;
+  function stop(){clearTimeout(repeat);repeat=0}
+  function show(){
+    if(!full||!pad.hidden)return;
+    shift=num=false;draw();pad.hidden=false;toggle.setAttribute("aria-expanded","true");fitMenu()
+  }
+  function hide(){
+    stop();pad.hidden=true;toggle.setAttribute("aria-expanded","false");sug.style.maxHeight="";hideSug()
+  }
+  function closePad(){if(!pad.hidden){hide();urlBox.blur()}}
+  function mode(useFull){
+    full=useFull;toggle.classList.toggle("on",full);toggle.setAttribute("aria-pressed",String(full));
+    if(full)urlBox.inputMode="none";else urlBox.removeAttribute("inputmode")
+  }
+  function choose(useFull){
+    const a=urlBox.selectionStart,b=urlBox.selectionEnd;
+    urlBox.blur();hide();mode(useFull);setPref(MODE,full?"full":"system");
+    urlBox.focus({preventScroll:true});urlBox.setSelectionRange(a,b);show()
+  }
+  toggle.onpointerdown=e=>e.preventDefault();
+  toggle.onclick=()=>choose(pad.hidden);
+  pad.onpointerdown=e=>{
+    e.preventDefault();stop();held=false;
+    const b=e.target.closest("button");
+    if(b?.dataset.key!=="del")return;
+    if(b.hasPointerCapture?.(e.pointerId)===false&&b.setPointerCapture)b.setPointerCapture(e.pointerId);
+    repeat=setTimeout(function back(){held=true;edit("del");if(urlBox.selectionEnd)repeat=setTimeout(back,75)},420)
+  };
+  for(const event of ["pointerup","pointercancel","lostpointercapture"])pad.addEventListener(event,stop);
+  window.addEventListener("blur",stop);
+  pad.oncontextmenu=e=>e.preventDefault();
+  pad.onclick=e=>{
+    const b=e.target.closest("button");if(!b||pad.hidden)return;
+    const k=b.dataset.key;
+    if(k==="del"&&held&&e.detail){held=false;return}
+    if(k==="hide")return closePad();
+    if(k==="system")return choose(false);
+    if(k==="go")return $("#go").click();
+    urlBox.focus({preventScroll:true});
+    if(k==="shift")shift=!shift;
+    else if(k==="lang"){thai=!thai;num=shift=false;setPref(LANG,thai?"th":"en")}
+    else if(k==="num"){num=!num;shift=false}
+    else return edit(k,b.dataset.value);
+    draw()
+  };
+  urlBox.addEventListener("focus",show);
+  urlBox.addEventListener("click",show);
+  urlBox.addEventListener("keydown",e=>{if(e.key==="Escape"||e.key==="Enter")closePad()});
+  urlBox.addEventListener("paste",e=>{if(linkIn(e.clipboardData?.getData("text")))closePad()});
+  $("#go").addEventListener("click",closePad,true);
+  const outside=e=>{if(!pad.hidden&&e.target!==urlBox&&!toggle.contains(e.target)&&!pad.contains(e.target)&&!sug.contains(e.target))closePad()};
+  document.addEventListener("pointerdown",outside,true);
+  document.addEventListener("focusin",outside,true);
+  sug.addEventListener("click",e=>{if(e.target.closest("button"))closePad()});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)closePad()});
+  document.body.append(pad);new ResizeObserver(fitMenu).observe(pad);
+  window.addEventListener("resize",fitMenu);mode(full);toggle.hidden=false
+})();
+
 $("#lver").textContent=$("#about p").textContent.replace("รุ่น ","v");
 /* ===== ซิงก์คลาวด์ผ่าน Google Drive ของผู้ใช้เอง (เห็นเฉพาะโฟลเดอร์ซ่อนของแอปนี้ ไม่เห็นไฟล์อื่นในไดรฟ์) ===== */
 const GCID="231441301331-ti4139ajli0ormnc2lpkedlbcamsvgpm.apps.googleusercontent.com",GSCOPE="https://www.googleapis.com/auth/drive.appdata";
