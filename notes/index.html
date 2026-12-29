@@ -145,8 +145,8 @@ aside.wide .track{height:54px}aside.wide .run{font-size:40px;line-height:48px}as
 #about h3{font-size:1.5rem;margin:6px 0}
 #about .mute{color:var(--mute);font-size:.85rem}
 #ecur{position:absolute;z-index:4;pointer-events:none;border-radius:50%;transform:translate(-50%,-50%);border:2px solid #111;box-shadow:0 0 0 2px #fff,inset 0 0 0 2px #fff;background:#8884}
-#sprev{display:flex;align-items:center;justify-content:center;min-height:44px;max-height:210px;overflow:hidden}
-#sprev i{display:block;flex:none;border-radius:50%}
+#sprev{display:flex;flex:none;align-items:center;justify-content:center;width:44px;height:36px}
+#sprev i{display:block;flex:none;border-radius:50%;pointer-events:none}#pop.away{visibility:hidden}
 #egrid{display:grid;grid-template-columns:repeat(6,52px);gap:6px;justify-content:center;margin-bottom:12px}
 #egrid button{height:52px;padding:0;font-size:1.7rem;justify-content:center}
 #egrid button.on{outline:3px solid var(--brand)}
@@ -427,7 +427,7 @@ img{-webkit-user-drag:none}
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.37.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.38.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติไม่ซิงก์<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -515,7 +515,7 @@ function toast(text){const t=$("#ptoast");t.textContent=text;t.hidden=false;clea
 $("#tFinger").onclick=()=>{fingerPref=fingerDraws()?"0":"1";try{localStorage.setItem("xstage-finger",fingerPref)}catch(e){}fingerUI();toast(fingerPref==="1"?"เขียนด้วยนิ้ว: เปิด":"เขียนด้วยนิ้ว: ปิด · ใช้นิ้วปัดเปลี่ยนหน้า")};
 fingerUI();
 cv.onpointerdown=e=>{if(e.pointerType==="pen"){if(!penSeen){penSeen=true;fingerUI()}if(live&&live.touch)live=null}else if(e.pointerType==="touch"&&!fingerDraws())return;
-  if(live||e.button>0)return;const p=pos(e),w=+$("#size").value;
+  if(live||e.button>0)return;const p=pos(e),w=+$("#size").value;$("#pop").classList.add("away");
   if(tool==="lasso")return lassoDown(e,p);
   if(tool==="stamp"){e.preventDefault();const f=w*4+20;push({t:"text",c:"#111111",w,text:stamp,pts:[[p[0]-f/2,p[1]+f*.35]]});redraw();return}
   if(tool==="text"){e.preventDefault();askText(t=>{push({t:"text",c:color,w,text:t,pts:[p]});redraw()});return}
@@ -650,7 +650,7 @@ const toolKeep=()=>{try{localStorage.setItem(TKEY,JSON.stringify(TS))}catch(e){}
 const dots=()=>$$("#tools [data-tool]").forEach(b=>{const t=TS[b.dataset.tool];if(t)b.style.setProperty("--c",t.c)});
 const marks=()=>{$("#color").value=color;$$(".sw").forEach(b=>b.classList.toggle("on",b.dataset.c===color))};
 const VAR=[["pen","hi","tape"],["line","rect","oval","text"]];
-function showOpts(){const pop=$("#pop"),has=!!TS[tool];pop.hidden=!has;if(!has)return;sizeView();
+function showOpts(){const pop=$("#pop"),has=!!TS[tool];pop.hidden=!has;pop.classList.remove("away");if(!has)return;sizeView();
   pop.classList.toggle("nocolor",tool==="erase"||tool==="stamp");pop.classList.toggle("stamps",tool==="stamp");$("#stamps").style.display=tool==="stamp"?"":"none";
   const group=VAR.find(g=>g.includes(tool))||[];
   $("#variants").replaceChildren(...group.map(t=>{const src=$(`#tools [data-tool="${t}"]`),b=el("button",{type:"button",className:t===tool?"on":"",title:src.title,ariaLabel:src.title,onclick:()=>{setTool(t);showDraw(true)}},src.querySelector("svg").cloneNode(true));return b}));
@@ -659,7 +659,10 @@ function showOpts(){const pop=$("#pop"),has=!!TS[tool];pop.hidden=!has;if(!has)r
 /* ให้เห็นขนาดยางลบและเส้นก่อนใช้ */
 const ecur=$("#ecur");
 function sizeView(){const i=$("#sprev i"),er=tool==="erase",w=+$("#size").value,d=er?w*5:tool==="hi"?w*4:tool==="text"?w*4+20:w;
-  i.style.width=i.style.height=d+"px";i.style.background=er?"#8884":color;i.style.border=er?"2px solid #111":"1px solid #8888"}
+  i.style.width=i.style.height=d+"px";i.style.background=er?"#8884":color;i.style.border=er?"2px solid #111":"1px solid #8888";floatView()}
+function floatView(){const i=$("#sprev i"),d=parseFloat(i.style.width)||0;i.style.position=i.style.left=i.style.top="";if(d<=34)return;
+  requestAnimationFrame(()=>{const r=$("#sprev").getBoundingClientRect();if(!r.width)return;i.style.position="fixed";i.style.zIndex=5;
+    i.style.left=Math.max(4,Math.min(innerWidth-d-4,r.left))+"px";i.style.top=r.top+"px"})}
 function eraserAt(e){if(tool!=="erase"||cv.hidden)return void(ecur.hidden=true);const r=cv.getBoundingClientRect(),d=+$("#size").value*5;
   ecur.style.width=ecur.style.height=d+"px";ecur.style.left=(e.clientX-r.left)/Z+"px";ecur.style.top=(e.clientY-r.top)/Z+"px";ecur.hidden=false}
 ["pointerdown","pointermove","pointerenter"].forEach(t=>cv.addEventListener(t,eraserAt));
