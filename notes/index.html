@@ -427,10 +427,11 @@ img{-webkit-user-drag:none}
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.38.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.39.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติไม่ซิงก์<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
+  <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
 <dialog id="rdlg"><form method="dialog"><h3>เชื่อม iPad เป็นกระดานเขียน</h3>
   <p>ให้ iPad ใช้ Wi-Fi หรือฮอตสปอตเดียวกับคอม แล้วสแกน QR ด้วยกล้อง</p>
@@ -1007,6 +1008,20 @@ window.__remote=m=>{const a=m&&m.a,R=$("#stage").getBoundingClientRect();
   if(a==="begin"||a==="move"||a==="end")return{};
   return{...inkInfo(R),page:(pi+1)+"/"+pages.length,groups:S.groups.map((p,i)=>({name:emos()[i]+" กลุ่ม "+(i+1),p})),students:S.students.map((s,i)=>({name:(i+1)+". "+s.name,p:s.p}))}};
 if(window.xstage){$("#upd").hidden=false;$("#upd").onclick=()=>{$("#about").close();window.xstage.checkUpdate()}}
+else if(location.protocol.startsWith("http")){
+  const b=$("#upd"),m=$("#updmsg"),say=t=>{m.hidden=!t;m.textContent=t},cur=$("#about p").textContent.replace("รุ่น ","").trim();
+  const newer=(a,c)=>{const x=a.split(".").map(Number),y=c.split(".").map(Number);for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]>y[i];return false};
+  let next="";b.hidden=false;
+  b.onclick=async()=>{b.disabled=true;
+    if(next){const lost=trail.some((e,i)=>!entryId(e)&&((i===ti?pages:e.pages)||[]).some(x=>x.s&&x.s.length));
+      if(lost&&!confirm("ลายเส้นบนกระดานที่ยังไม่บันทึกจะหาย อัปเดตเลยไหม")){b.disabled=false;return}
+      say("กำลังอัปเดต…");try{await inkFlush();await fetch(location.pathname,{cache:"reload"})}catch(e){}location.replace(location.pathname+"?v="+next);return}
+    say("กำลังตรวจหา…");
+    try{const r=await fetch(location.pathname+"?check="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;
+      const v=(/<p>รุ่น (\d+\.\d+\.\d+)<\/p>/.exec(await r.text())||[])[1];if(!v)throw 0;
+      if(newer(v,cur)){next=v;b.textContent="อัปเดตเป็นรุ่น "+v;say("มีรุ่นใหม่ "+v)}else say("เป็นรุ่นล่าสุดแล้ว ("+cur+")")}
+    catch(e){say("ตรวจไม่สำเร็จ ตรวจการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่")}
+    b.disabled=false}}
 /* กลับหน้าจอเริ่มต้น: ไม่แตะรายชื่อ คะแนน ประวัติ และรายการโปรด */
 $("#rscreen").onclick=()=>{if(!confirm("รีเซ็ตหน้าจอ? ลายเส้นทั้งหมดจะถูกล้าง (คะแนนและรายชื่อยังอยู่)"))return;
   $("#tools").hidden=$("#opts").hidden=false;$("#tLeft").classList.add("on");side.classList.remove("wide");$("#wide").classList.remove("on");
