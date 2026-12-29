@@ -287,6 +287,7 @@ img{-webkit-user-drag:none}
 @media(pointer:coarse){#zoombar{display:none}}.touched #zoombar{display:none}
 #lacct{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:999px;font-weight:700;min-height:44px}#lacct svg{width:22px;height:22px;flex:none}#lacct.in{width:44px;min-width:44px;height:44px;padding:0;border:0;background:#8e24aa;color:#fff;font-size:1.2rem}
 #bg{touch-action:none}
+#stage:has(#bg:not([hidden])){touch-action:none}@media(min-width:701px){#lnav #mabout{margin-top:auto}}
 </style>
 </head>
 <body>
@@ -387,7 +388,7 @@ img{-webkit-user-drag:none}
   <h4>ขนาดช่อง</h4><div id="psize" class="mrow"></div>
 </div>
 <div id="lib" hidden role="dialog" aria-label="คลังเอกสาร">
-  <aside id="lnav"><h2><i class="logo"></i><span class="bn"><small>X-Stage</small><span>Notes<em id="lver"></em></span></span></h2><button data-view="docs" class="on">📁 <span>เอกสาร</span></button><button data-view="fav">🔖 <span>รายการโปรด</span></button><button data-view="web">🌐 <span>ลิงก์เว็บ</span></button></aside>
+  <aside id="lnav"><h2><i class="logo"></i><span class="bn"><small>X-Stage</small><span>Notes<em id="lver"></em></span></span></h2><button data-view="docs" class="on">📁 <span>เอกสาร</span></button><button data-view="fav">🔖 <span>รายการโปรด</span></button><button data-view="web">🌐 <span>ลิงก์เว็บ</span></button><button id="mabout" type="button">ℹ️ <span>เกี่ยวกับ</span></button></aside>
   <section id="lmain"><button type="button" id="gbar" hidden>☁ แตะเพื่อซิงก์ข้อมูลต่อ</button><header><button id="lback" type="button" hidden>‹ กลับ</button><h1 id="ltitle">เอกสาร</h1><input type="search" id="lfind" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ"><button id="lnew" type="button" class="primary" aria-haspopup="true">＋ ใหม่</button><button id="lsel" type="button" title="เลือกรายการ" aria-label="เลือกรายการ" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/></svg></button><button id="lmode" type="button" title="เลือก มุมมอง และเรียงลำดับ" aria-label="เลือก มุมมอง และเรียงลำดับ" aria-haspopup="true">☰</button><button id="lcloud" type="button" title="สถานะข้อมูลและแบ็คอัพ" aria-label="สถานะข้อมูลและแบ็คอัพ">☁</button><button id="lclose" type="button" aria-label="ปิดคลัง">✕</button><button id="lacct" type="button"></button></header><div id="selact" hidden><span id="selcount"></span><button type="button" data-act="all">เลือกทั้งหมด</button><button type="button" data-act="star">ติดดาว</button><button type="button" data-act="merge">รวม</button><button type="button" data-act="move">ย้าย</button><button type="button" data-act="del">ลบ</button><button type="button" data-act="done" class="primary">เสร็จ</button></div><div id="lgrid"></div></section>
   <input type="file" id="lcam" hidden accept="image/*" capture="environment"><input type="file" id="limg" hidden multiple accept="image/*">
   <div id="viewmenu" hidden role="menu"><button type="button" data-v="pick">◉ เลือกรายการ</button><hr><button type="button" data-v="grid">▦ แบบตาราง</button><button type="button" data-v="list">☰ รายการ</button><hr><button type="button" data-s="c">วันที่สร้าง</button><button type="button" data-s="t">แก้ไขล่าสุด</button><button type="button" data-s="name">ชื่อ</button><button type="button" data-s="kind">ประเภท</button></div>
@@ -406,7 +407,6 @@ img{-webkit-user-drag:none}
   <button id="rscreen" title="รีเซ็ตหน้าจอ" aria-label="รีเซ็ตหน้าจอ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 108-8 9 9 0 00-6 2.5L4 9M4 4v5h5"/></svg><span>รีเซ็ตหน้าจอ</span></button>
   <button id="sound" title="เปิด/ปิดเสียง" aria-label="เปิด/ปิดเสียง" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg><span>เสียง</span></button>
   <button id="mremote" title="เชื่อม iPad" aria-label="เชื่อม iPad" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M11 18h2"/></svg><span>เชื่อม iPad</span></button>
-  <button id="mabout" title="เกี่ยวกับ" aria-label="เกี่ยวกับ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>เกี่ยวกับ</span></button>
 </div>
 <div id="selbar" hidden role="group" aria-label="จัดการสิ่งที่เลือก"><button data-sel="dup">ทำสำเนา</button><button data-sel="color">ใช้สีปัจจุบัน</button><button data-sel="lock">ล็อก</button><button data-sel="del">ลบ</button><button data-sel="done">เสร็จ</button></div>
 <input type="file" id="imgpick" accept="image/*" hidden>
@@ -425,7 +425,7 @@ img{-webkit-user-drag:none}
 <dialog id="mrg"><form method="dialog"><h3 id="mrgtitle"></h3><ol id="mrglist"></ol><div class="row"><button class="primary" value="keep">รวม เก็บต้นฉบับไว้</button><button value="drop">รวม แล้วลบต้นฉบับ</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.32.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.33.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติไม่ซิงก์<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -667,7 +667,7 @@ $("#undo").onclick=()=>{const p=page();unpick();if(p.h&&p.h.length){p.r.push(p.s
 $("#redo").onclick=()=>{const p=page();unpick();if(p.r.length){(p.h||(p.h=[])).push(p.s);p.s=p.r.pop();inkSoon()}redraw()};
 $("#clear").onclick=()=>{if(page().s.length&&confirm("ล้างลายเส้นหน้านี้ทั้งหมด? (กดย้อนกลับเพื่อคืนได้)")){unpick();commit([]);redraw()}};
 $("#prev").onclick=()=>{if(deck)return goSlide(pi-1);if(pi){pi--;redraw()}};
-$("#next").onclick=()=>{if(deck)return goSlide(pi+1);if(pi===pages.length-1){if(!page().s.length)return;pages.push({s:[],r:[]})}pi++;redraw()};
+$("#next").onclick=()=>{if(deck)return goSlide(pi+1);if(pi===pages.length-1)pages.push({s:[],r:[]});pi++;redraw()};
 function download(name,blob){const a=el("a",{href:URL.createObjectURL(blob),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 $("#save").onclick=async()=>{const o=el("canvas",{width:cv.width,height:cv.height}),c=o.getContext("2d"),onPaper=!$("#bg").hidden;c.fillStyle="#fff";if(onPaper){const t=paperTile(P.pat,P.col,P.size,o.width/cv.clientWidth);c.fillStyle=c.createPattern(t.canvas,"repeat")}c.fillRect(0,0,o.width,o.height);
   if(APP&&current){try{const im=new Image();im.src=(await $("#web").capturePage()).toDataURL();await im.decode();c.drawImage(im,0,0,o.width,o.height)}catch(e){}}
@@ -856,7 +856,7 @@ $("#tthumbs").onclick=()=>{center.classList.toggle("thumbs");fit()};
 /* ปัดซ้ายขวา: ใช้ได้ในโหมดเลื่อน/กด หรือปัดด้วยนิ้วเมื่อเขียนด้วย Apple Pencil */
 let swipe=null;
 const onBoard=()=>$("#web").hidden&&viewer.hidden&&!$("#bg").hidden;
-$("#stage").addEventListener("pointerdown",e=>{swipe=(deck||onBoard())&&Z===1&&e.isPrimary&&(tool==="move"||e.pointerType==="touch"&&penSeen)?{id:e.pointerId,x:e.clientX,y:e.clientY,t:Date.now()}:null});
+$("#stage").addEventListener("pointerdown",e=>{swipe=(deck||onBoard())&&Z<=1&&e.isPrimary&&(tool==="move"||e.pointerType==="touch"&&penSeen)?{id:e.pointerId,x:e.clientX,y:e.clientY,t:Date.now()}:null});
 $("#stage").addEventListener("pointerup",e=>{const w=swipe;swipe=null;if(!w||e.pointerId!==w.id)return;const dx=e.clientX-w.x,dy=e.clientY-w.y;
   if(Math.abs(dx)>60&&Math.abs(dx)>1.5*Math.abs(dy)&&Date.now()-w.t<900)$(dx<0?"#next":"#prev").click()});
 addEventListener("keydown",e=>{if(!deck||e.target.closest("input,textarea,select")||$("dialog[open]"))return;
