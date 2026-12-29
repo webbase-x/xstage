@@ -439,7 +439,7 @@ img{-webkit-user-drag:none}
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.51.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.52.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติซิงก์ด้วย<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -470,7 +470,8 @@ const ROOMS="xstage-rooms-v1";
 const goodRooms=r=>r&&Array.isArray(r.list)&&r.list.length&&r.list.every(x=>x&&typeof x.name==="string"&&valid(x.data))&&r.list[r.cur];
 let R={cur:0,list:[{name:"ห้อง 1",data:S}]};
 try{const r=JSON.parse(localStorage.getItem(ROOMS));if(goodRooms(r)){R=r;S={...fresh(),...R.list[R.cur].data}}}catch(e){}
-const changed=()=>dispatchEvent(new Event("xsaved"));
+let quiet=0;/* ระหว่างที่ตัวซิงก์เขียนเอง ไม่นับเป็นการแก้ของผู้ใช้ */
+const changed=()=>{if(!quiet)dispatchEvent(new Event("xsaved"))},hush=f=>{quiet++;try{return f()}finally{quiet--}};
 const keep=()=>{changed();R.list[R.cur].data=S;try{localStorage.setItem(ROOMS,JSON.stringify(R));localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 /* อิโมจิประจำกลุ่ม: ไม่ซ้ำกันภายในห้อง */
@@ -661,6 +662,8 @@ const TKEY="xstage-tools-v1",DEF={pen:{c:"#e5322d",w:5},hi:{c:"#f59f00",w:6},lin
 let TS=JSON.parse(JSON.stringify(DEF));
 try{const d=JSON.parse(localStorage.getItem(TKEY));for(const k in TS)if(d&&d[k]&&/^#[0-9a-f]{6}$/i.test(d[k].c)&&d[k].w>=2&&d[k].w<=40)TS[k]={c:d[k].c,w:+d[k].w}}catch(e){}
 const toolKeep=()=>{try{localStorage.setItem(TKEY,JSON.stringify(TS))}catch(e){}};
+/* เวลาที่ผู้ใช้ตั้งค่าเอง ใช้ตัดสินตอนซิงก์ว่าของเครื่องไหนใหม่กว่า */
+const setAt=id=>{try{return+localStorage.getItem("xstage-set-"+id)||0}catch(e){return 0}},userSet=(id,at=Date.now())=>{try{localStorage.setItem("xstage-set-"+id,at)}catch(e){}changed()};
 const dots=()=>$$("#tools [data-tool]").forEach(b=>{const t=TS[b.dataset.tool];if(t)b.style.setProperty("--c",t.c)});
 const marks=()=>{$("#color").value=color;$$(".sw").forEach(b=>b.classList.toggle("on",b.dataset.c===color))};
 const VAR=[["pen","hi","tape"],["line","rect","oval","text"]];
@@ -685,9 +688,9 @@ cv.addEventListener("pointerup",e=>{if(e.pointerType!=="mouse")ecur.hidden=true}
 function setTool(t){ecur.hidden=true;if(t!=="lasso"&&sel){unpick();redraw()}tool=t;if(TS[t]){color=TS[t].c;$("#size").value=TS[t].w;marks()}$$("[data-tool]").forEach(b=>b.classList.toggle("on",b.dataset.tool===t));cv.classList.toggle("pass",t==="move");cv.style.cursor=t==="erase"?"none":"";sizeView();showOpts()}
 $$("#tools [data-tool]").forEach(b=>b.onclick=()=>{setTool(b.dataset.tool);showDraw(true)});
 ["#e5322d","#111111","#1457d9","#168a45","#f59f00","#9333ea","#ffffff"].forEach(c=>{const b=el("button",{className:"sw",ariaLabel:"สี "+c});b.style.background=c;b.dataset.c=c;b.onclick=()=>setColor(c);$("#colors").append(b)});
-function setColor(c){if(tool==="move"||tool==="erase")setTool("pen");color=c;TS[tool].c=c;toolKeep();marks();dots();sizeView()}
+function setColor(c){if(tool==="move"||tool==="erase")setTool("pen");color=c;TS[tool].c=c;toolKeep();userSet("tools");marks();dots();sizeView()}
 $("#color").oninput=e=>setColor(e.target.value);
-$("#size").oninput=e=>{if(TS[tool]){TS[tool].w=+e.target.value;toolKeep()}sizeView()};
+$("#size").oninput=e=>{if(TS[tool]){TS[tool].w=+e.target.value;toolKeep();userSet("tools")}sizeView()};
 addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey)||e.target.closest("input,textarea"))return;const k=e.key.toLowerCase();
   if(k==="z"&&!e.shiftKey){e.preventDefault();$("#undo").click()}else if(k==="y"||(k==="z"&&e.shiftKey)){e.preventDefault();$("#redo").click()}});
 $("#undo").onclick=()=>{const p=page();unpick();if(p.h&&p.h.length){p.r.push(p.s);p.s=p.h.pop();inkSoon()}redraw()};
@@ -732,7 +735,7 @@ function paperTile(pat,col,k,d){
   return{canvas:o,size:o.width/S_}}
 function applyPaper(){const d=devicePixelRatio||1,t=paperTile(P.pat,P.col,P.size,d),b=$("#bg");b.style.background=`url(${t.canvas.toDataURL()}) 0 0/${t.size}px ${t.size}px`}
 function fixInk(){const dk=darkPaper(P.col);for(const k of ["pen","line","text","rect","oval"]){if(dk&&TS[k].c==="#111111")TS[k].c="#ffffff";else if(!dk&&TS[k].c==="#ffffff")TS[k].c="#111111"}if(TS[tool]){color=TS[tool].c;marks()}toolKeep();dots()}
-function setPaper(x){Object.assign(P,x);try{localStorage.setItem(PKEY,JSON.stringify(P))}catch(e){}applyPaper();fixInk();drawPmenu();if($("#web").hidden===false||!$("#viewer").hidden){$("#url").value="";open("board")}}
+function setPaper(x){Object.assign(P,x);try{localStorage.setItem(PKEY,JSON.stringify(P))}catch(e){}userSet("paper");applyPaper();fixInk();drawPmenu();if($("#web").hidden===false||!$("#viewer").hidden){$("#url").value="";open("board")}}
 function drawPmenu(){
   $("#pats").replaceChildren(...PATS.map(([id,name])=>{const i=el("i"),t=paperTile(id,P.col,.45,1);i.style.background=`url(${t.canvas.toDataURL()}) 0 0/${t.size}px ${t.size}px`;return el("button",{type:"button",className:P.pat===id?"on":"",onclick:()=>setPaper({pat:id})},i,name)}));
   $("#pcols").replaceChildren(...PCOLS.map(([v,name])=>{const b=el("button",{type:"button",className:"sw"+(P.col===v?" on":""),title:name,ariaLabel:"สีกระดาษ "+name,onclick:()=>setPaper({col:v})});b.style.background=v;return b}));
@@ -1671,12 +1674,17 @@ const driveGet=remote=>gfetch(DRIVE+"files/"+remote.id+"?alt=media");
 const roomKeys=()=>{const n={};return R.list.map(x=>{n[x.name]=(n[x.name]||0)+1;return"room:"+x.name+(n[x.name]>1?"\u0001"+n[x.name]:"")})};
 const bare=d=>stable([d.students,d.groups,d.goal,d.words||[]]);
 const plainRoom=x=>x.name==="ห้อง 1"&&bare(x.data)===bare(fresh());
-function metaLocal(){keep();const m=new Map();
+function metaLocal(){hush(keep);const m=new Map();
+  if(setAt("tools"))m.set("set:tools",{at:setAt("tools"),d:TS});if(setAt("paper"))m.set("set:paper",{at:setAt("paper"),d:P});
   roomKeys().forEach((k,i)=>{const x=R.list[i];if(!(plainRoom(x)&&!SY.base[k]))m.set(k,{name:x.name,data:x.data})});
   (N.lib||[]).forEach(x=>m.set("lib:"+x.fid,x));(N.folders||[]).forEach(n=>m.set("folder:"+n,{c:N.fcol?.[n]||null}));
   N.fav.forEach(x=>m.set("fav:"+(x.url||x.fid),x));return m}
 const lost=()=>new Error("ข้อมูลจากคลาวด์ไม่ถูกต้อง");
 function applyMeta(key,v){const cut=key.indexOf(":"),kind=key.slice(0,cut),id=key.slice(cut+1);
+  if(kind==="set"){if(v===null)return;if(!v||!Number.isFinite(v.at)||!v.d)throw lost();
+    if(id==="tools"){for(const k in DEF){const t=v.d[k];if(t&&/^#[0-9a-f]{6}$/i.test(t.c)&&t.w>=2&&t.w<=40)TS[k]={c:t.c,w:+t.w}}toolKeep();if(TS[tool]){color=TS[tool].c;marks()}dots()}
+    else if(id==="paper"){const d=v.d;if(!(PATS.some(x=>x[0]===d.pat)&&PCOLS.some(x=>x[0]===d.col)&&PSIZES.some(x=>x[0]===d.size)))throw lost();P={pat:d.pat,col:d.col,size:d.size};setPref(PKEY,JSON.stringify(P));applyPaper()}
+    else return;hush(()=>userSet(id,v.at));return}
   if(kind==="room"){const i=roomKeys().indexOf(key);
     if(v===null){if(i>=0&&R.list.length>1){R.list.splice(i,1);if(R.cur>i||R.cur>=R.list.length)R.cur=Math.max(0,R.cur-1)}return}
     if(!v||typeof v.name!=="string"||!valid(v.data))throw lost();const room={name:v.name.slice(0,30),data:{...fresh(),...v.data}};if(i>=0)R.list[i]=room;else R.list.push(room);return}
@@ -1708,11 +1716,11 @@ function mergeHistory(a,b){const wipes=[...new Map([...(a.wipes||[]),...(b.wipes
 async function syncRun(){
   if(!SY.base)SY.base={};
   if(!SY.owner){const u=(await(await gfetch(DRIVE+"about?fields=user(permissionId,emailAddress,displayName,photoLink)")).json()).user;SY.owner=u.permissionId;SY.email=u.emailAddress;SY.name=u.displayName;syKeep()}
-  inkFlush();const remote=await driveList();let changed=false,rooms=false,sent=0,got=0,failed=0,why="";
+  hush(inkFlush);const remote=await driveList();let changed=false,rooms=false,sent=0,got=0,failed=0,why="";
   const set=(k,h)=>{if(h==null)delete SY.base[k];else SY.base[k]=h};
   const each=async(k,run)=>{try{await run()}catch(e){console.warn(k,e);failed++;why=e.message;if(!tokenOk())throw e}};
   /* รอบแรก: รายการต่างๆ */
-  const local=metaLocal(),keys=new Set([...local.keys(),...[...remote.keys(),...Object.keys(SY.base)].filter(k=>/^(room|lib|folder|fav):/.test(k))]);
+  const local=metaLocal(),keys=new Set([...local.keys(),...[...remote.keys(),...Object.keys(SY.base)].filter(k=>/^(room|lib|folder|fav|set):/.test(k))]);
   for(const k of keys)await each(k,async()=>{
     const v=local.get(k),L=v===undefined?null:await sha(v),r=remote.get(k),Rh=r?r.h:null,B=SY.base[k]??null;
     if(L===Rh){set(k,L);return}
@@ -1723,12 +1731,13 @@ async function syncRun(){
     if(Rh===null)return push();
     if(k.startsWith("room:")){const mine={name:v.name,data:v.data};await pull();keepRoom(mine);return}
     if(k.startsWith("lib:")){const other=await(await driveGet(r)).json();if((v.t||0)>(other.t||0))return push()}
+    if(k.startsWith("set:")){const other=await(await driveGet(r)).json();if((v.at||0)>(other.at||0))return push()}
     return pull()});
   if(rooms){const i=R.list.findIndex(plainRoom);if(i>=0&&R.list.length>1&&!SY.base[roomKeys()[i]]){R.list.splice(i,1);R.cur=0}}
   await each("hist:log",async()=>{const k="hist:log",r=remote.get(k),mine=mergeHistory({log:N.log,wipes:N.wipes},{}),L=await sha(mine);
     if(r&&r.h===L)return;
     const all=r&&r.h?mergeHistory(mine,await(await driveGet(r)).json()):mine,M=await sha(all);
-    if(M!==L){N.log=all.log;N.wipes=all.wipes;navKeep();changed=true;got++}
+    if(M!==L){N.log=all.log;N.wipes=all.wipes;hush(navKeep);changed=true;got++}
     if(!r||r.h!==M){await drivePut(k,r,JSON.stringify(all),M);sent++}});
   /* รอบสอง: ไฟล์ต้นฉบับและลายเส้นของเอกสารที่ยังอยู่ */
   const owners=new Set([...(N.lib||[]).filter(x=>!x.kind).map(x=>x.fid),...N.fav.filter(x=>x.fid).map(x=>x.fid)]);
@@ -1750,7 +1759,7 @@ async function syncRun(){
     await inkStore("readwrite",st=>st.put({id,t:Date.now(),order:nv.order||null,pages:nv.pages}));inkHash.delete(id);set(k,Rh);got++;changed=true;await refreshOpen(id)});
   /* ของที่ลบจากเอกสารแล้ว ลบสำเนาบนคลาวด์ด้วย */
   for(const k of Object.keys(SY.base).filter(k=>/^(file|ink):/.test(k)))if(!owners.has(k.slice(k.indexOf(":")+1)))await each(k,async()=>{const r=remote.get(k);if(r&&r.h!==null){await drivePut(k,r,"",null);sent++}set(k,null)});
-  if(changed){navKeep();if(rooms)useRoom(Math.min(R.cur,R.list.length-1));keep();navRender();if(!$("#lib").hidden)libRender()}
+  if(changed){hush(()=>{navKeep();if(rooms)useRoom(Math.min(R.cur,R.list.length-1));keep()});navRender();if(!$("#lib").hidden)libRender()}
   if(!failed)SY.last=Date.now();syKeep();
   return{sent,got,failed,why}}
 function syncNow(){
@@ -1758,7 +1767,7 @@ function syncNow(){
   syncNote="กำลังซิงก์…";
   /* บัญชีที่ล็อกอินไว้ก่อนมีรูป ให้ดึงรูปในรอบซิงก์ถัดไป */
   if(SY.photo===undefined)gfetch(DRIVE+"about?fields=user(photoLink)").then(r=>r.json()).then(j=>{SY.photo=j.user?.photoLink||"";syKeep();syncUI()}).catch(()=>{});
-  syncing=syncRun().then(s=>{syncNote=s.failed?"ซิงก์ไม่ครบ "+s.failed+" รายการ: "+s.why:""}).catch(e=>{console.warn(e);syncNote=e.message||"ซิงก์ไม่สำเร็จ";syKeep()}).finally(()=>{syncing=null;syncUI();if($("#cloud").open||!SY.quota)quotaLoad()});
+  syncing=syncRun().then(s=>{syncNote=s.failed?"ซิงก์ไม่ครบ "+s.failed+" รายการ: "+s.why:""}).catch(e=>{console.warn(e);syncNote=e.message||"ซิงก์ไม่สำเร็จ";syKeep()}).finally(()=>{syncing=null;if(dirty){dirty=false;soon()}syncUI();if($("#cloud").open||!SY.quota)quotaLoad()});
   syncUI();return syncing}
 /* ความจุ Google Drive ของบัญชี (รวม Gmail และ Photos) จำค่าล่าสุดไว้แสดงตอนยังไม่ได้เชื่อมต่อ */
 const size=n=>n>=1024**3?(n/1024**3).toFixed(1)+" GB":(n/1024**2).toFixed(n<1024**2*10?1:0)+" MB";
@@ -1792,8 +1801,10 @@ $("#gout").onclick=()=>{if(!confirm("ออกจากระบบ? ข้อ�
 $("#lcloud").addEventListener("click",()=>{quotaLoad();if(!APP&&!REDIR)gsi().catch(()=>{});syncUI()});
 if(SY.on&&!APP&&!REDIR)gsi().catch(()=>{});
 const autoSync=()=>{if(!document.hidden&&navigator.onLine&&!(typeof live!=="undefined"&&live)&&!spinning&&SY.on)syncNow()};
-setInterval(autoSync,30000);
-let soonT=0;addEventListener("xsaved",()=>{if(!SY.on||syncing)return;clearTimeout(soonT);soonT=setTimeout(autoSync,4000)});addEventListener("online",autoSync);addEventListener("visibilitychange",()=>{if(SY.on)autoSync()});
+setInterval(autoSync,10000);
+/* แก้อะไรแล้วซิงก์ทันที: รอมือหยุดสั้น ๆ ถ้าแก้ระหว่างกำลังซิงก์ จะซิงก์ต่ออีกรอบ */
+let soonT=0,dirty=false;const soon=()=>{clearTimeout(soonT);soonT=setTimeout(()=>{if((typeof live!=="undefined"&&live)||spinning)soon();else autoSync()},1200)};
+addEventListener("xsaved",()=>{if(!SY.on)return;if(syncing)dirty=true;else soon()});addEventListener("online",autoSync);addEventListener("visibilitychange",()=>{if(SY.on)autoSync()});
 syncUI();
 /* กลับมาจากหน้าล็อกอินของ Google: รับสิทธิ์เฉพาะเมื่อ state ตรงกับที่เครื่องนี้สร้างไว้ */
 (()=>{const q=new URLSearchParams(location.hash.slice(1));if(!String(q.get("state")||"").startsWith("notes."))return autoSync();
