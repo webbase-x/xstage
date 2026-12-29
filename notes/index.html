@@ -425,7 +425,7 @@ img{-webkit-user-drag:none}
 <dialog id="mrg"><form method="dialog"><h3 id="mrgtitle"></h3><ol id="mrglist"></ol><div class="row"><button class="primary" value="keep">รวม เก็บต้นฉบับไว้</button><button value="drop">รวม แล้วลบต้นฉบับ</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.33.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.34.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติไม่ซิงก์<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -477,7 +477,8 @@ $("#sound").onclick=e=>{soundOn=!soundOn;e.currentTarget.classList.toggle("on",s
 const cv=$("#cv"),cx=cv.getContext("2d");
 let pages=[{s:[],r:[]}],pi=0,tool="move",color="#e5322d",live=null,rlive=null;
 const page=()=>pages[pi];
-function fit(){layoutDeck();const W=cv.clientWidth,H=cv.clientHeight,d=devicePixelRatio||1;if(!W)return;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);redraw()}
+let res=1;
+function fit(){layoutDeck();const W=cv.clientWidth,H=cv.clientHeight;if(!W)return;const d=res=Math.min(devicePixelRatio||1,Math.sqrt(12e6/(W*H||1)));cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);redraw()}
 function paint(k,c=cx){const[a]=k.pts,b=k.pts[k.pts.length-1];if(k.t==="img"){c.drawImage(k.img,a[0],a[1],b[0]-a[0],b[1]-a[1]);return}
   if(k.t==="tape"){paintTape(k,c,a,b);return}c.save();c.lineCap=c.lineJoin="round";c.strokeStyle=c.fillStyle=k.c;c.lineWidth=k.w;
   if(k.t==="hi"){c.globalAlpha=.35;c.lineWidth=k.w*4}
@@ -493,7 +494,7 @@ function paint(k,c=cx){const[a]=k.pts,b=k.pts[k.pts.length-1];if(k.t==="img"){c.
 const scrolled=()=>$("#viewer").hidden?[0,0]:[$("#viewer").scrollLeft,$("#viewer").scrollTop];
 /* เส้นที่เขียนเสร็จแล้วเก็บเป็นภาพไว้ ระหว่างลากจึงวาดใหม่เฉพาะเส้นล่าสุด เขียนได้ลื่นแม้มีเส้นบนกระดานมาก */
 const done=document.createElement("canvas"),dx=done.getContext("2d");let doneKey=[];
-function redraw(){const[sx,sy]=scrolled(),list=page().s,d=devicePixelRatio||1,key=[page(),list.length,list[list.length-1],sx,sy,cv.width,cv.height,d];
+function redraw(){const[sx,sy]=scrolled(),list=page().s,d=res,key=[page(),list.length,list[list.length-1],sx,sy,cv.width,cv.height,d];
   if(key.some((v,i)=>v!==doneKey[i])){doneKey=key;done.width=cv.width||1;done.height=cv.height||1;dx.setTransform(d,0,0,d,0,0);dx.translate(-sx,-sy);list.forEach(k=>paint(k,dx))}
   cx.save();cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);if(cv.width&&cv.height)cx.drawImage(done,0,0);cx.restore();
   cx.save();cx.translate(-sx,-sy);if(live)paint(live);if(rlive)paint(rlive);overlay(cx);cx.restore();$("#pno").textContent=(pi+1)+"/"+pages.length}
@@ -905,8 +906,12 @@ viewer.addEventListener("scroll",redraw);
 /* ย่อขยายเนื้อหาพร้อมลายเส้น */
 let Z=1;
 const stage=$("#stage"),zoomer=$("#zoomer");
+let wideBoard=false;
+function placeZoom(){const wide=Z<1&&$("#web").hidden&&$("#viewer").hidden&&!$("#bg").hidden;
+  zoomer.style.transform=Z===1?"":wide?`scale(${Z})`:`translateX(${Math.max(0,(1-Z)*50)}%) scale(${Z})`;
+  if(wide===wideBoard)return;wideBoard=wide;zoomer.style.width=zoomer.style.height=wide?"200%":"";stage.style.overflow=wide?"hidden":"";if(wide)stage.scrollLeft=stage.scrollTop=0;fit()}
 function setZoom(v){const n=Math.min(3,Math.max(.5,Math.round(v*4)/4)),k=n/Z,cx0=(stage.scrollLeft+stage.clientWidth/2)*k,cy0=(stage.scrollTop+stage.clientHeight/2)*k;Z=n;
-  zoomer.style.transform=Z===1?"":`translateX(${Math.max(0,(1-Z)*50)}%) scale(${Z})`;
+  placeZoom();
   stage.scrollLeft=cx0-stage.clientWidth/2;stage.scrollTop=cy0-stage.clientHeight/2;$("#zval").textContent=Math.round(Z*100)+"%"}
 $("#zin").onclick=()=>setZoom(Z+.25);$("#zout").onclick=()=>setZoom(Z-.25);$("#zval").onclick=()=>setZoom(1);
 addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey))return;if(e.key==="="||e.key==="+"){e.preventDefault();setZoom(Z+.25)}else if(e.key==="-"){e.preventDefault();setZoom(Z-.25)}else if(e.key==="0"){e.preventDefault();setZoom(1)}});
@@ -916,9 +921,9 @@ let pinch=null,pan=null;
 addEventListener("touchstart",()=>document.body.classList.add("touched"),{capture:true,passive:true,once:true});
 const fingers=e=>[...e.touches].filter(t=>t.touchType!=="stylus"&&stage.contains(t.target));
 const mid=(a,b)=>({x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1});
-const shift=z=>Math.max(0,(1-z)*.5)*stage.clientWidth;
+const shift=z=>onBoard()?0:Math.max(0,(1-z)*.5)*stage.clientWidth;
 function zoomTo(n,cxp,cyp,mx,my){const r=stage.getBoundingClientRect();Z=n;
-  zoomer.style.transform=Z===1?"":`translateX(${Math.max(0,(1-Z)*50)}%) scale(${Z})`;
+  placeZoom();
   stage.scrollLeft=cxp*Z+shift(Z)-(mx-r.left);stage.scrollTop=cyp*Z-(my-r.top);$("#zval").textContent=Math.round(Z*100)+"%"}
 function scrollBoth(dx,dy){const x=stage.scrollLeft,y=stage.scrollTop;stage.scrollLeft+=dx;stage.scrollTop+=dy;
   if(!viewer.hidden)viewer.scrollBy((dx-(stage.scrollLeft-x))/Z,(dy-(stage.scrollTop-y))/Z)}
