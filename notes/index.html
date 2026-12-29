@@ -284,7 +284,7 @@ img{-webkit-user-drag:none}
 @media(prefers-reduced-motion:reduce){.fill,.run{transition:none}.conf{display:none}}
 #lcloud{position:relative}#lcloud[data-sync=ok]::after,#lcloud[data-sync=warn]::after{content:"";position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:#16a34a}#lcloud[data-sync=warn]::after{background:#f59e0b}
 #gbar{margin:8px 12px 0;border-color:#f59e0b}#gbar[hidden],#cloud .cbox button[hidden]{display:none}#gstat{white-space:pre-line}
-@media(pointer:coarse){#zoombar{display:none}}
+@media(pointer:coarse){#zoombar{display:none}}.touched #zoombar{display:none}
 </style>
 </head>
 <body>
@@ -423,7 +423,7 @@ img{-webkit-user-drag:none}
 <dialog id="mrg"><form method="dialog"><h3 id="mrgtitle"></h3><ol id="mrglist"></ol><div class="row"><button class="primary" value="keep">รวม เก็บต้นฉบับไว้</button><button value="drop">รวม แล้วลบต้นฉบับ</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.30.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.30.1</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติไม่ซิงก์<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -910,6 +910,7 @@ addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey))return;if(e.key==="="|
 stage.addEventListener("wheel",e=>{if(e.ctrlKey){e.preventDefault();setZoom(Z+(e.deltaY<0?.25:-.25))}},{passive:false});
 /* จอสัมผัส: สองนิ้วย่อขยายตามจุดที่นิ้วอยู่และลากเลื่อนตำแหน่ง; ขณะขยาย นิ้วเดียวในโหมดเลื่อน (หรือเมื่อเขียนด้วยปากกา) ใช้ลากได้ */
 let pinch=null,pan=null;
+addEventListener("touchstart",()=>document.body.classList.add("touched"),{capture:true,passive:true,once:true});
 const fingers=e=>[...e.touches].filter(t=>t.touchType!=="stylus"&&stage.contains(t.target));
 const mid=(a,b)=>({x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1});
 const shift=z=>Math.max(0,(1-z)*.5)*stage.clientWidth;
@@ -1068,7 +1069,7 @@ let kind="g",masked=false,sorted=true,hist=[];
 const list=()=>kind==="g"?S.groups.map((p,i)=>({i,p,name:emos()[i]+" กลุ่ม "+(i+1),g:i})):S.students.map((s,i)=>({i,p:s.p,name:(i+1)+". "+s.name,g:s.g}));
 const get=(k,i)=>k==="g"?S.groups[i]:S.students[i].p;
 const set=(k,i,v)=>{if(k==="g")S.groups[i]=v;else S.students[i].p=v};
-function add(k,i,n){const old=get(k,i),v=Math.max(0,old+n);if(v===old)return;hist.push([k,i,old]);set(k,i,v);log(`คะแนน ${k==="g"?"กลุ่ม "+(i+1):"เลขที่ "+(i+1)}: ${n>0?"+":""}${v-old} (รวม ${v})`);
+function add(k,i,n){const old=get(k,i),v=old+n;hist.push([k,i,old]);set(k,i,v);log(`คะแนน ${k==="g"?"กลุ่ม "+(i+1):"เลขที่ "+(i+1)}: ${n>0?"+":""}${v-old} (รวม ${v})`);
   if(old<S.goal&&v>=S.goal){fanfare();confetti()}else beep(n>0?880:300,.12);keep();render()}
 function render(){
   const ln=$("#lanes");ln.replaceChildren();
@@ -1077,7 +1078,7 @@ function render(){
   rows.forEach(x=>{
     const btn=(t,n)=>el("button",{textContent:t,ariaLabel:x.name+" "+t,onclick:()=>add(kind,x.i,n)});
     const nm=el("span",{className:"nm",textContent:(max&&x.p===max?"👑 ":"")+x.name});nm.style.borderLeft="6px solid "+COL[x.g%10];nm.style.paddingLeft="6px";
-    const pct=Math.min(100,x.p/S.goal*100),fill=el("div",{className:"fill"}),run=el("span",{className:"run",textContent:kind==="g"?emos()[x.i]:RUN[x.i%10]});
+    const pct=Math.max(0,Math.min(100,x.p/S.goal*100)),fill=el("div",{className:"fill"}),run=el("span",{className:"run",textContent:kind==="g"?emos()[x.i]:RUN[x.i%10]});
     fill.style.width=pct+"%";fill.style.background=COL[x.g%10];run.style.left=`calc((100% - 76px)*${pct/100} + 6px)`;
     ln.append(el("div",{className:"lane"},
       el("div",{className:"top"},nm,el("b",{className:"score",textContent:x.p+"/"+S.goal}),btn("−1",-1),btn("+1",1),btn("+5",5)),
