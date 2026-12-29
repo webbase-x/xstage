@@ -253,7 +253,22 @@ body.clean #tools,body.clean #opts{display:none}
 .card .cover.note{display:flex;flex-direction:column;background:repeating-linear-gradient(#fff 0 15px,#dbe3f4 15px 16px);color:var(--brand)}
 #tdoc,#cards{width:min(900px,96vw);max-height:94vh}#tbody,#cwords{width:100%;box-sizing:border-box;min-height:48vh;font-size:1.15rem;line-height:1.7;padding:12px;border:1px solid var(--line);border-radius:12px;resize:vertical}#tbody.big{font-size:2rem!important}
 #tdoc h3,#cards h3,#rec h3{margin-top:0;text-align:center}#cword{min-height:40vh;display:flex;align-items:center;justify-content:center;text-align:center;font-size:clamp(3rem,13vw,8rem);font-weight:800;word-break:break-word}#ccount{text-align:center;color:var(--mute)}
-#rtime{font-size:2.4rem;font-weight:800;text-align:center;margin:8px 0}
+#rec{width:min(410px,calc(100vw - 24px));min-width:0;max-height:calc(100dvh - 24px);overflow:auto;padding-inline:clamp(16px,5vw,26px)}
+#rec h3{font-size:1.2rem;margin-bottom:4px}
+#rtime{font-size:2.4rem;font-weight:800;text-align:center;margin:4px 0 14px;font-variant-numeric:tabular-nums}
+#micStatus{background:var(--soft);border-radius:14px;line-height:1.5;padding:12px 14px;margin-bottom:16px}
+#micTitle{display:block;color:#3542bc;font-size:1rem}
+#micHint{display:block;margin-top:4px;white-space:pre-line;overflow-wrap:anywhere;color:#414e68;font-size:.94rem}
+#rec[data-mic=ready] #micStatus{background:#e7f8f0}
+#rec[data-mic=ready] #micTitle{color:#096645}
+#rec:is([data-mic=error],[data-mic=blocked],[data-mic=unavailable]) #micStatus{background:#fff4e0}
+#rec:is([data-mic=error],[data-mic=blocked],[data-mic=unavailable]) #micTitle{color:#8b4509}
+#rec[data-mic=live] #micStatus{background:#fff0f2}
+#rec[data-mic=live] :is(#micTitle,#rtime){color:#b21d38}
+#rec[data-mic=live] #rgo{background:#bf2340;color:white;box-shadow:none}
+#rec .row{margin:0;gap:10px}
+#rec .row button{min-height:46px;flex:1 1 132px;font-size:1rem;touch-action:manipulation}
+#micAllow svg{flex:none}
 @media(max-width:700px){#lmain header{flex-wrap:wrap}#lfind{order:9;width:100%}}
 #viewmenu{position:fixed;z-index:50;width:230px;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 60px #17213a55;padding:8px;display:flex;flex-direction:column}
 #viewmenu button{justify-content:flex-start;border:0;min-height:40px}#viewmenu button::before{content:"";width:1.1em}#viewmenu button[aria-checked="true"]::before{content:"✓"}#viewmenu hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
@@ -581,10 +596,19 @@ input.iname{width:100%;max-width:100%;height:auto;min-height:36px;box-sizing:bor
   </div>
 </form></dialog>
 <dialog id="mrg"><form method="dialog"><h3 id="mrgtitle"></h3><ol id="mrglist"></ol><div class="row"><button class="primary" value="keep">รวม เก็บต้นฉบับไว้</button><button value="drop">รวม แล้วลบต้นฉบับ</button><button value="no">ยกเลิก</button></div></form></dialog>
-<dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
+<dialog id="rec" aria-labelledby="recTitle" aria-describedby="micStatus">
+  <h3 id="recTitle">บันทึกเสียง</h3>
+  <p id="rtime" role="timer" aria-label="เวลาที่บันทึก">00:00</p>
+  <div id="micStatus" role="status" aria-live="polite" aria-atomic="true"><strong id="micTitle"></strong><span id="micHint"></span></div>
+  <div class="row">
+    <button type="button" id="micAllow"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3M9 21h6"/></svg><span id="micLabel">อนุญาตใช้ไมค์</span></button>
+    <button type="button" id="rgo" class="primary">● เริ่มบันทึก</button>
+    <button type="button" data-close>ยกเลิก</button>
+  </div>
+</dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.65.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.66.0</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
@@ -2021,24 +2045,122 @@ $("#cfile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f
 $$("#tdoc [data-close],#cards [data-close],#rec [data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
 $("#tdoc").addEventListener("close",libRender);$("#cards").addEventListener("close",()=>{clearTimeout(flashT);libRender()});
 function showType(list){const t=list.length?mediaType({name:list[0].name}):"";if(t&&view==="docs"&&!folder&&list.every(f=>mediaType({name:f.name})===t))view=t}
-/* บันทึกเสียง */
-let recorder=null,recT=0,micAsk=0;
-function recStop(keepIt){clearInterval(recT);micAsk++;const r=recorder;recorder=null;if(r){r.keepIt=keepIt;if(r.state!=="inactive")r.stop()}$("#rgo").textContent="● เริ่มบันทึก"}
-$("#rgo").onclick=async()=>{if(recorder){recStop(true);return $("#rec").close()}
-  const ask=++micAsk;let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){return alert("ใช้ไมโครโฟนไม่ได้ กรุณาอนุญาตการใช้ไมค์")}
-  if(ask!==micAsk||!$("#rec").open||recorder)return stream.getTracks().forEach(t=>t.stop());
-  const r=new MediaRecorder(stream),bits=[],start=Date.now(),into=view==="docs"?folder:"";recorder=r;r.ondataavailable=e=>bits.push(e.data);
-  r.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());if(!r.keepIt)return;const type=r.mimeType||"audio/webm",ext=type.includes("mp4")?"m4a":type.includes("ogg")?"ogg":"webm";
-    if(!await libAdd(new File(bits,stampName("เสียง").replace(/[:.]/g,"")+"."+ext,{type}),into))alert("ไฟล์เสียงใหญ่เกินไป");else if(!$("#lib").hidden&&!into){view="audio";folder=""}libRender()};
-  r.start(1000);$("#rgo").textContent="■ หยุดและบันทึก";recT=setInterval(()=>{const v=(Date.now()-start)/1000|0;$("#rtime").textContent=String(v/60|0).padStart(2,"0")+":"+String(v%60).padStart(2,"0")},500)};
-$("#rec").addEventListener("close",()=>{if(recorder)recStop(false);else micAsk++});
+/* สิทธิ์ไมค์อยู่ที่ระบบ ขอเมื่อผู้ใช้กดเองเท่านั้น */
+const openRecorder=(()=>{
+  const d=$("#rec"),allow=$("#micAllow"),go=$("#rgo"),timer=$("#rtime");
+  let revision=0,live=null;
+  function status(state,title,hint){
+    const recording=state==="live",busy=state==="waiting",disabled=busy||state==="unavailable";
+    d.dataset.mic=state;$("#micTitle").textContent=title;$("#micHint").textContent=hint;
+    allow.hidden=recording||state==="unavailable";allow.disabled=disabled||recording;
+    $("#micLabel").textContent=state==="ready"?"ตรวจสอบไมค์":state==="error"?"ลองอีกครั้ง":"อนุญาตใช้ไมค์";
+    go.disabled=disabled;go.textContent=recording?"■ หยุดและบันทึก":"● เริ่มบันทึก";
+    const ask=state==="ask"||state==="blocked"||state==="error";
+    allow.classList.toggle("primary",ask);go.classList.toggle("primary",!ask);
+  }
+  function blocked(){
+    const apple=/iP(ad|hone|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+    const home=navigator.standalone||window.matchMedia("(display-mode: standalone)").matches;
+    let help="เปิดสิทธิ์ไมโครโฟนในเมนูข้างที่อยู่เว็บ แล้วลองอีกครั้ง";
+    if(APP)help="ตรวจการตั้งค่า Windows → ความเป็นส่วนตัวและความปลอดภัย → ไมโครโฟน แล้วอนุญาตให้แอปเดสก์ท็อปใช้ไมค์";
+    else if(apple)help=(home?"ถ้าไม่มีหน้าต่างถามสิทธิ์ ให้บันทึกงาน ปัดปิดแอป แล้วเปิดใหม่เพื่อลองอีกครั้ง\n":"")+"ถ้าเปิดใน Safari ให้แตะเมนูหน้า → การตั้งค่าเว็บไซต์ → ไมโครโฟน → อนุญาต";
+    status("blocked","ยังไม่ได้รับสิทธิ์ใช้ไมค์",help);
+  }
+  function problem(e,starting=false){
+    if(starting)return status("error","เริ่มบันทึกไม่ได้","ลองอีกครั้ง หรืออัปเดตเบราว์เซอร์แล้วเปิดแอปใหม่");
+    switch(e?.name){
+      case "NotAllowedError":case "SecurityError":case "PermissionDeniedError":return blocked();
+      case "NotFoundError":case "DevicesNotFoundError":case "OverconstrainedError":
+        return status("error","ไม่พบไมโครโฟน","ตรวจการเชื่อมต่อไมค์หรือลองใช้ไมค์ในเครื่อง");
+      case "NotReadableError":case "TrackStartError":
+        return status("error","เปิดไมค์ไม่ได้ในขณะนี้","ลองปิดแอปอื่นที่กำลังใช้ไมค์ แล้วลองอีกครั้ง");
+      case "AbortError":case "InvalidStateError":
+        return status("error","การเชื่อมต่อไมค์ถูกขัดจังหวะ","เปิดหน้านี้ค้างไว้ แล้วแตะลองอีกครั้ง");
+      default:return status("error","เชื่อมต่อไมค์ไม่สำเร็จ","ลองอีกครั้ง หรือตรวจไมค์ด้วยแอปบันทึกเสียงของเครื่อง");
+    }
+  }
+  function supported(){
+    if(window.isSecureContext===false){status("unavailable","ต้องเปิดเว็บผ่าน HTTPS","เปิด X-Stage Notes จาก https://webbase-x.github.io/xstage/notes/");return false}
+    if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder!=="function"){
+      status("unavailable","เบราว์เซอร์นี้ไม่รองรับการบันทึกเสียง","ลองเปิดใน Safari หรือ Chrome รุ่นล่าสุด หรือใช้เมนู ใหม่ → นำเข้า เพื่อเพิ่มไฟล์เสียง");return false
+    }
+    return true
+  }
+  // การดูสถานะไม่เปิดไมค์ หากเบราว์เซอร์ไม่รองรับ ให้กดขอสิทธิ์ได้ตามปกติ
+  async function check(){
+    if(!d.open||live||d.dataset.mic==="waiting"||!supported())return;
+    const id=++revision;
+    try{
+      const p=await navigator.permissions?.query({name:"microphone"});
+      if(id!==revision||!d.open)return;
+      if(p?.state==="granted")status("ready","อนุญาตใช้ไมค์แล้ว","แตะเริ่มบันทึกเมื่อพร้อม");
+      else if(p?.state==="denied")blocked();
+      else if(p?.state==="prompt"&&d.dataset.mic==="ready")askInfo()
+    }catch{}
+  }
+  const release=s=>s?.getTracks().forEach(t=>t.stop());
+  function stop(save){
+    ++revision;
+    const job=live;if(!job)return;
+    live=null;clearInterval(job.tick);job.save=save;
+    try{if(job.rec.state!=="inactive")job.rec.stop()}finally{release(job.stream)}
+  }
+  function record(stream){
+    const rec=new MediaRecorder(stream),parts=[],into=view==="docs"?folder:"";
+    const job={rec,stream,save:false},start=Date.now();
+    rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
+    rec.onerror=()=>{if(live!==job)return;stop(false);status("error","การบันทึกเสียงหยุดลง","ตรวจสอบไมค์แล้วลองเริ่มบันทึกใหม่")};
+    rec.onstop=async()=>{
+      if(live===job){
+        live=null;clearInterval(job.tick);release(stream);
+        if(d.open)status("error","ไมค์หยุดทำงาน","ตรวจสอบการเชื่อมต่อแล้วเริ่มบันทึกใหม่")
+      }
+      if(!job.save)return;
+      if(!parts.length)return alert("ไม่ได้รับข้อมูลเสียง กรุณาลองบันทึกใหม่");
+      const type=rec.mimeType||parts[0].type||"audio/webm",ext=type.includes("mp4")?"m4a":type.includes("ogg")?"ogg":"webm";
+      try{
+        if(!await libAdd(new File(parts,stampName("เสียง").replace(/[:.]/g,"")+"."+ext,{type}),into))alert("ไฟล์เสียงใหญ่เกินไป");
+        else if(!$("#lib").hidden&&!into){view="audio";folder=""}
+        libRender()
+      }catch{alert("บันทึกไฟล์เสียงไม่ได้ กรุณาตรวจพื้นที่ว่างในเครื่อง")}
+    };
+    rec.start(1000);live=job;timer.textContent="00:00";
+    status("live","กำลังบันทึกเสียง","แตะหยุดและบันทึกเพื่อเก็บเสียง หรือแตะ × เพื่อยกเลิก");
+    job.tick=setInterval(()=>{const s=Math.floor((Date.now()-start)/1000);timer.textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")},500)
+  }
+  async function request(testOnly){
+    if(!d.open||live||d.dataset.mic==="waiting"||!supported())return;
+    const id=++revision;
+    status("waiting","กำลังขอใช้ไมค์…","ถ้าระบบถาม ให้แตะ “อนุญาต”");
+    let stream;
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      if(id!==revision||!d.open)return;
+      if(!stream.getAudioTracks().some(t=>t.readyState==="live"))return problem({name:"NotFoundError"});
+      if(testOnly)status("ready","ใช้ไมค์ได้แล้ว","ปิดไมค์แล้ว แตะ “เริ่มบันทึก” เมื่อพร้อม");
+      else record(stream)
+    }catch(e){if(id===revision&&d.open)problem(e,!!stream)}
+    finally{if(stream&&live?.stream!==stream)release(stream)}
+  }
+  allow.onclick=()=>request(true);
+  go.onclick=()=>{if(!live)return request(false);stop(true);d.close()};
+  d.addEventListener("close",()=>{if(!d.open)stop(false)});
+  window.addEventListener("pagehide",()=>{if(d.open){stop(false);d.close()}});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&d.open)check()});
+  function askInfo(){status("ask","ขอสิทธิ์ใช้ไมโครโฟน","แตะ “อนุญาตใช้ไมค์” เพื่อเปิดไมค์ชั่วครู่แล้วปิดทันที โดยไม่บันทึกเสียง")}
+  return ()=>{
+    if(d.open)return;
+    stop(false);timer.textContent="00:00";
+    askInfo();d.showModal();check()
+  }
+})();
 $("#lnew").onclick=()=>{const m=$("#newmenu");m.hidden=!m.hidden;if(m.hidden)return;const r=$("#lnew").getBoundingClientRect();m.style.top=Math.min(r.bottom+8,innerHeight-m.offsetHeight-8)+"px";m.style.left=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,r.right-m.offsetWidth))+"px"};
 $("#lib").addEventListener("pointerdown",e=>{if(!e.target.closest("#newmenu,#lnew"))$("#newmenu").hidden=true;if(!e.target.closest("#viewmenu,#lmode"))$("#viewmenu").hidden=true});
 $("#newmenu").onclick=e=>{const b=e.target.closest("[data-new]");if(!b)return;const k=b.dataset.new;$("#newmenu").hidden=true;
   if(k==="link")return addLink();
   if(view!=="docs"&&!(view==="web"&&k==="folder")){view="docs";folder=favOrigin="";libRender()}
   if(k==="import")return $("#lpick").click();if(k==="camera")return $("#lcam").click();if(k==="image")return $("#limg").click();
-  if(k==="audio"){$("#rtime").textContent="00:00";return $("#rec").showModal()}
+  if(k==="audio")return openRecorder();
   if(k==="quick")return void openEntry(newEntry("white",stampName("จดด่วน")));
   if(k==="folder"){let n=1;const have=new Set(folderNames());while(have.has("โฟลเดอร์ "+n))n++;if(newFolder("โฟลเดอร์ "+n,folder)){if(view==="web")patchFolder("โฟลเดอร์ "+n,{web:true});navKeep();$("#lfind").value="";libRender();toast("สร้างแล้ว · แตะชื่อเพื่อแก้")}return}
   const title={note:"สมุดโน้ต",white:"สมุดบันทึก",text:"เอกสารข้อความ",cards:"ชุดบัตรคำ"}[k];
