@@ -291,6 +291,7 @@ img{-webkit-user-drag:none}
 #stage:has(#bg:not([hidden])){touch-action:none}@media(min-width:701px){#lnav #mabout{margin-top:auto}}
 #ptoast{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);z-index:8;pointer-events:none;background:#161c3ae6;color:#fff;padding:10px 20px;border-radius:999px;font-size:1.15rem;font-weight:700;white-space:nowrap}#ptoast[hidden]{display:none}
 #lacct.in{overflow:hidden}#lacct .face{width:100%;height:100%;object-fit:cover}#gface{display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:700}#gface[hidden]{display:none}#gface .face{width:72px;height:72px;border-radius:50%;object-fit:cover}
+#gquota{display:flex;flex-direction:column;gap:4px}#gquota[hidden]{display:none}#gquota progress{width:100%;height:10px;accent-color:var(--brand)}#gquota.full progress{accent-color:#d32f2f}
 </style>
 </head>
 <body>
@@ -421,7 +422,7 @@ img{-webkit-user-drag:none}
 <dialog id="tdoc"><h3 id="tname"></h3><textarea id="tbody" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ"></textarea><div class="row"><button type="button" id="tbig">ตัวใหญ่ / เล็ก</button><button type="button" class="primary" data-close>เสร็จ</button></div></dialog>
 <dialog id="cards"><h3 id="cname"></h3><div id="cedit"><textarea id="cwords" placeholder="พิมพ์บรรทัดละ 1 คำ" aria-label="รายการคำ"></textarea><div class="row"><button type="button" class="primary" id="cplay">▶ เริ่มเล่น</button><button type="button" data-close>เสร็จ</button></div></div>
   <div id="cshow" hidden><div id="cword" aria-live="polite"></div><div id="ccount"></div><div class="row"><button type="button" id="cprev">‹ ก่อนหน้า</button><button type="button" id="cpeek" class="primary">ดูคำ</button><button type="button" id="cnext">ถัดไป ›</button></div><div class="row"><label>แสดงแวบ <select id="csec"><option value="0">ค้างไว้</option><option value="1">1 วินาที</option><option value="2" selected>2 วินาที</option><option value="3">3 วินาที</option></select></label><button type="button" id="cmix">สลับลำดับ</button><button type="button" id="cback">แก้คำ</button></div></div></dialog>
-<dialog id="cloud"><h3>ซิงก์คลาวด์และแบ็คอัพ</h3><div class="cbox"><div id="gface" hidden></div><p id="gstat" aria-live="polite"></p><button type="button" class="primary" id="gin">เข้าสู่ระบบด้วย Google</button><button type="button" id="gnow" hidden>ซิงก์เดี๋ยวนี้</button><button type="button" id="gout" hidden>ออกจากระบบ</button><p>เก็บใน Google Drive ของบัญชีที่ล็อกอิน (พื้นที่ซ่อนของแอป แอปไม่เห็นไฟล์อื่นในไดรฟ์)<br>ซิงก์: ห้องเรียน รายชื่อ คะแนน เอกสาร ลายเส้น โฟลเดอร์ รายการโปรดและลิงก์ · เครื่องใช้ร่วมกับคนอื่น ออกจากระบบแล้วข้อมูลยังค้างในเครื่อง</p></div><div class="cbox"><p id="cstat"></p></div>
+<dialog id="cloud"><h3>ซิงก์คลาวด์และแบ็คอัพ</h3><div class="cbox"><div id="gface" hidden></div><p id="gstat" aria-live="polite"></p><div id="gquota" hidden><progress max="100" aria-label="พื้นที่ Google Drive ที่ใช้"></progress><small></small></div><button type="button" class="primary" id="gin">เข้าสู่ระบบด้วย Google</button><button type="button" id="gnow" hidden>ซิงก์เดี๋ยวนี้</button><button type="button" id="gout" hidden>ออกจากระบบ</button><p>เก็บใน Google Drive ของบัญชีที่ล็อกอิน (พื้นที่ซ่อนของแอป แอปไม่เห็นไฟล์อื่นในไดรฟ์)<br>ซิงก์: ห้องเรียน รายชื่อ คะแนน เอกสาร ลายเส้น โฟลเดอร์ รายการโปรดและลิงก์ · เครื่องใช้ร่วมกับคนอื่น ออกจากระบบแล้วข้อมูลยังค้างในเครื่อง</p></div><div class="cbox"><p id="cstat"></p></div>
   <div class="cbox"><button type="button" class="primary" id="bmake">เตรียมไฟล์สำรองทั้งหมด</button><button type="button" class="primary" id="bsave" hidden>บันทึกไฟล์สำรอง…</button><button type="button" id="bload">กู้คืนจากไฟล์สำรอง</button><input type="file" id="bfile" accept=".xsb" hidden>
   <p>บน iPad เก็บไฟล์สำรองได้ด้วย บันทึกไฟล์สำรอง แล้วเลือก "บันทึกไปยังไฟล์" → iCloud Drive<br>ไฟล์สำรองมีเอกสารและรายชื่อนักเรียนครบ เก็บไว้เป็นส่วนตัว</p></div><div class="row"><button type="button" data-close>ปิด</button></div></dialog>
 <dialog id="fdlg"><form method="dialog"><h3>โฟลเดอร์</h3><div id="fprev"></div><div class="row"><input type="text" id="fname" aria-label="ชื่อโฟลเดอร์" maxlength="40" autocomplete="off"></div><div id="fcolors" role="radiogroup" aria-label="สีโฟลเดอร์"></div><div class="row"><button class="primary" value="ok">บันทึก</button><button value="del">ลบโฟลเดอร์</button><button value="no">ยกเลิก</button></div></form></dialog>
@@ -429,7 +430,7 @@ img{-webkit-user-drag:none}
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.43.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.44.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติไม่ซิงก์<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -1710,9 +1711,16 @@ function syncNow(){
   syncNote="กำลังซิงก์…";
   /* บัญชีที่ล็อกอินไว้ก่อนมีรูป ให้ดึงรูปในรอบซิงก์ถัดไป */
   if(SY.photo===undefined)gfetch(DRIVE+"about?fields=user(photoLink)").then(r=>r.json()).then(j=>{SY.photo=j.user?.photoLink||"";syKeep();syncUI()}).catch(()=>{});
-  syncing=syncRun().then(s=>{syncNote=s.failed?"ซิงก์ไม่ครบ "+s.failed+" รายการ: "+s.why:""}).catch(e=>{console.warn(e);syncNote=e.message||"ซิงก์ไม่สำเร็จ";syKeep()}).finally(()=>{syncing=null;syncUI()});
+  syncing=syncRun().then(s=>{syncNote=s.failed?"ซิงก์ไม่ครบ "+s.failed+" รายการ: "+s.why:""}).catch(e=>{console.warn(e);syncNote=e.message||"ซิงก์ไม่สำเร็จ";syKeep()}).finally(()=>{syncing=null;syncUI();if($("#cloud").open||!SY.quota)quotaLoad()});
   syncUI();return syncing}
-function syncUI(){const on=!!SY.on,need=on&&!tokenOk();
+/* ความจุ Google Drive ของบัญชี (รวม Gmail และ Photos) จำค่าล่าสุดไว้แสดงตอนยังไม่ได้เชื่อมต่อ */
+const size=n=>n>=1024**3?(n/1024**3).toFixed(1)+" GB":(n/1024**2).toFixed(n<1024**2*10?1:0)+" MB";
+function quotaUI(){const q=SY.on&&SY.quota,box=$("#gquota");box.hidden=!q;if(!q)return;
+  const bar=box.querySelector("progress"),pct=q.limit?Math.min(100,q.usage/q.limit*100):0;bar.hidden=!q.limit;bar.value=pct;box.classList.toggle("full",pct>=90);
+  box.querySelector("small").textContent=q.limit?`Google Drive ใช้ไป ${size(q.usage)} จาก ${size(q.limit)} · เหลือ ${size(Math.max(0,q.limit-q.usage))}`:`Google Drive ใช้ไป ${size(q.usage)} (ไม่จำกัดความจุ)`}
+function quotaLoad(){if(!SY.on||!tokenOk())return;
+  gfetch(DRIVE+"about?fields=storageQuota(limit,usage)").then(r=>r.json()).then(j=>{const q=j.storageQuota;if(!q)return;SY.quota={limit:+q.limit||0,usage:+q.usage||0};syKeep();quotaUI()}).catch(()=>{})}
+function syncUI(){const on=!!SY.on,need=on&&!tokenOk();quotaUI();
   $("#gin").hidden=on&&!need;$("#gin").textContent=need?"แตะเพื่อซิงก์ต่อ":"เข้าสู่ระบบด้วย Google";$("#gnow").hidden=!on||need;$("#gout").hidden=!on;$("#gnow").disabled=!!syncing;
   $("#gstat").textContent=on?[SY.email?"บัญชี: "+SY.email:"",syncNote||(need?"รอเชื่อมต่ออีกครั้ง (Google ให้สิทธิ์ครั้งละ 1 ชั่วโมง)":""),SY.last?"ซิงก์ล่าสุด: "+when(SY.last):""].filter(Boolean).join("\n"):syncNote||"ยังไม่ได้ซิงก์ ล็อกอินบัญชีเดียวกันทุกเครื่องเพื่อใช้ข้อมูลชุดเดียวกัน";
   $("#lcloud").dataset.sync=!on?"":need||syncNote&&!syncing?"warn":"ok";$("#gbar").hidden=!need;
@@ -1734,7 +1742,7 @@ $("#gin").onclick=$("#gbar").onclick=signIn;
 $("#lacct").onclick=()=>{if(SY.on&&!tokenOk())signIn();$("#lcloud").click()};
 $("#gnow").onclick=syncNow;
 $("#gout").onclick=()=>{if(!confirm("ออกจากระบบ? ข้อมูลในเครื่องนี้และบนคลาวด์ยังอยู่"))return;dropToken();SY.on=false;syncNote="";syKeep();syncUI()};
-$("#lcloud").addEventListener("click",()=>{if(!APP&&!REDIR)gsi().catch(()=>{});syncUI()});
+$("#lcloud").addEventListener("click",()=>{quotaLoad();if(!APP&&!REDIR)gsi().catch(()=>{});syncUI()});
 if(SY.on&&!APP&&!REDIR)gsi().catch(()=>{});
 const autoSync=()=>{if(!document.hidden&&navigator.onLine&&!(typeof live!=="undefined"&&live)&&!spinning&&SY.on)syncNow()};
 setInterval(autoSync,30000);
