@@ -392,6 +392,11 @@ img{-webkit-user-drag:none}
 #ctabs,#cacts{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0}
 #cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:4px;max-height:40vh;overflow:auto}#cgrid button{font-size:1.8rem;min-height:48px;padding:0;justify-content:center}
 #cpick input[type=text]{width:100%;box-sizing:border-box;height:auto;min-height:44px;font-size:1.3rem!important;font-weight:400}
+/* การ์ดลิงก์: ⋯ อยู่ล่างปก พื้นโปร่งใส ตัวสีขาวมีเงาเพื่อให้เห็นบนภาพมืดและสว่าง */
+#lgrid:not(.list) .card.lcard{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;justify-items:center}
+#lgrid:not(.list) .card.lcard>.cover{grid-area:1/1;margin-bottom:4px}
+#lgrid:not(.list) .card.lcard>.cmore{position:static;grid-area:1/1;align-self:end;justify-self:center;margin:0 0 8px;z-index:2;background:transparent;box-shadow:none;color:#fff;font-weight:800;font-size:1.3rem;text-shadow:0 0 3px #000,0 0 6px #000}
+#lgrid:not(.list) .card.lcard>.cname{justify-self:stretch}
 </style>
 </head>
 <body>
@@ -562,7 +567,7 @@ img{-webkit-user-drag:none}
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.56.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.57.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติซิงก์ด้วย<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -1869,7 +1874,7 @@ function shotImg(x){const own=String(x.th||"").startsWith("data:image/"),shot=ow
     im.classList.toggle("wide",src.endsWith("&embed=image.url")&&im.naturalWidth>im.naturalHeight*1.2);im.classList.add("ready")};
   im.onerror=()=>{noShot.add(list[at]);if(++at<list.length)im.src=list[at];else im.remove()};im.src=list[0];return im}
 function linkCard(x){const c=el("button",{type:"button",className:"cover link",ariaLabel:"เปิด "+x.text,onclick:()=>goTab(x.url,()=>intoTab(()=>go(x.url)))},"🌐"),im=shotImg(x);if(im)c.append(im);
-  return el("div",{className:"card"},c,el("button",{type:"button",className:"cmore",textContent:"⋯",title:"จัดการลิงก์",ariaLabel:"จัดการ "+x.text,onclick:()=>linkManage(x)}),
+  return el("div",{className:"card lcard"},c,el("button",{type:"button",className:"cmore",textContent:"⋯",title:"จัดการลิงก์",ariaLabel:"จัดการ "+x.text,onclick:()=>linkManage(x)}),
     el("button",{type:"button",className:"cname",textContent:x.text,title:"แตะเพื่อเปลี่ยนชื่อ",ariaLabel:"เปลี่ยนชื่อ "+x.text,onclick:()=>renameLink(x)}),el("small",{textContent:x.g||""}))}
 function renameLink(x){askText(t=>{x.text=t.slice(0,80);navKeep();navRender();libRender()},x.text);if(!byPen)$("#atext").select()}
 function linkManage(x){const d=$("#mv");$("#mvnew").value="";d.returnValue="";
