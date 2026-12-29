@@ -128,6 +128,7 @@ aside.wide #wheels.pair canvas{width:min(48%,calc(100vh - 300px))!important}#wor
 #spin{font-size:1.1rem;padding:8px 36px;border-radius:999px}
 .lane{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;margin-bottom:8px}
 .lane .top{display:flex;align-items:center;gap:5px}
+.members{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}.members .chip{cursor:default;touch-action:auto}.members select{min-height:34px;max-width:100%}
 .lane .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
 .lane b{font-size:1.15rem;min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
 .lane button{min-height:30px;min-width:34px;padding:1px 6px;font-weight:700}
@@ -356,7 +357,7 @@ img{-webkit-user-drag:none}
       <div id="wbox" hidden><h3>คำ / กิจกรรม ของวงที่สอง</h3><textarea id="words" rows="5" placeholder="พิมพ์บรรทัดละ 1 รายการ เช่น&#10;อ่านคำ กา&#10;แต่งประโยค&#10;สะกดคำ"></textarea></div>
     </div>
     <div class="pane" data-pane="score" hidden>
-      <div class="row"><button data-kind="g" class="on">รายกลุ่ม</button><button data-kind="s">รายคน</button><button id="sort" class="on" aria-pressed="true">เรียงตามคะแนน</button><button class="mask">ซ่อนคะแนน</button><button id="uscore">ย้อนคะแนน</button></div>
+      <div class="row"><button data-kind="g" class="on">รายกลุ่ม</button><button data-kind="s">รายคน</button><button id="sort" class="on" aria-pressed="true">เรียงตามคะแนน</button><button class="mask">ซ่อนคะแนน</button><button id="uscore">ย้อนคะแนน</button><button id="gadd">+ เพิ่มกลุ่ม</button></div>
       <div class="row"><label>เส้นชัย <input type="number" id="goal" min="1" value="20" style="width:80px"> คะแนน</label></div>
       <div id="lanes"></div>
       <div class="row"><button id="csv">ส่งออก CSV</button><button id="zero">ล้างคะแนน</button></div>
@@ -427,7 +428,7 @@ img{-webkit-user-drag:none}
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.41.1</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.42.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติไม่ซิงก์<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -1112,7 +1113,19 @@ const viewKey=()=>kind+"|"+R.cur+"|"+list().length;
 function hold(){held=held&&held.key===viewKey()?held:{key:viewKey(),order:rowOrder};clearTimeout(heldT);heldT=setTimeout(()=>{held=null;render()},3000)}
 function add(k,i,n){hold();const old=get(k,i),v=old+n;hist.push([k,i,old]);set(k,i,v);log(`คะแนน ${k==="g"?"กลุ่ม "+(i+1):"เลขที่ "+(i+1)}: ${n>0?"+":""}${v-old} (รวม ${v})`);
   if(old<S.goal&&v>=S.goal){fanfare();confetti()}else beep(n>0?880:300,.12);keep();render()}
+/* สมาชิกของกลุ่มในหน้าคะแนน เปิดดูได้ทีละหลายกลุ่ม และย้ายคนเข้ากลุ่มได้ */
+let membersOpen=new Set(),membersRoom=0;
+function members(g){const box=el("div",{className:"members"}),other=[];
+  S.students.forEach((s,i)=>{if(s.g===g)box.append(el("span",{className:"chip",textContent:(i+1)+". "+s.name}));else other.push(i)});
+  if(!box.childElementCount)box.append(el("span",{className:"mute",textContent:S.students.length?"ยังไม่มีสมาชิก":"ยังไม่มีรายชื่อ ใส่รายชื่อที่แท็บรายชื่อก่อน"}));
+  if(other.length){const pick=el("select",{ariaLabel:"ย้ายสมาชิกเข้ากลุ่ม "+(g+1)},el("option",{value:"",textContent:"+ ย้ายสมาชิกเข้ากลุ่มนี้"}),...other.map(i=>el("option",{value:i,textContent:(i+1)+". "+S.students[i].name+" (กลุ่ม "+(S.students[i].g+1)+")"})));
+    pick.onchange=()=>{if(spinning||pick.value==="")return;S.students[+pick.value].g=g;S.used.group=[];refresh()};box.append(pick)}
+  return box}
+$("#gadd").onclick=()=>{if(spinning)return;if(S.groups.length>=10)return alert("มีได้ไม่เกิน 10 กลุ่ม");
+  S.groups.push(0);S.used.group=[];membersOpen.add(S.groups.length-1);membersRoom=R.cur;refresh()};
 function render(){
+  if(membersRoom!==R.cur){membersOpen.clear();membersRoom=R.cur}
+  $("#gadd").hidden=kind!=="g";
   const ln=$("#lanes");ln.replaceChildren();
   const max=Math.max(0,...list().map(x=>x.p));
   const rows=list();if(held&&held.key!==viewKey())held=null;
@@ -1124,8 +1137,8 @@ function render(){
     const pct=Math.max(0,Math.min(100,x.p/S.goal*100)),fill=el("div",{className:"fill"}),run=el("span",{className:"run",textContent:kind==="g"?emos()[x.i]:RUN[x.i%10]});
     fill.style.width=pct+"%";fill.style.background=COL[x.g%10];run.style.left=`calc((100% - 76px)*${pct/100} + 6px)`;
     ln.append(el("div",{className:"lane"},
-      el("div",{className:"top"},nm,el("b",{className:"score",textContent:x.p+"/"+S.goal}),btn("−1",-1),btn("+1",1),btn("+5",5)),
-      el("div",{className:"track score"},fill,run,el("span",{className:"flag",textContent:"🏁"}))));
+      el("div",{className:"top"},nm,...(kind==="g"?[el("button",{className:"who"+(membersOpen.has(x.i)?" on":""),textContent:"👥 "+S.students.filter(s=>s.g===x.i).length,ariaLabel:"ดูสมาชิก "+x.name,ariaExpanded:String(membersOpen.has(x.i)),onclick:()=>{membersOpen.has(x.i)?membersOpen.delete(x.i):membersOpen.add(x.i);render()}})]:[]),el("b",{className:"score",textContent:x.p+"/"+S.goal}),btn("−1",-1),btn("+1",1),btn("+5",5)),
+      el("div",{className:"track score"},fill,run,el("span",{className:"flag",textContent:"🏁"})),...(kind==="g"&&membersOpen.has(x.i)?[members(x.i)]:[])));
   });
   $$("[data-kind]").forEach(b=>b.classList.toggle("on",b.dataset.kind===kind));
   $$(".mask").forEach(b=>{b.textContent=masked?"แสดงคะแนน":"ซ่อนคะแนน";b.classList.toggle("on",masked)});
