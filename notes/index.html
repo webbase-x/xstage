@@ -89,8 +89,22 @@ input[type=color]{width:34px;height:34px;border:0;padding:0;background:none}
 #pno{min-width:2.8em;text-align:center;color:var(--mute)}
 
 #viewer{overflow:auto;background:#e9edf5;padding:16px}
-#typing{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;margin:0;border:0;border-radius:0;outline:0;resize:none;background:transparent;padding:0 24px 40vh;font-family:Sarabun,Tahoma,sans-serif;font-size:20px;overflow:auto}
-#tbig{position:absolute;top:8px;right:8px;z-index:3;min-width:44px;min-height:40px;border:1px solid var(--line);border-radius:10px;background:#fff;color:#17213a;font-weight:700}
+#wbar{display:flex;gap:6px;align-items:center;padding:6px 8px;background:var(--card);border-bottom:1px solid var(--line);overflow-x:auto;flex:none}#wbar[hidden]{display:none}
+#wbar>span{display:flex;gap:2px;align-items:center;flex:none;padding-right:6px;border-right:1px solid var(--line)}
+#wbar button,#wbar select,#wbar label{height:36px;min-width:36px;padding:0 8px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--ink);font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:3px}
+#wbar select{border-color:var(--line);max-width:130px}#wbar button.on{background:var(--soft);border-color:var(--brand)}#wbar .wsave{background:#185abd;color:#fff;font-weight:700}
+#wbar input[type=color]{width:24px;height:24px;border:0;padding:0;background:none}#wbar small{color:var(--mute);white-space:nowrap}
+@media(min-width:900px) and (min-height:600px){#wbar{flex-wrap:wrap;overflow:visible}}
+#typing{position:absolute;inset:0;overflow:auto;background:#e9edf5;padding:12px 8px 45vh;box-sizing:border-box;-webkit-overflow-scrolling:touch}
+#page,#printbox{font-family:"TH Sarabun New",Sarabun,Thonburi,Tahoma,sans-serif;font-size:16pt;line-height:1.35;white-space:pre-wrap;overflow-wrap:break-word;tab-size:6;color:#000}
+#page{box-sizing:border-box;width:794px;max-width:100%;min-height:1123px;margin:0 auto;padding:94px 76px 76px 113px;background:#fff;box-shadow:0 4px 18px #17213a33;outline:0;cursor:text;-webkit-user-select:text;user-select:text}
+@media(max-width:640px){#page{padding:28px 20px}}
+#page:empty::before{content:attr(data-empty);color:#9aa3b5}#page.wait{opacity:.5}
+#page p,#printbox p,#page div,#printbox div{margin:0}#page h1,#printbox h1{font-size:20pt;margin:0}#page h2,#printbox h2{font-size:18pt;margin:0}#page h3,#printbox h3{font-size:16pt;margin:0}
+#page ul,#page ol,#printbox ul,#printbox ol{margin:0;padding-left:36pt}#page ol,#printbox ol{list-style-type:thai}#page img,#printbox img{max-width:100%;height:auto}
+#page table,#printbox table{border-collapse:collapse;width:100%;table-layout:fixed}#page td,#page th,#printbox td,#printbox th{border:1px solid #000;padding:2px 6px;vertical-align:top}
+#page hr.pb{border:0;border-top:2px dashed #8a93a8;margin:18px 0}#printbox hr.pb{border:0;break-after:page;margin:0}
+#printbox{display:none}@media print{@page{size:A4;margin:25mm 20mm 20mm 30mm}body.printing{height:auto!important;overflow:visible!important;display:block!important;background:#fff!important}body.printing>*:not(#printbox){display:none!important}body.printing>#printbox{display:block!important}}
 #viewer.deck{overflow:hidden;padding:0;touch-action:none}
 #viewer.deck>*{position:absolute;margin:0;max-width:none}
 #center.deck.thumbs #stage{margin-left:128px}
@@ -488,7 +502,8 @@ input.iname{width:100%;max-width:100%;height:auto;min-height:36px;box-sizing:bor
   <div id="center">
     <div id="thumbs" aria-label="เลือกหน้า"><div id="thead"><select id="tsort" aria-label="เรียงหน้า"><option value="">เรียง…</option><option value="import">ลำดับนำเข้า</option><option value="name">ตามชื่อ</option></select><button type="button" id="tfold" title="ยุบแถบ" aria-label="ยุบแถบ">«</button></div><div id="tlist"></div></div>
   <button type="button" id="tthumbs">☰ หน้า</button>
-  <section id="stage"><div id="zoomer"><div id="bg"></div><iframe id="web" title="เนื้อหา" allow="autoplay; fullscreen; encrypted-media; picture-in-picture"></iframe><div id="viewer" hidden></div><textarea id="typing" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ" maxlength="100000" hidden></textarea><canvas id="cv"></canvas><div id="ecur" hidden></div></div><button type="button" id="tbig" title="ตัวใหญ่ / เล็ก" hidden>ก±</button><div id="ptoast" role="status" hidden></div><div id="drop" hidden>วางไฟล์ที่นี่เพื่อเปิด</div></section>
+  <div id="wbar" role="toolbar" aria-label="จัดรูปแบบเอกสาร" hidden><span><button type="button" data-w="docx" class="wsave" title="บันทึกเป็น Word" aria-label="บันทึกเป็น Word">บันทึก .docx</button><button type="button" data-w="print" title="พิมพ์ หรือบันทึกเป็น PDF" aria-label="พิมพ์ หรือบันทึกเป็น PDF">พิมพ์/PDF</button></span><span><button type="button" data-cmd="undo" title="เลิกทำ" aria-label="เลิกทำ">↶</button><button type="button" data-cmd="redo" title="ทำซ้ำ" aria-label="ทำซ้ำ">↷</button></span><span><select id="wstyle" aria-label="ลักษณะ"><option value="">ลักษณะ</option><option value="p">ปกติ</option><option value="h1">หัวเรื่อง 1</option><option value="h2">หัวเรื่อง 2</option><option value="h3">หัวเรื่อง 3</option></select><select id="wfont" aria-label="แบบอักษร"><option value="">แบบอักษร</option><option value="TH Sarabun New">TH Sarabun New</option><option value="TH SarabunPSK">TH SarabunPSK</option><option value="Angsana New">Angsana New</option><option value="Cordia New">Cordia New</option><option value="Tahoma">Tahoma</option><option value="Arial">Arial</option><option value="Times New Roman">Times New Roman</option></select><select id="wsize" aria-label="ขนาดอักษร"><option value="">ขนาด</option><option value="12">12</option><option value="14">14</option><option value="16">16</option><option value="18">18</option><option value="20">20</option><option value="22">22</option><option value="24">24</option><option value="28">28</option><option value="32">32</option><option value="36">36</option><option value="48">48</option><option value="72">72</option></select></span><span><button type="button" data-cmd="bold" title="ตัวหนา" aria-label="ตัวหนา"><b>B</b></button><button type="button" data-cmd="italic" title="ตัวเอียง" aria-label="ตัวเอียง"><i>I</i></button><button type="button" data-cmd="underline" title="ขีดเส้นใต้" aria-label="ขีดเส้นใต้"><u>U</u></button><button type="button" data-cmd="strikeThrough" title="ขีดฆ่า" aria-label="ขีดฆ่า"><s>S</s></button><button type="button" data-cmd="subscript" title="ตัวห้อย" aria-label="ตัวห้อย">x₂</button><button type="button" data-cmd="superscript" title="ตัวยก" aria-label="ตัวยก">x²</button><label title="สีตัวอักษร">A<input type="color" id="wcolor" value="#c00000" aria-label="สีตัวอักษร"></label><label title="สีเน้นข้อความ">▮<input type="color" id="wmark" value="#ffff00" aria-label="สีเน้นข้อความ"></label><button type="button" data-cmd="removeFormat" title="ล้างรูปแบบ" aria-label="ล้างรูปแบบ">T×</button></span><span><button type="button" data-cmd="justifyLeft" title="ชิดซ้าย" aria-label="ชิดซ้าย"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 10h10M4 14h16M4 18h10"/></svg></button><button type="button" data-cmd="justifyCenter" title="กึ่งกลาง" aria-label="กึ่งกลาง"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 10h10M4 14h16M7 18h10"/></svg></button><button type="button" data-cmd="justifyRight" title="ชิดขวา" aria-label="ชิดขวา"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M10 10h10M4 14h16M10 18h10"/></svg></button><button type="button" data-cmd="justifyFull" title="กระจายแบบไทย" aria-label="กระจายแบบไทย"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg></button><button type="button" data-cmd="insertUnorderedList" title="สัญลักษณ์แสดงหัวข้อย่อย" aria-label="สัญลักษณ์แสดงหัวข้อย่อย">• ≡</button><button type="button" data-cmd="insertOrderedList" title="ลำดับเลข" aria-label="ลำดับเลข">1. ≡</button><button type="button" data-w="outdent" title="ลดการเยื้อง" aria-label="ลดการเยื้อง">⇤</button><button type="button" data-w="indent" title="เพิ่มการเยื้อง" aria-label="เพิ่มการเยื้อง">⇥</button><select id="wline" aria-label="ระยะบรรทัด"><option value="">บรรทัด</option><option value="1">1.0</option><option value="1.15">1.15</option><option value="1.5">1.5</option><option value="2">2.0</option></select></span><span><button type="button" data-w="table" title="แทรกตาราง" aria-label="แทรกตาราง">ตาราง</button><button type="button" data-w="image" title="แทรกรูปภาพ" aria-label="แทรกรูปภาพ">รูป</button><button type="button" data-w="break" title="ขึ้นหน้าใหม่" aria-label="ขึ้นหน้าใหม่">ขึ้นหน้าใหม่</button><button type="button" data-w="find" title="ค้นหาและแทนที่" aria-label="ค้นหาและแทนที่">ค้นหา/แทนที่</button><button type="button" data-w="thai" title="แปลงเลขอารบิกเป็นเลขไทย" aria-label="แปลงเลขอารบิกเป็นเลขไทย">เลขไทย</button></span><small id="wcount"></small><input type="file" id="wimg" accept="image/*" hidden></div>
+  <section id="stage"><div id="zoomer"><div id="bg"></div><iframe id="web" title="เนื้อหา" allow="autoplay; fullscreen; encrypted-media; picture-in-picture"></iframe><div id="viewer" hidden></div><div id="typing" hidden><div id="page" contenteditable="true" lang="th" role="textbox" aria-multiline="true" aria-label="เนื้อหาเอกสาร" data-empty="พิมพ์ หรือเขียนด้วย Apple Pencil"></div></div><canvas id="cv"></canvas><div id="ecur" hidden></div></div><div id="ptoast" role="status" hidden></div><div id="drop" hidden>วางไฟล์ที่นี่เพื่อเปิด</div></section>
   <div id="zoombar" role="group" aria-label="ย่อขยาย"><button id="zout" aria-label="ย่อ">−</button><button id="zval" title="กลับเป็น 100%">100%</button><button id="zin" aria-label="ขยาย">+</button></div>
   </div>
   <aside id="side">
@@ -609,7 +624,7 @@ input.iname{width:100%;max-width:100%;height:auto;min-height:36px;box-sizing:bor
 </dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.70.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.71.0</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
@@ -679,7 +694,7 @@ function paint(k,c=cx){const[a]=k.pts,b=k.pts[k.pts.length-1];if(k.t==="img"){c.
     else{c.moveTo(...a);for(let i=1;i<k.pts.length-1;i++){const p=k.pts[i],q=k.pts[i+1];c.quadraticCurveTo(p[0],p[1],(p[0]+q[0])/2,(p[1]+q[1])/2)}c.lineTo(...b)}
     c.stroke()}
   c.restore()}
-const scrolled=()=>$("#viewer").hidden?[0,0]:[$("#viewer").scrollLeft,$("#viewer").scrollTop];
+const scrolled=()=>!$("#typing").hidden?[$("#typing").scrollLeft,$("#typing").scrollTop]:$("#viewer").hidden?[0,0]:[$("#viewer").scrollLeft,$("#viewer").scrollTop];
 /* เส้นที่เขียนเสร็จแล้วเก็บเป็นภาพไว้ ระหว่างลากจึงวาดใหม่เฉพาะเส้นล่าสุด เขียนได้ลื่นแม้มีเส้นบนกระดานมาก */
 const done=document.createElement("canvas"),dx=done.getContext("2d");let doneKey=[];
 function redraw(){const[sx,sy]=scrolled(),list=page().s,d=res,key=[page(),list.length,list[list.length-1],sx,sy,cv.width,cv.height,d];
@@ -797,7 +812,7 @@ $("#selbar").onclick=e=>{const b=e.target.closest("[data-sel]");if(!b||!sel)retu
   else if(a==="color")return replace(items.map(k=>k.t==="erase"||k.t==="img"?k:{...k,c:color}),true);
   else if(a==="lock"){const on=!locked();return replace(items.map(k=>({...k,lock:on})),true)}
   redraw();selBar()};
-addEventListener("keydown",e=>{if(!sel||e.target.closest("input,textarea"))return;if((e.key==="Delete"||e.key==="Backspace")&&!locked()){e.preventDefault();$('[data-sel="del"]').click()}else if(e.key==="Escape"){unpick();redraw()}});
+addEventListener("keydown",e=>{if(!sel||e.target.closest("input,textarea,[contenteditable]"))return;if((e.key==="Delete"||e.key==="Backspace")&&!locked()){e.preventDefault();$('[data-sel="del"]').click()}else if(e.key==="Escape"){unpick();redraw()}});
 /* สติกเกอร์ */
 let stamp="⭐";
 $("#stamps").replaceChildren(...["⭐","🏆","👍","👏","🎉","✅","❌","❓","❗","💡","😊","🤔","❤️","🌟","➡️"].map(x=>el("button",{type:"button",textContent:x,ariaLabel:"สติกเกอร์ "+x,onclick:e=>{stamp=x;$$("#stamps button").forEach(b=>b.classList.toggle("on",b===e.currentTarget))}})));
@@ -859,13 +874,13 @@ function eraserAt(e){if(tool!=="erase"||cv.hidden)return void(ecur.hidden=true);
 ["pointerdown","pointermove","pointerenter"].forEach(t=>cv.addEventListener(t,eraserAt));
 ["pointerleave","pointercancel"].forEach(t=>cv.addEventListener(t,()=>ecur.hidden=true));
 cv.addEventListener("pointerup",e=>{if(e.pointerType!=="mouse")ecur.hidden=true});
-function setTool(t){ecur.hidden=true;const ty=$("#typing");if(!ty.hidden){if(t==="text"){t="move";ty.focus()}else if(t!=="move")ty.blur()}if(t!=="lasso"&&sel){unpick();redraw()}tool=t;if(TS[t]){color=TS[t].c;$("#size").value=TS[t].w;marks()}$$("[data-tool]").forEach(b=>b.classList.toggle("on",b.dataset.tool===t));cv.classList.toggle("pass",t==="move");cv.style.cursor=t==="erase"?"none":"";sizeView();showOpts()}
+function setTool(t){ecur.hidden=true;const ty=$("#typing");if(!ty.hidden){if(t==="text"){t="move";wfocus()}else if(t!=="move"&&ty.contains(document.activeElement))document.activeElement.blur()}if(t!=="lasso"&&sel){unpick();redraw()}tool=t;if(TS[t]){color=TS[t].c;$("#size").value=TS[t].w;marks()}$$("[data-tool]").forEach(b=>b.classList.toggle("on",b.dataset.tool===t));cv.classList.toggle("pass",t==="move");cv.style.cursor=t==="erase"?"none":"";sizeView();showOpts()}
 $$("#tools [data-tool]").forEach(b=>b.onclick=()=>{setTool(b.dataset.tool);showDraw(true)});
 ["#e5322d","#111111","#1457d9","#168a45","#f59f00","#9333ea","#ffffff"].forEach(c=>{const b=el("button",{className:"sw",ariaLabel:"สี "+c});b.style.background=c;b.dataset.c=c;b.onclick=()=>setColor(c);$("#colors").append(b)});
 function setColor(c){if(tool==="move"||tool==="erase")setTool("pen");color=c;TS[tool].c=c;toolKeep();userSet("tools");marks();dots();sizeView()}
 $("#color").oninput=e=>setColor(e.target.value);
 $("#size").oninput=e=>{if(TS[tool]){TS[tool].w=+e.target.value;toolKeep();userSet("tools")}sizeView()};
-addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey)||e.target.closest("input,textarea"))return;const k=e.key.toLowerCase();
+addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey)||e.target.closest("input,textarea,[contenteditable]"))return;const k=e.key.toLowerCase();
   if(k==="z"&&!e.shiftKey){e.preventDefault();$("#undo").click()}else if(k==="y"||(k==="z"&&e.shiftKey)){e.preventDefault();$("#redo").click()}});
 $("#undo").onclick=()=>{const p=page();unpick();if(p.h&&p.h.length){p.r.push(p.s);p.s=p.h.pop();inkSoon()}redraw()};
 $("#redo").onclick=()=>{const p=page();unpick();if(p.r.length){(p.h||(p.h=[])).push(p.s);p.s=p.r.pop();inkSoon()}redraw()};
@@ -880,12 +895,10 @@ const turned=d=>{typer();[cv,$("#bg")].forEach(n=>n.animate&&n.animate([{transla
 $("#prev").onclick=()=>{if(deck)return goSlide(pi-1);if(pi){pi--;redraw();turned(-1)}};
 $("#next").onclick=()=>{if(deck)return goSlide(pi+1);if(pi===pages.length-1)pages.push({s:[],r:[]});pi++;redraw();turned(1)};
 function download(name,blob){const a=el("a",{href:URL.createObjectURL(blob),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-$("#save").onclick=async()=>{const o=el("canvas",{width:cv.width,height:cv.height}),c=o.getContext("2d"),onPaper=!$("#bg").hidden;c.fillStyle="#fff";if(onPaper){const t=paperTile(P.pat,P.col,P.size,o.width/cv.clientWidth);c.fillStyle=c.createPattern(t.canvas,"repeat")}c.fillRect(0,0,o.width,o.height);
+$("#save").onclick=async()=>{if(!$("#typing").hidden)return saveDocx();const o=el("canvas",{width:cv.width,height:cv.height}),c=o.getContext("2d"),onPaper=!$("#bg").hidden;c.fillStyle="#fff";if(onPaper){const t=paperTile(P.pat,P.col,P.size,o.width/cv.clientWidth);c.fillStyle=c.createPattern(t.canvas,"repeat")}c.fillRect(0,0,o.width,o.height);
   if(APP&&current){try{const im=new Image();im.src=(await $("#web").capturePage()).toDataURL();await im.decode();c.drawImage(im,0,0,o.width,o.height)}catch(e){}}
   if(!$("#viewer").hidden){const R=cv.getBoundingClientRect(),d=cv.width/R.width;c.fillStyle="#e9edf5";c.fillRect(0,0,o.width,o.height);
     $$("#viewer canvas,#viewer img,#viewer video").forEach(m=>{const r=m.getBoundingClientRect();try{c.drawImage(m,(r.left-R.left)*d,(r.top-R.top)*d,r.width*d,r.height*d)}catch(e){}})}
-  const ty=$("#typing");if(!ty.hidden){const k=o.width/ty.clientWidth,cs=getComputedStyle(ty),fs=parseFloat(cs.fontSize),lh=parseFloat(cs.lineHeight)||fs*1.7,max=ty.clientWidth-48;c.save();c.scale(k,k);c.font=fs+"px Sarabun,Tahoma,sans-serif";c.fillStyle=cs.color;c.textBaseline="middle";
-    let y=lh/2-ty.scrollTop;for(const line of ty.value.split("\n")){let row="";for(const ch of line){if(row&&c.measureText(row+ch).width>max&&!/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/.test(ch)){c.fillText(row,24,y);y+=lh;row=""}row+=ch}c.fillText(row,24,y);y+=lh}c.restore()}
   c.drawImage(cv,0,0);o.toBlob(b=>download("board-"+(pi+1)+".png",b))};
 
 /* กระดาษ: แบบ สี ขนาดช่อง — วาดเป็นลายกระเบื้องใช้ทั้งบนจอและในภาพที่บันทึก */
@@ -977,7 +990,7 @@ async function peek(){try{if(!(window.xstage&&window.xstage.clip)){const p=await
 addEventListener("focus",peek);document.addEventListener("visibilitychange",()=>{if(!document.hidden)peek()});setTimeout(peek,800);
 document.addEventListener("paste",e=>{const u=linkIn(e.clipboardData&&e.clipboardData.getData("text"));if(!u)return;
   if(e.target.id==="url"){e.preventDefault();asked(u);openLink(u)}
-  else if(!e.target.closest||!e.target.closest("input,textarea,dialog")){e.preventDefault();offer(u)}});
+  else if(!e.target.closest||!e.target.closest("input,textarea,dialog,[contenteditable]")){e.preventDefault();offer(u)}});
 $("#pasteplay").onclick=async()=>{let u="";try{u=linkIn(await readClip())}catch(e){$("#url").focus();return alert("เบราว์เซอร์ไม่ให้อ่านคลิปบอร์ด ให้แตะช่องที่อยู่แล้วเลือก \"วาง\" ระบบจะเปิดให้ทันที")}
   if(!u)return alert("ยังไม่มีลิงก์ที่คัดลอกไว้");asked(u);openLink(u)};
 /* คำแนะนำขณะพิมพ์: โปรด/ประวัติในเครื่อง + Google Suggest
@@ -1070,10 +1083,10 @@ $("#tthumbs").onclick=()=>{center.classList.toggle("thumbs");fit()};
 /* ปัดซ้ายขวา: ใช้ได้ในโหมดเลื่อน/กด หรือปัดด้วยนิ้วเมื่อเขียนด้วย Apple Pencil */
 let swipe=null;
 const onBoard=()=>$("#web").hidden&&viewer.hidden&&!$("#bg").hidden;
-$("#stage").addEventListener("pointerdown",e=>{swipe=e.target.id!=="typing"&&(deck||onBoard())&&Z<=1&&e.isPrimary&&(tool==="move"||e.pointerType==="touch"&&!fingerDraws())?{id:e.pointerId,x:e.clientX,y:e.clientY,t:Date.now()}:null});
+$("#stage").addEventListener("pointerdown",e=>{swipe=!e.target.closest("#typing")&&(deck||onBoard())&&Z<=1&&e.isPrimary&&(tool==="move"||e.pointerType==="touch"&&!fingerDraws())?{id:e.pointerId,x:e.clientX,y:e.clientY,t:Date.now()}:null});
 $("#stage").addEventListener("pointerup",e=>{const w=swipe;swipe=null;if(!w||e.pointerId!==w.id)return;const dx=e.clientX-w.x,dy=e.clientY-w.y;
   if(Math.abs(dx)>60&&Math.abs(dx)>1.5*Math.abs(dy)&&Date.now()-w.t<900)$(dx<0?"#next":"#prev").click()});
-addEventListener("keydown",e=>{if(!deck||e.target.closest("input,textarea,select")||$("dialog[open]"))return;
+addEventListener("keydown",e=>{if(!deck||e.target.closest("input,textarea,select,[contenteditable]")||$("dialog[open]"))return;
   if(e.key==="ArrowRight"||e.key==="PageDown"){e.preventDefault();goSlide(pi+1)}else if(e.key==="ArrowLeft"||e.key==="PageUp"){e.preventDefault();goSlide(pi-1)}});
 async function pdf(f,alive){await lib("pdf.worker");await lib("pdf");
   const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;if(!alive())return;
@@ -1135,12 +1148,12 @@ function zoomTo(n,cxp,cyp,mx,my){const r=stage.getBoundingClientRect();Z=n;
   zoomer.style.transform=Z===1?"":`translateX(${Math.max(0,(1-Z)*50)}%) scale(${Z})`;
   stage.scrollLeft=cxp*Z+shift(Z)-(mx-r.left);stage.scrollTop=cyp*Z-(my-r.top);$("#zval").textContent=Math.round(Z*100)+"%"}
 function scrollBoth(dx,dy){const x=stage.scrollLeft,y=stage.scrollTop;stage.scrollLeft+=dx;stage.scrollTop+=dy;
-  if(!viewer.hidden)viewer.scrollBy((dx-(stage.scrollLeft-x))/Z,(dy-(stage.scrollTop-y))/Z)}
+  const inner_=!$("#typing").hidden?$("#typing"):viewer.hidden?null:viewer;if(inner_)inner_.scrollBy((dx-(stage.scrollLeft-x))/Z,(dy-(stage.scrollTop-y))/Z)}
 stage.addEventListener("touchstart",e=>{const f=fingers(e);
   if(f.length>=2){if(live&&!live.touch)return;e.preventDefault();pan=null;swipe=null;
     if(live){if(live.t==="drag")lassoUp();live=null;clearTimeout(holdT);redraw()}
     const m=mid(f[0],f[1]),r=stage.getBoundingClientRect();pinch={d:m.d,z:Z,cx:(m.x-r.left+stage.scrollLeft-shift(Z))/Z,cy:(m.y-r.top+stage.scrollTop)/Z,x:m.x,y:m.y}}
-  else if(f.length===1&&Z>1&&!live&&(tool==="move"||!fingerDraws()))pan={id:f[0].identifier,x:f[0].clientX,y:f[0].clientY}},{passive:false,capture:true});
+  else if(f.length===1&&(Z>1&&!live&&(tool==="move"||!fingerDraws())||!$("#typing").hidden&&tool!=="move"&&!fingerDraws()&&!live))pan={id:f[0].identifier,x:f[0].clientX,y:f[0].clientY}},{passive:false,capture:true});
 stage.addEventListener("touchmove",e=>{const f=fingers(e);
   if(pinch){e.preventDefault();if(f.length<2)return;const m=mid(f[0],f[1]);let n=Math.min(4,Math.max(.5,pinch.z*m.d/pinch.d));if(Math.abs(n-1)<.06)n=1;
     zoomTo(n,pinch.cx,pinch.cy,m.x,m.y);if(n===pinch.z)scrollBoth(0,0);return}
@@ -1150,7 +1163,7 @@ stage.addEventListener("touchmove",e=>{const f=fingers(e);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Z!==1&&!live){pinch=pan=null;setZoom(1)}});
 addEventListener("pageshow",e=>{if(e.persisted)setZoom(1)});
 ["gesturestart","gesturechange"].forEach(n=>stage.addEventListener(n,e=>e.preventDefault()));
-cv.addEventListener("wheel",e=>{if(e.ctrlKey||viewer.hidden)return;e.preventDefault();const x=stage.scrollLeft,y=stage.scrollTop;stage.scrollBy(e.deltaX,e.deltaY);if(x===stage.scrollLeft&&y===stage.scrollTop)viewer.scrollBy(e.deltaX/Z,e.deltaY/Z)},{passive:false});
+cv.addEventListener("wheel",e=>{if(!e.ctrlKey&&!$("#typing").hidden){$("#typing").scrollBy(e.deltaX,e.deltaY);return}if(e.ctrlKey||viewer.hidden)return;e.preventDefault();const x=stage.scrollLeft,y=stage.scrollTop;stage.scrollBy(e.deltaX,e.deltaY);if(x===stage.scrollLeft&&y===stage.scrollTop)viewer.scrollBy(e.deltaX/Z,e.deltaY/Z)},{passive:false});
 /* ลากรูปในหน้าเอง (เช่น ปกเอกสารบน iPad) ต้องไม่ถูกนำเข้าเป็นไฟล์ใหม่ */
 addEventListener("dragstart",e=>{const t=e.target.nodeType===1?e.target:e.target.parentElement;if(t&&(t.tagName==="IMG"||t.closest("#lib")))e.preventDefault()});
 const isFiles=e=>[...e.dataTransfer?.types||[]].includes("Files");
@@ -1426,12 +1439,13 @@ $("#apply").onclick=()=>{const names=$("#names").value.split("\n").map(s=>s.repl
   S.students=names.map((name,i)=>({name,g:old[i]?old[i].g%n:i%n,p:(old.find(s=>s.name===name)||{p:0}).p}));
   if(changed)regroup(n,false);S.used={no:[],name:[],group:[]};hist=[];refresh()};
 $("#shuffle").onclick=()=>{if(confirm("สุ่มจัดกลุ่มใหม่? คะแนนกลุ่มจะยังอยู่ตามเลขกลุ่ม")){regroup(ngv(),true);refresh()}};
-$("#backup").onclick=()=>(keep(),download("class-backup.json",new Blob([JSON.stringify({...R,fav:N.fav.filter(x=>safeUrl(x.url)),docs:(N.lib||[]).filter(x=>x.kind==="text"||x.kind==="cards")})],{type:"application/json"})));
+$("#backup").onclick=async()=>{keep();await docFlush();const docs=[];for(const x of (N.lib||[]).filter(x=>x.kind==="text"||x.kind==="cards")){const r=x.kind==="text"&&await docGet(x.fid).catch(()=>null),v=r&&r.pages[0];docs.push(v&&v.text===(x.text||"")?{...x,html:v.html}:x)}
+  download("class-backup.json",new Blob([JSON.stringify({...R,fav:N.fav.filter(x=>safeUrl(x.url)),docs})],{type:"application/json"}))};
 $("#restore").onclick=()=>$("#file").click();
 $("#file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const d=JSON.parse(await f.text()),clean=x=>{if(!valid(x)||x.groups.length>10)throw 0;return{...fresh(),...x,goal:Math.max(1,+x.goal||20),used:fresh().used,words:Array.isArray(x.words)?x.words.filter(t=>typeof t==="string").slice(0,60):[]}};
   if(goodRooms(d)){R={cur:d.cur,list:d.list.map(x=>({name:x.name.slice(0,30),data:clean(x.data)}))};useRoom(R.cur)}else{S=clean(d);hist=[];refresh()}
   if(Array.isArray(d.fav)){d.fav.filter(x=>x&&safeUrl(x.url)&&typeof x.text==="string"&&!N.fav.some(y=>y.url===x.url)).forEach(x=>N.fav.push({text:x.text.slice(0,80),url:x.url,...(typeof x.g==="string"&&x.g?{g:x.g.slice(0,40)}:{})}));navKeep();navRender()}
-  if(Array.isArray(d.docs)){N.lib=N.lib||[];d.docs.filter(x=>x&&(x.kind==="text"||x.kind==="cards")&&typeof x.fid==="string"&&typeof x.name==="string"&&!N.lib.some(y=>y.fid===x.fid)).forEach(x=>N.lib.push({fid:x.fid,kind:x.kind,name:x.name.slice(0,100),t:+x.t||Date.now(),...(typeof x.g==="string"&&x.g?{g:x.g.slice(0,40)}:{}),...(x.kind==="text"?{text:String(x.text||"").slice(0,100000)}:{words:Array.isArray(x.words)?x.words.filter(t=>typeof t==="string").slice(0,200):[]})}));navKeep()}
+  if(Array.isArray(d.docs)){N.lib=N.lib||[];d.docs.filter(x=>x&&(x.kind==="text"||x.kind==="cards")&&typeof x.fid==="string"&&typeof x.name==="string"&&!N.lib.some(y=>y.fid===x.fid)).forEach(x=>{if(x.kind==="text"&&typeof x.html==="string"){const text=String(x.text||"").slice(0,100000);docPut(x.fid,{s:[],html:wclean(x.html),text,rev:0}).catch(e=>console.warn(e))}N.lib.push({fid:x.fid,kind:x.kind,name:x.name.slice(0,100),t:+x.t||Date.now(),...(typeof x.g==="string"&&x.g?{g:x.g.slice(0,40)}:{}),...(x.kind==="text"?{text:String(x.text||"").slice(0,100000)}:{words:Array.isArray(x.words)?x.words.filter(t=>typeof t==="string").slice(0,200):[]})})});navKeep()}
   alert("นำข้อมูลเข้าแล้ว")}catch(x){alert("ไฟล์สำรองไม่ถูกต้อง")}};
 
 /* จับเวลา */
@@ -1929,7 +1943,8 @@ function mergeName(x){const base=x.name.replace(/\.(pdf|png|jpe?g|gif|webp|bmp|h
 async function mergeDocs(items,type){inkFlush();const first=items[0],name=mergeName(first),g=first.g,extra=g?{g}:{};
   const inkOf=async x=>await inkStore("readonly",st=>st.get(x.fid)),blank=()=>({s:[],box:null}),saveInk=(id,list)=>inkStore("readwrite",st=>st.put({id,t:Date.now(),order:null,pages:list}));
   const add=(kind,more)=>{const x=newEntry(kind,name,{...more});if(g)x.g=g;else delete x.g;navKeep();return x};
-  if(type==="text")return void add("text",{text:items.map(x=>x.text||"").filter(Boolean).join("\n\n").slice(0,100000)});
+  if(type==="text"){await docFlush();const parts=[];for(const x of items){const r=await docGet(x.fid),v=r&&r.pages[0];parts.push(v&&v.text===(x.text||"")?v.html:textHtml(x.text))}
+    const text=items.map(x=>x.text||"").filter(Boolean).join("\n\n").slice(0,100000),rev=Date.now(),x=add("text",{text,rev});return void await docPut(x.fid,{s:[],html:parts.join('<hr class="pb">'),text,rev})}
   if(type==="cards")return void add("cards",{words:items.flatMap(x=>x.words||[]).slice(0,200)});
   if(type==="board"){const list=[];for(const x of items){const r=await inkOf(x);list.push(...(r&&r.pages.length?r.pages:[blank()]))}
     return void await saveInk(add(first.kind,{paper:first.paper}).fid,list)}
@@ -2025,15 +2040,149 @@ async function openEntry(x){
 let editing=null;
 function retitle(n){const x=editing;if(x)inlineName(n,t=>{x.name=t;x.t=Date.now();navKeep();libRender()},x.name)}
 $("#cname").onclick=e=>retitle(e.currentTarget);
-/* เอกสารข้อความ: พิมพ์ลงบนหน้าจดโน้ต (หน้า 1) แล้วเขียนปากกาทับได้ */
+/* ===== เอกสารข้อความแบบโปรแกรมพิมพ์งาน: พิมพ์/เขียนด้วยปากกา (Scribble) จัดรูปแบบ บันทึก .docx =====
+   เนื้อหาแบบจัดรูปเก็บใน IndexedDB เดียวกับลายเส้น (รหัส "doc:"+fid) จึงซิงก์ไปด้วย ส่วน x.text เก็บข้อความล้วนไว้ให้ค้นและใช้กับรุ่นเก่า */
 const textDoc=()=>{const e=trail[ti];return e&&e.doc&&!e.f&&(N.lib||[]).find(x=>x.fid===e.doc&&x.kind==="text")||null};
+const WTAGS=new Set("P DIV BR H1 H2 H3 B STRONG I EM U S STRIKE SUB SUP SPAN FONT UL OL LI TABLE TBODY TR TD TH BLOCKQUOTE IMG HR".split(" "));
+const WSTYLES=["font-weight","font-style","text-decoration","text-decoration-line","font-size","font-family","color","background-color","text-align","line-height","margin-left","vertical-align","width"];
+/* เก็บเฉพาะแท็กและรูปแบบที่ใช้จริง (ข้อความที่วางจาก Word/เว็บ และข้อมูลจากคลาวด์) */
+function wclean(html){const d=new DOMParser().parseFromString(String(html||""),"text/html");
+  d.querySelectorAll("script,style,template,iframe,object,embed,svg,math,meta,link,title").forEach(n=>n.remove());
+  const walk=n=>{for(const c of [...n.childNodes]){if(c.nodeType===3)continue;if(c.nodeType!==1){c.remove();continue}walk(c);
+    if(!WTAGS.has(c.tagName)){c.replaceWith(...c.childNodes);continue}
+    const style=WSTYLES.map(k=>{const v=c.style.getPropertyValue(k);return v&&!/url\(|expression/i.test(v)?k+":"+v:""}).filter(Boolean).join(";");
+    for(const a of [...c.attributes]){const keep=a.name==="colspan"||a.name==="rowspan"||c.tagName==="FONT"&&["face","size","color"].includes(a.name)||c.tagName==="IMG"&&a.name==="src"&&/^data:image\/(png|jpe?g|gif);base64,/i.test(a.value)||c.tagName==="HR"&&a.name==="class"&&a.value==="pb";if(!keep)c.removeAttribute(a.name)}
+    if(style)c.setAttribute("style",style);if(c.tagName==="IMG"&&!c.getAttribute("src"))c.remove()}};
+  walk(d.body);return d.body.innerHTML}
+const textHtml=t=>String(t||"").split("\n").map(l=>{const p=document.createElement("p");if(l)p.textContent=l;else p.append(document.createElement("br"));return p.outerHTML}).join("");
+const docGet=id=>inkStore("readonly",st=>st.get("doc:"+id));
+const docPut=(id,v)=>inkStore("readwrite",st=>st.put({id:"doc:"+id,t:Date.now(),order:null,pages:[v]}));
+let wJob=null,wTimer=0,wShown="",wLoad=0,wRange=null,wSize=null;
+const wpage=()=>$("#page");
+function docFlush(){const j=wJob;wJob=null;clearTimeout(wTimer);if(!j)return Promise.resolve();return docPut(j.id,j.v).then(changed).catch(e=>console.warn(e))}
+function docChanged(){const x=textDoc();if(!x||wShown!==x.fid)return;const p=wpage(),html=p.innerHTML,text=p.innerText.replace(/\n$/,"").slice(0,100000);
+  if(html.length>8e6)return alert("เอกสารใหญ่เกินไป ลองลบรูปบางรูปออก");
+  x.text=text;x.t=x.rev=Date.now();navKeep();if(wJob&&wJob.id!==x.fid)docFlush();wJob={id:x.fid,v:{s:[],html,text,rev:x.rev}};clearTimeout(wTimer);wTimer=setTimeout(docFlush,400);wcount()}
+async function docShow(x){const n=++wLoad,p=wpage();await docFlush();const rec=await docGet(x.fid).catch(()=>null);if(n!==wLoad)return;
+  const v=rec&&rec.pages&&rec.pages[0],same=v&&v.text===(x.text||""),wait=!same&&SY.on&&(x.rev||0)>(v&&v.rev||0);
+  p.innerHTML=same?wclean(v.html):textHtml(x.text);p.contentEditable=String(!wait);p.classList.toggle("wait",!!wait);wcount();
+  if(!x.text&&!wait){p.focus()}}
 function typer(){const t=$("#typing"),x=$("#viewer").hidden&&$("#web").hidden&&pi===0?textDoc():null;
-  t.hidden=$("#tbig").hidden=!x;if(!x){t.dataset.doc="";$('[data-tool="text"]').classList.toggle("on",tool==="text");return}
-  t.style.lineHeight=P.pat==="lines"?48*P.size+"px":"1.7";t.style.color=darkPaper(P.col)?"#fff":"#111";
-  const fresh=t.dataset.doc!==x.fid;if(fresh||document.activeElement!==t&&t.value!==(x.text||""))t.value=x.text||"";
-  if(fresh){t.dataset.doc=x.fid;setTool("move");if(!x.text)t.focus()}}
-$("#typing").oninput=e=>{const x=textDoc();if(x){x.text=e.target.value.slice(0,100000);x.t=Date.now();navKeep()}};
-$("#tbig").onclick=()=>{const t=$("#typing");t.style.fontSize=t.style.fontSize==="28px"?"":"28px"};
+  t.hidden=$("#wbar").hidden=!x;if(!x){if(wShown){wShown="";docFlush()}$('[data-tool="text"]').classList.toggle("on",tool==="text");return}
+  if(wShown!==x.fid){wShown=x.fid;wRange=null;wpage().replaceChildren();setTool("move");t.scrollTop=0;docShow(x)}}
+function wcount(){const t=wpage().innerText;let n=0;try{for(const s of new Intl.Segmenter("th",{granularity:"word"}).segment(t))if(s.isWordLike)n++}catch(e){n=(t.match(/\S+/g)||[]).length}$("#wcount").textContent=n+" คำ"}
+/* คำสั่งจัดรูปแบบ ต้องคืนตำแหน่งเคอร์เซอร์ก่อน เพราะเมนูเลือกจะแย่งโฟกัส */
+const inPage=n=>!!n&&wpage().contains(n);
+document.addEventListener("selectionchange",()=>{const s=getSelection();if(s.rangeCount&&inPage(s.anchorNode)){wRange=s.getRangeAt(0).cloneRange();wstate()}});
+function wfocus(){const p=wpage(),s=getSelection();if(document.activeElement===p&&inPage(s.anchorNode))return;const keep=wRange;p.focus({preventScroll:true});wRange=keep;if(wRange&&inPage(wRange.startContainer)){s.removeAllRanges();s.addRange(wRange)}else if(!inPage(s.anchorNode)){const r=document.createRange();r.selectNodeContents(p.lastElementChild||p);r.collapse(false);s.removeAllRanges();s.addRange(r)}}
+function wcmd(c,v){wfocus();document.execCommand("styleWithCSS",false,c!=="fontSize");document.execCommand(c,false,v);wflat();docChanged();wstate()}
+function wstate(){$$("#wbar [data-cmd]").forEach(b=>{let on=false;if(/^(bold|italic|underline|strikeThrough|subscript|superscript|justifyLeft|justifyCenter|justifyRight|justifyFull|insertUnorderedList|insertOrderedList)$/.test(b.dataset.cmd))try{on=document.queryCommandState(b.dataset.cmd)}catch(e){}b.classList.toggle("on",on)})}
+function fixSize(){if(!wSize)return;wpage().querySelectorAll('font[size="7"]').forEach(f=>{const s=document.createElement("span");s.style.fontSize=wSize+"pt";const sel=getSelection(),had=f.contains(sel.anchorNode),node=sel.anchorNode,off=sel.anchorOffset;s.append(...f.childNodes);
+    s.querySelectorAll("[style]").forEach(n=>n.style.fontSize="");if(f.face)s.style.fontFamily=f.face;f.replaceWith(s);if(had&&node.isConnected)sel.collapse(node,off)})}
+function wsize(pt){wSize=pt;wcmd("fontSize","7");fixSize();docChanged()}
+function wblocks(){const p=wpage(),s=getSelection();if(!s.rangeCount)return[];const r=s.getRangeAt(0),all=[...p.querySelectorAll("p,div,h1,h2,h3,li,td,th")].filter(n=>r.intersectsNode(n));return all.filter(n=>!all.some(m=>m!==n&&n.contains(m)))}
+function wblock(fn){wfocus();if(!wblocks().length)document.execCommand("formatBlock",false,"p");wblocks().forEach(fn);docChanged()}
+function windent(d){wfocus();if(document.queryCommandState("insertUnorderedList")||document.queryCommandState("insertOrderedList"))return wcmd(d>0?"indent":"outdent");
+  wblock(n=>{const v=Math.max(0,(parseFloat(n.style.marginLeft)||0)+d*48);n.style.marginLeft=v?v+"px":""})}
+const whtml=h=>wcmd("insertHTML",h);
+function winsert(node,range){const p=wpage(),r=range||wRange,after=el("p",{},el("br"));let top=r&&inPage(r.startContainer)?r.startContainer:null;
+  if(top===p)top=p.childNodes[r.startOffset-1]||null;else while(top&&top.parentNode!==p)top=top.parentNode;
+  if(top){top.after(node,after);if(top.nodeType===1&&!top.textContent&&!top.querySelector("img,table,hr"))top.remove()}else p.append(node,after);
+  const caret=node.querySelector("td")||after,s=getSelection(),n=document.createRange();p.focus({preventScroll:true});n.setStart(caret,0);n.collapse(true);s.removeAllRanges();s.addRange(n);wRange=n.cloneRange();docChanged()}
+/* รายการที่เบราว์เซอร์สร้างไว้ในย่อหน้า ต้องยกออกมา ไม่งั้นเปิดใหม่แล้วโครงเพี้ยน */
+function wflat(){const s=getSelection(),n=s.anchorNode,o=s.anchorOffset,bad=wpage().querySelectorAll("p>ul,p>ol,p>table");if(!bad.length)return;
+  bad.forEach(l=>{const box=l.parentElement;if(box.tagName==="P")box.replaceWith(...box.childNodes)});if(n&&n.isConnected&&inPage(n))s.collapse(n,Math.min(o,n.nodeType===3?n.length:n.childNodes.length))}
+function wtable(){wfocus();const at_=wRange&&wRange.cloneRange();askText(t=>{const m=t.match(/^\s*(\d{1,2})\s*[x×* ,]\s*(\d{1,2})\s*$/i);if(!m)return alert("พิมพ์ จำนวนแถว x จำนวนคอลัมน์ เช่น 3x4");
+  const r=Math.min(50,+m[1]||1),c=Math.min(10,+m[2]||1),table=el("table",{},el("tbody",{},...Array.from({length:r},()=>el("tr",{},...Array.from({length:c},()=>el("td",{},el("br")))))));setTimeout(()=>winsert(table,at_),0)});$("#atext").placeholder="แถว x คอลัมน์ เช่น 3x4"}
+function wpicture(f){if(!f)return;const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const k=Math.min(1,1200/Math.max(im.naturalWidth,im.naturalHeight)),c=el("canvas",{width:Math.round(im.naturalWidth*k),height:Math.round(im.naturalHeight*k)}),g=c.getContext("2d");
+    g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);whtml('<img src="'+c.toDataURL("image/jpeg",.85)+'">')};im.onerror=()=>{URL.revokeObjectURL(u);alert("เปิดรูปไม่ได้")};im.src=u}
+function wfind(){askText(a=>{if(!a)return;setTimeout(()=>{askText(b=>{let n=0;const w=document.createTreeWalker(wpage(),NodeFilter.SHOW_TEXT),list=[];while(w.nextNode())list.push(w.currentNode);
+      for(const t of list){const parts=t.data.split(a);if(parts.length>1){n+=parts.length-1;t.data=parts.join(b)}}docChanged();setTimeout(()=>alert(n?"แทนที่แล้ว "+n+" แห่ง":"ไม่พบ \""+a+"\""),0)});$("#atext").placeholder="แทนที่ด้วย"},0)});$("#atext").placeholder="ค้นหาคำ"}
+function wthai(){wfocus();const s=getSelection(),r=!s.isCollapsed&&s.getRangeAt(0),w=document.createTreeWalker(wpage(),NodeFilter.SHOW_TEXT),list=[];while(w.nextNode())if(!r||r.intersectsNode(w.currentNode))list.push(w.currentNode);
+  for(const t of list){const a=r&&t===r.startContainer?r.startOffset:0,b=r&&t===r.endContainer?r.endOffset:t.length;t.replaceData(a,b-a,t.data.slice(a,b).replace(/[0-9]/g,d=>"๐๑๒๓๔๕๖๗๘๙"[d]))}docChanged()}
+
+/* ---------- .docx ---------- */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function zipStore(files){const enc=new TextEncoder(),parts=[],dir=[];let off=0;
+  const head=(sig,n)=>{const b=new DataView(new ArrayBuffer(n));b.setUint32(0,sig,true);return b};
+  for(const [name,data] of files){const nm=enc.encode(name),d=typeof data==="string"?enc.encode(data):data;let c=0xFFFFFFFF;for(let i=0;i<d.length;i++)c=CRC[(c^d[i])&255]^(c>>>8);c=(c^0xFFFFFFFF)>>>0;
+    const h=head(0x04034b50,30);h.setUint16(4,20,true);h.setUint16(12,0x21,true);h.setUint32(14,c,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,nm.length,true);parts.push(h.buffer,nm,d);
+    const e=head(0x02014b50,46);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(14,0x21,true);e.setUint32(16,c,true);e.setUint32(20,d.length,true);e.setUint32(24,d.length,true);e.setUint16(28,nm.length,true);e.setUint32(42,off,true);dir.push(e.buffer,nm);off+=30+nm.length+d.length}
+  const size=dir.reduce((n,x)=>n+x.byteLength,0),end=head(0x06054b50,22);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,size,true);end.setUint32(16,off,true);
+  return new Blob([...parts,...dir,end.buffer],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"})}
+const xesc=s=>s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ud800-\udfff\ufffe\uffff]/gu,"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const hex=c=>{const m=String(c).match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/);return!m||m[4]==="0"?"":[1,2,3].map(i=>(+m[i]).toString(16).padStart(2,"0")).join("").toUpperCase()};
+const TEXTW=9071;
+function makeDocx(root){const media=[],nums=[];
+  const marks=el0=>{const o={};for(let n=el0;n&&n!==root;n=n.parentElement){const t=n.tagName,s=n.style,dec=s.textDecorationLine||s.textDecoration||"";
+      if(t==="U"||/underline/.test(dec))o.u=1;if(t==="S"||t==="STRIKE"||/line-through/.test(dec))o.s=1;if(t==="SUB"||s.verticalAlign==="sub")o.v="subscript";if(t==="SUP"||s.verticalAlign==="super")o.v="superscript";
+      if(!o.color&&(s.color||n.getAttribute("color")))o.color=hex(getComputedStyle(n).color);if(!o.bg&&s.backgroundColor)o.bg=hex(getComputedStyle(n).backgroundColor)}return o};
+  const run=(text,parent)=>{const cs=getComputedStyle(parent),m=marks(parent),b=+cs.fontWeight>=600,i=cs.fontStyle==="italic",sz=Math.round(parseFloat(cs.fontSize)*1.5),font=xesc(cs.fontFamily.split(",")[0].replace(/["']/g,"").trim());
+    return (text.match(/[\u0E00-\u0E7F]+(?:[ \t]+[\u0E00-\u0E7F]+)*|[^\u0E00-\u0E7F]+/g)||[]).map(part=>{const th=/[\u0E00-\u0E7F]/.test(part);
+      const pr=`<w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:cs="${font}"/>`+(b?"<w:b/><w:bCs/>":"")+(i?"<w:i/><w:iCs/>":"")+(m.s?"<w:strike/>":"")+(m.color?`<w:color w:val="${m.color}"/>`:"")+`<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/>`+(m.u?'<w:u w:val="single"/>':"")+(m.bg?`<w:shd w:val="clear" w:color="auto" w:fill="${m.bg}"/>`:"")+(m.v?`<w:vertAlign w:val="${m.v}"/>`:"")+(th?'<w:cs/><w:lang w:bidi="th-TH"/>':"");
+      return "<w:r><w:rPr>"+pr+"</w:rPr>"+part.split("\t").map(x=>x?`<w:t xml:space="preserve">${xesc(x.replace(/\u00a0/g," ").replace(/\n/g," "))}</w:t>`:"").join("<w:tab/>")+"</w:r>"}).join("")};
+  const picture=img=>{const m=img.src.match(/^data:image\/(png|jpe?g|gif);base64,(.+)$/i);if(!m)return"";const ext=m[1].toLowerCase()==="jpg"?"jpeg":m[1].toLowerCase(),bin=atob(m[2]),data=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)data[i]=bin.charCodeAt(i);
+    const id=media.push({ext,data}),w=img.clientWidth||img.naturalWidth||300,h=img.clientHeight||img.naturalHeight||200,cx=Math.min(TEXTW*635,Math.round(w*9525)),cy=Math.round(cx*h/w);
+    return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="Picture ${id}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="image${id}.${ext}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="img${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`};
+  const inline=n=>{if(n.nodeType===3)return n.data?run(n.data,n.parentElement):"";if(n.nodeType!==1)return"";if(n.tagName==="BR"){let k=n;while(k.parentElement&&!BLOCK.test(k.parentElement.tagName)&&!k.nextSibling)k=k.parentElement;return k.nextSibling?"<w:r><w:br/></w:r>":""}
+    if(n.tagName==="IMG")return picture(n);return[...n.childNodes].map(inline).join("")};
+  const BLOCK=/^(P|DIV|H1|H2|H3|UL|OL|LI|TABLE|BLOCKQUOTE|HR|TD|TH|TBODY|TR)$/;
+  const para=(box,runs,ctx)=>{const cs=getComputedStyle(box),a=cs.textAlign,jc=a==="center"?"center":a==="right"||a==="end"?"right":a==="justify"?"thaiDistribute":"";
+    let lh="";for(let n=box;n&&n!==root&&!lh;n=n.parentElement)lh=parseFloat(n.style.lineHeight)||"";
+    let ind=(ctx.ind||0)+Math.round((parseFloat(box!==root&&box.style.marginLeft)||0)*15);const head=/^H[123]$/.test(box.tagName)?box.tagName[1]:"";
+    const pr=(head?`<w:pStyle w:val="Heading${head}"/>`:"")+(ctx.num?`<w:numPr><w:ilvl w:val="${ctx.lvl}"/><w:numId w:val="${ctx.num}"/></w:numPr>`:"")+(lh?`<w:spacing w:line="${Math.round(240*lh)}" w:lineRule="auto"/>`:"")+(ind&&!ctx.num?`<w:ind w:left="${ind}"/>`:"")+(jc?`<w:jc w:val="${jc}"/>`:"");
+    return "<w:p>"+(pr?"<w:pPr>"+pr+"</w:pPr>":"")+runs+"</w:p>"};
+  const blocks=(box,ctx)=>{let out="",runs="",used=false;const flush=()=>{if(used&&runs)out+=para(box,runs,ctx);runs="";used=false};
+    for(const n of box.childNodes){const t=n.nodeType===1?n.tagName:"";
+      if(!BLOCK.test(t)){if(n.nodeType===3&&!n.data.trim()&&!runs){continue}runs+=inline(n);used=true;continue}
+      flush();
+      if(t==="HR")out+=n.classList.contains("pb")?'<w:p><w:r><w:br w:type="page"/></w:r></w:p>':'<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="888888"/></w:pBdr></w:pPr></w:p>';
+      else if(t==="UL"||t==="OL"){let c=ctx;if(!ctx.num||(t==="OL")!==ctx.ol){const num=nums.push(t==="OL"?1:0);c={...ctx,num,ol:t==="OL",lvl:ctx.num?Math.min(8,ctx.lvl+1):0}}else c={...ctx,lvl:Math.min(8,ctx.lvl+1)};out+=blocks(n,c)}
+      else if(t==="BLOCKQUOTE")out+=blocks(n,{...ctx,ind:(ctx.ind||0)+720});
+      else if(t==="TABLE"){const rows=[...n.rows],cols=Math.max(1,...rows.map(r=>[...r.cells].reduce((a,c)=>a+c.colSpan,0))),w=Math.floor(TEXTW/cols),line=s=>`<w:${s} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`;
+        out+=`<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${["top","left","bottom","right","insideH","insideV"].map(line).join("")}</w:tblBorders></w:tblPr><w:tblGrid>${`<w:gridCol w:w="${w}"/>`.repeat(cols)}</w:tblGrid>`+
+          rows.map(r=>"<w:tr>"+[...r.cells].map(c=>`<w:tc><w:tcPr><w:tcW w:w="${w*c.colSpan}" w:type="dxa"/>${c.colSpan>1?`<w:gridSpan w:val="${c.colSpan}"/>`:""}</w:tcPr>${blocks(c,{})||"<w:p/>"}</w:tc>`).join("")+"</w:tr>").join("")+"</w:tbl><w:p/>"}
+      else if([...n.childNodes].some(c=>c.nodeType===1&&BLOCK.test(c.tagName)))out+=blocks(n,ctx);
+      else out+=para(n,[...n.childNodes].map(inline).join(""),ctx)}
+    flush();return out};
+  const body=blocks(root,{})||"<w:p/>",W='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"',X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',CT="application/vnd.openxmlformats-officedocument.wordprocessingml.",RT="http://schemas.openxmlformats.org/officeDocument/2006/relationships/",TH="TH Sarabun New";
+  const level=(o,i)=>`<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${o?"thaiNumbers":"bullet"}"/><w:lvlText w:val="${o?"%"+(i+1)+".":i%2?"○":"•"}"/><w:pPr><w:ind w:left="${720*(i+1)}" w:hanging="360"/></w:pPr></w:lvl>`;
+  const style=(n,sz)=>`<w:style w:type="paragraph" w:styleId="Heading${n}"><w:name w:val="heading ${n}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:outlineLvl w:val="${n-1}"/></w:pPr><w:rPr><w:b/><w:bCs/><w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr></w:style>`;
+  return zipStore([["[Content_Types].xml",`${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Override PartName="/word/document.xml" ContentType="${CT}document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${CT}styles+xml"/><Override PartName="/word/numbering.xml" ContentType="${CT}numbering+xml"/><Override PartName="/word/header1.xml" ContentType="${CT}header+xml"/></Types>`],
+    ["_rels/.rels",`${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${RT}officeDocument" Target="word/document.xml"/></Relationships>`],
+    ["word/_rels/document.xml.rels",`${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="st" Type="${RT}styles" Target="styles.xml"/><Relationship Id="nm" Type="${RT}numbering" Target="numbering.xml"/><Relationship Id="hd" Type="${RT}header" Target="header1.xml"/>${media.map((m,i)=>`<Relationship Id="img${i+1}" Type="${RT}image" Target="media/image${i+1}.${m.ext}"/>`).join("")}</Relationships>`],
+    ["word/document.xml",`${X}<w:document ${W} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${body}<w:sectPr><w:headerReference w:type="default" r:id="hd"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1418" w:right="1134" w:bottom="1134" w:left="1701" w:header="709" w:footer="709" w:gutter="0"/><w:pgNumType w:fmt="thaiNumbers"/><w:titlePg/></w:sectPr></w:body></w:document>`],
+    ["word/header1.xml",`${X}<w:hdr ${W}><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:fldSimple w:instr=" PAGE "><w:r><w:t>๑</w:t></w:r></w:fldSimple></w:p></w:hdr>`],
+    ["word/styles.xml",`${X}<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${TH}" w:hAnsi="${TH}" w:eastAsia="${TH}" w:cs="${TH}"/><w:sz w:val="32"/><w:szCs w:val="32"/><w:lang w:val="en-US" w:bidi="th-TH"/></w:rPr></w:rPrDefault><w:pPrDefault/></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>${style(1,40)}${style(2,36)}${style(3,32)}</w:styles>`],
+    ["word/numbering.xml",`${X}<w:numbering ${W}>${[0,1].map(o=>`<w:abstractNum w:abstractNumId="${o}">${[0,1,2,3,4,5,6,7,8].map(i=>level(o,i)).join("")}</w:abstractNum>`).join("")}${nums.map((o,i)=>`<w:num w:numId="${i+1}"><w:abstractNumId w:val="${o}"/>${o?'<w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride>':""}</w:num>`).join("")}</w:numbering>`],
+    ...media.map((m,i)=>[`word/media/image${i+1}.${m.ext}`,m.data])])}
+function saveDocx(){const x=textDoc();if(!x||wpage().classList.contains("wait"))return;docFlush();
+  const name=(x.name.replace(/[\\\/:*?"<>|]+/g," ").trim()||"เอกสาร")+".docx",blob=makeDocx(wpage());
+  /* iPad/iPhone: ใช้แผ่นแชร์ เลือก "บันทึกไปยังไฟล์" ได้ โดยไม่หลุดออกจากแอป */
+  if(!APP&&navigator.maxTouchPoints>1&&navigator.canShare){const file=new File([blob],name,{type:blob.type});if(navigator.canShare({files:[file]}))return void navigator.share({files:[file]}).catch(e=>{if(e.name!=="AbortError")download(name,blob)})}
+  download(name,blob)}
+function wprint(){if(!textDoc())return;const box=el("div",{id:"printbox"});box.innerHTML=wpage().innerHTML;document.body.append(box);document.body.classList.add("printing");
+  const done=()=>{box.remove();document.body.classList.remove("printing")};addEventListener("afterprint",done,{once:true});setTimeout(()=>window.print(),50);setTimeout(done,60000)}
+(()=>{const bar=$("#wbar"),page=wpage(),t=$("#typing");
+  bar.addEventListener("pointerdown",e=>{if(e.target.closest("button"))e.preventDefault()});bar.addEventListener("mousedown",e=>{if(e.target.closest("button"))e.preventDefault()});
+  const acts={docx:saveDocx,print:wprint,table:wtable,image:()=>$("#wimg").click(),break:()=>{wfocus();winsert(el("hr",{className:"pb"}))},find:wfind,thai:wthai,indent:()=>windent(1),outdent:()=>windent(-1)};
+  bar.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||page.classList.contains("wait"))return;if(b.dataset.cmd)wcmd(b.dataset.cmd);else if(acts[b.dataset.w])acts[b.dataset.w]()});
+  $("#wstyle").onchange=e=>{if(e.target.value)wcmd("formatBlock",e.target.value);e.target.value=""};
+  $("#wfont").onchange=e=>{if(e.target.value)wcmd("fontName",e.target.value);e.target.value=""};
+  $("#wsize").onchange=e=>{if(e.target.value)wsize(+e.target.value);e.target.value=""};
+  $("#wline").onchange=e=>{const v=e.target.value;if(v)wblock(n=>n.style.lineHeight=v);e.target.value=""};
+  $("#wcolor").oninput=e=>wcmd("foreColor",e.target.value);$("#wmark").onchange=e=>{wcmd("hiliteColor",e.target.value)};
+  $("#wimg").onchange=e=>{wpicture(e.target.files[0]);e.target.value=""};
+  page.addEventListener("input",()=>{fixSize();docChanged()});
+  page.addEventListener("keydown",e=>{if(e.key==="Tab"){e.preventDefault();document.execCommand("insertText",false,"\t")}
+    else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();saveDocx()}else if(e.key.startsWith("Arrow"))wSize=null});
+  page.addEventListener("pointerdown",()=>wSize=null);
+  page.addEventListener("paste",e=>{const c=e.clipboardData;if(!c)return;const h=c.getData("text/html"),f=[...c.files].find(f=>f.type.startsWith("image/"));
+    if(h){e.preventDefault();whtml(wclean(h))}else if(f){e.preventDefault();wpicture(f)}else{const s=c.getData("text/plain");if(s){e.preventDefault();wcmd("insertText",s)}}});
+  page.addEventListener("drop",e=>e.preventDefault());
+  t.addEventListener("scroll",()=>redraw());
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)docFlush()});addEventListener("pagehide",docFlush);
+  try{document.execCommand("defaultParagraphSeparator",false,"p")}catch(e){}})();
 let deckWords=[],wi=0,flashT=0;
 function openCards(x){endNames();editing=x;$("#cname").textContent=x.name;$("#cwords").value=(x.words||[]).join("\n");cview("cedit");$("#cemo").checked=x.emo!==false;$("#cfx").checked=x.fx!==false;$("#cards").showModal()}
 $("#cwords").oninput=e=>{if(editing){editing.words=e.target.value.split("\n").map(t=>t.trim().slice(0,80)).filter(Boolean).slice(0,200);editing.t=Date.now();navKeep()}};
@@ -2214,7 +2363,7 @@ $("#viewmenu").onclick=e=>{const b=e.target.closest("button");if(!b)return;$("#v
   else if(b.dataset.v==="pick"){if(view==="web")view="docs";chosen=new Set()}else setPref("xstage-lib-list",b.dataset.v==="list"?"1":"0");libRender()};
 async function removeDocs(ids){
   for(const g of new Set((N.lib||[]).filter(x=>ids.includes(x.fid)).map(x=>x.g)))touchFolder(g);
-  for(const id of ids){N.lib=(N.lib||[]).filter(x=>x.fid!==id);N.fav=N.fav.filter(y=>y.fid!==id);fstore("readwrite",st=>st.delete(id)).catch(()=>{});inkStore("readwrite",st=>st.delete(id)).catch(()=>{})}navKeep();navRender()}
+  for(const id of ids){N.lib=(N.lib||[]).filter(x=>x.fid!==id);N.fav=N.fav.filter(y=>y.fid!==id);fstore("readwrite",st=>st.delete(id)).catch(()=>{});inkStore("readwrite",st=>st.delete(id)).catch(()=>{});inkStore("readwrite",st=>st.delete("doc:"+id)).catch(()=>{})}navKeep();navRender()}
 $("#selact").onclick=e=>{const b=e.target.closest("[data-act]");if(!b||!chosen)return;const a=b.dataset.act,items=(N.lib||[]).filter(x=>chosen.has(x.fid));
   if(a==="done"){chosen=null;return libRender()}
   if(a==="all"){$$("#lgrid .card[data-fid]").forEach(c=>chosen.add(c.dataset.fid));return libRender()}
@@ -2334,7 +2483,7 @@ function dropTab(i){const t=tabs[i];if(!t)return;
 $("#tadd").onclick=newTab;
 /* เครื่องมือใน ⋯ ปิดไว้เป็นค่าเริ่มต้น เปิดเมื่อจะใช้ */
 $("#side").hidden=true;fit();
-addEventListener("focusout",()=>setTimeout(()=>{if(!document.activeElement||!document.activeElement.matches("input,textarea,select"))scrollTo(0,0)},100));
+addEventListener("focusout",()=>setTimeout(()=>{if(!document.activeElement||!document.activeElement.matches("input,textarea,select,[contenteditable]"))scrollTo(0,0)},100));
 /* แอป Windows: ถ่ายภาพหน้าเว็บจริงเก็บไว้ในเครื่องเป็นปก */
 if(APP){const v=$("#web");v.addEventListener("did-stop-loading",()=>setTimeout(async()=>{try{if(v.hidden||!$("#lib").hidden)return;
     const x=N.fav.find(y=>y.url===v.getURL()&&!y.th);if(!x)return;const im=new Image();im.src=(await v.capturePage()).toDataURL();await im.decode();
@@ -2568,12 +2717,13 @@ function keepRoom(v){let name=(v.name+" (อีกชุด)").slice(0,30),n=2;w
 
 /* เอกสารที่กำลังเปิดอยู่บนจอ รอซิงก์ลายเส้นหลังปิด เพื่อไม่ให้กระดานเปลี่ยนใต้มือ */
 const entryId=e=>e?e.doc||(e.f&&!Array.isArray(e.f)?fileId(e.f):null):null;
-async function refreshOpen(id){const lists=[trail,...tabs.filter((t,i)=>i!==at).map(t=>t.trail)];
+async function refreshOpen(id){if(id.startsWith("doc:")){const d=textDoc();if(d&&d.fid===id.slice(4))await docShow(d);return}const lists=[trail,...tabs.filter((t,i)=>i!==at).map(t=>t.trail)];
   for(const list of lists)for(const e of list||[])if(entryId(e)===id&&e!==trail[ti]){e.pages=await inkLoad(id)||[{s:[],r:[]}];e.pi=Math.min(e.pi||0,e.pages.length-1)}}
 const inkHash=new Map();
-async function inkLocal(id){const rec=await inkStore("readonly",st=>st.get(id));if(!rec)return;
+async function inkLocal(id){if(id.startsWith("doc:"))await docFlush();const rec=await inkStore("readonly",st=>st.get(id));if(!rec)return;
   let c=inkHash.get(id);if(!c||c.t!==rec.t){c={t:rec.t,h:await sha({order:rec.order,pages:rec.pages})};inkHash.set(id,c)}return{rec,h:c.h}}
-async function copyDoc(id,rec){const x=(N.lib||[]).find(y=>y.fid===id);if(!x)return;const nid=id+"~"+Date.now();
+async function copyDoc(id,rec){if(id.startsWith("doc:")){const d=(N.lib||[]).find(y=>y.fid===id.slice(4));if(!d)return;const nid="own:"+Date.now()+Math.random().toString(36).slice(2,6),v=rec.pages[0];
+    await docPut(nid,v);N.lib.unshift({...d,fid:nid,name:d.name+" (อีกชุด)",text:v.text,rev:v.rev,t:Date.now()});return}const x=(N.lib||[]).find(y=>y.fid===id);if(!x)return;const nid=id+"~"+Date.now();
   const file=await fstore("readonly",st=>st.get(id));if(file)await fstore("readwrite",st=>st.put({...file,id:nid}));
   await inkStore("readwrite",st=>st.put({...rec,id:nid}));N.lib.unshift({...x,fid:nid,name:x.name+" (อีกชุด)",t:Date.now()})}
 
@@ -2614,7 +2764,7 @@ async function syncRun(){
   /* รอบสอง: ไฟล์ต้นฉบับและลายเส้นของเอกสารที่ยังอยู่ */
   const owners=new Set([...(N.lib||[]).filter(x=>!x.kind).map(x=>x.fid),...N.fav.filter(x=>x.fid).map(x=>x.fid)]);
   /* สมุดโน้ต สมุดบันทึก และเอกสารข้อความ ไม่มีไฟล์ต้นฉบับ แต่มีลายเส้นที่ต้องซิงก์ */
-  const inkOwners=new Set([...owners,...(N.lib||[]).filter(x=>["note","white","text"].includes(x.kind)).map(x=>x.fid)]);
+  const inkOwners=new Set([...owners,...(N.lib||[]).filter(x=>["note","white","text"].includes(x.kind)).map(x=>x.fid),...(N.lib||[]).filter(x=>x.kind==="text").map(x=>"doc:"+x.fid)]);
   const stored=new Set(await fstore("readonly",st=>st.getAllKeys()));
   for(const id of owners)await each("file:"+id,async()=>{const k="file:"+id,r=remote.get(k),here=stored.has(id);
     if(here){if(r&&r.h!==null){set(k,"1");return}const rec=await fstore("readonly",st=>st.get(id));if(stSize(rec)>FMAX)return;
