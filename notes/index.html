@@ -265,7 +265,9 @@ img{-webkit-user-drag:none}
 #fprev{width:128px;height:112px;margin:6px auto 12px}#fcolors input[type=color]{width:40px;height:40px;padding:2px;border:1px solid var(--line);border-radius:50%;background:none}
 #lsel[aria-pressed="true"]{background:var(--brand);color:#fff}
 @media(max-width:480px){#lmain header{gap:6px}#ltitle{font-size:1.25rem;margin:0 auto 0 0}#lnew{padding:0 12px}#lsel,#lmode,#lcloud,#lclose{min-width:40px;width:40px;padding:0;flex:none}}
-#top{display:none!important}
+#top:not(.show){display:none!important}#tabs{order:-2}#top{order:-1}#top .brand{display:none}
+#tabs #mlib,#tabs #murl{min-width:40px;min-height:32px;padding:0 8px;justify-content:center}
+#tabs #murl{flex:none;align-self:center;margin-right:4px;background:#ffffff1f;border-color:transparent;color:#fff}#tabs #murl.on{background:var(--gold);color:var(--navy)}
 #tabs #tLeft{flex:none;align-self:center;min-width:40px;min-height:32px;padding:0 8px;justify-content:center;background:#ffffff1f;border-color:transparent;color:#fff}
 #tabs #tLeft{margin-right:4px}#tabs #tLeft.on{background:var(--gold);color:var(--navy)}
 #tabs{padding-top:5px}
@@ -284,7 +286,7 @@ img{-webkit-user-drag:none}
   <input type="file" id="pick" multiple hidden accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.html,.htm,image/*,audio/*,video/*">
   <span id="nav"><button id="back" aria-label="ย้อนกลับ" title="ย้อนกลับ" disabled>←</button><button id="fwd" aria-label="ไปข้างหน้า" title="ไปข้างหน้า" disabled>→</button><button id="reload" aria-label="โหลดใหม่" title="โหลดใหม่" hidden>⟳</button></span>
 </header>
-<nav id="tabs" aria-label="แท็บ"><button id="tLeft" class="on" title="ซ่อน/แสดงแถบเครื่องมือซ้าย" aria-label="ซ่อน/แสดงแถบเครื่องมือซ้าย"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button><button type="button" id="mlib" title="คลังเอกสาร" aria-label="คลังเอกสาร"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg><span>คลัง</span></button><div id="tablist" role="tablist"></div><button type="button" id="tadd" title="แท็บใหม่" aria-label="แท็บใหม่">+</button></nav>
+<nav id="tabs" aria-label="แท็บ"><button id="tLeft" class="on" title="ซ่อน/แสดงแถบเครื่องมือซ้าย" aria-label="ซ่อน/แสดงแถบเครื่องมือซ้าย"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button><button type="button" id="mlib" title="คลังเอกสาร" aria-label="คลังเอกสาร"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg></button><button type="button" id="murl" title="เปิด/ปิดแถบ URL" aria-label="เปิด/ปิดแถบ URL" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></button><div id="tablist" role="tablist"></div><button type="button" id="tadd" title="แท็บใหม่" aria-label="แท็บใหม่">+</button></nav>
   <nav id="tools" aria-label="เครื่องมือเขียน">
     <b class="tg">เขียน</b>
     <button data-tool="move" title="เลื่อน/กด"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6 1.5L10 19z"/></svg><span>เลื่อน/กด</span></button>
@@ -412,7 +414,7 @@ img{-webkit-user-drag:none}
 <dialog id="mrg"><form method="dialog"><h3 id="mrgtitle"></h3><ol id="mrglist"></ol><div class="row"><button class="primary" value="keep">รวม เก็บต้นฉบับไว้</button><button value="drop">รวม แล้วลบต้นฉบับ</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.25.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.26.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และประวัติ เก็บในเครื่องนี้เท่านั้น<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -953,9 +955,9 @@ window.__remote=m=>{const a=m&&m.a,R=$("#stage").getBoundingClientRect();
 if(window.xstage){$("#upd").hidden=false;$("#upd").onclick=()=>{$("#about").close();window.xstage.checkUpdate()}}
 /* กลับหน้าจอเริ่มต้น: ไม่แตะรายชื่อ คะแนน ประวัติ และรายการโปรด */
 $("#rscreen").onclick=()=>{if(!confirm("รีเซ็ตหน้าจอ? ลายเส้นทั้งหมดจะถูกล้าง (คะแนนและรายชื่อยังอยู่)"))return;
-  $("#tools").hidden=$("#opts").hidden=false;$("#tLeft").classList.add("on");side.hidden=false;side.classList.remove("wide");$("#wide").classList.remove("on");
+  $("#tools").hidden=$("#opts").hidden=false;$("#tLeft").classList.add("on");side.classList.remove("wide");$("#wide").classList.remove("on");
   while(tabs.length>1)closeTab(tabs.length-1);$("#show").click();$("#url").value="";open("board");pages=[{s:[],r:[]}];pi=0;trail=[{v:"board"}];ti=0;navState();
-  setTool("move");showDraw(true);$("#treset").click();$('[data-tab="spin"]').click();redraw()};
+  setTool("move");showDraw(true);$("#treset").click();$('[data-tab="spin"]').click();side.hidden=true;fit();redraw()};
 $("#tLeft").onclick=e=>{const t=$("#tools");t.hidden=!t.hidden;$("#opts").hidden=t.hidden;e.currentTarget.classList.toggle("on",!t.hidden);fit()};
 function showDraw(v){cv.hidden=!v;$("#tDraw").classList.toggle("on",v);if(v)fit()}
 $("#tDraw").onclick=()=>showDraw(cv.hidden);
@@ -1465,8 +1467,8 @@ function closeTab(i){const t=tabs[i];if(!t)return;
   if(i===at){const next=i?i-1:1;stash();showTab(next)}
   t.web.remove();tabs.splice(i,1);if(at>i)at--;drawTabs()}
 $("#tadd").onclick=newTab;
-/* จอมือถือ: เริ่มด้วยพื้นที่กระดานเต็ม กดปุ่มแผงมุมขวาบนเมื่อจะใช้วงล้อหรือคะแนน */
-if(matchMedia("(max-width:600px)").matches){$("#side").hidden=true;fit()}
+/* เครื่องมือใน ⋯ ปิดไว้เป็นค่าเริ่มต้น เปิดเมื่อจะใช้ */
+$("#side").hidden=true;fit();
 addEventListener("focusout",()=>setTimeout(()=>{if(!document.activeElement||!document.activeElement.matches("input,textarea,select"))scrollTo(0,0)},100));
 /* แอป Windows: ถ่ายภาพหน้าเว็บจริงเก็บไว้ในเครื่องเป็นปก */
 if(APP){const v=$("#web");v.addEventListener("did-stop-loading",()=>setTimeout(async()=>{try{if(v.hidden||!$("#lib").hidden)return;
@@ -1474,6 +1476,10 @@ if(APP){const v=$("#web");v.addEventListener("did-stop-loading",()=>setTimeout(a
     const c=el("canvas",{width:200,height:260}),k=Math.max(200/im.naturalWidth,260/im.naturalHeight);c.getContext("2d").drawImage(im,(200-im.naturalWidth*k)/2,0,im.naturalWidth*k,im.naturalHeight*k);x.th=c.toDataURL("image/jpeg",.7);navKeep()}catch(e){console.warn(e)}},1500))}
 roomList();setup();render();wheel();dots();setTool("move");applyPaper();fixInk();open("board");
 $("#mlib").onclick(); /* หน้าแรกคือคลัง */
+/* แถบ URL ซ่อนไว้ กดปุ่มลูกโลกเพื่อเปิด/ปิด และจำค่าไว้ */
+function urlBar(on){$("#top").classList.toggle("show",on);$("#murl").classList.toggle("on",on);$("#murl").setAttribute("aria-pressed",String(on));if(!on)hideSug();fit()}
+$("#murl").onclick=()=>{const on=!$("#top").classList.contains("show");setPref("xstage-urlbar",on?"1":"0");urlBar(on)};
+urlBar(pref("xstage-urlbar","0")==="1");
 </script>
 </body>
 </html>
