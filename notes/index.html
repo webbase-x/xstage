@@ -89,6 +89,8 @@ input[type=color]{width:34px;height:34px;border:0;padding:0;background:none}
 #pno{min-width:2.8em;text-align:center;color:var(--mute)}
 
 #viewer{overflow:auto;background:#e9edf5;padding:16px}
+#typing{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;margin:0;border:0;border-radius:0;outline:0;resize:none;background:transparent;padding:0 24px 40vh;font-family:Sarabun,Tahoma,sans-serif;font-size:20px;overflow:auto}
+#tbig{position:absolute;top:8px;right:8px;z-index:3;min-width:44px;min-height:40px;border:1px solid var(--line);border-radius:10px;background:#fff;color:#17213a;font-weight:700}
 #viewer.deck{overflow:hidden;padding:0;touch-action:none}
 #viewer.deck>*{position:absolute;margin:0;max-width:none}
 #center.deck.thumbs #stage{margin-left:128px}
@@ -251,8 +253,8 @@ body.clean #tools,body.clean #opts{display:none}
 #lgrid.list{display:flex;flex-direction:column;gap:0}#lgrid.list .card{flex-direction:row;text-align:left;gap:14px;padding:8px 0;border-bottom:1px solid var(--line)}
 #lgrid.list .card .cover,#lgrid.list .card .cover.folder{width:52px;height:64px;margin:0;flex:none;font-size:.8rem}#lgrid.list .card .cover.folder{height:48px;margin:8px 0}#lgrid.list .cname{flex:1}#lgrid.list .card .cstar,#lgrid.list .card .cmore{position:static;box-shadow:none;order:5;flex:none}
 .card .cover.note{display:flex;flex-direction:column;background:repeating-linear-gradient(#fff 0 15px,#dbe3f4 15px 16px);color:var(--brand)}
-#tdoc,#cards{width:min(900px,96vw);max-height:94vh}#tbody,#cwords{width:100%;box-sizing:border-box;min-height:48vh;font-size:1.15rem;line-height:1.7;padding:12px;border:1px solid var(--line);border-radius:12px;resize:vertical}#tbody.big{font-size:2rem!important}
-#tdoc h3,#cards h3,#rec h3{margin-top:0;text-align:center}#cword{min-height:40vh;display:flex;align-items:center;justify-content:center;text-align:center;font-size:clamp(3rem,13vw,8rem);font-weight:800;word-break:break-word}#ccount{text-align:center;color:var(--mute)}
+#cards{width:min(900px,96vw);max-height:94vh}#cwords{width:100%;box-sizing:border-box;min-height:48vh;font-size:1.15rem;line-height:1.7;padding:12px;border:1px solid var(--line);border-radius:12px;resize:vertical}#tbody.big{font-size:2rem!important}
+#cards h3,#rec h3{margin-top:0;text-align:center}#cword{min-height:40vh;display:flex;align-items:center;justify-content:center;text-align:center;font-size:clamp(3rem,13vw,8rem);font-weight:800;word-break:break-word}#ccount{text-align:center;color:var(--mute)}
 #rec{width:min(410px,calc(100vw - 24px));min-width:0;max-height:calc(100dvh - 24px);overflow:auto;padding-inline:clamp(16px,5vw,26px)}
 #rec h3{font-size:1.2rem;margin-bottom:4px}
 #rtime{font-size:2.4rem;font-weight:800;text-align:center;margin:4px 0 14px;font-variant-numeric:tabular-nums}
@@ -433,7 +435,7 @@ dialog button.dx,#cloud .chead button.dx{position:absolute;top:8px;right:8px;wid
 dialog .dxhide{display:none!important}
 input.iname{width:100%;max-width:100%;height:auto;min-height:36px;box-sizing:border-box;padding:4px 8px;font-size:16px!important;font-weight:700;text-align:center;border-radius:8px;background:var(--card);color:var(--ink);-webkit-user-select:text;user-select:text}
 .tab input.iname{flex:1;min-width:0;text-align:left}
-#tname,#cname,.card .cname{cursor:text}#tname::after,#cname::after{content:" ✎";color:var(--mute);font-size:.85em}
+#cname,.card .cname{cursor:text}#cname::after{content:" ✎";color:var(--mute);font-size:.85em}
 </style>
 </head>
 <body>
@@ -486,7 +488,7 @@ input.iname{width:100%;max-width:100%;height:auto;min-height:36px;box-sizing:bor
   <div id="center">
     <div id="thumbs" aria-label="เลือกหน้า"><div id="thead"><select id="tsort" aria-label="เรียงหน้า"><option value="">เรียง…</option><option value="import">ลำดับนำเข้า</option><option value="name">ตามชื่อ</option></select><button type="button" id="tfold" title="ยุบแถบ" aria-label="ยุบแถบ">«</button></div><div id="tlist"></div></div>
   <button type="button" id="tthumbs">☰ หน้า</button>
-  <section id="stage"><div id="zoomer"><div id="bg"></div><iframe id="web" title="เนื้อหา" allow="autoplay; fullscreen; encrypted-media; picture-in-picture"></iframe><div id="viewer" hidden></div><canvas id="cv"></canvas><div id="ecur" hidden></div></div><div id="ptoast" role="status" hidden></div><div id="drop" hidden>วางไฟล์ที่นี่เพื่อเปิด</div></section>
+  <section id="stage"><div id="zoomer"><div id="bg"></div><iframe id="web" title="เนื้อหา" allow="autoplay; fullscreen; encrypted-media; picture-in-picture"></iframe><div id="viewer" hidden></div><textarea id="typing" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ" maxlength="100000" hidden></textarea><canvas id="cv"></canvas><div id="ecur" hidden></div></div><button type="button" id="tbig" title="ตัวใหญ่ / เล็ก" hidden>ก±</button><div id="ptoast" role="status" hidden></div><div id="drop" hidden>วางไฟล์ที่นี่เพื่อเปิด</div></section>
   <div id="zoombar" role="group" aria-label="ย่อขยาย"><button id="zout" aria-label="ย่อ">−</button><button id="zval" title="กลับเป็น 100%">100%</button><button id="zin" aria-label="ขยาย">+</button></div>
   </div>
   <aside id="side">
@@ -563,7 +565,6 @@ input.iname{width:100%;max-width:100%;height:auto;min-height:36px;box-sizing:bor
 <dialog id="mv"><form method="dialog"><h3>จัดการ / ย้ายไปโฟลเดอร์</h3><div class="row" id="mvlist"></div><div class="row"><input type="text" id="mvnew" aria-label="ชื่อโฟลเดอร์ใหม่" placeholder="ชื่อโฟลเดอร์ใหม่" autocomplete="off" maxlength="40"></div><div class="row"><button class="primary" value="new">สร้างโฟลเดอร์และย้าย</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="qclose"><form method="dialog"><h3>ยังไม่ได้บันทึกสมุดบันทึก</h3><p>ปิดแท็บนี้แล้วลายเส้นที่ยังไม่บันทึกจะหาย</p>
   <div class="row"><button class="primary" value="save">บันทึก</button><button value="drop">ปิดโดยไม่บันทึก</button><button value="no">ยกเลิก</button></div></form></dialog>
-<dialog id="tdoc"><h3 id="tname"></h3><textarea id="tbody" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ"></textarea><div class="row"><button type="button" id="tbig">ตัวใหญ่ / เล็ก</button><button type="button" class="primary" data-close>เสร็จ</button></div></dialog>
 <dialog id="cards"><h3 id="cname"></h3><div id="cedit"><textarea id="cwords" placeholder="พิมพ์บรรทัดละ 1 คำ" aria-label="รายการคำ"></textarea><div class="copts"><label><input type="checkbox" id="cemo"> อิโมจิ/รูปตามคำ</label><label><input type="checkbox" id="cfx"> เสียงและลูกเล่น</label><button type="button" id="cchoose">🖼 เลือกอิโมจิ/รูป</button></div><div class="row"><button type="button" class="primary" id="cplay">▶ เริ่มเล่น</button><button type="button" data-close>เสร็จ</button></div></div>
   <div id="clist" hidden><div id="cpairs"></div><div class="row"><button type="button" class="primary" id="clback">เสร็จ</button></div></div>
   <div id="cpick" hidden><h3 id="cpword"></h3><div id="cacts"><button type="button" id="cnone">ไม่ใช้</button><button type="button" id="cauto">อัตโนมัติ</button><button type="button" id="cphoto">เลือกจากรูป</button></div><input type="file" id="cfile" accept="image/*" hidden><input type="text" id="ctype" placeholder="หรือพิมพ์อิโมจิจากคีย์บอร์ด แล้วกด Enter" aria-label="พิมพ์อิโมจิ" enterkeyhint="done"><div id="ctabs"></div><div id="cgrid"></div><div class="row"><button type="button" id="cpback">ย้อนกลับ</button></div></div>
@@ -608,7 +609,7 @@ input.iname{width:100%;max-width:100%;height:auto;min-height:36px;box-sizing:bor
 </dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.68.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.69.0</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
@@ -858,7 +859,7 @@ function eraserAt(e){if(tool!=="erase"||cv.hidden)return void(ecur.hidden=true);
 ["pointerdown","pointermove","pointerenter"].forEach(t=>cv.addEventListener(t,eraserAt));
 ["pointerleave","pointercancel"].forEach(t=>cv.addEventListener(t,()=>ecur.hidden=true));
 cv.addEventListener("pointerup",e=>{if(e.pointerType!=="mouse")ecur.hidden=true});
-function setTool(t){ecur.hidden=true;if(t!=="lasso"&&sel){unpick();redraw()}tool=t;if(TS[t]){color=TS[t].c;$("#size").value=TS[t].w;marks()}$$("[data-tool]").forEach(b=>b.classList.toggle("on",b.dataset.tool===t));cv.classList.toggle("pass",t==="move");cv.style.cursor=t==="erase"?"none":"";sizeView();showOpts()}
+function setTool(t){ecur.hidden=true;const ty=$("#typing");if(!ty.hidden){if(t==="text"){t="move";ty.focus()}else if(t!=="move")ty.blur()}if(t!=="lasso"&&sel){unpick();redraw()}tool=t;if(TS[t]){color=TS[t].c;$("#size").value=TS[t].w;marks()}$$("[data-tool]").forEach(b=>b.classList.toggle("on",b.dataset.tool===t));cv.classList.toggle("pass",t==="move");cv.style.cursor=t==="erase"?"none":"";sizeView();showOpts()}
 $$("#tools [data-tool]").forEach(b=>b.onclick=()=>{setTool(b.dataset.tool);showDraw(true)});
 ["#e5322d","#111111","#1457d9","#168a45","#f59f00","#9333ea","#ffffff"].forEach(c=>{const b=el("button",{className:"sw",ariaLabel:"สี "+c});b.style.background=c;b.dataset.c=c;b.onclick=()=>setColor(c);$("#colors").append(b)});
 function setColor(c){if(tool==="move"||tool==="erase")setTool("pen");color=c;TS[tool].c=c;toolKeep();userSet("tools");marks();dots();sizeView()}
@@ -874,8 +875,8 @@ $("#clear").onclick=()=>{
   if(onBoard()&&pages.length>1){const d=$("#pdel");d.returnValue="";$("#pdwhat").textContent="หน้า "+(pi+1)+" จาก "+pages.length;$("#pdwipe").disabled=!page().s.length;return d.showModal()}
   if(page().s.length&&confirm("ล้างลายเส้นหน้านี้ทั้งหมด? (กดย้อนกลับเพื่อคืนได้)"))wipe()};
 $("#pdel").onclose=()=>{const v=$("#pdel").returnValue;if(v==="wipe")wipe();
-  if(v==="del"&&pages.length>1){unpick();live=rlive=null;pages.splice(pi,1);pi=Math.min(pi,pages.length-1);inkSoon();redraw()}};
-const turned=d=>{[cv,$("#bg")].forEach(n=>n.animate&&n.animate([{translate:d*100+"% 0"},{translate:"0 0"}],{duration:220,easing:"ease-out"}));toast("หน้า "+(pi+1)+" / "+pages.length)};
+  if(v==="del"&&pages.length>1){unpick();live=rlive=null;pages.splice(pi,1);pi=Math.min(pi,pages.length-1);inkSoon();redraw();typer()}};
+const turned=d=>{typer();[cv,$("#bg")].forEach(n=>n.animate&&n.animate([{translate:d*100+"% 0"},{translate:"0 0"}],{duration:220,easing:"ease-out"}));toast("หน้า "+(pi+1)+" / "+pages.length)};
 $("#prev").onclick=()=>{if(deck)return goSlide(pi-1);if(pi){pi--;redraw();turned(-1)}};
 $("#next").onclick=()=>{if(deck)return goSlide(pi+1);if(pi===pages.length-1)pages.push({s:[],r:[]});pi++;redraw();turned(1)};
 function download(name,blob){const a=el("a",{href:URL.createObjectURL(blob),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
@@ -883,6 +884,8 @@ $("#save").onclick=async()=>{const o=el("canvas",{width:cv.width,height:cv.heigh
   if(APP&&current){try{const im=new Image();im.src=(await $("#web").capturePage()).toDataURL();await im.decode();c.drawImage(im,0,0,o.width,o.height)}catch(e){}}
   if(!$("#viewer").hidden){const R=cv.getBoundingClientRect(),d=cv.width/R.width;c.fillStyle="#e9edf5";c.fillRect(0,0,o.width,o.height);
     $$("#viewer canvas,#viewer img,#viewer video").forEach(m=>{const r=m.getBoundingClientRect();try{c.drawImage(m,(r.left-R.left)*d,(r.top-R.top)*d,r.width*d,r.height*d)}catch(e){}})}
+  const ty=$("#typing");if(!ty.hidden){const k=o.width/ty.clientWidth,cs=getComputedStyle(ty),fs=parseFloat(cs.fontSize),lh=parseFloat(cs.lineHeight)||fs*1.7,max=ty.clientWidth-48;c.save();c.scale(k,k);c.font=fs+"px Sarabun,Tahoma,sans-serif";c.fillStyle=cs.color;c.textBaseline="middle";
+    let y=lh/2-ty.scrollTop;for(const line of ty.value.split("\n")){let row="";for(const ch of line){if(row&&c.measureText(row+ch).width>max&&!/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/.test(ch)){c.fillText(row,24,y);y+=lh;row=""}row+=ch}c.fillText(row,24,y);y+=lh}c.restore()}
   c.drawImage(cv,0,0);o.toBlob(b=>download("board-"+(pi+1)+".png",b))};
 
 /* กระดาษ: แบบ สี ขนาดช่อง — วาดเป็นลายกระเบื้องใช้ทั้งบนจอและในภาพที่บันทึก */
@@ -908,7 +911,7 @@ function paperTile(pat,col,k,d){
   return{canvas:o,size:o.width/S_}}
 function applyPaper(){const d=devicePixelRatio||1,t=paperTile(P.pat,P.col,P.size,d),b=$("#bg");b.style.background=`url(${t.canvas.toDataURL()}) 0 0/${t.size}px ${t.size}px`}
 function fixInk(){const dk=darkPaper(P.col);for(const k of ["pen","line","text","rect","oval"]){if(dk&&TS[k].c==="#111111")TS[k].c="#ffffff";else if(!dk&&TS[k].c==="#ffffff")TS[k].c="#111111"}if(TS[tool]){color=TS[tool].c;marks()}toolKeep();dots()}
-function setPaper(x){Object.assign(P,x);try{localStorage.setItem(PKEY,JSON.stringify(P))}catch(e){}userSet("paper");applyPaper();fixInk();drawPmenu();if($("#web").hidden===false||!$("#viewer").hidden){$("#url").value="";open("board")}}
+function setPaper(x){Object.assign(P,x);try{localStorage.setItem(PKEY,JSON.stringify(P))}catch(e){}userSet("paper");applyPaper();fixInk();typer();drawPmenu();if($("#web").hidden===false||!$("#viewer").hidden){$("#url").value="";open("board")}}
 function drawPmenu(){
   $("#pats").replaceChildren(...PATS.map(([id,name])=>{const i=el("i"),t=paperTile(id,P.col,.45,1);i.style.background=`url(${t.canvas.toDataURL()}) 0 0/${t.size}px ${t.size}px`;return el("button",{type:"button",className:P.pat===id?"on":"",onclick:()=>setPaper({pat:id})},i,name)}));
   $("#pcols").replaceChildren(...PCOLS.map(([v,name])=>{const b=el("button",{type:"button",className:"sw"+(P.col===v?" on":""),title:name,ariaLabel:"สีกระดาษ "+name,onclick:()=>setPaper({col:v})});b.style.background=v;return b}));
@@ -1067,7 +1070,7 @@ $("#tthumbs").onclick=()=>{center.classList.toggle("thumbs");fit()};
 /* ปัดซ้ายขวา: ใช้ได้ในโหมดเลื่อน/กด หรือปัดด้วยนิ้วเมื่อเขียนด้วย Apple Pencil */
 let swipe=null;
 const onBoard=()=>$("#web").hidden&&viewer.hidden&&!$("#bg").hidden;
-$("#stage").addEventListener("pointerdown",e=>{swipe=(deck||onBoard())&&Z<=1&&e.isPrimary&&(tool==="move"||e.pointerType==="touch"&&!fingerDraws())?{id:e.pointerId,x:e.clientX,y:e.clientY,t:Date.now()}:null});
+$("#stage").addEventListener("pointerdown",e=>{swipe=e.target.id!=="typing"&&(deck||onBoard())&&Z<=1&&e.isPrimary&&(tool==="move"||e.pointerType==="touch"&&!fingerDraws())?{id:e.pointerId,x:e.clientX,y:e.clientY,t:Date.now()}:null});
 $("#stage").addEventListener("pointerup",e=>{const w=swipe;swipe=null;if(!w||e.pointerId!==w.id)return;const dx=e.clientX-w.x,dy=e.clientY-w.y;
   if(Math.abs(dx)>60&&Math.abs(dx)>1.5*Math.abs(dy)&&Date.now()-w.t<900)$(dx<0?"#next":"#prev").click()});
 addEventListener("keydown",e=>{if(!deck||e.target.closest("input,textarea,select")||$("dialog[open]"))return;
@@ -2013,18 +2016,24 @@ function libRender(){
 const stampName=t=>t+" "+new Date().toLocaleString("th-TH",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
 function newEntry(kind,name,extra){const x={fid:"own:"+Date.now()+Math.random().toString(36).slice(2,6),kind,name:name.slice(0,100),t:Date.now(),c:Date.now(),...(view==="docs"&&folder?{g:folder}:{}),...extra};touchFolder(x.g);N.lib=N.lib||[];N.lib.unshift(x);navKeep();return x}
 async function openEntry(x){
-  if(x.kind==="text")return openText(x);if(x.kind==="cards")return openCards(x);
+  if(x.kind==="cards")return openCards(x);
   const found=tabs.findIndex((t,i)=>{const e=i===at?trail[ti]:t.trail[t.ti];return e&&e.doc===x.fid});
   if(found>=0){$("#lib").hidden=true;return switchTab(found)}
   const saved=await inkLoad(x.fid);
-  intoTab(()=>{if(x.paper){Object.assign(P,x.paper);applyPaper();fixInk()}$("#url").value="";open("board");pages=saved||[{s:[],r:[]}];pi=0;
+  intoTab(()=>{const paper=x.paper||(x.kind==="text"?{pat:"lines",col:"#ffffff",size:1}:null);if(paper){Object.assign(P,paper);applyPaper();fixInk()}$("#url").value="";open("board");pages=saved||[{s:[],r:[]}];pi=0;
     Object.assign(trail[ti],{doc:x.fid,name:x.name,pages,pi});setTool("pen");showDraw(true);redraw();drawTabs()})}
 let editing=null;
 function retitle(n){const x=editing;if(x)inlineName(n,t=>{x.name=t;x.t=Date.now();navKeep();libRender()},x.name)}
-$("#tname").onclick=e=>retitle(e.currentTarget);$("#cname").onclick=e=>retitle(e.currentTarget);
-function openText(x){endNames();editing=x;$("#tname").textContent=x.name;$("#tbody").value=x.text||"";$("#tdoc").showModal()}
-$("#tbody").oninput=e=>{if(editing){editing.text=e.target.value.slice(0,100000);editing.t=Date.now();navKeep()}};
-$("#tbig").onclick=()=>$("#tbody").classList.toggle("big");
+$("#cname").onclick=e=>retitle(e.currentTarget);
+/* เอกสารข้อความ: พิมพ์ลงบนหน้าจดโน้ต (หน้า 1) แล้วเขียนปากกาทับได้ */
+const textDoc=()=>{const e=trail[ti];return e&&e.doc&&!e.f&&(N.lib||[]).find(x=>x.fid===e.doc&&x.kind==="text")||null};
+function typer(){const t=$("#typing"),x=$("#viewer").hidden&&$("#web").hidden&&pi===0?textDoc():null;
+  t.hidden=$("#tbig").hidden=!x;if(!x){t.dataset.doc="";$('[data-tool="text"]').classList.toggle("on",tool==="text");return}
+  t.style.lineHeight=P.pat==="lines"?48*P.size+"px":"1.7";t.style.color=darkPaper(P.col)?"#fff":"#111";
+  const fresh=t.dataset.doc!==x.fid;if(fresh||document.activeElement!==t&&t.value!==(x.text||""))t.value=x.text||"";
+  if(fresh){t.dataset.doc=x.fid;setTool("move");if(!x.text)t.focus()}}
+$("#typing").oninput=e=>{const x=textDoc();if(x){x.text=e.target.value.slice(0,100000);x.t=Date.now();navKeep()}};
+$("#tbig").onclick=()=>{const t=$("#typing");t.style.fontSize=t.style.fontSize==="28px"?"":"28px"};
 let deckWords=[],wi=0,flashT=0;
 function openCards(x){endNames();editing=x;$("#cname").textContent=x.name;$("#cwords").value=(x.words||[]).join("\n");cview("cedit");$("#cemo").checked=x.emo!==false;$("#cfx").checked=x.fx!==false;$("#cards").showModal()}
 $("#cwords").oninput=e=>{if(editing){editing.words=e.target.value.split("\n").map(t=>t.trim().slice(0,80)).filter(Boolean).slice(0,200);editing.t=Date.now();navKeep()}};
@@ -2061,8 +2070,8 @@ $("#cfile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f
   try{const im=new Image();im.src=u;await im.decode();const k=Math.min(1,240/Math.max(im.naturalWidth,im.naturalHeight)),c=el("canvas",{width:Math.max(1,Math.round(im.naturalWidth*k)),height:Math.max(1,Math.round(im.naturalHeight*k))}),g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);const data=c.toDataURL("image/jpeg",.7);
     const used=(N.lib||[]).reduce((n,x)=>n+Object.values(x.pics||{}).reduce((m,v)=>m+String(v).length,0),0);
     if(used+data.length>1500000)return alert("เก็บรูปบัตรคำได้เต็มแล้ว ให้เปลี่ยนบางคำเป็นอิโมจิก่อน");setPic(data)}catch(err){alert("เปิดรูปนี้ไม่ได้")}finally{URL.revokeObjectURL(u)}};
-$$("#tdoc [data-close],#cards [data-close],#rec [data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
-$("#tdoc").addEventListener("close",libRender);$("#cards").addEventListener("close",()=>{clearTimeout(flashT);libRender()});
+$$("#cards [data-close],#rec [data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+$("#cards").addEventListener("close",()=>{clearTimeout(flashT);libRender()});
 function showType(list){const t=list.length?mediaType({name:list[0].name}):"";if(t&&view==="docs"&&!folder&&list.every(f=>mediaType({name:f.name})===t))view=t}
 /* สิทธิ์ไมค์อยู่ที่ระบบ ขอเมื่อผู้ใช้กดเองเท่านั้น */
 const openRecorder=(()=>{
@@ -2251,7 +2260,7 @@ $("#bfile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f
 $("#cloud [data-close]").onclick=()=>$("#cloud").close();
 /* ปุ่มปิด/ยกเลิกเดิมยังทำงานอยู่ แต่ซ่อนไว้ ให้กากบาทกดแทน */
 for(const d of $$("dialog")){let x=d.querySelector(".chead [data-close]");
-  if(!x){const old=d.querySelector({about:"form .row button.primary",rdlg:"form .row button.primary",edlg:"form .row button",rec:"[data-close]",tdoc:"[data-close]",cards:"#cedit [data-close]",win:"#pno0",libMove:"#moveCancel"}[d.id]||"button[value=no]");
+  if(!x){const old=d.querySelector({about:"form .row button.primary",rdlg:"form .row button.primary",edlg:"form .row button",rec:"[data-close]",cards:"#cedit [data-close]",win:"#pno0",libMove:"#moveCancel"}[d.id]||"button[value=no]");
     x=el("button",{type:"button",textContent:"✕",ariaLabel:"ปิด",title:"ปิด",onclick:()=>old&&d.id!=="libMove"?old.click():d.close()});old?.classList.add("dxhide");d.append(x);d.addEventListener("scroll",()=>{x.style.translate="0 "+d.scrollTop+"px"});d.classList.add("hasx")}
   x.classList.add("dx")};
 $("#mlib").onclick=()=>{inkFlush();
@@ -2295,7 +2304,7 @@ function renameTab(){const x=saveBoard(null,true);if(!x)return;const b=$("#tabli
   inlineName(b,t=>{x.name=t;x.t=Date.now();navKeep();for(const list of [trail,...tabs.filter((t,i)=>i!==at).map(t=>t.trail)])for(const y of list||[])if(y.doc===x.fid)y.name=t;drawTabs()},x.name)}
 $("#bdoc").onclick=()=>saveBoard();
 if(!APP)addEventListener("beforeunload",ev=>{if(!leaving&&lostInk()){ev.preventDefault();ev.returnValue=""}});
-function drawTabs(){$("#tablist").replaceChildren(...tabs.map((t,i)=>{const name=tabName(t,i);
+function drawTabs(){typer();$("#tablist").replaceChildren(...tabs.map((t,i)=>{const name=tabName(t,i);
   const b=el("div",{className:"tab"+(i===at?" on":"")},el("button",{type:"button",className:"tname",textContent:name,title:name,onclick:()=>i===at&&boardEntry()?renameTab():switchTab(i)}),el("button",{type:"button",textContent:"✕",ariaLabel:"ปิดแท็บ "+name,onclick:()=>closeTab(i)}));
   b.setAttribute("role","tab");return b}));$("#bdoc").hidden=!boardEntry();const on=$("#tablist .on");if(on)on.scrollIntoView({block:"nearest",inline:"nearest"})}
 function stash(){leave();Object.assign(tabs[at],{trail,ti,current,url:$("#url").value})}
