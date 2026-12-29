@@ -430,7 +430,7 @@ img{-webkit-user-drag:none}
 <dialog id="tdoc"><h3 id="tname"></h3><textarea id="tbody" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ"></textarea><div class="row"><button type="button" id="tbig">ตัวใหญ่ / เล็ก</button><button type="button" class="primary" data-close>เสร็จ</button></div></dialog>
 <dialog id="cards"><h3 id="cname"></h3><div id="cedit"><textarea id="cwords" placeholder="พิมพ์บรรทัดละ 1 คำ" aria-label="รายการคำ"></textarea><div class="row"><button type="button" class="primary" id="cplay">▶ เริ่มเล่น</button><button type="button" data-close>เสร็จ</button></div></div>
   <div id="cshow" hidden><div id="cword" aria-live="polite"></div><div id="ccount"></div><div class="row"><button type="button" id="cprev">‹ ก่อนหน้า</button><button type="button" id="cpeek" class="primary">ดูคำ</button><button type="button" id="cnext">ถัดไป ›</button></div><div class="row"><label>แสดงแวบ <select id="csec"><option value="0">ค้างไว้</option><option value="1">1 วินาที</option><option value="2" selected>2 วินาที</option><option value="3">3 วินาที</option></select></label><button type="button" id="cmix">สลับลำดับ</button><button type="button" id="cback">แก้คำ</button></div></div></dialog>
-<dialog id="cloud"><div class="chead"><h3>ซิงก์คลาวด์และแบ็คอัพ</h3><button type="button" data-close aria-label="ปิด" title="ปิด">✕</button></div><div class="cbox"><div id="gface" hidden></div><p id="gstat" aria-live="polite"></p><div id="gquota" hidden><progress max="100" aria-label="พื้นที่ Google Drive ที่ใช้"></progress><small></small></div><button type="button" class="primary" id="gin">เข้าสู่ระบบด้วย Google</button><button type="button" id="gnow" hidden>ซิงก์เดี๋ยวนี้</button><button type="button" id="gout" hidden>ออกจากระบบ</button><p>เก็บใน Google Drive ของบัญชีที่ล็อกอิน (พื้นที่ซ่อนของแอป แอปไม่เห็นไฟล์อื่นในไดรฟ์)<br>ซิงก์: ห้องเรียน รายชื่อ คะแนน เอกสาร ลายเส้น โฟลเดอร์ รายการโปรดและลิงก์ · เครื่องใช้ร่วมกับคนอื่น ออกจากระบบแล้วข้อมูลยังค้างในเครื่อง</p></div><div class="cbox"><p id="cstat"></p></div>
+<dialog id="cloud"><div class="chead"><h3>ซิงก์คลาวด์และแบ็คอัพ</h3><button type="button" data-close aria-label="ปิด" title="ปิด">✕</button></div><div class="cbox"><div id="gface" hidden></div><p id="gstat" aria-live="polite"></p><div id="gquota" hidden><progress max="100" aria-label="พื้นที่ Google Drive ที่ใช้"></progress><small></small></div><button type="button" class="primary" id="gin">เข้าสู่ระบบด้วย Google</button><button type="button" id="gnow" hidden>ซิงก์เดี๋ยวนี้</button><button type="button" id="gout" hidden>ออกจากระบบ</button><p>เก็บใน Google Drive ของบัญชีที่ล็อกอิน (พื้นที่ซ่อนของแอป แอปไม่เห็นไฟล์อื่นในไดรฟ์)<br>ซิงก์: ห้องเรียน รายชื่อ คะแนน เอกสาร ลายเส้น โฟลเดอร์ รายการโปรด ลิงก์ และประวัติ · เครื่องใช้ร่วมกับคนอื่น ออกจากระบบแล้วข้อมูลยังค้างในเครื่อง</p></div><div class="cbox"><p id="cstat"></p></div>
   <div class="cbox"><button type="button" class="primary" id="bmake">เตรียมไฟล์สำรองทั้งหมด</button><button type="button" class="primary" id="bsave" hidden>บันทึกไฟล์สำรอง…</button><button type="button" id="bload">กู้คืนจากไฟล์สำรอง</button><input type="file" id="bfile" accept=".xsb" hidden>
   <p>บน iPad เก็บไฟล์สำรองได้ด้วย บันทึกไฟล์สำรอง แล้วเลือก "บันทึกไปยังไฟล์" → iCloud Drive<br>ไฟล์สำรองมีเอกสารและรายชื่อนักเรียนครบ เก็บไว้เป็นส่วนตัว</p></div></dialog>
 <dialog id="fdlg"><form method="dialog"><h3>โฟลเดอร์</h3><div id="fprev"></div><div class="row"><input type="text" id="fname" aria-label="ชื่อโฟลเดอร์" maxlength="40" autocomplete="off"></div><div id="fcolors" role="radiogroup" aria-label="สีโฟลเดอร์"></div><div class="row"><button class="primary" value="ok">บันทึก</button><button value="del">ลบโฟลเดอร์</button><button value="no">ยกเลิก</button></div></form></dialog>
@@ -438,10 +438,10 @@ img{-webkit-user-drag:none}
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.46.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.47.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
-  <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติไม่ซิงก์<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
+  <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติซิงก์ด้วย<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
 <dialog id="rdlg"><form method="dialog"><h3>เชื่อม iPad เป็นกระดานเขียน</h3>
@@ -1107,7 +1107,7 @@ $("#star").onclick=async()=>{const f=curFile;
   navKeep();navRender()};
 $("#hclear").onchange=e=>{const sel=e.target,v=sel.value,label=sel.options[sel.selectedIndex].text;sel.value="";if(v==="")return;
   if(!confirm("ล้างประวัติ "+label+"? (รายการโปรดไม่ถูกลบ)"))return;
-  const from=+v?Date.now()-v*6e4:0;N.log=N.log.filter(x=>x.t<from);navKeep();navRender();
+  const from=+v?Date.now()-v*6e4:0;N.log=N.log.filter(x=>x.t<from);N.wipes=[...(N.wipes||[]),[from,Date.now()]].slice(-30);navKeep();navRender();
   /* ลบสำเนาไฟล์ที่ไม่เหลือในประวัติหรือรายการโปรดแล้ว */
   fstore("readonly",st=>st.getAllKeys()).then(ks=>fstore("readwrite",st=>{ks.filter(k=>!favFile(k)&&!N.log.some(x=>x.fid===k)).forEach(k=>st.delete(k))})).catch(()=>{})};
 $("#hcsv").onclick=()=>{const q=v=>{v=String(v||"");if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
@@ -1697,6 +1697,10 @@ async function copyDoc(id,rec){const x=(N.lib||[]).find(y=>y.fid===id);if(!x)ret
   const file=await fstore("readonly",st=>st.get(id));if(file)await fstore("readwrite",st=>st.put({...file,id:nid}));
   await inkStore("readwrite",st=>st.put({...rec,id:nid}));N.lib.unshift({...x,fid:nid,name:x.name+" (อีกชุด)",t:Date.now()})}
 
+/* ประวัติ: รวมของทุกเครื่องเข้าด้วยกัน ส่วนช่วงเวลาที่สั่งล้างแล้วไม่ให้กลับมาอีก */
+function mergeHistory(a,b){const wipes=[...new Map([...(a.wipes||[]),...(b.wipes||[])].filter(w=>Array.isArray(w)&&Number.isFinite(w[0])&&Number.isFinite(w[1])).map(w=>[w.join(),w])).values()].sort((x,y)=>x[1]-y[1]).slice(-30);
+  const seen=new Map();for(const x of [...(a.log||[]),...(b.log||[])])if(x&&Number.isFinite(x.t)&&typeof x.text==="string"&&(!x.url||safeUrl(x.url))&&!wipes.some(w=>x.t>=w[0]&&x.t<=w[1]))seen.set(x.t+"|"+x.text,{t:x.t,text:x.text,...(x.url?{url:x.url}:{}),...(typeof x.fid==="string"?{fid:x.fid}:{})});
+  return{log:[...seen.values()].sort((x,y)=>y.t-x.t||(x.text<y.text?-1:1)).slice(0,300),wipes}}
 async function syncRun(){
   if(!SY.base)SY.base={};
   if(!SY.owner){const u=(await(await gfetch(DRIVE+"about?fields=user(permissionId,emailAddress,displayName,photoLink)")).json()).user;SY.owner=u.permissionId;SY.email=u.emailAddress;SY.name=u.displayName;syKeep()}
@@ -1717,6 +1721,11 @@ async function syncRun(){
     if(k.startsWith("lib:")){const other=await(await driveGet(r)).json();if((v.t||0)>(other.t||0))return push()}
     return pull()});
   if(rooms){const i=R.list.findIndex(plainRoom);if(i>=0&&R.list.length>1&&!SY.base[roomKeys()[i]]){R.list.splice(i,1);R.cur=0}}
+  await each("hist:log",async()=>{const k="hist:log",r=remote.get(k),mine=mergeHistory({log:N.log,wipes:N.wipes},{}),L=await sha(mine);
+    if(r&&r.h===L)return;
+    const all=r&&r.h?mergeHistory(mine,await(await driveGet(r)).json()):mine,M=await sha(all);
+    if(M!==L){N.log=all.log;N.wipes=all.wipes;navKeep();changed=true;got++}
+    if(!r||r.h!==M){await drivePut(k,r,JSON.stringify(all),M);sent++}});
   /* รอบสอง: ไฟล์ต้นฉบับและลายเส้นของเอกสารที่ยังอยู่ */
   const owners=new Set([...(N.lib||[]).filter(x=>!x.kind).map(x=>x.fid),...N.fav.filter(x=>x.fid).map(x=>x.fid)]);
   const stored=new Set(await fstore("readonly",st=>st.getAllKeys()));
