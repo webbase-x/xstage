@@ -38,6 +38,14 @@ h3{font-size:1rem;margin:12px 0 8px}
 .brand b{color:var(--gold)}
 .address{flex:1;display:flex;gap:6px;min-width:160px}
 #url{flex:1;min-width:0}
+dialog#ask.omni{margin:calc(env(safe-area-inset-top) + 8px) auto auto;width:min(760px,calc(100vw - 16px));max-width:none;padding:8px;border-radius:28px}
+#ask.omni .row:has(#atext){margin:0 50px 0 0}
+#ask.omni #atext{width:100%;max-width:none;min-height:44px;border-radius:999px;border:1px solid transparent;outline:0;background:#eef0f5 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235f6b85' stroke-width='1.7'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'/%3E%3C/svg%3E") no-repeat 14px center/19px;padding:0 16px 0 44px;text-align:left;color:var(--ink)}
+#ask.omni #atext:focus{background-color:#fff;border-color:var(--brand);box-shadow:0 0 0 2px #4053d633}
+#ask.omni .row:has(button.primary){display:none}
+dialog#ask.omni button.dx{top:10px}
+#ask.omni #sug{position:static;width:auto!important;max-height:45dvh;border:0;box-shadow:none;border-radius:0;padding:6px 0 0}
+#ask.omni #sug[hidden]{display:none}
 #sug{position:fixed;z-index:55;display:flex;flex-direction:column;padding:6px;max-height:60vh;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px #17213a55}
 #sug button{justify-content:flex-start;min-height:40px;flex:none;border:0;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block}
 #sug button.on{background:#e8ecff}
@@ -576,7 +584,7 @@ input.iname{width:100%;max-width:100%;height:auto;min-height:36px;box-sizing:bor
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.64.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.65.0</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
@@ -945,7 +953,7 @@ $("#pasteplay").onclick=async()=>{let u="";try{u=linkIn(await readClip())}catch(
 /* คำแนะนำขณะพิมพ์: โปรด/ประวัติในเครื่อง + Google Suggest
    สคริปต์จาก Google รันในกรอบปิด (sandbox) จึงอ่านรายชื่อและคะแนนไม่ได้ */
 const sug=$("#sug"),urlBox=$("#url");
-let sugList=[],sugAt=-1,sugTimer=0,sugFrame=null,sugQ="",remote=[];
+let sugList=[],sugAt=-1,sugTimer=0,sugFrame=null,sugQ="",remote=[],sugGo=null;
 const hideSug=()=>{sug.hidden=true;sugAt=-1;sugQ="";clearTimeout(sugTimer)};
 function askGoogle(q){if(sugFrame)sugFrame.remove();
   const f=sugFrame=document.createElement("iframe");f.hidden=true;f.setAttribute("sandbox","allow-scripts");
@@ -960,9 +968,10 @@ function drawSug(){const q=sugQ.toLowerCase(),seen=new Set(),out=[];
   sugList=out;sugAt=-1;if(!out.length)return void(sug.hidden=true);
   sug.replaceChildren(...out.map(x=>{const b=el("button",{textContent:x.label,type:"button"});b.setAttribute("role","option");b.onpointerdown=e=>e.preventDefault();b.onclick=()=>pick(x);return b}));
   const r=urlBox.getBoundingClientRect();sug.style.left=r.left+"px";sug.style.top=r.bottom+4+"px";sug.style.width=Math.max(r.width,260)+"px";sug.hidden=false}
-function pick(x){const u=x.search?"https://www.google.com/search?q="+encodeURIComponent(x.value):x.value;hideSug();urlBox.blur();visit(u)}
-urlBox.oninput=()=>{clearTimeout(sugTimer);sugQ=urlBox.value.trim();remote=[];if(!sugQ)return hideSug();drawSug();
-  if(!/^[a-z]+:\/\//i.test(sugQ))sugTimer=setTimeout(()=>askGoogle(sugQ),180)};
+function pick(x){const u=x.search?"https://www.google.com/search?q="+encodeURIComponent(x.value):x.value;hideSug();if(sugGo)return sugGo(u);urlBox.blur();visit(u)}
+function suggest(value){clearTimeout(sugTimer);sugQ=value.trim();remote=[];if(!sugQ)return hideSug();drawSug();
+  if(!/^[a-z]+:\/\//i.test(sugQ))sugTimer=setTimeout(()=>askGoogle(sugQ),180)}
+urlBox.oninput=()=>suggest(urlBox.value);
 urlBox.onblur=()=>setTimeout(()=>{if(document.activeElement!==urlBox)hideSug()},150);
 urlBox.onkeydown=e=>{const n=sugList.length;
   if(!sug.hidden&&n&&(e.key==="ArrowDown"||e.key==="ArrowUp")){e.preventDefault();sugAt=e.key==="ArrowDown"?(sugAt+1)%n:(sugAt<=0?n:sugAt)-1;[...sug.children].forEach((b,i)=>b.classList.toggle("on",i===sugAt));sug.children[sugAt].scrollIntoView({block:"nearest"})}
@@ -2035,8 +2044,16 @@ $("#newmenu").onclick=e=>{const b=e.target.closest("[data-new]");if(!b)return;co
   const title={note:"สมุดโน้ต",white:"สมุดบันทึก",text:"เอกสารข้อความ",cards:"ชุดบัตรคำ"}[k];
   const x=newEntry(k,autoName(title),k==="note"?{paper:{pat:"lines",col:"#ffffff",size:1}}:k==="white"?{paper:{pat:"plain",col:"#ffffff",size:1}}:{});libRender();openEntry(x)};
 $("#lfind").oninput=libRender;
-function addLink(){const i=$("#atext");askText(t=>{const u=toUrl(t);if(u===null)return alert("ใช้ได้เฉพาะลิงก์เว็บ http หรือ https");if(u){asked(u);openSite(u)}});
-  i.placeholder="วางหรือพิมพ์ที่อยู่เว็บ";$("#ask").addEventListener("close",()=>i.placeholder="พิมพ์ข้อความ",{once:true})}
+/* เพิ่มลิงก์ด้วยแถบที่อยู่แบบบราวเซอร์: อยู่บนสุด มีคำแนะนำ กด "ไป" บนแป้นพิมพ์ได้เลย */
+function addLink(){const d=$("#ask"),i=$("#atext"),first=N.fav.length,
+    go=t=>{const u=toUrl(t);if(u===null)return alert("ใช้ได้เฉพาะลิงก์เว็บ http หรือ https");if(u){asked(u);openSite(u)}};
+  const attrs={inputmode:"url",autocapitalize:"off",autocorrect:"off",spellcheck:"false",enterkeyhint:"go",placeholder:"ค้นหาหรือป้อนที่อยู่เว็บ","aria-label":"ที่อยู่เว็บ"};
+  for(const [k,v] of Object.entries(attrs))i.setAttribute(k,v);
+  d.classList.add("omni");$("#ask form").append(sug);i.oninput=()=>suggest(i.value);
+  sugGo=u=>{d.close("pick");go(u)};
+  d.addEventListener("close",()=>{d.classList.remove("omni");hideSug();sugGo=null;i.oninput=null;document.body.append(sug);
+    for(const k in attrs)i.removeAttribute(k);i.placeholder="พิมพ์ข้อความ";i.setAttribute("aria-label","ข้อความ")},{once:true});
+  askText(go)}
 $("#lsel").onclick=()=>{chosen=chosen?null:new Set();libRender()};
 $("#lmode").onclick=()=>{const m=$("#viewmenu");m.hidden=!m.hidden;$("#newmenu").hidden=true;if(m.hidden)return;
   const list=pref("xstage-lib-list","0")==="1",key=pref("xstage-lib-sort","t");m.querySelectorAll("[data-v],[data-s]").forEach(b=>b.setAttribute("aria-checked",String(b.dataset.s?b.dataset.s===key:b.dataset.v===(list?"list":"grid"))));
