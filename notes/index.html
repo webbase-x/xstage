@@ -375,6 +375,23 @@ img{-webkit-user-drag:none}
 #factions button{border:0;color:var(--brand);min-height:38px}
 #factions [value=del]{color:#bf3139}
 @media(max-width:350px),(max-height:620px){#fdlg{padding:14px}#fprev{width:78px;height:68px;margin:6px auto 12px}#fcolors{margin:12px 0;gap:8px 6px}#fcolors button{width:min(34px,100%)}.customColor label{font-size:.87rem}}
+/* ปุ่ม ⋯ และดาว อยู่ล่างปก พื้นโปร่งใส */
+#lgrid:not(.list) .card[data-fid],#lgrid:not(.list) .card[data-folder]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:start;justify-items:center}
+#lgrid:not(.list) .card[data-fid]>.cover,#lgrid:not(.list) .card[data-folder]>.cover{grid-area:1/1/2/3;margin-bottom:4px}
+#lgrid:not(.list) .card[data-fid]>.cinfo,#lgrid:not(.list) .card[data-folder]>.cinfo{grid-area:2/1/3/3;justify-self:stretch}
+#lgrid:not(.list) .card[data-fid]>.cmore,#lgrid:not(.list) .card[data-folder]>.cmore{position:static;grid-area:1/1;align-self:end;justify-self:end;margin:0 20px 8px 0}
+#lgrid:not(.list) .card[data-fid]>.cstar,#lgrid:not(.list) .card[data-folder]>.cstar{position:static;grid-area:1/2;align-self:end;justify-self:start;margin:0 0 8px 20px}
+#lgrid .card[data-fid]>.cmore,#lgrid .card[data-folder]>.cmore,#lgrid .card[data-fid]>.cstar,#lgrid .card[data-folder]>.cstar,#lgrid .card>.cstar[aria-pressed=true]{background:transparent;box-shadow:none}
+#lgrid .card>.cmore{font-weight:800;color:#17213a}
+/* บัตรคำ: รูป/อิโมจิ และลูกเล่น */
+#cword{flex-direction:column;gap:6px;cursor:pointer}#cword .cpic{font-size:clamp(3.5rem,16vw,9rem);line-height:1.1}#cword img.cpic{max-height:28vh;max-width:90%;border-radius:18px}
+#cword.pop>*{animation:cpop .35s ease-out}@keyframes cpop{0%{transform:scale(.3) rotate(-8deg);opacity:0}70%{transform:scale(1.12) rotate(2deg);opacity:1}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){#cword.pop>*{animation:none}}
+.copts{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;padding:8px 0}.copts label{display:flex;gap:6px;align-items:center}.copts input[type=checkbox]{width:22px;height:22px;min-height:0;margin:0}
+#cpairs{display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto}#cpairs button{justify-content:space-between;gap:12px;min-height:52px;font-size:1.2rem}#cpairs img{height:40px;border-radius:8px}
+#ctabs,#cacts{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0}
+#cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:4px;max-height:40vh;overflow:auto}#cgrid button{font-size:1.8rem;min-height:48px;padding:0;justify-content:center}
+#cpick input[type=text]{width:100%;box-sizing:border-box;height:auto;min-height:44px;font-size:1.3rem!important;font-weight:400}
 </style>
 </head>
 <body>
@@ -510,7 +527,9 @@ img{-webkit-user-drag:none}
 <dialog id="qclose"><form method="dialog"><h3>ยังไม่ได้บันทึกกระดาน</h3><p>ปิดแท็บนี้แล้วลายเส้นที่ยังไม่บันทึกจะหาย</p>
   <div class="row"><button class="primary" value="save">บันทึก</button><button value="drop">ปิดโดยไม่บันทึก</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="tdoc"><h3 id="tname"></h3><textarea id="tbody" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ"></textarea><div class="row"><button type="button" id="tbig">ตัวใหญ่ / เล็ก</button><button type="button" class="primary" data-close>เสร็จ</button></div></dialog>
-<dialog id="cards"><h3 id="cname"></h3><div id="cedit"><textarea id="cwords" placeholder="พิมพ์บรรทัดละ 1 คำ" aria-label="รายการคำ"></textarea><div class="row"><button type="button" class="primary" id="cplay">▶ เริ่มเล่น</button><button type="button" data-close>เสร็จ</button></div></div>
+<dialog id="cards"><h3 id="cname"></h3><div id="cedit"><textarea id="cwords" placeholder="พิมพ์บรรทัดละ 1 คำ" aria-label="รายการคำ"></textarea><div class="copts"><label><input type="checkbox" id="cemo"> อิโมจิ/รูปตามคำ</label><label><input type="checkbox" id="cfx"> เสียงและลูกเล่น</label><button type="button" id="cchoose">🖼 เลือกอิโมจิ/รูป</button></div><div class="row"><button type="button" class="primary" id="cplay">▶ เริ่มเล่น</button><button type="button" data-close>เสร็จ</button></div></div>
+  <div id="clist" hidden><div id="cpairs"></div><div class="row"><button type="button" class="primary" id="clback">เสร็จ</button></div></div>
+  <div id="cpick" hidden><h3 id="cpword"></h3><div id="cacts"><button type="button" id="cnone">ไม่ใช้</button><button type="button" id="cauto">อัตโนมัติ</button><button type="button" id="cphoto">เลือกจากรูป</button></div><input type="file" id="cfile" accept="image/*" hidden><input type="text" id="ctype" placeholder="หรือพิมพ์อิโมจิจากคีย์บอร์ด แล้วกด Enter" aria-label="พิมพ์อิโมจิ" enterkeyhint="done"><div id="ctabs"></div><div id="cgrid"></div><div class="row"><button type="button" id="cpback">ย้อนกลับ</button></div></div>
   <div id="cshow" hidden><div id="cword" aria-live="polite"></div><div id="ccount"></div><div class="row"><button type="button" id="cprev">‹ ก่อนหน้า</button><button type="button" id="cpeek" class="primary">ดูคำ</button><button type="button" id="cnext">ถัดไป ›</button></div><div class="row"><label>แสดงแวบ <select id="csec"><option value="0">ค้างไว้</option><option value="1">1 วินาที</option><option value="2" selected>2 วินาที</option><option value="3">3 วินาที</option></select></label><button type="button" id="cmix">สลับลำดับ</button><button type="button" id="cback">แก้คำ</button></div></div></dialog>
 <dialog id="cloud"><div class="chead"><h3>ซิงก์คลาวด์และแบ็คอัพ</h3><button type="button" data-close aria-label="ปิด" title="ปิด">✕</button></div><div class="cbox"><div id="gface" hidden></div><p id="gstat" aria-live="polite"></p><div id="gquota" hidden><progress max="100" aria-label="พื้นที่ Google Drive ที่ใช้"></progress><small></small></div><button type="button" class="primary" id="gin">เข้าสู่ระบบด้วย Google</button><button type="button" id="gnow" hidden>ซิงก์เดี๋ยวนี้</button><button type="button" id="gout" hidden>ออกจากระบบ</button></div><div class="cbox"><p id="cstat"></p></div>
   <div class="cbox"><button type="button" class="primary" id="bmake">เตรียมไฟล์สำรองทั้งหมด</button><button type="button" class="primary" id="bsave" hidden>บันทึกไฟล์สำรอง…</button><button type="button" id="bload">กู้คืนจากไฟล์สำรอง</button><input type="file" id="bfile" accept=".xsb" hidden>
@@ -543,7 +562,7 @@ img{-webkit-user-drag:none}
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.55.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.56.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติซิงก์ด้วย<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -1622,7 +1641,7 @@ function editFolder(g){
   };d.showModal()}
 /* รูปแฟ้ม: แผ่นหลังมีหูแฟ้ม ปกไฟล์ข้างในโผล่ขึ้นมา และแผ่นหน้า */
 function folderArt(color,files,n=files.length){const art=el("span",{className:"fart"});art.style.setProperty("--fc",color);
-  art.append(el("span",{className:"fback"}),...files.slice(0,3).map((x,i)=>{const p=el("span",{className:"fpaper p"+i});if(String(x.th||"").startsWith("data:image/"))p.append(el("img",{src:x.th,alt:""}));return p}),el("span",{className:"ffront"},el("b",{textContent:String(n)})));return art}
+  art.append(el("span",{className:"fback"}),...files.slice(0,3).map((x,i)=>{const p=el("span",{className:"fpaper p"+i});if(String(x.th||"").startsWith("data:image/"))p.append(el("img",{src:x.th,alt:""}));return p}),el("span",{className:"ffront"}));return art}
 function folderCard({name:g,files,children,t,c}){
   const count=files.length+children,on=!!folderMeta(g).star;
   const open=el("button",{type:"button",className:"cover folder",ariaLabel:"โฟลเดอร์ "+g+" มี "+count+" รายการ",onclick:()=>{
@@ -1899,14 +1918,41 @@ function openText(x){editing=x;$("#tname").textContent=x.name;$("#tbody").value=
 $("#tbody").oninput=e=>{if(editing){editing.text=e.target.value.slice(0,100000);editing.t=Date.now();navKeep()}};
 $("#tbig").onclick=()=>$("#tbody").classList.toggle("big");
 let deckWords=[],wi=0,flashT=0;
-function openCards(x){editing=x;$("#cname").textContent=x.name;$("#cwords").value=(x.words||[]).join("\n");$("#cedit").hidden=false;$("#cshow").hidden=true;$("#cards").showModal()}
+function openCards(x){editing=x;$("#cname").textContent=x.name;$("#cwords").value=(x.words||[]).join("\n");cview("cedit");$("#cemo").checked=x.emo!==false;$("#cfx").checked=x.fx!==false;$("#cards").showModal()}
 $("#cwords").oninput=e=>{if(editing){editing.words=e.target.value.split("\n").map(t=>t.trim().slice(0,80)).filter(Boolean).slice(0,200);editing.t=Date.now();navKeep()}};
-function flash(){clearTimeout(flashT);if(!deckWords.length)return;$("#cword").textContent=deckWords[wi];$("#ccount").textContent=(wi+1)+" / "+deckWords.length;beep(660,.05);const sec=+$("#csec").value;if(sec)flashT=setTimeout(()=>$("#cword").textContent="❓",sec*1000)}
-const turn=n=>{if(!deckWords.length)return;wi=(wi+n+deckWords.length)%deckWords.length;flash()};
-$("#cplay").onclick=()=>{deckWords=[...(editing&&editing.words||[])];if(!deckWords.length){$("#cwords").focus();return alert("พิมพ์คำก่อน บรรทัดละ 1 คำ")}wi=0;$("#cedit").hidden=true;$("#cshow").hidden=false;flash()};
-$("#cprev").onclick=()=>turn(-1);$("#cnext").onclick=()=>turn(1);$("#cpeek").onclick=flash;$("#csec").onchange=flash;
-$("#cmix").onclick=()=>{for(let i=deckWords.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[deckWords[i],deckWords[j]]=[deckWords[j],deckWords[i]]}wi=0;flash()};
-$("#cback").onclick=()=>{clearTimeout(flashT);$("#cedit").hidden=false;$("#cshow").hidden=true};
+const cview=id=>["cedit","clist","cpick","cshow"].forEach(n=>$("#"+n).hidden=n!==id);
+/* อิโมจิอัตโนมัติตามคำ */
+const AUTOEMO=Object.fromEntries("แมว🐱 หมา🐶 สุนัข🐶 ปลา🐟 นก🐦 ไก่🐔 เป็ด🦆 หมู🐷 วัว🐮 ควาย🐃 ม้า🐴 ช้าง🐘 ลิง🐵 เสือ🐯 สิงโต🦁 กระต่าย🐰 หนู🐭 งู🐍 กบ🐸 เต่า🐢 ผึ้ง🐝 มด🐜 ผีเสื้อ🦋 หมี🐻 ยีราฟ🦒 กุ้ง🦐 ปู🦀 หอย🐚 กา🐦 งา🌱 ข้าว🍚 ไข่🥚 นม🥛 น้ำ💧 ขนม🍬 เค้ก🍰 กล้วย🍌 ส้ม🍊 แตงโม🍉 มะม่วง🥭 สับปะรด🍍 องุ่น🍇 มะพร้าว🥥 ผัก🥬 แครอท🥕 ข้าวโพด🌽 บ้าน🏠 โรงเรียน🏫 วัด🛕 รถ🚗 เรือ⛵ เครื่องบิน✈️ จักรยาน🚲 รถไฟ🚆 ต้นไม้🌳 ดอกไม้🌸 ใบไม้🍃 ดาว⭐ เดือน🌙 ดวงจันทร์🌙 ดวงอาทิตย์☀️ ฝน🌧️ ไฟ🔥 ภูเขา⛰️ ทะเล🌊 ตา👁️ หู👂 จมูก👃 ปาก👄 ฟัน🦷 มือ✋ เท้า🦶 ขา🦵 พ่อ👨 แม่👩 ครู🧑‍🏫 ยาย👵 ตาทวด👴 ปู่👴 ย่า👵 เด็ก🧒 หนังสือ📖 ดินสอ✏️ ปากกา🖊️ กระเป๋า🎒 โต๊ะ🪑 เก้าอี้🪑 นาฬิกา🕒 ร่ม☂️ หมวก🧢 เสื้อ👕 รองเท้า👟 ลูกบอล⚽ ว่าว🪁 กลอง🥁 ยา💊 จาน🍽️ ช้อน🥄 แก้ว🥛".split(" ").map(t=>{const i=t.search(/\p{Extended_Pictographic}/u);return[t.slice(0,i),t.slice(i)]}));
+const picFor=w=>{const v=editing&&editing.pics&&Object.hasOwn(editing.pics,w)?editing.pics[w]:undefined;return v===undefined?(Object.hasOwn(AUTOEMO,w)?AUTOEMO[w]:""):String(v)};
+const picEl=v=>!v?null:v.startsWith("data:image/")?el("img",{src:v,alt:"",className:"cpic"}):el("span",{className:"cpic",textContent:v});
+const cfx=()=>!!(editing&&editing.fx!==false);
+const chime=list=>{if(cfx())list.forEach((f,i)=>beep(f,.16,i*.09))};
+function flash(sound){clearTimeout(flashT);if(!deckWords.length)return;const w=deckWords[wi],box=$("#cword"),pic=editing&&editing.emo!==false?picEl(picFor(w)):null;
+  box.replaceChildren(...(pic?[pic]:[]),el("span",{textContent:w}));box.classList.remove("pop");if(cfx()){void box.offsetWidth;box.classList.add("pop")}
+  $("#ccount").textContent=(wi+1)+" / "+deckWords.length;chime(sound==="peek"?[523,784,1047]:[440,660]);const sec=+$("#csec").value;if(sec)flashT=setTimeout(()=>box.replaceChildren(el("span",{textContent:"❓"})),sec*1000)}
+const turn=n=>{if(!deckWords.length)return;const done=n>0&&wi===deckWords.length-1;wi=(wi+n+deckWords.length)%deckWords.length;flash();if(done&&cfx()){fanfare();confetti();$("#cards").append(...$$("body>.conf"))}};
+$("#cplay").onclick=()=>{deckWords=[...(editing&&editing.words||[])];if(!deckWords.length){$("#cwords").focus();return alert("พิมพ์คำก่อน บรรทัดละ 1 คำ")}wi=0;cview("cshow");flash()};
+$("#cprev").onclick=()=>turn(-1);$("#cnext").onclick=()=>turn(1);$("#cpeek").onclick=$("#cword").onclick=()=>flash("peek");$("#csec").onchange=()=>flash();
+$("#cmix").onclick=()=>{for(let i=deckWords.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[deckWords[i],deckWords[j]]=[deckWords[j],deckWords[i]]}wi=0;flash();chime([330,392,494,587,698])};
+$("#cback").onclick=()=>{clearTimeout(flashT);cview("cedit")};
+const deckTouch=()=>{editing.t=Date.now();navKeep()};
+$("#cemo").onchange=e=>{editing.emo=e.target.checked;deckTouch()};$("#cfx").onchange=e=>{editing.fx=e.target.checked;deckTouch()};
+let pickWord="";
+function pairs(){cview("clist");$("#cpairs").replaceChildren(...[...new Set(editing.words||[])].map(w=>el("button",{type:"button",onclick:()=>openPick(w)},el("span",{textContent:w}),picEl(picFor(w))||el("small",{textContent:"ไม่มี"}))))}
+$("#cchoose").onclick=()=>{if(!(editing.words||[]).length)return alert("พิมพ์คำก่อน บรรทัดละ 1 คำ");editing.emo=true;$("#cemo").checked=true;deckTouch();pairs()};
+$("#clback").onclick=()=>cview("cedit");$("#cpback").onclick=pairs;
+/* v: อิโมจิหรือรูป, "" = ไม่ใช้, undefined = อัตโนมัติ */
+function setPic(v){const m={...(editing.pics||{})};if(v===undefined)delete m[pickWord];else Object.defineProperty(m,pickWord,{value:v,enumerable:true,configurable:true,writable:true});editing.pics=m;deckTouch();chime([660,880]);pairs()}
+const span=(a,b)=>Array.from({length:b-a+1},(_,i)=>String.fromCodePoint(a+i)).filter(c=>/\p{Emoji_Presentation}/u.test(c)&&!/[\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}]/u.test(c));
+const EGROUPS=[["สัตว์",[[0x1F400,0x1F43F],[0x1F980,0x1F9AE]]],["อาหาร",[[0x1F32D,0x1F37F],[0x1F950,0x1F96F],[0x1FAD0,0x1FADF]]],["หน้าและคน",[[0x1F442,0x1F4A9],[0x1F600,0x1F64F],[0x1F910,0x1F93F],[0x1F9B0,0x1F9DF]]],["ธรรมชาติ",[[0x1F300,0x1F32C],[0x1F330,0x1F344]]],["พาหนะ",[[0x1F680,0x1F6FF]]],["ทั้งหมด",[[0x2300,0x2BFF],[0x1F300,0x1FAFF]]]];
+function emoGrid(k){$$("#ctabs button").forEach((b,i)=>b.classList.toggle("on",i===k));$("#cgrid").replaceChildren(...EGROUPS[k][1].flatMap(r=>span(...r)).map(c=>el("button",{type:"button",textContent:c,onclick:()=>setPic(c)})));$("#cgrid").scrollTop=0}
+function openPick(w){pickWord=w;cview("cpick");$("#cpword").textContent=w;$("#ctype").value="";$("#ctabs").replaceChildren(...EGROUPS.map(([n],i)=>el("button",{type:"button",textContent:n,onclick:()=>emoGrid(i)})));emoGrid(0)}
+$("#cnone").onclick=()=>setPic("");$("#cauto").onclick=()=>setPic(undefined);$("#cphoto").onclick=()=>$("#cfile").click();
+$("#ctype").onkeydown=e=>{if(e.key!=="Enter")return;e.preventDefault();const v=e.target.value.trim().slice(0,16);if(v)setPic(v)};
+$("#cfile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const u=URL.createObjectURL(f);
+  try{const im=new Image();im.src=u;await im.decode();const k=Math.min(1,240/Math.max(im.naturalWidth,im.naturalHeight)),c=el("canvas",{width:Math.max(1,Math.round(im.naturalWidth*k)),height:Math.max(1,Math.round(im.naturalHeight*k))}),g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);const data=c.toDataURL("image/jpeg",.7);
+    const used=(N.lib||[]).reduce((n,x)=>n+Object.values(x.pics||{}).reduce((m,v)=>m+String(v).length,0),0);
+    if(used+data.length>1500000)return alert("เก็บรูปบัตรคำได้เต็มแล้ว ให้เปลี่ยนบางคำเป็นอิโมจิก่อน");setPic(data)}catch(err){alert("เปิดรูปนี้ไม่ได้")}finally{URL.revokeObjectURL(u)}};
 $$("#tdoc [data-close],#cards [data-close],#rec [data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
 $("#tdoc").addEventListener("close",libRender);$("#cards").addEventListener("close",()=>{clearTimeout(flashT);libRender()});
 /* บันทึกเสียง */
