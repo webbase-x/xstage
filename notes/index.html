@@ -427,7 +427,7 @@ img{-webkit-user-drag:none}
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.40.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.41.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติไม่ซิงก์<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -1106,12 +1106,18 @@ let kind="g",masked=false,sorted=true,hist=[];
 const list=()=>kind==="g"?S.groups.map((p,i)=>({i,p,name:emos()[i]+" กลุ่ม "+(i+1),g:i})):S.students.map((s,i)=>({i,p:s.p,name:(i+1)+". "+s.name,g:s.g}));
 const get=(k,i)=>k==="g"?S.groups[i]:S.students[i].p;
 const set=(k,i,v)=>{if(k==="g")S.groups[i]=v;else S.students[i].p=v};
-function add(k,i,n){const old=get(k,i),v=old+n;hist.push([k,i,old]);set(k,i,v);log(`คะแนน ${k==="g"?"กลุ่ม "+(i+1):"เลขที่ "+(i+1)}: ${n>0?"+":""}${v-old} (รวม ${v})`);
+/* ระหว่างกดให้คะแนน แถวต้องอยู่ที่เดิม ไม่อย่างนั้นการกดครั้งถัดไปจะโดนกลุ่มอื่น จัดเรียงใหม่เมื่อหยุดกด 3 วินาที */
+let held=null,heldT=0,shown=[];
+const viewKey=()=>kind+"|"+R.cur+"|"+list().length;
+function hold(){held=held&&held.key===viewKey()?held:{key:viewKey(),order:shown};clearTimeout(heldT);heldT=setTimeout(()=>{held=null;render()},3000)}
+function add(k,i,n){hold();const old=get(k,i),v=old+n;hist.push([k,i,old]);set(k,i,v);log(`คะแนน ${k==="g"?"กลุ่ม "+(i+1):"เลขที่ "+(i+1)}: ${n>0?"+":""}${v-old} (รวม ${v})`);
   if(old<S.goal&&v>=S.goal){fanfare();confetti()}else beep(n>0?880:300,.12);keep();render()}
 function render(){
   const ln=$("#lanes");ln.replaceChildren();
   const max=Math.max(0,...list().map(x=>x.p));
-  const rows=list();if(sorted&&!masked)rows.sort((a,b)=>b.p-a.p||a.i-b.i);
+  const rows=list();if(held&&held.key!==viewKey())held=null;
+  if(sorted&&!masked)rows.sort(held?(a,b)=>held.order.indexOf(a.i)-held.order.indexOf(b.i):(a,b)=>b.p-a.p||a.i-b.i);
+  shown=rows.map(x=>x.i);
   rows.forEach(x=>{
     const btn=(t,n)=>el("button",{textContent:t,ariaLabel:x.name+" "+t,onclick:()=>add(kind,x.i,n)});
     const nm=el("span",{className:"nm",textContent:(max&&x.p===max?"👑 ":"")+x.name});nm.style.borderLeft="6px solid "+COL[x.g%10];nm.style.paddingLeft="6px";
@@ -1126,7 +1132,7 @@ function render(){
   side.classList.toggle("masked",masked);
 }
 $$("[data-kind]").forEach(b=>b.onclick=()=>{kind=b.dataset.kind;render()});
-$("#sort").onclick=e=>{sorted=!sorted;e.currentTarget.classList.toggle("on",sorted);e.currentTarget.setAttribute("aria-pressed",sorted);render()};
+$("#sort").onclick=e=>{held=null;sorted=!sorted;e.currentTarget.classList.toggle("on",sorted);e.currentTarget.setAttribute("aria-pressed",sorted);render()};
 $$(".mask").forEach(b=>b.onclick=()=>{masked=!masked;render()});
 $("#uscore").onclick=()=>{const h=hist.pop();if(h){set(...h);keep();render()}};
 $("#zero").onclick=()=>{if(confirm("ล้างคะแนนทุกกลุ่มและทุกคนเป็น 0?")){S.groups=S.groups.map(()=>0);S.students.forEach(s=>s.p=0);hist=[];keep();render()}};
