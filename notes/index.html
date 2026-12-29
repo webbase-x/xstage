@@ -439,7 +439,7 @@ img{-webkit-user-drag:none}
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.52.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.53.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติซิงก์ด้วย<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -515,7 +515,10 @@ function redraw(){const[sx,sy]=scrolled(),list=page().s,d=res,key=[page(),list.l
   if(key.some((v,i)=>v!==doneKey[i])){doneKey=key;done.width=cv.width||1;done.height=cv.height||1;dx.setTransform(d,0,0,d,0,0);dx.translate(-sx,-sy);list.forEach(k=>paint(k,dx))}
   cx.save();cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);if(cv.width&&cv.height)cx.drawImage(done,0,0);cx.restore();
   cx.save();cx.translate(-sx,-sy);if(live)paint(live);if(rlive)paint(rlive);overlay(cx);cx.restore();$("#pno").textContent=(pi+1)+"/"+pages.length}
-function askText(done,now=""){const d=$("#ask");$("#atext").value=now;d.returnValue="";d.onclose=()=>{const t=$("#atext").value.trim();if(d.returnValue==="ok"&&t)done(t)};d.showModal();$("#atext").focus()}
+/* แตะด้วยปากกา: ไม่โฟกัสช่องพิมพ์ให้เอง แตะช่องด้วยนิ้วเมื่อต้องการคีย์บอร์ด */
+let byPen=false;addEventListener("pointerdown",e=>{byPen=e.pointerType==="pen"},true);
+const penBlur=()=>{const a=document.activeElement;if(byPen&&a&&a.matches("input,textarea"))a.blur()};
+function askText(done,now=""){const d=$("#ask");$("#atext").value=now;d.returnValue="";d.onclose=()=>{const t=$("#atext").value.trim();if(d.returnValue==="ok"&&t)done(t)};d.showModal();$("#atext").focus();penBlur()}
 const pos=e=>{const r=cv.getBoundingClientRect();const[sx,sy]=scrolled();return[(e.clientX-r.left)/Z+sx,(e.clientY-r.top)/Z+sy]};
 /* ทุกการแก้ไขสร้างรายการใหม่และเก็บของเดิมไว้ จึงย้อนได้ทั้งเขียน ลบ ย้าย และเปลี่ยนสี */
 const commit=list=>{const p=page();(p.h||(p.h=[])).push(p.s);if(p.h.length>100)p.h.shift();p.s=list;p.r=[];inkSoon()};
@@ -1424,7 +1427,7 @@ function shotImg(x){const own=String(x.th||"").startsWith("data:image/"),shot=ow
 function linkCard(x){const c=el("button",{type:"button",className:"cover link",ariaLabel:"เปิด "+x.text,onclick:()=>goTab(x.url,()=>intoTab(()=>go(x.url)))},"🌐"),im=shotImg(x);if(im)c.append(im);
   return el("div",{className:"card"},c,el("button",{type:"button",className:"cmore",textContent:"⋯",title:"จัดการลิงก์",ariaLabel:"จัดการ "+x.text,onclick:()=>linkManage(x)}),
     el("button",{type:"button",className:"cname",textContent:x.text,title:"แตะเพื่อเปลี่ยนชื่อ",ariaLabel:"เปลี่ยนชื่อ "+x.text,onclick:()=>renameLink(x)}),el("small",{textContent:x.g||""}))}
-function renameLink(x){askText(t=>{x.text=t.slice(0,80);navKeep();navRender();libRender()},x.text);$("#atext").select()}
+function renameLink(x){askText(t=>{x.text=t.slice(0,80);navKeep();navRender();libRender()},x.text);if(!byPen)$("#atext").select()}
 function linkManage(x){const d=$("#mv");$("#mvnew").value="";d.returnValue="";
   const done=()=>{navKeep();navRender();libRender()},to=g=>{if(g)x.g=g;else delete x.g;done()},btn=(t,run)=>el("button",{type:"button",textContent:t,onclick:()=>{d.close();run()}});
   $("#mvlist").replaceChildren(...["",...favGroups()].map(g=>btn(g||"ไม่จัดกลุ่ม",()=>to(g))),
@@ -1578,7 +1581,7 @@ function saveBoard(done){const e=boardEntry();if(!e)return;const own=e.doc&&(N.l
     for(const list of [trail,...tabs.filter((t,i)=>i!==at).map(t=>t.trail)])for(const y of list||[])if(y.doc===x.fid)y.name=name;
     if(!own){Object.assign(e,{doc:x.fid,name,pages,pi});inkSoon();inkFlush()}
     drawTabs();toast("บันทึกที่ "+(g||"เอกสาร")+" แล้ว");if(typeof done==="function")done()};
-  d.showModal()}
+  d.showModal();penBlur()}
 $("#bdoc").onclick=()=>saveBoard();
 if(!APP)addEventListener("beforeunload",ev=>{if(!leaving&&lostInk()){ev.preventDefault();ev.returnValue=""}});
 function drawTabs(){$("#tablist").replaceChildren(...tabs.map((t,i)=>{const name=tabName(t,i);
