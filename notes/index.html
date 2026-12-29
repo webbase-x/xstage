@@ -94,17 +94,27 @@ input[type=color]{width:34px;height:34px;border:0;padding:0;background:none}
 #wbar button,#wbar select,#wbar label{height:36px;min-width:36px;padding:0 8px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--ink);font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:3px}
 #wbar select{border-color:var(--line);max-width:130px}#wbar button.on{background:var(--soft);border-color:var(--brand)}#wbar .wsave{background:#185abd;color:#fff;font-weight:700}
 #wbar input[type=color]{width:24px;height:24px;border:0;padding:0;background:none}#wbar small{color:var(--mute);white-space:nowrap}
-@media(min-width:900px) and (min-height:600px){#wbar{flex-wrap:wrap;overflow:visible}}
+@media(min-width:900px) and (min-height:600px) and (pointer:fine){#wbar{flex-wrap:wrap;overflow:visible}}
 #typing{position:absolute;inset:0;overflow:auto;background:#e9edf5;padding:12px 8px 45vh;box-sizing:border-box;-webkit-overflow-scrolling:touch}
-#page,#printbox{font-family:"TH Sarabun New",Sarabun,Thonburi,Tahoma,sans-serif;font-size:16pt;line-height:1.35;white-space:pre-wrap;overflow-wrap:break-word;tab-size:6;color:#000}
+#printbox{counter-reset:fn}#page,#printbox,#rvbody{font-family:"TH Sarabun New",Sarabun,Thonburi,Tahoma,sans-serif;font-size:16pt;line-height:1.35;white-space:pre-wrap;overflow-wrap:break-word;tab-size:6;color:#000}
 #page{box-sizing:border-box;width:794px;max-width:100%;min-height:1123px;margin:0 auto;padding:94px 76px 76px 113px;background:#fff;box-shadow:0 4px 18px #17213a33;outline:0;cursor:text;-webkit-user-select:text;user-select:text}
 @media(max-width:640px){#page{padding:28px 20px}}
 #page:empty::before{content:attr(data-empty);color:#9aa3b5}#page.wait{opacity:.5}
 #page p,#printbox p,#page div,#printbox div{margin:0}#page h1,#printbox h1{font-size:20pt;margin:0}#page h2,#printbox h2{font-size:18pt;margin:0}#page h3,#printbox h3{font-size:16pt;margin:0}
 #page ul,#page ol,#printbox ul,#printbox ol{margin:0;padding-left:36pt}#page ol,#printbox ol{list-style-type:thai}#page img,#printbox img{max-width:100%;height:auto}
 #page table,#printbox table{border-collapse:collapse;width:100%;table-layout:fixed}#page td,#page th,#printbox td,#printbox th{border:1px solid #000;padding:2px 6px;vertical-align:top}
+#page.paged{background:repeating-linear-gradient(#fff 0 1123px,#e9edf5 1123px 1139px);box-shadow:none;padding-bottom:0}
+#page[hidden]{display:none}#page{counter-reset:fn}#rvbody{counter-reset:fn}sup.fn{counter-increment:fn;cursor:pointer;color:#185abd}sup.fn::before{content:counter(fn,thai)}
+span.cm{background:#fff1a8;border-bottom:2px solid #f0b400;cursor:pointer}
+.toc{-webkit-user-select:none;user-select:none}.toc p.tt{text-align:center;font-weight:700;font-size:20pt}.toc p.t1,.toc p.t2,.toc p.t3{display:flex;justify-content:space-between;gap:12px;border-bottom:1px dotted #999}.toc p.t2{padding-left:24px}.toc p.t3{padding-left:48px}
+#hf{position:absolute;pointer-events:none;height:0;font-family:"TH Sarabun New",Sarabun,Thonburi,Tahoma,sans-serif;color:#555}#hf>div{position:absolute;left:113px;right:76px;font-size:14pt;white-space:pre-wrap}#hf .c{text-align:center}#hf .r{text-align:right}
+.fnline{font-family:"TH Sarabun New",Sarabun,Thonburi,Tahoma,sans-serif;font-size:13pt;line-height:1.25;color:#000}#hf>.fnbox{border-top:1px solid #000;padding-top:2px;background:#fff}
+#fnend{max-width:794px;margin:8px auto;padding:0 20px}
+#review{max-width:794px;margin:0 auto;background:#fff;box-shadow:0 4px 18px #17213a33;padding:0 24px 40px}.rvbar{position:sticky;top:0;display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;background:#fff;padding:8px 0;border-bottom:1px solid var(--line)}.rvbar b{margin-right:auto;color:var(--ink)}.rvbar button{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+#rvbody{padding-top:16px}#rvbody p,#rvbody div,#rvbody h1,#rvbody h2,#rvbody h3{margin:0}#rvbody ul,#rvbody ol{margin:0;padding-left:36pt}#rvbody td,#rvbody th{border:1px solid #000;padding:2px 6px}#rvbody table{border-collapse:collapse;width:100%}#rvbody img{max-width:100%}#rvbody ins{color:#0a7d33;text-decoration:underline;background:#e6f7ea;cursor:pointer}#rvbody del{color:#c0262d;text-decoration:line-through;background:#fde8e8;cursor:pointer}
+#wdlg{width:min(460px,94vw)}#wform label{display:flex;gap:10px;align-items:center;margin:8px 0}#wform label span{min-width:96px}#wform input[type=text],#wform select{flex:1;min-width:0;min-height:36px;font-size:16px}
 #page hr.pb{border:0;border-top:2px dashed #8a93a8;margin:18px 0}#printbox hr.pb{border:0;break-after:page;margin:0}
-#printbox{display:none}@media print{@page{size:A4;margin:25mm 20mm 20mm 30mm}body.printing{height:auto!important;overflow:visible!important;display:block!important;background:#fff!important}body.printing>*:not(#printbox){display:none!important}body.printing>#printbox{display:block!important}}
+#printbox{display:none}@media print{#printbox .toc p{display:flex;justify-content:space-between}@page{size:A4;margin:25mm 20mm 20mm 30mm}body.printing{height:auto!important;overflow:visible!important;display:block!important;background:#fff!important}body.printing>*:not(#printbox){display:none!important}body.printing>#printbox{display:block!important}}
 #viewer.deck{overflow:hidden;padding:0;touch-action:none}
 #viewer.deck>*{position:absolute;margin:0;max-width:none}
 #center.deck.thumbs #stage{margin-left:128px}
@@ -131,6 +141,7 @@ input[type=color]{width:34px;height:34px;border:0;padding:0;background:none}
 #viewer iframe{width:100%;border:0;background:#fff}
 #viewer table{border-collapse:collapse;max-width:none;margin-left:0}
 #viewer td{border:1px solid #cfd6e6;padding:4px 10px;white-space:pre-wrap;vertical-align:top}
+#viewer .docedit{position:sticky;top:0;z-index:2;width:max-content;min-height:40px;padding:0 18px;border:0;border-radius:999px;background:#185abd;color:#fff;font-weight:700}
 #viewer .note{text-align:center;margin-top:18vh;font-size:1.2rem;color:var(--mute)}
 #viewer .sheets{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
 #drop{position:absolute;inset:10px;z-index:5;border:3px dashed var(--brand);border-radius:18px;background:#eef0ffee;display:flex;align-items:center;justify-content:center;font-size:1.5rem;pointer-events:none}
@@ -502,8 +513,8 @@ input.iname{width:100%;max-width:100%;height:auto;min-height:36px;box-sizing:bor
   <div id="center">
     <div id="thumbs" aria-label="เลือกหน้า"><div id="thead"><select id="tsort" aria-label="เรียงหน้า"><option value="">เรียง…</option><option value="import">ลำดับนำเข้า</option><option value="name">ตามชื่อ</option></select><button type="button" id="tfold" title="ยุบแถบ" aria-label="ยุบแถบ">«</button></div><div id="tlist"></div></div>
   <button type="button" id="tthumbs">☰ หน้า</button>
-  <div id="wbar" role="toolbar" aria-label="จัดรูปแบบเอกสาร" hidden><span><button type="button" data-w="docx" class="wsave" title="บันทึกเป็น Word" aria-label="บันทึกเป็น Word">บันทึก .docx</button><button type="button" data-w="print" title="พิมพ์ หรือบันทึกเป็น PDF" aria-label="พิมพ์ หรือบันทึกเป็น PDF">พิมพ์/PDF</button></span><span><button type="button" data-cmd="undo" title="เลิกทำ" aria-label="เลิกทำ">↶</button><button type="button" data-cmd="redo" title="ทำซ้ำ" aria-label="ทำซ้ำ">↷</button></span><span><select id="wstyle" aria-label="ลักษณะ"><option value="">ลักษณะ</option><option value="p">ปกติ</option><option value="h1">หัวเรื่อง 1</option><option value="h2">หัวเรื่อง 2</option><option value="h3">หัวเรื่อง 3</option></select><select id="wfont" aria-label="แบบอักษร"><option value="">แบบอักษร</option><option value="TH Sarabun New">TH Sarabun New</option><option value="TH SarabunPSK">TH SarabunPSK</option><option value="Angsana New">Angsana New</option><option value="Cordia New">Cordia New</option><option value="Tahoma">Tahoma</option><option value="Arial">Arial</option><option value="Times New Roman">Times New Roman</option></select><select id="wsize" aria-label="ขนาดอักษร"><option value="">ขนาด</option><option value="12">12</option><option value="14">14</option><option value="16">16</option><option value="18">18</option><option value="20">20</option><option value="22">22</option><option value="24">24</option><option value="28">28</option><option value="32">32</option><option value="36">36</option><option value="48">48</option><option value="72">72</option></select></span><span><button type="button" data-cmd="bold" title="ตัวหนา" aria-label="ตัวหนา"><b>B</b></button><button type="button" data-cmd="italic" title="ตัวเอียง" aria-label="ตัวเอียง"><i>I</i></button><button type="button" data-cmd="underline" title="ขีดเส้นใต้" aria-label="ขีดเส้นใต้"><u>U</u></button><button type="button" data-cmd="strikeThrough" title="ขีดฆ่า" aria-label="ขีดฆ่า"><s>S</s></button><button type="button" data-cmd="subscript" title="ตัวห้อย" aria-label="ตัวห้อย">x₂</button><button type="button" data-cmd="superscript" title="ตัวยก" aria-label="ตัวยก">x²</button><label title="สีตัวอักษร">A<input type="color" id="wcolor" value="#c00000" aria-label="สีตัวอักษร"></label><label title="สีเน้นข้อความ">▮<input type="color" id="wmark" value="#ffff00" aria-label="สีเน้นข้อความ"></label><button type="button" data-cmd="removeFormat" title="ล้างรูปแบบ" aria-label="ล้างรูปแบบ">T×</button></span><span><button type="button" data-cmd="justifyLeft" title="ชิดซ้าย" aria-label="ชิดซ้าย"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 10h10M4 14h16M4 18h10"/></svg></button><button type="button" data-cmd="justifyCenter" title="กึ่งกลาง" aria-label="กึ่งกลาง"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 10h10M4 14h16M7 18h10"/></svg></button><button type="button" data-cmd="justifyRight" title="ชิดขวา" aria-label="ชิดขวา"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M10 10h10M4 14h16M10 18h10"/></svg></button><button type="button" data-cmd="justifyFull" title="กระจายแบบไทย" aria-label="กระจายแบบไทย"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg></button><button type="button" data-cmd="insertUnorderedList" title="สัญลักษณ์แสดงหัวข้อย่อย" aria-label="สัญลักษณ์แสดงหัวข้อย่อย">• ≡</button><button type="button" data-cmd="insertOrderedList" title="ลำดับเลข" aria-label="ลำดับเลข">1. ≡</button><button type="button" data-w="outdent" title="ลดการเยื้อง" aria-label="ลดการเยื้อง">⇤</button><button type="button" data-w="indent" title="เพิ่มการเยื้อง" aria-label="เพิ่มการเยื้อง">⇥</button><select id="wline" aria-label="ระยะบรรทัด"><option value="">บรรทัด</option><option value="1">1.0</option><option value="1.15">1.15</option><option value="1.5">1.5</option><option value="2">2.0</option></select></span><span><button type="button" data-w="table" title="แทรกตาราง" aria-label="แทรกตาราง">ตาราง</button><button type="button" data-w="image" title="แทรกรูปภาพ" aria-label="แทรกรูปภาพ">รูป</button><button type="button" data-w="break" title="ขึ้นหน้าใหม่" aria-label="ขึ้นหน้าใหม่">ขึ้นหน้าใหม่</button><button type="button" data-w="find" title="ค้นหาและแทนที่" aria-label="ค้นหาและแทนที่">ค้นหา/แทนที่</button><button type="button" data-w="thai" title="แปลงเลขอารบิกเป็นเลขไทย" aria-label="แปลงเลขอารบิกเป็นเลขไทย">เลขไทย</button></span><small id="wcount"></small><input type="file" id="wimg" accept="image/*" hidden></div>
-  <section id="stage"><div id="zoomer"><div id="bg"></div><iframe id="web" title="เนื้อหา" allow="autoplay; fullscreen; encrypted-media; picture-in-picture"></iframe><div id="viewer" hidden></div><div id="typing" hidden><div id="page" contenteditable="true" lang="th" role="textbox" aria-multiline="true" aria-label="เนื้อหาเอกสาร" data-empty="พิมพ์ หรือเขียนด้วย Apple Pencil"></div></div><canvas id="cv"></canvas><div id="ecur" hidden></div></div><div id="ptoast" role="status" hidden></div><div id="drop" hidden>วางไฟล์ที่นี่เพื่อเปิด</div></section>
+  <div id="wbar" role="toolbar" aria-label="จัดรูปแบบเอกสาร" hidden><span><button type="button" data-w="open" title="เปิดไฟล์ Word มาแก้ไข" aria-label="เปิดไฟล์ Word มาแก้ไข">เปิด .docx</button><button type="button" data-w="docx" class="wsave" title="บันทึกเป็น Word" aria-label="บันทึกเป็น Word">บันทึก .docx</button><button type="button" data-w="print" title="พิมพ์ หรือบันทึกเป็น PDF" aria-label="พิมพ์ หรือบันทึกเป็น PDF">พิมพ์/PDF</button></span><span><button type="button" data-cmd="undo" title="เลิกทำ" aria-label="เลิกทำ">↶</button><button type="button" data-cmd="redo" title="ทำซ้ำ" aria-label="ทำซ้ำ">↷</button></span><span><select id="wstyle" aria-label="ลักษณะ"><option value="">ลักษณะ</option><option value="p">ปกติ</option><option value="h1">หัวเรื่อง 1</option><option value="h2">หัวเรื่อง 2</option><option value="h3">หัวเรื่อง 3</option></select><select id="wfont" aria-label="แบบอักษร"><option value="">แบบอักษร</option><option value="TH Sarabun New">TH Sarabun New</option><option value="TH SarabunPSK">TH SarabunPSK</option><option value="Angsana New">Angsana New</option><option value="Cordia New">Cordia New</option><option value="Tahoma">Tahoma</option><option value="Arial">Arial</option><option value="Times New Roman">Times New Roman</option></select><select id="wsize" aria-label="ขนาดอักษร"><option value="">ขนาด</option><option value="12">12</option><option value="14">14</option><option value="16">16</option><option value="18">18</option><option value="20">20</option><option value="22">22</option><option value="24">24</option><option value="28">28</option><option value="32">32</option><option value="36">36</option><option value="48">48</option><option value="72">72</option></select></span><span><button type="button" data-cmd="bold" title="ตัวหนา" aria-label="ตัวหนา"><b>B</b></button><button type="button" data-cmd="italic" title="ตัวเอียง" aria-label="ตัวเอียง"><i>I</i></button><button type="button" data-cmd="underline" title="ขีดเส้นใต้" aria-label="ขีดเส้นใต้"><u>U</u></button><button type="button" data-cmd="strikeThrough" title="ขีดฆ่า" aria-label="ขีดฆ่า"><s>S</s></button><button type="button" data-cmd="subscript" title="ตัวห้อย" aria-label="ตัวห้อย">x₂</button><button type="button" data-cmd="superscript" title="ตัวยก" aria-label="ตัวยก">x²</button><label title="สีตัวอักษร">A<input type="color" id="wcolor" value="#c00000" aria-label="สีตัวอักษร"></label><label title="สีเน้นข้อความ">▮<input type="color" id="wmark" value="#ffff00" aria-label="สีเน้นข้อความ"></label><button type="button" data-cmd="removeFormat" title="ล้างรูปแบบ" aria-label="ล้างรูปแบบ">T×</button></span><span><button type="button" data-cmd="justifyLeft" title="ชิดซ้าย" aria-label="ชิดซ้าย"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 10h10M4 14h16M4 18h10"/></svg></button><button type="button" data-cmd="justifyCenter" title="กึ่งกลาง" aria-label="กึ่งกลาง"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 10h10M4 14h16M7 18h10"/></svg></button><button type="button" data-cmd="justifyRight" title="ชิดขวา" aria-label="ชิดขวา"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M10 10h10M4 14h16M10 18h10"/></svg></button><button type="button" data-cmd="justifyFull" title="กระจายแบบไทย" aria-label="กระจายแบบไทย"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg></button><button type="button" data-cmd="insertUnorderedList" title="สัญลักษณ์แสดงหัวข้อย่อย" aria-label="สัญลักษณ์แสดงหัวข้อย่อย">• ≡</button><button type="button" data-cmd="insertOrderedList" title="ลำดับเลข" aria-label="ลำดับเลข">1. ≡</button><button type="button" data-w="outdent" title="ลดการเยื้อง" aria-label="ลดการเยื้อง">⇤</button><button type="button" data-w="indent" title="เพิ่มการเยื้อง" aria-label="เพิ่มการเยื้อง">⇥</button><select id="wline" aria-label="ระยะบรรทัด"><option value="">บรรทัด</option><option value="1">1.0</option><option value="1.15">1.15</option><option value="1.5">1.5</option><option value="2">2.0</option></select></span><span><button type="button" data-w="table" title="แทรกตาราง" aria-label="แทรกตาราง">ตาราง</button><button type="button" data-w="image" title="แทรกรูปภาพ" aria-label="แทรกรูปภาพ">รูป</button><button type="button" data-w="break" title="ขึ้นหน้าใหม่" aria-label="ขึ้นหน้าใหม่">ขึ้นหน้าใหม่</button><button type="button" data-w="find" title="ค้นหาและแทนที่" aria-label="ค้นหาและแทนที่">ค้นหา/แทนที่</button><button type="button" data-w="thai" title="แปลงเลขอารบิกเป็นเลขไทย" aria-label="แปลงเลขอารบิกเป็นเลขไทย">เลขไทย</button></span><span><button type="button" data-w="hf" title="หัวกระดาษ ท้ายกระดาษ และเลขหน้า" aria-label="หัวกระดาษ ท้ายกระดาษ และเลขหน้า">หัว/ท้ายกระดาษ</button><button type="button" data-w="fn" title="แทรกเชิงอรรถ" aria-label="แทรกเชิงอรรถ">เชิงอรรถ</button><button type="button" data-w="toc" title="แทรกสารบัญจากหัวเรื่อง" aria-label="แทรกสารบัญจากหัวเรื่อง">สารบัญ</button><button type="button" data-w="comment" title="คอมเมนต์" aria-label="คอมเมนต์">คอมเมนต์</button><button type="button" data-w="track" title="ติดตามการแก้ไข" aria-label="ติดตามการแก้ไข">ติดตามการแก้ไข</button><button type="button" data-w="review" title="ดู ยอมรับ หรือปฏิเสธการแก้ไข" hidden>ดูการแก้ไข</button></span><small id="wcount"></small><input type="file" id="wopen" accept=".docx" hidden><input type="file" id="wimg" accept="image/*" hidden></div>
+  <section id="stage"><div id="zoomer"><div id="bg"></div><iframe id="web" title="เนื้อหา" allow="autoplay; fullscreen; encrypted-media; picture-in-picture"></iframe><div id="viewer" hidden></div><div id="typing" hidden><div id="page" contenteditable="true" lang="th" role="textbox" aria-multiline="true" aria-label="เนื้อหาเอกสาร" data-empty="พิมพ์ หรือเขียนด้วย Apple Pencil"></div><div id="hf" aria-hidden="true"></div><div id="fnend"></div><div id="review" hidden><div class="rvbar"><b id="rvcount"></b><button type="button" id="rvyes">ยอมรับทั้งหมด</button><button type="button" id="rvno">ปฏิเสธทั้งหมด</button></div><div id="rvbody"></div></div></div><style id="pgcss"></style><canvas id="cv"></canvas><div id="ecur" hidden></div></div><div id="ptoast" role="status" hidden></div><div id="drop" hidden>วางไฟล์ที่นี่เพื่อเปิด</div></section>
   <div id="zoombar" role="group" aria-label="ย่อขยาย"><button id="zout" aria-label="ย่อ">−</button><button id="zval" title="กลับเป็น 100%">100%</button><button id="zin" aria-label="ขยาย">+</button></div>
   </div>
   <aside id="side">
@@ -575,6 +586,7 @@ input.iname{width:100%;max-width:100%;height:auto;min-height:36px;box-sizing:bor
 <input type="file" id="imgpick" accept="image/*" hidden>
 
 <button id="show" hidden>แสดงเมนู</button>
+<dialog id="wdlg"><form id="wform" method="dialog"></form></dialog>
 <dialog id="ask"><form method="dialog"><div class="row"><input type="text" id="atext" aria-label="ข้อความ" placeholder="พิมพ์ข้อความ" autocomplete="off"></div><div class="row"><button class="primary" value="ok">ตกลง</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="clip"><form method="dialog"><h3>พบลิงก์ที่คัดลอกไว้</h3><p id="cliptext"></p><div class="row"><button class="primary" value="ok">▶ วางและเปิดเลย</button><button value="no">ไม่วาง</button></div></form></dialog>
 <dialog id="mv"><form method="dialog"><h3>จัดการ / ย้ายไปโฟลเดอร์</h3><div class="row" id="mvlist"></div><div class="row"><input type="text" id="mvnew" aria-label="ชื่อโฟลเดอร์ใหม่" placeholder="ชื่อโฟลเดอร์ใหม่" autocomplete="off" maxlength="40"></div><div class="row"><button class="primary" value="new">สร้างโฟลเดอร์และย้าย</button><button value="no">ยกเลิก</button></div></form></dialog>
@@ -624,7 +636,7 @@ input.iname{width:100%;max-width:100%;height:auto;min-height:36px;box-sizing:bor
 </dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.71.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.72.0</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
@@ -694,7 +706,7 @@ function paint(k,c=cx){const[a]=k.pts,b=k.pts[k.pts.length-1];if(k.t==="img"){c.
     else{c.moveTo(...a);for(let i=1;i<k.pts.length-1;i++){const p=k.pts[i],q=k.pts[i+1];c.quadraticCurveTo(p[0],p[1],(p[0]+q[0])/2,(p[1]+q[1])/2)}c.lineTo(...b)}
     c.stroke()}
   c.restore()}
-const scrolled=()=>!$("#typing").hidden?[$("#typing").scrollLeft,$("#typing").scrollTop]:$("#viewer").hidden?[0,0]:[$("#viewer").scrollLeft,$("#viewer").scrollTop];
+const scrolled=()=>!$("#typing").hidden?[$("#typing").scrollLeft-$("#page").offsetLeft,$("#typing").scrollTop-12]:$("#viewer").hidden?[0,0]:[$("#viewer").scrollLeft,$("#viewer").scrollTop];
 /* เส้นที่เขียนเสร็จแล้วเก็บเป็นภาพไว้ ระหว่างลากจึงวาดใหม่เฉพาะเส้นล่าสุด เขียนได้ลื่นแม้มีเส้นบนกระดานมาก */
 const done=document.createElement("canvas"),dx=done.getContext("2d");let doneKey=[];
 function redraw(){const[sx,sy]=scrolled(),list=page().s,d=res,key=[page(),list.length,list[list.length-1],sx,sy,cv.width,cv.height,d];
@@ -1099,6 +1111,7 @@ async function pictures(files){const urls=files.map(f=>URL.createObjectURL(f));
     async(n,b)=>{b.firstChild.replaceWith(el("img",{src:urls[n],alt:"",draggable:false}))},urls,files.map(f=>f.name))}
 async function docx(f,alive){await lib("jszip");await lib("docx-preview");const fr=frame("allow-same-origin");viewer.append(fr);
   await new Promise(r=>setTimeout(r,50));const d=fr.contentDocument;if(!alive())return;
+  viewer.prepend(el("button",{type:"button",className:"docedit",textContent:"✎ แก้ไขเอกสารนี้",onclick:()=>importDocx(f)}));setTool("move");
   await window.docx.renderAsync(await f.arrayBuffer(),d.body,d.head,{inWrapper:true,ignoreLastRenderedPageBreak:false});
   const size=()=>{fr.style.height=d.documentElement.scrollHeight+"px"};size();setTimeout(size,400);setTimeout(size,1500)}
 async function xlsx(f,alive){await lib("exceljs");const wb=new ExcelJS.Workbook();await wb.xlsx.load(await f.arrayBuffer());if(!alive())return;
@@ -2043,7 +2056,7 @@ $("#cname").onclick=e=>retitle(e.currentTarget);
 /* ===== เอกสารข้อความแบบโปรแกรมพิมพ์งาน: พิมพ์/เขียนด้วยปากกา (Scribble) จัดรูปแบบ บันทึก .docx =====
    เนื้อหาแบบจัดรูปเก็บใน IndexedDB เดียวกับลายเส้น (รหัส "doc:"+fid) จึงซิงก์ไปด้วย ส่วน x.text เก็บข้อความล้วนไว้ให้ค้นและใช้กับรุ่นเก่า */
 const textDoc=()=>{const e=trail[ti];return e&&e.doc&&!e.f&&(N.lib||[]).find(x=>x.fid===e.doc&&x.kind==="text")||null};
-const WTAGS=new Set("P DIV BR H1 H2 H3 B STRONG I EM U S STRIKE SUB SUP SPAN FONT UL OL LI TABLE TBODY TR TD TH BLOCKQUOTE IMG HR".split(" "));
+const WTAGS=new Set("INS DEL P DIV BR H1 H2 H3 B STRONG I EM U S STRIKE SUB SUP SPAN FONT UL OL LI TABLE TBODY TR TD TH BLOCKQUOTE IMG HR".split(" "));
 const WSTYLES=["font-weight","font-style","text-decoration","text-decoration-line","font-size","font-family","color","background-color","text-align","line-height","margin-left","vertical-align","width"];
 /* เก็บเฉพาะแท็กและรูปแบบที่ใช้จริง (ข้อความที่วางจาก Word/เว็บ และข้อมูลจากคลาวด์) */
 function wclean(html){const d=new DOMParser().parseFromString(String(html||""),"text/html");
@@ -2051,7 +2064,7 @@ function wclean(html){const d=new DOMParser().parseFromString(String(html||""),"
   const walk=n=>{for(const c of [...n.childNodes]){if(c.nodeType===3)continue;if(c.nodeType!==1){c.remove();continue}walk(c);
     if(!WTAGS.has(c.tagName)){c.replaceWith(...c.childNodes);continue}
     const style=WSTYLES.map(k=>{const v=c.style.getPropertyValue(k);return v&&!/url\(|expression/i.test(v)?k+":"+v:""}).filter(Boolean).join(";");
-    for(const a of [...c.attributes]){const keep=a.name==="colspan"||a.name==="rowspan"||c.tagName==="FONT"&&["face","size","color"].includes(a.name)||c.tagName==="IMG"&&a.name==="src"&&/^data:image\/(png|jpe?g|gif);base64,/i.test(a.value)||c.tagName==="HR"&&a.name==="class"&&a.value==="pb";if(!keep)c.removeAttribute(a.name)}
+    for(const a of [...c.attributes]){const keep=a.name==="colspan"||a.name==="rowspan"||c.tagName==="FONT"&&["face","size","color"].includes(a.name)||c.tagName==="IMG"&&a.name==="src"&&/^data:image\/(png|jpe?g|gif);base64,/i.test(a.value)||a.name==="class"&&/^(pb|fn|cm|toc|tt|t[123])$/.test(a.value)||["data-fn","data-cm","data-who","data-chg","data-cid"].includes(a.name)||a.name==="contenteditable"&&a.value==="false";if(!keep)c.removeAttribute(a.name)}
     if(style)c.setAttribute("style",style);if(c.tagName==="IMG"&&!c.getAttribute("src"))c.remove()}};
   walk(d.body);return d.body.innerHTML}
 const textHtml=t=>String(t||"").split("\n").map(l=>{const p=document.createElement("p");if(l)p.textContent=l;else p.append(document.createElement("br"));return p.outerHTML}).join("");
@@ -2062,10 +2075,10 @@ const wpage=()=>$("#page");
 function docFlush(){const j=wJob;wJob=null;clearTimeout(wTimer);if(!j)return Promise.resolve();return docPut(j.id,j.v).then(changed).catch(e=>console.warn(e))}
 function docChanged(){const x=textDoc();if(!x||wShown!==x.fid)return;const p=wpage(),html=p.innerHTML,text=p.innerText.replace(/\n$/,"").slice(0,100000);
   if(html.length>8e6)return alert("เอกสารใหญ่เกินไป ลองลบรูปบางรูปออก");
-  x.text=text;x.t=x.rev=Date.now();navKeep();if(wJob&&wJob.id!==x.fid)docFlush();wJob={id:x.fid,v:{s:[],html,text,rev:x.rev}};clearTimeout(wTimer);wTimer=setTimeout(docFlush,400);wcount()}
+  x.text=text;x.t=x.rev=Date.now();navKeep();if(wJob&&wJob.id!==x.fid)docFlush();wJob={id:x.fid,v:{s:[],html,text,rev:x.rev,meta:{...wMeta}}};clearTimeout(wTimer);wTimer=setTimeout(docFlush,400);wcount();repaginate()}
 async function docShow(x){const n=++wLoad,p=wpage();await docFlush();const rec=await docGet(x.fid).catch(()=>null);if(n!==wLoad)return;
   const v=rec&&rec.pages&&rec.pages[0],same=v&&v.text===(x.text||""),wait=!same&&SY.on&&(x.rev||0)>(v&&v.rev||0);
-  p.innerHTML=same?wclean(v.html):textHtml(x.text);p.contentEditable=String(!wait);p.classList.toggle("wait",!!wait);wcount();
+  wMeta={...((v&&v.meta)||{})};reviewClose();p.innerHTML=same?wclean(v.html):textHtml(x.text);trackUI();repaginate();p.contentEditable=String(!wait);p.classList.toggle("wait",!!wait);wcount();
   if(!x.text&&!wait){p.focus()}}
 function typer(){const t=$("#typing"),x=$("#viewer").hidden&&$("#web").hidden&&pi===0?textDoc():null;
   t.hidden=$("#wbar").hidden=!x;if(!x){if(wShown){wShown="";docFlush()}$('[data-tool="text"]').classList.toggle("on",tool==="text");return}
@@ -2113,30 +2126,35 @@ function zipStore(files){const enc=new TextEncoder(),parts=[],dir=[];let off=0;
 const xesc=s=>s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ud800-\udfff\ufffe\uffff]/gu,"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const hex=c=>{const m=String(c).match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/);return!m||m[4]==="0"?"":[1,2,3].map(i=>(+m[i]).toString(16).padStart(2,"0")).join("").toUpperCase()};
 const TEXTW=9071;
-function makeDocx(root){const media=[],nums=[];
+function makeDocx(root,meta={},ink=new Map()){const media=[],nums=[],fns=[],cms=[];let rid=0;const who=xesc(me()),when=new Date().toISOString().slice(0,19)+"Z",chg=()=>`w:id="${++rid}" w:author="${who}" w:date="${when}"`;
   const marks=el0=>{const o={};for(let n=el0;n&&n!==root;n=n.parentElement){const t=n.tagName,s=n.style,dec=s.textDecorationLine||s.textDecoration||"";
       if(t==="U"||/underline/.test(dec))o.u=1;if(t==="S"||t==="STRIKE"||/line-through/.test(dec))o.s=1;if(t==="SUB"||s.verticalAlign==="sub")o.v="subscript";if(t==="SUP"||s.verticalAlign==="super")o.v="superscript";
       if(!o.color&&(s.color||n.getAttribute("color")))o.color=hex(getComputedStyle(n).color);if(!o.bg&&s.backgroundColor)o.bg=hex(getComputedStyle(n).backgroundColor)}return o};
   const run=(text,parent)=>{const cs=getComputedStyle(parent),m=marks(parent),b=+cs.fontWeight>=600,i=cs.fontStyle==="italic",sz=Math.round(parseFloat(cs.fontSize)*1.5),font=xesc(cs.fontFamily.split(",")[0].replace(/["']/g,"").trim());
     return (text.match(/[\u0E00-\u0E7F]+(?:[ \t]+[\u0E00-\u0E7F]+)*|[^\u0E00-\u0E7F]+/g)||[]).map(part=>{const th=/[\u0E00-\u0E7F]/.test(part);
       const pr=`<w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:cs="${font}"/>`+(b?"<w:b/><w:bCs/>":"")+(i?"<w:i/><w:iCs/>":"")+(m.s?"<w:strike/>":"")+(m.color?`<w:color w:val="${m.color}"/>`:"")+`<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/>`+(m.u?'<w:u w:val="single"/>':"")+(m.bg?`<w:shd w:val="clear" w:color="auto" w:fill="${m.bg}"/>`:"")+(m.v?`<w:vertAlign w:val="${m.v}"/>`:"")+(th?'<w:cs/><w:lang w:bidi="th-TH"/>':"");
-      return "<w:r><w:rPr>"+pr+"</w:rPr>"+part.split("\t").map(x=>x?`<w:t xml:space="preserve">${xesc(x.replace(/\u00a0/g," ").replace(/\n/g," "))}</w:t>`:"").join("<w:tab/>")+"</w:r>"}).join("")};
+      const del_=parent.closest("del"),tn=del_?"delText":"t";return "<w:r><w:rPr>"+pr+"</w:rPr>"+part.split("\t").map(x=>x?`<w:${tn} xml:space="preserve">${xesc(x.replace(/\u00a0/g," ").replace(/\n/g," "))}</w:${tn}>`:"").join("<w:tab/>")+"</w:r>"}).join("")};
   const picture=img=>{const m=img.src.match(/^data:image\/(png|jpe?g|gif);base64,(.+)$/i);if(!m)return"";const ext=m[1].toLowerCase()==="jpg"?"jpeg":m[1].toLowerCase(),bin=atob(m[2]),data=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)data[i]=bin.charCodeAt(i);
     const id=media.push({ext,data}),w=img.clientWidth||img.naturalWidth||300,h=img.clientHeight||img.naturalHeight||200,cx=Math.min(TEXTW*635,Math.round(w*9525)),cy=Math.round(cx*h/w);
     return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="Picture ${id}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="image${id}.${ext}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="img${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`};
   const inline=n=>{if(n.nodeType===3)return n.data?run(n.data,n.parentElement):"";if(n.nodeType!==1)return"";if(n.tagName==="BR"){let k=n;while(k.parentElement&&!BLOCK.test(k.parentElement.tagName)&&!k.nextSibling)k=k.parentElement;return k.nextSibling?"<w:r><w:br/></w:r>":""}
-    if(n.tagName==="IMG")return picture(n);return[...n.childNodes].map(inline).join("")};
+    if(n.tagName==="IMG")return picture(n);
+    if(n.matches("sup.fn")){const id=fns.push(n.dataset.fn||"");return`<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteReference w:id="${id}"/></w:r>`}
+    const inner=[...n.childNodes].map(inline).join("");
+    if(n.matches("span.cm")){const id=cms.push({who:n.dataset.who||"",text:n.dataset.cm||""})-1;return`<w:commentRangeStart w:id="${id}"/>${inner}<w:commentRangeEnd w:id="${id}"/><w:r><w:commentReference w:id="${id}"/></w:r>`}
+    if((n.tagName==="INS"||n.tagName==="DEL")&&inner){const t=n.tagName.toLowerCase();return`<w:${t} ${chg()}>${inner}</w:${t}>`}
+    return inner};
   const BLOCK=/^(P|DIV|H1|H2|H3|UL|OL|LI|TABLE|BLOCKQUOTE|HR|TD|TH|TBODY|TR)$/;
   const para=(box,runs,ctx)=>{const cs=getComputedStyle(box),a=cs.textAlign,jc=a==="center"?"center":a==="right"||a==="end"?"right":a==="justify"?"thaiDistribute":"";
     let lh="";for(let n=box;n&&n!==root&&!lh;n=n.parentElement)lh=parseFloat(n.style.lineHeight)||"";
     let ind=(ctx.ind||0)+Math.round((parseFloat(box!==root&&box.style.marginLeft)||0)*15);const head=/^H[123]$/.test(box.tagName)?box.tagName[1]:"";
-    const pr=(head?`<w:pStyle w:val="Heading${head}"/>`:"")+(ctx.num?`<w:numPr><w:ilvl w:val="${ctx.lvl}"/><w:numId w:val="${ctx.num}"/></w:numPr>`:"")+(lh?`<w:spacing w:line="${Math.round(240*lh)}" w:lineRule="auto"/>`:"")+(ind&&!ctx.num?`<w:ind w:left="${ind}"/>`:"")+(jc?`<w:jc w:val="${jc}"/>`:"");
+    const pr=(head?`<w:pStyle w:val="Heading${head}"/>`:"")+(ctx.num?`<w:numPr><w:ilvl w:val="${ctx.lvl}"/><w:numId w:val="${ctx.num}"/></w:numPr>`:"")+(lh?`<w:spacing w:line="${Math.round(240*lh)}" w:lineRule="auto"/>`:"")+(ind&&!ctx.num?`<w:ind w:left="${ind}"/>`:"")+(jc?`<w:jc w:val="${jc}"/>`:"")+(box.dataset.chg?`<w:rPr><w:${box.dataset.chg} ${chg()}/></w:rPr>`:"");
     return "<w:p>"+(pr?"<w:pPr>"+pr+"</w:pPr>":"")+runs+"</w:p>"};
   const blocks=(box,ctx)=>{let out="",runs="",used=false;const flush=()=>{if(used&&runs)out+=para(box,runs,ctx);runs="";used=false};
     for(const n of box.childNodes){const t=n.nodeType===1?n.tagName:"";
       if(!BLOCK.test(t)){if(n.nodeType===3&&!n.data.trim()&&!runs){continue}runs+=inline(n);used=true;continue}
       flush();
-      if(t==="HR")out+=n.classList.contains("pb")?'<w:p><w:r><w:br w:type="page"/></w:r></w:p>':'<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="888888"/></w:pBdr></w:pPr></w:p>';
+      if(n.classList.contains("toc"))out+=toc();else if(t==="HR")out+=n.classList.contains("pb")?'<w:p><w:r><w:br w:type="page"/></w:r></w:p>':'<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="888888"/></w:pBdr></w:pPr></w:p>';
       else if(t==="UL"||t==="OL"){let c=ctx;if(!ctx.num||(t==="OL")!==ctx.ol){const num=nums.push(t==="OL"?1:0);c={...ctx,num,ol:t==="OL",lvl:ctx.num?Math.min(8,ctx.lvl+1):0}}else c={...ctx,lvl:Math.min(8,ctx.lvl+1)};out+=blocks(n,c)}
       else if(t==="BLOCKQUOTE")out+=blocks(n,{...ctx,ind:(ctx.ind||0)+720});
       else if(t==="TABLE"){const rows=[...n.rows],cols=Math.max(1,...rows.map(r=>[...r.cells].reduce((a,c)=>a+c.colSpan,0))),w=Math.floor(TEXTW/cols),line=s=>`<w:${s} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`;
@@ -2145,27 +2163,47 @@ function makeDocx(root){const media=[],nums=[];
       else if([...n.childNodes].some(c=>c.nodeType===1&&BLOCK.test(c.tagName)))out+=blocks(n,ctx);
       else out+=para(n,[...n.childNodes].map(inline).join(""),ctx)}
     flush();return out};
-  const body=blocks(root,{})||"<w:p/>",W='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"',X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',CT="application/vnd.openxmlformats-officedocument.wordprocessingml.",RT="http://schemas.openxmlformats.org/officeDocument/2006/relationships/",TH="TH Sarabun New";
+  /* สารบัญเป็นฟิลด์ TOC ของ Word พร้อมรายการที่คำนวณไว้แล้ว */
+  const toc=()=>{const list=headings(wpage()).map(h=>[+h.tagName[1],h.textContent.trim(),pageNo(h.offsetTop)+1]),t=x=>`<w:r><w:t xml:space="preserve">${xesc(x)}</w:t></w:r>`,fc=x=>`<w:r><w:fldChar w:fldCharType="${x}"/></w:r>`;
+    return`<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/><w:bCs/><w:sz w:val="40"/><w:szCs w:val="40"/></w:rPr><w:t>สารบัญ</w:t></w:r></w:p>`+(list.length?list:[[1,"",1]]).map(([l,text,n],i,a)=>`<w:p><w:pPr><w:pStyle w:val="TOC${l}"/><w:tabs><w:tab w:val="right" w:leader="dot" w:pos="${TEXTW}"/></w:tabs></w:pPr>`+(i?"":fc("begin")+'<w:r><w:instrText xml:space="preserve"> TOC \\o "1-3" \\h \\z </w:instrText></w:r>'+fc("separate"))+t(text)+"<w:r><w:tab/></w:r>"+t(thaiNum(n))+(i===a.length-1?fc("end"):"")+"</w:p>").join("")};
+  /* ลายปากกา: ภาพลอยเต็มหน้า ยึดกับย่อหน้าแรกของหน้านั้น */
+  const anchor=(data)=>{const id=media.push({ext:"png",data}),cx=794*9525,cy=PH*9525;
+    return`<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="${251000000+id}" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="${cx}" cy="${cy}"/><wp:wrapNone/><wp:docPr id="${id}" name="Ink ${id}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="image${id}.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="img${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>`};
+  const addAnchor=(chunk,run)=>chunk.replace(/<w:p>(<w:pPr>(?:(?!<\/w:pPr>).)*<\/w:pPr>)?/s,m=>m+run);
+  let body="",sheet=0;const left=new Map(ink);
+  if(!ink.size)body=blocks(root,{});else{const live=[...wpage().children];[...root.children].forEach((c,i)=>{const one=el("div");one.style.cssText="position:absolute;visibility:hidden";const mark=c.nextSibling;one.append(c);root.parentElement.append(one);let chunk=blocks(one,{});one.remove();root.insertBefore(c,mark);
+      sheet=Math.max(sheet,live[i]?pageNo(live[i].offsetTop):sheet);if(left.has(sheet)&&chunk.includes("<w:p>")){chunk=addAnchor(chunk,anchor(left.get(sheet)));left.delete(sheet)}body+=chunk});
+    for(const [n,data] of left){body+='<w:p>'+'<w:r><w:br w:type="page"/></w:r>'.repeat(Math.max(0,n-sheet))+anchor(data)+'</w:p>';sheet=Math.max(sheet,n)}}
+  body=body||"<w:p/>";
+  const hp=(text,num,align)=>(num?`<w:p><w:pPr><w:jc w:val="${align}"/></w:pPr><w:fldSimple w:instr=" PAGE "><w:r><w:t>๑</w:t></w:r></w:fldSimple></w:p>`:"")+(text?`<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t xml:space="preserve">${xesc(text)}</w:t></w:r></w:p>`:"")||"<w:p/>";
+  const pn=meta.pn===undefined?"tc":meta.pn,head=n=>hp(meta.head,n&&pn[0]==="t",pn==="tr"?"right":"center"),foot=n=>(meta.foot?hp(meta.foot):"")+(n&&pn==="bc"?hp("",true,"center"):"")||"<w:p/>";
+  const W='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"',X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',CT="application/vnd.openxmlformats-officedocument.wordprocessingml.",RT="http://schemas.openxmlformats.org/officeDocument/2006/relationships/",TH="TH Sarabun New";
   const level=(o,i)=>`<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${o?"thaiNumbers":"bullet"}"/><w:lvlText w:val="${o?"%"+(i+1)+".":i%2?"○":"•"}"/><w:pPr><w:ind w:left="${720*(i+1)}" w:hanging="360"/></w:pPr></w:lvl>`;
   const style=(n,sz)=>`<w:style w:type="paragraph" w:styleId="Heading${n}"><w:name w:val="heading ${n}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:outlineLvl w:val="${n-1}"/></w:pPr><w:rPr><w:b/><w:bCs/><w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr></w:style>`;
-  return zipStore([["[Content_Types].xml",`${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Override PartName="/word/document.xml" ContentType="${CT}document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${CT}styles+xml"/><Override PartName="/word/numbering.xml" ContentType="${CT}numbering+xml"/><Override PartName="/word/header1.xml" ContentType="${CT}header+xml"/></Types>`],
+  return zipStore([["[Content_Types].xml",`${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Override PartName="/word/document.xml" ContentType="${CT}document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${CT}styles+xml"/><Override PartName="/word/numbering.xml" ContentType="${CT}numbering+xml"/><Override PartName="/word/header1.xml" ContentType="${CT}header+xml"/><Override PartName="/word/header2.xml" ContentType="${CT}header+xml"/><Override PartName="/word/footer1.xml" ContentType="${CT}footer+xml"/><Override PartName="/word/footer2.xml" ContentType="${CT}footer+xml"/><Override PartName="/word/footnotes.xml" ContentType="${CT}footnotes+xml"/><Override PartName="/word/comments.xml" ContentType="${CT}comments+xml"/><Override PartName="/word/settings.xml" ContentType="${CT}settings+xml"/></Types>`],
     ["_rels/.rels",`${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${RT}officeDocument" Target="word/document.xml"/></Relationships>`],
-    ["word/_rels/document.xml.rels",`${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="st" Type="${RT}styles" Target="styles.xml"/><Relationship Id="nm" Type="${RT}numbering" Target="numbering.xml"/><Relationship Id="hd" Type="${RT}header" Target="header1.xml"/>${media.map((m,i)=>`<Relationship Id="img${i+1}" Type="${RT}image" Target="media/image${i+1}.${m.ext}"/>`).join("")}</Relationships>`],
-    ["word/document.xml",`${X}<w:document ${W} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${body}<w:sectPr><w:headerReference w:type="default" r:id="hd"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1418" w:right="1134" w:bottom="1134" w:left="1701" w:header="709" w:footer="709" w:gutter="0"/><w:pgNumType w:fmt="thaiNumbers"/><w:titlePg/></w:sectPr></w:body></w:document>`],
-    ["word/header1.xml",`${X}<w:hdr ${W}><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:fldSimple w:instr=" PAGE "><w:r><w:t>๑</w:t></w:r></w:fldSimple></w:p></w:hdr>`],
-    ["word/styles.xml",`${X}<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${TH}" w:hAnsi="${TH}" w:eastAsia="${TH}" w:cs="${TH}"/><w:sz w:val="32"/><w:szCs w:val="32"/><w:lang w:val="en-US" w:bidi="th-TH"/></w:rPr></w:rPrDefault><w:pPrDefault/></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>${style(1,40)}${style(2,36)}${style(3,32)}</w:styles>`],
+    ["word/_rels/document.xml.rels",`${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="st" Type="${RT}styles" Target="styles.xml"/><Relationship Id="nm" Type="${RT}numbering" Target="numbering.xml"/><Relationship Id="hd" Type="${RT}header" Target="header1.xml"/><Relationship Id="hd1" Type="${RT}header" Target="header2.xml"/><Relationship Id="ft" Type="${RT}footer" Target="footer1.xml"/><Relationship Id="ft1" Type="${RT}footer" Target="footer2.xml"/><Relationship Id="fn" Type="${RT}footnotes" Target="footnotes.xml"/><Relationship Id="cm" Type="${RT}comments" Target="comments.xml"/><Relationship Id="se" Type="${RT}settings" Target="settings.xml"/>${media.map((m,i)=>`<Relationship Id="img${i+1}" Type="${RT}image" Target="media/image${i+1}.${m.ext}"/>`).join("")}</Relationships>`],
+    ["word/document.xml",`${X}<w:document ${W} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${body}<w:sectPr><w:headerReference w:type="default" r:id="hd"/><w:headerReference w:type="first" r:id="hd1"/><w:footerReference w:type="default" r:id="ft"/><w:footerReference w:type="first" r:id="ft1"/><w:footnotePr><w:numFmt w:val="thaiNumbers"/></w:footnotePr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1418" w:right="1134" w:bottom="1134" w:left="1701" w:header="709" w:footer="709" w:gutter="0"/><w:pgNumType w:fmt="thaiNumbers"/>${meta.first?"":"<w:titlePg/>"}</w:sectPr></w:body></w:document>`],
+    ["word/header1.xml",`${X}<w:hdr ${W}>${head(true)}</w:hdr>`],["word/header2.xml",`${X}<w:hdr ${W}>${head(false)}</w:hdr>`],["word/footer1.xml",`${X}<w:ftr ${W}>${foot(true)}</w:ftr>`],["word/footer2.xml",`${X}<w:ftr ${W}>${foot(false)}</w:ftr>`],
+    ["word/footnotes.xml",`${X}<w:footnotes ${W}><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>${fns.map((t,i)=>`<w:footnote w:id="${i+1}"><w:p><w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteRef/></w:r><w:r><w:rPr><w:sz w:val="26"/><w:szCs w:val="26"/></w:rPr><w:t xml:space="preserve"> ${xesc(t)}</w:t></w:r></w:p></w:footnote>`).join("")}</w:footnotes>`],
+    ["word/comments.xml",`${X}<w:comments ${W}>${cms.map((c,i)=>`<w:comment w:id="${i}" w:author="${xesc(c.who)}" w:date="${when}"><w:p><w:r><w:t xml:space="preserve">${xesc(c.text)}</w:t></w:r></w:p></w:comment>`).join("")}</w:comments>`],
+    ["word/settings.xml",`${X}<w:settings ${W}>${meta.track?"<w:trackRevisions/>":""}<w:footnotePr><w:footnote w:id="-1"/><w:footnote w:id="0"/></w:footnotePr></w:settings>`],
+    ["word/styles.xml",`${X}<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${TH}" w:hAnsi="${TH}" w:eastAsia="${TH}" w:cs="${TH}"/><w:sz w:val="32"/><w:szCs w:val="32"/><w:lang w:val="en-US" w:bidi="th-TH"/></w:rPr></w:rPrDefault><w:pPrDefault/></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>${style(1,40)}${style(2,36)}${style(3,32)}${[1,2,3].map(n=>`<w:style w:type="paragraph" w:styleId="TOC${n}"><w:name w:val="toc ${n}"/><w:basedOn w:val="Normal"/><w:pPr><w:ind w:left="${(n-1)*360}"/></w:pPr></w:style>`).join("")}</w:styles>`],
     ["word/numbering.xml",`${X}<w:numbering ${W}>${[0,1].map(o=>`<w:abstractNum w:abstractNumId="${o}">${[0,1,2,3,4,5,6,7,8].map(i=>level(o,i)).join("")}</w:abstractNum>`).join("")}${nums.map((o,i)=>`<w:num w:numId="${i+1}"><w:abstractNumId w:val="${o}"/>${o?'<w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride>':""}</w:num>`).join("")}</w:numbering>`],
     ...media.map((m,i)=>[`word/media/image${i+1}.${m.ext}`,m.data])])}
+/* เมื่อติดตามการแก้ไข ส่งออกฉบับที่มีเครื่องหมายเพิ่ม/ลบแบบ Word */
+function exportDocx(){reviewClose();const ink=inkPages();if(!wMeta.track)return makeDocx(wpage(),wMeta,ink);
+  const root=diffRoot(wMeta.base||"",wpage().innerHTML);root.id="rvbody";root.style.cssText="position:absolute;visibility:hidden;width:605px";$("#typing").append(root);try{return makeDocx(root,wMeta,ink)}finally{root.remove()}}
 function saveDocx(){const x=textDoc();if(!x||wpage().classList.contains("wait"))return;docFlush();
-  const name=(x.name.replace(/[\\\/:*?"<>|]+/g," ").trim()||"เอกสาร")+".docx",blob=makeDocx(wpage());
+  const name=(x.name.replace(/[\\\/:*?"<>|]+/g," ").trim()||"เอกสาร")+".docx",blob=exportDocx();
   /* iPad/iPhone: ใช้แผ่นแชร์ เลือก "บันทึกไปยังไฟล์" ได้ โดยไม่หลุดออกจากแอป */
   if(!APP&&navigator.maxTouchPoints>1&&navigator.canShare){const file=new File([blob],name,{type:blob.type});if(navigator.canShare({files:[file]}))return void navigator.share({files:[file]}).catch(e=>{if(e.name!=="AbortError")download(name,blob)})}
   download(name,blob)}
-function wprint(){if(!textDoc())return;const box=el("div",{id:"printbox"});box.innerHTML=wpage().innerHTML;document.body.append(box);document.body.classList.add("printing");
+function wprint(){if(!textDoc())return;const box=el("div",{id:"printbox"});box.innerHTML=wpage().innerHTML;const notes=[...box.querySelectorAll("sup.fn")];if(notes.length)box.append(el("hr"),...notes.map((f,i)=>el("div",{className:"fnline",textContent:thaiNum(i+1)+". "+(f.dataset.fn||"")})));if(wMeta.head)box.prepend(el("div",{className:"fnline",textContent:wMeta.head}));if(wMeta.foot)box.append(el("div",{className:"fnline",textContent:wMeta.foot}));document.body.append(box);document.body.classList.add("printing");
   const done=()=>{box.remove();document.body.classList.remove("printing")};addEventListener("afterprint",done,{once:true});setTimeout(()=>window.print(),50);setTimeout(done,60000)}
 (()=>{const bar=$("#wbar"),page=wpage(),t=$("#typing");
   bar.addEventListener("pointerdown",e=>{if(e.target.closest("button"))e.preventDefault()});bar.addEventListener("mousedown",e=>{if(e.target.closest("button"))e.preventDefault()});
-  const acts={docx:saveDocx,print:wprint,table:wtable,image:()=>$("#wimg").click(),break:()=>{wfocus();winsert(el("hr",{className:"pb"}))},find:wfind,thai:wthai,indent:()=>windent(1),outdent:()=>windent(-1)};
+  const acts={open:()=>$("#wopen").click(),hf:whf,fn:wfn,toc:wtoc,comment:wcomment,track:wtrack,review:wreview,docx:saveDocx,print:wprint,table:wtable,image:()=>$("#wimg").click(),break:()=>{wfocus();winsert(el("hr",{className:"pb"}))},find:wfind,thai:wthai,indent:()=>windent(1),outdent:()=>windent(-1)};
   bar.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||page.classList.contains("wait"))return;if(b.dataset.cmd)wcmd(b.dataset.cmd);else if(acts[b.dataset.w])acts[b.dataset.w]()});
   $("#wstyle").onchange=e=>{if(e.target.value)wcmd("formatBlock",e.target.value);e.target.value=""};
   $("#wfont").onchange=e=>{if(e.target.value)wcmd("fontName",e.target.value);e.target.value=""};
@@ -2183,6 +2221,191 @@ function wprint(){if(!textDoc())return;const box=el("div",{id:"printbox"});box.i
   t.addEventListener("scroll",()=>redraw());
   document.addEventListener("visibilitychange",()=>{if(document.hidden)docFlush()});addEventListener("pagehide",docFlush);
   try{document.execCommand("defaultParagraphSeparator",false,"p")}catch(e){}})();
+/* ===== หน้ากระดาษจริง หัว/ท้ายกระดาษ เชิงอรรถ สารบัญ คอมเมนต์ ติดตามการแก้ไข และเปิด .docx ===== */
+const PH=1123,PITCH=1139,MT=94,MB=76;
+let wMeta={},pgRaf=0;
+const thaiNum=n=>String(n).replace(/\d/g,d=>"๐๑๒๓๔๕๖๗๘๙"[d]);
+const paged=()=>wpage().offsetWidth>=794;
+const pageNo=y=>Math.max(0,Math.floor(y/(paged()?PITCH:PH)));
+const repaginate=()=>{cancelAnimationFrame(pgRaf);pgRaf=requestAnimationFrame(paginate)};
+function fnHeight(text){const m=el("div",{className:"fnline",textContent:"๐๐. "+text});m.style.cssText="position:absolute;visibility:hidden;width:605px";$("#typing").append(m);const h=m.offsetHeight;m.remove();return h}
+function paginate(){const t=$("#typing"),p=wpage(),css=$("#pgcss");if(t.hidden||p.hidden)return;css.textContent="";p.style.minHeight="";p.classList.toggle("paged",paged());
+  const kids=[...p.children],notes=[...p.querySelectorAll("sup.fn")],rules=[],used=[],fnPage=new Map();let pagesN=1;
+  if(paged()){let shift=0,forced=0;
+    kids.forEach((c,i)=>{const own=c.matches("sup.fn")?[c]:[...c.querySelectorAll("sup.fn")],fh=own.reduce((n,f)=>n+fnHeight(f.dataset.fn||""),0),h=c.offsetHeight,base=c.offsetTop+shift;
+      let top=Math.max(base,forced),k=Math.floor(top/PITCH);if(top<k*PITCH+MT)top=k*PITCH+MT;
+      if(top+h>k*PITCH+PH-MB-(used[k]||0)-fh&&top>k*PITCH+MT+1){k++;top=k*PITCH+MT}
+      const push=top-base;if(push>0){rules.push(`#page>:nth-child(${i+1}){margin-top:${(parseFloat(getComputedStyle(c).marginTop)||0)+push}px!important}`);shift+=push}
+      forced=c.matches("hr.pb")?(k+1)*PITCH+MT:0;used[k]=(used[k]||0)+fh;own.forEach(f=>fnPage.set(f,k));pagesN=Math.max(pagesN,Math.floor((top+h)/PITCH)+1,forced?k+2:0)});
+    css.textContent=rules.join("");p.style.minHeight=pagesN*PITCH-16+"px"}
+  tocFill();overlayPages(pagesN,notes,fnPage)}
+function overlayPages(n,notes,fnPage){const box=$("#hf"),p=wpage(),m=wMeta,pn=m.pn===undefined?"tc":m.pn,out=[];box.style.left=p.offsetLeft+"px";box.style.top=p.offsetTop+"px";box.style.width=p.offsetWidth+"px";
+  const line=(cls,text,top)=>{const d=el("div",{className:cls,textContent:text});d.style.top=top+"px";out.push(d);return d};
+  const note_=(f,i)=>thaiNum(i+1)+". "+(f.dataset.fn||"");
+  if(paged()){for(let k=0;k<n;k++){const y=k*PITCH,num=(k||m.first)&&pn?thaiNum(k+1):"";
+      if(num&&pn[0]==="t")line("pnum "+(pn==="tr"?"r":"c"),num,y+22);if(m.head)line("hline c",m.head,y+50);if(m.foot)line("hline c",m.foot,y+PH-52);if(num&&pn==="bc")line("pnum c",num,y+PH-28);
+      const own=notes.map((f,i)=>[f,i]).filter(([f])=>fnPage.get(f)===k);if(own.length){const d=el("div",{className:"fnbox"},...own.map(([f,i])=>el("div",{className:"fnline",textContent:note_(f,i)})));d.style.bottom="auto";d.style.top=y+PH-MB+"px";d.style.translate="0 -100%";out.push(d)}}
+    $("#fnend").replaceChildren()}
+  else $("#fnend").replaceChildren(...(m.head?[el("div",{className:"fnline",textContent:"หัวกระดาษ: "+m.head})]:[]),...(m.foot?[el("div",{className:"fnline",textContent:"ท้ายกระดาษ: "+m.foot})]:[]),...notes.map((f,i)=>el("div",{className:"fnline",textContent:note_(f,i)})));
+  box.replaceChildren(...out)}
+/* สารบัญ: สร้างจากหัวเรื่อง และอัปเดตเอง */
+const headings=root=>[...root.querySelectorAll("h1,h2,h3")].filter(h=>h.textContent.trim()&&!h.closest(".toc,del"));
+function tocFill(){const p=wpage(),tocs=p.querySelectorAll(".toc");if(!tocs.length)return;const list=headings(p).map(h=>[+h.tagName[1],h.textContent.trim(),pageNo(h.offsetTop)+1]);
+  const html='<p class="tt">สารบัญ</p>'+(list.map(([l,t,n])=>{const q=el("p",{className:"t"+l},el("span",{textContent:t}),el("span",{textContent:thaiNum(n)}));return q.outerHTML}).join("")||"<p>ยังไม่มีหัวเรื่อง ใช้เมนู ลักษณะ กำหนดหัวเรื่อง</p>");
+  let changed_=false;tocs.forEach(d=>{if(d.innerHTML!==html){d.innerHTML=html;changed_=true}});if(changed_)repaginate()}
+/* กล่องโต้ตอบรวม: fields = [ชื่อ, ป้าย, ค่า, ตัวเลือก] */
+function wform(title,fields,buttons){const d=$("#wdlg"),f=$("#wform"),inputs={};f.replaceChildren(el("h3",{textContent:title}));
+  for(const [k,label,v,opts] of fields){let i;if(k===null){f.append(el("p",{textContent:label}));continue}
+    if(opts){i=el("select",{},...opts.map(([a,b])=>el("option",{value:a,textContent:b})));i.value=v}else if(typeof v==="boolean"){i=el("input",{type:"checkbox",checked:v})}else i=el("input",{type:"text",value:v,maxLength:500});
+    inputs[k]=i;f.append(el("label",{},el("span",{textContent:label}),i))}
+  f.append(el("div",{className:"row"},...buttons.map(([label,fn,primary])=>el("button",{type:"button",textContent:label,className:primary?"primary":"",onclick:()=>{const v={};for(const k in inputs)v[k]=inputs[k].type==="checkbox"?inputs[k].checked:inputs[k].value.trim();d.close();if(fn)setTimeout(()=>fn(v),0)}}))));
+  d.showModal();penBlur()}
+function metaSave(){docChanged();repaginate()}
+function whf(){const m=wMeta;wform("หัว/ท้ายกระดาษ",[["head","หัวกระดาษ",m.head||""],["foot","ท้ายกระดาษ",m.foot||""],["pn","เลขหน้า",m.pn===undefined?"tc":m.pn,[["tc","บนกลาง"],["tr","บนขวา"],["bc","ล่างกลาง"],["","ไม่แสดง"]]],["first","แสดงเลขหน้าที่หน้าแรก",!!m.first]],[["ตกลง",v=>{Object.assign(wMeta,v);metaSave()},true]])}
+/* เชิงอรรถ */
+function wfn(){wfocus();const at_=wRange&&wRange.cloneRange();if(!at_)return;wform("เชิงอรรถ",[["text","ข้อความ",""]],[["แทรก",v=>{if(!v.text)return;const s=el("sup",{className:"fn"});s.dataset.fn=v.text;s.contentEditable="false";const r=at_.cloneRange();r.collapse(false);r.insertNode(s);r.setStartAfter(s);r.collapse(true);const g=getSelection();wpage().focus({preventScroll:true});g.removeAllRanges();g.addRange(r);wRange=r.cloneRange();docChanged();repaginate()},true]])}
+const fnEdit=s=>wform("เชิงอรรถ",[["text","ข้อความ",s.dataset.fn||""]],[["ลบ",()=>{s.remove();docChanged();repaginate()}],["ตกลง",v=>{s.dataset.fn=v.text;docChanged();repaginate()},true]]);
+function wtoc(){wfocus();if(wpage().querySelector(".toc"))return repaginate();const d=el("div",{className:"toc"});d.contentEditable="false";winsert(d);repaginate()}
+/* คอมเมนต์ */
+const me=()=>{try{return JSON.parse(localStorage.getItem("xstage-sync-v1")).user.name||"ผู้ใช้"}catch(e){return"ผู้ใช้"}};
+const unwrap=n=>n.replaceWith(...n.childNodes);
+const cmShow=s=>wform("คอมเมนต์ · "+(s.dataset.who||""),[[null,"“"+s.textContent.slice(0,80)+"”"],["text","ข้อความ",s.dataset.cm||""]],[["ลบคอมเมนต์",()=>{unwrap(s);docChanged()}],["บันทึก",v=>{s.dataset.cm=v.text;docChanged()},true]]);
+function wcomment(){wfocus();const g=getSelection(),r=g.rangeCount&&g.getRangeAt(0).cloneRange();
+  if(!r||r.collapsed){const list=[...wpage().querySelectorAll("span.cm")];return wform("คอมเมนต์ทั้งหมด",list.length?list.map(s=>[null,(s.dataset.who||"")+": "+s.dataset.cm+"  ← “"+s.textContent.slice(0,40)+"”"]):[[null,"ยังไม่มีคอมเมนต์ เลือกข้อความก่อนแล้วกดปุ่มคอมเมนต์อีกครั้ง"]],[["ปิด",null,true]])}
+  const blockOf=n=>(n.nodeType===1?n:n.parentElement).closest("p,h1,h2,h3,li,td,th,div");
+  if(blockOf(r.startContainer)!==blockOf(r.endContainer))return alert("เลือกข้อความภายในย่อหน้าเดียว");
+  wform("คอมเมนต์",[[null,"“"+r.toString().slice(0,80)+"”"],["text","ข้อความ",""]],[["เพิ่ม",v=>{if(!v.text)return;const s=el("span",{className:"cm"});s.dataset.cm=v.text;s.dataset.who=me();s.append(r.extractContents());r.insertNode(s);docChanged()},true]])}
+/* ติดตามการแก้ไข: เทียบกับฉบับตั้งต้น จึงใช้ได้ทั้งแป้นพิมพ์ Scribble และการวาง */
+const segWords=t=>{try{return[...new Intl.Segmenter("th",{granularity:"word"}).segment(t)].map(s=>s.segment)}catch(e){return t.match(/\s+|\S+/g)||[]}};
+function lcs(a,b){const n=a.length,m=b.length;if(n*m>4e6){let s=0;while(s<n&&s<m&&a[s]===b[s])s++;let e=0;while(e<n-s&&e<m-s&&a[n-1-e]===b[m-1-e])e++;return[...Array.from({length:s},(_,i)=>[i,i]),...Array.from({length:e},(_,i)=>[n-e+i,m-e+i])]}
+  const d=Array.from({length:n+1},()=>new Uint32Array(m+1));for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)d[i][j]=a[i]===b[j]?d[i+1][j+1]+1:Math.max(d[i+1][j],d[i][j+1]);
+  const out=[];for(let i=0,j=0;i<n&&j<m;)if(a[i]===b[j])out.push([i++,j++]);else if(d[i+1][j]>=d[i][j+1])i++;else j++;return out}
+const textNodes=n=>{const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT),out=[];while(w.nextNode())if(!w.currentNode.parentElement.closest(".toc"))out.push(w.currentNode);return out};
+function markWords(oldEl,newEl){const nodes=textNodes(newEl),a=segWords(textNodes(oldEl).map(n=>n.data).join("")),b=segWords(nodes.map(n=>n.data).join(""));
+  const same=lcs(a,b),ins=[],dels=[];let i=0,j=0,off=0;const bOff=[];for(const w of b){bOff.push(off);off+=w.length}bOff.push(off);
+  for(const [x,y] of [...same,[a.length,b.length]]){if(x>i)dels.push([bOff[j],a.slice(i,x).join("")]);if(y>j)ins.push([bOff[j],bOff[y]]);i=x+1;j=y+1}
+  /* ทำจากท้ายไปต้น ตำแหน่งข้างหน้าจึงไม่เลื่อน */
+  const ops=[...dels.map(([at_,t])=>({at:at_,t})),...ins.map(([s,e])=>({at:s,end:e}))].sort((p,q)=>q.at-p.at||(p.end?-1:1));
+  const spans=[];let pos_=0;for(const n of nodes){spans.push([n,pos_,pos_+n.length]);pos_+=n.length}
+  for(const op of ops){if(op.end){for(const [n,s,e] of [...spans].reverse()){const from=Math.max(s,op.at),to=Math.min(e,op.end);if(to<=from)continue;const r=document.createRange();r.setStart(n,from-s);r.setEnd(n,to-s);const m=document.createElement("ins");r.surroundContents(m)}}
+    else{const del=el("del",{textContent:op.t}),hit=spans.find(([,s,e])=>op.at>s&&op.at<=e)||spans.find(([,s,e])=>op.at>=s&&op.at<e);if(!hit){newEl.append(del);continue}const [n,s]=hit,r=document.createRange();r.setStart(n,Math.min(n.length,op.at-s));r.collapse(true);r.insertNode(del)}}}
+function diffRoot(baseHtml,curHtml){const box=h=>{const d=el("div");d.innerHTML=wclean(h);for(const n of [...d.childNodes])if(n.nodeType===3&&n.data.trim()){const p=el("p");n.replaceWith(p);p.append(n)}return d};
+  const A=box(baseHtml),B=box(curHtml),a=[...A.children],b=[...B.children],key=n=>n.tagName+"|"+n.textContent+"|"+(n.querySelector("img")?.src.slice(-40)||"");
+  const same=lcs(a.map(key),b.map(key));let i=0,j=0;
+  const whole=(node,tag)=>{if(/^(HR|IMG)$/.test(node.tagName)||!textNodes(node).length){node.dataset.chg=tag;return}for(const t of textNodes(node)){const m=el(tag);t.replaceWith(m);m.append(t)}node.dataset.chg=tag};
+  for(const [x,y] of [...same,[a.length,b.length]]){const olds=a.slice(i,x),news=b.slice(j,y),before=b[y]||null;
+    for(let k=0;k<Math.max(olds.length,news.length);k++){const o=olds[k],n=news[k];
+      if(o&&n&&o.tagName===n.tagName&&!n.matches(".toc,hr")){const ow=new Set(segWords(o.textContent));if(!o.textContent||segWords(n.textContent).some(w=>w.trim()&&ow.has(w))){markWords(o,n);continue}}
+      if(o){const c=o.cloneNode(true);whole(c,"del");B.insertBefore(c,n||before)}if(n&&!n.matches(".toc"))whole(n,"ins")}
+    i=x+1;j=y+1}
+  return B}
+/* แยกฉบับผสมกลับเป็นฉบับปัจจุบัน (keep="ins") หรือฉบับตั้งต้น (keep="del") */
+function resolve(root,keep){const d=root.cloneNode(true),drop=keep==="ins"?"del":"ins";
+  d.querySelectorAll('[data-chg="'+drop+'"]').forEach(n=>n.remove());d.querySelectorAll(drop).forEach(n=>n.remove());d.querySelectorAll(keep).forEach(unwrap);d.querySelectorAll("[data-chg]").forEach(n=>delete n.dataset.chg);d.normalize();return d.innerHTML}
+function wtrack(){const p=wpage();if(wMeta.track){return wform("ติดตามการแก้ไข",[[null,"ปิดการติดตาม การแก้ไขที่ค้างอยู่จะถือว่ายอมรับทั้งหมด"]],[["ปิดการติดตาม",()=>{delete wMeta.track;delete wMeta.base;metaSave();trackUI()},true]])}
+  wMeta.track=true;wMeta.base=p.innerHTML;metaSave();trackUI();toast("เริ่มติดตามการแก้ไขแล้ว")}
+function trackUI(){$('#wbar [data-w="track"]').classList.toggle("on",!!wMeta.track);$('#wbar [data-w="review"]').hidden=!wMeta.track;if(!wMeta.track)reviewClose()}
+function reviewClose(){$("#review").hidden=true;wpage().hidden=false;$("#hf").hidden=false;$('#wbar [data-w="review"]')?.classList.remove("on");repaginate()}
+function wreview(){const v=$("#review");if(!v.hidden)return reviewClose();const root=diffRoot(wMeta.base||"",wpage().innerHTML),body=$("#rvbody");body.replaceChildren(...root.childNodes);
+  v.hidden=false;wpage().hidden=true;$("#hf").hidden=true;$("#fnend").replaceChildren();$('#wbar [data-w="review"]').classList.add("on");$("#rvcount").textContent=body.querySelectorAll("ins,del").length+" จุดแก้ไข"}
+function reviewApply(){const body=$("#rvbody"),cur=resolve(body,"ins"),base=resolve(body,"del"),p=wpage();p.innerHTML=cur;wMeta.base=base;p.hidden=false;docChanged();p.hidden=true;
+  if(!body.querySelector("ins,del,[data-chg]"))reviewClose();else $("#rvcount").textContent=body.querySelectorAll("ins,del").length+" จุดแก้ไข"}
+function reviewOne(m,accept){if((m.tagName==="INS")===accept)unwrap(m);else{const block=m.closest("[data-chg]");m.remove();if(block&&!block.textContent)block.remove()}
+  $$("#rvbody [data-chg]").forEach(b=>{if(!b.querySelector("ins,del")&&b.textContent)delete b.dataset.chg});reviewApply()}
+function reviewAll(accept){$$("#rvbody [data-chg]").forEach(b=>{if((b.dataset.chg==="ins")===accept)delete b.dataset.chg;else b.remove()});
+  $$("#rvbody ins,#rvbody del").forEach(m=>{if((m.tagName==="INS")===accept)unwrap(m);else m.remove()});reviewApply()}
+/* ลายปากกาเป็นภาพโปร่งใสต่อหน้า สำหรับใส่ใน .docx */
+function inkPages(){const list=(pages[0]&&pages[0].s)||[];if(!list.length||pi!==0)return new Map();const pitch=paged()?PITCH:PH,W=794,out=new Map();
+  const bottom=Math.max(...list.flatMap(k=>k.pts.map(q=>q[1])));for(let n=0;n<=Math.min(40,Math.floor(bottom/pitch));n++){const c=el("canvas",{width:W*2,height:PH*2}),g=c.getContext("2d");g.scale(2,2);g.translate(0,-n*pitch);list.forEach(k=>paint(k,g));
+    const d=g.getImageData(0,0,c.width,c.height).data;let ink=false;for(let i=3;i<d.length;i+=16)if(d[i]){ink=true;break}
+    if(ink){const bin=atob(c.toDataURL("image/png").split(",")[1]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);out.set(n,u)}}
+  return out}
+/* ---------- เปิด .docx มาแก้ไข ---------- */
+async function readDocx(file){await lib("jszip");const zip=await JSZip.loadAsync(await file.arrayBuffer());
+  const xml=async n=>{const f=zip.file(n);return f?new DOMParser().parseFromString(await f.async("string"),"application/xml"):null};
+  const doc=await xml("word/document.xml");if(!doc)throw new Error("ไม่ใช่ไฟล์ Word (.docx)");
+  const kid=(n,t)=>n?[...n.children].find(c=>c.localName===t):null,all=(n,t)=>n?[...n.getElementsByTagName("*")].filter(c=>c.localName===t):[],val=(n,a="val")=>n?(n.getAttribute("w:"+a)??n.getAttribute(a)??n.getAttribute("r:"+a)):null;
+  const on=n=>!!n&&!/^(0|false|none)$/.test(val(n)||"");
+  const styles=new Map(),sx=await xml("word/styles.xml");for(const s of all(sx,"style"))styles.set(val(s,"styleId"),s);
+  const defR=kid(kid(all(sx,"docDefaults")[0],"rPrDefault"),"rPr");
+  const chain=id=>{const out=[];for(let s=styles.get(id),i=0;s&&i<8;i++){out.unshift(s);s=styles.get(val(kid(s,"basedOn")))}return out};
+  const rels=new Map(),rx=await xml("word/_rels/document.xml.rels");for(const r of all(rx,"Relationship"))rels.set(r.getAttribute("Id"),r.getAttribute("Target").replace(/^\//,"").replace(/^(?!word\/)/,"word/"));
+  const nums=new Map(),nx=await xml("word/numbering.xml");if(nx){const abs=new Map(all(nx,"abstractNum").map(a=>[val(a,"abstractNumId"),a]));for(const n of all(nx,"num")){const a=abs.get(val(kid(n,"abstractNumId")));nums.set(val(n,"numId"),a?all(a,"lvl").map(l=>val(kid(l,"numFmt"))!=="bullet"):[])}}
+  const fx=await xml("word/footnotes.xml"),notes=new Map(all(fx,"footnote").map(f=>[val(f,"id"),all(f,"t").map(t=>t.textContent).join("").trim()]));
+  const cx_=await xml("word/comments.xml"),comments=new Map(all(cx_,"comment").map(c=>[val(c,"id"),{who:val(c,"author")||"",text:all(c,"t").map(t=>t.textContent).join("")}]));
+  const media=async id=>{const path=rels.get(id),f=path&&zip.file(path),ext=(path||"").split(".").pop().toLowerCase();if(!f||!/^(png|jpe?g|gif)$/.test(ext))return"";return"data:image/"+(ext==="jpg"?"jpeg":ext)+";base64,"+await f.async("base64")};
+  let skipped=0,tracked=false,tocDone=false;const open=new Set();
+  const runStyle=(layers)=>{const g=t=>{for(let i=layers.length-1;i>=0;i--){const c=kid(layers[i],t);if(c)return c}return null};const css=[];
+    if(on(g("b")))css.push("font-weight:bold");if(on(g("i")))css.push("font-style:italic");const dec=[on(g("u"))?"underline":"",on(g("strike"))?"line-through":""].filter(Boolean).join(" ");if(dec)css.push("text-decoration-line:"+dec);
+    const sz=val(g("szCs"))||val(g("sz"));if(sz&&+sz!==32)css.push("font-size:"+sz/2+"pt");const font=val(g("rFonts"),"cs")||val(g("rFonts"),"ascii");if(font&&font!=="TH Sarabun New")css.push("font-family:'"+font.replace(/['";<>]/g,"")+"'");
+    const col=val(g("color"));if(col&&/^[0-9a-f]{6}$/i.test(col)&&col!=="000000")css.push("color:#"+col);
+    const HL={yellow:"#ffff00",green:"#00ff00",cyan:"#00ffff",magenta:"#ff00ff",red:"#ff0000",blue:"#0000ff",lightGray:"#d3d3d3",darkGray:"#a9a9a9"},fill=HL[val(g("highlight"))]||(/^[0-9a-f]{6}$/i.test(val(g("shd"),"fill")||"")?"#"+val(g("shd"),"fill"):"");if(fill)css.push("background-color:"+fill);
+    const va=val(g("vertAlign"));return{css:css.join(";"),va}};
+  async function runs(box,into,pLayers,state){for(const n of box.children){const t=n.localName;
+      if(t==="r"){const rpr=kid(n,"rPr"),rs=val(kid(rpr,"rStyle")),{css,va}=runStyle([defR,...pLayers,...(rs?chain(rs).map(s=>kid(s,"rPr")):[]),rpr]);
+        for(const c of n.children){const ct=c.localName;let node=null;
+          if(ct==="fldChar"){const type=val(c,"fldCharType");if(type==="begin")state.field.push({code:"",skip:false});else if(type==="end")state.field.pop();continue}
+          if(ct==="instrText"){const f=state.field.at(-1);if(f&&/\bTOC\b/.test(c.textContent)){f.skip=true;state.toc=true}continue}
+          if(state.field.some(f=>f.skip))continue;
+          if(ct==="t"||ct==="delText")node=document.createTextNode(c.textContent);else if(ct==="tab"||ct==="ptab")node=document.createTextNode("\t");
+          else if(ct==="br"){if(val(c,"type")==="page"){state.pb=true;continue}node=el("br")}
+          else if(ct==="footnoteReference"){node=el("sup",{className:"fn"});node.dataset.fn=notes.get(val(c,"id"))||"";node.setAttribute("contenteditable","false")}
+          else if(ct==="drawing"||ct==="pict"||ct==="AlternateContent"||ct==="object"){const blip=all(c,"blip")[0]||all(c,"imagedata")[0],src=blip&&await media(blip.getAttribute("r:embed")||blip.getAttribute("r:id"));if(!src){skipped++;continue}
+            const ext=all(c,"extent")[0];node=el("img",{src});if(ext)node.style.width=Math.min(605,Math.round(ext.getAttribute("cx")/9525))+"px"}
+          else continue;
+          if(node.nodeType===3&&(css||va)){const s=el(va==="superscript"?"sup":va==="subscript"?"sub":"span",{},node);if(css)s.setAttribute("style",css);node=s}
+          const cm=[...open].at(-1),target=into.lastChild&&into.lastChild.nodeType===1&&into.lastChild.dataset.cid===cm?into.lastChild:null;
+          if(cm!==undefined&&comments.has(cm)){if(target)target.append(node);else{const s=el("span",{className:"cm"},node);s.dataset.cm=comments.get(cm).text;s.dataset.who=comments.get(cm).who;s.dataset.cid=cm;into.append(s)}}else into.append(node)}}
+      else if(t==="ins"||t==="del"||t==="moveTo"||t==="moveFrom"){tracked=true;const m=el(t==="ins"||t==="moveTo"?"ins":"del");await runs(n,m,pLayers,state);if(m.childNodes.length)into.append(m)}
+      else if(t==="commentRangeStart")open.add(val(n,"id"));else if(t==="commentRangeEnd")open.delete(val(n,"id"));
+      else if(t==="hyperlink"||t==="smartTag"||t==="sdt"||t==="sdtContent"||t==="fldSimple"||t==="customXml")await runs(n,into,pLayers,state);
+      else if(t==="oMath"||t==="oMathPara")skipped++}}
+  async function body(box,into,state){let list=null;
+    for(const n of box.children){const t=n.localName;
+      if(t==="p"){const ppr=kid(n,"pPr"),sid=val(kid(ppr,"pStyle")),sc=chain(sid),layers=[...sc.map(s=>kid(s,"pPr")),ppr],g=k=>{for(let i=layers.length-1;i>=0;i--){const c=kid(layers[i],k);if(c)return c}return null};
+        const name=val(kid(styles.get(sid),"name"))||"",m=name.match(/^heading ([1-9])/i),lvl=m?+m[1]:g("outlineLvl")?+val(g("outlineLvl"))+1:0,head=lvl&&lvl<=3?"h"+lvl:"p";
+        const node=el(head),mark=kid(kid(ppr,"rPr"),"del")?"del":kid(kid(ppr,"rPr"),"ins")?"ins":"";state.toc=false;await runs(n,node,sc.map(s=>kid(s,"rPr")),state);
+        if(state.toc||/^toc /i.test(name)){if(!tocDone){tocDone=true;const d=el("div",{className:"toc"});d.setAttribute("contenteditable","false");into.append(d)}list=null;continue}
+        if(mark){tracked=true;node.dataset.chg=mark}
+        const jc=val(g("jc")),al={center:"center",right:"right",end:"right",both:"justify",thaiDistribute:"justify",distribute:"justify"}[jc];if(al)node.style.textAlign=al;
+        const sp=g("spacing"),line=sp&&val(sp,"line"),rule=sp&&val(sp,"lineRule");if(line&&(!rule||rule==="auto")&&+line!==240)node.style.lineHeight=Math.round(line/240*100)/100;
+        const num=g("numPr"),nid=val(kid(num,"numId")),brk=on(g("pageBreakBefore"));
+        if(brk&&into.lastChild)into.append(el("hr",{className:"pb"}));
+        if(!node.childNodes.length){if(state.pb){state.pb=false;into.append(el("hr",{className:"pb"}));list=null;continue}node.append(el("br"))}
+        if(nid&&nid!=="0"&&nums.has(nid)){const depth=+(val(kid(num,"ilvl"))||0),ol=nums.get(nid)[depth],tag=ol?"OL":"UL";
+          if(!list||list.id!==nid){list={id:nid,stack:[el(tag)]};into.append(list.stack[0])}
+          while(list.stack.length>depth+1)list.stack.pop();while(list.stack.length<depth+1){const u=el(tag);list.stack.at(-1).append(u);list.stack.push(u)}
+          const li=el("li",{},...node.childNodes);list.stack.at(-1).append(li)}
+        else{list=null;const ind=g("ind"),left=ind&&(val(ind,"left")||val(ind,"start")),first=ind&&val(ind,"firstLine");if(+left>0)node.style.marginLeft=Math.round(left/15)+"px";if(+first>0)node.prepend("\t");into.append(node)}
+        if(state.pb){state.pb=false;into.append(el("hr",{className:"pb"}))}}
+      else if(t==="tbl"){list=null;const tb=el("tbody"),spans=[];
+        for(const tr of [...n.children].filter(c=>c.localName==="tr")){const row=el("tr");let col=0;for(const tc of [...tr.children].filter(c=>c.localName==="tc")){const pr=kid(tc,"tcPr"),span=+(val(kid(pr,"gridSpan"))||1),vm=kid(pr,"vMerge");
+            if(vm&&val(vm)!=="restart"&&spans[col]){spans[col].rowSpan++;col+=span;continue}
+            const td=el("td");if(span>1)td.colSpan=span;await body(tc,td,state);spans[col]=vm?td:null;col+=span;if(td.children.length===1&&td.firstChild.tagName==="P"&&!td.firstChild.getAttribute("style"))td.firstChild.replaceWith(...td.firstChild.childNodes);row.append(td)}tb.append(row)}
+        into.append(el("table",{},tb))}
+      else if(t==="sdt"){const c=kid(n,"sdtContent");if(c)await body(c,into,state)}}}
+  const root=el("div");await body(all(doc,"body")[0],root,{field:[],pb:false,toc:false});
+  root.querySelectorAll("[data-cid]").forEach(n=>delete n.dataset.cid);
+  /* หัว/ท้ายกระดาษ */
+  const meta={pn:""};const sect=all(doc,"sectPr").at(-1);let hasPage=false;
+  for(const [tag,key] of [["headerReference","head"],["footerReference","foot"]]){const ref=[...(sect?sect.children:[])].find(c=>c.localName===tag&&val(c,"type")==="default");const h=ref&&await xml(rels.get(ref.getAttribute("r:id"))||"");if(!h)continue;
+    const code=all(h,"instrText").map(x=>x.textContent).join(" ")+" "+all(h,"fldSimple").map(x=>val(x,"instr")).join(" ");
+    if(/\bPAGE\b/.test(code)){hasPage=true;const p=all(h,"p").find(p=>p.textContent.trim()||all(p,"fldSimple").length);meta.pn=key==="foot"?"bc":val(all(p,"jc")[0])==="right"?"tr":"tc"}
+    {const text=all(h,"p").filter(p=>!all(p,"fldSimple").length&&!all(p,"instrText").length&&!all(p,"fldChar").length).map(p=>all(p,"t").map(x=>x.textContent).join("")).join(" ").trim();if(text)meta[key]=text.slice(0,500)}}
+  if(hasPage&&!(sect&&kid(sect,"titlePg")))meta.first=true;
+  let html=root.innerHTML;if(tracked){meta.track=true;meta.base=wclean(resolve(root,"del"));html=resolve(root,"ins")}
+  return{html:wclean(html),meta,skipped}}
+async function importDocx(file){if(!file)return;try{toast("กำลังเปิดไฟล์ Word…");const d=await readDocx(file),box=el("div");box.innerHTML=d.html;const text=[...box.children].map(n=>n.textContent).join("\n").slice(0,100000),rev=Date.now();
+    await docFlush();const x=newEntry("text",file.name.replace(/\.docx$/i,"")||"เอกสาร Word",{text,rev});await docPut(x.fid,{s:[],html:d.html,text,rev,meta:d.meta});libRender();await openEntry(x);
+    if(d.skipped)setTimeout(()=>alert("เปิดแล้ว แต่มี "+d.skipped+" รายการที่ยังแก้ไม่ได้ (เช่น กล่องข้อความ สมการ รูปบางชนิด) จึงไม่ถูกนำมา ไฟล์ต้นฉบับไม่ถูกแตะต้อง"),300)}
+  catch(e){console.warn(e);alert("เปิดไฟล์ Word ไม่สำเร็จ: "+(e.message||e.name))}}
+(()=>{const p=wpage();
+  $("#wopen").onchange=e=>{importDocx(e.target.files[0]);e.target.value=""};
+  p.addEventListener("click",e=>{const f=e.target.closest("sup.fn"),c=e.target.closest("span.cm");if(f)fnEdit(f);else if(c&&getSelection().isCollapsed)cmShow(c)});
+  p.addEventListener("load",repaginate,true);
+  $("#rvbody").addEventListener("click",e=>{const m=e.target.closest("ins,del");if(m)wform(m.tagName==="INS"?"ข้อความที่เพิ่ม":"ข้อความที่ลบ",[[null,"“"+m.textContent.slice(0,120)+"”"]],[["ปฏิเสธ",()=>reviewOne(m,false)],["ยอมรับ",()=>reviewOne(m,true),true]])});
+  $("#rvyes").onclick=()=>reviewAll(true);$("#rvno").onclick=()=>reviewAll(false);
+  let w=0;new ResizeObserver(()=>{const n=$("#typing").clientWidth;if(n!==w){w=n;repaginate()}}).observe($("#typing"))})();
 let deckWords=[],wi=0,flashT=0;
 function openCards(x){endNames();editing=x;$("#cname").textContent=x.name;$("#cwords").value=(x.words||[]).join("\n");cview("cedit");$("#cemo").checked=x.emo!==false;$("#cfx").checked=x.fx!==false;$("#cards").showModal()}
 $("#cwords").oninput=e=>{if(editing){editing.words=e.target.value.split("\n").map(t=>t.trim().slice(0,80)).filter(Boolean).slice(0,200);editing.t=Date.now();navKeep()}};
