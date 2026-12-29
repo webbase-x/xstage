@@ -290,6 +290,7 @@ img{-webkit-user-drag:none}
 #bg{touch-action:none}
 #stage:has(#bg:not([hidden])){touch-action:none}@media(min-width:701px){#lnav #mabout{margin-top:auto}}
 #ptoast{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);z-index:8;pointer-events:none;background:#161c3ae6;color:#fff;padding:10px 20px;border-radius:999px;font-size:1.15rem;font-weight:700;white-space:nowrap}#ptoast[hidden]{display:none}
+#lacct.in{overflow:hidden}#lacct .face{width:100%;height:100%;object-fit:cover}#gface{display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:700}#gface[hidden]{display:none}#gface .face{width:72px;height:72px;border-radius:50%;object-fit:cover}
 </style>
 </head>
 <body>
@@ -420,7 +421,7 @@ img{-webkit-user-drag:none}
 <dialog id="tdoc"><h3 id="tname"></h3><textarea id="tbody" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ"></textarea><div class="row"><button type="button" id="tbig">ตัวใหญ่ / เล็ก</button><button type="button" class="primary" data-close>เสร็จ</button></div></dialog>
 <dialog id="cards"><h3 id="cname"></h3><div id="cedit"><textarea id="cwords" placeholder="พิมพ์บรรทัดละ 1 คำ" aria-label="รายการคำ"></textarea><div class="row"><button type="button" class="primary" id="cplay">▶ เริ่มเล่น</button><button type="button" data-close>เสร็จ</button></div></div>
   <div id="cshow" hidden><div id="cword" aria-live="polite"></div><div id="ccount"></div><div class="row"><button type="button" id="cprev">‹ ก่อนหน้า</button><button type="button" id="cpeek" class="primary">ดูคำ</button><button type="button" id="cnext">ถัดไป ›</button></div><div class="row"><label>แสดงแวบ <select id="csec"><option value="0">ค้างไว้</option><option value="1">1 วินาที</option><option value="2" selected>2 วินาที</option><option value="3">3 วินาที</option></select></label><button type="button" id="cmix">สลับลำดับ</button><button type="button" id="cback">แก้คำ</button></div></div></dialog>
-<dialog id="cloud"><h3>ซิงก์คลาวด์และแบ็คอัพ</h3><div class="cbox"><p id="gstat" aria-live="polite"></p><button type="button" class="primary" id="gin">เข้าสู่ระบบด้วย Google</button><button type="button" id="gnow" hidden>ซิงก์เดี๋ยวนี้</button><button type="button" id="gout" hidden>ออกจากระบบ</button><p>เก็บใน Google Drive ของบัญชีที่ล็อกอิน (พื้นที่ซ่อนของแอป แอปไม่เห็นไฟล์อื่นในไดรฟ์)<br>ซิงก์: ห้องเรียน รายชื่อ คะแนน เอกสาร ลายเส้น โฟลเดอร์ รายการโปรดและลิงก์ · เครื่องใช้ร่วมกับคนอื่น ออกจากระบบแล้วข้อมูลยังค้างในเครื่อง</p></div><div class="cbox"><p id="cstat"></p></div>
+<dialog id="cloud"><h3>ซิงก์คลาวด์และแบ็คอัพ</h3><div class="cbox"><div id="gface" hidden></div><p id="gstat" aria-live="polite"></p><button type="button" class="primary" id="gin">เข้าสู่ระบบด้วย Google</button><button type="button" id="gnow" hidden>ซิงก์เดี๋ยวนี้</button><button type="button" id="gout" hidden>ออกจากระบบ</button><p>เก็บใน Google Drive ของบัญชีที่ล็อกอิน (พื้นที่ซ่อนของแอป แอปไม่เห็นไฟล์อื่นในไดรฟ์)<br>ซิงก์: ห้องเรียน รายชื่อ คะแนน เอกสาร ลายเส้น โฟลเดอร์ รายการโปรดและลิงก์ · เครื่องใช้ร่วมกับคนอื่น ออกจากระบบแล้วข้อมูลยังค้างในเครื่อง</p></div><div class="cbox"><p id="cstat"></p></div>
   <div class="cbox"><button type="button" class="primary" id="bmake">เตรียมไฟล์สำรองทั้งหมด</button><button type="button" class="primary" id="bsave" hidden>บันทึกไฟล์สำรอง…</button><button type="button" id="bload">กู้คืนจากไฟล์สำรอง</button><input type="file" id="bfile" accept=".xsb" hidden>
   <p>บน iPad เก็บไฟล์สำรองได้ด้วย บันทึกไฟล์สำรอง แล้วเลือก "บันทึกไปยังไฟล์" → iCloud Drive<br>ไฟล์สำรองมีเอกสารและรายชื่อนักเรียนครบ เก็บไว้เป็นส่วนตัว</p></div><div class="row"><button type="button" data-close>ปิด</button></div></dialog>
 <dialog id="fdlg"><form method="dialog"><h3>โฟลเดอร์</h3><div id="fprev"></div><div class="row"><input type="text" id="fname" aria-label="ชื่อโฟลเดอร์" maxlength="40" autocomplete="off"></div><div id="fcolors" role="radiogroup" aria-label="สีโฟลเดอร์"></div><div class="row"><button class="primary" value="ok">บันทึก</button><button value="del">ลบโฟลเดอร์</button><button value="no">ยกเลิก</button></div></form></dialog>
@@ -428,7 +429,7 @@ img{-webkit-user-drag:none}
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.42.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.43.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติไม่ซิงก์<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -459,7 +460,8 @@ const ROOMS="xstage-rooms-v1";
 const goodRooms=r=>r&&Array.isArray(r.list)&&r.list.length&&r.list.every(x=>x&&typeof x.name==="string"&&valid(x.data))&&r.list[r.cur];
 let R={cur:0,list:[{name:"ห้อง 1",data:S}]};
 try{const r=JSON.parse(localStorage.getItem(ROOMS));if(goodRooms(r)){R=r;S={...fresh(),...R.list[R.cur].data}}}catch(e){}
-const keep=()=>{R.list[R.cur].data=S;try{localStorage.setItem(ROOMS,JSON.stringify(R));localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const changed=()=>dispatchEvent(new Event("xsaved"));
+const keep=()=>{changed();R.list[R.cur].data=S;try{localStorage.setItem(ROOMS,JSON.stringify(R));localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 /* อิโมจิประจำกลุ่ม: ไม่ซ้ำกันภายในห้อง */
 const EMO=[...RUN,"🦁","🐼","🐨","🐸","🐧","🦊","🐰","🐬","🦋","🦄","🐙","🐞","🚀","⭐","🌈","🍉"];
@@ -1041,7 +1043,7 @@ $$("[data-tab]").forEach(b=>b.onclick=()=>{$$("[data-tab]").forEach(x=>x.classLi
 const NAV="xstage-nav-v1";
 let N={fav:[],log:[]};
 try{const d=JSON.parse(localStorage.getItem(NAV));if(d&&Array.isArray(d.fav)&&Array.isArray(d.log))N=d}catch(e){}
-const navKeep=()=>{try{localStorage.setItem(NAV,JSON.stringify(N))}catch(e){}};
+const navKeep=()=>{changed();try{localStorage.setItem(NAV,JSON.stringify(N))}catch(e){}};
 const safeUrl=u=>typeof u==="string"&&/^https?:\/\//i.test(u);
 const when=t=>new Date(t).toLocaleString("th-TH",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
 /* สำเนาไฟล์ที่เคยเปิด (ในเครื่องนี้) เพื่อเปิดซ้ำจากประวัติ: 20 ไฟล์ล่าสุด รวมไม่เกิน 500 MB */
@@ -1257,7 +1259,7 @@ let inkDbp,inkJob=null,inkT=0;
 const inkDb=()=>inkDbp||(inkDbp=new Promise((ok,no)=>{const r=indexedDB.open("xstage-ink",1);r.onupgradeneeded=()=>r.result.createObjectStore("p",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
 const inkStore=async(mode,run)=>{const db=await inkDb();return new Promise((ok,no)=>{const t=db.transaction("p",mode),q=run(t.objectStore("p"));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error)})};
 function inkSoon(){const id=curFile?fileId(curFile):$("#viewer").hidden&&trail[ti]&&trail[ti].doc;if(!id)return;if(inkJob&&inkJob.id!==id)inkFlush();inkJob={id,pg:pages};clearTimeout(inkT);inkT=setTimeout(inkFlush,500)}
-function inkFlush(){const j=inkJob;inkJob=null;clearTimeout(inkT);if(!j)return;
+function inkFlush(){const j=inkJob;inkJob=null;clearTimeout(inkT);if(!j)return;changed();
   const own=(N.lib||[]).find(x=>x.fid===j.id);if(own){own.t=Date.now();navKeep()}
   const ser=k=>k.t==="img"?{...k,img:k.img.toDataURL()}:k;
   inkStore("readwrite",st=>st.put({id:j.id,t:Date.now(),order:j.pg.order||null,pages:j.pg.map(p=>({s:p.s.map(ser),box:p.box||null}))})).catch(e=>console.warn(e))}
@@ -1662,7 +1664,7 @@ async function copyDoc(id,rec){const x=(N.lib||[]).find(y=>y.fid===id);if(!x)ret
 
 async function syncRun(){
   if(!SY.base)SY.base={};
-  if(!SY.owner){const u=(await(await gfetch(DRIVE+"about?fields=user(permissionId,emailAddress,displayName)")).json()).user;SY.owner=u.permissionId;SY.email=u.emailAddress;SY.name=u.displayName;syKeep()}
+  if(!SY.owner){const u=(await(await gfetch(DRIVE+"about?fields=user(permissionId,emailAddress,displayName,photoLink)")).json()).user;SY.owner=u.permissionId;SY.email=u.emailAddress;SY.name=u.displayName;syKeep()}
   inkFlush();const remote=await driveList();let changed=false,rooms=false,sent=0,got=0,failed=0,why="";
   const set=(k,h)=>{if(h==null)delete SY.base[k];else SY.base[k]=h};
   const each=async(k,run)=>{try{await run()}catch(e){console.warn(k,e);failed++;why=e.message;if(!tokenOk())throw e}};
@@ -1706,6 +1708,8 @@ async function syncRun(){
 function syncNow(){
   if(syncing)return syncing;if(!SY.on||!tokenOk()){syncUI();return Promise.resolve()}
   syncNote="กำลังซิงก์…";
+  /* บัญชีที่ล็อกอินไว้ก่อนมีรูป ให้ดึงรูปในรอบซิงก์ถัดไป */
+  if(SY.photo===undefined)gfetch(DRIVE+"about?fields=user(photoLink)").then(r=>r.json()).then(j=>{SY.photo=j.user?.photoLink||"";syKeep();syncUI()}).catch(()=>{});
   syncing=syncRun().then(s=>{syncNote=s.failed?"ซิงก์ไม่ครบ "+s.failed+" รายการ: "+s.why:""}).catch(e=>{console.warn(e);syncNote=e.message||"ซิงก์ไม่สำเร็จ";syKeep()}).finally(()=>{syncing=null;syncUI()});
   syncUI();return syncing}
 function syncUI(){const on=!!SY.on,need=on&&!tokenOk();
@@ -1714,13 +1718,17 @@ function syncUI(){const on=!!SY.on,need=on&&!tokenOk();
   $("#lcloud").dataset.sync=!on?"":need||syncNote&&!syncing?"warn":"ok";$("#gbar").hidden=!need;
   const who=on?(SY.name||SY.email||"").trim():"",b=$("#lacct"),label=on?"บัญชี "+(SY.email||""):"เข้าสู่ระบบด้วย Google";b.classList.toggle("in",on);b.title=label;b.setAttribute("aria-label",label);
   /* สระหน้าของไทย (เ แ โ ใ ไ) ใช้เป็นอักษรย่อได้ ส่วนภาษาอังกฤษใช้ตัวพิมพ์ใหญ่ */
-  if(on)b.textContent=[...who][0]?.toUpperCase()||"✓";else b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-6.5 8-6.5s7 2 8 6.5"/></svg><span>เข้าสู่ระบบ</span>'}
+  const pic=on&&String(SY.photo||"").startsWith("https://")?SY.photo:"";
+  /* รูปโปรไฟล์ Google: โหลดไม่ได้ (เช่น ออฟไลน์) ให้กลับไปใช้อักษรย่อ */
+  const letter=()=>document.createTextNode([...who][0]?.toUpperCase()||"✓"),face=()=>{if(!pic)return letter();const i=el("img",{className:"face",alt:"",referrerPolicy:"no-referrer",src:pic});i.onerror=()=>i.replaceWith(letter());return i};
+  const me=$("#gface");me.hidden=!on;if(on)me.replaceChildren(face(),el("b",{textContent:SY.name||""}));
+  if(on)b.replaceChildren(face());else b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-6.5 8-6.5s7 2 8 6.5"/></svg><span>เข้าสู่ระบบ</span>'}
 const signIn=()=>REDIR?goGoogle():connect(askToken());
 async function connect(ask){syncNote="รอการอนุญาตจาก Google…";syncUI();
   try{const t=await ask;TK={t:t.token,exp:Date.now()+(t.expiresIn||3600)*1000};
-    const u=(await(await gfetch(DRIVE+"about?fields=user(permissionId,emailAddress,displayName)")).json()).user;
+    const u=(await(await gfetch(DRIVE+"about?fields=user(permissionId,emailAddress,displayName,photoLink)")).json()).user;
     if(SY.owner&&SY.owner!==u.permissionId){if(!confirm(`เครื่องนี้เคยซิงก์กับ ${SY.email}\nจะรวมข้อมูลในเครื่องนี้ (รายชื่อ คะแนน เอกสาร) เข้าบัญชี ${u.emailAddress} หรือไม่`)){dropToken();syncNote="";return syncUI()}SY={}}
-    SY={...SY,on:true,owner:u.permissionId,email:u.emailAddress,name:u.displayName,base:SY.base||{}};syKeep();setPref(GTKEY,JSON.stringify(TK));syncNote="";await syncNow()}
+    SY={...SY,on:true,owner:u.permissionId,email:u.emailAddress,name:u.displayName,photo:u.photoLink||"",base:SY.base||{}};syKeep();setPref(GTKEY,JSON.stringify(TK));syncNote="";await syncNow()}
   catch(e){console.warn(e);syncNote=e.message||"เข้าสู่ระบบไม่สำเร็จ";syncUI()}}
 $("#gin").onclick=$("#gbar").onclick=signIn;
 $("#lacct").onclick=()=>{if(SY.on&&!tokenOk())signIn();$("#lcloud").click()};
@@ -1729,7 +1737,8 @@ $("#gout").onclick=()=>{if(!confirm("ออกจากระบบ? ข้อ�
 $("#lcloud").addEventListener("click",()=>{if(!APP&&!REDIR)gsi().catch(()=>{});syncUI()});
 if(SY.on&&!APP&&!REDIR)gsi().catch(()=>{});
 const autoSync=()=>{if(!document.hidden&&navigator.onLine&&!(typeof live!=="undefined"&&live)&&!spinning&&SY.on)syncNow()};
-setInterval(autoSync,30000);addEventListener("online",autoSync);addEventListener("visibilitychange",()=>{if(SY.on)autoSync()});
+setInterval(autoSync,30000);
+let soonT=0;addEventListener("xsaved",()=>{if(!SY.on||syncing)return;clearTimeout(soonT);soonT=setTimeout(autoSync,4000)});addEventListener("online",autoSync);addEventListener("visibilitychange",()=>{if(SY.on)autoSync()});
 syncUI();
 /* กลับมาจากหน้าล็อกอินของ Google: รับสิทธิ์เฉพาะเมื่อ state ตรงกับที่เครื่องนี้สร้างไว้ */
 (()=>{const q=new URLSearchParams(location.hash.slice(1));if(!String(q.get("state")||"").startsWith("notes."))return autoSync();
