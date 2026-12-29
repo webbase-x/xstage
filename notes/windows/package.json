@@ -1,7 +1,7 @@
 {
   "name": "xstage-classroom",
   "productName": "X-Stage Notes",
-  "version": "3.29.0",
+  "version": "3.30.0",
   "description": "X-Stage classroom board tools",
   "author": "webbase-x",
   "main": "main.js",
@@ -21,6 +21,7 @@
       "preload.js",
       "updater.js",
       "remote.js",
+      "google.js",
       "remote.html",
       "index.html",
       "vendor/**"

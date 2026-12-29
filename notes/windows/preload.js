@@ -3,5 +3,6 @@ const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("xstage", {
   clip: () => ipcRenderer.invoke("xstage-clip"),
   checkUpdate: () => ipcRenderer.send("xstage-check-update"),
+  google: () => ipcRenderer.invoke("xstage-google"),
   remote: (on) => ipcRenderer.invoke("xstage-remote", !!on)
 });

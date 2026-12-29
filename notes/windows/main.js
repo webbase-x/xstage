@@ -1,6 +1,7 @@
 const { app, BrowserWindow, ipcMain, Menu, session, shell, clipboard } = require("electron");
 const setupUpdater = require("./updater");
 const setupRemote = require("./remote");
+const setupGoogle = require("./google");
 const path = require("path");
 const isWeb = (u) => /^https?:\/\//i.test(u) || u === "about:blank";
 
@@ -39,6 +40,7 @@ app.whenReady().then(() => {
   });
   const checkUpdate = setupUpdater(win);
   setupRemote(win);
+  setupGoogle(win);
   ipcMain.handle("xstage-clip", (event) => (event.sender === win.webContents ? clipboard.readText().slice(0, 4000) : ""));
   ipcMain.on("xstage-check-update", (event) => { if (event.sender === win.webContents) checkUpdate(true); });
   win.webContents.once("did-finish-load", () => setTimeout(() => checkUpdate(false), 5000));

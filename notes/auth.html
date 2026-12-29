@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>ล็อกอินให้แอป X-Stage Notes</title>
+<style>body{font-family:Sarabun,Tahoma,sans-serif;text-align:center;padding:3em 1em;color:#1e1b4b}button{font:inherit;font-size:1.15rem;padding:.7em 1.4em;border:0;border-radius:12px;background:#4f46e5;color:#fff}button:disabled{opacity:.5}</style>
+</head>
+<body>
+<h2>ล็อกอินให้แอป X-Stage Notes บนคอมเครื่องนี้</h2>
+<p>กดเฉพาะเมื่อคุณเพิ่งกด "เข้าสู่ระบบด้วย Google" ในแอปเอง</p>
+<button id="go" disabled>เลือกบัญชี Google</button>
+<p id="msg"></p>
+<script src="https://accounts.google.com/gsi/client"></script>
+<script>
+const q=new URLSearchParams(location.hash.slice(1)),port=Number(q.get("port")),state=q.get("state")||"",go=document.getElementById("go"),msg=document.getElementById("msg");
+if(!Number.isInteger(port)||port<1024||port>65535||!/^[0-9a-f]{36}$/.test(state))msg.textContent="เปิดหน้านี้จากปุ่มในแอป X-Stage Notes เท่านั้น";
+else if(!window.google)msg.textContent="โหลดระบบล็อกอินของ Google ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่";
+else{const client=google.accounts.oauth2.initTokenClient({client_id:"231441301331-ti4139ajli0ormnc2lpkedlbcamsvgpm.apps.googleusercontent.com",scope:"https://www.googleapis.com/auth/drive.appdata",include_granted_scopes:false,
+    callback:r=>{if(!r.access_token||!String(r.scope||"").includes("drive.appdata")){msg.textContent="ยังไม่ได้อนุญาตให้เก็บข้อมูลใน Google Drive";return}
+      location.replace("http://127.0.0.1:"+port+"/cb#"+new URLSearchParams({token:r.access_token,expires:r.expires_in,state}))},
+    error_callback:()=>{msg.textContent="ปิดหน้าต่าง Google ก่อนเสร็จ กดใหม่ได้"}});
+  go.disabled=false;go.onclick=()=>client.requestAccessToken({prompt:"select_account"})}
+</script>
+</body>
+</html>

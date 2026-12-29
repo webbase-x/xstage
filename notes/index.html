@@ -282,6 +282,9 @@ img{-webkit-user-drag:none}
 #more{max-height:calc(100vh - 16px);overflow:auto}#more .tabs{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,92px);gap:4px;padding:0 0 8px;margin-bottom:4px;border:0;border-bottom:1px solid var(--line);background:none}
 .card .cover.link{position:relative;font-size:2.4rem}.card .cover img.shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;opacity:0}.card .cover img.shot.ready{opacity:1}
 @media(prefers-reduced-motion:reduce){.fill,.run{transition:none}.conf{display:none}}
+#lcloud{position:relative}#lcloud[data-sync=ok]::after,#lcloud[data-sync=warn]::after{content:"";position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:#16a34a}#lcloud[data-sync=warn]::after{background:#f59e0b}
+#gbar{margin:8px 12px 0;border-color:#f59e0b}#gbar[hidden],#cloud .cbox button[hidden]{display:none}#gstat{white-space:pre-line}
+@media(pointer:coarse){#zoombar{display:none}}
 </style>
 </head>
 <body>
@@ -383,7 +386,7 @@ img{-webkit-user-drag:none}
 </div>
 <div id="lib" hidden role="dialog" aria-label="คลังเอกสาร">
   <aside id="lnav"><h2><i class="logo"></i><span class="bn"><small>X-Stage</small><span>Notes<em id="lver"></em></span></span></h2><button data-view="docs" class="on">📁 <span>เอกสาร</span></button><button data-view="fav">🔖 <span>รายการโปรด</span></button><button data-view="web">🌐 <span>ลิงก์เว็บ</span></button></aside>
-  <section id="lmain"><header><button id="lback" type="button" hidden>‹ กลับ</button><h1 id="ltitle">เอกสาร</h1><input type="search" id="lfind" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ"><button id="lnew" type="button" class="primary" aria-haspopup="true">＋ ใหม่</button><button id="lsel" type="button" title="เลือกรายการ" aria-label="เลือกรายการ" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/></svg></button><button id="lmode" type="button" title="เลือก มุมมอง และเรียงลำดับ" aria-label="เลือก มุมมอง และเรียงลำดับ" aria-haspopup="true">☰</button><button id="lcloud" type="button" title="สถานะข้อมูลและแบ็คอัพ" aria-label="สถานะข้อมูลและแบ็คอัพ">☁</button><button id="lclose" type="button" aria-label="ปิดคลัง">✕</button></header><div id="selact" hidden><span id="selcount"></span><button type="button" data-act="all">เลือกทั้งหมด</button><button type="button" data-act="star">ติดดาว</button><button type="button" data-act="merge">รวม</button><button type="button" data-act="move">ย้าย</button><button type="button" data-act="del">ลบ</button><button type="button" data-act="done" class="primary">เสร็จ</button></div><div id="lgrid"></div></section>
+  <section id="lmain"><button type="button" id="gbar" hidden>☁ แตะเพื่อซิงก์ข้อมูลต่อ</button><header><button id="lback" type="button" hidden>‹ กลับ</button><h1 id="ltitle">เอกสาร</h1><input type="search" id="lfind" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ"><button id="lnew" type="button" class="primary" aria-haspopup="true">＋ ใหม่</button><button id="lsel" type="button" title="เลือกรายการ" aria-label="เลือกรายการ" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/></svg></button><button id="lmode" type="button" title="เลือก มุมมอง และเรียงลำดับ" aria-label="เลือก มุมมอง และเรียงลำดับ" aria-haspopup="true">☰</button><button id="lcloud" type="button" title="สถานะข้อมูลและแบ็คอัพ" aria-label="สถานะข้อมูลและแบ็คอัพ">☁</button><button id="lclose" type="button" aria-label="ปิดคลัง">✕</button></header><div id="selact" hidden><span id="selcount"></span><button type="button" data-act="all">เลือกทั้งหมด</button><button type="button" data-act="star">ติดดาว</button><button type="button" data-act="merge">รวม</button><button type="button" data-act="move">ย้าย</button><button type="button" data-act="del">ลบ</button><button type="button" data-act="done" class="primary">เสร็จ</button></div><div id="lgrid"></div></section>
   <input type="file" id="lcam" hidden accept="image/*" capture="environment"><input type="file" id="limg" hidden multiple accept="image/*">
   <div id="viewmenu" hidden role="menu"><button type="button" data-v="pick">◉ เลือกรายการ</button><hr><button type="button" data-v="grid">▦ แบบตาราง</button><button type="button" data-v="list">☰ รายการ</button><hr><button type="button" data-s="c">วันที่สร้าง</button><button type="button" data-s="t">แก้ไขล่าสุด</button><button type="button" data-s="name">ชื่อ</button><button type="button" data-s="kind">ประเภท</button></div>
   <div id="newmenu" hidden role="menu"><div class="n3"><button type="button" data-new="note"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 3v18"/></svg><span>สมุดโน้ต</span></button><button type="button" data-new="white"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h.01M12 9h.01M17 9h.01M7 14h.01M12 14h.01M17 14h.01"/></svg><span>กระดาน<br>ไวท์บอร์ด</span></button><button type="button" data-new="text"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 7h3"/></svg><span>เอกสาร<br>ข้อความ</span></button></div><div class="n2"><button type="button" data-new="import"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>นำเข้า</span></button><button type="button" data-new="audio"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span>บันทึกเสียง</span></button></div><div class="nl"><button type="button" data-new="link"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span>ลิงก์เว็บ</span></button><button type="button" data-new="quick"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L16 5l3 3L9 18zM12 20h8"/></svg><span>จดด่วน</span></button><button type="button" data-new="camera"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>ถ่ายรูป / สแกนใบงาน</span></button><button type="button" data-new="image"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5L5 20"/></svg><span>รูปภาพ</span></button><button type="button" data-new="cards"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M4 16V5a1 1 0 011-1h11"/></svg><span>ชุดบัตรคำ</span></button><button type="button" data-new="folder"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z"/></svg><span>โฟลเดอร์</span></button></div></div>
@@ -413,17 +416,17 @@ img{-webkit-user-drag:none}
 <dialog id="tdoc"><h3 id="tname"></h3><textarea id="tbody" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ"></textarea><div class="row"><button type="button" id="tbig">ตัวใหญ่ / เล็ก</button><button type="button" class="primary" data-close>เสร็จ</button></div></dialog>
 <dialog id="cards"><h3 id="cname"></h3><div id="cedit"><textarea id="cwords" placeholder="พิมพ์บรรทัดละ 1 คำ" aria-label="รายการคำ"></textarea><div class="row"><button type="button" class="primary" id="cplay">▶ เริ่มเล่น</button><button type="button" data-close>เสร็จ</button></div></div>
   <div id="cshow" hidden><div id="cword" aria-live="polite"></div><div id="ccount"></div><div class="row"><button type="button" id="cprev">‹ ก่อนหน้า</button><button type="button" id="cpeek" class="primary">ดูคำ</button><button type="button" id="cnext">ถัดไป ›</button></div><div class="row"><label>แสดงแวบ <select id="csec"><option value="0">ค้างไว้</option><option value="1">1 วินาที</option><option value="2" selected>2 วินาที</option><option value="3">3 วินาที</option></select></label><button type="button" id="cmix">สลับลำดับ</button><button type="button" id="cback">แก้คำ</button></div></div></dialog>
-<dialog id="cloud"><h3>สถานะข้อมูลและแบ็คอัพ</h3><div class="cbox"><p id="cstat"></p></div>
+<dialog id="cloud"><h3>ซิงก์คลาวด์และแบ็คอัพ</h3><div class="cbox"><p id="gstat" aria-live="polite"></p><button type="button" class="primary" id="gin">เข้าสู่ระบบด้วย Google</button><button type="button" id="gnow" hidden>ซิงก์เดี๋ยวนี้</button><button type="button" id="gout" hidden>ออกจากระบบ</button><p>เก็บใน Google Drive ของบัญชีที่ล็อกอิน (พื้นที่ซ่อนของแอป แอปไม่เห็นไฟล์อื่นในไดรฟ์)<br>ซิงก์: ห้องเรียน รายชื่อ คะแนน เอกสาร ลายเส้น โฟลเดอร์ รายการโปรดและลิงก์ · เครื่องใช้ร่วมกับคนอื่น ออกจากระบบแล้วข้อมูลยังค้างในเครื่อง</p></div><div class="cbox"><p id="cstat"></p></div>
   <div class="cbox"><button type="button" class="primary" id="bmake">เตรียมไฟล์สำรองทั้งหมด</button><button type="button" class="primary" id="bsave" hidden>บันทึกไฟล์สำรอง…</button><button type="button" id="bload">กู้คืนจากไฟล์สำรอง</button><input type="file" id="bfile" accept=".xsb" hidden>
-  <p>เว็บซิงก์กับ iCloud เองไม่ได้ บน iPad ให้กด บันทึกไฟล์สำรอง แล้วเลือก "บันทึกไปยังไฟล์" → iCloud Drive<br>ไฟล์สำรองมีเอกสารและรายชื่อนักเรียนครบ เก็บไว้เป็นส่วนตัว</p></div><div class="row"><button type="button" data-close>ปิด</button></div></dialog>
+  <p>บน iPad เก็บไฟล์สำรองได้ด้วย บันทึกไฟล์สำรอง แล้วเลือก "บันทึกไปยังไฟล์" → iCloud Drive<br>ไฟล์สำรองมีเอกสารและรายชื่อนักเรียนครบ เก็บไว้เป็นส่วนตัว</p></div><div class="row"><button type="button" data-close>ปิด</button></div></dialog>
 <dialog id="fdlg"><form method="dialog"><h3>โฟลเดอร์</h3><div id="fprev"></div><div class="row"><input type="text" id="fname" aria-label="ชื่อโฟลเดอร์" maxlength="40" autocomplete="off"></div><div id="fcolors" role="radiogroup" aria-label="สีโฟลเดอร์"></div><div class="row"><button class="primary" value="ok">บันทึก</button><button value="del">ลบโฟลเดอร์</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="mrg"><form method="dialog"><h3 id="mrgtitle"></h3><ol id="mrglist"></ol><div class="row"><button class="primary" value="keep">รวม เก็บต้นฉบับไว้</button><button value="drop">รวม แล้วลบต้นฉบับ</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.29.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.30.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
-  <p class="mute">รายชื่อ คะแนน และประวัติ เก็บในเครื่องนี้เท่านั้น<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
+  <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติไม่ซิงก์<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
 <dialog id="rdlg"><form method="dialog"><h3>เชื่อม iPad เป็นกระดานเขียน</h3>
   <p>ให้ iPad ใช้ Wi-Fi หรือฮอตสปอตเดียวกับคอม แล้วสแกน QR ด้วยกล้อง</p>
@@ -905,6 +908,27 @@ function setZoom(v){const n=Math.min(3,Math.max(.5,Math.round(v*4)/4)),k=n/Z,cx0
 $("#zin").onclick=()=>setZoom(Z+.25);$("#zout").onclick=()=>setZoom(Z-.25);$("#zval").onclick=()=>setZoom(1);
 addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey))return;if(e.key==="="||e.key==="+"){e.preventDefault();setZoom(Z+.25)}else if(e.key==="-"){e.preventDefault();setZoom(Z-.25)}else if(e.key==="0"){e.preventDefault();setZoom(1)}});
 stage.addEventListener("wheel",e=>{if(e.ctrlKey){e.preventDefault();setZoom(Z+(e.deltaY<0?.25:-.25))}},{passive:false});
+/* จอสัมผัส: สองนิ้วย่อขยายตามจุดที่นิ้วอยู่และลากเลื่อนตำแหน่ง; ขณะขยาย นิ้วเดียวในโหมดเลื่อน (หรือเมื่อเขียนด้วยปากกา) ใช้ลากได้ */
+let pinch=null,pan=null;
+const fingers=e=>[...e.touches].filter(t=>t.touchType!=="stylus"&&stage.contains(t.target));
+const mid=(a,b)=>({x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1});
+const shift=z=>Math.max(0,(1-z)*.5)*stage.clientWidth;
+function zoomTo(n,cxp,cyp,mx,my){const r=stage.getBoundingClientRect();Z=n;
+  zoomer.style.transform=Z===1?"":`translateX(${Math.max(0,(1-Z)*50)}%) scale(${Z})`;
+  stage.scrollLeft=cxp*Z+shift(Z)-(mx-r.left);stage.scrollTop=cyp*Z-(my-r.top);$("#zval").textContent=Math.round(Z*100)+"%"}
+function scrollBoth(dx,dy){const x=stage.scrollLeft,y=stage.scrollTop;stage.scrollLeft+=dx;stage.scrollTop+=dy;
+  if(!viewer.hidden)viewer.scrollBy((dx-(stage.scrollLeft-x))/Z,(dy-(stage.scrollTop-y))/Z)}
+stage.addEventListener("touchstart",e=>{const f=fingers(e);
+  if(f.length>=2){if(live&&!live.touch)return;e.preventDefault();pan=null;swipe=null;
+    if(live){if(live.t==="drag")lassoUp();live=null;clearTimeout(holdT);redraw()}
+    const m=mid(f[0],f[1]),r=stage.getBoundingClientRect();pinch={d:m.d,z:Z,cx:(m.x-r.left+stage.scrollLeft-shift(Z))/Z,cy:(m.y-r.top+stage.scrollTop)/Z,x:m.x,y:m.y}}
+  else if(f.length===1&&Z>1&&!live&&(tool==="move"||penSeen))pan={id:f[0].identifier,x:f[0].clientX,y:f[0].clientY}},{passive:false,capture:true});
+stage.addEventListener("touchmove",e=>{const f=fingers(e);
+  if(pinch){e.preventDefault();if(f.length<2)return;const m=mid(f[0],f[1]);let n=Math.min(4,Math.max(.5,pinch.z*m.d/pinch.d));if(Math.abs(n-1)<.06)n=1;
+    zoomTo(n,pinch.cx,pinch.cy,m.x,m.y);if(n===pinch.z)scrollBoth(0,0);return}
+  if(!pan)return;const t=f.find(t=>t.identifier===pan.id);if(!t)return;e.preventDefault();scrollBoth(pan.x-t.clientX,pan.y-t.clientY);pan.x=t.clientX;pan.y=t.clientY},{passive:false,capture:true});
+["touchend","touchcancel"].forEach(n=>stage.addEventListener(n,e=>{const f=fingers(e);if(f.length<2)pinch=null;if(!f.length)pan=null},{capture:true}));
+["gesturestart","gesturechange"].forEach(n=>stage.addEventListener(n,e=>e.preventDefault()));
 cv.addEventListener("wheel",e=>{if(e.ctrlKey||viewer.hidden)return;e.preventDefault();const x=stage.scrollLeft,y=stage.scrollTop;stage.scrollBy(e.deltaX,e.deltaY);if(x===stage.scrollLeft&&y===stage.scrollTop)viewer.scrollBy(e.deltaX/Z,e.deltaY/Z)},{passive:false});
 /* ลากรูปในหน้าเอง (เช่น ปกเอกสารบน iPad) ต้องไม่ถูกนำเข้าเป็นไฟล์ใหม่ */
 addEventListener("dragstart",e=>{const t=e.target.nodeType===1?e.target:e.target.parentElement;if(t&&(t.tagName==="IMG"||t.closest("#lib")))e.preventDefault()});
@@ -1499,6 +1523,141 @@ function urlBar(on){$("#top").classList.toggle("show",on);$("#murl").classList.t
 $("#murl").onclick=()=>{const on=!$("#top").classList.contains("show");setPref("xstage-urlbar",on?"1":"0");urlBar(on)};
 urlBar(pref("xstage-urlbar","0")==="1");
 $("#lver").textContent=$("#about p").textContent.replace("รุ่น ","v");
+/* ===== ซิงก์คลาวด์ผ่าน Google Drive ของผู้ใช้เอง (เห็นเฉพาะโฟลเดอร์ซ่อนของแอปนี้ ไม่เห็นไฟล์อื่นในไดรฟ์) ===== */
+const GCID="231441301331-ti4139ajli0ormnc2lpkedlbcamsvgpm.apps.googleusercontent.com",GSCOPE="https://www.googleapis.com/auth/drive.appdata";
+const SKEY="xstage-sync-v1",GTKEY="xstage-gtoken",DRIVE="https://www.googleapis.com/drive/v3/",UPLOAD="https://www.googleapis.com/upload/drive/v3/files";
+const jget=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+let SY=jget(SKEY)||{},TK=jget(GTKEY),syncing=null,syncNote="",gClient=null,gsiLoad=null,gWait=null;
+const syKeep=()=>setPref(SKEY,JSON.stringify(SY));
+const tokenOk=()=>!!(TK&&TK.t&&TK.exp>Date.now()+30000);
+const dropToken=()=>{TK=null;try{localStorage.removeItem(GTKEY)}catch(e){}};
+const stable=v=>Array.isArray(v)?"["+v.map(x=>x===undefined?"null":stable(x)).join()+"]":v&&typeof v==="object"?"{"+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+":"+stable(v[k])).join()+"}":JSON.stringify(v===undefined?null:v);
+const sha=async v=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(stable(v))))].slice(0,16).map(b=>b.toString(16).padStart(2,"0")).join("");
+const gsi=()=>window.google?.accounts?.oauth2?Promise.resolve():gsiLoad||(gsiLoad=new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.onload=ok;s.onerror=()=>{gsiLoad=null;s.remove();no(new Error("โหลดระบบล็อกอินของ Google ไม่ได้ ตรวจอินเทอร์เน็ต"))};document.head.append(s)}));
+/* ต้องเรียกจากการแตะของผู้ใช้โดยตรง เบราว์เซอร์จึงจะยอมเปิดหน้าต่าง Google */
+function askToken(){
+  if(APP){if(!window.xstage?.google)return Promise.reject(new Error("แอปรุ่นนี้ยังล็อกอินไม่ได้ กรุณาอัปเดตแอป"));return window.xstage.google()}
+  if(!window.google?.accounts?.oauth2){gsi().catch(()=>{});return Promise.reject(new Error("กำลังเตรียมระบบล็อกอิน กรุณาแตะอีกครั้ง"))}
+  gClient=gClient||google.accounts.oauth2.initTokenClient({client_id:GCID,scope:GSCOPE,include_granted_scopes:false,
+    callback:r=>{const w=gWait;gWait=null;if(!w)return;r.access_token&&String(r.scope||"").includes("drive.appdata")?w[0]({token:r.access_token,expiresIn:+r.expires_in}):w[1](new Error("ยังไม่ได้อนุญาตให้เก็บข้อมูลใน Google Drive"))},
+    error_callback:()=>{const w=gWait;gWait=null;if(w)w[1](new Error("ปิดหน้าต่าง Google ก่อนเสร็จ หรือเบราว์เซอร์บล็อกป๊อปอัป"))}});
+  return new Promise((ok,no)=>{gWait=[ok,no];gClient.requestAccessToken(SY.email?{prompt:"",login_hint:SY.email}:{prompt:"select_account"})})}
+async function gfetch(url,opt={}){const r=await fetch(url,{...opt,cache:"no-store",headers:{...opt.headers,Authorization:"Bearer "+TK.t}});
+  if(r.status===401){dropToken();throw new Error("หมดเวลาเชื่อมต่อ แตะเพื่อซิงก์ต่อ")}
+  if(!r.ok){let why="";try{why=(await r.json()).error.message}catch(e){}throw new Error("Google Drive ตอบ "+r.status+(why?" "+why.slice(0,160):""))}
+  return r}
+async function driveList(){const out=new Map(),extra=[];let page="";
+  do{const j=await(await gfetch(DRIVE+"files?spaces=appDataFolder&pageSize=1000&fields=nextPageToken,files(id,name,modifiedTime,appProperties)"+(page?"&pageToken="+encodeURIComponent(page):""))).json();
+    for(const f of j.files||[]){const item={id:f.id,h:f.appProperties?.d==="1"?null:f.appProperties?.h||"",at:f.modifiedTime||""},old=out.get(f.name);
+      if(!old)out.set(f.name,item);else{const newer=item.at>old.at;out.set(f.name,newer?item:old);extra.push(newer?old.id:item.id)}}
+    page=j.nextPageToken}while(page);
+  for(const id of extra)await gfetch(DRIVE+"files/"+id,{method:"DELETE"}).catch(()=>{});
+  return out}
+async function drivePut(key,remote,body,h){const del=h===null,meta={appProperties:{h:del?"":h,d:del?"1":"0"},...(remote?{}:{name:key,parents:["appDataFolder"]})};
+  const start=await gfetch(UPLOAD+(remote?"/"+remote.id:"")+"?uploadType=resumable",{method:remote?"PATCH":"POST",headers:{"Content-Type":"application/json; charset=UTF-8"},body:JSON.stringify(meta)});
+  const to=start.headers.get("Location");if(!to)throw new Error("อัปโหลดไม่ได้");await gfetch(to,{method:"PUT",body})}
+const driveGet=remote=>gfetch(DRIVE+"files/"+remote.id+"?alt=media");
+
+/* ของในเครื่องที่ซิงก์: ห้องเรียน เอกสาร โฟลเดอร์ รายการโปรด (แยกเป็นชิ้น ของใครแก้ชิ้นไหนก็ไม่ทับชิ้นอื่น) */
+const roomKeys=()=>{const n={};return R.list.map(x=>{n[x.name]=(n[x.name]||0)+1;return"room:"+x.name+(n[x.name]>1?"\u0001"+n[x.name]:"")})};
+const bare=d=>stable([d.students,d.groups,d.goal,d.words||[]]);
+const plainRoom=x=>x.name==="ห้อง 1"&&bare(x.data)===bare(fresh());
+function metaLocal(){keep();const m=new Map();
+  roomKeys().forEach((k,i)=>{const x=R.list[i];if(!(plainRoom(x)&&!SY.base[k]))m.set(k,{name:x.name,data:x.data})});
+  (N.lib||[]).forEach(x=>m.set("lib:"+x.fid,x));(N.folders||[]).forEach(n=>m.set("folder:"+n,{c:N.fcol?.[n]||null}));
+  N.fav.forEach(x=>m.set("fav:"+(x.url||x.fid),x));return m}
+const lost=()=>new Error("ข้อมูลจากคลาวด์ไม่ถูกต้อง");
+function applyMeta(key,v){const cut=key.indexOf(":"),kind=key.slice(0,cut),id=key.slice(cut+1);
+  if(kind==="room"){const i=roomKeys().indexOf(key);
+    if(v===null){if(i>=0&&R.list.length>1){R.list.splice(i,1);if(R.cur>i||R.cur>=R.list.length)R.cur=Math.max(0,R.cur-1)}return}
+    if(!v||typeof v.name!=="string"||!valid(v.data))throw lost();const room={name:v.name.slice(0,30),data:{...fresh(),...v.data}};if(i>=0)R.list[i]=room;else R.list.push(room);return}
+  if(kind==="lib"){N.lib=N.lib||[];const i=N.lib.findIndex(x=>x.fid===id);
+    if(v===null){if(i>=0)N.lib.splice(i,1);N.fav=N.fav.filter(y=>y.fid!==id);return}
+    if(!v||v.fid!==id||typeof v.name!=="string")throw lost();if(v.th&&!String(v.th).startsWith("data:image/"))delete v.th;if(i>=0)N.lib[i]=v;else N.lib.unshift(v);return}
+  if(kind==="folder"){N.folders=(N.folders||[]).filter(x=>x!==id);N.fcol=N.fcol||{};delete N.fcol[id];if(v===null)return;N.folders.push(id);if(/^#[0-9a-f]{6}$/i.test(v.c||""))N.fcol[id]=v.c;return}
+  if(kind==="fav"){const i=N.fav.findIndex(x=>(x.url||x.fid)===id);
+    if(v===null){if(i>=0)N.fav.splice(i,1);return}
+    if(!v||typeof v.text!=="string"||!(safeUrl(v.url)||typeof v.fid==="string"))throw lost();if(i>=0)N.fav[i]=v;else N.fav.push(v)}}
+/* ห้องเรียนถูกแก้พร้อมกันสองเครื่อง: เก็บไว้ทั้งสองชุด ไม่ทิ้งคะแนนของใคร */
+function keepRoom(v){let name=(v.name+" (อีกชุด)").slice(0,30),n=2;while(R.list.some(x=>x.name===name))name=v.name.slice(0,18)+" (อีกชุด "+n+++")";R.list.push({name,data:v.data})}
+
+/* เอกสารที่กำลังเปิดอยู่บนจอ รอซิงก์ลายเส้นหลังปิด เพื่อไม่ให้กระดานเปลี่ยนใต้มือ */
+const entryId=e=>e?e.doc||(e.f&&!Array.isArray(e.f)?fileId(e.f):null):null;
+async function refreshOpen(id){const lists=[trail,...tabs.filter((t,i)=>i!==at).map(t=>t.trail)];
+  for(const list of lists)for(const e of list||[])if(entryId(e)===id&&e!==trail[ti]){e.pages=await inkLoad(id)||[{s:[],r:[]}];e.pi=Math.min(e.pi||0,e.pages.length-1)}}
+const inkHash=new Map();
+async function inkLocal(id){const rec=await inkStore("readonly",st=>st.get(id));if(!rec)return;
+  let c=inkHash.get(id);if(!c||c.t!==rec.t){c={t:rec.t,h:await sha({order:rec.order,pages:rec.pages})};inkHash.set(id,c)}return{rec,h:c.h}}
+async function copyDoc(id,rec){const x=(N.lib||[]).find(y=>y.fid===id);if(!x)return;const nid=id+"~"+Date.now();
+  const file=await fstore("readonly",st=>st.get(id));if(file)await fstore("readwrite",st=>st.put({...file,id:nid}));
+  await inkStore("readwrite",st=>st.put({...rec,id:nid}));N.lib.unshift({...x,fid:nid,name:x.name+" (อีกชุด)",t:Date.now()})}
+
+async function syncRun(){
+  if(!SY.base)SY.base={};
+  if(!SY.owner){const u=(await(await gfetch(DRIVE+"about?fields=user(permissionId,emailAddress)")).json()).user;SY.owner=u.permissionId;SY.email=u.emailAddress;syKeep()}
+  inkFlush();const remote=await driveList();let changed=false,rooms=false,sent=0,got=0,failed=0,why="";
+  const set=(k,h)=>{if(h==null)delete SY.base[k];else SY.base[k]=h};
+  const each=async(k,run)=>{try{await run()}catch(e){console.warn(k,e);failed++;why=e.message;if(!tokenOk())throw e}};
+  /* รอบแรก: รายการต่างๆ */
+  const local=metaLocal(),keys=new Set([...local.keys(),...[...remote.keys(),...Object.keys(SY.base)].filter(k=>/^(room|lib|folder|fav):/.test(k))]);
+  for(const k of keys)await each(k,async()=>{
+    const v=local.get(k),L=v===undefined?null:await sha(v),r=remote.get(k),Rh=r?r.h:null,B=SY.base[k]??null;
+    if(L===Rh){set(k,L);return}
+    const push=async()=>{await drivePut(k,r,L===null?"":JSON.stringify(v),L);set(k,L);sent++};
+    const pull=async()=>{const nv=Rh===null?null:await(await driveGet(r)).json();applyMeta(k,nv);set(k,Rh);changed=true;got++;if(k.startsWith("room:"))rooms=true};
+    if(!r||Rh===B){/* ฝั่งคลาวด์ไม่เปลี่ยน */ if(!r&&L===null){set(k,null);return}return push()}
+    if(L===B||L===null)return pull();
+    if(Rh===null)return push();
+    if(k.startsWith("room:")){const mine={name:v.name,data:v.data};await pull();keepRoom(mine);return}
+    if(k.startsWith("lib:")){const other=await(await driveGet(r)).json();if((v.t||0)>(other.t||0))return push()}
+    return pull()});
+  if(rooms){const i=R.list.findIndex(plainRoom);if(i>=0&&R.list.length>1&&!SY.base[roomKeys()[i]]){R.list.splice(i,1);R.cur=0}}
+  /* รอบสอง: ไฟล์ต้นฉบับและลายเส้นของเอกสารที่ยังอยู่ */
+  const owners=new Set([...(N.lib||[]).filter(x=>!x.kind).map(x=>x.fid),...N.fav.filter(x=>x.fid).map(x=>x.fid)]);
+  const stored=new Set(await fstore("readonly",st=>st.getAllKeys()));
+  for(const id of owners)await each("file:"+id,async()=>{const k="file:"+id,r=remote.get(k),here=stored.has(id);
+    if(here){if(r&&r.h!==null){set(k,"1");return}const rec=await fstore("readonly",st=>st.get(id));if(stSize(rec)>FMAX)return;
+      await drivePut(k,r,new Blob([JSON.stringify({name:rec.name||rec.file.name,type:rec.buf?rec.type:rec.file.type,mod:rec.buf?rec.mod:rec.file.lastModified})+"\n",rec.buf||rec.file]),"1");set(k,"1");sent++}
+    else if(r&&r.h!==null){const blob=await(await driveGet(r)).blob(),head=await blob.slice(0,4000).text(),end=head.indexOf("\n");if(end<0)throw lost();
+      const m=JSON.parse(head.slice(0,end)),buf=await blob.slice(new TextEncoder().encode(head.slice(0,end+1)).length).arrayBuffer();
+      await fstore("readwrite",st=>st.put({id,buf,name:String(m.name),type:String(m.type||""),mod:+m.mod||Date.now(),t:Date.now()}));set(k,"1");got++;changed=true}});
+  for(const id of owners)await each("ink:"+id,async()=>{const k="ink:"+id,l=await inkLocal(id),L=l?l.h:null,r=remote.get(k),Rh=r?r.h:null,B=SY.base[k]??null;
+    if(L===Rh){set(k,L);return}
+    const push=async()=>{await drivePut(k,r,JSON.stringify({order:l.rec.order||null,pages:l.rec.pages}),L);set(k,L);sent++};
+    if(L!==null&&(Rh===null||Rh===B))return push();
+    if(Rh===null)return;
+    if(entryId(trail[ti])===id&&!$("#viewer").hidden||trail[ti]?.doc===id)return;
+    const nv=await(await driveGet(r)).json();if(!Array.isArray(nv.pages))throw lost();
+    if(L!==null&&L!==B)await copyDoc(id,l.rec);
+    await inkStore("readwrite",st=>st.put({id,t:Date.now(),order:nv.order||null,pages:nv.pages}));inkHash.delete(id);set(k,Rh);got++;changed=true;await refreshOpen(id)});
+  /* ของที่ลบจากเอกสารแล้ว ลบสำเนาบนคลาวด์ด้วย */
+  for(const k of Object.keys(SY.base).filter(k=>/^(file|ink):/.test(k)))if(!owners.has(k.slice(k.indexOf(":")+1)))await each(k,async()=>{const r=remote.get(k);if(r&&r.h!==null){await drivePut(k,r,"",null);sent++}set(k,null)});
+  if(changed){navKeep();if(rooms)useRoom(Math.min(R.cur,R.list.length-1));keep();navRender();if(!$("#lib").hidden)libRender()}
+  if(!failed)SY.last=Date.now();syKeep();
+  return{sent,got,failed,why}}
+function syncNow(){
+  if(syncing)return syncing;if(!SY.on||!tokenOk()){syncUI();return Promise.resolve()}
+  syncNote="กำลังซิงก์…";
+  syncing=syncRun().then(s=>{syncNote=s.failed?"ซิงก์ไม่ครบ "+s.failed+" รายการ: "+s.why:""}).catch(e=>{console.warn(e);syncNote=e.message||"ซิงก์ไม่สำเร็จ";syKeep()}).finally(()=>{syncing=null;syncUI()});
+  syncUI();return syncing}
+function syncUI(){const on=!!SY.on,need=on&&!tokenOk();
+  $("#gin").hidden=on&&!need;$("#gin").textContent=need?"แตะเพื่อซิงก์ต่อ":"เข้าสู่ระบบด้วย Google";$("#gnow").hidden=!on||need;$("#gout").hidden=!on;$("#gnow").disabled=!!syncing;
+  $("#gstat").textContent=on?[SY.email?"บัญชี: "+SY.email:"",syncNote||(need?"รอเชื่อมต่ออีกครั้ง (Google ให้สิทธิ์ครั้งละ 1 ชั่วโมง)":""),SY.last?"ซิงก์ล่าสุด: "+when(SY.last):""].filter(Boolean).join("\n"):syncNote||"ยังไม่ได้ซิงก์ ล็อกอินบัญชีเดียวกันทุกเครื่องเพื่อใช้ข้อมูลชุดเดียวกัน";
+  $("#lcloud").dataset.sync=!on?"":need||syncNote&&!syncing?"warn":"ok";$("#gbar").hidden=!need}
+async function signIn(){const ask=askToken();syncNote="รอการอนุญาตจาก Google…";syncUI();
+  try{const t=await ask;TK={t:t.token,exp:Date.now()+(t.expiresIn||3600)*1000};
+    const u=(await(await gfetch(DRIVE+"about?fields=user(permissionId,emailAddress)")).json()).user;
+    if(SY.owner&&SY.owner!==u.permissionId){if(!confirm(`เครื่องนี้เคยซิงก์กับ ${SY.email}\nจะรวมข้อมูลในเครื่องนี้ (รายชื่อ คะแนน เอกสาร) เข้าบัญชี ${u.emailAddress} หรือไม่`)){dropToken();syncNote="";return syncUI()}SY={}}
+    SY={...SY,on:true,owner:u.permissionId,email:u.emailAddress,base:SY.base||{}};syKeep();setPref(GTKEY,JSON.stringify(TK));syncNote="";await syncNow()}
+  catch(e){console.warn(e);syncNote=e.message||"เข้าสู่ระบบไม่สำเร็จ";syncUI()}}
+$("#gin").onclick=$("#gbar").onclick=signIn;
+$("#gnow").onclick=syncNow;
+$("#gout").onclick=()=>{if(!confirm("ออกจากระบบ? ข้อมูลในเครื่องนี้และบนคลาวด์ยังอยู่"))return;dropToken();SY.on=false;syncNote="";syKeep();syncUI()};
+$("#lcloud").addEventListener("click",()=>{if(!APP)gsi().catch(()=>{});syncUI()});
+if(SY.on&&!APP)gsi().catch(()=>{});
+const autoSync=()=>{if(!document.hidden&&navigator.onLine&&!(typeof live!=="undefined"&&live)&&!spinning&&SY.on)syncNow()};
+setInterval(autoSync,30000);addEventListener("online",autoSync);addEventListener("visibilitychange",()=>{if(SY.on)autoSync()});
+syncUI();autoSync();
 </script>
 </body>
 </html>
