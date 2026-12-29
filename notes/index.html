@@ -292,6 +292,7 @@ img{-webkit-user-drag:none}
 #ptoast{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);z-index:8;pointer-events:none;background:#161c3ae6;color:#fff;padding:10px 20px;border-radius:999px;font-size:1.15rem;font-weight:700;white-space:nowrap}#ptoast[hidden]{display:none}
 #lacct.in{overflow:hidden}#lacct .face{width:100%;height:100%;object-fit:cover}#gface{display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:700}#gface[hidden]{display:none}#gface .face{width:72px;height:72px;border-radius:50%;object-fit:cover}
 #gquota{display:flex;flex-direction:column;gap:4px}#gquota[hidden]{display:none}#gquota progress{width:100%;height:10px;accent-color:var(--brand)}#gquota.full progress{accent-color:#d32f2f}
+#sdoc form{display:flex;flex-direction:column;gap:12px;text-align:left}#sdoc h3{margin:0;text-align:center}#sdoc label{display:flex;flex-direction:column;gap:4px}#sdoc input,#sdoc select{width:100%;min-height:42px;font-size:1rem}#sdoc{width:min(420px,94vw);min-width:0}#bdoc[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -330,7 +331,7 @@ img{-webkit-user-drag:none}
     <button id="next" title="กระดานหน้าถัดไป (เพิ่มหน้า)" aria-label="กระดานหน้าถัดไป (เพิ่มหน้า)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
     <span id="pno" title="หน้ากระดาน">1/1</span>
   </nav>
-<div id="opts"><div id="hist"><button id="undo" title="ย้อนลายเส้น (Ctrl+Z)" aria-label="ย้อนลายเส้น (Ctrl+Z)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 016 6"/></svg></button><button id="redo" title="ทำซ้ำลายเส้น (Ctrl+Y)" aria-label="ทำซ้ำลายเส้น (Ctrl+Y)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7l5 5-5 5M20 12H10a6 6 0 00-6 6"/></svg></button></div><div id="ohold"><div id="pop" hidden role="group" aria-label="ชนิด สี และขนาดเส้น">
+<div id="opts"><div id="hist"><button type="button" id="bdoc" title="บันทึกกระดาน / เปลี่ยนชื่อ" aria-label="บันทึกกระดาน หรือเปลี่ยนชื่อ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></svg></button><button id="undo" title="ย้อนลายเส้น (Ctrl+Z)" aria-label="ย้อนลายเส้น (Ctrl+Z)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 016 6"/></svg></button><button id="redo" title="ทำซ้ำลายเส้น (Ctrl+Y)" aria-label="ทำซ้ำลายเส้น (Ctrl+Y)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7l5 5-5 5M20 12H10a6 6 0 00-6 6"/></svg></button></div><div id="ohold"><div id="pop" hidden role="group" aria-label="ชนิด สี และขนาดเส้น">
   <span id="variants"></span>
   <span id="widths"></span>
   <span id="colors"></span>
@@ -419,6 +420,13 @@ img{-webkit-user-drag:none}
 <dialog id="ask"><form method="dialog"><div class="row"><input type="text" id="atext" aria-label="ข้อความ" placeholder="พิมพ์ข้อความ" autocomplete="off"></div><div class="row"><button class="primary" value="ok">ตกลง</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="clip"><form method="dialog"><h3>พบลิงก์ที่คัดลอกไว้</h3><p id="cliptext"></p><div class="row"><button class="primary" value="ok">▶ วางและเปิดเลย</button><button value="no">ไม่วาง</button></div></form></dialog>
 <dialog id="mv"><form method="dialog"><h3>จัดการ / ย้ายไปกลุ่ม</h3><div class="row" id="mvlist"></div><div class="row"><input type="text" id="mvnew" aria-label="ชื่อกลุ่มใหม่" placeholder="ชื่อกลุ่มใหม่" autocomplete="off" maxlength="40"></div><div class="row"><button class="primary" value="new">สร้างกลุ่มและย้าย</button><button value="no">ยกเลิก</button></div></form></dialog>
+<dialog id="sdoc"><form method="dialog"><h3 id="bdtitle">บันทึกกระดาน</h3>
+  <label>ชื่อ <input type="text" id="sname" maxlength="100" autocomplete="off"></label>
+  <label>บันทึกที่ <select id="sfolder"></select></label>
+  <input type="text" id="snew" maxlength="40" placeholder="ชื่อโฟลเดอร์ใหม่" aria-label="ชื่อโฟลเดอร์ใหม่" autocomplete="off" hidden>
+  <div class="row"><button class="primary" value="ok">บันทึก</button><button value="no" formnovalidate>ยกเลิก</button></div></form></dialog>
+<dialog id="qclose"><form method="dialog"><h3>ยังไม่ได้บันทึกกระดาน</h3><p>ปิดแท็บนี้แล้วลายเส้นที่ยังไม่บันทึกจะหาย</p>
+  <div class="row"><button class="primary" value="save">บันทึก</button><button value="drop">ปิดโดยไม่บันทึก</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="tdoc"><h3 id="tname"></h3><textarea id="tbody" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ"></textarea><div class="row"><button type="button" id="tbig">ตัวใหญ่ / เล็ก</button><button type="button" class="primary" data-close>เสร็จ</button></div></dialog>
 <dialog id="cards"><h3 id="cname"></h3><div id="cedit"><textarea id="cwords" placeholder="พิมพ์บรรทัดละ 1 คำ" aria-label="รายการคำ"></textarea><div class="row"><button type="button" class="primary" id="cplay">▶ เริ่มเล่น</button><button type="button" data-close>เสร็จ</button></div></div>
   <div id="cshow" hidden><div id="cword" aria-live="polite"></div><div id="ccount"></div><div class="row"><button type="button" id="cprev">‹ ก่อนหน้า</button><button type="button" id="cpeek" class="primary">ดูคำ</button><button type="button" id="cnext">ถัดไป ›</button></div><div class="row"><label>แสดงแวบ <select id="csec"><option value="0">ค้างไว้</option><option value="1">1 วินาที</option><option value="2" selected>2 วินาที</option><option value="3">3 วินาที</option></select></label><button type="button" id="cmix">สลับลำดับ</button><button type="button" id="cback">แก้คำ</button></div></div></dialog>
@@ -430,7 +438,7 @@ img{-webkit-user-drag:none}
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.45.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.46.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติไม่ซิงก์<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -1018,7 +1026,7 @@ else if(location.protocol.startsWith("http")){
   let next="";b.hidden=false;
   b.onclick=async()=>{b.disabled=true;
     if(next){if(lostInk()&&!confirm("ลายเส้นบนกระดานที่ยังไม่บันทึกจะหาย อัปเดตเลยไหม")){b.disabled=false;return}
-      say("กำลังอัปเดต…");try{await inkFlush();await fetch(location.pathname,{cache:"reload"})}catch(e){}location.replace(location.pathname+"?v="+next);return}
+      say("กำลังอัปเดต…");try{await inkFlush();await fetch(location.pathname,{cache:"reload"})}catch(e){}leaving=true;location.replace(location.pathname+"?v="+next);return}
     say("กำลังตรวจหา…");
     try{const r=await fetch(location.pathname+"?check="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;
       const v=(/<p>รุ่น (\d+\.\d+\.\d+)<\/p>/.exec(await r.text())||[])[1];if(!v)throw 0;
@@ -1550,9 +1558,25 @@ function tabName(t,i){const tr=i===at?trail:t.trail,e=tr&&tr[i===at?ti:t.ti];if(
   if(e.f)return Array.isArray(e.f)?"รูปภาพ "+e.f.length+" รูป":e.f.name;
   if(!e.v.startsWith("http"))return"กระดาน";
   if(APP){try{const n=t.web.getTitle();if(n&&n!=="about:blank")return n}catch(x){}}return e.v.replace(/^https?:\/\/(www\.)?/i,"")}
+/* กระดานที่เปิดอยู่ (ไม่ใช่เว็บหรือไฟล์) เปลี่ยนชื่อและบันทึกเข้าคลังได้ */
+function boardEntry(){const e=trail[ti];return e&&!e.f&&(e.doc||!String(e.v||"").startsWith("http"))&&$("#viewer").hidden?e:null}
+function saveBoard(done){const e=boardEntry();if(!e)return;const own=e.doc&&(N.lib||[]).find(x=>x.fid===e.doc),d=$("#sdoc"),sel=$("#sfolder"),neu=$("#snew");
+  $("#bdtitle").textContent=own?"เปลี่ยนชื่อ / ย้ายกระดาน":"บันทึกกระดาน";$("#sname").value=own?own.name:stampName("กระดาน");
+  sel.replaceChildren(el("option",{value:"",textContent:"📁 เอกสาร (หน้าแรก)"}),...folderNames().map(g=>el("option",{value:"f:"+g,textContent:"📂 "+g})),el("option",{value:"new",textContent:"+ โฟลเดอร์ใหม่…"}));
+  sel.value=own&&own.g?"f:"+own.g:"";neu.value="";neu.hidden=true;sel.onchange=()=>{neu.hidden=sel.value!=="new";if(!neu.hidden)neu.focus()};
+  d.returnValue="";d.onclose=()=>{if(d.returnValue!=="ok"||boardEntry()!==e)return;
+    const g=sel.value==="new"?neu.value.trim().slice(0,40):sel.value.slice(2),name=$("#sname").value.trim().slice(0,100)||stampName("กระดาน");
+    let x=own;if(!x){x=newEntry(P.pat==="plain"?"white":"note",name,{paper:{pat:P.pat,col:P.col,size:P.size}})}
+    x.name=name;x.t=Date.now();if(g){x.g=g;N.folders=[...new Set([...(N.folders||[]),g])]}else delete x.g;navKeep();
+    for(const list of [trail,...tabs.filter((t,i)=>i!==at).map(t=>t.trail)])for(const y of list||[])if(y.doc===x.fid)y.name=name;
+    if(!own){Object.assign(e,{doc:x.fid,name,pages,pi});inkSoon();inkFlush()}
+    drawTabs();toast("บันทึกที่ "+(g||"เอกสาร")+" แล้ว");if(typeof done==="function")done()};
+  d.showModal()}
+$("#bdoc").onclick=()=>saveBoard();
+if(!APP)addEventListener("beforeunload",ev=>{if(!leaving&&lostInk()){ev.preventDefault();ev.returnValue=""}});
 function drawTabs(){$("#tablist").replaceChildren(...tabs.map((t,i)=>{const name=tabName(t,i);
-  const b=el("div",{className:"tab"+(i===at?" on":"")},el("button",{type:"button",className:"tname",textContent:name,title:name,onclick:()=>switchTab(i)}),el("button",{type:"button",textContent:"✕",ariaLabel:"ปิดแท็บ "+name,onclick:()=>closeTab(i)}));
-  b.setAttribute("role","tab");return b}));const on=$("#tablist .on");if(on)on.scrollIntoView({block:"nearest",inline:"nearest"})}
+  const b=el("div",{className:"tab"+(i===at?" on":"")},el("button",{type:"button",className:"tname",textContent:name,title:name,onclick:()=>i===at&&boardEntry()?saveBoard():switchTab(i)}),el("button",{type:"button",textContent:"✕",ariaLabel:"ปิดแท็บ "+name,onclick:()=>closeTab(i)}));
+  b.setAttribute("role","tab");return b}));$("#bdoc").hidden=!boardEntry();const on=$("#tablist .on");if(on)on.scrollIntoView({block:"nearest",inline:"nearest"})}
 function stash(){leave();Object.assign(tabs[at],{trail,ti,current,url:$("#url").value})}
 function showTab(i){const old=$("#web");if(old){old.removeAttribute("id");old.hidden=true}
   at=i;const t=tabs[i];t.web.id="web";({trail,ti}=t);live=rlive=null;freshPage=false;closeFile();setZoom(1);
@@ -1564,8 +1588,17 @@ function switchTab(i){if(i===at||!tabs[i])return;stash();showTab(i)}
 function newTab(){if(tabs.length>=8)return alert("เปิดได้สูงสุด 8 แท็บ ปิดแท็บที่ไม่ใช้ก่อน");stash();
   const web=blankWeb.cloneNode(false);web.hidden=true;web.src="about:blank";$("#web").after(web);bindWeb(web);
   tabs.push({web,trail:[{v:"board",pages:[{s:[],r:[]}],pi:0}],ti:0});showTab(tabs.length-1)}
+/* แท็บมีลายเส้นบนกระดานที่ยังไม่บันทึกหรือไม่ */
+const inked=p=>(p||[]).some(x=>x.s&&x.s.length);
+function unsaved(i){const cur=i===at,list=cur?trail:tabs[i].trail,n=cur?ti:tabs[i].ti;return(list||[]).some((e,k)=>!entryId(e)&&inked(cur&&k===n?pages:e.pages))}
 function closeTab(i){const t=tabs[i];if(!t)return;
-  if(tabs.length===1){newTab();return closeTab(0)}
+  if(!unsaved(i))return dropTab(i);
+  if(i!==at)switchTab(i);
+  const d=$("#qclose"),e=boardEntry(),can=!!e&&!e.doc&&inked(pages);$("#qclose [value=save]").hidden=!can;
+  d.returnValue="";d.onclose=()=>{const k=tabs.indexOf(t);if(k<0)return;if(d.returnValue==="drop")dropTab(k);else if(d.returnValue==="save")saveBoard(()=>{const n=tabs.indexOf(t);if(n>=0)closeTab(n)})};
+  d.showModal()}
+function dropTab(i){const t=tabs[i];if(!t)return;
+  if(tabs.length===1){newTab();return dropTab(0)}
   if(i===at){const next=i?i-1:1;stash();showTab(next)}
   t.web.remove();tabs.splice(i,1);if(at>i)at--;drawTabs()}
 $("#tadd").onclick=newTab;
@@ -1594,7 +1627,8 @@ const dropToken=()=>{TK=null;try{localStorage.removeItem(GTKEY)}catch(e){}};
 const stable=v=>Array.isArray(v)?"["+v.map(x=>x===undefined?"null":stable(x)).join()+"]":v&&typeof v==="object"?"{"+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+":"+stable(v[k])).join()+"}":JSON.stringify(v===undefined?null:v);
 const sha=async v=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(stable(v))))].slice(0,16).map(b=>b.toString(16).padStart(2,"0")).join("");
 const gsi=()=>window.google?.accounts?.oauth2?Promise.resolve():gsiLoad||(gsiLoad=new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.onload=ok;s.onerror=()=>{gsiLoad=null;s.remove();no(new Error("โหลดระบบล็อกอินของ Google ไม่ได้ ตรวจอินเทอร์เน็ต"))};document.head.append(s)}));
-const lostInk=()=>trail.some((e,i)=>!entryId(e)&&((i===ti?pages:e.pages)||[]).some(x=>x.s&&x.s.length));
+let leaving=false;
+const lostInk=()=>tabs.some((t,i)=>unsaved(i));
 /* iPad/iPhone (โดยเฉพาะแอปบนหน้าจอโฮม) หน้าต่างป๊อปอัปของ Google ส่งผลกลับไม่ได้ จึงพาไปล็อกอินทั้งหน้าแล้วกลับมา
    ใช้หน้า tv-oauth-callback.html ที่ลงทะเบียนกับ Google ไว้แล้ว หน้านั้นส่งผลต่อมาที่นี่เมื่อ state ขึ้นต้นด้วย notes. */
 const GSTATE="xstage-gstate",GBACK="https://webbase-x.github.io/xstage/tv-oauth-callback.html";
@@ -1604,7 +1638,7 @@ async function goGoogle(){
   try{await inkFlush()}catch(e){}
   const state="notes."+[...crypto.getRandomValues(new Uint8Array(18))].map(b=>b.toString(16).padStart(2,"0")).join("");
   setPref(GSTATE,JSON.stringify({state,at:Date.now()}));
-  location.assign("https://accounts.google.com/o/oauth2/v2/auth?"+new URLSearchParams({client_id:GCID,redirect_uri:GBACK,response_type:"token",scope:GSCOPE,include_granted_scopes:"false",state,...(SY.email?{login_hint:SY.email}:{prompt:"select_account"})}))}
+  leaving=true;location.assign("https://accounts.google.com/o/oauth2/v2/auth?"+new URLSearchParams({client_id:GCID,redirect_uri:GBACK,response_type:"token",scope:GSCOPE,include_granted_scopes:"false",state,...(SY.email?{login_hint:SY.email}:{prompt:"select_account"})}))}
 /* ต้องเรียกจากการแตะของผู้ใช้โดยตรง เบราว์เซอร์จึงจะยอมเปิดหน้าต่าง Google */
 function askToken(){
   if(APP){if(!window.xstage?.google)return Promise.reject(new Error("แอปรุ่นนี้ยังล็อกอินไม่ได้ กรุณาอัปเดตแอป"));return window.xstage.google()}
