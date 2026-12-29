@@ -293,6 +293,7 @@ img{-webkit-user-drag:none}
 #lacct.in{overflow:hidden}#lacct .face{width:100%;height:100%;object-fit:cover}#gface{display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:700}#gface[hidden]{display:none}#gface .face{width:72px;height:72px;border-radius:50%;object-fit:cover}
 #gquota{display:flex;flex-direction:column;gap:4px}#gquota[hidden]{display:none}#gquota progress{width:100%;height:10px;accent-color:var(--brand)}#gquota.full progress{accent-color:#d32f2f}
 #sdoc form{display:flex;flex-direction:column;gap:12px;text-align:left}#sdoc h3{margin:0;text-align:center}#sdoc label{display:flex;flex-direction:column;gap:4px}#sdoc input,#sdoc select{width:100%;min-height:42px;font-size:1rem}#sdoc{width:min(420px,94vw);min-width:0}#bdoc[hidden]{display:none}
+#lmain header #lcloud,#lmain header #lsel[hidden]{display:none}#lacct.in[data-sync="ok"]{box-shadow:0 0 0 2px var(--card),0 0 0 5px #22a05a}#lacct.in[data-sync="warn"]{box-shadow:0 0 0 2px var(--card),0 0 0 5px #f59e0b}
 </style>
 </head>
 <body>
@@ -438,7 +439,7 @@ img{-webkit-user-drag:none}
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.47.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.48.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติซิงก์ด้วย<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -1430,7 +1431,7 @@ function linkManage(x){const d=$("#mv");$("#mvnew").value="";d.returnValue="";
 function openSite(u){if(!N.fav.some(x=>x.url===u)&&!u.startsWith("https://www.google.com/search?")){N.fav.unshift({text:pageTitle(u).replace(/\/$/,"").slice(0,80),url:u});navKeep();navRender()}goTab(u,()=>intoTab(()=>go(u)))}
 function libRender(){const all=libSort(N.lib||[]),grid=$("#lgrid"),q=$("#lfind").value.trim().toLowerCase(),match=t=>t.toLowerCase().includes(q);
   $$("#lnav [data-view]").forEach(b=>b.classList.toggle("on",b.dataset.view===view));$("#lback").hidden=!(view==="docs"&&folder);
-  $("#lsel").hidden=view==="web";$("#lsel").setAttribute("aria-pressed",String(!!chosen&&view!=="web"));$("#ltitle").textContent=view==="fav"?"รายการโปรด":view==="web"?"ลิงก์เว็บ":folder||"เอกสาร";let cards=[];
+  $("#lsel").hidden=view==="web"||!!chosen;$("#lsel").setAttribute("aria-pressed",String(!!chosen&&view!=="web"));$("#ltitle").textContent=view==="fav"?"รายการโปรด":view==="web"?"ลิงก์เว็บ":folder||"เอกสาร";let cards=[];
   if(view==="web")cards=N.fav.filter(x=>safeUrl(x.url)&&match(x.text)).map(linkCard);
   else if(view==="fav")cards=all.filter(x=>starred(x)&&match(x.name)).map(card);
   else if(q)cards=all.filter(x=>match(x.name)).map(card);
@@ -1766,7 +1767,7 @@ function quotaLoad(){if(!SY.on||!tokenOk())return;
 function syncUI(){const on=!!SY.on,need=on&&!tokenOk();quotaUI();
   $("#gin").hidden=on&&!need;$("#gin").textContent=need?"แตะเพื่อซิงก์ต่อ":"เข้าสู่ระบบด้วย Google";$("#gnow").hidden=!on||need;$("#gout").hidden=!on;$("#gnow").disabled=!!syncing;
   $("#gstat").textContent=on?[SY.email?"บัญชี: "+SY.email:"",syncNote||(need?"รอเชื่อมต่ออีกครั้ง (Google ให้สิทธิ์ครั้งละ 1 ชั่วโมง)":""),SY.last?"ซิงก์ล่าสุด: "+when(SY.last):""].filter(Boolean).join("\n"):syncNote||"ยังไม่ได้ซิงก์ ล็อกอินบัญชีเดียวกันทุกเครื่องเพื่อใช้ข้อมูลชุดเดียวกัน";
-  $("#lcloud").dataset.sync=!on?"":need||syncNote&&!syncing?"warn":"ok";$("#gbar").hidden=!need;
+  $("#lacct").dataset.sync=$("#lcloud").dataset.sync=!on?"":need||syncNote&&!syncing?"warn":"ok";$("#gbar").hidden=!need;
   const who=on?(SY.name||SY.email||"").trim():"",b=$("#lacct"),label=on?"บัญชี "+(SY.email||""):"เข้าสู่ระบบด้วย Google";b.classList.toggle("in",on);b.title=label;b.setAttribute("aria-label",label);
   /* สระหน้าของไทย (เ แ โ ใ ไ) ใช้เป็นอักษรย่อได้ ส่วนภาษาอังกฤษใช้ตัวพิมพ์ใหญ่ */
   const pic=on&&String(SY.photo||"").startsWith("https://")?SY.photo:"";
