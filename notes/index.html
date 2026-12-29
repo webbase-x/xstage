@@ -286,6 +286,7 @@ img{-webkit-user-drag:none}
 #gbar{margin:8px 12px 0;border-color:#f59e0b}#gbar[hidden],#cloud .cbox button[hidden]{display:none}#gstat{white-space:pre-line}
 @media(pointer:coarse){#zoombar{display:none}}.touched #zoombar{display:none}
 #lacct{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:999px;font-weight:700;min-height:44px}#lacct svg{width:22px;height:22px;flex:none}#lacct.in{width:44px;min-width:44px;height:44px;padding:0;border:0;background:#8e24aa;color:#fff;font-size:1.2rem}
+#bg{touch-action:none}
 </style>
 </head>
 <body>
@@ -424,7 +425,7 @@ img{-webkit-user-drag:none}
 <dialog id="mrg"><form method="dialog"><h3 id="mrgtitle"></h3><ol id="mrglist"></ol><div class="row"><button class="primary" value="keep">รวม เก็บต้นฉบับไว้</button><button value="drop">รวม แล้วลบต้นฉบับ</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.31.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.32.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติไม่ซิงก์<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -737,10 +738,10 @@ function framed(v){let u;try{u=new URL(v)}catch(e){return v}
     const post=/\/posts\/|^\/(permalink|story|photo)(\.php)?\/?$|^\/share\/p\//.test(path);
     return video||post?`https://www.facebook.com/plugins/${video?"video":"post"}.php?autoplay=${video}&show_text=${!video}&href=${encodeURIComponent(v)}`:null}
   return v}
-function open(v){visitTrail({v});freshPage=true;closeFile();setZoom(1);const web=$("#web"),board=!v.startsWith("http");web.hidden=board;$("#bg").hidden=!board;if(board){current="";web.src="about:blank"}
+function open(v){const fromFile=!viewer.hidden&&!replay;if(fromFile)inkFlush();visitTrail({v});if(fromFile){pages=[{s:[],r:[]}];pi=0}freshPage=true;closeFile();setZoom(1);const web=$("#web"),board=!v.startsWith("http");web.hidden=board;$("#bg").hidden=!board;if(board){current="";web.src="about:blank"}
   if(!board){current=v;const src=APP?v:framed(v);setTool("move");
     if(src)web.src=src;else{web.src="about:blank";if(confirm("เว็บนี้ไม่ยอมให้แสดงในกรอบ (Facebook และ YouTube ใช้ได้เฉพาะลิงก์โพสต์หรือวิดีโอ) เปิดในแท็บใหม่ไหม"))window.open(v,"_blank","noopener")}}else{current="";setTool("pen");setColor(v==="green"?"#ffffff":"#111111")}
-  if(!board&&!APP&&!replay)log(pageTitle(v),v);navRender()}
+  if(!board&&!APP&&!replay)log(pageTitle(v),v);if(fromFile)redraw();navRender()}
 /* พิมพ์สั้น ๆ ได้: google → www.google.com ส่วนข้อความที่ไม่ใช่ที่อยู่เว็บจะค้นใน Google */
 function toUrl(t){t=t.trim();if(!t)return"";if(/^https?:\/\//i.test(t))return t;if(/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(t))return null;
   const host=t.split(/[\/?#]/)[0],rest=t.slice(host.length);
@@ -854,9 +855,10 @@ $("#tfold").onclick=()=>{center.classList.remove("thumbs");fit()};
 $("#tthumbs").onclick=()=>{center.classList.toggle("thumbs");fit()};
 /* ปัดซ้ายขวา: ใช้ได้ในโหมดเลื่อน/กด หรือปัดด้วยนิ้วเมื่อเขียนด้วย Apple Pencil */
 let swipe=null;
-$("#stage").addEventListener("pointerdown",e=>{swipe=deck&&Z===1&&e.isPrimary&&(tool==="move"||e.pointerType==="touch"&&penSeen)?{id:e.pointerId,x:e.clientX,y:e.clientY,t:Date.now()}:null});
+const onBoard=()=>$("#web").hidden&&viewer.hidden&&!$("#bg").hidden;
+$("#stage").addEventListener("pointerdown",e=>{swipe=(deck||onBoard())&&Z===1&&e.isPrimary&&(tool==="move"||e.pointerType==="touch"&&penSeen)?{id:e.pointerId,x:e.clientX,y:e.clientY,t:Date.now()}:null});
 $("#stage").addEventListener("pointerup",e=>{const w=swipe;swipe=null;if(!w||e.pointerId!==w.id)return;const dx=e.clientX-w.x,dy=e.clientY-w.y;
-  if(Math.abs(dx)>60&&Math.abs(dx)>1.5*Math.abs(dy)&&Date.now()-w.t<900)goSlide(pi+(dx<0?1:-1))});
+  if(Math.abs(dx)>60&&Math.abs(dx)>1.5*Math.abs(dy)&&Date.now()-w.t<900)$(dx<0?"#next":"#prev").click()});
 addEventListener("keydown",e=>{if(!deck||e.target.closest("input,textarea,select")||$("dialog[open]"))return;
   if(e.key==="ArrowRight"||e.key==="PageDown"){e.preventDefault();goSlide(pi+1)}else if(e.key==="ArrowLeft"||e.key==="PageUp"){e.preventDefault();goSlide(pi-1)}});
 async function pdf(f,alive){await lib("pdf.worker");await lib("pdf");
