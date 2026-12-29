@@ -288,6 +288,7 @@ img{-webkit-user-drag:none}
 #lacct{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:999px;font-weight:700;min-height:44px}#lacct svg{width:22px;height:22px;flex:none}#lacct.in{width:44px;min-width:44px;height:44px;padding:0;border:0;background:#8e24aa;color:#fff;font-size:1.2rem}
 #bg{touch-action:none}
 #stage:has(#bg:not([hidden])){touch-action:none}@media(min-width:701px){#lnav #mabout{margin-top:auto}}
+#ptoast{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);z-index:8;pointer-events:none;background:#161c3ae6;color:#fff;padding:10px 20px;border-radius:999px;font-size:1.15rem;font-weight:700;white-space:nowrap}#ptoast[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -317,7 +318,7 @@ img{-webkit-user-drag:none}
     <button data-tool="stamp" title="สติกเกอร์" aria-label="สติกเกอร์"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 109 9l-9-9zM12 3v5a4 4 0 004 4h5"/><path d="M8 14c1.5 2 4 2 5.5 1"/></svg><span>สติกเกอร์</span></button>
     <button id="paper" title="เลือกกระดาษ" aria-label="เลือกกระดาษ" aria-haspopup="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6a1 1 0 01-1-1V4a1 1 0 011-1zM14 3v5h5M8 12h8M8 16h8"/></svg><span>กระดาษ</span></button>
     <button id="addimg" title="แทรกรูปภาพ" aria-label="แทรกรูปภาพ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5L5 20"/></svg></button>
-    <button id="tDraw" title="แสดง/ซ่อนลายเส้น" aria-label="แสดง/ซ่อนลายเส้น" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg></button>
+    <button id="tFinger" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14V5.500a1.500 1.500 0 013 0V11l5.200 1.100c1 .25 1.600 1.100 1.450 2.100L17.800 21h-7.300L6 15.500c-.800-1.100.700-2.400 1.800-1.500z"/></svg></button>
     <hr>
     <button id="clear" title="ล้างหรือลบหน้านี้" aria-label="ล้างหรือลบหน้านี้"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>
     <button id="mmore" title="เพิ่มเติม" aria-label="เพิ่มเติม"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
@@ -340,7 +341,7 @@ img{-webkit-user-drag:none}
   <div id="center">
     <div id="thumbs" aria-label="เลือกหน้า"><div id="thead"><select id="tsort" aria-label="เรียงหน้า"><option value="">เรียง…</option><option value="import">ลำดับนำเข้า</option><option value="name">ตามชื่อ</option></select><button type="button" id="tfold" title="ยุบแถบ" aria-label="ยุบแถบ">«</button></div><div id="tlist"></div></div>
   <button type="button" id="tthumbs">☰ หน้า</button>
-  <section id="stage"><div id="zoomer"><div id="bg"></div><iframe id="web" title="เนื้อหา" allow="autoplay; fullscreen; encrypted-media; picture-in-picture"></iframe><div id="viewer" hidden></div><canvas id="cv"></canvas><div id="ecur" hidden></div></div><div id="drop" hidden>วางไฟล์ที่นี่เพื่อเปิด</div></section>
+  <section id="stage"><div id="zoomer"><div id="bg"></div><iframe id="web" title="เนื้อหา" allow="autoplay; fullscreen; encrypted-media; picture-in-picture"></iframe><div id="viewer" hidden></div><canvas id="cv"></canvas><div id="ecur" hidden></div></div><div id="ptoast" role="status" hidden></div><div id="drop" hidden>วางไฟล์ที่นี่เพื่อเปิด</div></section>
   <div id="zoombar" role="group" aria-label="ย่อขยาย"><button id="zout" aria-label="ย่อ">−</button><button id="zval" title="กลับเป็น 100%">100%</button><button id="zin" aria-label="ขยาย">+</button></div>
   </div>
   <aside id="side">
@@ -426,7 +427,7 @@ img{-webkit-user-drag:none}
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.35.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.36.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติไม่ซิงก์<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -506,7 +507,14 @@ const commit=list=>{const p=page();(p.h||(p.h=[])).push(p.s);if(p.h.length>100)p
 const push=k=>commit([...page().s,k]);
 /* Apple Pencil: เมื่อใช้ปากกาแล้ว ไม่รับฝ่ามือหรือนิ้วเป็นเส้น */
 let penSeen=false;
-cv.onpointerdown=e=>{if(e.pointerType==="pen"){penSeen=true;if(live&&live.touch)live=null}else if(penSeen&&e.pointerType==="touch")return;
+let fingerPref="";try{fingerPref=localStorage.getItem("xstage-finger")||""}catch(e){}
+const fingerDraws=()=>fingerPref?fingerPref==="1":!penSeen;
+function fingerUI(){const on=fingerDraws(),b=$("#tFinger"),label=on?"เขียนด้วยนิ้ว: เปิดอยู่":"เขียนด้วยนิ้ว: ปิดอยู่ (นิ้วใช้ปัดหน้าและเลื่อน)";b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));b.title=label;b.setAttribute("aria-label",label)}
+let toastT=0;
+function toast(text){const t=$("#ptoast");t.textContent=text;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,1400)}
+$("#tFinger").onclick=()=>{fingerPref=fingerDraws()?"0":"1";try{localStorage.setItem("xstage-finger",fingerPref)}catch(e){}fingerUI();toast(fingerPref==="1"?"เขียนด้วยนิ้ว: เปิด":"เขียนด้วยนิ้ว: ปิด · ใช้นิ้วปัดเปลี่ยนหน้า")};
+fingerUI();
+cv.onpointerdown=e=>{if(e.pointerType==="pen"){if(!penSeen){penSeen=true;fingerUI()}if(live&&live.touch)live=null}else if(e.pointerType==="touch"&&!fingerDraws())return;
   if(live||e.button>0)return;const p=pos(e),w=+$("#size").value;
   if(tool==="lasso")return lassoDown(e,p);
   if(tool==="stamp"){e.preventDefault();const f=w*4+20;push({t:"text",c:"#111111",w,text:stamp,pts:[[p[0]-f/2,p[1]+f*.35]]});redraw();return}
@@ -674,8 +682,9 @@ $("#clear").onclick=()=>{
   if(page().s.length&&confirm("ล้างลายเส้นหน้านี้ทั้งหมด? (กดย้อนกลับเพื่อคืนได้)"))wipe()};
 $("#pdel").onclose=()=>{const v=$("#pdel").returnValue;if(v==="wipe")wipe();
   if(v==="del"&&pages.length>1){unpick();live=rlive=null;pages.splice(pi,1);pi=Math.min(pi,pages.length-1);inkSoon();redraw()}};
-$("#prev").onclick=()=>{if(deck)return goSlide(pi-1);if(pi){pi--;redraw()}};
-$("#next").onclick=()=>{if(deck)return goSlide(pi+1);if(pi===pages.length-1)pages.push({s:[],r:[]});pi++;redraw()};
+const turned=d=>{[cv,$("#bg")].forEach(n=>n.animate&&n.animate([{translate:d*100+"% 0"},{translate:"0 0"}],{duration:220,easing:"ease-out"}));toast("หน้า "+(pi+1)+" / "+pages.length)};
+$("#prev").onclick=()=>{if(deck)return goSlide(pi-1);if(pi){pi--;redraw();turned(-1)}};
+$("#next").onclick=()=>{if(deck)return goSlide(pi+1);if(pi===pages.length-1)pages.push({s:[],r:[]});pi++;redraw();turned(1)};
 function download(name,blob){const a=el("a",{href:URL.createObjectURL(blob),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 $("#save").onclick=async()=>{const o=el("canvas",{width:cv.width,height:cv.height}),c=o.getContext("2d"),onPaper=!$("#bg").hidden;c.fillStyle="#fff";if(onPaper){const t=paperTile(P.pat,P.col,P.size,o.width/cv.clientWidth);c.fillStyle=c.createPattern(t.canvas,"repeat")}c.fillRect(0,0,o.width,o.height);
   if(APP&&current){try{const im=new Image();im.src=(await $("#web").capturePage()).toDataURL();await im.decode();c.drawImage(im,0,0,o.width,o.height)}catch(e){}}
@@ -864,7 +873,7 @@ $("#tthumbs").onclick=()=>{center.classList.toggle("thumbs");fit()};
 /* ปัดซ้ายขวา: ใช้ได้ในโหมดเลื่อน/กด หรือปัดด้วยนิ้วเมื่อเขียนด้วย Apple Pencil */
 let swipe=null;
 const onBoard=()=>$("#web").hidden&&viewer.hidden&&!$("#bg").hidden;
-$("#stage").addEventListener("pointerdown",e=>{swipe=(deck||onBoard())&&Z<=1&&e.isPrimary&&(tool==="move"||e.pointerType==="touch"&&penSeen)?{id:e.pointerId,x:e.clientX,y:e.clientY,t:Date.now()}:null});
+$("#stage").addEventListener("pointerdown",e=>{swipe=(deck||onBoard())&&Z<=1&&e.isPrimary&&(tool==="move"||e.pointerType==="touch"&&!fingerDraws())?{id:e.pointerId,x:e.clientX,y:e.clientY,t:Date.now()}:null});
 $("#stage").addEventListener("pointerup",e=>{const w=swipe;swipe=null;if(!w||e.pointerId!==w.id)return;const dx=e.clientX-w.x,dy=e.clientY-w.y;
   if(Math.abs(dx)>60&&Math.abs(dx)>1.5*Math.abs(dy)&&Date.now()-w.t<900)$(dx<0?"#next":"#prev").click()});
 addEventListener("keydown",e=>{if(!deck||e.target.closest("input,textarea,select")||$("dialog[open]"))return;
@@ -938,7 +947,7 @@ stage.addEventListener("touchstart",e=>{const f=fingers(e);
   if(f.length>=2){if(live&&!live.touch)return;e.preventDefault();pan=null;swipe=null;
     if(live){if(live.t==="drag")lassoUp();live=null;clearTimeout(holdT);redraw()}
     const m=mid(f[0],f[1]),r=stage.getBoundingClientRect();pinch={d:m.d,z:Z,cx:(m.x-r.left+stage.scrollLeft-shift(Z))/Z,cy:(m.y-r.top+stage.scrollTop)/Z,x:m.x,y:m.y}}
-  else if(f.length===1&&Z>1&&!live&&(tool==="move"||penSeen))pan={id:f[0].identifier,x:f[0].clientX,y:f[0].clientY}},{passive:false,capture:true});
+  else if(f.length===1&&Z>1&&!live&&(tool==="move"||!fingerDraws()))pan={id:f[0].identifier,x:f[0].clientX,y:f[0].clientY}},{passive:false,capture:true});
 stage.addEventListener("touchmove",e=>{const f=fingers(e);
   if(pinch){e.preventDefault();if(f.length<2)return;const m=mid(f[0],f[1]);let n=Math.min(4,Math.max(.5,pinch.z*m.d/pinch.d));if(Math.abs(n-1)<.06)n=1;
     zoomTo(n,pinch.cx,pinch.cy,m.x,m.y);if(n===pinch.z)scrollBoth(0,0);return}
@@ -1005,8 +1014,8 @@ $("#rscreen").onclick=()=>{if(!confirm("รีเซ็ตหน้าจอ? �
   while(tabs.length>1)closeTab(tabs.length-1);$("#show").click();$("#url").value="";open("board");pages=[{s:[],r:[]}];pi=0;trail=[{v:"board"}];ti=0;navState();
   setTool("move");showDraw(true);$("#treset").click();$('[data-tab="spin"]').click();side.hidden=true;fit();redraw()};
 $("#tLeft").onclick=e=>{const t=$("#tools");t.hidden=!t.hidden;$("#opts").hidden=t.hidden;e.currentTarget.classList.toggle("on",!t.hidden);fit()};
-function showDraw(v){cv.hidden=!v;$("#tDraw").classList.toggle("on",v);if(v)fit()}
-$("#tDraw").onclick=()=>showDraw(cv.hidden);
+function showDraw(v){cv.hidden=!v;if(v)fit()}
+
 $("#tTop").onclick=()=>{$("#top").hidden=true;document.body.classList.add("clean");$("#show").hidden=false;fit()};
 $("#show").onclick=()=>{$("#top").hidden=false;document.body.classList.remove("clean");$("#show").hidden=true;fit()};
 $("#full").onclick=()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()};
