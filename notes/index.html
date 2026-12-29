@@ -608,7 +608,7 @@ input.iname{width:100%;max-width:100%;height:auto;min-height:36px;box-sizing:bor
 </dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.66.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.67.0</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
@@ -652,7 +652,10 @@ function beep(f=600,d=.08,w=0){if(!soundOn)return;try{ac=ac||new AudioContext();
 const fanfare=()=>[523,659,784,1047].forEach((f,i)=>beep(f,.25,i*.13));
 function confetti(){for(let i=0;i<60;i++){const c=el("span",{className:"conf",textContent:["🎉","⭐","🎊","✨"][i%4]});c.style.left=Math.random()*100+"vw";c.style.animationDelay=Math.random()+"s";document.body.append(c);setTimeout(()=>c.remove(),3800)}}
 /* iPad/Safari เปิดเสียงได้เมื่อผู้ใช้แตะจอเท่านั้น จึงเตรียมไว้ตั้งแต่แตะครั้งแรก และให้ดังแม้ปิดเสียงเรียกเข้า */
-function wake(){try{if(navigator.audioSession)navigator.audioSession.type="playback";ac=ac||new AudioContext();if(ac.state!=="running")ac.resume().catch(()=>{})}catch(e){}}
+/* iPad/iPhone: โหมดเสียง "playback" เปิดไมค์ไม่ได้ ต้องสลับโหมดตอนใช้ไมค์ และห้ามเสียงอื่นสลับกลับระหว่างนั้น */
+let micBusy=false;
+function micMode(on){micBusy=on;try{if(navigator.audioSession)navigator.audioSession.type=on?"play-and-record":"auto"}catch(e){}}
+function wake(){try{if(navigator.audioSession&&!micBusy)navigator.audioSession.type="playback";ac=ac||new AudioContext();if(ac.state!=="running")ac.resume().catch(()=>{})}catch(e){}}
 ["pointerdown","touchend","keydown"].forEach(t=>addEventListener(t,wake,true));
 const alarm=()=>{for(let i=0;i<4;i++){beep(988,.18,i*.55);beep(784,.18,i*.55+.22)}};
 $("#sound").onclick=e=>{soundOn=!soundOn;e.currentTarget.classList.toggle("on",soundOn)};
@@ -2103,7 +2106,7 @@ const openRecorder=(()=>{
     ++revision;
     const job=live;if(!job)return;
     live=null;clearInterval(job.tick);job.save=save;
-    try{if(job.rec.state!=="inactive")job.rec.stop()}finally{release(job.stream)}
+    try{if(job.rec.state!=="inactive")job.rec.stop()}finally{release(job.stream);micMode(false)}
   }
   function record(stream){
     const rec=new MediaRecorder(stream),parts=[],into=view==="docs"?folder:"";
@@ -2112,7 +2115,7 @@ const openRecorder=(()=>{
     rec.onerror=()=>{if(live!==job)return;stop(false);status("error","การบันทึกเสียงหยุดลง","ตรวจสอบไมค์แล้วลองเริ่มบันทึกใหม่")};
     rec.onstop=async()=>{
       if(live===job){
-        live=null;clearInterval(job.tick);release(stream);
+        live=null;clearInterval(job.tick);release(stream);micMode(false);
         if(d.open)status("error","ไมค์หยุดทำงาน","ตรวจสอบการเชื่อมต่อแล้วเริ่มบันทึกใหม่")
       }
       if(!job.save)return;
@@ -2134,13 +2137,14 @@ const openRecorder=(()=>{
     status("waiting","กำลังขอใช้ไมค์…","ถ้าระบบถาม ให้แตะ “อนุญาต”");
     let stream;
     try{
+      micMode(true);
       stream=await navigator.mediaDevices.getUserMedia({audio:true});
       if(id!==revision||!d.open)return;
       if(!stream.getAudioTracks().some(t=>t.readyState==="live"))return problem({name:"NotFoundError"});
       if(testOnly)status("ready","ใช้ไมค์ได้แล้ว","ปิดไมค์แล้ว แตะ “เริ่มบันทึก” เมื่อพร้อม");
       else record(stream)
     }catch(e){if(id===revision&&d.open)problem(e,!!stream)}
-    finally{if(stream&&live?.stream!==stream)release(stream)}
+    finally{if(stream&&live?.stream!==stream)release(stream);if(!live&&(id===revision||!d.open))micMode(false)}
   }
   allow.onclick=()=>request(true);
   go.onclick=()=>{if(!live)return request(false);stop(true);d.close()};
