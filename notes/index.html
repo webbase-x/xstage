@@ -270,7 +270,7 @@ img{-webkit-user-drag:none}
 .logo{display:inline-block;width:38px;height:38px;flex:none;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 512 512%22%3E%3Cdefs%3E%3ClinearGradient id=%22bg%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%235a7bff%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%236a45e8%22/%3E%3Cstop offset=%221%22 stop-color=%22%233a1d8f%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22gold%22 x1=%220%22 y1=%221%22 x2=%221%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%23ff8a1f%22/%3E%3Cstop offset=%221%22 stop-color=%22%23ffd85a%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22512%22 height=%22512%22 rx=%22116%22 fill=%22url(%23bg)%22/%3E%3Cpath d=%22M132 84h184l92 92v224a32 32 0 01-32 32H132a32 32 0 01-32-32V116a32 32 0 0132-32z%22 fill=%22%23fff%22/%3E%3Cpath d=%22M316 84l92 92h-64a28 28 0 01-28-28z%22 fill=%22%23cfd4ff%22/%3E%3Cpath d=%22M178 206l140 160%22 stroke=%22%234a37c8%22 stroke-width=%2250%22 stroke-linecap=%22round%22/%3E%3Cg transform=%22rotate(41 252 284)%22%3E%3Crect x=%22227%22 y=%22145%22 width=%2250%22 height=%22232%22 rx=%2222%22 fill=%22url(%23gold)%22/%3E%3Cpath d=%22M227 368h50l-25 58z%22 fill=%22%23ffc98a%22/%3E%3Cpath d=%22M241 401h22l-11 25z%22 fill=%22%23241a5e%22/%3E%3Crect x=%22227%22 y=%22182%22 width=%2250%22 height=%2214%22 fill=%22%23fff%22 opacity=%22.65%22/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}
 #alogo .logo{width:88px;height:88px}#lnav h2{display:flex;align-items:center;gap:10px}#lnav h2 .logo{width:44px;height:44px}.bn{display:flex;flex-direction:column;line-height:1.15}.bn small{font-size:.78rem;font-weight:700;color:var(--brand);letter-spacing:.04em}.bn>span{font-size:1.5rem;display:flex;align-items:baseline;gap:6px}.bn em{font-style:normal;font-weight:400;font-size:.68rem;color:var(--mute)}
 @media(max-width:700px){#lnav h2{display:none}}
-.card .cover img.shot.wide{object-fit:contain;background:#fff}#lgrid .card button.cname{display:block;border:0;background:none;box-shadow:none;padding:2px 4px;min-height:0;height:auto;width:100%;text-align:center;color:inherit;font:inherit;font-weight:600;white-space:normal;overflow-wrap:anywhere}#lgrid.list .card button.cname{text-align:left;width:auto}
+.card .cover img.shot.wide{object-fit:contain;object-position:center;background:#fff}#lgrid .card button.cname{display:block;border:0;background:none;box-shadow:none;padding:2px 4px;min-height:0;height:auto;width:100%;text-align:center;color:inherit;font:inherit;font-weight:600;white-space:normal;overflow-wrap:anywhere}#lgrid.list .card button.cname{text-align:left;width:auto}
 #top:not(.show){display:none!important}#tabs{order:-2}#top{order:-1}#top .brand{display:none}
 #tabs #mlib,#tabs #murl{min-width:40px;min-height:32px;padding:0 8px;justify-content:center}
 #tabs #murl{flex:none;align-self:center;margin-right:4px;background:#ffffff1f;border-color:transparent;color:#fff}#tabs #murl.on{background:var(--gold);color:var(--navy)}
@@ -420,7 +420,7 @@ img{-webkit-user-drag:none}
 <dialog id="mrg"><form method="dialog"><h3 id="mrgtitle"></h3><ol id="mrglist"></ol><div class="row"><button class="primary" value="keep">รวม เก็บต้นฉบับไว้</button><button value="drop">รวม แล้วลบต้นฉบับ</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.28.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.29.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และประวัติ เก็บในเครื่องนี้เท่านั้น<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -1310,14 +1310,18 @@ function shotUrl(u){let p;try{p=new URL(u)}catch(e){return""}const h=p.hostname.
   if(yt&&/^[\w-]{11}$/.test(yt))return"https://i.ytimg.com/vi/"+yt+"/hqdefault.jpg";
   if(p.username||p.password||p.port||!h.includes(".")||/^[\d.]+$/.test(h)||h.includes(":")||NOSHOT.test(h)||p.pathname.split("/").some(x=>/^[\w-]{24,}$/.test(x)&&/\d/.test(x)))return"";
   return"https://s.wordpress.com/mshots/v1/"+encodeURIComponent(p.origin+p.pathname)+"?w=320&h=420"}
-/* รูปปก: รูปที่เลือกเอง > รูปประจำหน้าเพจ (og:image ผ่าน Microlink) > ภาพถ่ายหน้าเว็บ (mShots) */
+/* รูปปก: รูปที่เลือกเอง > ภาพถ่ายหน้าเว็บ (Microlink, สำรอง mShots) > รูปประจำหน้าเพจ (og:image) */
+const noShot=new Set(); /* ที่อยู่ที่โหลดไม่ได้ ไม่ขอซ้ำในรอบนี้ เพื่อประหยัดโควตาบริการ */
 function shotImg(x){const own=String(x.th||"").startsWith("data:image/"),shot=own?"":shotUrl(x.url);if(!own&&!shot)return null;
-  const list=own?[x.th]:shot.startsWith("https://s.wordpress.com/")?["https://api.microlink.io/?url="+shot.slice(shot.indexOf("/v1/")+4,shot.indexOf("?"))+"&embed=image.url",shot]:[shot];
+  const ml="https://api.microlink.io/?url="+shot.slice(shot.indexOf("/v1/")+4,shot.indexOf("?"));
+  const list=own?[x.th]:shot.startsWith("https://s.wordpress.com/")?[ml+"&screenshot=true&meta=false&embed=screenshot.url&viewport.width=720&viewport.height=945",shot,ml+"&embed=image.url"]:[shot];
+  for(let i=list.length;i--;)if(noShot.has(list[i]))list.splice(i,1);
+  if(!list.length)return null;
   const im=el("img",{alt:"",className:"shot",referrerPolicy:"no-referrer",draggable:false});let at=0,tries=0;
   im.onload=()=>{const src=list[at];if(src.startsWith("https://s.wordpress.com/")&&im.naturalWidth===400&&im.naturalHeight===300){/* รูปรอของบริการ ยังสร้างภาพไม่เสร็จ */
       if(++tries<8)setTimeout(()=>{if(im.isConnected)im.src=src+"&r="+tries},4000);return}
-    im.classList.toggle("wide",src.startsWith("https://api.microlink.io/")&&im.naturalWidth>im.naturalHeight*1.2);im.classList.add("ready")};
-  im.onerror=()=>{if(++at<list.length)im.src=list[at];else im.remove()};im.src=list[0];return im}
+    im.classList.toggle("wide",src.endsWith("&embed=image.url")&&im.naturalWidth>im.naturalHeight*1.2);im.classList.add("ready")};
+  im.onerror=()=>{noShot.add(list[at]);if(++at<list.length)im.src=list[at];else im.remove()};im.src=list[0];return im}
 function linkCard(x){const c=el("button",{type:"button",className:"cover link",ariaLabel:"เปิด "+x.text,onclick:()=>goTab(x.url,()=>intoTab(()=>go(x.url)))},"🌐"),im=shotImg(x);if(im)c.append(im);
   return el("div",{className:"card"},c,el("button",{type:"button",className:"cmore",textContent:"⋯",title:"จัดการลิงก์",ariaLabel:"จัดการ "+x.text,onclick:()=>linkManage(x)}),
     el("button",{type:"button",className:"cname",textContent:x.text,title:"แตะเพื่อเปลี่ยนชื่อ",ariaLabel:"เปลี่ยนชื่อ "+x.text,onclick:()=>renameLink(x)}),el("small",{textContent:x.g||""}))}
