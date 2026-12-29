@@ -2,7 +2,9 @@
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>X-Stage · Google Login</title></head>
 <body><p id="status">กำลังเปิด X-Stage Remote…</p><script>
 'use strict';
-(()=>{const store='xstage-tv-oauth-v1',query=new URLSearchParams(location.search);
+(()=>{const back=String(location.hash||'');
+if(new URLSearchParams(back.slice(1)).get('state')?.startsWith('notes.')){location.replace('./notes/'+back);return;}
+const store='xstage-tv-oauth-v1',query=new URLSearchParams(location.search);
 history.replaceState(null,'',location.pathname);
 const status=document.getElementById('status');
 function fail(message){

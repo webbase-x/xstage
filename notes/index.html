@@ -427,7 +427,7 @@ img{-webkit-user-drag:none}
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.39.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.40.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติไม่ซิงก์<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -1013,8 +1013,7 @@ else if(location.protocol.startsWith("http")){
   const newer=(a,c)=>{const x=a.split(".").map(Number),y=c.split(".").map(Number);for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]>y[i];return false};
   let next="";b.hidden=false;
   b.onclick=async()=>{b.disabled=true;
-    if(next){const lost=trail.some((e,i)=>!entryId(e)&&((i===ti?pages:e.pages)||[]).some(x=>x.s&&x.s.length));
-      if(lost&&!confirm("ลายเส้นบนกระดานที่ยังไม่บันทึกจะหาย อัปเดตเลยไหม")){b.disabled=false;return}
+    if(next){if(lostInk()&&!confirm("ลายเส้นบนกระดานที่ยังไม่บันทึกจะหาย อัปเดตเลยไหม")){b.disabled=false;return}
       say("กำลังอัปเดต…");try{await inkFlush();await fetch(location.pathname,{cache:"reload"})}catch(e){}location.replace(location.pathname+"?v="+next);return}
     say("กำลังตรวจหา…");
     try{const r=await fetch(location.pathname+"?check="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;
@@ -1573,6 +1572,17 @@ const dropToken=()=>{TK=null;try{localStorage.removeItem(GTKEY)}catch(e){}};
 const stable=v=>Array.isArray(v)?"["+v.map(x=>x===undefined?"null":stable(x)).join()+"]":v&&typeof v==="object"?"{"+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+":"+stable(v[k])).join()+"}":JSON.stringify(v===undefined?null:v);
 const sha=async v=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(stable(v))))].slice(0,16).map(b=>b.toString(16).padStart(2,"0")).join("");
 const gsi=()=>window.google?.accounts?.oauth2?Promise.resolve():gsiLoad||(gsiLoad=new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.onload=ok;s.onerror=()=>{gsiLoad=null;s.remove();no(new Error("โหลดระบบล็อกอินของ Google ไม่ได้ ตรวจอินเทอร์เน็ต"))};document.head.append(s)}));
+const lostInk=()=>trail.some((e,i)=>!entryId(e)&&((i===ti?pages:e.pages)||[]).some(x=>x.s&&x.s.length));
+/* iPad/iPhone (โดยเฉพาะแอปบนหน้าจอโฮม) หน้าต่างป๊อปอัปของ Google ส่งผลกลับไม่ได้ จึงพาไปล็อกอินทั้งหน้าแล้วกลับมา
+   ใช้หน้า tv-oauth-callback.html ที่ลงทะเบียนกับ Google ไว้แล้ว หน้านั้นส่งผลต่อมาที่นี่เมื่อ state ขึ้นต้นด้วย notes. */
+const GSTATE="xstage-gstate",GBACK="https://webbase-x.github.io/xstage/tv-oauth-callback.html";
+const REDIR=!APP&&location.protocol==="https:"&&(navigator.standalone===true||/iP(ad|hone|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1));
+async function goGoogle(){
+  if(lostInk()&&!confirm("ลายเส้นบนกระดานที่ยังไม่บันทึกจะหายเมื่อไปหน้าล็อกอิน ไปต่อไหม"))return;
+  try{await inkFlush()}catch(e){}
+  const state="notes."+[...crypto.getRandomValues(new Uint8Array(18))].map(b=>b.toString(16).padStart(2,"0")).join("");
+  setPref(GSTATE,JSON.stringify({state,at:Date.now()}));
+  location.assign("https://accounts.google.com/o/oauth2/v2/auth?"+new URLSearchParams({client_id:GCID,redirect_uri:GBACK,response_type:"token",scope:GSCOPE,include_granted_scopes:"false",state,...(SY.email?{login_hint:SY.email}:{prompt:"select_account"})}))}
 /* ต้องเรียกจากการแตะของผู้ใช้โดยตรง เบราว์เซอร์จึงจะยอมเปิดหน้าต่าง Google */
 function askToken(){
   if(APP){if(!window.xstage?.google)return Promise.reject(new Error("แอปรุ่นนี้ยังล็อกอินไม่ได้ กรุณาอัปเดตแอป"));return window.xstage.google()}
@@ -1686,7 +1696,8 @@ function syncUI(){const on=!!SY.on,need=on&&!tokenOk();
   const who=on?(SY.name||SY.email||"").trim():"",b=$("#lacct"),label=on?"บัญชี "+(SY.email||""):"เข้าสู่ระบบด้วย Google";b.classList.toggle("in",on);b.title=label;b.setAttribute("aria-label",label);
   /* สระหน้าของไทย (เ แ โ ใ ไ) ใช้เป็นอักษรย่อได้ ส่วนภาษาอังกฤษใช้ตัวพิมพ์ใหญ่ */
   if(on)b.textContent=[...who][0]?.toUpperCase()||"✓";else b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-6.5 8-6.5s7 2 8 6.5"/></svg><span>เข้าสู่ระบบ</span>'}
-async function signIn(){const ask=askToken();syncNote="รอการอนุญาตจาก Google…";syncUI();
+const signIn=()=>REDIR?goGoogle():connect(askToken());
+async function connect(ask){syncNote="รอการอนุญาตจาก Google…";syncUI();
   try{const t=await ask;TK={t:t.token,exp:Date.now()+(t.expiresIn||3600)*1000};
     const u=(await(await gfetch(DRIVE+"about?fields=user(permissionId,emailAddress,displayName)")).json()).user;
     if(SY.owner&&SY.owner!==u.permissionId){if(!confirm(`เครื่องนี้เคยซิงก์กับ ${SY.email}\nจะรวมข้อมูลในเครื่องนี้ (รายชื่อ คะแนน เอกสาร) เข้าบัญชี ${u.emailAddress} หรือไม่`)){dropToken();syncNote="";return syncUI()}SY={}}
@@ -1696,11 +1707,21 @@ $("#gin").onclick=$("#gbar").onclick=signIn;
 $("#lacct").onclick=()=>{if(SY.on&&!tokenOk())signIn();$("#lcloud").click()};
 $("#gnow").onclick=syncNow;
 $("#gout").onclick=()=>{if(!confirm("ออกจากระบบ? ข้อมูลในเครื่องนี้และบนคลาวด์ยังอยู่"))return;dropToken();SY.on=false;syncNote="";syKeep();syncUI()};
-$("#lcloud").addEventListener("click",()=>{if(!APP)gsi().catch(()=>{});syncUI()});
-if(SY.on&&!APP)gsi().catch(()=>{});
+$("#lcloud").addEventListener("click",()=>{if(!APP&&!REDIR)gsi().catch(()=>{});syncUI()});
+if(SY.on&&!APP&&!REDIR)gsi().catch(()=>{});
 const autoSync=()=>{if(!document.hidden&&navigator.onLine&&!(typeof live!=="undefined"&&live)&&!spinning&&SY.on)syncNow()};
 setInterval(autoSync,30000);addEventListener("online",autoSync);addEventListener("visibilitychange",()=>{if(SY.on)autoSync()});
-syncUI();autoSync();
+syncUI();
+/* กลับมาจากหน้าล็อกอินของ Google: รับสิทธิ์เฉพาะเมื่อ state ตรงกับที่เครื่องนี้สร้างไว้ */
+(()=>{const q=new URLSearchParams(location.hash.slice(1));if(!String(q.get("state")||"").startsWith("notes."))return autoSync();
+  history.replaceState(null,"",location.pathname+location.search);
+  const want=jget(GSTATE);try{localStorage.removeItem(GSTATE)}catch(e){}
+  if(!want||want.state!==q.get("state")||Date.now()-want.at>600000){syncNote="ล็อกอินไม่สำเร็จ ลองกดเข้าสู่ระบบอีกครั้ง";syncUI();return $("#lcloud").click()}
+  const ok=q.get("access_token")&&String(q.get("scope")||"").includes("drive.appdata");
+  $("#lcloud").click();
+  connect(ok?Promise.resolve({token:q.get("access_token"),expiresIn:+q.get("expires_in")}):Promise.reject(new Error(q.get("error")==="access_denied"?"Google ไม่อนุญาตให้บัญชีนี้เข้าใช้":"ยังไม่ได้อนุญาตให้เก็บข้อมูลใน Google Drive")))})();
+/* ล็อกอินเสร็จในหน้าต่างอื่นของเครื่องเดียวกัน ให้หน้านี้เห็นด้วย */
+addEventListener("visibilitychange",()=>{if(!document.hidden&&!tokenOk()&&jget(GTKEY)){TK=jget(GTKEY);SY=jget(SKEY)||SY;syncUI();autoSync()}});
 </script>
 </body>
 </html>
