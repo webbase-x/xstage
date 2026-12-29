@@ -291,7 +291,6 @@ img{-webkit-user-drag:none}
 #ptoast{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);z-index:8;pointer-events:none;background:#161c3ae6;color:#fff;padding:10px 20px;border-radius:999px;font-size:1.15rem;font-weight:700;white-space:nowrap}#ptoast[hidden]{display:none}
 #lacct.in{overflow:hidden}#lacct .face{width:100%;height:100%;object-fit:cover}#gface{display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:700}#gface[hidden]{display:none}#gface .face{width:72px;height:72px;border-radius:50%;object-fit:cover}
 #gquota{display:flex;flex-direction:column;gap:4px}#gquota[hidden]{display:none}#gquota progress{width:100%;height:10px;accent-color:var(--brand)}#gquota.full progress{accent-color:#d32f2f}
-#sdoc form{display:flex;flex-direction:column;gap:12px;text-align:left}#sdoc h3{margin:0;text-align:center}#sdoc label{display:flex;flex-direction:column;gap:4px}#sdoc input,#sdoc select{width:100%;min-height:42px;font-size:1rem}#sdoc{width:min(420px,94vw);min-width:0}#bdoc[hidden]{display:none}
 #lmain header #lcloud,#lmain header #lsel{display:none}#lacct.in[data-sync="ok"]{box-shadow:0 0 0 2px var(--card),0 0 0 5px #22a05a}#lacct.in[data-sync="warn"]{box-shadow:0 0 0 2px var(--card),0 0 0 5px #f59e0b}
 /* แป้นไทย/อังกฤษเฉพาะช่องที่อยู่ ไม่ย่อกระดานหรือเปลี่ยนขนาดลายเส้น */
 #top #urlKeys{flex:none;padding:0 10px;min-width:44px;min-height:40px;touch-action:manipulation}
@@ -401,6 +400,13 @@ img{-webkit-user-drag:none}
 #lacct.in{position:relative;overflow:visible}#lacct .face{border-radius:999px}
 #lacct.busy::after{content:"";position:absolute;inset:-6px;border-radius:50%;pointer-events:none;background:conic-gradient(#4f46e5,#06b6d4,#22c55e,#f59e0b,#ec4899,#4f46e5);-webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px));animation:ringspin .8s linear infinite}
 #lacct.in.busy[data-sync]{box-shadow:none}@keyframes ringspin{to{transform:rotate(1turn)}}
+/* กากบาทปิดหน้าต่าง ธีมเดียวกันทุกหน้าต่าง */
+dialog.hasx{padding-top:56px}
+dialog button.dx,#cloud .chead button.dx{position:absolute;top:8px;right:8px;width:40px;height:40px;min-width:40px;min-height:40px;padding:0;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);box-shadow:none;font-size:1.1rem;line-height:1;z-index:5}
+dialog .dxhide{display:none!important}
+input.iname{width:100%;max-width:100%;height:auto;min-height:36px;box-sizing:border-box;padding:4px 8px;font-size:16px!important;font-weight:700;text-align:center;border-radius:8px;background:var(--card);color:var(--ink);-webkit-user-select:text;user-select:text}
+.tab input.iname{flex:1;min-width:0;text-align:left}
+#tname,#cname,.card .cname{cursor:text}#tname::after,#cname::after{content:" ✎";color:var(--mute);font-size:.85em}
 </style>
 </head>
 <body>
@@ -528,11 +534,6 @@ img{-webkit-user-drag:none}
 <dialog id="ask"><form method="dialog"><div class="row"><input type="text" id="atext" aria-label="ข้อความ" placeholder="พิมพ์ข้อความ" autocomplete="off"></div><div class="row"><button class="primary" value="ok">ตกลง</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="clip"><form method="dialog"><h3>พบลิงก์ที่คัดลอกไว้</h3><p id="cliptext"></p><div class="row"><button class="primary" value="ok">▶ วางและเปิดเลย</button><button value="no">ไม่วาง</button></div></form></dialog>
 <dialog id="mv"><form method="dialog"><h3>จัดการ / ย้ายไปกลุ่ม</h3><div class="row" id="mvlist"></div><div class="row"><input type="text" id="mvnew" aria-label="ชื่อกลุ่มใหม่" placeholder="ชื่อกลุ่มใหม่" autocomplete="off" maxlength="40"></div><div class="row"><button class="primary" value="new">สร้างกลุ่มและย้าย</button><button value="no">ยกเลิก</button></div></form></dialog>
-<dialog id="sdoc"><form method="dialog"><h3 id="bdtitle">บันทึกกระดาน</h3>
-  <label>ชื่อ <input type="text" id="sname" maxlength="100" autocomplete="off"></label>
-  <label>บันทึกที่ <select id="sfolder"></select></label>
-  <input type="text" id="snew" maxlength="40" placeholder="ชื่อโฟลเดอร์ใหม่" aria-label="ชื่อโฟลเดอร์ใหม่" autocomplete="off" hidden>
-  <div class="row"><button class="primary" value="ok">บันทึก</button><button value="no" formnovalidate>ยกเลิก</button></div></form></dialog>
 <dialog id="qclose"><form method="dialog"><h3>ยังไม่ได้บันทึกกระดาน</h3><p>ปิดแท็บนี้แล้วลายเส้นที่ยังไม่บันทึกจะหาย</p>
   <div class="row"><button class="primary" value="save">บันทึก</button><button value="drop">ปิดโดยไม่บันทึก</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="tdoc"><h3 id="tname"></h3><textarea id="tbody" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ"></textarea><div class="row"><button type="button" id="tbig">ตัวใหญ่ / เล็ก</button><button type="button" class="primary" data-close>เสร็จ</button></div></dialog>
@@ -571,7 +572,7 @@ img{-webkit-user-drag:none}
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.58.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.59.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติซิงก์ด้วย<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -1372,7 +1373,7 @@ function pickEmo(g){if(spinning)return;const now=emos();
 function roomList(){$("#room").replaceChildren(...R.list.map((x,i)=>el("option",{value:i,textContent:x.name})));$("#room").value=R.cur}
 function useRoom(i){R.cur=i;S={...fresh(),...R.list[i].data};hist=[];picked=null;$("#result").textContent="";roomList();refresh()}
 $("#room").onchange=e=>{const i=+e.target.value;keep();useRoom(i)};
-$("#radd").onclick=()=>askText(name=>{keep();R.list.push({name:name.slice(0,30),data:fresh()});useRoom(R.list.length-1);$('[data-tab="setup"]').click()});
+$("#radd").onclick=()=>{keep();let n=R.list.length+1;while(R.list.some(x=>x.name==="ห้อง "+n))n++;R.list.push({name:"ห้อง "+n,data:fresh()});useRoom(R.list.length-1);$('[data-tab="setup"]').click();toast("เพิ่ม ห้อง "+n+" แล้ว · กด ✎ เพื่อแก้ชื่อ")};
 $("#rren").onclick=()=>{askText(name=>{R.list[R.cur].name=name.slice(0,30);keep();roomList()});$("#atext").value=R.list[R.cur].name};
 $("#rdel").onclick=()=>{if(R.list.length<2)return alert("ต้องมีอย่างน้อย 1 ห้อง");if(!confirm(`ลบห้อง "${R.list[R.cur].name}" พร้อมรายชื่อและคะแนน?`))return;R.list.splice(R.cur,1);useRoom(0)};
 function regroup(n,random){const order=S.students.map((_,i)=>i);if(random)for(let i=order.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[order[i],order[j]]=[order[j],order[i]]}
@@ -1440,10 +1441,10 @@ function libOpen(x){if(x.kind)return openEntry(x);const open=tabs.findIndex((t,i
 const starred=x=>N.fav.some(y=>y.fid===x.fid);
 const libraryDate=new Intl.DateTimeFormat("th-TH-u-ca-buddhist",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
 const validTime=t=>Number.isFinite(t)&&t>0&&t<=8640000000000000?t:0;
-function cardInfo(name,t,c){
+function cardInfo(name,t,c,rename){
   const stamp=validTime(t)||validTime(c),date=stamp?libraryDate.format(stamp):"—";
   const label=stamp?"แก้ไขล่าสุด "+date:"ไม่มีข้อมูลวันที่";
-  return el("span",{className:"cinfo"},el("span",{className:"cname",textContent:name}),
+  return el("span",{className:"cinfo"},el("span",{className:"cname",textContent:name,...(rename&&!chosen?{title:"แตะเพื่อแก้ชื่อ",onclick:e=>{e.stopPropagation();rename(e.currentTarget)}}:{})}),
     el("small",{textContent:date,ariaLabel:label,title:label+(validTime(c)?"\nสร้างเมื่อ "+libraryDate.format(c):"")}))
 }
 function starButton(name,on,onclick){
@@ -1464,12 +1465,18 @@ function card(x){const star=starred(x),kind=x.kind?({note:"📓",white:"⬜",tex
   const box=el("div",{className:chosen&&chosen.has(x.fid)?"card picked":"card"},c,
     starButton(x.name,star,()=>setStar("",[x],!star)),
     el("button",{type:"button",className:"cmore",textContent:"⋯",title:"จัดการ",ariaLabel:"จัดการ "+x.name,onclick:()=>libManage(x)}),
-    cardInfo(x.name,x.t,x.c));
+    cardInfo(x.name,x.t,x.c,n=>renameDoc(x,n)));
   box.dataset.fid=x.fid;return box}
+function renameDoc(x,n){const set=t=>{x.name=t;x.t=Date.now();navKeep();libRender()};n?inlineName(n,set,x.name):askText(t=>set(t.slice(0,100)),x.name)}
+function renameFolder(g,n){const parents=folderParents();if(!parents.has(g)||n===g)return;if(parents.has(n)){alert("มีโฟลเดอร์ชื่อนี้แล้ว กรุณาใช้ชื่ออื่น");return libRender()}
+  const meta=folderMeta(g),parent=parents.get(g),col=folderColor(g);
+  (N.lib||[]).forEach(x=>{if(x.g===g)x.g=n});for(const [child,p] of parents)if(p===g)patchFolder(child,{parent:n});
+  N.folders=(N.folders||[]).filter(x=>x!==g);if(N.fcol)delete N.fcol[g];if(N.fmeta)delete N.fmeta[g];changeFolderOrder(g,n);if(folder===g)folder=n;
+  patchFolder(n,{...meta,parent,modified:Date.now()});N.fcol={...N.fcol,[n]:col};navKeep();libRender()}
 function libManage(x){const d=$("#mv");$("#mvnew").value="";d.returnValue="";
   const to=g=>moveItems("",[x.fid],g),parents=folderParents();
   $("#mvlist").replaceChildren(...["",...parents.keys()].map(g=>el("button",{type:"button",className:(x.g||"")===g?"on":"",textContent:folderLabel(g,parents),onclick:()=>{d.close();to(g)}})),
-    el("button",{type:"button",textContent:"✎ เปลี่ยนชื่อ",onclick:()=>{d.close();askText(t=>{x.name=t.slice(0,100);x.t=Date.now();navKeep();libRender()},x.name)}}),
+    el("button",{type:"button",textContent:"✎ เปลี่ยนชื่อ",onclick:()=>{d.close();renameDoc(x,$(`#lgrid .card[data-fid="${CSS.escape(x.fid)}"] .cname`))}}),
     el("button",{type:"button",textContent:"🗑 ลบออกจากคลัง",onclick:()=>{d.close();if(!confirm("ลบ \""+x.name+"\" และลายเส้นที่เขียนไว้ออกจากคลัง? (ไฟล์ต้นฉบับในเครื่องไม่ถูกลบ)"))return;
       removeDocs([x.fid]);libRender()}}));
   d.onclose=()=>{const n=$("#mvnew").value.trim();if(d.returnValue==="new"&&n)to(n.slice(0,40))};d.showModal()}
@@ -1659,7 +1666,7 @@ function folderCard({name:g,files,children,t,c}){
   }},folderArt(folderColor(g),files,count));
   const box=el("div",{className:"card"},open,starButton("โฟลเดอร์ "+g,on,()=>setStar(g,[],!on)),
     el("button",{type:"button",className:"cmore",textContent:"⋯",title:"จัดการโฟลเดอร์",ariaLabel:"จัดการโฟลเดอร์ "+g,onclick:()=>editFolder(g)}),
-    cardInfo(g,t,c));
+    cardInfo(g,t,c,n=>inlineName(n,v=>renameFolder(g,v),g,40)));
   box.dataset.folder=g;return box
 }
 /* จำลำดับแยกตามหน้า ไม่แก้เวลาของเอกสารเมื่อจัดตำแหน่ง */
@@ -1783,7 +1790,7 @@ function dragTrack(x,y){
 }
 $("#lgrid").addEventListener("pointerdown",e=>{
   const source=e.target.closest(".card[data-fid],.card[data-folder]");
-  if(!source||!e.isPrimary||e.button||e.target.closest(".cstar,.cmore"))return;
+  if(!source||!e.isPrimary||e.button||e.target.closest(".cstar,.cmore,.iname"))return;
   const g=source.dataset.folder||"",ids=g?[]:dragIds(source.dataset.fid);
   if(g&&chosen)return;
   ldrag={source,g,ids,parents:folderParents(),keys:new Set(g?["f:"+g]:ids.map(id=>"d:"+id)),id:e.pointerId,x:e.clientX,y:e.clientY,touch:e.pointerType==="touch"};
@@ -1879,8 +1886,8 @@ function shotImg(x){const own=String(x.th||"").startsWith("data:image/"),shot=ow
   im.onerror=()=>{noShot.add(list[at]);if(++at<list.length)im.src=list[at];else im.remove()};im.src=list[0];return im}
 function linkCard(x){const c=el("button",{type:"button",className:"cover link",ariaLabel:"เปิด "+x.text,onclick:()=>goTab(x.url,()=>intoTab(()=>go(x.url)))},"🌐"),im=shotImg(x);if(im)c.append(im);
   return el("div",{className:"card lcard"},c,el("button",{type:"button",className:"cmore",textContent:"⋯",title:"จัดการลิงก์",ariaLabel:"จัดการ "+x.text,onclick:()=>linkManage(x)}),
-    el("button",{type:"button",className:"cname",textContent:x.text,title:"แตะเพื่อเปลี่ยนชื่อ",ariaLabel:"เปลี่ยนชื่อ "+x.text,onclick:()=>renameLink(x)}),el("small",{textContent:x.g||""}))}
-function renameLink(x){askText(t=>{x.text=t.slice(0,80);navKeep();navRender();libRender()},x.text);if(!byPen)$("#atext").select()}
+    el("button",{type:"button",className:"cname",textContent:x.text,title:"แตะเพื่อเปลี่ยนชื่อ",ariaLabel:"เปลี่ยนชื่อ "+x.text,onclick:e=>renameLink(x,e.currentTarget)}),el("small",{textContent:x.g||""}))}
+function renameLink(x,n){const set=t=>{x.text=t.slice(0,80);navKeep();navRender();libRender()};n?inlineName(n,set,x.text,80):askText(set,x.text)}
 function linkManage(x){const d=$("#mv");$("#mvnew").value="";d.returnValue="";
   const done=()=>{navKeep();navRender();libRender()},to=g=>{if(g)x.g=g;else delete x.g;done()},btn=(t,run)=>el("button",{type:"button",textContent:t,onclick:()=>{d.close();run()}});
   $("#mvlist").replaceChildren(...["",...favGroups()].map(g=>btn(g||"ไม่จัดกลุ่ม",()=>to(g))),
@@ -1923,11 +1930,13 @@ async function openEntry(x){
   intoTab(()=>{if(x.paper){Object.assign(P,x.paper);applyPaper();fixInk()}$("#url").value="";open("board");pages=saved||[{s:[],r:[]}];pi=0;
     Object.assign(trail[ti],{doc:x.fid,name:x.name,pages,pi});setTool("pen");showDraw(true);redraw();drawTabs()})}
 let editing=null;
-function openText(x){editing=x;$("#tname").textContent=x.name;$("#tbody").value=x.text||"";$("#tdoc").showModal()}
+function retitle(n){const x=editing;if(x)inlineName(n,t=>{x.name=t;x.t=Date.now();navKeep();libRender()},x.name)}
+$("#tname").onclick=e=>retitle(e.currentTarget);$("#cname").onclick=e=>retitle(e.currentTarget);
+function openText(x){endNames();editing=x;$("#tname").textContent=x.name;$("#tbody").value=x.text||"";$("#tdoc").showModal()}
 $("#tbody").oninput=e=>{if(editing){editing.text=e.target.value.slice(0,100000);editing.t=Date.now();navKeep()}};
 $("#tbig").onclick=()=>$("#tbody").classList.toggle("big");
 let deckWords=[],wi=0,flashT=0;
-function openCards(x){editing=x;$("#cname").textContent=x.name;$("#cwords").value=(x.words||[]).join("\n");cview("cedit");$("#cemo").checked=x.emo!==false;$("#cfx").checked=x.fx!==false;$("#cards").showModal()}
+function openCards(x){endNames();editing=x;$("#cname").textContent=x.name;$("#cwords").value=(x.words||[]).join("\n");cview("cedit");$("#cemo").checked=x.emo!==false;$("#cfx").checked=x.fx!==false;$("#cards").showModal()}
 $("#cwords").oninput=e=>{if(editing){editing.words=e.target.value.split("\n").map(t=>t.trim().slice(0,80)).filter(Boolean).slice(0,200);editing.t=Date.now();navKeep()}};
 const cview=id=>["cedit","clist","cpick","cshow"].forEach(n=>$("#"+n).hidden=n!==id);
 /* อิโมจิอัตโนมัติตามคำ */
@@ -1983,10 +1992,9 @@ $("#newmenu").onclick=e=>{const b=e.target.closest("[data-new]");if(!b)return;co
   if(k==="import")return $("#lpick").click();if(k==="camera")return $("#lcam").click();if(k==="image")return $("#limg").click();
   if(k==="audio"){$("#rtime").textContent="00:00";return $("#rec").showModal()}
   if(k==="quick")return void openEntry(newEntry("white",stampName("จดด่วน")));
-  if(k==="folder")return editFolder("");
+  if(k==="folder"){let n=1;const have=new Set(folderNames());while(have.has("โฟลเดอร์ "+n))n++;if(newFolder("โฟลเดอร์ "+n,folder)){navKeep();$("#lfind").value="";libRender();toast("สร้างแล้ว · แตะชื่อเพื่อแก้")}return}
   const title={note:"สมุดโน้ต",white:"กระดานไวท์บอร์ด",text:"เอกสารข้อความ",cards:"ชุดบัตรคำ"}[k];
-  askText(name=>{
-    const x=newEntry(k,name,k==="note"?{paper:{pat:"lines",col:"#ffffff",size:1}}:k==="white"?{paper:{pat:"plain",col:"#ffffff",size:1}}:{});libRender();openEntry(x)},title)};
+  const x=newEntry(k,autoName(title),k==="note"?{paper:{pat:"lines",col:"#ffffff",size:1}}:k==="white"?{paper:{pat:"plain",col:"#ffffff",size:1}}:{});libRender();openEntry(x)};
 $("#lfind").oninput=libRender;
 function addLink(){const i=$("#atext");askText(t=>{const u=toUrl(t);if(u===null)return alert("ใช้ได้เฉพาะลิงก์เว็บ http หรือ https");if(u){asked(u);openSite(u)}});
   i.placeholder="วางหรือพิมพ์ที่อยู่เว็บ";$("#ask").addEventListener("close",()=>i.placeholder="พิมพ์ข้อความ",{once:true})}
@@ -2043,6 +2051,11 @@ async function restoreBackup(f){const top=await f.slice(0,40).text();if(!top.sta
 $("#bload").onclick=()=>$("#bfile").click();
 $("#bfile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{await restoreBackup(f);libRender();cloudStatus();alert("กู้คืนเรียบร้อย")}catch(x){console.warn(x);alert("กู้คืนไม่สำเร็จ ไฟล์ไม่ถูกต้องหรือพื้นที่เครื่องไม่พอ")}};
 $("#cloud [data-close]").onclick=()=>$("#cloud").close();
+/* ปุ่มปิด/ยกเลิกเดิมยังทำงานอยู่ แต่ซ่อนไว้ ให้กากบาทกดแทน */
+for(const d of $$("dialog")){let x=d.querySelector(".chead [data-close]");
+  if(!x){const old=d.querySelector({about:"form .row button.primary",rdlg:"form .row button.primary",edlg:"form .row button",rec:"[data-close]",tdoc:"[data-close]",cards:"#cedit [data-close]",win:"#pno0",libMove:"#moveCancel"}[d.id]||"button[value=no]");
+    x=el("button",{type:"button",textContent:"✕",ariaLabel:"ปิด",title:"ปิด",onclick:()=>old&&d.id!=="libMove"?old.click():d.close()});old?.classList.add("dxhide");d.append(x);d.addEventListener("scroll",()=>{x.style.translate="0 "+d.scrollTop+"px"});d.classList.add("hasx")}
+  x.classList.add("dx")};
 $("#mlib").onclick=()=>{inkFlush();
   /* ไฟล์โปรดที่เคยเก็บไว้ก่อนมีคลัง */
   N.lib=N.lib||[];N.fav.filter(x=>x.fid&&!libHas(x.fid)).forEach(x=>N.lib.push({fid:x.fid,name:x.text.replace(/^📄 /,""),t:Date.now()}));folder=favOrigin="";chosen=null;libRender();$("#lib").hidden=false};
@@ -2070,23 +2083,22 @@ function tabName(t,i){const tr=i===at?trail:t.trail,e=tr&&tr[i===at?ti:t.ti];if(
   if(APP){try{const n=t.web.getTitle();if(n&&n!=="about:blank")return n}catch(x){}}return e.v.replace(/^https?:\/\/(www\.)?/i,"")}
 /* กระดานที่เปิดอยู่ (ไม่ใช่เว็บหรือไฟล์) เปลี่ยนชื่อและบันทึกเข้าคลังได้ */
 function boardEntry(){const e=trail[ti];return e&&!e.f&&(e.doc||!String(e.v||"").startsWith("http"))&&$("#viewer").hidden?e:null}
-function saveBoard(done){const e=boardEntry();if(!e)return;const own=e.doc&&(N.lib||[]).find(x=>x.fid===e.doc),d=$("#sdoc"),sel=$("#sfolder"),neu=$("#snew");
-  $("#bdtitle").textContent=own?"เปลี่ยนชื่อ / ย้ายกระดาน":"บันทึกกระดาน";$("#sname").value=own?own.name:stampName("กระดาน");
-  const parents=folderParents();
-  sel.replaceChildren(el("option",{value:"",textContent:"📁 เอกสาร (หน้าแรก)"}),...[...parents.keys()].map(g=>el("option",{value:"f:"+g,textContent:"📂 "+folderLabel(g,parents)})),el("option",{value:"new",textContent:"+ โฟลเดอร์ใหม่…"}));
-  sel.value=own&&own.g?"f:"+own.g:"";neu.value="";neu.hidden=true;sel.onchange=()=>{neu.hidden=sel.value!=="new";if(!neu.hidden)neu.focus()};
-  d.returnValue="";d.onclose=()=>{if(d.returnValue!=="ok"||boardEntry()!==e)return;
-    const g=sel.value==="new"?neu.value.trim().slice(0,40):sel.value.slice(2),name=$("#sname").value.trim().slice(0,100)||stampName("กระดาน");
-    let x=own;if(!x){x=newEntry(P.pat==="plain"?"white":"note",name,{paper:{pat:P.pat,col:P.col,size:P.size}})}
-    touchFolder(x.g);touchFolder(g);x.name=name;x.t=Date.now();if(g)x.g=g;else delete x.g;navKeep();
-    for(const list of [trail,...tabs.filter((t,i)=>i!==at).map(t=>t.trail)])for(const y of list||[])if(y.doc===x.fid)y.name=name;
-    if(!own){Object.assign(e,{doc:x.fid,name,pages,pi});inkSoon();inkFlush()}
-    drawTabs();toast("บันทึกที่ "+(g||"เอกสาร")+" แล้ว");if(typeof done==="function")done()};
-  d.showModal();penBlur()}
+/* ชื่ออัตโนมัติ (ไม่ซ้ำ) และแก้ชื่อในที่ที่แสดงอยู่ ไม่ใช้หน้าต่างถามชื่อ */
+function autoName(base){const all=new Set((N.lib||[]).map(x=>x.name)),first=stampName(base);let n=first,k=2;while(all.has(n))n=first+" ("+k+++")";return n}
+const endNames=()=>$$(".iname").forEach(i=>i.done(true));
+function inlineName(node,set,value=node.textContent,max=100){endNames();const i=el("input",{type:"text",className:"iname",value,maxLength:max,autocomplete:"off",ariaLabel:"ชื่อ",enterKeyHint:"done"});
+  let done=false;i.done=save=>{if(done)return;done=true;const t=i.value.trim().slice(0,max);i.replaceWith(node);if(save&&t&&t!==value){node.textContent=t;set(t)}};
+  i.onblur=()=>i.done(true);i.onkeydown=e=>{e.stopPropagation();if(e.key==="Enter"){e.preventDefault();i.done(true)}else if(e.key==="Escape"){e.preventDefault();i.done(false)}};
+  i.onclick=e=>e.stopPropagation();node.replaceWith(i);i.focus();i.select()}
+function saveBoard(done,quiet){const e=boardEntry();if(!e)return;let x=e.doc&&(N.lib||[]).find(y=>y.fid===e.doc);const first=!x;
+  if(first){x=newEntry(P.pat==="plain"?"white":"note",autoName("กระดาน"),{paper:{pat:P.pat,col:P.col,size:P.size}});Object.assign(e,{doc:x.fid,name:x.name,pages,pi})}
+  inkSoon();inkFlush();drawTabs();if(!quiet)toast(first?"บันทึกแล้ว · แตะชื่อแท็บเพื่อแก้":"บันทึกแล้ว");if(typeof done==="function")done();return x}
+function renameTab(){const x=saveBoard(null,true);if(!x)return;const b=$("#tablist .on .tname");if(!b)return;
+  inlineName(b,t=>{x.name=t;x.t=Date.now();navKeep();for(const list of [trail,...tabs.filter((t,i)=>i!==at).map(t=>t.trail)])for(const y of list||[])if(y.doc===x.fid)y.name=t;drawTabs()},x.name)}
 $("#bdoc").onclick=()=>saveBoard();
 if(!APP)addEventListener("beforeunload",ev=>{if(!leaving&&lostInk()){ev.preventDefault();ev.returnValue=""}});
 function drawTabs(){$("#tablist").replaceChildren(...tabs.map((t,i)=>{const name=tabName(t,i);
-  const b=el("div",{className:"tab"+(i===at?" on":"")},el("button",{type:"button",className:"tname",textContent:name,title:name,onclick:()=>i===at&&boardEntry()?saveBoard():switchTab(i)}),el("button",{type:"button",textContent:"✕",ariaLabel:"ปิดแท็บ "+name,onclick:()=>closeTab(i)}));
+  const b=el("div",{className:"tab"+(i===at?" on":"")},el("button",{type:"button",className:"tname",textContent:name,title:name,onclick:()=>i===at&&boardEntry()?renameTab():switchTab(i)}),el("button",{type:"button",textContent:"✕",ariaLabel:"ปิดแท็บ "+name,onclick:()=>closeTab(i)}));
   b.setAttribute("role","tab");return b}));$("#bdoc").hidden=!boardEntry();const on=$("#tablist .on");if(on)on.scrollIntoView({block:"nearest",inline:"nearest"})}
 function stash(){leave();Object.assign(tabs[at],{trail,ti,current,url:$("#url").value})}
 function showTab(i){const old=$("#web");if(old){old.removeAttribute("id");old.hidden=true}
