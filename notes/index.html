@@ -285,7 +285,7 @@ img{-webkit-user-drag:none}
 @media(prefers-reduced-motion:reduce){.fill,.run{transition:none}.conf{display:none}}
 #lcloud{position:relative}#lcloud[data-sync=ok]::after,#lcloud[data-sync=warn]::after{content:"";position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:#16a34a}#lcloud[data-sync=warn]::after{background:#f59e0b}
 #gbar{margin:8px 12px 0;border-color:#f59e0b}#gbar[hidden],#cloud .cbox button[hidden]{display:none}#gstat{white-space:pre-line}
-@media(pointer:coarse){#zoombar{display:none}}.touched #zoombar{display:none}
+@media(pointer:coarse){#zout,#zin{display:none}}.touched #zout,.touched #zin{display:none}#zoombar{bottom:calc(18px + env(safe-area-inset-bottom,0px))}
 #lacct{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:999px;font-weight:700;min-height:44px}#lacct svg{width:22px;height:22px;flex:none}#lacct.in{width:44px;min-width:44px;height:44px;padding:0;border:0;background:#8e24aa;color:#fff;font-size:1.2rem}
 #bg{touch-action:none}
 #stage:has(#bg:not([hidden])){touch-action:none}@media(min-width:701px){#lnav #mabout{margin-top:auto}}
@@ -439,7 +439,7 @@ img{-webkit-user-drag:none}
 <dialog id="rec"><h3>บันทึกเสียง</h3><p id="rtime">00:00</p><div class="row"><button type="button" class="primary" id="rgo">● เริ่มบันทึก</button><button type="button" data-close>ยกเลิก</button></div></dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.50.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.51.0</p>
   <p>กระดานและเครื่องมือหน้าชั้นเรียน<br>เขียนบนหน้าจอ เลือกกระดาษ เปิดเว็บและไฟล์<br>สุ่มวงล้อ ให้คะแนน จับเวลา จัดกลุ่ม</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p class="mute">รายชื่อ คะแนน และเอกสาร เก็บในเครื่องนี้ หากล็อกอิน Google จะซิงก์ไปยัง Google Drive ของคุณ ประวัติซิงก์ด้วย<br>ข้อความที่พิมพ์ในแถบ URL ส่งให้ Google เพื่อแนะนำคำค้น</p>
@@ -966,6 +966,9 @@ stage.addEventListener("touchmove",e=>{const f=fingers(e);
     zoomTo(n,pinch.cx,pinch.cy,m.x,m.y);if(n===pinch.z)scrollBoth(0,0);return}
   if(!pan)return;const t=f.find(t=>t.identifier===pan.id);if(!t)return;e.preventDefault();scrollBoth(pan.x-t.clientX,pan.y-t.clientY);pan.x=t.clientX;pan.y=t.clientY},{passive:false,capture:true});
 ["touchend","touchcancel"].forEach(n=>stage.addEventListener(n,e=>{const f=fingers(e);if(f.length<2)pinch=null;if(!f.length)pan=null},{capture:true}));
+/* กลับเข้าแอปครั้งใด เริ่มที่ 100% เสมอ */
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Z!==1&&!live){pinch=pan=null;setZoom(1)}});
+addEventListener("pageshow",e=>{if(e.persisted)setZoom(1)});
 ["gesturestart","gesturechange"].forEach(n=>stage.addEventListener(n,e=>e.preventDefault()));
 cv.addEventListener("wheel",e=>{if(e.ctrlKey||viewer.hidden)return;e.preventDefault();const x=stage.scrollLeft,y=stage.scrollTop;stage.scrollBy(e.deltaX,e.deltaY);if(x===stage.scrollLeft&&y===stage.scrollTop)viewer.scrollBy(e.deltaX/Z,e.deltaY/Z)},{passive:false});
 /* ลากรูปในหน้าเอง (เช่น ปกเอกสารบน iPad) ต้องไม่ถูกนำเข้าเป็นไฟล์ใหม่ */
