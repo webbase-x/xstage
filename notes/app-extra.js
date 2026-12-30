@@ -4,6 +4,16 @@ const css = document.createElement("style");
 css.textContent = `
 #tools .tside{display:flex;gap:2px;flex:none;position:sticky;z-index:2;background:var(--navy2,#232c55)}
 #tools .tside.tl{left:-8px;margin-right:auto;padding-left:4px}#tools .tside.tr{right:-8px;margin-left:auto;padding-right:4px}
+/* พอดีทุกขนาดจอ: เครื่องมือขึ้นแถวใหม่แทนการล้นออกนอกจอ */
+#tools{flex-wrap:wrap;overflow:visible;row-gap:2px}
+@media(max-width:1299px){#tools{gap:2px;padding:4px}#tools button{min-width:38px}#tools hr,#tools .tg{display:none}#tools .tside{position:static;padding:0}}
+@media(max-width:999px){#tools .tside.tl{margin-right:0}#tools .tside.tr{margin-left:0}}
+@media(max-width:600px){#tools{gap:1px;padding:3px 2px}#tools button{min-width:36px;min-height:38px;padding:0}#tools #pno{padding:0 2px}}
+#ohold{overflow:visible}#pop{flex:0 1 auto;flex-wrap:wrap;justify-content:center;max-width:100%;row-gap:2px;box-sizing:border-box}
+#pop:not(.nocolor) #colors{flex-wrap:wrap;justify-content:center;flex:0 1 auto;max-width:100%}
+@media(max-width:600px){#pop{gap:6px;padding:3px 6px}#colors{gap:6px}}
+@media(max-width:900px){#sprev{display:none}}
+@media(max-height:500px) and (min-width:700px){#tools{gap:1px;padding:2px}#tools button{min-width:34px;min-height:36px}#tools hr,#tools .tg{display:none}#tools #pno{padding:0}}
 #tools button:disabled{opacity:.4}
 /* แถบตัวเลือกเส้นลอยทับหน้ากระดาษ ไม่กันที่ว่างไว้ใต้แถบเครื่องมือ */
 #opts{position:relative;z-index:9;height:0;min-height:0;padding:0;border:0;overflow:visible;background:transparent}
