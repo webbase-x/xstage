@@ -1989,7 +1989,27 @@
     ["‹ กลับไปเพลย์ลิสต์","‹ Back to playlists"],
     ["YouTube / เลือกบัญชี","YouTube / choose account"],
     ["⚙ บัญชี YouTube","⚙ YouTube account"],
-    ["ยังเชื่อมต่อบัญชี YouTube ไม่สำเร็จ ลองอีกครั้ง","Could not connect the YouTube account, try again"]
+    ["ยังเชื่อมต่อบัญชี YouTube ไม่สำเร็จ ลองอีกครั้ง","Could not connect the YouTube account, try again"],
+    ["▶ เล่นต่อเนื่อง","▶ Play all"],
+    ["เก็บรวมเป็นโฟลเดอร์","Group into a folder"],
+    ["รวมรูป: ปล่อยแล้วเลือกวิธี","Release to choose how to combine"],
+    ["เก็บรวมโฟลเดอร์","Group into a folder"],
+    ["รวมเป็นเอกสาร","Merge into a document"],
+    ["ต้องการรวมแบบไหน","How should they be combined?"],
+    ["ชุดรูป","Picture set"],
+    ["ชุดเพลง","Music set"],
+    ["ชุดวิดีโอ","Video set"],
+    ["เล่นหรือหยุด","Play or pause"],
+    ["เล่นวนซ้ำ","Repeat"],
+    ["เล่นสื่อต่อเนื่อง","Continuous player"],
+    ["ขยายหรือย่อจอ","Enlarge or shrink"],
+    ["พับเก็บ","Minimize"],
+    ["รายการก่อน","Previous"],
+    ["รายการถัดไป","Next"],
+    ["รายการทั้งหมด","All items"],
+    ["เปิดไฟล์นี้เพื่อแก้ไข","Open this file to edit"],
+    ["แตะ ▶ อีกครั้งเพื่อเล่น","Tap ▶ again to play"],
+    ["ไม่มีสำเนาไฟล์นี้ในเครื่อง","No copy of this file on this device"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

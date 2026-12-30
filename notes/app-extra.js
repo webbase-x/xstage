@@ -1128,3 +1128,86 @@ addEventListener("load", () => {
   profile().then(draw).catch(fail);
 });
 })();
+
+/* ---------- เล่นสื่อในโฟลเดอร์ต่อเนื่อง ลอยอยู่บนหน้าจดบันทึก ไม่เปิดแท็บใหม่ ---------- */
+(() => {
+const style = document.createElement("style");
+style.textContent = `
+#xplay{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:49;width:min(400px,calc(100vw - 16px));display:flex;flex-direction:column;background:#17213a;color:#fff;border-radius:16px;box-shadow:0 10px 30px #0007;overflow:hidden}
+#xplay[hidden],#xplay [hidden]{display:none!important}
+#xplay button{min-width:40px;min-height:40px;border:0;border-radius:999px;background:transparent;color:#fff;font-size:1.05rem;justify-content:center}
+#xplay button.on{background:#3b82f6}
+#xplay .ph{display:flex;align-items:center;gap:2px;padding:4px 4px 0 14px}#xplay .ph b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.9rem}
+#xplay .pv{background:#000;display:flex;align-items:center;justify-content:center;min-height:0}
+#xplay .pv img,#xplay .pv video{max-width:100%;max-height:38dvh;width:100%;object-fit:contain}
+#xplay .pv audio{width:100%}#xplay video.sound{height:54px;background:#000}
+#xplay .pc{display:flex;justify-content:center;align-items:center;gap:4px;padding:4px}#xplay .pc span{font-size:.8rem;opacity:.8;min-width:56px;text-align:center}
+#xplay .pl{max-height:28dvh;overflow:auto;display:flex;flex-direction:column;padding:0 6px 6px}
+#xplay .pl button{justify-content:flex-start;text-align:left;border-radius:10px;padding:0 10px;min-height:38px;font-size:.9rem}
+#xplay.min .pv,#xplay.min .pl{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden}
+#xplay.big{inset:0;width:100%;border-radius:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+#xplay.big .pv{flex:1}#xplay.big .pv img,#xplay.big .pv video{max-height:100%;height:100%}
+body.xrplay #xplay{bottom:calc(46px + env(safe-area-inset-bottom,0px))}`;
+document.head.append(style);
+let list = [], at_ = 0, url = "", loop = false, slide = 0, seq = 0;
+const btn = (text, label, fn) => el("button", { type: "button", textContent: text, title: label, ariaLabel: label, onclick: fn });
+const video = el("video", { playsInline: true, controls: true }), img = el("img", { alt: "" });
+const title = el("b"), count = el("span"), msg = el("span"), plist = el("div", { className: "pl", hidden: true });
+title.setAttribute("data-noi18n", ""); plist.setAttribute("data-noi18n", "");
+const playBtn = btn("▶︎", "เล่นหรือหยุด", () => toggle());
+const loopBtn = btn("🔁", "เล่นวนซ้ำ", () => { loop = !loop; loopBtn.classList.toggle("on", loop); loopBtn.setAttribute("aria-pressed", loop) });
+const box = el("div", { id: "xplay", hidden: true, role: "region", ariaLabel: "เล่นสื่อต่อเนื่อง" },
+  el("div", { className: "ph" }, title, btn("⤢", "ขยายหรือย่อจอ", () => { box.classList.remove("min"); box.classList.toggle("big") }), btn("—", "พับเก็บ", () => { box.classList.remove("big"); box.classList.toggle("min") }), btn("✕", "ปิดการเล่น", () => stop())),
+  el("div", { className: "pv" }, video, img),
+  el("div", { className: "pc" }, btn("⏮︎", "รายการก่อน", () => go_(at_ - 1, true)), playBtn, btn("⏭︎", "รายการถัดไป", () => go_(at_ + 1, true)), count, loopBtn,
+    btn("☰", "รายการทั้งหมด", () => { plist.hidden = !plist.hidden }), btn("↗", "เปิดไฟล์นี้เพื่อแก้ไข", () => { const x = list[at_]; stop(); openPlain(x) })),
+  msg, plist);
+msg.style.cssText = "font-size:.8rem;text-align:center;padding:0 10px 6px"; msg.hidden = true;
+document.body.append(box);
+const isImg = () => list[at_] && mediaType(list[at_]) === "image";
+const icon = () => { playBtn.textContent = (isImg() ? slide : !video.paused) ? "❚❚" : "▶︎"; playBtn.classList.toggle("on", !!(isImg() && slide)) };
+const say = t => { msg.textContent = t; msg.hidden = !t };
+function halt() { clearInterval(slide); slide = 0 }
+function toggle() {
+  if (isImg()) { if (slide) halt(); else { if (at_ === list.length - 1) load(0); slide = setInterval(() => go_(at_ + 1, false), 4000) } return icon() }
+  if (video.paused) video.play().then(() => say("")).catch(() => say("แตะ ▶ อีกครั้งเพื่อเล่น")); else video.pause();
+}
+async function load(i) {
+  const x = list[i]; at_ = i; const my = ++seq;
+  title.textContent = x.name; count.textContent = (i + 1) + " / " + list.length; say("");
+  [...plist.children].forEach((b, n) => b.classList.toggle("on", n === i));
+  let blob = null;
+  try { const rec = await fstore("readonly", st => st.get(x.fid)); if (rec) blob = new Blob([rec.buf || await rec.file.arrayBuffer()], { type: rec.buf ? rec.type : rec.file.type }) } catch (e) { console.warn(e) }
+  if (my !== seq) return;
+  if (url) URL.revokeObjectURL(url); url = "";
+  const kind = mediaType(x); video.hidden = kind === "image"; img.hidden = kind !== "image"; video.classList.toggle("sound", kind === "audio");
+  if (!blob) { video.removeAttribute("src"); img.removeAttribute("src"); say("ไม่มีสำเนาไฟล์นี้ในเครื่อง"); return icon() }
+  url = URL.createObjectURL(blob);
+  if (kind === "image") { video.pause(); video.removeAttribute("src"); img.src = url }
+  else { img.removeAttribute("src"); halt(); video.src = url; video.play().catch(() => say("แตะ ▶ อีกครั้งเพื่อเล่น")) }
+  icon();
+}
+/* ถึงรายการสุดท้าย: วนใหม่เมื่อเปิด 🔁 หรือผู้ใช้กดเอง ไม่อย่างนั้นหยุด */
+function go_(i, byUser) {
+  if (i >= list.length || i < 0) { if (!byUser && !loop) { halt(); return icon() } i = (i + list.length) % list.length }
+  load(i);
+}
+function stop() { seq++; halt(); video.pause(); video.removeAttribute("src"); video.load(); img.removeAttribute("src"); if (url) URL.revokeObjectURL(url); url = ""; box.hidden = true }
+video.addEventListener("ended", () => go_(at_ + 1, false));
+video.addEventListener("play", icon); video.addEventListener("pause", icon);
+const openPlain = libOpen;
+function start(items, first) {
+  if (!items.length) return;
+  halt(); list = items; box.hidden = false; box.classList.remove("min", "big");
+  plist.replaceChildren(...items.map((x, i) => el("button", { type: "button", textContent: (i + 1) + ". " + x.name, onclick: () => load(i) })));
+  /* เรียก play ในจังหวะที่แตะ เพื่อให้ iPad ยอมเล่นหลังโหลดไฟล์เสร็จ */
+  video.play().catch(() => {});
+  $("#lclose").click(); load(Math.max(0, items.findIndex(x => x.fid === first)));
+  if (mediaType(items[0]) === "image") box.classList.add("big");
+}
+/* ลำดับตามที่เห็นในคลัง */
+const shownList = () => $$("#lgrid .card[data-fid]").map(c => (N.lib || []).find(x => x.fid === c.dataset.fid)).filter(x => x && mediaType(x) === view);
+libOpen = x => VIEWS[view] && !$("#lib").hidden && x.g && mediaType(x) === view ? start(shownList(), x.fid) : openPlain(x);
+$("#lplay").onclick = () => start(shownList());
+window.XPlay = { start, stop, state: () => ({ i: at_, n: list.length, open: !box.hidden, paused: video.paused, slide: !!slide, name: list[at_]?.name }) };
+})();
