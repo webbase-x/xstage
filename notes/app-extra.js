@@ -433,7 +433,7 @@ addEventListener("load", async () => {
 
 XSheet.mount(host, {
   changed: record, active: () => $("#lib").hidden && wdrop.hidden,
-  alert: walert, confirm: wconfirm, toast, dialog: wform,
+  alert: walert, confirm: wconfirm, toast, dialog: wform, openLink: url => SiteLinks.fromDocument(url),
   menu: (key, items, anchor) => wmenuAt(key, items, anchor), closeMenu: () => wdropClose(), swatches: (list, go) => wswatches(list, go),
   newFile: () => newSheet(),
   openFile: () => picker(".xlsx,.csv", f => addSheetFile(f).catch(failed("เปิดไฟล์"))),
@@ -1017,7 +1017,8 @@ const setToken = (t, secs) => put(YTOK, { t, until: Date.now() + (secs - 60) * 1
 
 const style = document.createElement("style");
 style.textContent = `
-#ytset{position:absolute;right:10px;bottom:118px;z-index:7;background:#232c55;color:#fff;border:0;border-radius:999px;padding:8px 14px;font-weight:700;font-size:.85rem;box-shadow:0 4px 14px #0005}
+#ytdlg .ymode button[aria-pressed=true]::before{content:"✓";font-weight:bold}
+#ytdlg .ymode button{flex:auto}
 #ytdlg{width:min(440px,calc(100vw - 20px));max-height:calc(100dvh - 30px);overflow:auto;box-sizing:border-box}
 #ytdlg .yh{display:flex;align-items:center;gap:8px}#ytdlg h3{margin:0;flex:1}
 #ytdlg .yme{display:flex;align-items:center;gap:10px;margin:10px 0}#ytdlg .yme img{width:44px;height:44px;border-radius:50%}
@@ -1065,7 +1066,7 @@ function signOut() { put(YTOK, null); me = { mode: me.mode }; keep(); note = "";
 /* เปิดวิดีโอตามโหมดที่จำไว้ */
 function play(url) {
   dlg.close();
-  if (me.mode === "app") window.open(url, "_blank", "noopener"); else { $("#lib").hidden = true; visit(url) }
+  if (me.mode === "app") SiteLinks.external(url); else goTab(url, () => intoTab(() => go(url)), { inside: true })
 }
 const thumb = s => s.thumbnails?.default?.url || "";
 function row_(s, fn) { const b = btn("", fn); if (thumb(s)) b.append(el("img", { src: thumb(s), alt: "" })); b.append(user("span", s.title)); return b }
@@ -1093,31 +1094,50 @@ function draw() {
   dlg.classList.add("hasx");
   parts[0].lastChild.setAttribute("aria-label", "ปิด");
   if (note) parts.push(el("p", { className: "yerr", textContent: note }));
-  if (APP) parts.push(el("p", { textContent: "แอป Windows ยังเชื่อมบัญชีเพื่อดูเพลย์ลิสต์ไม่ได้" }));
-  else {
-    const who = el("div", { className: "yme" });
-    if (me.on) { if (me.pic) who.append(el("img", { src: me.pic, alt: "" })); who.append(me.name ? user("b", me.name) : el("b", { textContent: "บัญชีนี้ยังไม่มีช่อง YouTube" })) }
-    else who.append(el("span", { textContent: "ยังไม่ได้เชื่อมต่อบัญชี" }));
-    const actions = el("div", { className: "yrow" });
-    if (SY.email) actions.append(btn("ใช้บัญชีเดียวกับ Notes", () => connect(true), token() ? "" : "primary"));
-    actions.append(btn(me.on ? "สลับบัญชี" : "เลือกบัญชีอื่น", () => connect(false)));
-    if (me.on) actions.append(btn("ออกจากระบบ", signOut));
-    parts.push(who, actions);
-    if (token()) { const box = el("div"); parts.push(el("div", { className: "yrow" }, btn("เพลย์ลิสต์ของฉัน", () => playlists(box)), btn("วิดีโอที่ชอบ", () => liked(box))), box) }
+  const linked = !!token();
+  const who = el("div", { className: "yme" });
+  if (me.on) { if (me.pic) who.append(el("img", { src: me.pic, alt: "" })); who.append(me.name ? user("b", me.name) : el("b", { textContent: "บัญชีนี้ยังไม่มีช่อง YouTube" })) }
+  else who.append(el("span", { textContent: "ยังไม่ได้เชื่อมต่อบัญชี" }));
+  const actions = el("div", { className: "yrow" });
+  if (SY.email) actions.append(btn("ใช้บัญชีเดียวกับ Notes", () => connect(true), linked ? "" : "primary"));
+  actions.append(btn(me.on ? "สลับบัญชี" : "เลือกบัญชีอื่น", () => connect(false)));
+  if (me.on) actions.append(btn("ออกจากระบบ", signOut));
+  parts.push(who, actions);
+  if (me.on && !linked) parts.push(el("small", { textContent: "เชื่อมต่อบัญชีอีกครั้งเพื่อดูรายการ" }));
+  const mode = el("div", { className: "yrow ymode", role: "group", ariaLabel: "เล่นวิดีโอที่เลือกใน" });
+  const selectMode = () => {
+    for (const b of mode.children) {
+      const on = b.value === (me.mode || "notes");
+      b.classList.toggle("primary", on);
+      b.setAttribute("aria-pressed", String(on));
+    }
+  };
+  for (const [v, t] of [["notes", "Notes"], ["app", "YouTube"]]) {
+    const b = btn(t, () => { me.mode = v; keep(); selectMode() });
+    b.value = v; mode.append(b);
   }
-  const mode = el("div", { className: "yrow" });
-  for (const [v, t] of [["notes", "เปิดใน Notes"], ["app", "เปิดในแอป YouTube"]]) { const b = btn(t, () => { me.mode = v; keep(); draw() }, (me.mode || "notes") === v ? "primary" : ""); b.setAttribute("aria-pressed", (me.mode || "notes") === v); mode.append(b) }
-  parts.push(el("p", { textContent: "เมื่อเลือกวิดีโอจากรายการ" }), mode,
-    el("small", { textContent: "การเชื่อมบัญชีใช้ดูชื่อและเพลย์ลิสต์เท่านั้น ตัวเล่นใน Notes จะไม่ได้สิทธิ์ Premium ตามไปด้วย หากต้องการ Premium หรือวิดีโอส่วนตัว ให้เลือกเปิดในแอป YouTube" }));
+  selectMode();
+  parts.push(el("p", { textContent: "เล่นวิดีโอที่เลือกใน" }), mode);
+  if (linked) {
+    const box = el("div");
+    parts.push(el("small", { textContent: "เลือกเพลย์ลิสต์หรือวิดีโอที่ชอบ แล้วแตะคลิปเพื่อเล่น" }),
+      el("div", { className: "yrow" }, btn("เพลย์ลิสต์ของฉัน", () => playlists(box)), btn("วิดีโอที่ชอบ", () => liked(box))), box);
+  }
+  parts.push(el("small", { textContent: "บัญชีที่เชื่อมใช้ดูรายการวิดีโอ ส่วนการเล่นใช้บัญชีที่ YouTube อนุญาตในแต่ละอุปกรณ์ หากต้องการใช้ Premium ให้เลือก YouTube และตรวจบัญชีในแอป" }));
   dlg.replaceChildren(...parts);
 }
-function show() { note = ""; if (!dlg.open) dlg.showModal(); if (!APP && !REDIR) gsi().catch(() => {}); draw() }
+function show() {
+  if (APP) return SiteLinks.settings("https://www.youtube.com/");
+  note = "";
+  if (!dlg.open) dlg.showModal();
+  if (!REDIR) gsi().catch(() => {});
+  draw();
+}
 window.XYoutube = { open: show };
 draw();
 const open_ = btn("YouTube / เลือกบัญชี", () => { $("#more").hidden = true; show() }); open_.id = "ytmenu";
 $("#more").insertBefore(open_, $("#save"));
-/* ปุ่มข้างปุ่มสีแดง เมื่อกำลังดู YouTube */
-new MutationObserver(() => { const on = !!$("#ytopen"), mine = $("#ytset"); if (on && !mine) { const b = btn("⚙ บัญชี YouTube", show); b.id = "ytset"; $("#stage").append(b) } else if (!on) mine?.remove() }).observe($("#stage"), { childList: true });
+if ($("#siteYoutube")) $("#siteYoutube").onclick = show;
 /* กลับจากหน้าล็อกอิน (iPad/iPhone) */
 addEventListener("load", () => {
   const q = window.ytBack; if (!q) return;

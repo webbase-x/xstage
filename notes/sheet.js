@@ -683,7 +683,7 @@ function note() { const r = sel.r, c = sel.c, now = cellAt(r, c)?.n || ""; H.dia
 function nextNote() { const list = Object.keys(S().cells).filter(k => S().cells[k].n).map(k => k.split(",").map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (!list.length) return H.toast("ไม่มีข้อคิดเห็น"); const p = list.find(([r, c]) => r > sel.r || r === sel.r && c > sel.c) || list[0]; select(...p); H.toast(cellAt(...p).n) }
 function link() {
   const r = sel.r, c = sel.c, x = cellAt(r, c);
-  H.dialog("ลิงก์ " + A(r, c), [["url", "ที่อยู่เว็บ", x?.link || "https://"], ["t", "ข้อความ", x ? source(r, c) : ""]], [["ลบลิงก์", () => change(() => { const y = cellAt(r, c); if (y) delete y.link, tidy(r, c) })], ["เปิด", v => { if (/^https?:\/\//i.test(v.url)) open(v.url, "_blank", "noopener") }], ["บันทึก", v => { let u = v.url; if (!u || u === "https://") return; if (!/^(https?:|mailto:)/i.test(u)) u = "https://" + u; change(() => { put(r, c, v.t || u); edit(r, c).link = u }) }, true]]);
+  H.dialog("ลิงก์ " + A(r, c), [["url", "ที่อยู่เว็บ", x?.link || "https://"], ["t", "ข้อความ", x ? source(r, c) : ""]], [["ลบลิงก์", () => change(() => { const y = cellAt(r, c); if (y) delete y.link, tidy(r, c) })], ["เปิด", v => { H.openLink(v.url) }], ["บันทึก", v => { let u = v.url; if (!u || u === "https://") return; if (!/^(https?:|mailto:)/i.test(u)) u = "https://" + u; change(() => { put(r, c, v.t || u); edit(r, c).link = u }) }, true]]);
 }
 
 /* ---------- ค้นหาและแทนที่ ---------- */

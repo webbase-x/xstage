@@ -3,6 +3,7 @@ const setupUpdater = require("./updater");
 const setupRemote = require("./remote");
 const setupGoogle = require("./google");
 const path = require("path");
+const sitePartition = "persist:classroom";
 const isWeb = (u) => /^https?:\/\//i.test(u) || u === "about:blank";
 
 // ใช้โฟลเดอร์ข้อมูลเดิม รายชื่อและคะแนนจะไม่หายหลังเปลี่ยนชื่อแอป
@@ -12,6 +13,7 @@ app.on("web-contents-created", (_e, contents) => {
   // หน้าเว็บภายนอก: ไม่มีสิทธิ์ Node, เปิดได้เฉพาะ http/https
   contents.on("will-attach-webview", (event, prefs, params) => {
     delete prefs.preload;
+    prefs.partition = sitePartition;
     prefs.nodeIntegration = false;
     prefs.contextIsolation = true;
     prefs.sandbox = true;
@@ -30,7 +32,10 @@ app.on("web-contents-created", (_e, contents) => {
 
 app.whenReady().then(() => {
   // ไม่ให้เว็บภายนอกใช้กล้อง ไมค์ ตำแหน่ง หรือการแจ้งเตือน
-  session.fromPartition("classroom").setPermissionRequestHandler((_wc, permission, done) => done(permission === "fullscreen"));
+  // ทุกแท็บใช้โปรไฟล์เว็บถาวรของเครื่องเดียวกัน แยกจากข้อมูลของตัว Notes
+  const sites = session.fromPartition(sitePartition);
+  sites.setPermissionCheckHandler((_wc, permission) => permission === "fullscreen");
+  sites.setPermissionRequestHandler((_wc, permission, done) => done(permission === "fullscreen"));
   Menu.setApplicationMenu(null);
   const win = new BrowserWindow({ width: 1366, height: 768, title: "X-Stage Notes", webPreferences: { webviewTag: true, backgroundThrottling: false, preload: path.join(__dirname, "preload.js") } });
   // วิดีโอสดให้ iPad: จับภาพเฉพาะเนื้อหาของหน้าแอปเราเอง ไม่ใช่ทั้งจอคอม
