@@ -475,7 +475,8 @@ body.indoc #opts,body.onweb #opts{min-height:0;padding:0 10px;border:0}
 #pmenu{width:min(372px,calc(100vw - 16px));box-sizing:border-box;max-height:calc(100vh - 110px);max-height:calc(100dvh - 110px)}
 #pats{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 #pats button{display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:0;padding:4px;height:auto}#pats button i{display:block;width:100%;height:46px;border-radius:6px;border:1px solid var(--line)}#pats button span{font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#pcols{display:flex!important;align-items:center;gap:6px}#pcols .swrow{flex:1;min-width:0;display:flex;gap:8px;overflow-x:auto;padding:5px 3px;scrollbar-width:none}#pcols .swrow .sw{flex:none;width:32px;height:32px;min-width:32px;min-height:32px;padding:0;border-radius:50%}
+#pcols{display:flex!important;align-items:center;gap:6px}#pcols .swrow{flex:1;min-width:0;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 6px;height:42px;overflow:hidden;padding:5px 3px;box-sizing:border-box}
+.phead{display:flex;align-items:center;justify-content:space-between}#pmore{display:flex;align-items:center;justify-content:center;width:40px;height:34px;min-height:34px;padding:0}#pmore svg.i{width:22px;height:22px}#pcols .swrow .sw{flex:none;width:32px;height:32px;min-width:32px;min-height:32px;padding:0;border-radius:50%}
 .swmore{flex:none;position:relative;width:36px;height:36px;border-radius:50%;background:conic-gradient(#f44,#fb0,#4c4,#0bf,#66f,#f4a,#f44);box-shadow:inset 0 0 0 3px #fff;border:1px solid var(--line);cursor:pointer}.swmore input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 #psize{display:grid!important;grid-template-columns:repeat(4,1fr);gap:6px}#psize button{display:flex;align-items:center;justify-content:center;min-height:42px;padding:0}#psize svg.i{width:26px;height:26px;stroke-width:1.4}
 </style>
@@ -574,7 +575,7 @@ body.indoc #opts,body.onweb #opts{min-height:0;padding:0 10px;border:0}
 </main>
 <div id="sug" hidden role="listbox" aria-label="คำแนะนำ"></div>
 <div id="pmenu" hidden role="group" aria-label="เลือกกระดาษ">
-  <h4>แบบกระดาษ</h4><div id="pats"></div>
+  <h4 class="phead">แบบกระดาษ<button type="button" id="pmore"></button></h4><div id="pats"></div>
   <h4>สีกระดาษ</h4><div id="pcols"></div>
   <h4>ขนาดช่อง</h4><div id="psize" class="mrow"></div>
 </div>
@@ -653,7 +654,7 @@ body.indoc #opts,body.onweb #opts{min-height:0;padding:0 10px;border:0}
 </dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.76.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.77.0</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
@@ -973,15 +974,23 @@ function applyPaper(){const d=devicePixelRatio||1,t=paperTile(P.pat,P.col,P.size
 function fixInk(){const dk=darkPaper(P.col);for(const k of ["pen","line","text","rect","oval"]){if(dk&&TS[k].c==="#111111")TS[k].c="#ffffff";else if(!dk&&TS[k].c==="#ffffff")TS[k].c="#111111"}if(TS[tool]){color=TS[tool].c;marks()}toolKeep();dots()}
 function setPaper(x){Object.assign(P,x);const e=trail[ti],doc=e&&e.doc&&!e.f&&(N.lib||[]).find(y=>y.fid===e.doc&&y.kind!=="text");if(doc){doc.paper={pat:P.pat,col:P.col,size:P.size};doc.t=Date.now();navKeep()}try{localStorage.setItem(PKEY,JSON.stringify(P))}catch(e){}userSet("paper");applyPaper();fixInk();typer();drawPmenu();if($("#web").hidden===false||!$("#viewer").hidden){$("#url").value="";open("board")}}
 const tileBg=(n,t)=>n.style.background=`url(${t.canvas.toDataURL()}) 0 0/${t.size}px ${t.h}px`;
+let patsOpen=false;
 function drawPmenu(){
-  $("#pats").replaceChildren(...PATS.map(([id,name])=>{const i=el("i");tileBg(i,paperTile(id,P.col,.42,2));return el("button",{type:"button",title:name,className:P.pat===id?"on":"",onclick:()=>setPaper({pat:id})},i,el("span",{textContent:name}))}));
+  /* ย่อ: แถวเดียว (แบบที่เลือกอยู่ต้องมองเห็น) · ขยาย: ทุกแบบ */
+  let list=patsOpen?PATS:PATS.slice(0,4);if(!list.some(x=>x[0]===P.pat))list=[PATS.find(x=>x[0]===P.pat)||PATS[0],...list.slice(0,3)];
+  const m=$("#pmore"),ml=patsOpen?"ย่อแบบกระดาษ":"ดูแบบกระดาษทั้งหมด";m.title=ml;m.ariaLabel=ml;m.setAttribute("aria-expanded",patsOpen);
+  m.innerHTML=`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${patsOpen?"M6 15l6-6 6 6":"M6 9l6 6 6-6"}"/></svg>`;
+  $("#pats").replaceChildren(...list.map(([id,name])=>{const i=el("i");tileBg(i,paperTile(id,P.col,.42,2));return el("button",{type:"button",title:name,className:P.pat===id?"on":"",onclick:()=>setPaper({pat:id})},i,el("span",{textContent:name}))}));
   const sw=(v,name)=>{const b=el("button",{type:"button",className:"sw"+(P.col===v?" on":""),title:name,ariaLabel:"สีกระดาษ "+name,onclick:()=>setPaper({col:v})});b.style.background=v;return b};
   const own=!PCOLS.some(x=>x[0]===P.col),more=el("input",{type:"color",value:P.col,ariaLabel:"เลือกสีกระดาษเพิ่มเติม",onchange:e=>setPaper({col:e.target.value})});
-  $("#pcols").replaceChildren(el("div",{className:"swrow"},...(own?[sw(P.col,"ที่เลือกเอง")]:[]),...PCOLS.map(([v,name])=>sw(v,name))),el("label",{className:"swmore",title:"เลือกสีเพิ่มเติม"},more));
+  const at=PCOLS.findIndex(x=>x[0]===P.col),cols=own?[[P.col,"ที่เลือกเอง"],...PCOLS]:at>5?[PCOLS[at],...PCOLS.filter((x,i)=>i!==at)]:PCOLS;
+  $("#pcols").replaceChildren(el("div",{className:"swrow"},...cols.map(([v,name])=>sw(v,name))),el("label",{className:"swmore",title:"เลือกสีเพิ่มเติม"},more));
   $("#psize").replaceChildren(...PSIZES.map(([v,name],k)=>{const n=4-k,q=18/n,b=el("button",{type:"button",title:"ขนาดช่อง"+name,ariaLabel:"ขนาดช่อง "+name,className:P.size===v?"on":"",onclick:()=>setPaper({size:v})});
     b.innerHTML=`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${Array.from({length:n+1},(_,i)=>`M3 ${3+i*q}h18M${3+i*q} 3v18`).join("")}"/></svg>`;return b}))}
 const pmenu=$("#pmenu");
-function showPaper(){drawPmenu();pmenu.hidden=false;const r=$("#paper").getBoundingClientRect(),w=pmenu.offsetWidth,left=r.width&&innerWidth>600?r.left-w/2:(innerWidth-w)/2,top=r.height?r.bottom+6:90;
+$("#pmore").onclick=()=>{patsOpen=!patsOpen;drawPmenu();placePaper()};
+function showPaper(){patsOpen=false;drawPmenu();placePaper()}
+function placePaper(){pmenu.hidden=false;const r=$("#paper").getBoundingClientRect(),w=pmenu.offsetWidth,left=r.width&&innerWidth>600?r.left-w/2:(innerWidth-w)/2,top=r.height?r.bottom+6:90;
   pmenu.style.left=Math.max(8,Math.min(left,innerWidth-w-8))+"px";pmenu.style.top=Math.max(8,Math.min(top,innerHeight-pmenu.offsetHeight-8))+"px"}
 $("#paper").onclick=()=>{if(!pmenu.hidden)return void(pmenu.hidden=true);showPaper();if(!$("#web").hidden||!$("#viewer").hidden){$("#url").value="";open("board")}};
 document.addEventListener("pointerdown",e=>{if(!pmenu.contains(e.target)&&!$("#paper").contains(e.target))pmenu.hidden=true},true);
