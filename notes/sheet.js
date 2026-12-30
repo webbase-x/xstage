@@ -1,0 +1,896 @@
+/* ตารางคำนวณแบบ Excel: หน้าจอ แก้ไข จัดรูปแบบ กราฟ และ .xlsx */
+(() => {
+const X = XCalc, A = X.addr, CN = X.colName;
+const E = (t, p = {}, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c); return e };
+const clone = v => JSON.parse(JSON.stringify(v));
+const DW = 88, DH = 24, HW = 46, HH = 24, MAXR = 5000, MAXC = 200;
+const FONTS = ["Sarabun", "TH Sarabun New", "Tahoma", "Arial", "Times New Roman", "Courier New"];
+const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 36, 48, 72];
+const COLORS = ["000000", "444444", "808080", "BFBFBF", "D9D9D9", "FFFFFF", "C00000", "FF0000", "FFC000", "FFFF00", "92D050", "00B050", "00B0F0", "0070C0", "002060", "7030A0", "F4B6B6", "FCE4D6", "FFF2CC", "E2EFDA", "DDEBF7", "E4D7F2", "107C41", "1F4E79"];
+const PALETTE = ["#4472C4", "#ED7D31", "#A5A5A5", "#FFC000", "#5B9BD5", "#70AD47", "#264478", "#9E480E"];
+const NFS = [["general", "ทั่วไป"], ["number2", "ตัวเลข"], ["comma", "คั่นหลักพัน"], ["baht", "สกุลเงิน ฿"], ["date", "วันที่แบบสั้น"], ["datelong", "วันที่แบบยาว"], ["time", "เวลา"], ["percent", "เปอร์เซ็นต์"], ["thai", "เลขไทย"], ["thai2", "เลขไทย ทศนิยม"], ["text", "ข้อความ"]];
+const blankSheet = name => ({ name, cells: {}, cw: {}, rh: {}, merges: [], fr: 0, fc: 0, cf: [], dv: [], objs: [] });
+const blank = () => ({ sheets: [blankSheet("Sheet1")], active: 0, page: {} });
+/* ข้อมูลจากคลาวด์หรือไฟล์สำรอง: เติมส่วนที่ขาด และตัดค่าที่ใช้ไม่ได้ */
+function fix(d) {
+  if (!d || !Array.isArray(d.sheets) || !d.sheets.length) return blank();
+  d.sheets = d.sheets.slice(0, 50).map((s, i) => ({ ...blankSheet("Sheet" + (i + 1)), ...s }));
+  for (const s of d.sheets) { s.name = String(s.name).slice(0, 31); s.objs = s.objs.filter(o => o && (o.type !== "img" || /^data:image\/(png|jpe?g|gif);base64,/.test(o.src))) }
+  d.active = Math.max(0, Math.min(d.sheets.length - 1, d.active | 0)); d.page = d.page || {};
+  return d;
+}
+
+let H = null, root, wb = blank(), eng, sel = { r: 0, c: 0, r2: 0, c2: 0 }, undo = [], redo = [], zoom = 1, clip = null, painter = null, editor = null, shut = true, pickedObj = null, extra = [0, 0], tabName = "home", view = { formulas: false, grid: true, fbar: true, heads: true };
+let grid, canvas, colHead, rowHead, corner, frz, nameBox, fxIn, ribbon, tabsBar, status, suggest;
+const S = () => wb.sheets[wb.active];
+const cellAt = (r, c) => S().cells[r + "," + c];
+const styleAt = (r, c) => (cellAt(r, c) || {}).s || {};
+const box = () => ({ r1: Math.min(sel.r, sel.r2), c1: Math.min(sel.c, sel.c2), r2: Math.max(sel.r, sel.r2), c2: Math.max(sel.c, sel.c2) });
+const inBox = (b, r, c) => r >= b.r1 && r <= b.r2 && c >= b.c1 && c <= b.c2;
+const each = (b, fn) => { for (let r = b.r1; r <= b.r2; r++) for (let c = b.c1; c <= b.c2; c++) fn(r, c) };
+const area = () => { const b = box(); return (b.r2 - b.r1 + 1) * (b.c2 - b.c1 + 1) };
+/* คำสั่งจัดรูปแบบบนทั้งคอลัมน์/แถว ทำเฉพาะส่วนที่มีข้อมูลและที่เห็น */
+const clamp = () => { const b = box(), [ur, uc] = X.used(S()); if ((b.r2 - b.r1 + 1) * (b.c2 - b.c1 + 1) > 20000) { b.r2 = Math.max(b.r1, Math.min(b.r2, Math.max(ur, 60) - 1)); b.c2 = Math.max(b.c1, Math.min(b.c2, Math.max(uc, 26) - 1)) } return b };
+const tidy = (r, c) => { const k = r + "," + c, x = S().cells[k]; if (x && (x.v === null || x.v === undefined) && (!x.s || !Object.keys(x.s).length) && !x.n && !x.link) delete S().cells[k] };
+const edit = (r, c) => S().cells[r + "," + c] || (S().cells[r + "," + c] = { v: null });
+
+/* ---------- บันทึก / เลิกทำ ---------- */
+const snapshot = () => JSON.stringify(wb);
+function commit() { eng = X.engine(wb); if (H && !shut) H.changed(clone(wb), text()) }
+function change(fn) { const before = snapshot(); if (fn() === false) return; if (snapshot() === before) return draw(); undo.push(before); if (undo.length > 80) undo.shift(); redo = []; commit(); draw() }
+function step(from, to) { stopEdit(true); if (!from.length) return; to.push(snapshot()); wb = JSON.parse(from.pop()); commit(); draw() }
+function text() {
+  const s = wb.sheets[0], e = X.engine(wb), [ur, uc] = X.used(s), out = [];
+  for (let r = 0; r < Math.min(ur, 200); r++) out.push(Array.from({ length: Math.min(uc, 12) }, (_, c) => X.format(e.value(0, r, c), ((s.cells[r + "," + c] || {}).s || {}).nf)).join("\t"));
+  return out.join("\n").slice(0, 20000);
+}
+const show = (r, c, sheet = wb.active) => {
+  const x = wb.sheets[sheet].cells[r + "," + c]; if (!x) return "";
+  if (view.formulas && typeof x.v === "string" && x.v[0] === "=" && !x.t) return x.v;
+  const st = x.s || {}; return st.nf === "text" ? String(x.v ?? "") : X.format(eng.value(sheet, r, c), st.nf, st.dec);
+};
+/* ข้อความในช่องแก้ไข */
+const source = (r, c) => {
+  const x = cellAt(r, c); if (!x || x.v === null || x.v === undefined) return "";
+  const nf = (x.s || {}).nf;
+  if (typeof x.v === "number") return nf && nf.startsWith("date") ? X.format(x.v, "date") : nf === "time" ? X.format(x.v, "time") : nf && nf.startsWith("percent") ? +(x.v * 100).toPrecision(12) + "%" : String(x.v);
+  if (typeof x.v === "boolean") return x.v ? "TRUE" : "FALSE";
+  return x.t && (x.v[0] === "=" || typeof X.parseInput(x.v).v !== "string") ? "'" + x.v : x.v;
+};
+function put(r, c, txt) {
+  const x = edit(r, c), st = x.s || {}, p = st.nf === "text" ? { v: txt === "" ? null : txt, t: 1 } : X.parseInput(txt);
+  x.v = p.v; if (p.t) x.t = 1; else delete x.t;
+  if (p.nf && !st.nf) x.s = { ...st, nf: p.nf };
+  tidy(r, c);
+}
+
+/* ---------- ขนาดและตำแหน่ง ---------- */
+const hiddenRows = () => {
+  const f = S().filter, out = new Set(); if (!f) return out;
+  for (let r = f.r1 + 1; r <= f.r2; r++) for (const c in f.off) if (f.off[c].includes(show(r, +c))) out.add(r);
+  return out;
+};
+let X0 = [0], Y0 = [0], nR = 100, nC = 26;
+function measure() {
+  const s = S(), [ur, uc] = X.used(s), hide = hiddenRows();
+  nR = Math.min(MAXR, Math.max(ur + 40, 100 + extra[0], sel.r2 + 20)); nC = Math.min(MAXC, Math.max(uc + 6, 26 + extra[1], sel.c2 + 4));
+  X0 = [0]; for (let c = 0; c < nC; c++) X0.push(X0[c] + Math.round((s.cw[c] ?? DW) * zoom));
+  Y0 = [0]; for (let r = 0; r < nR; r++) Y0.push(Y0[r] + (hide.has(r) ? 0 : Math.round((s.rh[r] ?? DH) * zoom)));
+}
+const find = (arr, v) => { let lo = 0, hi = arr.length - 2; while (lo < hi) { const m = lo + hi + 1 >> 1; if (arr[m] <= v) lo = m; else hi = m - 1 } return Math.max(0, lo) };
+const mergeAt = (r, c) => S().merges.find(m => r >= m[0] && r <= m[2] && c >= m[1] && c <= m[3]);
+
+/* ---------- รูปแบบตามเงื่อนไข ---------- */
+function cfStyles() {
+  const out = new Map(), add = (k, s) => out.set(k, { ...out.get(k), ...s });
+  for (const f of S().cf) {
+    const [r1, c1, r2, c2] = f.rg, list = [];
+    for (let r = r1; r <= Math.min(r2, r1 + MAXR); r++) for (let c = c1; c <= c2; c++) list.push([r + "," + c, eng.value(wb.active, r, c)]);
+    const ns = list.map(x => x[1]).filter(v => typeof v === "number"), min = Math.min(...ns), max = Math.max(...ns);
+    const count = new Map(); if (f.type === "dup") for (const [, v] of list) if (v !== null) count.set(v, (count.get(v) || 0) + 1);
+    const a = X.parseInput(f.a ?? "").v, b = X.parseInput(f.b ?? "").v;
+    for (const [k, v] of list) {
+      if (f.type === "scale" || f.type === "bar") {
+        if (typeof v !== "number") continue;
+        const t = max === min ? .5 : (v - min) / (max - min);
+        if (f.type === "bar") add(k, { bar: Math.round((max > 0 ? Math.max(0, v) / max : 0) * 100) });
+        else { const mix = (p, q) => Math.round(p + (q - p) * (t < .5 ? t * 2 : (t - .5) * 2)), lo = [248, 105, 107], mid = [255, 235, 132], hi = [99, 190, 123], [p, q] = t < .5 ? [lo, mid] : [mid, hi]; add(k, { bg: "#" + p.map((x, i) => mix(x, q[i]).toString(16).padStart(2, "0")).join("") }) }
+        continue;
+      }
+      if (v === null) continue;
+      const hit = f.type === "gt" ? typeof v === "number" && v > a : f.type === "lt" ? typeof v === "number" && v < a : f.type === "between" ? typeof v === "number" && v >= a && v <= b : f.type === "eq" ? String(v) === String(a) : f.type === "text" ? String(v).toLowerCase().includes(String(f.a).toLowerCase()) : f.type === "dup" && count.get(v) > 1;
+      if (hit) add(k, { bg: f.bg || "#FFC7CE", fc: f.fc || "#9C0006" });
+    }
+  }
+  return out;
+}
+
+/* ---------- วาดตาราง ---------- */
+let raf = 0, cfMap = new Map();
+const draw = () => { if (shut) return; measure(); cfMap = cfStyles(); paint(); syncBar() };
+function cellNode(r, c, m) {
+  const x = cellAt(r, c), st = { ...(x && x.s), ...cfMap.get(r + "," + c) }, r2 = m ? m[2] : r, c2 = m ? m[3] : c;
+  const w = X0[Math.min(c2 + 1, nC)] - X0[c], h = Y0[Math.min(r2 + 1, nR)] - Y0[r];
+  const n = E("div", { className: "xc" }); n.dataset.r = r; n.dataset.c = c;
+  const css = n.style; css.left = X0[c] + "px"; css.top = Y0[r] + "px"; css.width = w + "px"; css.height = h + "px";
+  if (!h) css.display = "none";
+  const raw = x && x.v, value = x ? eng.value(wb.active, r, c) : null;
+  const t = x ? show(r, c) : "";
+  const span = E("span", { textContent: t });
+  if (st.bar !== undefined) n.append(E("i", { className: "xbar", style: "width:" + st.bar + "%" }));
+  n.append(span);
+  if (st.b) css.fontWeight = 700; if (st.i) css.fontStyle = "italic";
+  if (st.u || st.st || x && x.link) css.textDecoration = [(st.u || x && x.link) && "underline", st.st && "line-through"].filter(Boolean).join(" ");
+  css.fontSize = (st.sz || 11) * 1.25 * zoom + "px"; if (st.ff) css.fontFamily = '"' + st.ff + '",Sarabun,sans-serif';
+  if (st.fc) css.color = st.fc; else if (x && x.link) css.color = "#0563c1";
+  if (st.bg) css.backgroundColor = st.bg; else if (m) css.backgroundColor = "#fff";
+  const al = st.al || (X.isErr(value) || typeof value === "boolean" ? "center" : typeof value === "number" && st.nf !== "text" && !(view.formulas && typeof raw === "string") ? "right" : "left");
+  css.justifyContent = al === "center" ? "center" : al === "right" ? "flex-end" : "flex-start"; css.textAlign = al;
+  css.alignItems = st.va === "top" ? "flex-start" : st.va === "middle" ? "center" : "flex-end";
+  if (st.wrap) span.className = "wrap";
+  else if (al === "left" && t && typeof value === "string" && !m) { let e = c + 1, extraW = 0; while (e < nC && e < c + 12 && !cellAt(r, e) && !mergeAt(r, e)) extraW += X0[e + 1] - X0[e], e++; if (extraW) { span.style.marginRight = -extraW + "px"; css.overflow = "visible"; css.zIndex = 1 } }
+  if (st.bd) { const line = "1px solid #222"; if (st.bd & 1) css.borderTop = line; if (st.bd & 2) css.borderRight = line; if (st.bd & 4) css.borderBottom = st.bd & 16 ? "3px double #222" : line; if (st.bd & 8) css.borderLeft = line }
+  if (x && x.n) n.classList.add("note"), n.title = x.n;
+  const f = S().filter; if (f && r === f.r1 && c >= f.c1 && c <= f.c2) { const b = E("button", { type: "button", className: "xfbtn", textContent: f.off[c] ? "▼" : "▾", ariaLabel: "กรองคอลัมน์ " + CN(c) }); b.dataset.filter = c; n.append(b) }
+  const dv = S().dv.find(d => inBox({ r1: d.rg[0], c1: d.rg[1], r2: d.rg[2], c2: d.rg[3] }, r, c));
+  if (dv && r === sel.r && c === sel.c) { const b = E("button", { type: "button", className: "xfbtn dv", textContent: "▾", ariaLabel: "เลือกจากรายการ" }); b.dataset.dv = 1; n.append(b) }
+  return n;
+}
+function cellsIn(r1, r2, c1, c2) {
+  const out = [], seen = new Set();
+  for (let r = r1; r <= r2; r++) { if (Y0[r + 1] === Y0[r]) continue; for (let c = c1; c <= c2; c++) {
+    const m = mergeAt(r, c);
+    if (m) { if (!seen.has(m)) seen.add(m), out.push(cellNode(m[0], m[1], m)) }
+    else if (S().cells[r + "," + c] || cfMap.has(r + "," + c) || S().filter && r === S().filter.r1 || r === sel.r && c === sel.c && S().dv.length) out.push(cellNode(r, c));
+  } }
+  return out;
+}
+/* เส้นตาราง + กรอบเลือก วาดเป็นเส้น ไม่สร้างกล่องให้ช่องว่าง */
+function lines(r1, r2, c1, c2) {
+  const out = []; if (!view.grid) return out;
+  for (let r = r1; r <= r2 + 1; r++) out.push(E("i", { className: "xl h", style: `top:${Y0[r] - 1}px;left:${X0[c1]}px;width:${X0[c2 + 1] - X0[c1]}px` }));
+  for (let c = c1; c <= c2 + 1; c++) out.push(E("i", { className: "xl v", style: `left:${X0[c] - 1}px;top:${Y0[r1]}px;height:${Y0[r2 + 1] - Y0[r1]}px` }));
+  return out;
+}
+function selNodes() {
+  let b = box(); const m = sel.r === sel.r2 && sel.c === sel.c2 && mergeAt(sel.r, sel.c); if (m) b = { r1: m[0], c1: m[1], r2: m[2], c2: m[3] };
+  const r2 = Math.min(b.r2, nR - 1), c2 = Math.min(b.c2, nC - 1), x = X0[b.c1], y = Y0[b.r1], w = X0[c2 + 1] - x, h = Y0[r2 + 1] - y;
+  const out = [E("i", { className: "xsel" + (area() > 1 && !m ? " many" : ""), style: `left:${x - 1}px;top:${y - 1}px;width:${w + 1}px;height:${h + 1}px` })];
+  if (b.r1 !== b.r2 || b.c1 !== b.c2) { const am = mergeAt(sel.r, sel.c); out.push(E("i", { className: "xact", style: `left:${X0[sel.c]}px;top:${Y0[sel.r]}px;width:${X0[(am ? am[3] : sel.c) + 1] - X0[sel.c]}px;height:${Y0[(am ? am[2] : sel.r) + 1] - Y0[sel.r]}px` })) }
+  const handle = E("i", { className: "xhandle", style: `left:${x + w - 4}px;top:${y + h - 4}px` }); out.push(handle);
+  return out;
+}
+function objNode(o) {
+  const n = E("div", { className: "xobj" + (pickedObj === o.id ? " on" : ""), style: `left:${o.x * zoom}px;top:${o.y * zoom}px;width:${o.w * zoom}px;height:${o.h * zoom}px` });
+  n.dataset.obj = o.id;
+  if (o.type === "img") n.append(E("img", { src: o.src, alt: "รูปภาพ", draggable: false }));
+  else n.innerHTML = chartSvg(o);
+  n.append(E("b", { className: "xgrip" }));
+  return n;
+}
+function paint() {
+  const vw = grid.clientWidth || 800, vh = grid.clientHeight || 500, sx = grid.scrollLeft, sy = grid.scrollTop, s = S();
+  const fr = Math.min(s.fr, nR - 1), fc = Math.min(s.fc, nC - 1);
+  const r1 = Math.max(fr, find(Y0, sy) - 4), r2 = Math.min(nR - 1, find(Y0, sy + vh) + 6), c1 = Math.max(fc, find(X0, sx) - 2), c2 = Math.min(nC - 1, find(X0, sx + vw) + 3);
+  canvas.style.width = X0[nC] + "px"; canvas.style.height = Y0[nR] + "px";
+  const keep = editor && editor.inCell ? editor.node : null;
+  canvas.replaceChildren(...lines(r1, r2, c1, c2), ...cellsIn(r1, r2, c1, c2), ...selNodes(), ...s.objs.map(objNode), ...(keep ? [keep] : []));
+  /* หัวคอลัมน์ / หัวแถว */
+  const b = box(), cols = [], rows = [];
+  const head = (i, isCol) => { const n = E("div", { className: "xh" + (isCol ? (i >= b.c1 && i <= b.c2 ? " on" : "") : (i >= b.r1 && i <= b.r2 ? " on" : "")), textContent: isCol ? CN(i) : i + 1 }); if (isCol) { n.style.left = (X0[i] - (i < fc ? 0 : sx)) + "px"; n.style.width = X0[i + 1] - X0[i] + "px"; n.dataset.col = i; if (i < fc) n.style.zIndex = 1 } else { n.style.top = (Y0[i] - (i < fr ? 0 : sy)) + "px"; n.style.height = Y0[i + 1] - Y0[i] + "px"; n.dataset.row = i; if (i < fr) n.style.zIndex = 1; if (Y0[i + 1] === Y0[i]) n.style.display = "none" } n.append(E("i", { className: isCol ? "xrz c" : "xrz r" })); return n };
+  for (let c = c1; c <= c2; c++) cols.push(head(c, true)); for (let c = 0; c < fc; c++) cols.push(head(c, true));
+  for (let r = r1; r <= r2; r++) rows.push(head(r, false)); for (let r = 0; r < fr; r++) rows.push(head(r, false));
+  colHead.replaceChildren(...cols); rowHead.replaceChildren(...rows);
+  /* ตรึงแนว */
+  const layers = [], layer = (w, h, dx, dy, a, bb, c, d, cls) => { const inner = E("div", { className: "xfin", style: `transform:translate(${-dx}px,${-dy}px)` }, ...lines(a, bb, c, d), ...cellsIn(a, bb, c, d), ...selNodes()); layers.push(E("div", { className: "xfz " + cls, style: `width:${w}px;height:${h}px` }, inner)) };
+  if (fr) layer(Math.min(vw, X0[nC]), Y0[fr], sx, 0, 0, fr - 1, c1, c2, "row");
+  if (fc) layer(X0[fc], Math.min(vh, Y0[nR]), 0, sy, r1, r2, 0, fc - 1, "col");
+  if (fr && fc) layer(X0[fc], Y0[fr], 0, 0, 0, fr - 1, 0, fc - 1, "both");
+  frz.replaceChildren(...layers);
+}
+function scrolled() {
+  if (grid.scrollTop + grid.clientHeight > Y0[nR] - 200 && nR < MAXR) extra[0] = nR + 60 - 100, measure();
+  if (grid.scrollLeft + grid.clientWidth > X0[nC] - 100 && nC < MAXC) extra[1] = nC + 8 - 26, measure();
+  cancelAnimationFrame(raf); raf = requestAnimationFrame(paint);
+}
+function reveal(r, c) {
+  measure(); const s = S(), left = X0[Math.min(s.fc, nC)], top = Y0[Math.min(s.fr, nR)];
+  if (c >= s.fc) { if (X0[c] - left < grid.scrollLeft) grid.scrollLeft = X0[c] - left; else if (X0[c + 1] > grid.scrollLeft + grid.clientWidth) grid.scrollLeft = X0[c + 1] - grid.clientWidth }
+  if (r >= s.fr) { if (Y0[r] - top < grid.scrollTop) grid.scrollTop = Y0[r] - top; else if (Y0[r + 1] > grid.scrollTop + grid.clientHeight) grid.scrollTop = Y0[r + 1] - grid.clientHeight }
+}
+function select(r, c, r2 = r, c2 = c, noScroll) {
+  r = Math.max(0, Math.min(MAXR - 1, r)); c = Math.max(0, Math.min(MAXC - 1, c));
+  sel = { r, c, r2: Math.max(0, Math.min(MAXR - 1, r2)), c2: Math.max(0, Math.min(MAXC - 1, c2)) }; pickedObj = null;
+  if (!noScroll) reveal(sel.r2, sel.c2);
+  draw();
+  if (painter) { const p = painter; painter = null; change(() => each(clamp(), (i, j) => { const x = edit(i, j), src = p[(i - box().r1) % p.length]; x.s = clone(src[(j - box().c1) % src.length]); tidy(i, j) })) }
+}
+function move(dr, dc, extend) {
+  if (extend) return select(sel.r, sel.c, sel.r2 + dr, sel.c2 + dc);
+  const m = mergeAt(sel.r, sel.c); let r = sel.r + dr, c = sel.c + dc;
+  if (m) { if (dr > 0) r = m[2] + 1; if (dc > 0) c = m[3] + 1 }
+  const hide = hiddenRows(); while (dr && hide.has(r)) r += dr;
+  const to = mergeAt(r, c); if (to) r = to[0], c = to[1];
+  select(r, c);
+}
+
+/* ---------- แก้ไขช่อง ---------- */
+function startEdit(initial, inCell = true) {
+  if (editor) return;
+  const r = sel.r, c = sel.c, value = initial === undefined ? source(r, c) : initial;
+  if (inCell) {
+    reveal(r, c);
+    const m = mergeAt(r, c), node = E("input", { type: "text", className: "xedit", value, autocomplete: "off", spellcheck: false, ariaLabel: "แก้ไขช่อง " + A(r, c), enterKeyHint: "done" });
+    node.style.left = X0[c] + "px"; node.style.top = Y0[r] + "px"; node.style.minWidth = X0[(m ? m[3] : c) + 1] - X0[c] + "px"; node.style.height = Math.max(26, Y0[(m ? m[2] : r) + 1] - Y0[r]) + "px";
+    editor = { r, c, node, inCell: true, sheet: wb.active };
+    canvas.append(node); node.focus({ preventScroll: true }); node.setSelectionRange(value.length, value.length);
+    node.oninput = () => { fxIn.value = node.value; suggestFor(node) };
+    node.onkeydown = editKey; node.onblur = () => setTimeout(() => { if (editor && editor.node === node && document.activeElement !== node && document.activeElement !== fxIn) stopEdit() }, 120);
+    fxIn.value = value;
+  } else editor = { r, c, node: fxIn, inCell: false, sheet: wb.active };
+  root.classList.add("editing");
+}
+const closeParens = v => { if (v[0] !== "=") return v; const t = v.replace(/"(?:[^"]|"")*"|'(?:[^']|'')*'/g, ""), n = t.split("(").length - t.split(")").length; return n > 0 ? v + ")".repeat(n) : v };
+function stopEdit(cancel) {
+  if (!editor) return;
+  const { r, c, node, inCell, sheet } = editor, value = closeParens(node.value);
+  editor = null; root.classList.remove("editing"); suggest.hidden = true;
+  if (inCell) node.remove(); else node.blur();
+  if (wb.active !== sheet) wb.active = sheet;
+  if (!cancel && value !== source(r, c)) {
+    const dv = S().dv.find(d => inBox({ r1: d.rg[0], c1: d.rg[1], r2: d.rg[2], c2: d.rg[3] }, r, c));
+    if (dv && value !== "" && !dv.list.includes(value)) { H.alert("ค่านี้ไม่อยู่ในรายการที่กำหนด: " + dv.list.join(", ")); return draw() }
+    change(() => put(r, c, value));
+  } else draw();
+}
+function editKey(e) {
+  e.stopPropagation();
+  if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); stopEdit(); move(e.shiftKey ? -1 : 1, 0) }
+  else if (e.key === "Tab") { e.preventDefault(); stopEdit(); move(0, e.shiftKey ? -1 : 1) }
+  else if (e.key === "Escape") { e.preventDefault(); stopEdit(true) }
+}
+/* ระหว่างพิมพ์สูตร แตะช่องอื่นเพื่อใส่การอ้างอิง */
+function pointing() {
+  if (!editor) return false;
+  const n = editor.node, v = n.value, at = n.selectionStart;
+  return v[0] === "=" && (editor.pick || /[=(,;+\-*/^&<>:]\s*$/.test(v.slice(0, at)));
+}
+function pointRef(r, c, r2 = r, c2 = c) {
+  const n = editor.node, ref = r === r2 && c === c2 ? A(r, c) : A(Math.min(r, r2), Math.min(c, c2)) + ":" + A(Math.max(r, r2), Math.max(c, c2));
+  const from = editor.pick ? editor.pick[0] : n.selectionStart, to = editor.pick ? editor.pick[1] : n.selectionEnd;
+  const pre = wb.active !== editor.sheet ? "'" + S().name.replace(/'/g, "''") + "'!" : "";
+  n.value = n.value.slice(0, from) + pre + ref + n.value.slice(to); editor.pick = [from, from + pre.length + ref.length];
+  n.focus({ preventScroll: true }); n.setSelectionRange(editor.pick[1], editor.pick[1]); fxIn.value = n.value;
+}
+function suggestFor(n) {
+  if (editor) editor.pick = null;
+  const m = /(?:^=|[=(,;+\-*/&])([A-Za-z.]{1,})$/.exec(n.value.slice(0, n.selectionStart));
+  const list = n.value[0] === "=" && m ? X.FN_NAMES.filter(f => f.startsWith(m[1].toUpperCase())).slice(0, 6) : [];
+  suggest.hidden = !list.length;
+  suggest.replaceChildren(...list.map(f => E("button", { type: "button", textContent: f, onpointerdown: e => e.preventDefault(), onclick: () => { const at = n.selectionStart; n.value = n.value.slice(0, at - m[1].length) + f + "(" + n.value.slice(at); const p = at - m[1].length + f.length + 1; n.focus(); n.setSelectionRange(p, p); fxIn.value = n.value; suggest.hidden = true } })));
+}
+
+/* ---------- ตัวชี้: เลือก ลาก ปรับขนาด ย้ายกราฟ ---------- */
+let lastTap = { t: 0 };
+function hit(e) {
+  const rect = grid.getBoundingClientRect(), s = S();
+  let x = e.clientX - rect.left, y = e.clientY - rect.top;
+  if (x >= X0[Math.min(s.fc, nC)]) x += grid.scrollLeft;
+  if (y >= Y0[Math.min(s.fr, nR)]) y += grid.scrollTop;
+  return [find(Y0, Math.max(0, y)), find(X0, Math.max(0, x))];
+}
+function drag(e, move_, up) {
+  const id = e.pointerId;
+  const mm = ev => { if (ev.pointerId === id) move_(ev) };
+  const uu = ev => { if (ev.pointerId !== id) return; removeEventListener("pointermove", mm); removeEventListener("pointerup", uu); removeEventListener("pointercancel", uu); if (up) up(ev) };
+  addEventListener("pointermove", mm); addEventListener("pointerup", uu); addEventListener("pointercancel", uu);
+}
+function gridDown(e) {
+  if (e.target.closest(".xedit,.xfbtn")) return;
+  const o = e.target.closest(".xobj");
+  if (o) return objDown(e, o);
+  if (e.target.classList.contains("xhandle")) {
+    e.preventDefault(); const fill = e.pointerType === "mouse", start = box();
+    let to = null;
+    return drag(e, ev => { const [r, c] = hit(ev); to = [r, c]; sel = fill ? { r: start.r1, c: start.c1, r2: Math.max(start.r2, r), c2: Math.abs(r - start.r2) >= Math.abs(c - start.c2) ? start.c2 : Math.max(start.c2, c) } : { ...sel, r2: r, c2: c }; if (fill && Math.abs(r - start.r2) < Math.abs(c - start.c2)) sel.r2 = start.r2; draw() }, () => { if (fill && to) fillRange(start, box()) });
+  }
+  if (e.pointerType !== "mouse" || e.button) return;
+  const [r, c] = hit(e);
+  if (pointing()) { e.preventDefault(); editor.pick = null; pointRef(r, c); return drag(e, ev => { const [r2, c2] = hit(ev); pointRef(r, c, r2, c2) }) }
+  if (editor) stopEdit();
+  e.preventDefault();
+  if (e.shiftKey) return select(sel.r, sel.c, r, c);
+  tapCell(r, c);
+  drag(e, ev => { const [r2, c2] = hit(ev); if (r2 !== sel.r2 || c2 !== sel.c2) select(sel.r, sel.c, r2, c2) });
+}
+function tapCell(r, c) {
+  const m = mergeAt(r, c); if (m) r = m[0], c = m[1];
+  const now = Date.now(), twice = lastTap.r === r && lastTap.c === c && now - lastTap.t < 500;
+  lastTap = { r, c, t: twice ? 0 : now };
+  select(r, c, r, c, true);
+  if (twice) startEdit();
+}
+function gridClick(e) {
+  const f = e.target.closest(".xfbtn");
+  if (f) return f.dataset.dv ? dvMenu(f) : filterMenu(+f.dataset.filter, f);
+  if (e.pointerType === "mouse" || e.target.closest(".xedit,.xobj,.xhandle")) return;
+  const [r, c] = hit(e);
+  if (pointing()) { editor.pick = null; return pointRef(r, c) }
+  if (editor) stopEdit();
+  tapCell(r, c);
+}
+function objDown(e, node) {
+  e.preventDefault(); stopEdit();
+  const o = S().objs.find(x => x.id === node.dataset.obj); if (!o) return;
+  const resize = e.target.classList.contains("xgrip"), sx = e.clientX, sy = e.clientY, a = { ...o }, before = snapshot();
+  pickedObj = o.id; $$o().forEach(n => n.classList.toggle("on", n.dataset.obj === o.id));
+  let moved = false;
+  drag(e, ev => { const dx = (ev.clientX - sx) / zoom, dy = (ev.clientY - sy) / zoom; if (Math.abs(dx) + Math.abs(dy) > 3) moved = true; if (!moved) return; if (resize) o.w = Math.max(120, a.w + dx), o.h = Math.max(80, a.h + dy); else o.x = Math.max(0, a.x + dx), o.y = Math.max(0, a.y + dy); paint() },
+    () => { if (moved) undo.push(before), redo = [], commit(), draw(); else objMenu(o, canvas.querySelector('[data-obj="' + o.id + '"]')) });
+}
+const $$o = () => [...canvas.querySelectorAll(".xobj")];
+function headDown(e, isCol) {
+  const n = e.target.closest(".xh"); if (!n) return; e.preventDefault(); stopEdit();
+  const i = +(isCol ? n.dataset.col : n.dataset.row);
+  if (e.target.classList.contains("xrz")) {
+    const start = isCol ? e.clientX : e.clientY, size = isCol ? S().cw[i] ?? DW : S().rh[i] ?? DH, before = snapshot();
+    let moved = false;
+    return drag(e, ev => { const v = Math.max(isCol ? 24 : 16, Math.round(size + ((isCol ? ev.clientX : ev.clientY) - start) / zoom)); if (v !== size) moved = true; (isCol ? S().cw : S().rh)[i] = v; draw() }, () => { if (moved) undo.push(before), redo = [], commit() });
+  }
+  const pickTo = j => isCol ? select(0, sel.c, MAXR - 1, j, true) : select(sel.r, 0, j, MAXC - 1, true);
+  const b = box(), already = isCol ? b.c1 <= i && b.c2 >= i && b.r2 === MAXR - 1 : b.r1 <= i && b.r2 >= i && b.c2 === MAXC - 1;
+  if (e.button === 2 || already) return headMenu(isCol, n);
+  if (e.shiftKey) return pickTo(i);
+  if (isCol) select(0, i, MAXR - 1, i, true); else select(i, 0, i, MAXC - 1, true);
+  if (e.pointerType === "mouse") drag(e, ev => { const [r, c] = hit(ev); pickTo(isCol ? c : r) });
+}
+
+/* ---------- แถว คอลัมน์ ---------- */
+function reshape(axis, at, n) {
+  const key = axis === "row" ? 0 : 1, sheet = S(), name = sheet.name, cells = {};
+  for (const s of wb.sheets) for (const k in s.cells) { const x = s.cells[k]; if (typeof x.v === "string" && !x.t) x.v = X.restructure(x.v, axis, at, n, name, s.name) }
+  for (const k in sheet.cells) { const p = k.split(",").map(Number); if (p[key] >= at) { if (n < 0 && p[key] < at - n) continue; p[key] += n } cells[p.join(",")] = sheet.cells[k] }
+  sheet.cells = cells;
+  const sizes = axis === "row" ? "rh" : "cw", next = {};
+  for (const k in sheet[sizes]) { let i = +k; if (i >= at) { if (n < 0 && i < at - n) continue; i += n } next[i] = sheet[sizes][k] }
+  sheet[sizes] = next;
+  const span = rg => { const a = X.spanShift(rg[key], rg[key + 2], at, n); if (!a) return null; const out = [...rg]; out[key] = a[0]; out[key + 2] = a[1]; return out };
+  sheet.merges = sheet.merges.map(span).filter(m => m && (m[0] !== m[2] || m[1] !== m[3]));
+  for (const k of ["cf", "dv"]) sheet[k] = sheet[k].map(f => ({ ...f, rg: span(f.rg) })).filter(f => f.rg);
+  if (sheet.filter) { const f = sheet.filter, g = span([f.r1, f.c1, f.r2, f.c2]); sheet.filter = g ? { r1: g[0], c1: g[1], r2: g[2], c2: g[3], off: {} } : null }
+}
+const insertRows = () => change(() => { const b = box(); reshape("row", b.r1, Math.min(500, b.r2 - b.r1 + 1)) });
+const insertCols = () => change(() => { const b = box(); reshape("col", b.c1, Math.min(50, b.c2 - b.c1 + 1)) });
+const deleteRows = () => change(() => { const b = box(); reshape("row", b.r1, -(b.r2 - b.r1 + 1)); sel.r2 = sel.r = b.r1 });
+const deleteCols = () => change(() => { const b = box(); reshape("col", b.c1, -(b.c2 - b.c1 + 1)); sel.c2 = sel.c = b.c1 });
+function autofit(cols) {
+  const g = document.createElement("canvas").getContext("2d"), [ur, uc] = X.used(S()), b = box();
+  change(() => { for (let c = b.c1; c <= Math.min(b.c2, Math.max(uc - 1, b.c1)); c++) { if (!cols) break; let w = 40; for (let r = 0; r < ur; r++) { if (mergeAt(r, c)) continue; const st = styleAt(r, c), t = show(r, c); if (!t) continue; g.font = (st.b ? "bold " : "") + (st.sz || 11) * 1.25 + "px " + (st.ff || "Sarabun") + ",sans-serif"; w = Math.max(w, g.measureText(t).width + 14) } S().cw[c] = Math.min(600, Math.ceil(w)) }
+    if (!cols) for (let r = b.r1; r <= Math.min(b.r2, ur); r++) { let h = DH; for (let c = 0; c < uc; c++) { const st = styleAt(r, c); h = Math.max(h, Math.ceil((st.sz || 11) * 1.9)); if (st.wrap) { g.font = (st.sz || 11) * 1.25 + "px Sarabun,sans-serif"; const n = String(show(r, c)).split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(g.measureText(l).width / ((S().cw[c] ?? DW) - 8))), 0); h = Math.max(h, Math.ceil(n * (st.sz || 11) * 1.75 + 4)) } } S().rh[r] = h } });
+}
+function sizeDialog(isCol) {
+  const b = box(), now = isCol ? S().cw[b.c1] ?? DW : S().rh[b.r1] ?? DH;
+  H.dialog(isCol ? "ความกว้างคอลัมน์ (พิกเซล)" : "ความสูงแถว (พิกเซล)", [["v", "ขนาด", String(now)]], [["ยกเลิก", null], ["ตกลง", v => { const n = +v.v; if (n >= 0 && n <= 1000) change(() => { for (let i = isCol ? b.c1 : b.r1; i <= Math.min(isCol ? b.c2 : b.r2, (isCol ? b.c1 : b.r1) + 1000); i++) (isCol ? S().cw : S().rh)[i] = n }) }, true]]);
+}
+const unhide = isCol => change(() => { const m = isCol ? S().cw : S().rh; for (const k in m) if (!m[k]) delete m[k] });
+function headMenu(isCol, anchor) {
+  H.menu("xhead", [{ t: "ตัด", go: () => copy(true) }, { t: "คัดลอก", go: () => copy() }, { t: "วาง", go: pasteButton }, "-",
+    { t: isCol ? "แทรกคอลัมน์" : "แทรกแถว", go: isCol ? insertCols : insertRows }, { t: isCol ? "ลบคอลัมน์" : "ลบแถว", go: isCol ? deleteCols : deleteRows }, { t: "ล้างเนื้อหา", go: () => clear("v") }, "-",
+    { t: isCol ? "ความกว้างคอลัมน์…" : "ความสูงแถว…", go: () => sizeDialog(isCol) }, { t: "ปรับพอดีอัตโนมัติ", go: () => autofit(isCol) }, { t: "ซ่อน", go: () => change(() => { const b = box(); for (let i = isCol ? b.c1 : b.r1; i <= (isCol ? b.c2 : b.r2); i++) (isCol ? S().cw : S().rh)[i] = 0 }) }, { t: "ยกเลิกการซ่อนทั้งหมด", go: () => unhide(isCol) }], anchor);
+}
+
+/* ---------- คลิปบอร์ด ---------- */
+function grab() {
+  const b = clamp(), cells = [], txt = [];
+  for (let r = b.r1; r <= b.r2; r++) { const row = [], line = []; for (let c = b.c1; c <= b.c2; c++) { const x = cellAt(r, c); row.push(x ? clone(x) : null); line.push(show(r, c).replace(/[\t\n]/g, " ")) } cells.push(row); txt.push(line.join("\t")) }
+  return { cells, b, sheet: wb.active, text: txt.join("\n"), values: cells.map((row, i) => row.map((x, j) => x ? eng.value(wb.active, b.r1 + i, b.c1 + j) : null)) };
+}
+function copy(cut) { stopEdit(); clip = { ...grab(), cut: !!cut }; navigator.clipboard?.writeText(clip.text).catch(() => {}); root.classList.add("copied"); H.toast(cut ? "ตัดแล้ว เลือกปลายทางแล้ววาง" : "คัดลอกแล้ว") }
+function paste(txt, mode) {
+  const internal = clip && (txt === undefined || txt.replace(/\r/g, "").replace(/\n$/, "") === clip.text);
+  const b = box();
+  if (!internal) {
+    if (!txt) return;
+    const rows = txt.replace(/\r/g, "").replace(/\n$/, "").split("\n").map(l => l.split("\t"));
+    change(() => rows.slice(0, MAXR).forEach((row, i) => row.slice(0, MAXC).forEach((v, j) => put(b.r1 + i, b.c1 + j, v))));
+    return select(b.r1, b.c1, b.r1 + rows.length - 1, b.c1 + Math.max(...rows.map(r => r.length)) - 1);
+  }
+  const cp = clip, h = cp.cells.length, w = cp.cells[0].length;
+  const tile = (n, size) => size > n && size % n === 0 ? size / n : 1;
+  const th = mode === "transpose" ? 1 : tile(h, b.r2 - b.r1 + 1), tw = mode === "transpose" ? 1 : tile(w, b.c2 - b.c1 + 1);
+  change(() => {
+    if (cp.cut) { const s = wb.sheets[cp.sheet]; if (s) for (let r = cp.b.r1; r <= cp.b.r2; r++) for (let c = cp.b.c1; c <= cp.b.c2; c++) delete s.cells[r + "," + c] }
+    for (let i = 0; i < h * th; i++) for (let j = 0; j < w * tw; j++) {
+      const src = cp.cells[i % h][j % w], r = b.r1 + (mode === "transpose" ? j : i), c = b.c1 + (mode === "transpose" ? i : j);
+      if (mode === "format") { const x = edit(r, c); x.s = clone(src?.s || {}); tidy(r, c); continue }
+      if (mode === "value") { const x = edit(r, c), v = cp.values[i % h][j % w]; x.v = X.isErr(v) ? v.e : v; if (typeof v === "string") x.t = 1; else delete x.t; tidy(r, c); continue }
+      if (!src) { delete S().cells[r + "," + c]; continue }
+      const x = clone(src);
+      if (!cp.cut && typeof x.v === "string" && !x.t) x.v = X.shift(x.v, r - (cp.b.r1 + i % h), c - (cp.b.c1 + j % w));
+      S().cells[r + "," + c] = x;
+    }
+  });
+  if (cp.cut) clip = null, root.classList.remove("copied");
+  select(b.r1, b.c1, b.r1 + (mode === "transpose" ? w : h * th) - 1, b.c1 + (mode === "transpose" ? h : w * tw) - 1);
+}
+async function pasteButton() {
+  let t; try { t = await navigator.clipboard.readText() } catch (e) { if (!clip) return H.alert("เบราว์เซอร์ไม่ให้อ่านคลิปบอร์ดจากปุ่ม ให้แตะสองครั้งที่ช่อง แล้วแตะค้างเลือก วาง") }
+  paste(t || undefined);
+}
+function clear(what) {
+  change(() => {
+    const b = clamp();
+    each(b, (r, c) => { const x = cellAt(r, c); if (!x) return; if (what === "v" || what === "all") x.v = null, delete x.t; if (what === "s" || what === "all") delete x.s; if (what === "all") delete x.n, delete x.link; tidy(r, c) });
+    if (what === "all" || what === "s") { const s = S(), keep = m => m[2] < b.r1 || m[0] > b.r2 || m[3] < b.c1 || m[1] > b.c2; s.cf = s.cf.filter(f => keep(f.rg)); s.merges = s.merges.filter(keep); if (what === "all") s.dv = s.dv.filter(f => keep(f.rg)) }
+  });
+}
+/* เติมอัตโนมัติ: ตัวเลขต่อเนื่อง วัน เดือน และสูตร */
+const SERIES = [["จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์", "อาทิตย์"], ["จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส.", "อา."], ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"], ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."], ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]];
+function fillRange(src, dst, series = true) {
+  const down = dst.r2 > src.r2;
+  if (!down && dst.c2 <= src.c2) return;
+  change(() => {
+    const lanes = down ? [src.c1, src.c2] : [src.r1, src.r2], len = down ? src.r2 - src.r1 + 1 : src.c2 - src.c1 + 1, end = down ? Math.min(dst.r2, src.r1 + MAXR - 1) : dst.c2;
+    for (let k = lanes[0]; k <= lanes[1]; k++) {
+      const at = i => down ? [src.r1 + i, k] : [k, src.c1 + i], base = Array.from({ length: len }, (_, i) => cellAt(...at(i)));
+      const ns = base.map(x => x && typeof x.v === "number" ? x.v : null), allNum = series && ns.every(v => v !== null) && len > 1;
+      const list = series && base.every(x => x && typeof x.v === "string") && SERIES.find(l => base.every(x => l.includes(x.v)));
+      const tail = series && len === 1 && base[0] && typeof base[0].v === "string" && base[0].v[0] !== "=" && /^(.*?)(\d+)$/.exec(base[0].v);
+      const step = allNum ? (ns[len - 1] - ns[0]) / (len - 1) : 0;
+      for (let i = len; i <= end - (down ? src.r1 : src.c1); i++) {
+        const from = base[i % len], [r, c] = at(i);
+        if (!from) { delete S().cells[r + "," + c]; continue }
+        const x = clone(from);
+        if (allNum) x.v = +(ns[0] + step * i).toPrecision(12);
+        else if (list) x.v = list[(list.indexOf(base[len - 1].v) + i - len + 1) % list.length];
+        else if (tail) x.v = tail[1] + String(+tail[2] + i).padStart(tail[2].length, "0");
+        else if (typeof x.v === "string" && !x.t) x.v = X.shift(x.v, down ? i - i % len : 0, down ? 0 : i - i % len);
+        S().cells[r + "," + c] = x;
+      }
+    }
+  });
+  select(dst.r1, dst.c1, dst.r2, dst.c2, true);
+}
+const fillDir = down => { const b = box(); if (down ? b.r2 === b.r1 : b.c2 === b.c1) { if (down ? !b.r1 : !b.c1) return; return fillRange({ r1: b.r1 - (down ? 1 : 0), c1: b.c1 - (down ? 0 : 1), r2: down ? b.r1 - 1 : b.r2, c2: down ? b.c2 : b.c1 - 1 }, b, false) } fillRange({ ...b, r2: down ? b.r1 : b.r2, c2: down ? b.c2 : b.c1 }, b, false) };
+function fillSeries() { const b = box(), down = b.r2 - b.r1 >= b.c2 - b.c1; let n = 0; while (n < (down ? b.r2 - b.r1 : b.c2 - b.c1) && cellAt(down ? b.r1 + n + 1 : b.r1, down ? b.c1 : b.c1 + n + 1)) n++; const src = { ...b, r2: down ? b.r1 + n : b.r2, c2: down ? b.c2 : b.c1 + n }; if (!cellAt(b.r1, b.c1)) return H.alert("พิมพ์ค่าเริ่มต้น เลือกช่วงที่จะเติม แล้วสั่งอีกครั้ง"); if (n === 0 && typeof cellAt(b.r1, b.c1).v === "number") change(() => { const first = cellAt(b.r1, b.c1); for (let i = 1; i <= (down ? b.r2 - b.r1 : b.c2 - b.c1); i++) S().cells[(down ? b.r1 + i : b.r1) + "," + (down ? b.c1 : b.c1 + i)] = { ...clone(first), v: first.v + i } }); else fillRange(src, b) }
+
+/* ---------- จัดรูปแบบ ---------- */
+const fmt = patch => change(() => each(clamp(), (r, c) => { const x = edit(r, c), s = { ...x.s, ...patch }; for (const k in s) if (s[k] === undefined || s[k] === "" || s[k] === false) delete s[k]; x.s = s; if (!Object.keys(s).length) delete x.s; tidy(r, c) }));
+const toggle = k => fmt({ [k]: !styleAt(sel.r, sel.c)[k] });
+function numberFormat(nf) {
+  change(() => each(clamp(), (r, c) => { const x = edit(r, c), s = { ...x.s }; delete s.dec; if (nf === "general") delete s.nf; else s.nf = nf; x.s = s; if (nf === "text" && typeof x.v === "number") x.v = String(x.v), x.t = 1; else if (nf !== "text" && x.t && typeof x.v === "string") { const p = X.parseInput(x.v); if (typeof p.v === "number") x.v = p.v, delete x.t } if (!Object.keys(s).length) delete x.s; tidy(r, c) }));
+}
+function decimals(d) {
+  change(() => each(clamp(), (r, c) => { const v = cellAt(r, c) && eng.value(wb.active, r, c); if (typeof v !== "number") return; const x = edit(r, c), st = x.s || {}, now = st.dec ?? (show(r, c).split(".")[1] || "").replace(/[^\d๐-๙]/g, "").length; x.s = { ...st, dec: Math.max(0, Math.min(10, now + d)) } }));
+}
+function borders(kind) {
+  change(() => { const b = clamp(); each(b, (r, c) => { const x = edit(r, c), s = { ...x.s }; let bd = s.bd || 0; if (kind === "none") bd = 0; else if (kind === "all") bd = 15; else { if ((kind === "out" || kind === "top") && r === b.r1) bd |= 1; if ((kind === "out" || kind === "right") && c === b.c2) bd |= 2; if ((kind === "out" || kind === "bottom" || kind === "double") && r === b.r2) bd |= kind === "double" ? 20 : 4; if ((kind === "out" || kind === "left") && c === b.c1) bd |= 8 } if (bd) s.bd = bd; else delete s.bd; x.s = s; if (!Object.keys(s).length) delete x.s; tidy(r, c) }) });
+}
+function merge(center, across) {
+  const b = clamp(), s = S(), hits = s.merges.filter(m => !(m[2] < b.r1 || m[0] > b.r2 || m[3] < b.c1 || m[1] > b.c2));
+  if (center === false || hits.length && center === "toggle") return change(() => { s.merges = s.merges.filter(m => !hits.includes(m)) });
+  if (area() < 2 || across && b.c1 === b.c2) return H.toast("เลือกตั้งแต่สองช่องก่อน");
+  change(() => {
+    s.merges = s.merges.filter(m => !hits.includes(m));
+    for (const [r1, r2] of across ? Array.from({ length: b.r2 - b.r1 + 1 }, (_, i) => [b.r1 + i, b.r1 + i]) : [[b.r1, b.r2]]) {
+      const filled = []; for (let r = r1; r <= r2; r++) for (let c = b.c1; c <= b.c2; c++) if (cellAt(r, c)?.v != null) filled.push(cellAt(r, c));
+      const first = filled[0] && clone(filled[0]);
+      for (let r = r1; r <= r2; r++) for (let c = b.c1; c <= b.c2; c++) if (r !== r1 || c !== b.c1) { const x = cellAt(r, c); if (x) x.v = null, tidy(r, c) }
+      if (first) S().cells[r1 + "," + b.c1] = first;
+      if (center) { const x = edit(r1, b.c1); x.s = { ...x.s, al: "center", va: "middle" } }
+      s.merges.push([r1, b.c1, r2, b.c2]);
+    }
+  });
+}
+const region = () => {
+  /* ช่วงข้อมูลติดกันรอบช่องที่เลือก */
+  const b = box(); if (b.r1 !== b.r2 || b.c1 !== b.c2) return clamp();
+  const has = (r, c) => cellAt(r, c)?.v != null; let { r1, c1, r2, c2 } = b, grew = true;
+  while (grew) { grew = false;
+    const row = r => { for (let c = Math.max(0, c1 - 1); c <= c2 + 1; c++) if (has(r, c)) return true }, col = c => { for (let r = Math.max(0, r1 - 1); r <= r2 + 1; r++) if (has(r, c)) return true };
+    if (r1 && row(r1 - 1)) r1--, grew = true; if (row(r2 + 1)) r2++, grew = true; if (c1 && col(c1 - 1)) c1--, grew = true; if (col(c2 + 1)) c2++, grew = true }
+  return { r1, c1, r2, c2 };
+};
+function tableStyle(head, band) {
+  const b = region();
+  change(() => { each(b, (r, c) => { const x = edit(r, c), s = { ...x.s, bd: 15 }; delete s.bg; delete s.fc; if (r === b.r1) s.bg = head, s.fc = "#ffffff", s.b = true; else if ((r - b.r1) % 2 === 1) s.bg = band; x.s = s }); S().filter = { ...b, off: {} } });
+}
+const CELLSTYLES = [["ปกติ", {}], ["ดี", { bg: "#C6EFCE", fc: "#006100" }], ["แย่", { bg: "#FFC7CE", fc: "#9C0006" }], ["ปานกลาง", { bg: "#FFEB9C", fc: "#9C5700" }], ["หัวเรื่อง", { sz: 18, b: true, fc: "#1F4E79" }], ["หัวเรื่อง 1", { sz: 14, b: true, fc: "#1F4E79", bd: 4 }], ["ผลรวม", { b: true, bd: 21 }], ["หมายเหตุ", { bg: "#FFFFCC", bd: 15 }]];
+const cellStyle = s => change(() => each(clamp(), (r, c) => { const x = edit(r, c), keep = x.s && x.s.nf ? { nf: x.s.nf } : {}; x.s = { ...keep, ...s }; if (!Object.keys(x.s).length) delete x.s; tidy(r, c) }));
+
+/* ---------- ผลรวมอัตโนมัติ / ฟังก์ชัน ---------- */
+function autosum(fn = "SUM") {
+  const b = box(), isNum = (r, c) => typeof eng.value(wb.active, r, c) === "number";
+  if (b.r1 === b.r2 && b.c1 === b.c2) {
+    let r = b.r1 - 1; while (r >= 0 && !cellAt(r, b.c1)?.v && b.r1 - r < 3) r--;
+    if (r >= 0 && isNum(r, b.c1)) { let top = r; while (top > 0 && isNum(top - 1, b.c1)) top--; return startEdit(`=${fn}(${A(top, b.c1)}:${A(r, b.c1)})`) }
+    let c = b.c1 - 1; if (c >= 0 && isNum(b.r1, c)) { let left = c; while (left > 0 && isNum(b.r1, left - 1)) left--; return startEdit(`=${fn}(${A(b.r1, left)}:${A(b.r1, c)})`) }
+    return startEdit(`=${fn}(`);
+  }
+  const d = clamp();
+  change(() => { if (d.r1 === d.r2) return put(d.r1, d.c2 + 1, `=${fn}(${A(d.r1, d.c1)}:${A(d.r1, d.c2)})`); for (let c = d.c1; c <= d.c2; c++) { let any = false; for (let r = d.r1; r <= d.r2; r++) if (isNum(r, c)) any = true; if (any) put(d.r2 + 1, c, `=${fn}(${A(d.r1, c)}:${A(d.r2, c)})`) } });
+}
+const FUNCS = {
+  "คณิตศาสตร์": [["SUM", "ผลรวม", "ช่วง"], ["SUMIF", "ผลรวมตามเงื่อนไข", "ช่วง,เกณฑ์,ช่วงรวม"], ["SUMIFS", "ผลรวมหลายเงื่อนไข", "ช่วงรวม,ช่วง,เกณฑ์"], ["SUMPRODUCT", "ผลรวมของผลคูณ", "ช่วง,ช่วง"], ["PRODUCT", "ผลคูณ", "ช่วง"], ["ROUND", "ปัดเศษ", "ค่า,ตำแหน่ง"], ["ROUNDUP", "ปัดขึ้น", "ค่า,ตำแหน่ง"], ["ROUNDDOWN", "ปัดลง", "ค่า,ตำแหน่ง"], ["INT", "จำนวนเต็ม", "ค่า"], ["MOD", "เศษจากการหาร", "ตัวตั้ง,ตัวหาร"], ["ABS", "ค่าสัมบูรณ์", "ค่า"], ["SQRT", "รากที่สอง", "ค่า"], ["POWER", "ยกกำลัง", "ฐาน,กำลัง"], ["RANDBETWEEN", "สุ่มจำนวนเต็ม", "ต่ำสุด,สูงสุด"]],
+  "สถิติ": [["AVERAGE", "ค่าเฉลี่ย", "ช่วง"], ["AVERAGEIF", "ค่าเฉลี่ยตามเงื่อนไข", "ช่วง,เกณฑ์"], ["COUNT", "นับตัวเลข", "ช่วง"], ["COUNTA", "นับช่องที่มีค่า", "ช่วง"], ["COUNTBLANK", "นับช่องว่าง", "ช่วง"], ["COUNTIF", "นับตามเงื่อนไข", "ช่วง,เกณฑ์"], ["COUNTIFS", "นับหลายเงื่อนไข", "ช่วง,เกณฑ์"], ["MAX", "ค่าสูงสุด", "ช่วง"], ["MIN", "ค่าต่ำสุด", "ช่วง"], ["MEDIAN", "มัธยฐาน", "ช่วง"], ["MODE", "ฐานนิยม", "ช่วง"], ["STDEV", "ส่วนเบี่ยงเบนมาตรฐาน (ตัวอย่าง)", "ช่วง"], ["STDEVP", "ส่วนเบี่ยงเบนมาตรฐาน (ประชากร)", "ช่วง"], ["VAR", "ความแปรปรวน", "ช่วง"], ["RANK", "อันดับ", "ค่า,ช่วง"], ["LARGE", "ค่ามากลำดับที่", "ช่วง,ลำดับ"], ["SMALL", "ค่าน้อยลำดับที่", "ช่วง,ลำดับ"]],
+  "ตรรกะ": [["IF", "ถ้า…แล้ว", "เงื่อนไข,จริง,เท็จ"], ["IFS", "หลายเงื่อนไข", "เงื่อนไข,ค่า,เงื่อนไข,ค่า"], ["IFERROR", "ค่าเมื่อผิดพลาด", "ค่า,ค่าแทน"], ["AND", "จริงทุกข้อ", "เงื่อนไข,เงื่อนไข"], ["OR", "จริงบางข้อ", "เงื่อนไข,เงื่อนไข"], ["NOT", "กลับค่า", "เงื่อนไข"]],
+  "ข้อความ": [["CONCATENATE", "ต่อข้อความ", "ข้อความ,ข้อความ"], ["TEXTJOIN", "ต่อด้วยตัวคั่น", "ตัวคั่น,TRUE,ช่วง"], ["LEFT", "ตัดจากซ้าย", "ข้อความ,จำนวน"], ["RIGHT", "ตัดจากขวา", "ข้อความ,จำนวน"], ["MID", "ตัดกลาง", "ข้อความ,เริ่ม,จำนวน"], ["LEN", "ความยาว", "ข้อความ"], ["TRIM", "ตัดช่องว่างเกิน", "ข้อความ"], ["SUBSTITUTE", "แทนที่", "ข้อความ,เดิม,ใหม่"], ["TEXT", "จัดรูปแบบเป็นข้อความ", "ค่า,\"0.00\""], ["BAHTTEXT", "จำนวนเงินเป็นตัวอักษรไทย", "ค่า"], ["THAINUMSTRING", "เลขไทย", "ค่า"]],
+  "ค้นหา": [["VLOOKUP", "ค้นหาแนวตั้ง", "ค่า,ตาราง,คอลัมน์,FALSE"], ["HLOOKUP", "ค้นหาแนวนอน", "ค่า,ตาราง,แถว,FALSE"], ["XLOOKUP", "ค้นหาแล้วคืนค่า", "ค่า,ช่วงค้น,ช่วงคืน"], ["INDEX", "ค่าตามตำแหน่ง", "ช่วง,แถว,คอลัมน์"], ["MATCH", "หาตำแหน่ง", "ค่า,ช่วง,0"], ["CHOOSE", "เลือกตามลำดับ", "ลำดับ,ค่า1,ค่า2"]],
+  "วันที่": [["TODAY", "วันนี้", ""], ["NOW", "วันและเวลาตอนนี้", ""], ["DATE", "สร้างวันที่", "ปี,เดือน,วัน"], ["YEAR", "ปี (ค.ศ.)", "วันที่"], ["MONTH", "เดือน", "วันที่"], ["DAY", "วัน", "วันที่"], ["WEEKDAY", "วันในสัปดาห์", "วันที่"]],
+};
+const useFn = f => { if (editor) { const n = editor.node, at = n.selectionStart; n.value = (n.value || "=") + (n.value ? n.value.slice(0, 0) : "") + f + "("; n.focus() } else startEdit("=" + f + "("); if (editor) fxIn.value = editor.node.value };
+const fnMenu = (cat, anchor) => H.menu("xfn" + cat, [cat, ...FUNCS[cat].map(([f, d, a]) => ({ t: f, s: d + " (" + a + ")", go: () => useFn(f) }))], anchor);
+const fnDialog = () => H.dialog("แทรกฟังก์ชัน", [["f", "ฟังก์ชัน", "SUM", Object.values(FUNCS).flat().map(([f, d, a]) => [f, f + " — " + d + " (" + a + ")"])]], [["ยกเลิก", null], ["ตกลง", v => useFn(v.f), true]]);
+
+/* ---------- ข้อมูล: เรียง กรอง ---------- */
+function looksHeader(b) { if (b.r2 <= b.r1) return false; let texts = 0, diff = false; for (let c = b.c1; c <= b.c2; c++) { const a = eng.value(wb.active, b.r1, c), n = eng.value(wb.active, b.r1 + 1, c); if (typeof a === "string") texts++; else if (a !== null && a !== "") return false; if (typeof a === "string" && typeof n !== "string" && n !== null) diff = true } return texts > 0 && (diff || !!styleAt(b.r1, b.c1).b || !!S().filter) }
+function sortRows(keys, header, b = region()) {
+  const from = b.r1 + (header ? 1 : 0); if (from >= b.r2) return;
+  change(() => {
+    const rows = []; for (let r = from; r <= b.r2; r++) { const row = [], vals = []; for (let c = b.c1; c <= b.c2; c++) row.push(cellAt(r, c)), vals.push(eng.value(wb.active, r, c)); rows.push({ r, row, vals }) }
+    rows.sort((p, q) => { for (const [c, dir] of keys) { const a = p.vals[c - b.c1], z = q.vals[c - b.c1]; if (a === z) continue; if (a === null) return 1; if (z === null) return -1; const d = typeof a === "number" && typeof z === "number" ? a - z : typeof a === "number" ? -1 : typeof z === "number" ? 1 : String(a).localeCompare(String(z), "th", { numeric: true }); if (d) return d * dir } return p.r - q.r });
+    rows.forEach((x, i) => x.row.forEach((cell, j) => { const k = (from + i) + "," + (b.c1 + j); if (!cell) return delete S().cells[k]; const y = clone(cell); if (typeof y.v === "string" && !y.t) y.v = X.shift(y.v, from + i - x.r, 0); S().cells[k] = y }));
+  });
+}
+const quickSort = dir => { const b = region(), single = box().r1 === box().r2; sortRows([[single ? sel.c : b.c1, dir]], looksHeader(b), b) };
+function sortDialog() {
+  const b = region(), head = looksHeader(b), cols = Array.from({ length: b.c2 - b.c1 + 1 }, (_, i) => [String(b.c1 + i), "คอลัมน์ " + CN(b.c1 + i) + (head ? " · " + show(b.r1, b.c1 + i) : "")]), dirs = [["1", "น้อยไปมาก (ก→ฮ)"], ["-1", "มากไปน้อย (ฮ→ก)"]];
+  H.dialog("เรียงลำดับ", [["head", "แถวแรกเป็นหัวตาราง", head], ["a", "เรียงตาม", cols[0][0], cols], ["ad", "ลำดับ", "1", dirs], ["b", "แล้วตาม", "", [["", "—"], ...cols]], ["bd", "ลำดับ", "1", dirs]], [["ยกเลิก", null], ["ตกลง", v => sortRows([[+v.a, +v.ad], ...(v.b === "" ? [] : [[+v.b, +v.bd]])], v.head, b), true]]);
+}
+function toggleFilter() { change(() => { if (S().filter) S().filter = null; else { const b = region(); S().filter = { ...b, off: {} } } }) }
+function filterMenu(col, anchor) {
+  const f = S().filter; if (!f) return;
+  const values = [...new Set(Array.from({ length: f.r2 - f.r1 }, (_, i) => show(f.r1 + 1 + i, col)))].sort((a, b) => a.localeCompare(b, "th", { numeric: true }));
+  const off = new Set(f.off[col] || []);
+  const list = E("div", { className: "xflist" }, ...values.slice(0, 500).map(v => { const i = E("input", { type: "checkbox", checked: !off.has(v) }); i.dataset.v = v; return E("label", {}, i, v === "" ? "(ว่าง)" : v) }));
+  const apply = () => { const no = [...list.querySelectorAll("input")].filter(i => !i.checked).map(i => i.dataset.v); H.closeMenu(); change(() => { if (no.length) S().filter.off[col] = no; else delete S().filter.off[col] }) };
+  const btn = (t, go) => E("button", { type: "button", textContent: t, onclick: go });
+  H.menu("xfilter" + col, [{ t: "เรียงจากน้อยไปมาก", go: () => sortRows([[col, 1]], true, f) }, { t: "เรียงจากมากไปน้อย", go: () => sortRows([[col, -1]], true, f) }, "-",
+    E("div", { className: "xfbar" }, btn("เลือกทั้งหมด", () => list.querySelectorAll("input").forEach(i => i.checked = true)), btn("ไม่เลือกเลย", () => list.querySelectorAll("input").forEach(i => i.checked = false))), list, E("div", { className: "xfbar" }, btn("ตกลง", apply))], anchor);
+}
+function removeDup() {
+  const b = region(), head = looksHeader(b);
+  H.dialog("ลบรายการซ้ำ", [[null, "ช่วง " + A(b.r1, b.c1) + ":" + A(b.r2, b.c2)], ["head", "แถวแรกเป็นหัวตาราง", head]], [["ยกเลิก", null], ["ลบที่ซ้ำ", v => {
+    let gone = 0;
+    change(() => { const from = b.r1 + (v.head ? 1 : 0), seen = new Set(), keep = []; for (let r = from; r <= b.r2; r++) { const key = JSON.stringify(Array.from({ length: b.c2 - b.c1 + 1 }, (_, i) => show(r, b.c1 + i))); if (seen.has(key)) { gone++; continue } seen.add(key); keep.push([r, Array.from({ length: b.c2 - b.c1 + 1 }, (_, i) => cellAt(r, b.c1 + i))]) } for (let r = from; r <= b.r2; r++) for (let c = b.c1; c <= b.c2; c++) delete S().cells[r + "," + c]; keep.forEach(([r, row], i) => row.forEach((x, j) => { if (!x) return; const y = clone(x); if (typeof y.v === "string" && !y.t) y.v = X.shift(y.v, from + i - r, 0); S().cells[(from + i) + "," + (b.c1 + j)] = y })) });
+    H.alert(gone ? "ลบรายการซ้ำ " + gone + " แถว" : "ไม่พบรายการซ้ำ");
+  }, true]]);
+}
+function textToColumns() {
+  H.dialog("ข้อความเป็นคอลัมน์", [["sep", "ตัวคั่น", ",", [[",", "จุลภาค ,"], [" ", "ช่องว่าง"], ["\t", "แท็บ"], [";", "อัฒภาค ;"], ["-", "ขีด -"], ["/", "ทับ /"]]]], [["ยกเลิก", null], ["ตกลง", v => { const b = clamp(), sep = v.sep || " "; change(() => { for (let r = b.r1; r <= b.r2; r++) { const x = cellAt(r, b.c1); if (!x || typeof x.v !== "string" || x.v[0] === "=") continue; x.v.split(sep === " " ? /\s+/ : sep).forEach((p, i) => put(r, b.c1 + i, p)) } }) }, true]]);
+}
+function validation() {
+  const b = clamp(), now = S().dv.find(d => inBox({ r1: d.rg[0], c1: d.rg[1], r2: d.rg[2], c2: d.rg[3] }, sel.r, sel.c));
+  const drop = () => { S().dv = S().dv.filter(d => d.rg[2] < b.r1 || d.rg[0] > b.r2 || d.rg[3] < b.c1 || d.rg[1] > b.c2) };
+  H.dialog("การตรวจสอบข้อมูล: เลือกจากรายการ", [["list", "รายการ (คั่นด้วย ,)", now ? now.list.join(",") : ""]], [["ลบกฎ", () => change(drop)], ["ตกลง", v => { const list = v.list.split(",").map(x => x.trim()).filter(Boolean); if (!list.length) return; change(() => { drop(); S().dv.push({ rg: [b.r1, b.c1, b.r2, b.c2], list }) }) }, true]]);
+}
+function dvMenu(anchor) { const d = S().dv.find(d => inBox({ r1: d.rg[0], c1: d.rg[1], r2: d.rg[2], c2: d.rg[3] }, sel.r, sel.c)); if (d) H.menu("xdv", d.list.map(v => ({ t: v, go: () => change(() => put(sel.r, sel.c, v)) })), anchor) }
+
+/* ---------- การจัดรูปแบบตามเงื่อนไข ---------- */
+function cfAdd(type) {
+  const b = clamp(), rg = [b.r1, b.c1, b.r2, b.c2], add = f => change(() => { S().cf.push({ rg, type, ...f }) });
+  if (type === "scale" || type === "bar" || type === "dup") return add({});
+  const fields = type === "between" ? [["a", "ตั้งแต่", ""], ["b", "ถึง", ""]] : [["a", type === "text" ? "ข้อความที่มี" : "ค่า", ""]];
+  const colors = [["#FFC7CE|#9C0006", "พื้นแดงอ่อน"], ["#FFEB9C|#9C5700", "พื้นเหลือง"], ["#C6EFCE|#006100", "พื้นเขียว"]];
+  H.dialog("จัดรูปแบบเมื่อ" + { gt: "มากกว่า", lt: "น้อยกว่า", between: "อยู่ระหว่าง", eq: "เท่ากับ", text: "ข้อความมีคำ" }[type], [...fields, ["col", "รูปแบบ", colors[0][0], colors]], [["ยกเลิก", null], ["ตกลง", v => { if (v.a === "") return; const [bg, fc] = v.col.split("|"); add({ a: v.a, b: v.b, bg, fc }) }, true]]);
+}
+
+/* ---------- กราฟและรูป ---------- */
+function chartData(o) {
+  const s = wb.sheets.findIndex(x => x.name === o.sheet), at = s < 0 ? wb.active : s, [r1, c1, r2, c2] = o.rg, v = (r, c) => eng.value(at, r, c);
+  const headRow = typeof v(r1, c2) === "string" && r2 > r1, labelCol = c2 > c1 && typeof v(headRow ? r1 + 1 : r1, c1) !== "number";
+  const rows = []; for (let r = headRow ? r1 + 1 : r1; r <= Math.min(r2, r1 + 60); r++) rows.push(r);
+  const series = []; for (let c = labelCol ? c1 + 1 : c1; c <= Math.min(c2, c1 + 8); c++) series.push({ name: headRow ? String(v(r1, c) ?? "") : CN(c), values: rows.map(r => { const x = v(r, c); return typeof x === "number" ? x : 0 }) });
+  return { labels: rows.map((r, i) => labelCol ? String(v(r, c1) ?? "") : String(i + 1)), series };
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function chartSvg(o) {
+  const { labels, series } = chartData(o), W = Math.round(o.w), Ht = Math.round(o.h), pie = o.type === "pie", top = 30, bottom = 40, left = o.type === "bar" ? 80 : 46, right = 12, pw = W - left - right, ph = Ht - top - bottom;
+  let out = `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 ${W} ${Ht}" font-family="Sarabun,sans-serif" font-size="11" fill="#333"><rect width="${W}" height="${Ht}" fill="#fff"/><text x="${W / 2}" y="19" text-anchor="middle" font-size="14" font-weight="700">${esc(o.title)}</text>`;
+  const legend = names => { let x = 8; return names.map((n, i) => { const g = `<rect x="${x}" y="${Ht - 14}" width="9" height="9" fill="${PALETTE[i % 8]}"/><text x="${x + 13}" y="${Ht - 6}">${esc(n.slice(0, 16))}</text>`; x += 26 + Math.min(16, n.length) * 7; return g }).join("") };
+  if (pie) {
+    const vals = series[0]?.values.map(v => Math.max(0, v)) || [], sum = vals.reduce((a, b) => a + b, 0) || 1, cx = W / 2, cy = top + ph / 2, R = Math.max(10, Math.min(pw, ph) / 2);
+    let a = -Math.PI / 2;
+    vals.forEach((v, i) => { const e = a + v / sum * Math.PI * 2, p = t => (cx + R * Math.cos(t)).toFixed(1) + " " + (cy + R * Math.sin(t)).toFixed(1); out += v >= sum ? `<circle cx="${cx}" cy="${cy}" r="${R}" fill="${PALETTE[i % 8]}"/>` : v ? `<path d="M${cx} ${cy}L${p(a)}A${R} ${R} 0 ${e - a > Math.PI ? 1 : 0} 1 ${p(e)}Z" fill="${PALETTE[i % 8]}" stroke="#fff"/>` : ""; if (v / sum > .04) out += `<text x="${cx + R * .65 * Math.cos((a + e) / 2)}" y="${cy + R * .65 * Math.sin((a + e) / 2)}" text-anchor="middle" fill="#fff" font-weight="700">${Math.round(v / sum * 100)}%</text>`; a = e });
+    return out + legend(labels.slice(0, 8)) + "</svg>";
+  }
+  const all = series.flatMap(s => s.values), max = Math.max(0, ...all), min = Math.min(0, ...all), step = (() => { const raw = (max - min || 1) / 5, p = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 5, 10].find(m => m * p >= raw) * p })();
+  const hi = Math.ceil(max / step) * step || step, lo = Math.floor(min / step) * step, flip = o.type === "bar";
+  const pos = v => flip ? left + (v - lo) / (hi - lo) * pw : top + ph - (v - lo) / (hi - lo) * ph;
+  for (let v = lo; v <= hi + step / 2; v += step) { const t = +v.toPrecision(10); out += flip ? `<line x1="${pos(t)}" x2="${pos(t)}" y1="${top}" y2="${top + ph}" stroke="#ddd"/><text x="${pos(t)}" y="${top + ph + 13}" text-anchor="middle">${t.toLocaleString("en-US")}</text>` : `<line x1="${left}" x2="${left + pw}" y1="${pos(t)}" y2="${pos(t)}" stroke="#ddd"/><text x="${left - 5}" y="${pos(t) + 4}" text-anchor="end">${t.toLocaleString("en-US")}</text>` }
+  const n = labels.length || 1, slot = (flip ? ph : pw) / n, bw = slot * .7 / (series.length || 1);
+  labels.forEach((l, i) => { out += flip ? `<text x="${left - 5}" y="${top + slot * i + slot / 2 + 4}" text-anchor="end">${esc(l.slice(0, 12))}</text>` : `<text x="${left + slot * i + slot / 2}" y="${top + ph + 13}" text-anchor="middle">${esc(l.slice(0, Math.max(2, Math.floor(slot / 7))))}</text>` });
+  series.forEach((s, k) => {
+    if (o.type === "line") out += `<polyline fill="none" stroke="${PALETTE[k % 8]}" stroke-width="2.5" points="${s.values.map((v, i) => left + slot * i + slot / 2 + "," + pos(v)).join(" ")}"/>` + s.values.map((v, i) => `<circle cx="${left + slot * i + slot / 2}" cy="${pos(v)}" r="3" fill="${PALETTE[k % 8]}"/>`).join("");
+    else s.values.forEach((v, i) => { const a = pos(Math.max(0, v)), z = pos(Math.min(0, v)); out += flip ? `<rect x="${Math.min(a, z)}" y="${top + slot * i + slot * .15 + bw * k}" width="${Math.abs(a - z)}" height="${bw}" fill="${PALETTE[k % 8]}"/>` : `<rect x="${left + slot * i + slot * .15 + bw * k}" y="${Math.min(a, z)}" width="${bw}" height="${Math.abs(a - z)}" fill="${PALETTE[k % 8]}"/>` });
+  });
+  return out + (series.length > 1 ? legend(series.map(s => s.name)) : "") + "</svg>";
+}
+const newId = () => "o" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+function addChart(type) {
+  const b = region(); let any = false; each(b, (r, c) => { if (typeof eng.value(wb.active, r, c) === "number") any = true });
+  if (!any) return H.alert("เลือกช่วงที่มีตัวเลขก่อนแทรกแผนภูมิ");
+  const id = newId();
+  change(() => { S().objs.push({ id, type, sheet: S().name, rg: [b.r1, b.c1, b.r2, b.c2], title: "ชื่อแผนภูมิ", x: (grid.scrollLeft + 80) / zoom, y: (grid.scrollTop + 60) / zoom, w: 440, h: 280 }) });
+  pickedObj = id; paint();
+}
+function objMenu(o, anchor) {
+  const set = f => change(() => { f(S().objs.find(x => x.id === o.id)) }), drop = () => change(() => { S().objs = S().objs.filter(x => x.id !== o.id) });
+  if (o.type === "img") return H.menu("xobj", ["รูปภาพ", { t: "ขยาย", go: () => set(x => { x.w *= 1.25; x.h *= 1.25 }) }, { t: "ย่อ", go: () => set(x => { x.w *= .8; x.h *= .8 }) }, { t: "ลบรูป", go: drop }], anchor);
+  H.menu("xobj", ["แผนภูมิ", { t: "เปลี่ยนชื่อแผนภูมิ…", go: () => H.dialog("ชื่อแผนภูมิ", [["t", "ชื่อ", o.title]], [["ยกเลิก", null], ["ตกลง", v => set(x => x.title = v.t), true]]) },
+    ...[["column", "คอลัมน์"], ["bar", "แท่งแนวนอน"], ["line", "เส้น"], ["pie", "วงกลม"]].map(([t, n]) => ({ t: n, on: o.type === t, go: () => set(x => x.type = t) })),
+    { t: "ใช้ช่วงที่เลือกเป็นข้อมูล", s: A(box().r1, box().c1) + ":" + A(box().r2, box().c2), go: () => set(x => { const b = clamp(); x.rg = [b.r1, b.c1, b.r2, b.c2] }) }, { t: "ลบแผนภูมิ", go: drop }], anchor);
+}
+function addImage(file) {
+  if (!file) return;
+  const u = URL.createObjectURL(file), im = new Image();
+  im.onload = () => { const k = Math.min(1, 1000 / Math.max(im.width, im.height)), c = E("canvas", { width: Math.round(im.width * k), height: Math.round(im.height * k) }), g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); const w = Math.min(360, c.width); change(() => { S().objs.push({ id: newId(), type: "img", src: c.toDataURL("image/jpeg", .85), x: (grid.scrollLeft + 60) / zoom, y: (grid.scrollTop + 40) / zoom, w, h: w * c.height / c.width }) }) };
+  im.onerror = () => { URL.revokeObjectURL(u); H.alert("เปิดรูปไม่ได้") };
+  im.src = u;
+}
+
+/* ---------- ข้อคิดเห็น ลิงก์ ---------- */
+function note() { const r = sel.r, c = sel.c, now = cellAt(r, c)?.n || ""; H.dialog("ข้อคิดเห็น " + A(r, c), [["t", "ข้อความ", now]], [["ลบ", () => change(() => { const x = cellAt(r, c); if (x) delete x.n, tidy(r, c) })], ["บันทึก", v => change(() => { const x = edit(r, c); if (v.t) x.n = v.t; else delete x.n, tidy(r, c) }), true]]) }
+function nextNote() { const list = Object.keys(S().cells).filter(k => S().cells[k].n).map(k => k.split(",").map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (!list.length) return H.toast("ไม่มีข้อคิดเห็น"); const p = list.find(([r, c]) => r > sel.r || r === sel.r && c > sel.c) || list[0]; select(...p); H.toast(cellAt(...p).n) }
+function link() {
+  const r = sel.r, c = sel.c, x = cellAt(r, c);
+  H.dialog("ลิงก์ " + A(r, c), [["url", "ที่อยู่เว็บ", x?.link || "https://"], ["t", "ข้อความ", x ? source(r, c) : ""]], [["ลบลิงก์", () => change(() => { const y = cellAt(r, c); if (y) delete y.link, tidy(r, c) })], ["เปิด", v => { if (/^https?:\/\//i.test(v.url)) open(v.url, "_blank", "noopener") }], ["บันทึก", v => { let u = v.url; if (!u || u === "https://") return; if (!/^(https?:|mailto:)/i.test(u)) u = "https://" + u; change(() => { put(r, c, v.t || u); edit(r, c).link = u }) }, true]]);
+}
+
+/* ---------- ค้นหาและแทนที่ ---------- */
+let finder;
+function findPanel() {
+  if (!finder) {
+    finder = E("div", { className: "xfind", role: "dialog", ariaLabel: "ค้นหาและแทนที่" });
+    finder.innerHTML = '<div class="h"><b>ค้นหาและแทนที่</b><button type="button" data-f="close" aria-label="ปิดการค้นหา">✕</button></div><input type="text" name="q" placeholder="ค้นหา" aria-label="ค้นหาในตาราง"><input type="text" name="w" placeholder="แทนที่ด้วย" aria-label="แทนที่ในตารางด้วย"><div class="n" role="status"></div><div class="b"><button type="button" data-f="next">ค้นหาถัดไป</button><button type="button" data-f="one">แทนที่</button><button type="button" data-f="all">แทนที่ทั้งหมด</button></div>';
+    root.append(finder);
+    const q = () => finder.querySelector("[name=q]").value, w = () => finder.querySelector("[name=w]").value, say = t => finder.querySelector(".n").textContent = t;
+    const hits = () => { const t = q().toLowerCase(); return !t ? [] : Object.keys(S().cells).map(k => k.split(",").map(Number)).filter(([r, c]) => show(r, c).toLowerCase().includes(t) || source(r, c).toLowerCase().includes(t)).sort((a, b) => a[0] - b[0] || a[1] - b[1]) };
+    const next = () => { const h = hits(); if (!h.length) return say("ไม่พบ"); const p = h.find(([r, c]) => r > sel.r || r === sel.r && c > sel.c) || h[0]; select(...p); say("พบ " + h.length + " ช่อง · " + A(...p)) };
+    const rep = (r, c) => { const s = source(r, c), re = new RegExp(q().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"); if (!re.test(s)) return 0; put(r, c, s.replace(re, () => w())); return 1 };
+    finder.onclick = e => { const a = e.target.closest("[data-f]")?.dataset.f; if (!a) return; if (a === "close") return void (finder.hidden = true); if (a === "next") return next(); if (a === "one") { if (q()) change(() => { rep(sel.r, sel.c) }); return next() } let n = 0; change(() => { for (const [r, c] of hits()) n += rep(r, c) }); say("แทนที่แล้ว " + n + " ช่อง") };
+    finder.querySelectorAll("input").forEach(i => i.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") e.preventDefault(), next(); if (e.key === "Escape") finder.hidden = true });
+  }
+  finder.hidden = false; finder.querySelector("[name=q]").focus();
+}
+
+/* ---------- แผ่นงาน ---------- */
+const sheetName = base => { let n = base, i = 2; while (wb.sheets.some(s => s.name.toLowerCase() === n.toLowerCase())) n = base.slice(0, 27) + " (" + i++ + ")"; return n };
+function goSheet(i) { if (!pointing()) stopEdit(); wb.active = i; clipPos(); }
+const clipPos = () => { sel = { r: 0, c: 0, r2: 0, c2: 0 }; extra = [0, 0]; grid.scrollTop = grid.scrollLeft = 0; draw() };
+const addSheet = () => { change(() => { let n = wb.sheets.length + 1; while (wb.sheets.some(s => s.name === "Sheet" + n)) n++; wb.sheets.push(blankSheet("Sheet" + n)); wb.active = wb.sheets.length - 1 }); clipPos() };
+function renameSheet() {
+  const s = S();
+  H.dialog("เปลี่ยนชื่อแผ่นงาน", [["n", "ชื่อ", s.name]], [["ยกเลิก", null], ["ตกลง", v => { const n = v.n.replace(/[\\/?*[\]:!']/g, "").slice(0, 31).trim(); if (!n || n === s.name) return; if (wb.sheets.some(x => x !== s && x.name.toLowerCase() === n.toLowerCase())) return H.alert("มีชื่อนี้แล้ว"); change(() => { const old = S().name; for (const sh of wb.sheets) { for (const k in sh.cells) { const x = sh.cells[k]; if (typeof x.v === "string" && !x.t) x.v = X.mapRefs(x.v, (p, t) => p) , x.v = renameRefs(x.v, old, n) } for (const o of sh.objs) if (o.sheet === old) o.sheet = n } S().name = n }) }, true]]);
+}
+const renameRefs = (f, old, n) => f[0] !== "=" ? f : "=" + X.lex(f.slice(1)).map(k => k.t === "ref" && k.sheet !== null && k.sheet.toLowerCase() === old.toLowerCase() ? (/^[A-Za-z_\u0E00-\u0E7F][\w\u0E00-\u0E7F]*$/.test(n) ? n : "'" + n + "'") + "!" + k.ref : k.x).join("");
+function sheetMenu(anchor) {
+  const i = wb.active;
+  H.menu("xsheet", [{ t: "เปลี่ยนชื่อ…", go: renameSheet }, { t: "แทรกแผ่นงานใหม่", go: addSheet },
+    { t: "ทำสำเนา", go: () => change(() => { const s = clone(S()); s.name = sheetName(s.name); s.objs.forEach(o => { o.id = newId(); if (o.sheet) o.sheet = s.name }); wb.sheets.splice(i + 1, 0, s); wb.active = i + 1 }) },
+    { t: "ย้ายไปซ้าย", go: () => i && change(() => { wb.sheets.splice(i - 1, 0, ...wb.sheets.splice(i, 1)); wb.active = i - 1 }) }, { t: "ย้ายไปขวา", go: () => i < wb.sheets.length - 1 && change(() => { wb.sheets.splice(i + 1, 0, ...wb.sheets.splice(i, 1)); wb.active = i + 1 }) },
+    { t: "สีแท็บ", go: () => H.dialog("สีแท็บ", [["c", "สี", S().color || "", [["", "ไม่มีสี"], ["#c00000", "แดง"], ["#ffc000", "ส้ม"], ["#00b050", "เขียว"], ["#0070c0", "น้ำเงิน"], ["#7030a0", "ม่วง"]]]], [["ตกลง", v => change(() => { S().color = v.c }), true]]) },
+    { t: "ลบแผ่นงาน", go: () => { if (wb.sheets.length < 2) return H.alert("ต้องมีอย่างน้อยหนึ่งแผ่นงาน"); H.confirm("ลบแผ่นงาน " + S().name + "?", () => { change(() => { wb.sheets.splice(wb.active, 1); wb.active = Math.max(0, wb.active - 1) }); clipPos() }) } }], anchor);
+}
+
+/* ---------- พิมพ์ / CSV ---------- */
+function csv() {
+  const [ur, uc] = X.used(S());
+  return Array.from({ length: ur }, (_, r) => Array.from({ length: uc }, (_, c) => { const t = show(r, c); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t }).join(",")).join("\r\n");
+}
+function fromCsv(t) {
+  const d = blank(), s = d.sheets[0]; let r = 0, c = 0, v = "", q = false;
+  t = t.replace(/^\uFEFF/, "");
+  const end = () => { if (v !== "" && r < MAXR && c < MAXC) { const p = X.parseInput(v[0] === "=" ? "'" + v : v); s.cells[r + "," + c] = { v: p.v, ...(p.t ? { t: 1 } : {}), ...(p.nf ? { s: { nf: p.nf } } : {}) } } v = "" };
+  for (let i = 0; i < t.length; i++) { const ch = t[i]; if (q) { if (ch === '"') { if (t[i + 1] === '"') v += '"', i++; else q = false } else v += ch } else if (ch === '"' && !v) q = true; else if (ch === ",") end(), c++; else if (ch === "\n") end(), r++, c = 0; else if (ch !== "\r") v += ch }
+  end(); return d;
+}
+function print() {
+  stopEdit(); const s = S(), [ur, uc] = X.used(s), p = wb.page;
+  const pr = p.area || [0, 0, Math.max(0, ur - 1), Math.max(0, uc - 1)], hide = hiddenRows();
+  const table = E("table", { className: "xprint" + (p.gridlines ? " lines" : "") });
+  let width = 0; for (let c = pr[1]; c <= pr[3]; c++) width += s.cw[c] ?? DW;
+  table.append(E("colgroup", {}, ...(p.headings ? [E("col", { style: "width:36px" })] : []), ...Array.from({ length: pr[3] - pr[1] + 1 }, (_, i) => E("col", { style: "width:" + (s.cw[pr[1] + i] ?? DW) + "px" }))));
+  if (p.headings) table.append(E("tr", {}, E("th"), ...Array.from({ length: pr[3] - pr[1] + 1 }, (_, i) => E("th", { textContent: CN(pr[1] + i) }))));
+  const keepZoom = zoom; zoom = 1; measure(); cfMap = cfStyles();
+  for (let r = pr[0]; r <= pr[2]; r++) {
+    if (hide.has(r) || s.rh[r] === 0) continue;
+    const tr = E("tr", { style: "height:" + (s.rh[r] ?? DH) + "px" }, ...(p.headings ? [E("th", { textContent: r + 1 })] : []));
+    for (let c = pr[1]; c <= pr[3]; c++) {
+      const m = mergeAt(r, c); if (m && (m[0] !== r || m[1] !== c)) continue;
+      const node = cellNode(r, c, m), td = E("td"); if (m) td.rowSpan = m[2] - m[0] + 1, td.colSpan = m[3] - m[1] + 1;
+      for (const k of ["fontWeight", "fontStyle", "textDecoration", "fontSize", "fontFamily", "color", "backgroundColor", "textAlign", "borderTop", "borderRight", "borderBottom", "borderLeft"]) if (node.style[k]) td.style[k] = node.style[k];
+      td.style.verticalAlign = styleAt(r, c).va || "bottom"; td.style.whiteSpace = styleAt(r, c).wrap ? "pre-wrap" : "nowrap"; td.textContent = show(r, c); tr.append(td);
+    }
+    table.append(tr);
+  }
+  table.style.width = width + (p.headings ? 36 : 0) + "px"; zoom = keepZoom; draw();
+  const charts = E("div", {}, ...s.objs.map(o => { const n = E("div", { style: `width:${o.w}px;height:${o.h}px;page-break-inside:avoid;margin-top:8px` }); if (o.type === "img") n.append(E("img", { src: o.src, style: "width:100%;height:100%" })); else n.innerHTML = chartSvg(o); return n }));
+  const [pw, ph] = p.paper === "letter" ? [816, 1056] : p.paper === "legal" ? [816, 1344] : p.paper === "a3" ? [1123, 1587] : [794, 1123];
+  const margin = p.margin === "narrow" ? 24 : p.margin === "wide" ? 96 : 56, W = p.land ? ph : pw, Hh = p.land ? pw : ph;
+  if (p.fit && width > W - margin * 2) table.style.zoom = (W - margin * 2) / width;
+  document.getElementById("printbox")?.remove();
+  const sheetBox = E("div", { id: "printbox" }, E("style", { textContent: `@page{size:${W}px ${Hh}px;margin:${margin}px}` }), table, charts);
+  sheetBox.style.cssText = "font-family:Sarabun,sans-serif;white-space:normal";
+  document.body.append(sheetBox); document.body.classList.add("printing");
+  const done = () => { sheetBox.remove(); document.body.classList.remove("printing") };
+  addEventListener("afterprint", done, { once: true }); setTimeout(() => window.print(), 50); setTimeout(done, 60000);
+}
+
+/* ---------- แถบคำสั่ง ---------- */
+const IC = { undo: "M9 7H5V3M5 7c3-3 9-4 12 0s2 10-3 12H8", redo: "M15 7h4V3M19 7c-3-3-9-4-12 0s-2 10 3 12h6", paste: "M9 4h6v3H9zM9 5H5v16h14V5h-4", cut: "M6 6a2 2 0 104 0 2 2 0 10-4 0M6 18a2 2 0 104 0 2 2 0 10-4 0M10 7l10 10M10 17L20 7", copy: "M8 8h12v13H8zM4 16V3h12", brush: "M4 4h13v5H4zM17 6h3v6h-9v3M9 15h4v6H9z", wrap: "M4 6h16M4 12h13a3 3 0 010 6h-4M16 15l-3 3 3 3M4 18h5", merge: "M3 5h18v14H3zM7 12h10M9 10l-2 2 2 2M15 10l2 2-2 2", borders: "M4 4h16v16H4zM12 4v16M4 12h16", left: "M4 6h16M4 10h10M4 14h16M4 18h10", center: "M4 6h16M7 10h10M4 14h16M7 18h10", right: "M4 6h16M10 10h10M4 14h16M10 18h10", top: "M4 4h16M12 20V9M8 13l4-4 4 4", middle: "M4 12h16M12 3v6M9 6l3 3 3-3M12 21v-6M9 18l3-3 3 3", bottom: "M4 20h16M12 4v11M8 11l4 4 4-4", search: "M10 4a6 6 0 100 12 6 6 0 000-12zM15 15l5 5", new: "M6 3h9l4 4v14H6zM12 11v6M9 14h6", open: "M3 6h7l2 2h9v11H3z", save: "M4 4h13l3 3v13H4zM8 4v5h8V4M8 20v-6h8v6", down: "M12 4v11M7 11l5 5 5-5M5 20h14", print: "M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z", cloud: "M7 18a4 4 0 010-8 6 6 0 0111 1 3.5 3.5 0 01-1 7z", table: "M4 5h16v14H4zM4 10h16M4 14h16M10 5v14", image: "M3 5h18v14H3zM3 17l5-5 4 4 3-3 6 6", column: "M5 20V11M11 20V5M17 20v-7M3 20h18", bar: "M4 6h11M4 12h16M4 18h8", line: "M3 17l6-7 4 4 8-9", pie: "M12 3a9 9 0 109 9h-9zM15 2a7 7 0 017 7h-7z", link: "M10 14a4 4 0 006 0l3-3a4 4 0 00-6-6l-1 1M14 10a4 4 0 00-6 0l-3 3a4 4 0 006 6l1-1", comment: "M4 5h16v11H10l-5 4v-4H4z", sort: "M7 4v16M3 16l4 4 4-4M14 6h7M14 11h5M14 16h3", filter: "M3 5h18l-7 8v6l-4-2v-4z", help: "M12 21a9 9 0 100-18 9 9 0 000 18zM9.5 9a2.5 2.5 0 115 0c0 2-2.500 2-2.500 4M12 17h.01", fx: "M6 4h12l-7 8 7 8H6" };
+const icon = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg>`;
+/* b(คำสั่ง, ชื่อ, ไอคอน/ตัวอักษร, แบบ) */
+const b = (cmd, title, face, cls = "") => `<button type="button" data-x="${cmd}" title="${title}" aria-label="${title}" class="${cls}">${IC[face] ? icon(face) : face}${cls.includes("big") || cls.includes("small") ? `<span>${title}</span>` : ""}</button>`;
+const sel_ = (cmd, title, options, cls = "") => `<select data-x="${cmd}" aria-label="${title}" title="${title}" class="${cls}"><option value="" hidden>${title}</option>${options.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select>`;
+const grp = (name, ...inner) => `<div class="xg" role="group" aria-label="${name}"><div class="xr">${inner.join("")}</div><span>${name}</span></div>`;
+const two = (a, z) => `<div class="xtwo"><div>${a}</div><div>${z}</div></div>`;
+const col = (...x) => `<div class="xcol">${x.join("")}</div>`;
+const PANES = {
+  file: () => grp("ไฟล์", b("new", "สร้างใหม่", "new", "big"), b("open", "เปิด .xlsx / .csv", "open", "big"), b("save", "บันทึก", "save", "big"), b("copyfile", "บันทึกสำเนา", "copy", "big"), b("xlsx", "ส่งออก .xlsx", "down", "big"), b("csv", "ส่งออก .csv", "down", "big"), b("print", "พิมพ์ / PDF", "print", "big")) + grp("Google ชีต", b("gopen", "เปิดใน Google ชีต", "cloud", "big"), b("gpull", "ดึงการแก้ไขกลับ", "down", "big")),
+  home: () => grp("คลิปบอร์ด", col(b("undo", "เลิกทำ", "undo"), b("redo", "ทำซ้ำ", "redo")), col(b("paste", "วาง", "paste", "big"), b("pasteMenu", "วางแบบพิเศษ", "▾", "arr")), col(b("cut", "ตัด", "cut", "small"), b("copy", "คัดลอก", "copy", "small"), b("painter", "คัดลอกรูปแบบ", "brush", "small"))) +
+    grp("ฟอนต์", two(sel_("font", "แบบอักษร", FONTS.map(f => [f, f]), "wide") + sel_("size", "ขนาด", SIZES.map(n => [n, n])) + b("grow", "เพิ่มขนาดอักษร", "A▲") + b("shrink", "ลดขนาดอักษร", "A▼"), b("b", "ตัวหนา", "<b>B</b>") + b("i", "ตัวเอียง", "<i>I</i>") + b("u", "ขีดเส้นใต้", "<u>U</u>") + b("st", "ขีดฆ่า", "<s>S</s>") + b("borders", "เส้นขอบ", "borders") + b("bordersMenu", "เลือกเส้นขอบ", "▾", "arr") + b("fill", "สีเติม", '<b>▧</b><em data-c="bg"></em>', "color") + b("fillMenu", "เลือกสีเติม", "▾", "arr") + b("ink", "สีอักษร", '<b>ก</b><em data-c="fc"></em>', "color") + b("inkMenu", "เลือกสีอักษร", "▾", "arr"))) +
+    grp("การจัดแนว", two(b("va-top", "ชิดบน", "top") + b("va-middle", "กึ่งกลางแนวตั้ง", "middle") + b("va-bottom", "ชิดล่าง", "bottom") + b("wrap", "ตัดข้อความ", "wrap", "small"), b("al-left", "ชิดซ้าย", "left") + b("al-center", "กึ่งกลาง", "center") + b("al-right", "ชิดขวา", "right") + b("merge", "ผสานและจัดกึ่งกลาง", "merge", "small") + b("mergeMenu", "ตัวเลือกการผสาน", "▾", "arr"))) +
+    grp("ตัวเลข", two(sel_("nf", "รูปแบบตัวเลข", NFS, "wide"), b("baht", "สกุลเงินบาท", "฿") + b("percent", "เปอร์เซ็นต์", "%") + b("comma", "คั่นหลักพัน", ",") + b("decUp", "เพิ่มทศนิยม", ".00→") + b("decDown", "ลดทศนิยม", "←.0"))) +
+    grp("สไตล์", col(b("cfMenu", "การจัดรูปแบบตามเงื่อนไข ▾", "filter", "small"), b("tableMenu", "จัดรูปแบบเป็นตาราง ▾", "table", "small"), b("styleMenu", "สไตล์เซลล์ ▾", "brush", "small"))) +
+    grp("เซลล์", col(b("insMenu", "แทรก ▾", "＋", "small"), b("delMenu", "ลบ ▾", "−", "small"), b("sizeMenu", "รูปแบบ ▾", "borders", "small"))) +
+    grp("การแก้ไข", col(b("sum", "ผลรวมอัตโนมัติ", "Σ", "small"), b("sumMenu", "ฟังก์ชันสรุปอื่น ▾", "fx", "small"), b("fillerMenu", "เติม ▾", "down", "small")), col(b("clearMenu", "ล้าง ▾", "cut", "small"), b("sortMenu", "เรียงและกรอง ▾", "sort", "small"), b("find", "ค้นหาและแทนที่", "search", "small"))),
+  insert: () => grp("ตาราง", b("tableMenu", "ตาราง", "table", "big")) + grp("ภาพประกอบ", b("image", "รูปภาพ", "image", "big")) + grp("แผนภูมิ", b("ch-column", "คอลัมน์", "column", "big"), b("ch-bar", "แท่ง", "bar", "big"), b("ch-line", "เส้น", "line", "big"), b("ch-pie", "วงกลม", "pie", "big")) + grp("ลิงก์และข้อความ", b("link", "ลิงก์", "link", "big"), b("note", "ข้อคิดเห็น", "comment", "big"), b("today", "วันที่วันนี้", "▦", "big"), b("symbol", "สัญลักษณ์", "Ω", "big")),
+  layout: () => grp("ตั้งค่าหน้ากระดาษ", b("marginMenu", "ระยะขอบ", "borders", "big"), b("orientMenu", "การวางแนว", "new", "big"), b("paperMenu", "ขนาด", "copy", "big"), b("areaMenu", "พื้นที่พิมพ์", "table", "big"), b("p-fit", "พอดีความกว้างหน้า", "merge", "big")) + grp("ตัวเลือกการพิมพ์", col(b("p-gridlines", "พิมพ์เส้นตาราง", "borders", "small"), b("p-headings", "พิมพ์หัวแถว/คอลัมน์", "table", "small")), b("print", "พิมพ์", "print", "big")),
+  formula: () => grp("ไลบรารีฟังก์ชัน", b("fx", "แทรกฟังก์ชัน", "fx", "big"), b("sum", "ผลรวมอัตโนมัติ", "Σ", "big"), ...Object.keys(FUNCS).map(k => b("fn-" + k, k, "fx", "big"))) + grp("การตรวจสอบสูตร", b("showF", "แสดงสูตร", "search", "big"), b("recalc", "คำนวณใหม่", "redo", "big")),
+  data: () => grp("เรียงและกรอง", b("asc", "เรียง ก→ฮ / น้อย→มาก", "sort", "big"), b("desc", "เรียง ฮ→ก / มาก→น้อย", "sort", "big"), b("sortDlg", "เรียงกำหนดเอง", "sort", "big"), b("filter", "ตัวกรอง", "filter", "big"), b("unfilter", "ล้างตัวกรอง", "filter", "big")) + grp("เครื่องมือข้อมูล", b("t2c", "ข้อความเป็นคอลัมน์", "merge", "big"), b("dedupe", "ลบรายการซ้ำ", "cut", "big"), b("dv", "ตรวจสอบข้อมูล", "table", "big")),
+  review: () => grp("ข้อคิดเห็น", b("note", "ข้อคิดเห็น", "comment", "big"), b("noteNext", "ถัดไป", "redo", "big"), b("noteClear", "ลบทั้งหมด", "cut", "big")) + grp("สมุดงาน", b("stats", "สถิติสมุดงาน", "column", "big"), b("speak", "อ่านออกเสียง", "comment", "big")),
+  view: () => grp("แสดง", col(b("v-grid", "เส้นตาราง", "borders", "small"), b("v-fbar", "แถบสูตร", "fx", "small"), b("v-heads", "หัวแถว/คอลัมน์", "table", "small"))) + grp("ย่อ/ขยาย", b("zoomOut", "ย่อ", "−", "big"), b("zoom100", "100%", "search", "big"), b("zoomIn", "ขยาย", "＋", "big")) + grp("หน้าต่าง", b("freezeMenu", "ตรึงแนว", "table", "big")),
+  help: () => grp("ความช่วยเหลือ", b("help", "วิธีใช้", "help", "big"), b("about", "เกี่ยวกับ", "help", "big")),
+};
+const TABS = [["file", "ไฟล์"], ["home", "หน้าแรก"], ["insert", "แทรก"], ["layout", "เค้าโครงหน้า"], ["formula", "สูตร"], ["data", "ข้อมูล"], ["review", "รีวิว"], ["view", "มุมมอง"], ["help", "ช่วยเหลือ"]];
+let colors = { bg: "#ffff00", fc: "#c00000" };
+function setTab(name) {
+  tabName = name; H.closeMenu();
+  tabsBar.querySelectorAll("button").forEach(t => t.setAttribute("aria-selected", String(t.dataset.tab === name)));
+  ribbon.innerHTML = name ? PANES[name]() : ""; ribbon.hidden = !name; ribbon.dataset.pane = name;
+  syncBar(); paint();
+}
+function syncBar() {
+  if (!root || !eng) return;
+  const st = styleAt(sel.r, sel.c);
+  const on = { b: st.b, i: st.i, u: st.u, st: st.st, wrap: st.wrap, "al-left": st.al === "left", "al-center": st.al === "center", "al-right": st.al === "right", "va-top": st.va === "top", "va-middle": st.va === "middle", "va-bottom": st.va === "bottom", merge: !!mergeAt(sel.r, sel.c), painter: !!painter, showF: view.formulas, filter: !!S().filter, "v-grid": view.grid, "v-fbar": view.fbar, "v-heads": view.heads, "p-fit": wb.page.fit, "p-gridlines": wb.page.gridlines, "p-headings": wb.page.headings };
+  ribbon.querySelectorAll("button[data-x]").forEach(n => n.classList.toggle("on", !!on[n.dataset.x]));
+  ribbon.querySelectorAll("em[data-c]").forEach(n => n.style.background = colors[n.dataset.c]);
+  const set = (k, v) => { const n = ribbon.querySelector(`select[data-x="${k}"]`); if (n) n.value = v };
+  set("font", st.ff || ""); set("size", st.sz || 11); set("nf", st.nf || "general");
+  const bx = box();
+  if (!editor) { nameBox.value = bx.r1 === bx.r2 && bx.c1 === bx.c2 || mergeAt(sel.r, sel.c) ? A(sel.r, sel.c) : A(bx.r1, bx.c1) + ":" + (bx.r2 === MAXR - 1 ? CN(bx.c2) : bx.c2 === MAXC - 1 ? bx.r2 + 1 : A(bx.r2, bx.c2)); fxIn.value = source(sel.r, sel.c) }
+  /* สถานะ: ค่าเฉลี่ย นับ ผลรวม */
+  let n = 0, k = 0, sum = 0;
+  for (const key in S().cells) { const [r, c] = key.split(",").map(Number); if (!inBox(bx, r, c)) continue; const v = eng.value(wb.active, r, c); if (v === null || v === "") continue; n++; if (typeof v === "number") k++, sum += v }
+  const f = v => (+v.toFixed(4)).toLocaleString("en-US");
+  status.querySelector(".xstat").textContent = n > 1 ? (k ? "เฉลี่ย: " + f(sum / k) + "   " : "") + "จำนวน: " + n + (k ? "   ผลรวม: " + f(sum) : "") : "พร้อม";
+  status.querySelector(".xzoom").textContent = Math.round(zoom * 100) + "%";
+  tabsSheet();
+}
+function tabsSheet() {
+  const host = root.querySelector(".xsheets");
+  host.replaceChildren(...wb.sheets.map((s, i) => { const n = E("button", { type: "button", className: i === wb.active ? "on" : "", textContent: s.name, onpointerdown: e => e.preventDefault(), onclick: e => i === wb.active ? sheetMenu(e.currentTarget) : goSheet(i) }); if (s.color) n.style.borderBottomColor = s.color; return n }), E("button", { type: "button", className: "add", textContent: "＋", ariaLabel: "เพิ่มแผ่นงาน", onclick: addSheet }));
+}
+const setZoom = z => { zoom = Math.max(.5, Math.min(2.5, Math.round(z * 100) / 100)); draw() };
+const page = patch => change(() => { Object.assign(wb.page, patch) });
+const freeze = (fr, fc) => change(() => { S().fr = fr; S().fc = fc });
+const M = (key, anchor, items) => H.menu(key, items, anchor);
+function command(cmd, n, value) {
+  if (cmd.startsWith("fn-")) return fnMenu(cmd.slice(3), n);
+  if (cmd.startsWith("ch-")) return addChart(cmd.slice(3));
+  if (cmd.startsWith("va-")) return fmt({ va: cmd.slice(3) });
+  if (cmd.startsWith("al-")) return fmt({ al: styleAt(sel.r, sel.c).al === cmd.slice(3) ? "" : cmd.slice(3) });
+  if (cmd.startsWith("p-")) return page({ [cmd.slice(2)]: !wb.page[cmd.slice(2)] });
+  if (cmd.startsWith("v-")) { const k = cmd.slice(2); view[k] = !view[k]; root.classList.toggle("nofbar", !view.fbar); root.classList.toggle("noheads", !view.heads); return draw() }
+  const run = {
+    new: () => H.newFile(), open: () => H.openFile(), save: () => H.saveNow(), copyfile: () => H.copyFile(), xlsx: () => H.exportXlsx(), csv: () => H.exportCsv(), print, gopen: () => H.google("open"), gpull: () => H.google("pull"),
+    undo: () => step(undo, redo), redo: () => step(redo, undo), paste: pasteButton, cut: () => copy(true), copy: () => copy(),
+    pasteMenu: () => M("xpaste", n, [{ t: "วาง", go: pasteButton }, { t: "วางเฉพาะค่า", go: () => clip ? paste(undefined, "value") : H.alert("คัดลอกจากตารางนี้ก่อน") }, { t: "วางเฉพาะรูปแบบ", go: () => clip ? paste(undefined, "format") : H.alert("คัดลอกจากตารางนี้ก่อน") }, { t: "สลับแถว/คอลัมน์", go: () => clip ? paste(undefined, "transpose") : H.alert("คัดลอกจากตารางนี้ก่อน") }]),
+    painter: () => { if (painter) painter = null; else { const g = grab(); painter = g.cells.map(r => r.map(x => clone(x?.s || {}))); H.toast("เลือกช่องปลายทาง") } syncBar() },
+    grow: () => fmt({ sz: SIZES.find(s => s > (styleAt(sel.r, sel.c).sz || 11)) || 72 }), shrink: () => fmt({ sz: [...SIZES].reverse().find(s => s < (styleAt(sel.r, sel.c).sz || 11)) || 8 }),
+    font: () => fmt({ ff: value }), size: () => fmt({ sz: +value }), nf: () => numberFormat(value),
+    b: () => toggle("b"), i: () => toggle("i"), u: () => toggle("u"), st: () => toggle("st"), wrap: () => { toggle("wrap"); autofit(false) },
+    borders: () => borders("all"), bordersMenu: () => M("xbd", n, [["all", "เส้นขอบทั้งหมด"], ["out", "เส้นขอบรอบนอก"], ["top", "ขอบบน"], ["bottom", "ขอบล่าง"], ["left", "ขอบซ้าย"], ["right", "ขอบขวา"], ["double", "ขอบล่างคู่"], ["none", "ไม่มีเส้นขอบ"]].map(([k, t]) => ({ t, go: () => borders(k) }))),
+    fill: () => fmt({ bg: colors.bg }), ink: () => fmt({ fc: colors.fc }),
+    fillMenu: () => M("xfill", n, ["สีเติม", H.swatches(COLORS, c => { colors.bg = c; fmt({ bg: c }) }), { t: "ไม่เติมสี", go: () => fmt({ bg: "" }) }]),
+    inkMenu: () => M("xink", n, ["สีอักษร", H.swatches(COLORS, c => { colors.fc = c; fmt({ fc: c }) }), { t: "อัตโนมัติ", go: () => fmt({ fc: "" }) }]),
+    merge: () => merge(mergeAt(sel.r, sel.c) ? "toggle" : true), mergeMenu: () => M("xmerge", n, [{ t: "ผสานและจัดกึ่งกลาง", go: () => merge(true) }, { t: "ผสานตามแนวขวาง", go: () => merge(undefined, true) }, { t: "ผสานเซลล์", go: () => merge(undefined) }, { t: "ยกเลิกการผสาน", go: () => merge(false) }]),
+    baht: () => numberFormat("baht"), percent: () => numberFormat("percent"), comma: () => numberFormat("number2"), decUp: () => decimals(1), decDown: () => decimals(-1),
+    cfMenu: () => M("xcf", n, [["gt", "มากกว่า…"], ["lt", "น้อยกว่า…"], ["between", "อยู่ระหว่าง…"], ["eq", "เท่ากับ…"], ["text", "ข้อความที่มี…"], ["dup", "ค่าที่ซ้ำกัน"], ["bar", "แถบข้อมูล"], ["scale", "สเกลสี"]].map(([k, t]) => ({ t, go: () => cfAdd(k) })).concat([{ t: "ล้างกฎทั้งแผ่นงาน", go: () => change(() => { S().cf = [] }) }])),
+    tableMenu: () => M("xtable", n, ["รูปแบบตาราง", ...[["#107C41", "#E2EFDA", "เขียว"], ["#1F4E79", "#DDEBF7", "น้ำเงิน"], ["#C65911", "#FCE4D6", "ส้ม"], ["#5B2C83", "#E4D7F2", "ม่วง"], ["#444444", "#EDEDED", "เทา"]].map(([h, band, t]) => ({ t, pv: `<i style="display:block;width:34px;border-top:8px solid ${h};border-bottom:8px solid ${band};height:8px"></i>`, go: () => tableStyle(h, band) }))]),
+    styleMenu: () => M("xstyle", n, ["สไตล์เซลล์", ...CELLSTYLES.map(([t, s]) => ({ t, pv: `<b style="padding:2px 6px;background:${s.bg || "#fff"};color:${s.fc || "#222"}">กข</b>`, go: () => cellStyle(s) }))]),
+    insMenu: () => M("xins", n, [{ t: "แทรกแถวในแผ่นงาน", go: insertRows }, { t: "แทรกคอลัมน์ในแผ่นงาน", go: insertCols }, { t: "แทรกแผ่นงาน", go: addSheet }]),
+    delMenu: () => M("xdel", n, [{ t: "ลบแถวในแผ่นงาน", go: deleteRows }, { t: "ลบคอลัมน์ในแผ่นงาน", go: deleteCols }, { t: "ลบแผ่นงาน", go: () => sheetMenu(n) }]),
+    sizeMenu: () => M("xsize", n, [{ t: "ความสูงแถว…", go: () => sizeDialog(false) }, { t: "ปรับความสูงแถวอัตโนมัติ", go: () => autofit(false) }, { t: "ความกว้างคอลัมน์…", go: () => sizeDialog(true) }, { t: "ปรับความกว้างคอลัมน์อัตโนมัติ", go: () => autofit(true) }, "-", { t: "ซ่อนแถว", go: () => change(() => { const x = clamp(); for (let r = x.r1; r <= x.r2; r++) S().rh[r] = 0 }) }, { t: "ซ่อนคอลัมน์", go: () => change(() => { const x = clamp(); for (let c = x.c1; c <= x.c2; c++) S().cw[c] = 0 }) }, { t: "ยกเลิกการซ่อนแถว", go: () => unhide(false) }, { t: "ยกเลิกการซ่อนคอลัมน์", go: () => unhide(true) }, "-", { t: "เปลี่ยนชื่อแผ่นงาน…", go: renameSheet }]),
+    sum: () => autosum(), sumMenu: () => M("xsum", n, [["SUM", "ผลรวม"], ["AVERAGE", "ค่าเฉลี่ย"], ["COUNT", "นับจำนวน"], ["MAX", "ค่าสูงสุด"], ["MIN", "ค่าต่ำสุด"]].map(([f, t]) => ({ t, go: () => autosum(f) }))),
+    fillerMenu: () => M("xfiller", n, [{ t: "เติมลง", go: () => fillDir(true) }, { t: "เติมไปทางขวา", go: () => fillDir(false) }, { t: "เติมชุดข้อมูล", s: "1,2,3 · จันทร์,อังคาร · ข้อ1,ข้อ2", go: fillSeries }]),
+    clearMenu: () => M("xclear", n, [{ t: "ล้างทั้งหมด", go: () => clear("all") }, { t: "ล้างรูปแบบ", go: () => clear("s") }, { t: "ล้างเนื้อหา", go: () => clear("v") }]),
+    sortMenu: () => M("xsort", n, [{ t: "เรียงจากน้อยไปมาก (ก→ฮ)", go: () => quickSort(1) }, { t: "เรียงจากมากไปน้อย (ฮ→ก)", go: () => quickSort(-1) }, { t: "เรียงแบบกำหนดเอง…", go: sortDialog }, "-", { t: "ตัวกรอง", on: !!S().filter, go: toggleFilter }, { t: "ล้างตัวกรอง", go: () => change(() => { if (S().filter) S().filter.off = {} }) }]),
+    find: findPanel, image: () => H.pickImage(addImage), link, note, today: () => { const d = new Date(); change(() => { const x = edit(sel.r, sel.c); x.v = X.serial(d.getFullYear(), d.getMonth() + 1, d.getDate()); delete x.t; x.s = { ...x.s, nf: "date" } }) },
+    symbol: () => M("xsym", n, [..."✓✗☐☑•★→←↑↓×÷±≤≥≠≈°½¼π√∑฿ๆฯ๏"].map(c => ({ t: c, go: () => startEdit(source(sel.r, sel.c) + c) }))),
+    marginMenu: () => M("xmargin", n, [["", "ปกติ"], ["narrow", "แคบ"], ["wide", "กว้าง"]].map(([v, t]) => ({ t, on: (wb.page.margin || "") === v, go: () => page({ margin: v }) }))),
+    orientMenu: () => M("xorient", n, [["", "แนวตั้ง"], ["1", "แนวนอน"]].map(([v, t]) => ({ t, on: (wb.page.land || "") === v, go: () => page({ land: v }) }))),
+    paperMenu: () => M("xpaper", n, [["", "A4"], ["a3", "A3"], ["letter", "Letter"], ["legal", "Legal"]].map(([v, t]) => ({ t, on: (wb.page.paper || "") === v, go: () => page({ paper: v }) }))),
+    areaMenu: () => M("xarea", n, [{ t: "ตั้งพื้นที่พิมพ์เป็นช่วงที่เลือก", go: () => { const x = clamp(); page({ area: [x.r1, x.c1, x.r2, x.c2] }); H.toast("ตั้งพื้นที่พิมพ์แล้ว") } }, { t: "ล้างพื้นที่พิมพ์", go: () => page({ area: null }) }]),
+    fx: fnDialog, showF: () => { view.formulas = !view.formulas; draw() }, recalc: () => { eng = X.engine(wb); draw(); H.toast("คำนวณใหม่แล้ว") },
+    asc: () => quickSort(1), desc: () => quickSort(-1), sortDlg: sortDialog, filter: toggleFilter, unfilter: () => change(() => { if (S().filter) S().filter.off = {} }), t2c: textToColumns, dedupe: removeDup, dv: validation,
+    noteNext: nextNote, noteClear: () => H.confirm("ลบข้อคิดเห็นทั้งหมดในแผ่นงานนี้?", () => change(() => { for (const k in S().cells) { delete S().cells[k].n; tidy(...k.split(",").map(Number)) } })),
+    stats: () => { let cells = 0, formulas = 0; for (const s of wb.sheets) for (const k in s.cells) { const v = s.cells[k].v; if (v !== null) cells++; if (typeof v === "string" && v[0] === "=" && !s.cells[k].t) formulas++ } const [ur, uc] = X.used(S()); H.dialog("สถิติสมุดงาน", [[null, "แผ่นงาน " + wb.sheets.length], [null, "ช่องที่มีข้อมูล " + cells], [null, "สูตร " + formulas], [null, "ช่วงที่ใช้ของแผ่นนี้ " + (ur ? "A1:" + A(ur - 1, uc - 1) : "ว่าง")]], [["ปิด", null, true]]) },
+    speak: () => { const s = window.speechSynthesis; if (!s) return H.alert("เครื่องนี้อ่านออกเสียงไม่ได้"); if (s.speaking) return s.cancel(); const t = grab().text.replace(/\t/g, " "); if (!t.trim()) return H.toast("เลือกช่องที่มีข้อความก่อน"); const u = new SpeechSynthesisUtterance(t.slice(0, 2000)); u.lang = "th-TH"; s.speak(u) },
+    zoomIn: () => setZoom(zoom + .1), zoomOut: () => setZoom(zoom - .1), zoom100: () => setZoom(1),
+    freezeMenu: () => M("xfreeze", n, [{ t: "ตรึงตามช่องที่เลือก", s: "แถวบนและคอลัมน์ซ้ายของ " + A(sel.r, sel.c), go: () => freeze(Math.min(sel.r, 20), Math.min(sel.c, 10)) }, { t: "ตรึงแถวบนสุด", go: () => freeze(1, 0) }, { t: "ตรึงคอลัมน์แรก", go: () => freeze(0, 1) }, { t: "ยกเลิกการตรึงแนว", go: () => freeze(0, 0) }]),
+    help: () => H.dialog("วิธีใช้ตารางคำนวณ", [[null, "แตะช่องเพื่อเลือก แตะสองครั้งเพื่อพิมพ์"], [null, "ลากจุดมุมกรอบเพื่อเลือกหลายช่อง (เมาส์: ลากจุดเพื่อเติมอัตโนมัติ)"], [null, "สูตรขึ้นต้นด้วย = ระหว่างพิมพ์ แตะช่องอื่นเพื่ออ้างอิง"], [null, "แตะหัวแถว/คอลัมน์ซ้ำเพื่อเปิดเมนู ลากขอบหัวเพื่อปรับขนาด"], [null, "แตะชื่อแผ่นงานที่เปิดอยู่เพื่อเปลี่ยนชื่อหรือลบ"]], [["ปิด", null, true]]),
+    about: () => H.about(),
+  }[cmd];
+  if (run) run();
+}
+function key(e) {
+  if (shut || editor || !H.active() || document.querySelector("dialog[open]") || e.target.closest("input,textarea,select") || !root.isConnected || root.hidden) return;
+  const k = e.key, mod = e.ctrlKey || e.metaKey, low = k.toLowerCase();
+  const go = () => { e.preventDefault(); e.stopImmediatePropagation() };
+  if (mod) {
+    const run = { z: () => e.shiftKey ? step(redo, undo) : step(undo, redo), y: () => step(redo, undo), b: () => toggle("b"), i: () => toggle("i"), u: () => toggle("u"), a: () => select(0, 0, Math.max(0, X.used(S())[0] - 1), Math.max(0, X.used(S())[1] - 1)), f: findPanel, h: findPanel, s: () => H.saveNow(), p: print, d: () => fillDir(true), r: () => fillDir(false) }[low];
+    if (run) go(), run();
+    return;
+  }
+  const arrows = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+  if (arrows[k]) go(), move(...arrows[k], e.shiftKey);
+  else if (k === "Enter") go(), move(e.shiftKey ? -1 : 1, 0);
+  else if (k === "Tab") go(), move(0, e.shiftKey ? -1 : 1);
+  else if (k === "F2") go(), startEdit();
+  else if (k === "Delete" || k === "Backspace") { go(); if (pickedObj) { const id = pickedObj; change(() => { S().objs = S().objs.filter(o => o.id !== id) }) } else clear("v") }
+  else if (k === "Home") go(), select(sel.r, 0);
+  else if (k.length === 1) go(), startEdit(k);
+}
+const clipboardTarget = e => !shut && !editor && H.active() && !root.hidden && !e.target.closest?.("input,textarea,dialog");
+
+/* ---------- สร้างหน้าจอ ---------- */
+function mount(host, hooks) {
+  H = hooks; root = host;
+  root.innerHTML = `<div class="xtabs" role="tablist">${TABS.map(([k, t]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="false">${t}</button>`).join("")}</div><div class="xribbon"></div>
+<div class="xfbar"><input class="xname" aria-label="กล่องชื่อ" autocomplete="off"><button type="button" class="xno" aria-label="ยกเลิกการพิมพ์">✕</button><button type="button" class="xok" aria-label="ยืนยัน">✓</button><button type="button" class="xfx" aria-label="แทรกฟังก์ชันในช่อง">fx</button><input class="xfxin" aria-label="แถบสูตร" autocomplete="off" spellcheck="false"></div><div class="xsuggest" hidden></div>
+<div class="xwork"><button type="button" class="xcorner" aria-label="เลือกทั้งแผ่นงาน"></button><div class="xcols"></div><div class="xrows"></div><div class="xgrid"><div class="xcanvas"></div></div><div class="xfrozen"></div></div>
+<div class="xbottom"><div class="xsheets" aria-label="แผ่นงาน"></div></div><div class="xstatus"><span class="xstat"></span><button type="button" data-z="-1" aria-label="ย่อตาราง">−</button><button type="button" data-z="0" class="xzoom" aria-label="ขนาดจริง">100%</button><button type="button" data-z="1" aria-label="ขยายตาราง">＋</button></div>`;
+  const q = s => root.querySelector(s);
+  [tabsBar, ribbon, nameBox, fxIn, suggest, corner, colHead, rowHead, grid, canvas, frz, status] = [".xtabs", ".xribbon", ".xname", ".xfxin", ".xsuggest", ".xcorner", ".xcols", ".xrows", ".xgrid", ".xcanvas", ".xfrozen", ".xstatus"].map(q);
+  tabsBar.addEventListener("click", e => { const t = e.target.closest("[data-tab]"); if (t) setTab(t.getAttribute("aria-selected") === "true" ? "" : t.dataset.tab) });
+  ribbon.addEventListener("pointerdown", e => { if (e.target.closest("button")) e.preventDefault() });
+  ribbon.addEventListener("click", e => { const n = e.target.closest("button[data-x]"); if (!n) return; const cmd = n.dataset.x; if (!/^(fx|fn-|sum|symbol)/.test(cmd)) stopEdit(); command(cmd, n) });
+  ribbon.addEventListener("change", e => { const n = e.target.closest("select[data-x]"); if (n) stopEdit(), command(n.dataset.x, n, n.value) });
+  grid.addEventListener("pointerdown", gridDown); grid.addEventListener("click", gridClick); grid.addEventListener("scroll", scrolled, { passive: true });
+  frz.addEventListener("pointerdown", gridDown); frz.addEventListener("click", gridClick);
+  grid.addEventListener("contextmenu", e => { e.preventDefault(); const [r, c] = hit(e); if (!inBox(box(), r, c)) select(r, c); headMenuCell(e.target.closest(".xc,.xsel,.xgrid")) });
+  colHead.addEventListener("pointerdown", e => headDown(e, true)); rowHead.addEventListener("pointerdown", e => headDown(e, false));
+  colHead.addEventListener("contextmenu", e => e.preventDefault()); rowHead.addEventListener("contextmenu", e => e.preventDefault());
+  colHead.addEventListener("dblclick", e => { if (e.target.classList.contains("xrz")) autofit(true) });
+  corner.onclick = () => { stopEdit(); select(0, 0, MAXR - 1, MAXC - 1, true) };
+  nameBox.onkeydown = e => { e.stopPropagation(); if (e.key !== "Enter") return; e.preventDefault(); const [a, z = a] = nameBox.value.split(":"), p = X.parseAddr(a), s = X.parseAddr(z); nameBox.blur(); if (p && s) select(p[0], p[1], s[0], s[1]); else H.alert("พิมพ์ตำแหน่ง เช่น B12 หรือ A1:C5") };
+  fxIn.onfocus = () => { if (!editor) startEdit(undefined, false) };
+  fxIn.oninput = () => { if (editor?.inCell) editor.node.value = fxIn.value; suggestFor(fxIn) };
+  fxIn.onkeydown = editKey;
+  fxIn.onblur = () => setTimeout(() => { if (editor && !editor.inCell && document.activeElement !== fxIn && !pointing()) stopEdit() }, 200);
+  for (const [c, fn] of [[".xno", () => stopEdit(true)], [".xok", () => stopEdit()]]) { q(c).onpointerdown = e => e.preventDefault(); q(c).onclick = fn }
+  q(".xfx").onpointerdown = e => e.preventDefault(); q(".xfx").onclick = fnDialog;
+  status.addEventListener("click", e => { const z = e.target.closest("[data-z]"); if (z) setZoom(+z.dataset.z ? zoom + .1 * z.dataset.z : 1) });
+  addEventListener("keydown", key, true);
+  document.addEventListener("copy", e => { if (!clipboardTarget(e)) return; clip = { ...grab(), cut: false }; e.clipboardData.setData("text/plain", clip.text); e.preventDefault() });
+  document.addEventListener("cut", e => { if (!clipboardTarget(e)) return; clip = { ...grab(), cut: true }; e.clipboardData.setData("text/plain", clip.text); e.preventDefault() });
+  document.addEventListener("paste", e => { if (!clipboardTarget(e)) return; const t = e.clipboardData.getData("text/plain"); if (t) e.preventDefault(), paste(t) });
+  new ResizeObserver(() => { if (!shut) paint() }).observe(q(".xwork"));
+  setTab("home");
+}
+const headMenuCell = anchor => H.menu("xcell", [{ t: "ตัด", go: () => copy(true) }, { t: "คัดลอก", go: () => copy() }, { t: "วาง", go: pasteButton }, "-", { t: "แทรกแถว", go: insertRows }, { t: "แทรกคอลัมน์", go: insertCols }, { t: "ลบแถว", go: deleteRows }, { t: "ลบคอลัมน์", go: deleteCols }, "-", { t: "ล้างเนื้อหา", go: () => clear("v") }, { t: "ข้อคิดเห็น…", go: note }, { t: "ลิงก์…", go: link }], anchor || grid);
+
+window.XSheet = {
+  mount, blank, fix, fromCsv,
+  open(data) { shut = false; wb = fix(data ? clone(data) : blank()); eng = X.engine(wb); undo = []; redo = []; sel = { r: 0, c: 0, r2: 0, c2: 0 }; extra = [0, 0]; editor = null; painter = null; pickedObj = null; if (finder) finder.hidden = true; grid.scrollTop = grid.scrollLeft = 0; draw() },
+  /* ปิดก่อนสลับแท็บ: เก็บสิ่งที่กำลังพิมพ์ */
+  close() { if (shut) return; stopEdit(); shut = true },
+  flush() { stopEdit() },
+  get isOpen() { return !shut },
+  replace(d) { stopEdit(true); change(() => { wb = fix(clone(d)); sel = { r: 0, c: 0, r2: 0, c2: 0 } }) },
+  data: () => clone(wb), text, csv, chartSvg: o => chartSvg(o), show: (r, c, s) => show(r, c, s), evaluate: (s, r, c) => eng.value(s, r, c),
+};
+})();
