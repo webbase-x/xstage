@@ -719,7 +719,7 @@ body.indoc #stzoom{display:block;width:120px}body.indoc #zout,body.indoc #zin{di
 </dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.92.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.93.0</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
@@ -876,15 +876,21 @@ function paintRaw(k,c){const[a]=k.pts,b=k.pts[k.pts.length-1];if(k.t==="img"){c.
 const scrolled=()=>!$("#typing").hidden?[$("#typing").scrollLeft-$("#page").offsetLeft,$("#typing").scrollTop-12]:$("#viewer").hidden?[0,0]:[$("#viewer").scrollLeft,$("#viewer").scrollTop];
 /* เส้นที่เขียนเสร็จแล้วเก็บเป็นภาพไว้ ระหว่างลากจึงวาดใหม่เฉพาะเส้นล่าสุด เขียนได้ลื่นแม้มีเส้นบนกระดานมาก */
 const done=document.createElement("canvas"),dx=done.getContext("2d");let doneKey=[];
-function redraw(){const[sx,sy]=scrolled(),list=window.xrView&&xrView()||page().s,d=res,key=[page(),list,list.length,list[list.length-1],sx,sy,cv.width,cv.height,d];
-  if(key.some((v,i)=>v!==doneKey[i])){doneKey=key;done.width=cv.width||1;done.height=cv.height||1;dx.setTransform(d,0,0,d,0,0);dx.translate(-sx,-sy);list.forEach(k=>paint(k,dx))}
+/* หน้าที่เขียนบนจอใหญ่กว่า: ย่อการแสดงผลให้เห็นครบ ลายเส้นยังเก็บพิกัดเดิม */
+let V=1,vKey=[];
+function viewScale(){const W=cv.clientWidth,H=cv.clientHeight,pg=page(),key=[pg,W,H,!pg.s.length,onBoard()&&$("#typing").hidden&&!document.body.classList.contains("insheet")];
+  if(!W||live||!key.some((v,i)=>v!==vKey[i]))return;vKey=key;V=1;if(!key[4]||!pg.s.length)return;
+  let x=0,y=0;for(const k of pg.s){const b=box(k);x=Math.max(x,b[2]);y=Math.max(y,b[3])}
+  if(x>W+2||y>H+2)V=Math.max(.2,Math.min(1,(W-8)/x,(H-8)/y))}
+function redraw(){viewScale();const[sx,sy]=scrolled(),list=window.xrView&&xrView()||page().s,d=res,key=[page(),list,list.length,list[list.length-1],sx,sy,cv.width,cv.height,d,V];
+  if(key.some((v,i)=>v!==doneKey[i])){doneKey=key;done.width=cv.width||1;done.height=cv.height||1;dx.setTransform(d,0,0,d,0,0);dx.translate(-sx,-sy);dx.scale(V,V);list.forEach(k=>paint(k,dx))}
   cx.save();cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);if(cv.width&&cv.height)cx.drawImage(done,0,0);cx.restore();
-  cx.save();cx.translate(-sx,-sy);if(live)paint(live);if(rlive)paint(rlive);overlay(cx);window.xrOverlay&&xrOverlay(cx);cx.restore();$("#pno").textContent=(pi+1)+"/"+pages.length}
+  cx.save();cx.translate(-sx,-sy);cx.scale(V,V);if(live)paint(live);if(rlive)paint(rlive);overlay(cx);window.xrOverlay&&xrOverlay(cx);cx.restore();$("#pno").textContent=(pi+1)+"/"+pages.length}
 /* แตะด้วยปากกา: ไม่โฟกัสช่องพิมพ์ให้เอง แตะช่องด้วยนิ้วเมื่อต้องการคีย์บอร์ด */
 let byPen=false;addEventListener("pointerdown",e=>{byPen=e.pointerType==="pen"},true);
 const penBlur=()=>{const a=document.activeElement;if(byPen&&a&&a.matches("input,textarea"))a.blur()};
 function askText(done,now=""){const d=$("#ask");$("#atext").value=now;d.returnValue="";d.onclose=()=>{const t=$("#atext").value.trim();if(d.returnValue==="ok"&&t)done(t)};d.showModal();$("#atext").focus();penBlur()}
-const pos=e=>{const r=cv.getBoundingClientRect();const[sx,sy]=scrolled();return[(e.clientX-r.left)/Z+sx,(e.clientY-r.top)/Z+sy]};
+const pos=e=>{const r=cv.getBoundingClientRect();const[sx,sy]=scrolled();return[((e.clientX-r.left)/Z+sx)/V,((e.clientY-r.top)/Z+sy)/V]};
 /* ทุกการแก้ไขสร้างรายการใหม่และเก็บของเดิมไว้ จึงย้อนได้ทั้งเขียน ลบ ย้าย และเปลี่ยนสี */
 const commit=list=>{const p=page();(p.h||(p.h=[])).push(p.s);if(p.h.length>100)p.h.shift();p.s=list;p.r=[];inkSoon()};
 const push=k=>commit([...page().s,k]);
@@ -962,15 +968,15 @@ function selBar(){const bar=$("#selbar");if(!sel||sel.pg!==page()||cv.hidden){ba
   bar.hidden=false;bar.querySelector('[data-sel="lock"]').textContent=locked()?"ปลดล็อก":"ล็อก";
   ["edit","dup","color","del"].forEach(n=>bar.querySelector(`[data-sel="${n}"]`).disabled=locked());
   const b=selBox(),r=cv.getBoundingClientRect(),[sx,sy]=scrolled();
-  let x=r.left+((b[0]+b[2])/2-sx)*Z-bar.offsetWidth/2,y=r.top+(b[1]-sy)*Z-bar.offsetHeight-12;
-  if(y<r.top+4)y=r.top+(b[3]-sy)*Z+12;
+  let x=r.left+((b[0]+b[2])/2*V-sx)*Z-bar.offsetWidth/2,y=r.top+(b[1]*V-sy)*Z-bar.offsetHeight-12;
+  if(y<r.top+4)y=r.top+(b[3]*V-sy)*Z+12;
   bar.style.left=Math.max(4,Math.min(innerWidth-bar.offsetWidth-4,x))+"px";bar.style.top=Math.max(4,Math.min(innerHeight-bar.offsetHeight-4,y))+"px"}
 function choose(items){const rest=page().s.filter(k=>!items.includes(k));sel=items.length?{pg:page(),items}:null;redraw();selBar();return rest}
 function replace(next,save){const map=new Map(sel.items.map((k,i)=>[k,next[i]])),rest=page().s.filter(k=>!map.has(k)),list=[...rest,...next];
   if(save)commit(list);else page().s=list;sel.items=next;redraw();selBar()}
 function lassoDown(e,p){e.preventDefault();cv.setPointerCapture(e.pointerId);
-  if(sel&&sel.pg===page()){const b=selBox(),near=Math.hypot(p[0]-b[2],p[1]-b[3])<26/Z;
-    const spin=Math.hypot(p[0]-b[0],p[1]-b[3])<26/Z;
+  if(sel&&sel.pg===page()){const b=selBox(),near=Math.hypot(p[0]-b[2],p[1]-b[3])<26/(Z*V);
+    const spin=Math.hypot(p[0]-b[0],p[1]-b[3])<26/(Z*V);
     if(near||spin||inBox(p,b)){if(locked())return;const move=sel.items.filter(k=>!k.lock);sel.items=move;
       live={t:"drag",id:e.pointerId,pts:[p],from:move,b,size:near,spin,moved:false};$("#selbar").hidden=true;return}}
   unpick();live={t:"lasso",id:e.pointerId,pts:[p]};redraw()}
@@ -987,11 +993,11 @@ function lassoUp(){const g=live;live=null;
   choose(page().s.filter(k=>caught(k,g.pts)))}
 function overlay(c){if(sel&&sel.pg!==page())unpick();
   if(beam.length){const now=performance.now();c.save();c.lineCap="round";c.shadowColor="#ff1744";c.shadowBlur=14;
-    for(let i=1;i<beam.length;i++){const q=beam[i];if(q.t-beam[i-1].t>120)continue;c.globalAlpha=Math.max(0,1-(now-q.t)/900);c.strokeStyle="#ff1744";c.lineWidth=7/Z;c.beginPath();c.moveTo(...beam[i-1].p);c.lineTo(...q.p);c.stroke()}
-    const last=beam[beam.length-1];c.globalAlpha=Math.max(0,1-(now-last.t)/900);c.fillStyle="#ff1744";c.beginPath();c.arc(...last.p,7/Z,0,7);c.fill();c.restore()}
-  if(live&&live.t==="lasso"&&live.pts.length>1){c.save();c.setLineDash([7,6]);c.lineWidth=2/Z;c.strokeStyle="#4f46e5";c.beginPath();c.moveTo(...live.pts[0]);live.pts.forEach(p=>c.lineTo(...p));c.stroke();c.restore()}
-  if(sel&&sel.pg===page()&&sel.items.length){const b=selBox();c.save();c.setLineDash([6,5]);c.lineWidth=2/Z;c.strokeStyle="#4f46e5";c.strokeRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);
-    if(!locked()){c.setLineDash([]);c.fillStyle="#fff";c.beginPath();c.arc(b[2],b[3],9/Z,0,7);c.fill();c.stroke();c.beginPath();c.arc(b[0],b[3],11/Z,0,7);c.fill();c.stroke();c.fillStyle="#4f46e5";c.font=`${15/Z}px sans-serif`;c.textAlign="center";c.textBaseline="middle";c.fillText("↻",b[0],b[3])}c.restore()}}
+    for(let i=1;i<beam.length;i++){const q=beam[i];if(q.t-beam[i-1].t>120)continue;c.globalAlpha=Math.max(0,1-(now-q.t)/900);c.strokeStyle="#ff1744";c.lineWidth=7/(Z*V);c.beginPath();c.moveTo(...beam[i-1].p);c.lineTo(...q.p);c.stroke()}
+    const last=beam[beam.length-1];c.globalAlpha=Math.max(0,1-(now-last.t)/900);c.fillStyle="#ff1744";c.beginPath();c.arc(...last.p,7/(Z*V),0,7);c.fill();c.restore()}
+  if(live&&live.t==="lasso"&&live.pts.length>1){c.save();c.setLineDash([7,6]);c.lineWidth=2/(Z*V);c.strokeStyle="#4f46e5";c.beginPath();c.moveTo(...live.pts[0]);live.pts.forEach(p=>c.lineTo(...p));c.stroke();c.restore()}
+  if(sel&&sel.pg===page()&&sel.items.length){const b=selBox();c.save();c.setLineDash([6,5]);c.lineWidth=2/(Z*V);c.strokeStyle="#4f46e5";c.strokeRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);
+    if(!locked()){c.setLineDash([]);c.fillStyle="#fff";c.beginPath();c.arc(b[2],b[3],9/(Z*V),0,7);c.fill();c.stroke();c.beginPath();c.arc(b[0],b[3],11/(Z*V),0,7);c.fill();c.stroke();c.fillStyle="#4f46e5";c.font=`${15/(Z*V)}px sans-serif`;c.textAlign="center";c.textBaseline="middle";c.fillText("↻",b[0],b[3])}c.restore()}}
 $("#selbar").onclick=e=>{const b=e.target.closest("[data-sel]");if(!b||!sel)return;const a=b.dataset.sel,items=sel.items;
   if(a==="done"){unpick();return redraw()}
   if(a==="edit")return openEdit();
@@ -1099,7 +1105,7 @@ $("#addimg").onclick=()=>$("#imgpick").click();
 $("#imgpick").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
   const url=URL.createObjectURL(f),im=new Image();im.src=url;try{await im.decode()}catch(x){return alert("เปิดรูปนี้ไม่ได้")}finally{}
   const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),o=el("canvas",{width:Math.round(im.naturalWidth*k),height:Math.round(im.naturalHeight*k)});o.getContext("2d").drawImage(im,0,0,o.width,o.height);URL.revokeObjectURL(url);
-  showDraw(true);setTool("lasso");const r=cv.getBoundingClientRect(),[sx,sy]=scrolled(),vw=r.width/Z,vh=r.height/Z,z=Math.min(vw*.6/o.width,vh*.6/o.height,1),W=o.width*z,H=o.height*z,x=sx+(vw-W)/2,y=sy+(vh-H)/2;
+  showDraw(true);setTool("lasso");const r=cv.getBoundingClientRect(),[sx,sy]=scrolled(),vw=r.width/(Z*V),vh=r.height/(Z*V),z=Math.min(vw*.6/o.width,vh*.6/o.height,1),W=o.width*z,H=o.height*z,x=sx+(vw-W)/2,y=sy+(vh-H)/2;
   const item={t:"img",img:o,c:"#000000",w:1,pts:[[x,y],[x+W,y+H]]};push(item);choose([item])};
 /* บันทึกทุกหน้ากระดานเป็น PDF ไฟล์เดียว */
 $("#savepdf").onclick=()=>{$("#more").hidden=true;if(deck||$("#bg").hidden)return alert("บันทึก PDF ใช้กับหน้าสมุดบันทึกเท่านั้น ส่วนหน้าไฟล์หรือเว็บให้ใช้ บันทึกภาพ");
@@ -1147,7 +1153,7 @@ function sizeView(){const i=$("#sprev i"),er=tool==="erase",w=+$("#size").value,
 function floatView(){const i=$("#sprev i"),d=parseFloat(i.style.width)||0;i.style.position=i.style.left=i.style.top="";if(d<=34)return;
   requestAnimationFrame(()=>{const r=$("#sprev").getBoundingClientRect();if(!r.width)return;i.style.position="fixed";i.style.zIndex=5;
     i.style.left=Math.max(4,Math.min(innerWidth-d-4,r.left))+"px";i.style.top=r.top+"px"})}
-function eraserAt(e){if(tool!=="erase"||cv.hidden)return void(ecur.hidden=true);const r=cv.getBoundingClientRect(),d=+$("#size").value*5;
+function eraserAt(e){if(tool!=="erase"||cv.hidden)return void(ecur.hidden=true);const r=cv.getBoundingClientRect(),d=+$("#size").value*5*V;
   ecur.style.width=ecur.style.height=d+"px";ecur.style.left=(e.clientX-r.left)/Z+"px";ecur.style.top=(e.clientY-r.top)/Z+"px";ecur.hidden=false}
 ["pointerdown","pointermove","pointerenter"].forEach(t=>cv.addEventListener(t,eraserAt));
 ["pointerleave","pointercancel"].forEach(t=>cv.addEventListener(t,()=>ecur.hidden=true));
@@ -1523,7 +1529,7 @@ async function rtcAnswer(sdp){rtcStop();
 /* บอก iPad ว่าตอนนี้เขียนได้ด้วยอะไร ตรงไหน เพื่อให้วาดเส้นบน iPad ได้ทันทีโดยไม่ต้องรอคอมตอบ */
 function inkInfo(R){const W=innerWidth,H=innerHeight,n=r=>[r.left/W,r.top/H,r.width/W,r.height/H],pop=$("#pop");
   const ok=!cv.hidden&&!$("dialog[open]")&&["pen","hi","erase"].includes(tool);
-  return{stage:n(R),skip:pop.hidden?null:n(pop.getBoundingClientRect()),ink:ok?{t:tool,c:color,w:+$("#size").value*Z*(tool==="hi"?4:tool==="erase"?5:1)/W}:null}}
+  return{stage:n(R),skip:pop.hidden?null:n(pop.getBoundingClientRect()),ink:ok?{t:tool,c:color,w:+$("#size").value*Z*V*(tool==="hi"?4:tool==="erase"?5:1)/W}:null}}
 window.__remote=m=>{const a=m&&m.a,R=$("#stage").getBoundingClientRect();
   if(a==="rtc"&&typeof m.sdp==="string")return rtcAnswer(m.sdp);
   if(a==="rtcstop"){rtcStop();return{}}

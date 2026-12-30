@@ -1965,7 +1965,8 @@
     ["บันทึกเสียงพากย์ไม่สำเร็จ","Couldn't record the voice-over"],
     ["■ หยุดพากย์","■ Stop recording"],
     ["หยุดพากย์","Stop voice-over"],
-    ["▶ เปิดใน YouTube (บัญชีของฉัน)","▶ Open in YouTube (my account)"]
+    ["▶ เปิดใน YouTube (บัญชีของฉัน)","▶ Open in YouTube (my account)"],
+    ["แสดง/ซ่อนปุ่ม","Show/hide buttons"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

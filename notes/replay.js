@@ -28,7 +28,11 @@ const css = `
 body.xrplay #tools,body.xrplay #opts,body.xrplay #wbar,body.xrplay #selbar{pointer-events:none;opacity:.35}
 body.xrplay #zoombar{display:none}body.xrplay #xr{bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 body.xrplay #page{caret-color:transparent}
-@media(max-width:600px){#xr.panel,#xr.player{width:calc(100% - 16px)}#xr button{padding:7px 9px}#xr .xrkeys{grid-template-columns:repeat(4,minmax(0,1fr))}}`;
+#xr.player,body.xrplay #xr.player{left:0;right:0;bottom:0;transform:none;width:100%;max-width:100%;border-radius:12px 12px 0 0;padding:2px 10px calc(2px + env(safe-area-inset-bottom,0px))}
+#xr.player .xrline{gap:8px;margin:0}#xr.player .xrline button{width:30px;min-height:30px;background:transparent}#xr.player .xrline button.on{background:#3b82f6}#xr.player .xrnow{font-size:12px}
+#xr.player input[type=range]::-webkit-slider-runnable-track{height:2px}#xr.player input[type=range]::-webkit-slider-thumb{width:12px;height:12px;margin-top:-5px}#xr.player input[type=range]::-moz-range-track{height:2px}#xr.player input[type=range]::-moz-range-progress{height:2px}#xr.player input[type=range]::-moz-range-thumb{width:12px;height:12px}
+#xr.player .xrpin{top:8px;height:8px}#xr.player:not(.open) .xrkeys,#xr.player:not(.open) .xrmodes{display:none}#xr.player.open{padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}#xr.player.open .xrkeys{margin-top:4px}
+@media(max-width:600px){#xr.panel{width:calc(100% - 16px)}#xr button{padding:7px 9px}#xr .xrkeys{grid-template-columns:repeat(4,minmax(0,1fr))}}`;
 document.head.append(el("style", { textContent: css }));
 
 /* ---------- ที่เก็บ ---------- */
@@ -347,6 +351,8 @@ function drawPlayer() {
   const speed = el("select", {}, ...[.5, .75, 1, 1.25, 1.5, 2].map(v => el("option", { value: v, textContent: v + "×", selected: v === 1 })));
   speed.setAttribute("aria-label", "ความเร็ว"); speed.onchange = () => p.audio.playbackRate = +speed.value;
   const flag = (text, label, k) => { const b = B(text, label, () => { p[k] = !p[k]; b.classList.toggle("on", p[k]); b.setAttribute("aria-pressed", p[k]); p.shown = null; frame() }, p[k] ? "on" : ""); b.setAttribute("aria-pressed", p[k]); return b };
+  const keysOpen = () => { try { return localStorage.getItem("xstage-player-open") === "1" } catch (e) { return false } };
+  const keysButton = () => { const b = B("☰", "แสดง/ซ่อนปุ่ม", () => { const on = bar.classList.toggle("open"); b.setAttribute("aria-expanded", on); b.classList.toggle("on", on); try { localStorage.setItem("xstage-player-open", on ? "1" : "0") } catch (e) {} }, "xrmore" + (keysOpen() ? " on" : "")); b.setAttribute("aria-expanded", keysOpen()); return b };
   const ab = B("A-B", "เล่นซ้ำช่วง: แตะกำหนดจุดเริ่ม แตะอีกครั้งกำหนดจุดจบ", () => {
     const t = p.audio.currentTime;
     if (p.a === null) { p.a = t; ab.textContent = "A…B" }
@@ -355,14 +361,14 @@ function drawPlayer() {
   });
   const pins = B("★▸", "ไปหมุดถัดไป", () => { const t = p.data.marks.slice().sort((a, b) => a - b).find(m => m > p.audio.currentTime + .5) ?? Math.min(...p.data.marks); if (Number.isFinite(t)) seek(t); else toast("ยังไม่มีหมุด") });
   show("player",
-    el("div", { className: "xrline" }, B("▶", "เล่น", () => p.audio.paused ? p.audio.play() : p.audio.pause(), "xrtoggle"), el("div", { className: "xrtrack" }, range), el("time", { className: "xrnow", textContent: "00:00 / " + clock(p.data.dur) }), B("✕", "ปิดการเล่น", () => openPanel())),
+    el("div", { className: "xrline" }, B("▶", "เล่น", () => p.audio.paused ? p.audio.play() : p.audio.pause(), "xrtoggle"), el("div", { className: "xrtrack" }, range), el("time", { className: "xrnow", textContent: "00:00 / " + clock(p.data.dur) }), keysButton(), B("✕", "ปิดการเล่น", () => openPanel())),
     el("div", { className: "xrkeys" }, B("−10", "ย้อน 10 วินาที", () => seek(p.audio.currentTime - 10)), B("+10", "เดินหน้า 10 วินาที", () => seek(p.audio.currentTime + 10)), speed, ab,
       B("‹", "หน้าก่อน", () => turn(-1)), B("›", "หน้าถัดไป", () => turn(1)), B("★", "ปักหมุดช่วงสำคัญ", mark), pins),
     el("div", { className: "xrmodes" },
       ...(p.mode === "replay" ? [flag("ตามหน้า", "เปลี่ยนหน้าอัตโนมัติ", "auto"), flag("ที่แก้ทีหลัง", "แสดงสิ่งที่เขียนเพิ่มภายหลัง", "later")] : []),
       flag("แตะฟัง", "แตะลายมือเพื่อย้อนฟัง", "tap"),
       B(p.mode === "replay" ? "🎧 จดเพิ่ม" : "▶ เล่นย้อนหลัง", "สลับโหมด", async () => { const t = p.audio.currentTime; await openPlay(p.data.id, p.mode === "replay" ? "note" : "replay"); seek(t) })));
-  drawPins(); drawPlayButton();
+  bar.classList.toggle("open", keysOpen()); drawPins(); drawPlayButton();
 }
 /* แตะลายมือเพื่อย้อนฟัง: โหมดเล่นย้อนหลังไม่ให้แก้เอกสาร ส่วนโหมดฟังและจดใช้เครื่องมือ “เลื่อน/กด” แตะ */
 let tapAt = null;
