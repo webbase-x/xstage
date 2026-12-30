@@ -905,6 +905,11 @@ function askPlace(files) {
   const kind = workKind(), all = test => files.every(test), buttons = [], add = (label, go) => buttons.push([label, () => Promise.resolve(go()).catch(err => { console.warn(err); walert("นำเข้าไม่สำเร็จ: " + (err.message || err.name)) })]);
   if (kind === "board" && all(f => isPic(f) || ext(f) === "pdf")) {
     add("หลังหน้านี้", () => toBoard(files, pi + 1)); add("ก่อนหน้านี้", () => toBoard(files, pi)); add("หน้าแรกสุด", () => toBoard(files, 0)); add("ท้ายเล่ม", () => toBoard(files, pages.length)); add("วางบนหน้านี้", () => toBoard(files, null));
+  } else if ((kind === "file" || kind === "deck") && all(f => isPic(f) || ext(f) === "pdf") && (openImage() || (!viewer.hidden && curFile && /\.pdf$/i.test(curFile.name)))) {
+    /* กำลังเปิดรูปหรือ PDF: วางทับหน้านี้ (ย่อขยายได้) หรือรวมรูปกับของใหม่เป็นสมุดบันทึกเล่มใหม่ ต้นฉบับไม่เปลี่ยน */
+    const base = openImage() ? curFile : null;
+    add(base ? "วางบนรูปนี้" : "วางบนหน้านี้", () => toBoard(files, null));
+    if (base) { add("ใส่เป็นหน้าใหม่ หลังรูปนี้", () => toBook([base, ...files], 1)); add("ใส่เป็นหน้าใหม่ ก่อนรูปนี้", () => toBook([...files, base], 0)) }
   } else if (kind === "doc" && all(f => isPic(f) || ["docx", "txt", "md", "html", "htm"].includes(ext(f)))) {
     add("ตรงย่อหน้าที่พิมพ์อยู่", () => toWord(files, "here")); add("ต้นเอกสาร", () => toWord(files, "start")); add("ท้ายเอกสาร", () => toWord(files, "end"));
   } else if (kind === "sheet" && all(f => ["xlsx", "csv"].includes(ext(f)))) {
@@ -944,6 +949,13 @@ async function toBoard(files, at) {
   unpick();
   if (at === null) { const items = pics.map((o, i) => item(o, .6, i * 24)); commit([...page().s, ...items]); setTool("lasso"); choose(items.slice(-1)) }
   else { pages.splice(at, 0, ...pics.map(o => ({ s: [item(o, 1)], r: [] }))); pi = at; redraw(); inkSoon(); toast(`เพิ่ม ${pics.length} หน้า ที่หน้า ${at + 1}`) }
+}
+async function toBook(files, show) {
+  const x = newEntry("white", autoName("สมุดบันทึก"), { paper: { pat: "plain", col: "#ffffff", size: 1 } });
+  libRender(); await openEntry(x);
+  await toBoard(files, 0);
+  if (pages.length > 1 && !pages[pages.length - 1].s.length) pages.pop();
+  pi = Math.min(show, pages.length - 1); redraw(); inkSoon();
 }
 async function toWord(files, where) {
   const box = el("div");
