@@ -8,6 +8,8 @@ css.textContent = `
 /* แถบตัวเลือกเส้นลอยทับหน้ากระดาษ ไม่กันที่ว่างไว้ใต้แถบเครื่องมือ */
 #opts{position:relative;z-index:9;height:0;min-height:0;padding:0;border:0;overflow:visible;background:transparent}
 #ohold{position:absolute;left:0;right:0;top:4px;pointer-events:none;padding:0 6px}#ohold>*{pointer-events:auto;box-shadow:0 8px 24px #17213a33}
+/* เอกสารและตารางมีริบบิ้นอยู่ด้านบน: ให้แถบตัวเลือกเส้นไปอยู่ด้านล่าง ไม่บังปุ่ม */
+body.insheet #ohold,body.indoc #ohold{position:fixed;top:auto;bottom:calc(84px + env(safe-area-inset-bottom))}
 #rule{position:absolute;z-index:5;width:1600px;height:72px;margin:-36px 0 0 -800px;box-sizing:border-box;background:#fff6c9d9;border-block:1px solid #8a7a2a;box-shadow:0 4px 14px #0003;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;color:#4a4010}
 #rule svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #rule button{position:absolute;top:50%;transform:translate(-50%,-50%);min-width:46px;min-height:36px;padding:0 8px;border-radius:999px;border:1px solid #8a7a2a;background:#fff;color:#4a4010;box-shadow:none;font-size:14px}
@@ -673,4 +675,303 @@ $("#save").onclick = async () => {
 };
 /* “เปิดในแท็บใหม่” ใช้ได้เฉพาะตอนเปิดหน้าเว็บ */
 $("#mmore").addEventListener("click", () => { $("#newtab").hidden = !current }, true);
+/* ---------- ตาราง: ชั้นลายเขียนคลุมเฉพาะพื้นที่ช่อง ไม่บังริบบิ้น แถบสูตร และแท็บแผ่นงาน ---------- */
+const clipInk = () => {
+  const stage = $("#stage"), work = document.body.classList.contains("insheet") && $("#xsheet .xwork");
+  if (!work) { stage.style.clipPath = ""; return }
+  const r = work.getBoundingClientRect(), s = stage.getBoundingClientRect();
+  stage.style.clipPath = `inset(${Math.max(0, r.top - s.top)}px ${Math.max(0, s.right - r.right)}px ${Math.max(0, s.bottom - r.bottom)}px ${Math.max(0, r.left - s.left)}px)`;
+};
+const clipWatch = new ResizeObserver(clipInk); let clipWork = null;
+new MutationObserver(() => {
+  const work = $("#xsheet .xwork");
+  if (work && work !== clipWork) { clipWork = work; clipWatch.observe(work); clipWatch.observe($("#stage")); clipWatch.observe(host) }
+  clipInk();
+}).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+/* นิ้วที่ไม่ได้ใช้วาด (ใช้ Apple Pencil อยู่): แตะเพื่อเลือกช่อง ลากเพื่อเลื่อนตาราง */
+let finger = null;
+cv.addEventListener("pointerdown", e => { finger = document.body.classList.contains("insheet") && e.pointerType === "touch" && e.isPrimary && !fingerDraws() ? { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: Date.now(), moved: false } : null });
+cv.addEventListener("pointermove", e => {
+  if (!finger || e.pointerId !== finger.id) return;
+  if (Math.hypot(e.clientX - finger.sx, e.clientY - finger.sy) > 8) finger.moved = true;
+  if (finger.moved) { const g = $("#xsheet .xgrid"); g.scrollLeft -= e.clientX - finger.x; g.scrollTop -= e.clientY - finger.y }
+  finger.x = e.clientX; finger.y = e.clientY;
+});
+cv.addEventListener("pointerup", e => {
+  const f = finger; finger = null;
+  if (!f || e.pointerId !== f.id || f.moved || Date.now() - f.t > 500) return;
+  cv.style.pointerEvents = "none"; const under = document.elementFromPoint(e.clientX, e.clientY); cv.style.pointerEvents = "";
+  if (under && under.closest("#xsheet .xwork")) under.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: e.clientX, clientY: e.clientY }));
+});
+/* ---------- ครอปรูปแบบลากกรอบ (ใช้ร่วมกันทุกที่ที่แทรกรูป) ---------- */
+document.head.append(el("style", { textContent: `
+#xcrop{position:fixed;inset:0;z-index:90;background:#0b1020f2;display:flex;flex-direction:column;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));touch-action:none}
+#xcrop .area{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:14px}
+#xcrop .frame{position:relative;line-height:0;clip-path:inset(-16px)}
+#xcrop .frame canvas{max-width:100%;display:block}
+#xcrop .cut{position:absolute;border:2px solid #fff;box-shadow:0 0 0 2000px #0009;box-sizing:border-box;cursor:move}
+#xcrop .cut i{position:absolute;width:30px;height:30px;margin:-15px;border-radius:50%;background:#fff;border:3px solid #4f46e5;box-sizing:border-box}
+#xcrop .bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#xcrop .bar button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid #ffffff55;background:#ffffff14;color:#fff;font:inherit;box-shadow:none}
+#xcrop .bar button.on{background:#fff;color:#17213a}#xcrop .bar button.ok{background:#4f46e5;border-color:#4f46e5}` }));
+window.xCrop = (img, crop, done) => {
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  let [l, t, r, b] = crop || [0, 0, 0, 0], box = [l, t, 1 - r, 1 - b], ratio = 0, grab = null, pinch = null;
+  const view = el("canvas"), k = Math.min(1, 1600 / Math.max(iw, ih)); view.width = Math.round(iw * k); view.height = Math.round(ih * k);
+  view.getContext("2d").drawImage(img, 0, 0, view.width, view.height);
+  const cut = el("div", { className: "cut" }), ends = [[0, 0], [.5, 0], [1, 0], [1, .5], [1, 1], [.5, 1], [0, 1], [0, .5]];
+  ends.forEach(([x, y]) => { const h = el("i"); h.style.left = x * 100 + "%"; h.style.top = y * 100 + "%"; h.dataset.x = x; h.dataset.y = y; cut.append(h) });
+  const frame = el("div", { className: "frame" }, view, cut), area = el("div", { className: "area" }, frame), bar = el("div", { className: "bar" });
+  const show = () => Object.assign(cut.style, { left: box[0] * 100 + "%", top: box[1] * 100 + "%", width: (box[2] - box[0]) * 100 + "%", height: (box[3] - box[1]) * 100 + "%" });
+  const clamp = v => Math.max(0, Math.min(1, v));
+  const fit = () => { const a = area.getBoundingClientRect(); const s = Math.min((a.width - 28) / view.width, (a.height - 28) / view.height); view.style.width = view.width * s + "px"; view.style.height = view.height * s + "px" };
+  const shape = v => { ratio = v; bar.querySelectorAll("[data-r]").forEach(n => n.classList.toggle("on", +n.dataset.r === v));
+    if (v) { const want = v * ih / iw, w = Math.min(1, want), h = w / want; box = [(1 - w) / 2, (1 - h) / 2, (1 + w) / 2, (1 + h) / 2] } show() };
+  const close = () => { removeEventListener("resize", fit); wrap.remove() };
+  const chip = (text, go, extra = {}) => el("button", { type: "button", textContent: text, onclick: go, ...extra });
+  [["อิสระ", 0], ["1:1", 1], ["4:3", 4 / 3], ["3:4", 3 / 4], ["16:9", 16 / 9]].forEach(([n, v]) => { const c = chip(n, () => shape(v), { className: v ? "" : "on" }); c.dataset.r = v; bar.append(c) });
+  bar.append(chip("ทั้งรูป", () => { ratio = 0; box = [0, 0, 1, 1]; shape(0) }), chip("ยกเลิก", close), chip("ใช้รูปที่ครอป", () => { close(); done([box[0], box[1], 1 - box[2], 1 - box[3]].map(v => Math.round(v * 1000) / 1000)) }, { className: "ok" }));
+  const wrap = el("div", { id: "xcrop" }, area, bar);
+  const at = e => { const q = view.getBoundingClientRect(); return [(e.clientX - q.left) / q.width, (e.clientY - q.top) / q.height] };
+  const down = new Map();
+  cut.addEventListener("pointerdown", e => {
+    e.preventDefault(); cut.setPointerCapture(e.pointerId); down.set(e.pointerId, [e.clientX, e.clientY]);
+    if (down.size === 2) { const [p, q] = [...down.values()]; pinch = { d: Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, box: box.slice() }; grab = null; return }
+    grab = { p: at(e), box: box.slice(), x: e.target.dataset.x, y: e.target.dataset.y };
+  });
+  cut.addEventListener("pointermove", e => {
+    if (!down.has(e.pointerId)) return; down.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch && down.size === 2) {
+      const [p, q] = [...down.values()], [x0, y0, x1, y1] = pinch.box, w = x1 - x0, h = y1 - y0, f = Math.max(.1, Math.min(Math.hypot(p[0] - q[0], p[1] - q[1]) / pinch.d, 1 / w, 1 / h));
+      const nx = clamp(Math.min((x0 + x1) / 2 - w * f / 2, 1 - w * f)), ny = clamp(Math.min((y0 + y1) / 2 - h * f / 2, 1 - h * f));
+      box = [nx, ny, nx + w * f, ny + h * f]; return show();
+    }
+    if (!grab) return;
+    const [px, py] = at(e), dx = px - grab.p[0], dy = py - grab.p[1]; let [x0, y0, x1, y1] = grab.box;
+    if (grab.x === undefined) { const mx = Math.max(-x0, Math.min(1 - x1, dx)), my = Math.max(-y0, Math.min(1 - y1, dy)); box = [x0 + mx, y0 + my, x1 + mx, y1 + my]; return show() }
+    if (grab.x === "0") x0 = Math.min(x1 - .05, clamp(x0 + dx)); if (grab.x === "1") x1 = Math.max(x0 + .05, clamp(x1 + dx));
+    if (grab.y === "0") y0 = Math.min(y1 - .05, clamp(y0 + dy)); if (grab.y === "1") y1 = Math.max(y0 + .05, clamp(y1 + dy));
+    if (ratio) {
+      const want = ratio * ih / iw; let w = x1 - x0, h = y1 - y0;
+      if (grab.x === ".5" || grab.x === "0.5") w = h * want; else h = w / want;
+      w = Math.min(w, grab.x === "0" ? x1 : 1 - x0); h = w / want; const room = grab.y === "0" ? y1 : 1 - y0; if (h > room) h = room, w = h * want;
+      if (grab.x === "0") x0 = x1 - w; else x1 = x0 + w; if (grab.y === "0") y0 = y1 - h; else y1 = y0 + h;
+    }
+    box = [x0, y0, x1, y1]; show();
+  });
+  for (const n of ["pointerup", "pointercancel"]) cut.addEventListener(n, e => { down.delete(e.pointerId); if (down.size < 2) pinch = null; grab = null });
+  document.body.append(wrap); addEventListener("resize", fit); fit(); show();
+};
+/* ---------- สองนิ้วบนรูป/สติกเกอร์ในหน้ากระดาษ = ย่อขยาย หมุน และย้าย ---------- */
+let ink2 = null;
+const two = e => { const [a, b] = e.touches; return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1, a: Math.atan2(b.clientY - a.clientY, b.clientX - a.clientX) * 180 / Math.PI } };
+$("#center").addEventListener("touchstart", e => {
+  if (e.touches.length !== 2 || cv.hidden || document.body.classList.contains("insheet") || e.target.closest("#typing")) return;
+  if (live && !live.touch && live.t !== "drag" && live.t !== "lasso") return;
+  const m = two(e), p = pos({ clientX: m.x, clientY: m.y }), k = hitItem(p, ["img", "text"]);
+  if (!k || k.lock || !(tool === "move" || tool === "lasso" || sel && sel.items.includes(k))) return;
+  e.preventDefault(); e.stopPropagation(); swipe = null; downAt = null;
+  if (live) { live = null; clearTimeout(holdT) }
+  pickTap(k); ink2 = { k, m, p };
+}, { capture: true, passive: false });
+$("#center").addEventListener("touchmove", e => {
+  if (!ink2) return; e.preventDefault(); e.stopPropagation(); if (e.touches.length < 2) return;
+  const m = two(e), p = pos({ clientX: m.x, clientY: m.y }), f = Math.max(.1, Math.min(12, m.d / ink2.m.d));
+  let turn = ((m.a - ink2.m.a) % 360 + 540) % 360 - 180; if (Math.abs(turn) < 8) turn = 0;
+  const c = midOf(ink2.k); let next = scaleItem(ink2.k, c, f); if (turn) next = rotateSel(turn, c)(next); next = moveBy(next, p[0] - ink2.p[0], p[1] - ink2.p[1]);
+  editSel(() => next); $("#selbar").hidden = true;
+}, { capture: true, passive: false });
+for (const n of ["touchend", "touchcancel"]) $("#center").addEventListener(n, e => { if (!ink2 || e.touches.length) return; ink2 = null; editEnd(); inkSoon(); selBar() }, true);
+/* ---------- สองนิ้วบนรูปในเอกสาร Word = ย่อขยายรูป ---------- */
+let word2 = null;
+$("#center").addEventListener("touchstart", e => {
+  if (e.touches.length !== 2 || $("#typing").hidden) return;
+  const m = two(e), n = [document.elementFromPoint(m.x, m.y), ...[...e.touches].map(t => document.elementFromPoint(t.clientX, t.clientY))];
+  const under = document.elementsFromPoint(m.x, m.y).find(x => x.tagName === "IMG" && x.closest("#page")) || n.find(x => x && x.tagName === "IMG" && x.closest("#page"));
+  if (!under) return;
+  e.preventDefault(); e.stopPropagation(); if (live) { live = null; clearTimeout(holdT); redraw() }
+  word2 = { n: under, d: m.d, w: under.clientWidth, was: under.style.width, now: null };
+}, { capture: true, passive: false });
+$("#center").addEventListener("touchmove", e => {
+  if (!word2) return; e.preventDefault(); e.stopPropagation(); if (e.touches.length < 2) return;
+  const max = $("#page").clientWidth - 40; word2.now = Math.round(Math.max(40, Math.min(max, word2.w * two(e).d / word2.d))) + "px";
+  word2.n.style.width = word2.now; word2.n.style.height = "auto";
+}, { capture: true, passive: false });
+for (const n of ["touchend", "touchcancel"]) $("#center").addEventListener(n, e => { if (!word2 || e.touches.length) return; const g = word2; word2 = null; if (!g.now) return; g.n.style.width = g.was; wdo(() => { g.n.style.width = g.now }) }, true);
+/* ---------- เอฟเฟกต์แสง สี เสียง ของเครื่องมือห้องเรียนใน “…” ---------- */
+const FXKEY = "xstage-fx";
+let fxOn = true; try { fxOn = localStorage.getItem(FXKEY) !== "0" } catch (e) {}
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const fx = () => fxOn && !calm.matches;
+const HUES = ["#ff4d6d", "#ffb703", "#06d6a0", "#3a86ff", "#8338ec"];
+document.head.append(el("style", { textContent: `
+.fxbit{position:fixed;width:10px;height:14px;border-radius:2px;pointer-events:none;z-index:100;left:0;top:0}
+.fxpop{position:fixed;pointer-events:none;z-index:100;font:800 34px/1 Sarabun,sans-serif;text-shadow:0 2px 0 #fff,0 0 14px #fff;transform:translate(-50%,-50%)}
+.fxflash{position:fixed;inset:0;pointer-events:none;z-index:99;opacity:0}
+#win.fxwin{animation:fxglow 1.1s ease-in-out 2}
+#win.fxwin h2{animation:fxzoom .6s cubic-bezier(.2,1.6,.4,1);background:linear-gradient(90deg,#ff4d6d,#ffb703,#06d6a0,#3a86ff,#8338ec);-webkit-background-clip:text;background-clip:text;color:transparent}
+@keyframes fxglow{50%{box-shadow:0 0 0 8px #ffb703,0 0 60px 20px #ff4d6d88}}
+@keyframes fxzoom{from{transform:scale(.3)}}
+#clock.fxhot{color:#e5243b!important;animation:fxbeat .9s ease-in-out infinite}
+@keyframes fxbeat{50%{transform:scale(1.08);text-shadow:0 0 24px #e5243baa}}` }));
+/* กระดาษสีพุ่งจากจุดหนึ่ง วางใน dialog ที่เปิดอยู่เพื่อให้ลอยเหนือ dialog */
+function burst(x, y, n = 36, home = document.body) {
+  if (!fx()) return;
+  for (let i = 0; i < n; i++) {
+    const bit = el("span", { className: "fxbit" }); bit.style.background = HUES[i % HUES.length]; home.append(bit);
+    const a = Math.random() * Math.PI * 2, d = 60 + Math.random() * 180, dx = Math.cos(a) * d, dy = Math.sin(a) * d;
+    bit.animate([{ transform: `translate(${x}px,${y}px) rotate(0)`, opacity: 1 }, { transform: `translate(${x + dx}px,${y + dy}px) rotate(${a * 200}deg)`, opacity: 1, offset: .6 }, { transform: `translate(${x + dx}px,${y + dy + 120}px) rotate(${a * 320}deg)`, opacity: 0 }], { duration: 900 + Math.random() * 500, easing: "cubic-bezier(.2,.7,.4,1)", fill: "forwards" }).onfinish = () => bit.remove();
+  }
+}
+function pop(x, y, text, color) {
+  if (!fx()) return;
+  const n = el("span", { className: "fxpop", textContent: text }); Object.assign(n.style, { left: x + "px", top: y + "px", color }); document.body.append(n);
+  n.animate([{ opacity: 0, scale: .5 }, { opacity: 1, scale: 1.25, offset: .25 }, { opacity: 0, translate: "0 -70px", scale: 1 }], { duration: 900, easing: "ease-out" }).onfinish = () => n.remove();
+}
+/* วาบสีนุ่ม ๆ ไม่เกินสองครั้ง */
+function flashScreen(color) {
+  if (!fx()) return;
+  const n = el("div", { className: "fxflash" }); n.style.background = color; document.body.append(n);
+  n.animate([{ opacity: 0 }, { opacity: .45 }, { opacity: 0 }], { duration: 650, iterations: 2 }).onfinish = () => n.remove();
+}
+/* วงล้อ: ได้ผู้โชคดี */
+const win = $("#win");
+new MutationObserver(() => {
+  if (!win.open) return win.classList.remove("fxwin");
+  if (!fx()) return;
+  win.classList.add("fxwin"); const r = win.getBoundingClientRect();
+  burst(r.width / 2, 40, 48, win);
+}).observe(win, { attributes: true, attributeFilter: ["open"] });
+/* คะแนน: ตัวเลขลอยขึ้นตรงปุ่มที่กด พร้อมประกายเมื่อได้คะแนน */
+let lastPoint = [innerWidth / 2, innerHeight / 2];
+addEventListener("pointerdown", e => { lastPoint = [e.clientX, e.clientY] }, true);
+const add0 = add;
+add = function (k, i, n) {
+  const before = get(k, i); add0(k, i, n);
+  const change = get(k, i) - before; if (!change) return;
+  const [x, y] = lastPoint;
+  pop(x, y - 10, (change > 0 ? "+" : "") + change, change > 0 ? "#0a9d58" : "#e5243b");
+  if (change > 0) burst(x, y, 12);
+};
+/* จับเวลา: สิบวินาทีสุดท้ายเต้นสีแดง หมดเวลาวาบและโปรยกระดาษสี */
+const clockNode = $("#clock");
+let lastClock = clockNode.textContent;
+new MutationObserver(() => {
+  const now = clockNode.textContent, running = $("#tgo").textContent !== "เริ่ม" || now === "00:00";
+  const [m, s] = now.split(":").map(Number), left = m * 60 + s;
+  clockNode.classList.toggle("fxhot", fx() && running && left > 0 && left <= 10);
+  if (now === "00:00" && lastClock === "00:01") { flashScreen("#ff4d6d"); burst(innerWidth / 2, innerHeight / 3, 60) }
+  lastClock = now;
+}).observe(clockNode, { childList: true, characterData: true, subtree: true });
+new MutationObserver(() => { if ($("#tgo").textContent === "เริ่ม") clockNode.classList.remove("fxhot") }).observe($("#tgo"), { childList: true, characterData: true, subtree: true });
+/* ปุ่มเครื่องมือใน “…” มีเสียงคลิกเบา ๆ */
+$("#more").addEventListener("click", e => { if (e.target.closest("button[data-tab]")) beep(520, .05) });
+const fxBtn = el("button", { id: "fxtoggle", type: "button", title: "เปิด/ปิดแสงสีเอฟเฟกต์", ariaLabel: "เปิด/ปิดแสงสีเอฟเฟกต์", className: fxOn ? "on" : "" });
+fxBtn.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.500 2.500M15.500 15.500L18 18M18 6l-2.500 2.500M8.500 15.500L6 18"/></svg><span>เอฟเฟกต์</span>';
+fxBtn.onclick = () => {
+  fxOn = !fxOn; fxBtn.classList.toggle("on", fxOn); try { localStorage.setItem(FXKEY, fxOn ? "1" : "0") } catch (e) {}
+  if (!fxOn) clockNode.classList.remove("fxhot"); else { const r = fxBtn.getBoundingClientRect(); burst(r.x + r.width / 2, r.y, 24) }
+  toast(fxOn ? "แสงสีเอฟเฟกต์: เปิด" : "แสงสีเอฟเฟกต์: ปิด");
+};
+$("#sound").after(fxBtn);
+/* ---------- นำเข้าจากหน้าจดโน้ต: เลือกว่าจะใส่ตรงไหน ---------- */
+let fromNote = false;
+document.addEventListener("click", e => {
+  if (e.target.closest("#tnew")) fromNote = $("#lib").hidden;
+  else if (e.target.closest("#lnew")) fromNote = false;
+}, true);
+const hereInput = el("input", { type: "file", hidden: true, id: "herepick" });
+document.body.append(hereInput);
+document.addEventListener("click", e => {
+  const b = e.target.closest("#newmenu [data-new]");
+  if (!b || !fromNote || !["import", "image", "camera"].includes(b.dataset.new)) return;
+  e.stopPropagation(); $("#newmenu").hidden = true;
+  const k = b.dataset.new;
+  hereInput.accept = k === "import" ? $("#lpick").accept : "image/*"; hereInput.multiple = k !== "camera";
+  if (k === "camera") hereInput.setAttribute("capture", "environment"); else hereInput.removeAttribute("capture");
+  hereInput.click();
+}, true);
+hereInput.onchange = () => { const files = [...hereInput.files]; hereInput.value = ""; if (files.length) askPlace(files) };
+const isPic = f => f.type.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|heic)$/i.test(f.name);
+const ext = f => (f.name.match(/\.([a-z0-9]+)$/i) || [, ""])[1].toLowerCase();
+function askPlace(files) {
+  const kind = workKind(), all = test => files.every(test), buttons = [], add = (label, go) => buttons.push([label, () => Promise.resolve(go()).catch(err => { console.warn(err); walert("นำเข้าไม่สำเร็จ: " + (err.message || err.name)) })]);
+  if (kind === "board" && all(f => isPic(f) || ext(f) === "pdf")) {
+    add("หลังหน้านี้", () => toBoard(files, pi + 1)); add("ก่อนหน้านี้", () => toBoard(files, pi)); add("หน้าแรกสุด", () => toBoard(files, 0)); add("ท้ายเล่ม", () => toBoard(files, pages.length)); add("วางบนหน้านี้", () => toBoard(files, null));
+  } else if (kind === "doc" && all(f => isPic(f) || ["docx", "txt", "md", "html", "htm"].includes(ext(f)))) {
+    add("ตรงย่อหน้าที่พิมพ์อยู่", () => toWord(files, "here")); add("ต้นเอกสาร", () => toWord(files, "start")); add("ท้ายเอกสาร", () => toWord(files, "end"));
+  } else if (kind === "sheet" && all(f => ["xlsx", "csv"].includes(ext(f)))) {
+    const at = () => XSheet.data().active || 0;
+    add("ก่อนแผ่นงานนี้", () => toSheet(files, at())); add("หลังแผ่นงานนี้", () => toSheet(files, at() + 1)); add("ท้ายสุด", () => toSheet(files, 999));
+  } else if (kind === "sheet" && all(isPic)) add("วางบนแผ่นงานนี้", () => files.forEach(f => XSheet.addImage(f)));
+  add("เอกสารใหม่ในแท็บใหม่", () => toTab(files));
+  wform("นำเข้าไว้ที่ไหน", [[null, (files.length > 1 ? files.length + " ไฟล์" : files[0].name) + (buttons.length === 1 ? " · ไฟล์ชนิดนี้แทรกรวมกับงานที่เปิดอยู่ไม่ได้" : "")]], [...buttons, ["ยกเลิก", null]]);
+}
+/* รูปและหน้า PDF กลายเป็นวัตถุรูปบนหน้าสมุดบันทึก ย่อขยาย ครอป และเขียนทับได้ */
+const shrink = (source, w, h, max) => { const k = Math.min(1, max / Math.max(w, h)), c = el("canvas", { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) }); c.getContext("2d").drawImage(source, 0, 0, c.width, c.height); return c };
+async function picCanvases(files) {
+  const out = [], LIMIT = 60; let cut = false;
+  for (const f of files) {
+    if (out.length >= LIMIT) { cut = true; break }
+    if (ext(f) === "pdf") {
+      await lib("pdf.worker"); await lib("pdf");
+      const doc = await pdfjsLib.getDocument({ data: await f.arrayBuffer(), isEvalSupported: false }).promise;
+      for (let n = 1; n <= doc.numPages; n++) {
+        if (out.length >= LIMIT) { cut = true; break }
+        toast(`กำลังนำเข้าหน้า ${n}/${doc.numPages}…`);
+        const pg = await doc.getPage(n), base = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: 1400 / Math.max(base.width, base.height) }), c = el("canvas", { width: Math.round(vp.width), height: Math.round(vp.height) });
+        await pg.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise; out.push(c);
+      }
+    } else {
+      const u = URL.createObjectURL(f), im = new Image(); im.src = u;
+      try { await im.decode(); out.push(shrink(im, im.naturalWidth, im.naturalHeight, 1600)) } finally { URL.revokeObjectURL(u) }
+    }
+  }
+  if (cut) toast("นำเข้าได้ครั้งละ " + LIMIT + " หน้า ส่วนที่เหลือให้เปิดเป็นเอกสารใหม่");
+  return out;
+}
+async function toBoard(files, at) {
+  const pics = await picCanvases(files); if (!pics.length) return;
+  showDraw(true); const W = cv.clientWidth, H = cv.clientHeight;
+  const item = (o, fill, shift = 0) => { const z = Math.min((W - 24) * fill / o.width, (H - 24) * fill / o.height, 4), w = o.width * z, h = o.height * z, x = (W - w) / 2 + shift, y = fill === 1 ? 12 : (H - h) / 2 + shift; return { t: "img", img: o, c: "#000000", w: 1, pts: [[x, y], [x + w, y + h]] } };
+  unpick();
+  if (at === null) { const items = pics.map((o, i) => item(o, .6, i * 24)); commit([...page().s, ...items]); setTool("lasso"); choose(items.slice(-1)) }
+  else { pages.splice(at, 0, ...pics.map(o => ({ s: [item(o, 1)], r: [] }))); pi = at; redraw(); inkSoon(); toast(`เพิ่ม ${pics.length} หน้า ที่หน้า ${at + 1}`) }
+}
+async function toWord(files, where) {
+  const box = el("div");
+  for (const f of files) {
+    if (ext(f) === "docx") box.insertAdjacentHTML("beforeend", (await readDocx(f)).html);
+    else if (ext(f) === "html" || ext(f) === "htm") box.insertAdjacentHTML("beforeend", wclean(await f.text()));
+    else if (isPic(f)) { const u = URL.createObjectURL(f), im = new Image(); im.src = u; try { await im.decode() } finally { URL.revokeObjectURL(u) }
+      const c = shrink(im, im.naturalWidth, im.naturalHeight, 1200); box.append(el("p", {}, el("img", { src: c.toDataURL(f.type === "image/png" ? "image/png" : "image/jpeg", .85), style: "width:" + Math.min(c.width, 480) + "px" }))) }
+    else (await f.text()).split(/\r?\n/).forEach(line => box.append(el("p", {}, line || el("br"))));
+  }
+  const nodes = [...box.childNodes]; if (!nodes.length) return toast("ไฟล์ว่าง ไม่มีอะไรให้นำเข้า");
+  const page_ = wpage(); let near = null;
+  if (where === "here" && wRange && page_.contains(wRange.startContainer)) { near = wRange.startContainer; while (near && near.parentNode !== page_) near = near.parentNode }
+  wdo(() => { if (where === "start") page_.prepend(...nodes); else if (near) near.after(...nodes); else page_.append(...nodes) });
+  if (nodes[0].scrollIntoView) nodes[0].scrollIntoView({ block: "center" });
+  toast("นำเข้าลงเอกสารแล้ว (กดย้อนกลับได้)");
+}
+async function toSheet(files, at) {
+  const list = [];
+  for (const f of files) {
+    let data;
+    if (ext(f) === "csv") data = XSheet.fromCsv(await f.text()); else { await lib("exceljs"); ({ data } = await XSheetIO.read(await f.arrayBuffer())) }
+    const stem = f.name.replace(/\.[a-z0-9]+$/i, "").slice(0, 31);
+    list.push(...data.sheets.map(s => ext(f) === "csv" ? { ...s, name: stem || s.name } : s));
+  }
+  const n = XSheet.insertSheets(list, at);
+  toast(`เพิ่ม ${n} แผ่นงาน (กดย้อนกลับได้)`);
+}
+async function toTab(files) {
+  newTab();
+  const ids = [];
+  for (const f of files) { if (await libAdd(f, "")) ids.push(fileId(f)) }
+  if (ids.length < files.length) walert("นำเข้าไม่ได้ " + (files.length - ids.length) + " ไฟล์ (ไฟล์ใหญ่เกินไปหรือพื้นที่เครื่องไม่พอ)");
+  const x = (N.lib || []).find(y => y.fid === ids[0]); if (!x) return;
+  navKeep(); libRender();
+  if (/\.docx$/i.test(x.name)) await wordOpen({ fid: x.fid }); else if (isSheetFile(x)) await openSheetFile(x.fid); else await libOpen(x);
+}
 })();

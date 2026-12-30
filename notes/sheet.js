@@ -303,9 +303,10 @@ function gridDown(e) {
   tapCell(r, c);
   drag(e, ev => { const [r2, c2] = hit(ev); if (r2 !== sel.r2 || c2 !== sel.c2) select(sel.r, sel.c, r2, c2) });
 }
-function tapCell(r, c) {
+function tapCell(r, c, touch) {
   const m = mergeAt(r, c); if (m) r = m[0], c = m[1];
-  const now = Date.now(), twice = lastTap.r === r && lastTap.c === c && now - lastTap.t < 500;
+  /* จอสัมผัส: แตะช่องที่เลือกอยู่ซ้ำเมื่อไรก็เปิดพิมพ์ */
+  const now = Date.now(), twice = lastTap.r === r && lastTap.c === c && (now - lastTap.t < 500 || touch && sel.r === r && sel.c === c);
   lastTap = { r, c, t: twice ? 0 : now };
   select(r, c, r, c, true);
   if (twice) startEdit();
@@ -317,7 +318,7 @@ function gridClick(e) {
   const [r, c] = hit(e);
   if (pointing()) { editor.pick = null; return pointRef(r, c) }
   if (editor) stopEdit();
-  tapCell(r, c);
+  tapCell(r, c, true);
 }
 function objDown(e, node) {
   e.preventDefault(); stopEdit();
@@ -325,8 +326,9 @@ function objDown(e, node) {
   const resize = e.target.classList.contains("xgrip"), sx = e.clientX, sy = e.clientY, a = { ...o }, before = snapshot();
   pickedObj = o.id; $$o().forEach(n => n.classList.toggle("on", n.dataset.obj === o.id));
   let moved = false;
-  drag(e, ev => { const dx = (ev.clientX - sx) / zoom, dy = (ev.clientY - sy) / zoom; if (Math.abs(dx) + Math.abs(dy) > 3) moved = true; if (!moved) return; if (resize) o.w = Math.max(120, a.w + dx), o.h = Math.max(80, a.h + dy); else o.x = Math.max(0, a.x + dx), o.y = Math.max(0, a.y + dy); paint() },
-    () => { if (moved) undo.push(before), redo = [], commit(), draw(); else objMenu(o, canvas.querySelector('[data-obj="' + o.id + '"]')) });
+  if (objPinch) return;
+  drag(e, ev => { if (objPinch) return; const dx = (ev.clientX - sx) / zoom, dy = (ev.clientY - sy) / zoom; if (Math.abs(dx) + Math.abs(dy) > 3) moved = true; if (!moved) return; if (resize) o.w = Math.max(120, a.w + dx), o.h = Math.max(80, a.h + dy); else o.x = Math.max(0, a.x + dx), o.y = Math.max(0, a.y + dy); paint() },
+    () => { if (objPinch) return; if (moved) undo.push(before), redo = [], commit(), draw(); else objMenu(o, canvas.querySelector('[data-obj="' + o.id + '"]')) });
 }
 const $$o = () => [...canvas.querySelectorAll(".xobj")];
 function headDown(e, isCol) {
@@ -614,9 +616,53 @@ function addChart(type) {
   change(() => { S().objs.push({ id, type, sheet: S().name, rg: [b.r1, b.c1, b.r2, b.c2], title: "ชื่อแผนภูมิ", x: (grid.scrollLeft + 80) / zoom, y: (grid.scrollTop + 60) / zoom, w: 440, h: 280 }) });
   pickedObj = id; paint();
 }
+/* ครอป หมุน พลิก รูปในตาราง: ทำเป็นรูปใหม่ เก็บของเดิมไว้คืนค่าระหว่างที่ยังเปิดอยู่ */
+const origins = new Map();
+function reshapePic(o, how) {
+  const im = new Image();
+  im.onload = () => {
+    const make = crop => {
+      const [l, t, r, b] = crop || [0, 0, 0, 0], sw = Math.max(1, im.width * (1 - l - r)), sh = Math.max(1, im.height * (1 - t - b)), turn = how === "left" || how === "right";
+      const c = E("canvas", { width: Math.round(turn ? sh : sw), height: Math.round(turn ? sw : sh) }), g = c.getContext("2d");
+      g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.translate(c.width / 2, c.height / 2);
+      if (turn) g.rotate(how === "right" ? Math.PI / 2 : -Math.PI / 2);
+      g.scale(how === "flip" ? -1 : 1, how === "flipv" ? -1 : 1); if (how === "gray") g.filter = "grayscale(1)";
+      g.drawImage(im, im.width * l, im.height * t, sw, sh, -sw / 2, -sh / 2, sw, sh);
+      if (!origins.has(o.id)) origins.set(o.id, { src: o.src, w: o.w, h: o.h });
+      change(() => { const x = S().objs.find(y => y.id === o.id); if (!x) return; x.src = c.toDataURL("image/jpeg", .9);
+        if (turn) [x.w, x.h] = [x.h, x.w]; else if (how === "crop") { x.w = Math.max(40, x.w * (1 - l - r)); x.h = Math.max(30, x.h * (1 - t - b)) } });
+    };
+    how === "crop" ? xCrop(im, null, make) : make();
+  };
+  im.src = o.src;
+}
+/* สองนิ้วกางหรือหุบบนรูป/แผนภูมิ = ย่อขยาย */
+let objPinch = null;
+function pinchStart(e) {
+  if (e.touches.length !== 2) return;
+  const [a, b] = e.touches, node = (document.elementFromPoint((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2) || a.target).closest(".xobj");
+  if (!node) return;
+  const o = S().objs.find(x => x.id === node.dataset.obj); if (!o) return;
+  e.preventDefault(); e.stopPropagation();
+  objPinch = { o, node, w: o.w, h: o.h, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1, before: snapshot(), moved: false };
+}
+function pinchMove(e) {
+  if (!objPinch || e.touches.length < 2) return;
+  e.preventDefault(); e.stopPropagation();
+  const [a, b] = e.touches, f = Math.max(.2, Math.min(6, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / objPinch.d));
+  objPinch.o.w = Math.max(60, objPinch.w * f); objPinch.o.h = Math.max(40, objPinch.h * f); objPinch.moved = true;
+  /* ห้ามวาดใหม่ระหว่างแตะ: ถ้ากล่องเดิมถูกถอด เหตุการณ์สัมผัสจะหายไป */
+  objPinch.node.style.width = objPinch.o.w + "px"; objPinch.node.style.height = objPinch.o.h + "px";
+}
+function pinchEnd(e) {
+  if (!objPinch || e.touches.length) return;
+  const p = objPinch; objPinch = null;
+  if (p.moved) undo.push(p.before), redo = [], commit(), draw();
+}
+
 function objMenu(o, anchor) {
   const set = f => change(() => { f(S().objs.find(x => x.id === o.id)) }), drop = () => change(() => { S().objs = S().objs.filter(x => x.id !== o.id) });
-  if (o.type === "img") return H.menu("xobj", ["รูปภาพ", { t: "ขยาย", go: () => set(x => { x.w *= 1.25; x.h *= 1.25 }) }, { t: "ย่อ", go: () => set(x => { x.w *= .8; x.h *= .8 }) }, { t: "ลบรูป", go: drop }], anchor);
+  if (o.type === "img") return H.menu("xobj", ["รูปภาพ", { t: "✂ ครอปรูป…", go: () => reshapePic(o, "crop") }, { t: "หมุนซ้าย 90°", go: () => reshapePic(o, "left") }, { t: "หมุนขวา 90°", go: () => reshapePic(o, "right") }, { t: "พลิกซ้ายขวา", go: () => reshapePic(o, "flip") }, { t: "พลิกบนล่าง", go: () => reshapePic(o, "flipv") }, { t: "ขาวดำ", go: () => reshapePic(o, "gray") }, ...(origins.has(o.id) ? [{ t: "คืนรูปเดิม", go: () => { const was = origins.get(o.id); origins.delete(o.id); set(x => Object.assign(x, was)) } }] : []), { t: "ขยาย", go: () => set(x => { x.w *= 1.25; x.h *= 1.25 }) }, { t: "ย่อ", go: () => set(x => { x.w *= .8; x.h *= .8 }) }, { t: "ลบรูป", go: drop }], anchor);
   H.menu("xobj", ["แผนภูมิ", { t: "เปลี่ยนชื่อแผนภูมิ…", go: () => H.dialog("ชื่อแผนภูมิ", [["t", "ชื่อ", o.title]], [["ยกเลิก", null], ["ตกลง", v => set(x => x.title = v.t), true]]) },
     ...[["column", "คอลัมน์"], ["bar", "แท่งแนวนอน"], ["line", "เส้น"], ["pie", "วงกลม"]].map(([t, n]) => ({ t: n, on: o.type === t, go: () => set(x => x.type = t) })),
     { t: "ใช้ช่วงที่เลือกเป็นข้อมูล", s: A(box().r1, box().c1) + ":" + A(box().r2, box().c2), go: () => set(x => { const b = clamp(); x.rg = [b.r1, b.c1, b.r2, b.c2] }) }, { t: "ลบแผนภูมิ", go: drop }], anchor);
@@ -809,7 +855,7 @@ function command(cmd, n, value) {
     clearMenu: () => M("xclear", n, [{ t: "ล้างทั้งหมด", go: () => clear("all") }, { t: "ล้างรูปแบบ", go: () => clear("s") }, { t: "ล้างเนื้อหา", go: () => clear("v") }]),
     sortMenu: () => M("xsort", n, [{ t: "เรียงจากน้อยไปมาก (ก→ฮ)", go: () => quickSort(1) }, { t: "เรียงจากมากไปน้อย (ฮ→ก)", go: () => quickSort(-1) }, { t: "เรียงแบบกำหนดเอง…", go: sortDialog }, "-", { t: "ตัวกรอง", on: !!S().filter, go: toggleFilter }, { t: "ล้างตัวกรอง", go: () => change(() => { if (S().filter) S().filter.off = {} }) }]),
     find: findPanel, image: () => H.pickImage(addImage), link, note, today: () => { const d = new Date(); change(() => { const x = edit(sel.r, sel.c); x.v = X.serial(d.getFullYear(), d.getMonth() + 1, d.getDate()); delete x.t; x.s = { ...x.s, nf: "date" } }) },
-    symbol: () => M("xsym", n, [..."✓✗☐☑•★→←↑↓×÷±≤≥≠≈°½¼π√∑฿ๆฯ๏"].map(c => ({ t: c, go: () => startEdit(source(sel.r, sel.c) + c) }))),
+    symbol: () => M("xsym", n, [{ t: "😀 อิโมจิทั้งหมด…", go: () => { const at = { r: sel.r, c: sel.c }; xEmoji(x => { select(at.r, at.c); startEdit(source(at.r, at.c) + x); stopEdit() }) } }, ...[..."✓✗☐☑•★→←↑↓×÷±≤≥≠≈°½¼π√∑฿ๆฯ๏"].map(c => ({ t: c, go: () => startEdit(source(sel.r, sel.c) + c) }))]),
     marginMenu: () => M("xmargin", n, [["", "ปกติ"], ["narrow", "แคบ"], ["wide", "กว้าง"]].map(([v, t]) => ({ t, on: (wb.page.margin || "") === v, go: () => page({ margin: v }) }))),
     orientMenu: () => M("xorient", n, [["", "แนวตั้ง"], ["1", "แนวนอน"]].map(([v, t]) => ({ t, on: (wb.page.land || "") === v, go: () => page({ land: v }) }))),
     paperMenu: () => M("xpaper", n, [["", "A4"], ["a3", "A3"], ["letter", "Letter"], ["legal", "Legal"]].map(([v, t]) => ({ t, on: (wb.page.paper || "") === v, go: () => page({ paper: v }) }))),
@@ -859,6 +905,7 @@ function mount(host, hooks) {
   ribbon.addEventListener("pointerdown", e => { if (e.target.closest("button")) e.preventDefault() });
   ribbon.addEventListener("click", e => { const n = e.target.closest("button[data-x]"); if (!n) return; const cmd = n.dataset.x; if (!/^(fx|fn-|sum|symbol)/.test(cmd)) stopEdit(); command(cmd, n) });
   ribbon.addEventListener("change", e => { const n = e.target.closest("select[data-x]"); if (n) stopEdit(), command(n.dataset.x, n, n.value) });
+  grid.addEventListener("touchstart", pinchStart, { passive: false }); grid.addEventListener("touchmove", pinchMove, { passive: false }); grid.addEventListener("touchend", pinchEnd); grid.addEventListener("touchcancel", pinchEnd);
   grid.addEventListener("pointerdown", gridDown); grid.addEventListener("click", gridClick); grid.addEventListener("scroll", scrolled, { passive: true });
   frz.addEventListener("pointerdown", gridDown); frz.addEventListener("click", gridClick);
   grid.addEventListener("contextmenu", e => { e.preventDefault(); const [r, c] = hit(e); if (!inBox(box(), r, c)) select(r, c); headMenuCell(e.target.closest(".xc,.xsel,.xgrid")) });
@@ -891,6 +938,15 @@ window.XSheet = {
   flush() { stopEdit() },
   get isOpen() { return !shut },
   replace(d) { stopEdit(true); change(() => { wb = fix(clone(d)); sel = { r: 0, c: 0, r2: 0, c2: 0 } }) },
+  addImage: file => addImage(file),
+  /* แทรกแผ่นงานจากไฟล์อื่นที่ตำแหน่ง at (ย้อนกลับได้) คืนจำนวนที่แทรก */
+  insertSheets(list, at) {
+    stopEdit();
+    const d = clone(wb), have = new Set(d.sheets.map(s => s.name));
+    const extra = clone({ ...d, sheets: list }).sheets.map(s => { let name = s.name, n = 2; while (have.has(name)) name = s.name.slice(0, 27) + " " + n++; have.add(name); return { ...s, name } });
+    d.sheets.splice(Math.max(0, Math.min(d.sheets.length, at)), 0, ...extra); d.active = Math.max(0, Math.min(d.sheets.length - 1, at));
+    this.replace(d); return extra.length;
+  },
   data: () => clone(wb), text, csv, chartSvg: o => chartSvg(o), show: (r, c, s) => show(r, c, s), evaluate: (s, r, c) => eng.value(s, r, c),
 };
 })();
