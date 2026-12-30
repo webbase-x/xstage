@@ -12,16 +12,23 @@ const css = `
 #xr ul{list-style:none;margin:6px 0 0;padding:0;max-height:38vh;overflow:auto;display:flex;flex-direction:column;gap:6px}
 #xr li{background:#ffffff0f;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px}#xr li small{color:#aab2c8}
 #xr li .xrrow{justify-content:flex-start}
-#xr.player{width:700px}#xr .xrline{display:flex;align-items:center;gap:8px}
+#xr.player{width:600px;padding:8px 10px 10px}#xr .xrline{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+#xr.player button,#xr.player select{min-width:0;min-height:34px;padding:4px 2px;font-size:13px;line-height:1.15;text-align:center;text-align-last:center}
+#xr.player .xrline button{flex:none;width:34px;border-radius:50%;padding:0}
+#xr .xrkeys,#xr .xrmodes{display:grid;gap:5px}#xr .xrkeys{grid-template-columns:repeat(8,minmax(0,1fr))}#xr .xrmodes{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin-top:5px}
+#xr.player input[type=range]{-webkit-appearance:none;appearance:none;background:transparent}
+#xr.player input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#3b82f6 var(--p,0%),#ffffff3d var(--p,0%))}
+#xr.player input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 4px #0008}
+#xr.player input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:#ffffff3d}#xr.player input[type=range]::-moz-range-progress{height:4px;background:#3b82f6}#xr.player input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#fff}
 #xr .xrtrack{position:relative;flex:1;min-width:0;display:flex;align-items:center}#xr input[type=range]{width:100%;margin:0;height:28px}
-#xr .xrpin{position:absolute;top:-2px;width:4px;height:10px;margin-left:-2px;background:#facc15;border-radius:2px;pointer-events:none}
+#xr .xrpin{position:absolute;top:3px;width:4px;height:10px;margin-left:-2px;background:#facc15;border-radius:2px;pointer-events:none}
 #xr time{font-variant-numeric:tabular-nums;white-space:nowrap}
 #xr .dot{width:12px;height:12px;border-radius:50%;background:#ff4d55;animation:xrblink 1.2s infinite}#xr .dot.paused{animation:none;background:#facc15}
 @keyframes xrblink{50%{opacity:.25}}
 body.xrplay #tools,body.xrplay #opts,body.xrplay #wbar,body.xrplay #selbar{pointer-events:none;opacity:.35}
 body.xrplay #zoombar{display:none}body.xrplay #xr{bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 body.xrplay #page{caret-color:transparent}
-@media(max-width:600px){#xr.panel,#xr.player{width:calc(100% - 16px)}#xr button{padding:7px 9px}}`;
+@media(max-width:600px){#xr.panel,#xr.player{width:calc(100% - 16px)}#xr button{padding:7px 9px}#xr .xrkeys{grid-template-columns:repeat(4,minmax(0,1fr))}}`;
 document.head.append(el("style", { textContent: css }));
 
 /* ---------- ที่เก็บ ---------- */
@@ -317,6 +324,7 @@ function frame() {
   }
   const range = $("#xr input[type=range]"), out = $("#xr time.xrnow");
   if (range && !p.dragging) range.value = T;
+  if (range) range.style.setProperty("--p", (d ? Math.min(100, range.value / d * 100) : 0) + "%");
   if (out) out.textContent = clock(T) + " / " + clock(d);
 }
 function goPage(i) {
@@ -325,7 +333,7 @@ function goPage(i) {
   pi = i; redraw();
 }
 function turn(by) { const i = pi + by; if (i >= 0 && i < (deck ? deck.count : pages.length)) goPage(i) }
-function drawPlayButton() { const b = $("#xr .xrtoggle"); if (b && play) { const on = !play.audio.paused; b.textContent = on ? "❚❚" : "▶"; b.setAttribute("aria-label", on ? "หยุดชั่วคราว" : "เล่น"); b.title = on ? "หยุดชั่วคราว" : "เล่น" } }
+function drawPlayButton() { const b = $("#xr .xrtoggle"); if (b && play) { const on = !play.audio.paused; b.textContent = on ? "❚❚" : "▶\uFE0E"; b.setAttribute("aria-label", on ? "หยุดชั่วคราว" : "เล่น"); b.title = on ? "หยุดชั่วคราว" : "เล่น" } }
 function drawPins() {
   const track = $("#xr .xrtrack"), p = play; if (!track) return;
   track.querySelectorAll(".xrpin").forEach(n => n.remove());
@@ -347,13 +355,13 @@ function drawPlayer() {
   });
   const pins = B("★▸", "ไปหมุดถัดไป", () => { const t = p.data.marks.slice().sort((a, b) => a - b).find(m => m > p.audio.currentTime + .5) ?? Math.min(...p.data.marks); if (Number.isFinite(t)) seek(t); else toast("ยังไม่มีหมุด") });
   show("player",
-    el("div", { className: "xrline" }, B("▶", "เล่น", () => p.audio.paused ? p.audio.play() : p.audio.pause(), "xrtoggle"), el("div", { className: "xrtrack" }, range), el("time", { className: "xrnow", textContent: "00:00 / " + clock(p.data.dur) })),
-    row(B("−10", "ย้อน 10 วินาที", () => seek(p.audio.currentTime - 10)), B("+10", "เดินหน้า 10 วินาที", () => seek(p.audio.currentTime + 10)), speed,
-      B("‹", "หน้าก่อน", () => turn(-1)), B("›", "หน้าถัดไป", () => turn(1)), B("★", "ปักหมุดช่วงสำคัญ", mark), pins, ab,
+    el("div", { className: "xrline" }, B("▶", "เล่น", () => p.audio.paused ? p.audio.play() : p.audio.pause(), "xrtoggle"), el("div", { className: "xrtrack" }, range), el("time", { className: "xrnow", textContent: "00:00 / " + clock(p.data.dur) }), B("✕", "ปิดการเล่น", () => openPanel())),
+    el("div", { className: "xrkeys" }, B("−10", "ย้อน 10 วินาที", () => seek(p.audio.currentTime - 10)), B("+10", "เดินหน้า 10 วินาที", () => seek(p.audio.currentTime + 10)), speed, ab,
+      B("‹", "หน้าก่อน", () => turn(-1)), B("›", "หน้าถัดไป", () => turn(1)), B("★", "ปักหมุดช่วงสำคัญ", mark), pins),
+    el("div", { className: "xrmodes" },
       ...(p.mode === "replay" ? [flag("ตามหน้า", "เปลี่ยนหน้าอัตโนมัติ", "auto"), flag("ที่แก้ทีหลัง", "แสดงสิ่งที่เขียนเพิ่มภายหลัง", "later")] : []),
       flag("แตะฟัง", "แตะลายมือเพื่อย้อนฟัง", "tap"),
-      B(p.mode === "replay" ? "🎧 จดเพิ่ม" : "▶ เล่นย้อนหลัง", "สลับโหมด", async () => { const t = p.audio.currentTime; await openPlay(p.data.id, p.mode === "replay" ? "note" : "replay"); seek(t) }),
-      B("✕", "ปิดการเล่น", () => openPanel())));
+      B(p.mode === "replay" ? "🎧 จดเพิ่ม" : "▶ เล่นย้อนหลัง", "สลับโหมด", async () => { const t = p.audio.currentTime; await openPlay(p.data.id, p.mode === "replay" ? "note" : "replay"); seek(t) })));
   drawPins(); drawPlayButton();
 }
 /* แตะลายมือเพื่อย้อนฟัง: โหมดเล่นย้อนหลังไม่ให้แก้เอกสาร ส่วนโหมดฟังและจดใช้เครื่องมือ “เลื่อน/กด” แตะ */
