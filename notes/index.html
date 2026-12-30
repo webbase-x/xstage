@@ -707,7 +707,7 @@ body.indoc #stzoom{display:block;width:120px}body.indoc #zout,body.indoc #zin{di
 </dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.83.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.83.1</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
@@ -1809,12 +1809,12 @@ function mediaType(x){if(x.kind)return"";const n=String(x.name||"");
 const sideShow=on=>{$("#lib").classList.toggle("nonav",!on);$("#lside").setAttribute("aria-expanded",String(on))};
 sideShow(localStorage.getItem("xstage-lib-nav")!=="0");
 $("#lside").onclick=()=>{const on=$("#lib").classList.contains("nonav");sideShow(on);try{localStorage.setItem("xstage-lib-nav",on?"1":"0")}catch(e){}};
-const isBlank=()=>trail[ti]&&!trail[ti].f&&trail[ti].v==="board"&&!page().s.length&&pages.length===1;
+const isBlank=()=>trail[ti]&&!trail[ti].f&&!trail[ti].doc&&trail[ti].v==="board"&&!page().s.length&&pages.length===1;
 /* ลิงก์ที่เปิดอยู่แล้ว สลับไปแท็บนั้น ไม่เปิดซ้ำ */
 const sameUrl=u=>String(u||"").replace(/^https?:\/\/(www\.)?/i,"").replace(/\/+$/,"");
 function webTab(u){const k=sameUrl(u);return tabs.findIndex((t,i)=>{const e=i===at?trail[ti]:t.trail[t.ti];return !!e&&!e.f&&String(e.v).startsWith("http")&&(sameUrl(e.v)===k||sameUrl(i===at?current:t.current)===k)})}
 function goTab(u,run){const i=webTab(u);if(i<0)return run();$("#lib").hidden=true;if(i!==at){$("#url").value=$("#web").hidden?"":current;switchTab(i)}}
-function intoTab(run){$("#lib").hidden=true;if(!isBlank()&&tabs.length<8)newTab();run()}
+function intoTab(run){$("#lib").hidden=true;if(!isBlank()){if(tabs.length<8)newTab();else toast("เปิดครบ 8 แท็บแล้ว จึงเปิดแทนแท็บปัจจุบัน")}run()}
 function libOpen(x){if(x.kind)return openEntry(x);if(isWord(x))return wordOpen(x);const open=tabs.findIndex((t,i)=>{const e=i===at?trail[ti]:t.trail[t.ti];return e&&e.f&&!Array.isArray(e.f)&&fileId(e.f)===x.fid});
   if(open>=0){$("#lib").hidden=true;return switchTab(open)}intoTab(()=>openStored(x.fid))}
 const starred=x=>N.fav.some(y=>y.fid===x.fid);
@@ -2536,7 +2536,7 @@ function wprint(){if(!textDoc())return;const box=el("div",{id:"printbox"});box.i
 const wtext=(tag,text,style)=>{const n=el(tag);if(text)n.textContent=text;else n.append(el("br"));if(style)n.setAttribute("style",style);return n};
 const wkeepAt=()=>{wfocus();return wRange&&wRange.cloneRange()};
 function wput(text,at_){const g=getSelection();wpage().focus({preventScroll:true});if(at_){g.removeAllRanges();g.addRange(at_);wRange=at_.cloneRange()}wcmd("insertText",text)}
-function wnew(){const x=newEntry("text","เอกสารข้อความ "+new Date().toLocaleDateString("th-TH",{day:"numeric",month:"short"}),{text:""});libRender();openEntry(x)}
+function wnew(){const x=newEntry("text",autoName("เอกสารข้อความ"),{text:""});libRender();openEntry(x)}
 async function wcopydoc(){const x=textDoc();if(!x)return;docChanged();await docFlush();const rec=await docGet(x.fid).catch(()=>null);if(!rec)return;const v=rec.pages[0],y=newEntry("text",x.name+" (สำเนา)",{text:v.text,rev:Date.now()});if(x.g)y.g=x.g;await docPut(y.fid,{...v,rev:y.rev});navKeep();libRender();await openEntry(y);toast("เปิดสำเนาแล้ว")}
 async function wpaste(){wfocus();try{if(navigator.clipboard.read){for(const it of await navigator.clipboard.read()){if(it.types.includes("text/html"))return whtml(wclean(await(await it.getType("text/html")).text()));
       const img=it.types.find(t=>t.startsWith("image/"));if(img)return wpicture(await it.getType(img));if(it.types.includes("text/plain"))return wcmd("insertText",await(await it.getType("text/plain")).text())}return}
