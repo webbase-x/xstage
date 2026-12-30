@@ -487,6 +487,9 @@ body.indoc #opts,body.onweb #opts{min-height:0;padding:0 10px;border:0}
 .oslide{display:flex;align-items:center;gap:8px;width:100%;font-size:.86rem}.oslide span{width:66px;flex:none}.oslide input{flex:1;min-width:0}.oslide output{width:34px;text-align:right;flex:none}
 .ocolor{display:flex;align-items:center;gap:6px;font-size:.86rem}.ocolor input{width:44px;height:38px;padding:2px}
 .ogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:3px;width:100%;max-height:132px;overflow:auto}.ogrid button{padding:0;min-height:42px;font-size:1.4rem;border-color:transparent}
+#wtpick{position:fixed;z-index:47;width:min(330px,calc(100vw - 16px));box-sizing:border-box;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 36px #17213a40}#wtpick[hidden]{display:none}
+.wtgrid{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;touch-action:none;flex:none}#wtpick .wtgrid button{aspect-ratio:1;min-width:0;min-height:0;padding:0;border:1.5px solid #9aa4bb;border-radius:3px;background:var(--card);box-shadow:none;transform:none}#wtpick .wtgrid button.on{border-color:#d9730d;background:#ffedd5}
+#wtpick .wtitem{flex:none;text-align:left;min-height:40px;padding:4px 12px}.wtquick{display:flex;flex-direction:column;gap:4px;padding-left:14px;flex:none}.wtquick[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -609,7 +612,7 @@ body.indoc #opts,body.onweb #opts{min-height:0;padding:0 10px;border:0}
   <button id="mremote" title="เชื่อม iPad" aria-label="เชื่อม iPad" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M11 18h2"/></svg><span>เชื่อม iPad</span></button>
 </div>
 <div id="oedit" hidden role="dialog" aria-label="แก้ไขสิ่งที่เลือก"></div><input type="file" id="oreplace" accept="image/*" hidden>
-<div id="wedit" hidden role="dialog" aria-label="แก้ไขสิ่งที่แทรกในเอกสาร"></div><button type="button" id="wobj" hidden></button><input type="file" id="wreplace" accept="image/*" hidden>
+<div id="wtpick" hidden role="dialog" aria-label="แทรกตาราง"></div><div id="wedit" hidden role="dialog" aria-label="แก้ไขสิ่งที่แทรกในเอกสาร"></div><button type="button" id="wobj" hidden></button><input type="file" id="wreplace" accept="image/*" hidden>
 <div id="selbar" hidden role="group" aria-label="จัดการสิ่งที่เลือก"><button data-sel="edit">แก้ไข</button><button data-sel="dup">ทำสำเนา</button><button data-sel="color">ใช้สีปัจจุบัน</button><button data-sel="lock">ล็อก</button><button data-sel="del">ลบ</button><button data-sel="done">เสร็จ</button></div>
 <input type="file" id="imgpick" accept="image/*" hidden>
 
@@ -664,7 +667,7 @@ body.indoc #opts,body.onweb #opts{min-height:0;padding:0 10px;border:0}
 </dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.79.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.80.0</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
@@ -965,7 +968,7 @@ function wFind(t){if(!t||!t.closest)return null;for(const[k,q]of[["img","img"],[
 function wChip(){const c=$("#wobj");if(!wTarget||!wTarget.node.isConnected||$("#typing").hidden||!$("#wedit").hidden){c.hidden=true;return}
   c.textContent="✎ แก้ไข"+WKIND[wTarget.kind];c.hidden=false;const r=wTarget.node.getBoundingClientRect(),x=Math.min(innerWidth-c.offsetWidth-8,Math.max(8,r.right-c.offsetWidth)),y=r.top-c.offsetHeight-6;
   c.style.left=x+"px";c.style.top=Math.max(96,Math.min(innerHeight-c.offsetHeight-8,y<96?r.bottom+6:y))+"px"}
-function wClose(){$("#wedit").hidden=true;$("#wobj").hidden=true;wTarget=null;wslideEnd()}
+function wClose(){$("#wtpick").hidden=true;$("#wedit").hidden=true;$("#wobj").hidden=true;wTarget=null;wslideEnd()}
 $("#page").addEventListener("click",e=>{const f=wFind(e.target);if(!f){if($("#wedit").hidden)wClose();return}wTarget=f;if($("#wedit").hidden)wChip();else wDraw()});
 $("#typing").addEventListener("scroll",()=>wChip());
 $("#wobj").onclick=()=>{$("#wobj").hidden=true;$("#wedit").hidden=false;wDraw()};
@@ -2332,8 +2335,35 @@ function winsert(node,range){const p=wpage(),r=range||wRange,after=el("p",{},el(
 /* รายการที่เบราว์เซอร์สร้างไว้ในย่อหน้า ต้องยกออกมา ไม่งั้นเปิดใหม่แล้วโครงเพี้ยน */
 function wflat(){const s=getSelection(),n=s.anchorNode,o=s.anchorOffset,bad=wpage().querySelectorAll("p>ul,p>ol,p>table");if(!bad.length)return;
   bad.forEach(l=>{const box=l.parentElement;if(box.tagName==="P")box.replaceWith(...box.childNodes)});if(n&&n.isConnected&&inPage(n))s.collapse(n,Math.min(o,n.nodeType===3?n.length:n.childNodes.length))}
-function wtable(){wfocus();const at_=wRange&&wRange.cloneRange();askText(t=>{const m=t.match(/^\s*(\d{1,2})\s*[x×* ,]\s*(\d{1,2})\s*$/i);if(!m)return alert("พิมพ์ จำนวนแถว x จำนวนคอลัมน์ เช่น 3x4");
-  const r=Math.min(50,+m[1]||1),c=Math.min(10,+m[2]||1),table=el("table",{},el("tbody",{},...Array.from({length:r},()=>el("tr",{},...Array.from({length:c},()=>el("td",{},el("br")))))));setTimeout(()=>winsert(table,at_),0)});$("#atext").placeholder="แถว x คอลัมน์ เช่น 3x4"}
+/* ตาราง แบบ Word: ลากเลือกจากช่อง · แทรกตาราง… · แปลงข้อความ · ตารางด่วน */
+let wtAt=null;
+const wtClose=()=>{$("#wtpick").hidden=true};
+function wtPlace(node){const step=wstep();winsert(node,wtAt);step.after=wpage().innerHTML;wPast.push(step);repaginate()}
+function wtMake(rows,cols,fill=()=>"",head=false){return el("table",{},el("tbody",{},...Array.from({length:rows},(_,r)=>el("tr",{},...Array.from({length:cols},(_,c)=>{const td=el("td",{}),t=String(fill(r,c)??"");if(t)td.textContent=t;else td.append(el("br"));if(head&&!r){td.setAttribute("style","background-color:#d9e2f3;text-align:center;font-weight:bold")}return td})))))}
+function wtInsert(rows,cols){wtClose();wtPlace(wtMake(Math.max(1,Math.min(50,rows||1)),Math.max(1,Math.min(10,cols||1))))}
+function wtAsk(){wtClose();wform("แทรกตาราง",[["cols","จำนวนคอลัมน์ (๑-๑๐)","5"],["rows","จำนวนแถว (๑-๕๐)","2"],["head","แถวแรกเป็นหัวตาราง",false]],[["ยกเลิก",null],["ตกลง",v=>{const num=x=>parseInt(String(x).replace(/[๐-๙]/g,d=>"๐๑๒๓๔๕๖๗๘๙".indexOf(d)),10),r=Math.max(1,Math.min(50,num(v.rows)||2)),c=Math.max(1,Math.min(10,num(v.cols)||5));wtPlace(wtMake(r,c,()=>"",v.head))},true]])}
+function wtConvert(){wtClose();const r=wtAt,p=wpage(),list=r&&!r.collapsed?[...p.children].filter(n=>r.intersectsNode(n)&&!n.matches("table,hr,.toc")):[];
+  const lines=list.flatMap(n=>n.matches("ul,ol")?[...n.children].map(li=>li.textContent):n.innerText.split("\n")).filter(t=>t.trim());
+  if(!lines.length)return alert("เลือกข้อความก่อน โดยคั่นแต่ละช่องด้วยแท็บ จุลภาค หรือเว้นวรรคสองครั้ง");
+  const cells=lines.map(t=>t.split(t.includes("\t")?"\t":t.includes(",")?",":/ {2,}/).map(x=>x.trim())),cols=Math.min(10,Math.max(...cells.map(x=>x.length))),step=wstep(),table=wtMake(cells.length,cols,(i,c)=>c===cols-1?cells[i].slice(c).join(" "):cells[i][c]);
+  list[0].before(table);list.forEach(n=>n.remove());if(!table.nextElementSibling)table.after(el("p",{},el("br")));step.after=p.innerHTML;wPast.push(step);docChanged();repaginate()}
+const WQUICK={"หัวตาราง ๓ คอลัมน์":()=>wtMake(4,3,(r,c)=>r?"":["รายการ","รายละเอียด","หมายเหตุ"][c],true),
+  "บันทึกคะแนน":()=>wtMake(11,5,(r,c)=>r?c?"":thaiNum(r):["เลขที่","ชื่อ – สกุล","คะแนนเต็ม","ได้","หมายเหตุ"][c],true),
+  "ตารางสอน":()=>wtMake(6,7,(r,c)=>r?c?"":["จันทร์","อังคาร","พุธ","พฤหัสบดี","ศุกร์"][r-1]:c?"คาบ "+thaiNum(c):"วัน / คาบ",true),
+  "ปฏิทินเดือนนี้":()=>{const now=new Date(),y=now.getFullYear(),m=now.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();
+    return wtMake(1+Math.ceil((first+days)/7),7,(r,c)=>{if(!r)return["อา.","จ.","อ.","พ.","พฤ.","ศ.","ส."][c];const d=(r-1)*7+c-first+1;return d>0&&d<=days?thaiNum(d):""},true)}};
+function wtable(){const box=$("#wtpick");if(!box.hidden)return wtClose();wtAt=wkeepAt();
+  const title=el("b",{textContent:"แทรกตาราง"}),grid=el("div",{className:"wtgrid"});let pick=null;
+  for(let r=1;r<=8;r++)for(let c=1;c<=10;c++){const b=el("button",{type:"button",ariaLabel:"ตาราง "+c+" คูณ "+r});b.dataset.r=r;b.dataset.c=c;b.onclick=e=>{if(!e.detail)wtInsert(r,c)};grid.append(b)}
+  const mark=e=>{const b=document.elementFromPoint(e.clientX,e.clientY);if(!b||b.parentNode!==grid)return;pick=[+b.dataset.r,+b.dataset.c];for(const x of grid.children)x.classList.toggle("on",+x.dataset.r<=pick[0]&&+x.dataset.c<=pick[1]);title.textContent="ตาราง "+pick[1]+" × "+pick[0]};
+  grid.onpointerdown=e=>{e.preventDefault();grid.setPointerCapture(e.pointerId);mark(e)};grid.onpointermove=mark;grid.onpointerup=e=>{pick=null;mark(e);if(pick)wtInsert(...pick)};
+  const item=(t,go)=>el("button",{type:"button",className:"wtitem",textContent:t,onclick:go});
+  const quick=el("div",{className:"wtquick",hidden:true},...Object.entries(WQUICK).map(([t,make])=>item(t,()=>{wtClose();wtPlace(make())})));
+  box.replaceChildren(title,grid,item("แทรกตาราง…",wtAsk),item("แปลงข้อความเป็นตาราง",wtConvert),item("ตารางด่วน ▸",()=>{quick.hidden=!quick.hidden;place()}),quick);
+  const place=()=>{const b=$('#wbar [data-w="table"]').getBoundingClientRect(),top=(b.height?b.bottom:90)+6;box.style.top=top+"px";box.style.left=Math.max(8,Math.min(innerWidth-box.offsetWidth-8,b.left))+"px";box.style.maxHeight=innerHeight-top-8+"px"};
+  box.hidden=false;place()}
+document.addEventListener("pointerdown",e=>{if(!$("#wtpick").hidden&&!e.target.closest('#wtpick,[data-w="table"]'))wtClose()},true);
+addEventListener("keydown",e=>{if(e.key==="Escape")wtClose()});
 function wpicture(f){if(!f)return;const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const k=Math.min(1,1200/Math.max(im.naturalWidth,im.naturalHeight)),c=el("canvas",{width:Math.round(im.naturalWidth*k),height:Math.round(im.naturalHeight*k)}),g=c.getContext("2d");
     g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);whtml('<img src="'+c.toDataURL("image/jpeg",.85)+'">')};im.onerror=()=>{URL.revokeObjectURL(u);alert("เปิดรูปไม่ได้")};im.src=u}
 function wfind(){askText(a=>{if(!a)return;setTimeout(()=>{askText(b=>{let n=0;const w=document.createTreeWalker(wpage(),NodeFilter.SHOW_TEXT),list=[];while(w.nextNode())list.push(w.currentNode);
