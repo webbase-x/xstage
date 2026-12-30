@@ -667,7 +667,7 @@ body.indoc #opts,body.onweb #opts{min-height:0;padding:0 10px;border:0}
 </dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.80.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.81.0</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
@@ -956,13 +956,39 @@ let downAt=null;
 $("#stage").addEventListener("pointerdown",e=>{downAt=e.isPrimary&&!e.target.closest("#typing")?[e.clientX,e.clientY]:null},true);
 $("#stage").addEventListener("pointerup",e=>{const a=downAt;downAt=null;if(!a||tool!=="move"||!onBoard()&&!deck||Math.hypot(e.clientX-a[0],e.clientY-a[1])>8)return;const k=hitItem(pos(e));if(k)pickTap(k)});
 /* เอกสาร Word: รูป ตาราง ลิงก์ เชิงอรรถ ความคิดเห็น ตัวแบ่งหน้า สารบัญ */
-let wTarget=null,wPast=[];
-const wstep=()=>({before:wpage().innerHTML});
-function wdo(fn){const s=wstep();fn();s.after=wpage().innerHTML;if(s.after!==s.before){wPast.push(s);if(wPast.length>30)wPast.shift();docChanged();repaginate()}}
+let wTarget=null;
+let wH={list:[],i:0},wHT=0;
+function wReset(){clearTimeout(wHT);wHT=0;wH={list:[wpage().innerHTML],i:0}}
+function wRecord(){clearTimeout(wHT);wHT=0;if($("#typing").hidden)return;const h=wpage().innerHTML;if(h===wH.list[wH.i])return;wH.list.length=wH.i+1;wH.list.push(h);let size=wH.list.reduce((n,x)=>n+x.length,0);while(wH.list.length>2&&(size>4e7||wH.list.length>200))size-=wH.list.shift().length;wH.i=wH.list.length-1}
+const caretAt=()=>{const g=getSelection();if(!g.rangeCount||!inPage(g.anchorNode))return null;const r=document.createRange();r.selectNodeContents(wpage());r.setEnd(g.anchorNode,g.anchorOffset);return r.toString().length};
+function caretTo(n){if(n===null)return;const w=document.createTreeWalker(wpage(),NodeFilter.SHOW_TEXT);let t,last=null;while((t=w.nextNode())){last=t;if(n<=t.length)break;n-=t.length}if(!last)return;const r=document.createRange();r.setStart(last,Math.min(n,last.length));r.collapse(true);const g=getSelection();g.removeAllRanges();g.addRange(r);wRange=r.cloneRange()}
+function wGo(d){if($("#typing").hidden||wpage().classList.contains("wait"))return;wRecord();const i=wH.i+d;if(i<0||i>=wH.list.length)return;wH.i=i;const at=caretAt();wClose();wpage().innerHTML=wH.list[i];wpage().focus({preventScroll:true});caretTo(at);docChanged();clearTimeout(wHT);wHT=0}
+for(const[q,d]of[["#undo",-1],["#redo",1]])$(q).addEventListener("click",e=>{if($("#typing").hidden)return;e.stopImmediatePropagation();wGo(d)},true);
+$("#wbar").addEventListener("click",e=>{const b=e.target.closest('[data-cmd="undo"],[data-cmd="redo"]');if(!b)return;e.stopImmediatePropagation();wGo(b.dataset.cmd==="undo"?-1:1)},true);
+$("#page").addEventListener("beforeinput",e=>{if(e.inputType==="historyUndo"||e.inputType==="historyRedo"){e.preventDefault();wGo(e.inputType==="historyUndo"?-1:1)}});
+$("#page").addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey))return;const k=e.key.toLowerCase(),go={z:()=>wGo(e.shiftKey?1:-1),y:()=>wGo(1),f:()=>wfind(),k:()=>wlinkForm(),p:()=>wprint(),enter:()=>wbreak(),l:()=>wcmd("justifyLeft"),e:()=>wcmd("justifyCenter"),r:()=>wcmd("justifyRight"),j:()=>wcmd("justifyFull")}[k];if(go){e.preventDefault();e.stopPropagation();go()}});
+function wdo(fn){wRecord();const before=wpage().innerHTML;fn();if(wpage().innerHTML!==before){docChanged();repaginate();wRecord()}}
 let wSlide=null;
-const wslideDo=fn=>{wSlide||(wSlide=wstep());fn();docChanged()};
-const wslideEnd=()=>{if(!wSlide)return;wSlide.after=wpage().innerHTML;wPast.push(wSlide);wSlide=null;repaginate()};
-$("#undo").addEventListener("click",e=>{const s=wPast[wPast.length-1];if($("#typing").hidden||!s||s.after!==wpage().innerHTML)return;e.stopImmediatePropagation();wPast.pop();wClose();wpage().innerHTML=s.before;docChanged();repaginate()},true);
+const wslideDo=fn=>{if(!wSlide){wRecord();wSlide=true}fn();docChanged()};
+const wslideEnd=()=>{if(!wSlide)return;wSlide=null;wRecord();repaginate()};
+/* Tab ในตาราง = ช่องถัดไป (ช่องสุดท้ายเพิ่มแถว) · ในรายการ = เลื่อนระดับ */
+function wTab(back){const g=getSelection();if(!g.anchorNode||!inPage(g.anchorNode))return;const at=g.anchorNode.nodeType===1?g.anchorNode:g.anchorNode.parentElement,td=at.closest("td,th");
+  const enter=c=>{const r=document.createRange();r.selectNodeContents(c);if(c.textContent)r.collapse(false);else r.collapse(true);g.removeAllRanges();g.addRange(r);wRange=r.cloneRange()};
+  if(td&&inPage(td)){const table=td.closest("table"),cells=[...table.rows].flatMap(r=>[...r.cells]),i=cells.indexOf(td)+(back?-1:1);if(i<0)return;if(i<cells.length)return enter(cells[i]);
+    const last=table.rows[table.rows.length-1];let row;wdo(()=>{row=el("tr",{},...[...last.cells].map(c=>{const n=el("td",{colSpan:c.colSpan},el("br"));if(c.style.width)n.style.width=c.style.width;return n}));last.after(row)});return enter(row.cells[0])}
+  if(at.closest("li"))return wcmd(back?"outdent":"indent");
+  if(!back)document.execCommand("insertText",false,"\t")}
+/* ลากเส้นคั่นคอลัมน์เพื่อปรับความกว้าง */
+function wEdge(x,target){const td=target.closest&&target.closest("td,th");if(!td||!inPage(td))return null;const r=td.getBoundingClientRect(),cells=td.parentElement.cells,i=td.cellIndex;
+  if(Math.abs(x-r.right)<12&&i<cells.length-1)return i;if(Math.abs(x-r.left)<12&&i>0)return i-1;return null}
+let wCol=null;
+$("#page").addEventListener("touchstart",e=>{if(e.touches.length===1&&wEdge(e.touches[0].clientX,e.target)!==null)e.preventDefault()},{passive:false});
+$("#page").addEventListener("pointerdown",e=>{const i=wEdge(e.clientX,e.target);if(i===null)return;const table=e.target.closest("table");e.preventDefault();wRecord();
+  const first=[...table.rows].sort((a,b)=>b.cells.length-a.cells.length)[0],W=table.getBoundingClientRect().width,wid=[...first.cells].map(c=>c.getBoundingClientRect().width/W*100);wCol={table,i,x:e.clientX,W,wid,id:e.pointerId};$("#page").setPointerCapture(e.pointerId)});
+$("#page").addEventListener("pointermove",e=>{if(!wCol){if(e.pointerType==="mouse")$("#page").style.cursor=wEdge(e.clientX,e.target)!==null?"col-resize":"";return}
+  const{table,i,x,W,wid}=wCol,d=Math.max(5-wid[i],Math.min(wid[i+1]-5,(e.clientX-x)/W*100)),now=wid.slice();now[i]+=d;now[i+1]-=d;
+  for(const r of table.rows){let c=0;for(const td of r.cells){td.style.width=now.slice(c,c+td.colSpan).reduce((a,b)=>a+b,0).toFixed(2)+"%";c+=td.colSpan}}});
+for(const t of["pointerup","pointercancel"])$("#page").addEventListener(t,()=>{if(!wCol)return;wCol=null;docChanged();wRecord();repaginate()});
 const WKIND={img:"รูปภาพ",table:"ตาราง",pb:"ตัวแบ่งหน้า",toc:"สารบัญ",hr:"เส้นคั่น"};
 function wFind(t){if(!t||!t.closest)return null;for(const[k,q]of[["img","img"],["toc",".toc"],["pb","hr.pb"],["hr","hr"],["table","td,th"]]){const n=t.closest(q);if(n&&inPage(n)&&n!==wpage())return{kind:k,node:n}}return null}
 function wChip(){const c=$("#wobj");if(!wTarget||!wTarget.node.isConnected||$("#typing").hidden||!$("#wedit").hidden){c.hidden=true;return}
@@ -2300,19 +2326,23 @@ const docGet=id=>inkStore("readonly",st=>st.get("doc:"+id));
 const docPut=(id,v)=>inkStore("readwrite",st=>st.put({id:"doc:"+id,t:Date.now(),order:null,pages:[v]}));
 let wJob=null,wTimer=0,wShown="",wLoad=0,wRange=null,wSize=null;
 const wpage=()=>$("#page");
-function docFlush(){const j=wJob;wJob=null;clearTimeout(wTimer);if(!j)return Promise.resolve();return docPut(j.id,j.v).then(changed).catch(e=>console.warn(e))}
-function docChanged(){const x=textDoc();if(!x||wShown!==x.fid)return;const p=wpage(),html=p.innerHTML,text=p.innerText.replace(/\n$/,"").slice(0,100000);
+const DRAFT="xstage-docdraft";
+function docDraft(){if(!wJob)return;try{localStorage.setItem(DRAFT,JSON.stringify(wJob))}catch(e){}}
+function docFlush(){docDraft();const j=wJob;wJob=null;clearTimeout(wTimer);if(!j)return Promise.resolve();return docPut(j.id,j.v).then(changed).catch(e=>console.warn(e))}
+function docChanged(){const x=textDoc();if(!x||wShown!==x.fid)return;if(!wHT)wHT=setTimeout(wRecord,500);const p=wpage(),html=p.innerHTML,text=p.innerText.replace(/\n$/,"").slice(0,100000);
   if(html.length>8e6)return alert("เอกสารใหญ่เกินไป ลองลบรูปบางรูปออก");
   x.text=text;x.t=x.rev=Date.now();navKeep();if(wJob&&wJob.id!==x.fid)docFlush();wJob={id:x.fid,v:{s:[],html,text,rev:x.rev,meta:{...wMeta}}};clearTimeout(wTimer);wTimer=setTimeout(docFlush,400);wcount();repaginate()}
 async function docShow(x){const n=++wLoad,p=wpage();await docFlush();const rec=await docGet(x.fid).catch(()=>null);if(n!==wLoad)return;
-  const v=rec&&rec.pages&&rec.pages[0],same=v&&v.text===(x.text||""),wait=!same&&SY.on&&(x.rev||0)>(v&&v.rev||0);
-  wMeta={...((v&&v.meta)||{})};applyLayout();viewUI();reviewClose();p.innerHTML=same?wclean(v.html):textHtml(x.text);trackUI();repaginate();p.contentEditable=String(!wait);p.classList.toggle("wait",!!wait);wcount();
+  let v=rec&&rec.pages&&rec.pages[0],draft=null;try{draft=JSON.parse(localStorage.getItem(DRAFT))}catch(e){}
+  if(draft&&draft.id===x.fid&&draft.v.rev===x.rev&&!(v&&v.rev>=x.rev)){v=draft.v;docPut(x.fid,v).catch(e=>console.warn(e))}
+  const wait=!(v&&v.text===(x.text||""))&&SY.on&&(x.rev||0)>(v&&v.rev||0),same=v&&(v.text===(x.text||"")||!SY.on&&!!v.html);
+  wMeta={...((v&&v.meta)||{})};applyLayout();viewUI();reviewClose();p.innerHTML=same?wclean(v.html):textHtml(x.text);trackUI();repaginate();p.contentEditable=String(!wait);p.classList.toggle("wait",!!wait);wReset();wcount();
   if(!x.text&&!wait){p.focus()}}
 let toolsWas=null;
 function toolsShow(v){$("#tools").hidden=$("#opts").hidden=!v;$("#tLeft").classList.toggle("on",v)}
 function typer(){const t=$("#typing"),x=$("#viewer").hidden&&$("#web").hidden&&pi===0?textDoc():null;
-  t.hidden=$("#wbar").hidden=!x;if(!x){wClose();wPast=[];document.body.classList.remove("indoc");if(toolsWas!==null){toolsShow(toolsWas);toolsWas=null}if(wShown){wShown="";docFlush()}$('[data-tool="text"]').classList.toggle("on",tool==="text");return}
-  if(wShown!==x.fid){if(toolsWas===null)toolsWas=!$("#tools").hidden;toolsShow(false);document.body.classList.add("indoc");wShown=x.fid;wRange=null;wClose();wPast=[];wpage().replaceChildren();setTool("move");t.scrollTop=0;docShow(x)}}
+  t.hidden=$("#wbar").hidden=!x;if(!x){wClose();document.body.classList.remove("indoc");if(toolsWas!==null){toolsShow(toolsWas);toolsWas=null}if(wShown){wShown="";docFlush()}$('[data-tool="text"]').classList.toggle("on",tool==="text");return}
+  if(wShown!==x.fid){if(toolsWas===null)toolsWas=!$("#tools").hidden;toolsShow(false);document.body.classList.add("indoc");wShown=x.fid;wRange=null;wClose();wpage().replaceChildren();setTool("move");t.scrollTop=0;docShow(x)}}
 function wcount(){const t=wpage().innerText;let n=0;try{for(const s of new Intl.Segmenter("th",{granularity:"word"}).segment(t))if(s.isWordLike)n++}catch(e){n=(t.match(/\S+/g)||[]).length}$("#wcount").textContent=n+" คำ"}
 /* คำสั่งจัดรูปแบบ ต้องคืนตำแหน่งเคอร์เซอร์ก่อน เพราะเมนูเลือกจะแย่งโฟกัส */
 const inPage=n=>!!n&&wpage().contains(n);
@@ -2338,15 +2368,15 @@ function wflat(){const s=getSelection(),n=s.anchorNode,o=s.anchorOffset,bad=wpag
 /* ตาราง แบบ Word: ลากเลือกจากช่อง · แทรกตาราง… · แปลงข้อความ · ตารางด่วน */
 let wtAt=null;
 const wtClose=()=>{$("#wtpick").hidden=true};
-function wtPlace(node){const step=wstep();winsert(node,wtAt);step.after=wpage().innerHTML;wPast.push(step);repaginate()}
+function wtPlace(node){wRecord();winsert(node,wtAt);repaginate();wRecord()}
 function wtMake(rows,cols,fill=()=>"",head=false){return el("table",{},el("tbody",{},...Array.from({length:rows},(_,r)=>el("tr",{},...Array.from({length:cols},(_,c)=>{const td=el("td",{}),t=String(fill(r,c)??"");if(t)td.textContent=t;else td.append(el("br"));if(head&&!r){td.setAttribute("style","background-color:#d9e2f3;text-align:center;font-weight:bold")}return td})))))}
 function wtInsert(rows,cols){wtClose();wtPlace(wtMake(Math.max(1,Math.min(50,rows||1)),Math.max(1,Math.min(10,cols||1))))}
 function wtAsk(){wtClose();wform("แทรกตาราง",[["cols","จำนวนคอลัมน์ (๑-๑๐)","5"],["rows","จำนวนแถว (๑-๕๐)","2"],["head","แถวแรกเป็นหัวตาราง",false]],[["ยกเลิก",null],["ตกลง",v=>{const num=x=>parseInt(String(x).replace(/[๐-๙]/g,d=>"๐๑๒๓๔๕๖๗๘๙".indexOf(d)),10),r=Math.max(1,Math.min(50,num(v.rows)||2)),c=Math.max(1,Math.min(10,num(v.cols)||5));wtPlace(wtMake(r,c,()=>"",v.head))},true]])}
 function wtConvert(){wtClose();const r=wtAt,p=wpage(),list=r&&!r.collapsed?[...p.children].filter(n=>r.intersectsNode(n)&&!n.matches("table,hr,.toc")):[];
   const lines=list.flatMap(n=>n.matches("ul,ol")?[...n.children].map(li=>li.textContent):n.innerText.split("\n")).filter(t=>t.trim());
   if(!lines.length)return alert("เลือกข้อความก่อน โดยคั่นแต่ละช่องด้วยแท็บ จุลภาค หรือเว้นวรรคสองครั้ง");
-  const cells=lines.map(t=>t.split(t.includes("\t")?"\t":t.includes(",")?",":/ {2,}/).map(x=>x.trim())),cols=Math.min(10,Math.max(...cells.map(x=>x.length))),step=wstep(),table=wtMake(cells.length,cols,(i,c)=>c===cols-1?cells[i].slice(c).join(" "):cells[i][c]);
-  list[0].before(table);list.forEach(n=>n.remove());if(!table.nextElementSibling)table.after(el("p",{},el("br")));step.after=p.innerHTML;wPast.push(step);docChanged();repaginate()}
+  const cells=lines.map(t=>t.split(t.includes("\t")?"\t":t.includes(",")?",":/ {2,}/).map(x=>x.trim())),cols=Math.min(10,Math.max(...cells.map(x=>x.length))),before=wRecord(),table=wtMake(cells.length,cols,(i,c)=>c===cols-1?cells[i].slice(c).join(" "):cells[i][c]);
+  list[0].before(table);list.forEach(n=>n.remove());if(!table.nextElementSibling)table.after(el("p",{},el("br")));docChanged();repaginate();wRecord()}
 const WQUICK={"หัวตาราง ๓ คอลัมน์":()=>wtMake(4,3,(r,c)=>r?"":["รายการ","รายละเอียด","หมายเหตุ"][c],true),
   "บันทึกคะแนน":()=>wtMake(11,5,(r,c)=>r?c?"":thaiNum(r):["เลขที่","ชื่อ – สกุล","คะแนนเต็ม","ได้","หมายเหตุ"][c],true),
   "ตารางสอน":()=>wtMake(6,7,(r,c)=>r?c?"":["จันทร์","อังคาร","พุธ","พฤหัสบดี","ศุกร์"][r-1]:c?"คาบ "+thaiNum(c):"วัน / คาบ",true),
@@ -2416,7 +2446,7 @@ function makeDocx(root,meta={},ink=new Map()){const TEXTW=(PW-ML-MR)*15,hx=v=>/^
       else if(t==="UL"||t==="OL"){let c=ctx;if(!ctx.num||(t==="OL")!==ctx.ol){const num=nums.push(t==="OL"?1:0);c={...ctx,num,ol:t==="OL",lvl:ctx.num?Math.min(8,ctx.lvl+1):0}}else c={...ctx,lvl:Math.min(8,ctx.lvl+1)};out+=blocks(n,c)}
       else if(t==="BLOCKQUOTE")out+=blocks(n,{...ctx,ind:(ctx.ind||0)+720});
       else if(t==="TABLE"){const rows=[...n.rows],cols=Math.max(1,...rows.map(r=>[...r.cells].reduce((a,c)=>a+c.colSpan,0))),w=Math.floor(TEXTW/cols),line=s=>`<w:${s} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`;
-        out+=`<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${["top","left","bottom","right","insideH","insideV"].map(line).join("")}</w:tblBorders></w:tblPr><w:tblGrid>${`<w:gridCol w:w="${w}"/>`.repeat(cols)}</w:tblGrid>`+
+        out+=`<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${["top","left","bottom","right","insideH","insideV"].map(line).join("")}</w:tblBorders></w:tblPr><w:tblGrid>${(()=>{const row=rows.find(r=>r.cells.length===cols),px=row?[...row.cells].map(c=>c.getBoundingClientRect().width):[],sum=px.reduce((a,b)=>a+b,0);return Array.from({length:cols},(_,i)=>`<w:gridCol w:w="${sum?Math.round(w*cols*px[i]/sum):w}"/>`).join("")})()}</w:tblGrid>`+
           rows.map(r=>"<w:tr>"+[...r.cells].map(c=>`<w:tc><w:tcPr><w:tcW w:w="${w*c.colSpan}" w:type="dxa"/>${c.colSpan>1?`<w:gridSpan w:val="${c.colSpan}"/>`:""}${c.style.backgroundColor?`<w:shd w:val="clear" w:color="auto" w:fill="${wHex(c.style.backgroundColor).slice(1).toUpperCase()}"/>`:""}</w:tcPr>${blocks(c,{})||"<w:p/>"}</w:tc>`).join("")+"</w:tr>").join("")+"</w:tbl><w:p/>"}
       else if([...n.childNodes].some(c=>c.nodeType===1&&BLOCK.test(c.tagName)))out+=blocks(n,ctx);
       else out+=para(n,[...n.childNodes].map(inline).join(""),ctx)}
@@ -2561,7 +2591,7 @@ const wabout=()=>$("#mabout").click();
   $("#wcolor").oninput=e=>wcmd("foreColor",e.target.value);$("#wmark").onchange=e=>{wcmd("hiliteColor",e.target.value)};
   $("#wimg").onchange=e=>{wpicture(e.target.files[0]);e.target.value=""};
   page.addEventListener("input",()=>{fixSize();docChanged()});
-  page.addEventListener("keydown",e=>{if(e.key==="Tab"){e.preventDefault();document.execCommand("insertText",false,"\t")}
+  page.addEventListener("keydown",e=>{if(e.key==="Tab"){e.preventDefault();wTab(e.shiftKey)}
     else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();wsaveApp()}else if(e.key.startsWith("Arrow"))wSize=null});
   page.addEventListener("pointerdown",()=>wSize=null);
   page.addEventListener("paste",e=>{const c=e.clipboardData;if(!c)return;const h=c.getData("text/html"),f=[...c.files].find(f=>f.type.startsWith("image/"));
@@ -2736,10 +2766,10 @@ async function readDocx(file){await lib("jszip");const zip=await JSZip.loadAsync
         else{list=null;const ind=g("ind"),left=ind&&(val(ind,"left")||val(ind,"start")),first=ind&&val(ind,"firstLine");if(+left>0)node.style.marginLeft=Math.round(left/15)+"px";if(+first>0)node.prepend("\t");const hang=ind&&val(ind,"hanging");if(+hang>0)node.style.textIndent=-Math.round(hang/15)+"px";
           for(const [a,prop] of [["before","marginTop"],["after","marginBottom"]]){const v=sp&&+val(sp,a);if(v>0&&kid(ppr,"spacing"))node.style[prop]=Math.round(v/15)+"px"}into.append(node)}
         if(state.pb){state.pb=false;into.append(el("hr",{className:"pb"}))}}
-      else if(t==="tbl"){list=null;const tb=el("tbody"),spans=[];
+      else if(t==="tbl"){list=null;const tb=el("tbody"),spans=[],grid=[...(kid(n,"tblGrid")?.children||[])].map(g=>+val(g,"w")||0),total=grid.reduce((a,b)=>a+b,0),even=grid.every(g=>Math.abs(g-grid[0])<30);
         for(const tr of [...n.children].filter(c=>c.localName==="tr")){const row=el("tr");let col=0;for(const tc of [...tr.children].filter(c=>c.localName==="tc")){const pr=kid(tc,"tcPr"),span=+(val(kid(pr,"gridSpan"))||1),vm=kid(pr,"vMerge");
             if(vm&&val(vm)!=="restart"&&spans[col]){spans[col].rowSpan++;col+=span;continue}
-            const td=el("td");if(span>1)td.colSpan=span;await body(tc,td,state);spans[col]=vm?td:null;col+=span;if(td.children.length===1&&td.firstChild.tagName==="P"&&!td.firstChild.getAttribute("style"))td.firstChild.replaceWith(...td.firstChild.childNodes);row.append(td)}tb.append(row)}
+            const td=el("td");if(span>1)td.colSpan=span;const fill=val(kid(pr,"shd"),"fill");if(/^[0-9a-f]{6}$/i.test(fill||""))td.style.backgroundColor="#"+fill;if(!even&&total)td.style.width=(grid.slice(col,col+span).reduce((a,b)=>a+b,0)/total*100).toFixed(2)+"%";await body(tc,td,state);spans[col]=vm?td:null;col+=span;if(td.children.length===1&&td.firstChild.tagName==="P"&&!td.firstChild.getAttribute("style"))td.firstChild.replaceWith(...td.firstChild.childNodes);row.append(td)}tb.append(row)}
         into.append(el("table",{},tb))}
       else if(t==="sdt"){const c=kid(n,"sdtContent");if(c)await body(c,into,state)}}}
   const root=el("div");await body(all(doc,"body")[0],root,{field:[],pb:false,toc:false});
