@@ -20,7 +20,7 @@ css.textContent = `
 #xv .vclip canvas{display:block;height:100%;pointer-events:none}#xv .vclip small{position:absolute;left:12px;bottom:2px;font-size:10px;background:#000a;border-radius:4px;padding:0 4px;pointer-events:none}
 #xv .vrow{position:relative;height:26px;margin-top:5px}
 #xv .vitem{position:absolute;top:0;height:26px;box-sizing:border-box;border:2px solid transparent;border-radius:6px;background:#b45309;font-size:12px;line-height:22px;padding:0 12px;white-space:nowrap;overflow:hidden}
-#xv .vitem.music{background:#0f766e}
+#xv .vitem.music{background:#0f766e}#xv .vitem.pip{background:#7c3aed}
 #xv .sel{border-color:#fff!important}
 #xv .vh{position:absolute;top:0;bottom:0;width:14px;background:#fff;touch-action:none;cursor:ew-resize;z-index:2}#xv .vh::after{content:"";position:absolute;left:6px;top:30%;bottom:30%;width:2px;background:#333}#xv .vh.l{left:0}#xv .vh.r{right:0}
 #xv .vpanel{display:flex;flex-direction:column;gap:6px;padding:8px 10px;background:#1d2130;max-height:34vh;overflow:auto}
@@ -42,7 +42,10 @@ const time = s => { s = Math.max(0, s || 0); return String(Math.floor(s / 60)).p
 const FILTERS = [["none", "ปกติ", 0, 1, 1, 0], ["vivid", "สดใส", .02, 1.1, 1.4, 0], ["warm", "อบอุ่น", .02, 1, 1.1, .12], ["cool", "เย็น", 0, 1.02, 1, -.12], ["bw", "ขาวดำ", 0, 1.08, 0, 0], ["soft", "นุ่มนวล", .08, .9, .9, .03], ["drama", "เข้ม", -.04, 1.3, 1.1, 0]];
 const RATIOS = [["orig", "ต้นฉบับ"], ["9:16", "9:16"], ["16:9", "16:9"], ["1:1", "1:1"], ["4:5", "4:5"]];
 const COLORS = ["#ffffff", "#111111", "#ffe14d", "#ff4d55", "#3b82f6", "#22c55e", "#f472b6"];
-const newClip = src => ({ id: uid(), src: src.id, in: 0, out: src.dur, speed: 1, vol: 1, rot: 0, flip: false, filter: "none", bright: 0, contrast: 0, sat: 0, fade: false, fit: "contain" });
+const TRANS = [["none", "ไม่มี"], ["dissolve", "ละลาย"], ["slide", "เลื่อนเข้า"], ["wipe", "กวาด"], ["zoom", "ซูมเข้า"], ["black", "ผ่านดำ"], ["white", "แฟลชขาว"]];
+const ANIMS = [["none", "ไม่มี"], ["zoomin", "ค่อย ๆ ซูมเข้า"], ["zoomout", "ค่อย ๆ ซูมออก"], ["panl", "แพนซ้าย"], ["panr", "แพนขวา"]];
+const TANIMS = [["none", "ไม่มี"], ["fade", "จางเข้าออก"], ["pop", "เด้ง"], ["up", "เลื่อนขึ้น"], ["type", "พิมพ์ดีด"]];
+const newClip = src => ({ id: uid(), src: src.id, in: 0, out: src.dur, speed: 1, vol: 1, rot: 0, flip: false, filter: "none", bright: 0, contrast: 0, sat: 0, fade: false, fit: "contain", trans: "none", anim: "none", chroma: false });
 
 let S = null; // สถานะของตัวตัดต่อที่เปิดอยู่
 
@@ -55,7 +58,7 @@ async function save() {
   clearTimeout(s.saveT); s.saveT = 0;
   if (!s.dirty) return;
   try {
-    const used = new Set([...s.P.clips.map(c => c.src), s.P.music?.src]), files = [];
+    const used = new Set([...s.P.clips, ...pips(), ...tracks()].map(c => c.src)), files = [];
     for (const src of s.sources.values()) if (src.id !== "main" && used.has(src.id)) files.push({ id: src.id, name: src.file.name, type: src.file.type, buf: await src.file.arrayBuffer() });
     await store("readwrite", o => o.put({ id: s.key, P: JSON.parse(JSON.stringify(s.P)), files, t: Date.now() }));
   } catch (e) { console.warn(e); say("พื้นที่ในเครื่องไม่พอ งานตัดต่อนี้อาจไม่ถูกจำไว้") }
@@ -125,6 +128,12 @@ function clipAt(t) {
 }
 const startOf = id => { let at = 0; for (const c of S.P.clips) { if (c.id === id) break; at += dur(c) } return at };
 
+/* ชั้นซ้อนภาพและแทร็กเสียง (เพลง + เสียงพากย์) */
+const pips = () => S.P.pips || (S.P.pips = []);
+const voices = () => S.P.voices || (S.P.voices = []);
+const tracks = () => [...(S.P.music ? [{ ...S.P.music, key: "music" }] : []), ...voices().map(v => ({ ...v, key: v.id }))];
+const layers = () => [...pips(), ...S.P.texts];
+const track = id => id === "music" ? S.P.music : voices().find(v => v.id === id);
 /* ---------- ตัวเล่นของแต่ละคลิป + เสียง ---------- */
 function audioCtx() {
   if (!S.ac) { const A = window.AudioContext || window.webkitAudioContext; if (A) { S.ac = new A(); S.master = S.ac.createGain(); S.master.connect(S.ac.destination) } }
@@ -146,15 +155,16 @@ function wire(p) {
 }
 function volume(p, v) { if (p.gain) p.gain.gain.value = v; else { p.m.muted = v <= 0; try { p.m.volume = clamp(v, 0, 1) } catch (e) {} } }
 function sweep() {
-  const keep = new Set([...S.P.clips.map(c => c.id), "music"]);
-  for (const [k, p] of S.players) if (!keep.has(k) || k === "music" && !S.P.music) { p.m.pause(); p.m.removeAttribute("src"); p.m.load(); p.m.remove(); p.gain?.disconnect(); S.players.delete(k) }
+  const keep = new Set([...S.P.clips, ...pips(), ...tracks().map(t => ({ id: t.key }))].map(c => c.id));
+  for (const [k, p] of S.players) if (!keep.has(k)) { p.m.pause(); p.m.removeAttribute("src"); p.m.load(); p.m.remove(); p.gain?.disconnect(); S.players.delete(k) }
 }
 /* iPad/iPhone ยอมให้เล่นเมื่อเริ่มจากการแตะ: เตรียมทุกตัวเล่นไว้ในการแตะเดียวกัน */
 function prime(active) {
   const ac = audioCtx();
   if (ac && ac.state !== "running") ac.resume().catch(() => {});
   for (const c of S.P.clips) { const src = S.sources.get(c.src); if (src?.kind === "video") player(c.id, src) }
-  if (S.P.music) player("music", S.sources.get(S.P.music.src));
+  for (const c of pips()) { const src = S.sources.get(c.src); if (src?.kind === "video") player(c.id, src) }
+  for (const t of tracks()) player(t.key, S.sources.get(t.src));
   for (const p of S.players.values()) {
     if (ac) wire(p);
     if (p.m !== active && !p.primed) { p.primed = true; volume(p, 0); p.m.play().then(() => { if (p.m !== S?.active) p.m.pause() }).catch(() => {}) }
@@ -206,7 +216,7 @@ function step() {
         else { s.T = at.start + clamp((m.currentTime - at.c.in) / at.c.speed, 0, at.d); if (m.paused) m.play().catch(() => {}) }
       }
     } else { s.active?.pause(); s.active = null; s.T += dt }
-    if (s.T >= total()) { s.T = total(); if (s.rec) finishExport(); pause() }
+    if (s.T >= total()) { s.T = total(); if (s.rec) finishExport(); if (s.voice) voiceStop(); pause() }
     follow(); clock();
     /* เตรียมคลิปถัดไปให้อยู่ตรงจุดเริ่ม */
     const next = s.P.clips[at.i + 1];
@@ -216,20 +226,40 @@ function step() {
     const want = Math.min(at.c.out - .03, at.c.in + at.local * at.c.speed);
     if (Math.abs(m.currentTime - want) > .03) m.currentTime = Math.max(0, want);
   }
-  for (const [k, p] of s.players) if (k !== "music") volume(p, s.playing && k === at.c.id ? at.c.vol * fadeAt(at) : 0);
-  music();
+  const clipKeys = new Set(s.P.clips.map(c => c.id));
+  for (const [k, p] of s.players) if (clipKeys.has(k)) volume(p, s.playing && !s.voice && k === at.c.id ? at.c.vol * fadeAt(at) : 0);
+  music(); overlaySync(); prevSync(at);
   /* ระหว่างส่งออก ถ้าคลิปยังโหลดไม่ทันให้พักการบันทึก จะได้ไม่มีภาพค้าง */
   if (s.rec && s.playing) { try { if (!ready && s.rec.state === "recording") s.rec.pause(); else if (ready && s.rec.state === "paused") s.rec.resume() } catch (e) {} s.bar.value = s.T / total() }
   paint(at);
 }
 function music() {
-  const M = S.P.music; if (!M) return;
-  const src = S.sources.get(M.src), p = player("music", src), t = S.T - M.start + M.in;
-  const on = S.playing && t >= M.in && t < src.dur - .05;
-  volume(p, on ? M.vol : 0);
-  if (!on) { if (!p.m.paused && p.primed !== false) p.m.pause(); return }
-  if (Math.abs(p.m.currentTime - t) > .3) p.m.currentTime = t;
-  if (p.m.paused) p.m.play().catch(() => {});
+  for (const M of tracks()) {
+    const src = S.sources.get(M.src), p = player(M.key, src), t = S.T - M.start + M.in;
+    const on = S.playing && !S.voice && t >= M.in && t < src.dur - .05;
+    volume(p, on ? M.vol : 0);
+    if (!on) { if (!p.m.paused) p.m.pause(); continue }
+    if (Math.abs(p.m.currentTime - t) > .3) p.m.currentTime = t;
+    if (p.m.paused) p.m.play().catch(() => {});
+  }
+}
+function overlaySync() {
+  for (const o of pips()) {
+    const src = S.sources.get(o.src); if (src.kind !== "video") continue;
+    const p = player(o.id, src), m = p.m, t = S.T - o.start, on = S.T >= o.start && S.T < o.end && t < src.dur - .03;
+    volume(p, on && S.playing && !S.voice ? o.vol : 0);
+    if (S.playing && on) { if (Math.abs(m.currentTime - t) > .3) m.currentTime = t; if (m.paused) m.play().catch(() => {}) }
+    else { if (!m.paused) m.pause(); const want = on ? t : 0; if (!m.seeking && Math.abs(m.currentTime - want) > .05) m.currentTime = want }
+  }
+}
+/* ให้คลิปก่อนหน้าค้างเฟรมสุดท้ายไว้สำหรับทรานซิชัน */
+function prevSync(at) {
+  const prev = S.P.clips[at.i - 1];
+  if (!prev || at.c.trans === "none" || !at.c.trans || at.local > .6) return;
+  const src = S.sources.get(prev.src); if (src.kind !== "video") return;
+  const m = player(prev.id, src).m, want = Math.max(0, prev.out - .06);
+  if (!m.paused && m !== S.active) m.pause();
+  if (m !== S.active && !m.seeking && Math.abs(m.currentTime - want) > .15) m.currentTime = want;
 }
 const fadeAt = at => at.c.fade ? clamp(Math.min(at.local, at.d - at.local) / .4, 0, 1) : 1;
 
@@ -245,7 +275,7 @@ function size(long) {
 function graded(node, w, h, c) {
   const f = FILTERS.find(x => x[0] === c.filter) || FILTERS[0];
   const bright = f[2] + c.bright / 200, contrast = f[3] * (1 + c.contrast / 100), sat = f[4] * (1 + c.sat / 100), warm = f[5];
-  if (!bright && contrast === 1 && sat === 1 && !warm) return node;
+  if (!bright && contrast === 1 && sat === 1 && !warm && !c.chroma) return node;
   let G = S.gl;
   if (G === undefined) {
     G = S.gl = null;
@@ -253,13 +283,13 @@ function graded(node, w, h, c) {
     if (gl) {
       const sh = (type, code) => { const o = gl.createShader(type); gl.shaderSource(o, code); gl.compileShader(o); return o }, pr = gl.createProgram();
       gl.attachShader(pr, sh(gl.VERTEX_SHADER, "attribute vec2 p;varying vec2 v;void main(){v=vec2((p.x+1.)/2.,(1.-p.y)/2.);gl_Position=vec4(p,0.,1.);}"));
-      gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, "precision mediump float;varying vec2 v;uniform sampler2D t;uniform float b,k,s,w;void main(){vec3 c=texture2D(t,v).rgb;c=(c-.5)*k+.5+b;float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,s);c+=vec3(w,0.,-w);gl_FragColor=vec4(c,1.);}"));
+      gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, "precision mediump float;varying vec2 v;uniform sampler2D t;uniform float b,k,s,w,h;void main(){vec3 c=texture2D(t,v).rgb;float a=1.;if(h>0.){float d=c.g-max(c.r,c.b);a=1.-smoothstep(.08,.28,d);c.g=min(c.g,max(c.r,c.b)+.04);}c=(c-.5)*k+.5+b;float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,s);c+=vec3(w,0.,-w);gl_FragColor=vec4(clamp(c,0.,1.)*a,a);}"));
       gl.linkProgram(pr); gl.useProgram(pr);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
       const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
       for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
-      G = S.gl = { cv, gl, u: Object.fromEntries(["b", "k", "s", "w"].map(n => [n, gl.getUniformLocation(pr, n)])) };
+      G = S.gl = { cv, gl, u: Object.fromEntries(["b", "k", "s", "w", "h"].map(n => [n, gl.getUniformLocation(pr, n)])) };
     }
   }
   if (!G) return node;
@@ -267,36 +297,84 @@ function graded(node, w, h, c) {
   const k = Math.min(1, 1920 / Math.max(w, h)), W = Math.round(w * k), H = Math.round(h * k);
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; gl.viewport(0, 0, W, H) }
   try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, node) } catch (e) { return node }
-  gl.uniform1f(u.b, bright); gl.uniform1f(u.k, contrast); gl.uniform1f(u.s, sat); gl.uniform1f(u.w, warm);
+  gl.uniform1f(u.b, bright); gl.uniform1f(u.k, contrast); gl.uniform1f(u.s, sat); gl.uniform1f(u.w, warm); gl.uniform1f(u.h, c.chroma ? 1 : 0);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   return cv;
 }
+const nodeOf = (id, src) => src.kind === "image" ? src.img : S.players.get(id)?.m;
+const usable = (node, src) => !!node && !(src.kind === "video" && (node.readyState < 2 || node.seeking));
+function drawClip(g, c, node, W, H, alpha, progress) {
+  const src = S.sources.get(c.src), w = node.videoWidth || src.w, h = node.videoHeight || src.h, turned = c.rot % 180;
+  const pick = f => f(W / (turned ? h : w), H / (turned ? w : h));
+  const pic = graded(node, w, h, c);
+  g.save(); g.globalAlpha = alpha; g.translate(W / 2, H / 2);
+  const put = (k, zoom = 1, dx = 0) => { g.save(); g.translate(dx, 0); g.rotate(c.rot * Math.PI / 180); if (c.flip) g.scale(-1, 1); g.drawImage(pic, -w * k * zoom / 2, -h * k * zoom / 2, w * k * zoom, h * k * zoom); g.restore() };
+  if (c.fit === "blur") {
+    /* ย่อเล็กมากแล้วขยายกลับ ได้พื้นหลังเบลอโดยไม่ต้องใช้ ctx.filter */
+    const small = S.blur || (S.blur = mk("canvas")), sw = 32, sh = Math.max(2, Math.round(32 * H / W));
+    small.width = sw; small.height = sh;
+    const s = small.getContext("2d"), k = Math.max(sw / (turned ? h : w), sh / (turned ? w : h)) * 1.15;
+    s.translate(sw / 2, sh / 2); s.rotate(c.rot * Math.PI / 180); s.drawImage(pic, -w * k / 2, -h * k / 2, w * k, h * k);
+    g.drawImage(small, -W / 2, -H / 2, W, H); g.fillStyle = "#0004"; g.fillRect(-W / 2, -H / 2, W, H);
+  }
+  const zoom = c.anim === "zoomin" ? 1 + .2 * progress : c.anim === "zoomout" ? 1.2 - .2 * progress : c.anim === "panl" || c.anim === "panr" ? 1.15 : 1;
+  const dx = c.anim === "panl" ? W * .07 * (1 - 2 * progress) : c.anim === "panr" ? W * .07 * (2 * progress - 1) : 0;
+  put(pick(c.fit === "cover" ? Math.max : Math.min), zoom, dx);
+  g.restore();
+}
+const letters = text => window.Intl?.Segmenter ? [...new Intl.Segmenter("th").segment(text)].map(x => x.segment) : [...text];
 function paint(at) {
   const cv = S.cv, g = cv.getContext("2d");
   const [W, H] = size(S.rec ? S.long : 1280);
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H }
   if (!at) { g.fillStyle = "#000"; return g.fillRect(0, 0, W, H) }
-  const c = at.c, src = S.sources.get(c.src), node = src.kind === "image" ? src.img : S.players.get(c.id)?.m;
+  const c = at.c, src = S.sources.get(c.src), node = nodeOf(c.id, src);
   /* ยังไม่มีภาพใหม่ให้คงภาพเดิมไว้ ไม่กะพริบดำ */
-  if (!node || src.kind === "video" && (node.readyState < 2 || node.seeking)) return;
+  if (!usable(node, src)) return;
   g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
-  const w = node.videoWidth || src.w, h = node.videoHeight || src.h, turned = c.rot % 180;
-  const k = (c.fit === "cover" ? Math.max : Math.min)(W / (turned ? h : w), H / (turned ? w : h));
-  g.save(); g.translate(W / 2, H / 2); g.rotate(c.rot * Math.PI / 180); if (c.flip) g.scale(-1, 1);
-  g.globalAlpha = fadeAt(at);
-  g.drawImage(graded(node, w, h, c), -w * k / 2, -h * k / 2, w * k, h * k);
-  g.restore();
+  const fade = fadeAt(at), prog = clamp(at.local / at.d, 0, 1);
+  const prev = S.P.clips[at.i - 1], p = clamp(at.local / .5, 0, 1);
+  const prevSrc = prev && S.sources.get(prev.src), prevNode = prev && nodeOf(prev.id, prevSrc);
+  if (prev && c.trans && c.trans !== "none" && p < 1 && usable(prevNode, prevSrc)) {
+    const old = a => drawClip(g, prev, prevNode, W, H, a, 1), now = a => drawClip(g, c, node, W, H, a * fade, prog);
+    if (c.trans === "dissolve") { old(1); now(p) }
+    else if (c.trans === "slide") { old(1); g.save(); g.translate(W * (1 - p), 0); g.fillStyle = "#000"; g.fillRect(0, 0, W, H); now(1); g.restore() }
+    else if (c.trans === "wipe") { old(1); g.save(); g.beginPath(); g.rect(0, 0, W * p, H); g.clip(); g.fillStyle = "#000"; g.fillRect(0, 0, W, H); now(1); g.restore() }
+    else if (c.trans === "zoom") { old(1); g.save(); g.translate(W / 2, H / 2); const k = 1.4 - .4 * p; g.scale(k, k); g.translate(-W / 2, -H / 2); now(p); g.restore() }
+    else { if (c.trans === "white") { g.fillStyle = "#fff"; g.fillRect(0, 0, W, H) } if (p < .5) old(1 - p * 2); else now(p * 2 - 1) }
+  } else drawClip(g, c, node, W, H, fade, prog);
   S.boxes = [];
+  const outline = (x, y, wide, high) => { if (S.playing || S.rec) return; g.setLineDash([12, 8]); g.lineWidth = 3; g.strokeStyle = "#fff"; g.strokeRect(x - 8, y - 8, wide + 16, high + 16); g.setLineDash([]) };
+  for (const o of pips()) {
+    if (S.T < o.start || S.T >= o.end) continue;
+    const os = S.sources.get(o.src), on = nodeOf(o.id, os);
+    const wide = o.size * W, high = wide * os.h / os.w, x = o.x * W - wide / 2, y = o.y * H - high / 2;
+    S.boxes.push({ id: o.id, x, y, w: wide, h: high });
+    if (usable(on, os)) {
+      g.save();
+      if (o.round) { const r = Math.min(wide, high) * .12; g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + wide, y, x + wide, y + high, r); g.arcTo(x + wide, y + high, x, y + high, r); g.arcTo(x, y + high, x, y, r); g.arcTo(x, y, x + wide, y, r); g.clip() }
+      g.drawImage(graded(on, os.w, os.h, { filter: "none", bright: 0, contrast: 0, sat: 0, chroma: o.chroma }), x, y, wide, high);
+      g.restore();
+    }
+    if (S.sel === o.id) outline(x, y, wide, high);
+  }
   for (const t of S.P.texts) {
     if (S.T < t.start || S.T > t.end) continue;
-    const px = t.size * Math.min(W, H), x = t.x * W, y = t.y * H, lines = t.text.split("\n");
+    const age = S.T - t.start, inP = S.playing || S.rec ? clamp(age / .4, 0, 1) : 1, left = S.playing || S.rec ? clamp((t.end - S.T) / .3, 0, 1) : 1;
+    const px = t.size * Math.min(W, H), x = t.x * W, y = t.y * H + (t.anim === "up" ? (1 - inP) * px * 1.5 : 0), all = t.text.split("\n");
+    let lines = all;
+    if (t.anim === "type" && (S.playing || S.rec)) { const list = letters(t.text); lines = list.slice(0, Math.ceil(list.length * clamp(age / Math.min(2, list.length * .08), 0, 1))).join("").split("\n") }
+    g.save();
+    g.globalAlpha = t.anim === "fade" ? Math.min(inP, left) : t.anim === "up" ? inP : 1;
+    if (t.anim === "pop" && inP < 1) { const k = .4 + .6 * inP + Math.sin(inP * Math.PI) * .18; g.translate(x, y); g.scale(k, k); g.translate(-x, -y) }
     g.font = `700 ${px}px "Sarabun","Noto Sans Thai",-apple-system,sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
-    const wide = Math.max(...lines.map(l => g.measureText(l).width)), high = lines.length * px * 1.3;
+    const wide = Math.max(1, ...all.map(l => g.measureText(l).width)), high = all.length * px * 1.3;
     if (t.bg) { g.fillStyle = t.color === "#111111" ? "#ffffffd9" : "#000000a6"; g.fillRect(x - wide / 2 - px * .3, y - high / 2, wide + px * .6, high) }
     g.lineJoin = "round"; g.lineWidth = px * .12; g.strokeStyle = t.color === "#111111" ? "#fff" : "#000000b3";
     lines.forEach((l, i) => { const ly = y - high / 2 + px * 1.3 * (i + .5); if (!t.bg && !t.sticker) g.strokeText(l, x, ly); g.fillStyle = t.color; g.fillText(l, x, ly) });
+    g.restore();
     S.boxes.push({ id: t.id, x: x - wide / 2, y: y - high / 2, w: wide, h: high });
-    if (S.sel === t.id && !S.playing && !S.rec) { g.setLineDash([12, 8]); g.lineWidth = 3; g.strokeStyle = "#fff"; g.strokeRect(x - wide / 2 - 8, y - high / 2 - 8, wide + 16, high + 16); g.setLineDash([]) }
+    if (S.sel === t.id) outline(x - wide / 2, y - high / 2, wide, high);
   }
 }
 
@@ -309,7 +387,7 @@ function change(run) {
 }
 function changed() {
   sweep(); S.T = clamp(S.T, 0, total());
-  if (S.sel && !S.P.clips.some(c => c.id === S.sel) && !S.P.texts.some(t => t.id === S.sel) && !(S.sel === "music" && S.P.music)) S.sel = null;
+  if (S.sel && !S.P.clips.some(c => c.id === S.sel) && !layers().some(t => t.id === S.sel) && !track(S.sel)) S.sel = null;
   touch(); drawAll();
 }
 function travel(from, to) { if (!from.length) return; pause(); to.push(snap()); S.P = JSON.parse(from.pop()); S.panel = null; changed() }
@@ -336,9 +414,9 @@ function drag(node, move) {
 function widths() {
   for (const n of S.clipRow.children) { const c = S.P.clips.find(x => x.id === n.dataset.id); if (c) n.style.width = dur(c) * S.pps + "px" }
   for (const n of S.tl.querySelectorAll(".vitem")) {
-    const t = S.P.texts.find(x => x.id === n.dataset.id);
+    const t = layers().find(x => x.id === n.dataset.id), m = !t && track(n.dataset.id);
     if (t) { n.style.left = t.start * S.pps + "px"; n.style.width = (t.end - t.start) * S.pps + "px" }
-    else if (S.P.music) { n.style.left = S.P.music.start * S.pps + "px"; n.style.width = Math.max(30, (S.sources.get(S.P.music.src).dur - S.P.music.in) * S.pps) + "px" }
+    else if (m) { n.style.left = m.start * S.pps + "px"; n.style.width = Math.max(30, (S.sources.get(m.src).dur - (m.in || 0)) * S.pps) + "px" }
   }
 }
 const handle = side => mk("span", { className: "vh " + side });
@@ -362,32 +440,36 @@ function drawTimeline() {
     }
     return n;
   }));
-  /* ข้อความ/สติกเกอร์ที่เวลาซ้อนกัน แยกคนละชั้น จะได้แตะเลือกได้ทุกชิ้น */
-  const lanes = [], lane = new Map(), high = matchMedia("(max-height:500px)").matches ? 22 : 29;
-  for (const t of [...P.texts].sort((a, b) => a.start - b.start)) { let i = lanes.findIndex(end => end <= t.start + .01); if (i < 0) i = lanes.length; lanes[i] = t.end; lane.set(t.id, i) }
-  S.textRow.style.height = Math.max(1, lanes.length) * high - 3 + "px";
-  S.textRow.replaceChildren(...P.texts.map(t => {
-    const n = mk("div", { className: "vitem" + (S.sel === t.id ? " sel" : ""), textContent: t.text });
-    n.dataset.id = t.id; n.setAttribute("data-noi18n", ""); n.style.left = t.start * pps + "px"; n.style.width = (t.end - t.start) * pps + "px"; n.style.top = lane.get(t.id) * high + "px";
-    const find = () => S.P.texts.find(x => x.id === t.id);
+  /* ชิ้นที่เวลาซ้อนกัน แยกคนละชั้น จะได้แตะเลือกได้ทุกชิ้น */
+  const high = matchMedia("(max-height:500px)").matches ? 22 : 29;
+  const stack = (row, list, end) => {
+    const lanes = [], lane = new Map();
+    for (const t of [...list].sort((a, b) => a.start - b.start)) { let i = lanes.findIndex(e => e <= t.start + .01); if (i < 0) i = lanes.length; lanes[i] = end(t); lane.set(t.id || t.key, i) }
+    row.style.height = Math.max(1, lanes.length) * high - 3 + "px"; row.hidden = !list.length;
+    return lane;
+  };
+  const all = layers(), lane = stack(S.textRow, all, t => t.end);
+  S.textRow.replaceChildren(...all.map(t => {
+    const isPip = !!t.src;
+    const n = mk("div", { className: "vitem" + (isPip ? " pip" : "") + (S.sel === t.id ? " sel" : ""), textContent: isPip ? "▣ " + S.sources.get(t.src).file.name : t.text });
+    n.dataset.id = t.id; n.setAttribute("data-noi18n", ""); n.style.top = lane.get(t.id) * high + "px";
+    const find = () => layers().find(x => x.id === t.id), old = P0 => [...(P0.pips || []), ...P0.texts].find(x => x.id === t.id);
     if (S.sel === t.id) {
       const l = handle("l"), r = handle("r");
-      drag(l, (d, P0) => { const o = P0.texts.find(x => x.id === t.id); find().start = clamp(o.start + d, 0, o.end - .3) });
-      drag(r, (d, P0) => { const o = P0.texts.find(x => x.id === t.id); find().end = clamp(o.end + d, o.start + .3, total()) });
-      drag(n, (d, P0) => { const o = P0.texts.find(x => x.id === t.id), k = find(), len = o.end - o.start; k.start = clamp(o.start + d, 0, Math.max(0, total() - len)); k.end = k.start + len });
+      drag(l, (d, P0) => { const o = old(P0); find().start = clamp(o.start + d, 0, o.end - .3) });
+      drag(r, (d, P0) => { const o = old(P0); find().end = clamp(o.end + d, o.start + .3, total()) });
+      drag(n, (d, P0) => { const o = old(P0), k = find(), len = o.end - o.start; k.start = clamp(o.start + d, 0, Math.max(0, total() - len)); k.end = k.start + len });
       n.append(l, r);
     } else n.onclick = () => select(t.id);
     return n;
   }));
-  S.textRow.hidden = !P.texts.length;
-  S.musicRow.hidden = !P.music;
-  S.musicRow.replaceChildren();
-  if (P.music) {
-    const n = mk("div", { className: "vitem music" + (S.sel === "music" ? " sel" : ""), textContent: "♪ " + S.sources.get(P.music.src).file.name });
-    n.setAttribute("data-noi18n", "");
-    if (S.sel === "music") drag(n, (d, P0) => { S.P.music.start = clamp(P0.music.start + d, 0, total()) }); else n.onclick = () => select("music");
-    S.musicRow.append(n);
-  }
+  const audio = tracks(), alane = stack(S.musicRow, audio, t => t.start + S.sources.get(t.src).dur - (t.in || 0));
+  S.musicRow.replaceChildren(...audio.map(m => {
+    const n = mk("div", { className: "vitem music" + (S.sel === m.key ? " sel" : ""), textContent: (m.key === "music" ? "♪ " : "🎙 ") + S.sources.get(m.src).file.name });
+    n.dataset.id = m.key; n.setAttribute("data-noi18n", ""); n.style.top = alane.get(m.key) * high + "px";
+    if (S.sel === m.key) drag(n, (d, P0) => { const o = m.key === "music" ? P0.music : P0.voices.find(v => v.id === m.key); track(m.key).start = clamp(o.start + d, 0, total()) }); else n.onclick = () => select(m.key);
+    return n;
+  }));
   widths();
   /* ระยะหัวท้ายครึ่งจอ ให้ต้น/ท้ายคลิปเลื่อนมาตรงเส้นกลางได้ */
   const half = S.tl.clientWidth / 2 + "px"; S.inner.style.paddingLeft = S.inner.style.paddingRight = half;
@@ -397,6 +479,7 @@ function drawTimeline() {
 /* ---------- แผงตั้งค่า ---------- */
 const current = () => S.P.clips.find(c => c.id === S.sel) || (S.sel ? null : clipAt(S.T)?.c);
 const curText = () => S.P.texts.find(t => t.id === S.sel);
+const curPip = () => pips().find(t => t.id === S.sel);
 function slider(label, min, max, stp, get, set, show = v => v) {
   const out = mk("output", { textContent: show(get()) }), r = mk("input", { type: "range", min, max, step: stp, value: get() });
   r.setAttribute("aria-label", label);
@@ -409,13 +492,18 @@ const chips = (list, on, pick) => mk("div", { className: "vchips" }, ...list.map
 const done = () => mk("div", { className: "vchips" }, btn("✓ เสร็จ", "เสร็จ", () => { S.panel = null; drawPanel(); drawTools() }));
 function drawPanel() {
   const box = S.panelBox, kind = S.panel, c = kind && current(), t = curText();
-  const items = [];
+  const items = [], o = curPip(), m = S.sel && track(S.sel);
+  if (kind === "trans" && c) items.push(chips(TRANS, c.trans || "none", v => { change(() => { c.trans = v }); if (v !== "none") seek(startOf(c.id) + .25) }), chips([[1, "ใช้กับทุกคลิป"]], 0, () => change(() => S.P.clips.forEach(k => { k.trans = c.trans || "none" }))));
+  if (kind === "anim" && c) items.push(chips(ANIMS, c.anim || "none", v => change(() => { c.anim = v })));
+  if (kind === "tanim" && t) items.push(chips(TANIMS, t.anim || "none", v => { change(() => { t.anim = v }); if (v !== "none") { seek(t.start); play() } }));
+  if (kind === "pip" && o) items.push(slider("ขนาด", .1, 1.5, .01, () => o.size, v => { o.size = v }, v => Math.round(v * 100) + "%"), ...(S.sources.get(o.src).kind === "video" ? [slider("เสียง", 0, 1.5, .05, () => o.vol, v => { o.vol = v }, v => Math.round(v * 100) + "%")] : []),
+    mk("div", { className: "vchips" }, btn("ตัดพื้นเขียว", "ตัดพื้นเขียว", () => { change(() => { o.chroma = !o.chroma }); drawPanel() }, o.chroma ? "on" : ""), btn("มุมมน", "มุมมน", () => { change(() => { o.round = !o.round }); drawPanel() }, o.round ? "on" : "")));
   if (kind === "speed" && c) items.push(chips([.25, .5, .75, 1, 1.5, 2, 3].map(v => [v, v + "×"]), c.speed, v => change(() => { c.speed = v })));
-  if (kind === "volume" && S.sel === "music") items.push(slider("เสียงเพลง", 0, 1.5, .05, () => S.P.music.vol, v => { S.P.music.vol = v }, v => Math.round(v * 100) + "%"), slider("เริ่มเพลงที่", 0, Math.max(0, S.sources.get(S.P.music.src).dur - 1), .5, () => S.P.music.in, v => { S.P.music.in = v }, v => Math.round(v) + "s"));
+  if (kind === "volume" && m) items.push(slider(S.sel === "music" ? "เสียงเพลง" : "เสียงพากย์", 0, 1.5, .05, () => m.vol, v => { m.vol = v }, v => Math.round(v * 100) + "%"), slider("เริ่มเสียงที่", 0, Math.max(0, S.sources.get(m.src).dur - 1), .5, () => m.in || 0, v => { m.in = v }, v => Math.round(v) + "s"));
   else if (kind === "volume" && c) items.push(slider("เสียงคลิป", 0, 1.5, .05, () => c.vol, v => { c.vol = v }, v => Math.round(v * 100) + "%"), chips([[true, "ปิดเสียงทุกคลิป"]], null, () => change(() => S.P.clips.forEach(k => { k.vol = 0 }))));
   if (kind === "filter" && c) items.push(chips(FILTERS.map(f => [f[0], f[1]]), c.filter, v => change(() => { c.filter = v })), chips([[1, "ใช้กับทุกคลิป"]], 0, () => change(() => S.P.clips.forEach(k => { k.filter = c.filter }))));
   if (kind === "adjust" && c) items.push(slider("ความสว่าง", -50, 50, 1, () => c.bright, v => { c.bright = v }), slider("คอนทราสต์", -50, 50, 1, () => c.contrast, v => { c.contrast = v }), slider("ความสดสี", -100, 100, 1, () => c.sat, v => { c.sat = v }));
-  if (kind === "ratio") { items.push(chips(RATIOS, S.P.ratio, v => change(() => { S.P.ratio = v }))); if (c) items.push(chips([["contain", "พอดีภาพ"], ["cover", "เต็มกรอบ"]], c.fit, v => change(() => S.P.clips.forEach(k => { k.fit = v })))) }
+  if (kind === "ratio") { items.push(chips(RATIOS, S.P.ratio, v => change(() => { S.P.ratio = v }))); if (c) items.push(chips([["contain", "พอดีภาพ"], ["cover", "เต็มกรอบ"], ["blur", "พื้นหลังเบลอ"]], c.fit, v => change(() => S.P.clips.forEach(k => { k.fit = v })))) }
   if (kind === "text" && t) {
     const input = mk("input", { type: "text", value: t.text, maxLength: 200 });
     input.setAttribute("aria-label", "ข้อความ");
@@ -441,9 +529,9 @@ function split() {
 }
 const moveClip = by => () => { const i = S.P.clips.findIndex(c => c.id === S.sel), j = i + by; if (i < 0 || j < 0 || j >= S.P.clips.length) return say("อยู่ริมสุดแล้ว"); change(() => { const [c] = S.P.clips.splice(i, 1); S.P.clips.splice(j, 0, c) }); seek(startOf(S.sel)) };
 function copy() {
-  const t = curText();
+  const t = curText(), o = curPip();
   change(() => {
-    if (t) { const n = { ...t, id: uid(), y: clamp(t.y + .08, .05, .95) }; S.P.texts.push(n); S.sel = n.id; return }
+    if (t || o) { const n = { ...(t || o), id: uid(), y: clamp((t || o).y + .08, .05, .95) }; (t ? S.P.texts : pips()).push(n); S.sel = n.id; return }
     const i = S.P.clips.findIndex(c => c.id === S.sel); if (i < 0) return;
     const n = { ...S.P.clips[i], id: uid() }; S.P.clips.splice(i + 1, 0, n); S.sel = n.id;
   });
@@ -451,6 +539,8 @@ function copy() {
 function remove() {
   pause();
   if (S.sel === "music") return change(() => { S.P.music = null });
+  if (voices().some(v => v.id === S.sel)) return change(() => { S.P.voices = voices().filter(v => v.id !== S.sel) });
+  if (curPip()) return change(() => { S.P.pips = pips().filter(t => t.id !== S.sel) });
   if (curText()) return change(() => { S.P.texts = S.P.texts.filter(t => t.id !== S.sel) });
   if (S.P.clips.length < 2) return say("ต้องเหลืออย่างน้อย 1 คลิป");
   change(() => { S.P.clips = S.P.clips.filter(c => c.id !== S.sel); S.sel = null });
@@ -486,18 +576,80 @@ async function addMusic([f]) {
 }
 function drawTools() {
   const tool = (icon, label, go, on) => { const b = btn("", label, go, on ? "on" : ""); b.append(mk("i", { textContent: icon }), mk("span", { textContent: label })); return b };
-  const t = curText(), c = S.P.clips.find(x => x.id === S.sel), back = tool("‹", "กลับ", () => select(null));
+  if (S.voice) return;
+  const o = curPip(), t = curText(), c = S.P.clips.find(x => x.id === S.sel), back = tool("‹", "กลับ", () => select(null));
   let list;
-  if (t) list = [back, tool("✎", "แก้ข้อความ", open_("text"), S.panel === "text"), tool("⧉", "ทำซ้ำ", copy), tool("🗑", "ลบ", remove)];
-  else if (S.sel === "music") list = [back, tool("🔊", "เสียง", open_("volume"), S.panel === "volume"), tool("🗑", "ลบ", remove)];
+  if (o) list = [back, tool("⚙", "ปรับชั้นภาพ", open_("pip"), S.panel === "pip"), tool("⧉", "ทำซ้ำ", copy), tool("🗑", "ลบ", remove)];
+  else if (t) list = [back, tool("✎", "แก้ข้อความ", open_("text"), S.panel === "text"), tool("✨", "แอนิเมชัน", open_("tanim"), S.panel === "tanim"), tool("⧉", "ทำซ้ำ", copy), tool("🗑", "ลบ", remove)];
+  else if (S.sel && track(S.sel)) list = [back, tool("🔊", "เสียง", open_("volume"), S.panel === "volume"), tool("🗑", "ลบ", remove)];
   else if (c) list = [back, tool("✂", "แยก", split), tool("⏱", "ความเร็ว", open_("speed"), S.panel === "speed"), tool("🔊", "เสียง", open_("volume"), S.panel === "volume"),
     tool("⟳", "หมุน", () => change(() => { c.rot = (c.rot + 90) % 360 })), tool("⇋", "กลับด้าน", () => change(() => { c.flip = !c.flip })), tool("🎨", "ฟิลเตอร์", open_("filter"), S.panel === "filter"), tool("☀", "ปรับภาพ", open_("adjust"), S.panel === "adjust"),
-    tool("◐", "เฟด", () => change(() => { c.fade = !c.fade }), c.fade), tool("⧉", "ทำซ้ำ", copy), tool("⇤", "ย้ายซ้าย", moveClip(-1)), tool("⇥", "ย้ายขวา", moveClip(1)), tool("🗑", "ลบ", remove)];
-  else list = [tool("✂", "แยก", split), tool("＋", "เพิ่มคลิป", () => pickFile("video/*,image/*", true, addClips)), tool("♪", "เพลง", () => pickFile("audio/*,video/*", false, addMusic)), tool("T", "ข้อความ", () => addText(window.T ? window.T("ข้อความ") : "ข้อความ")),
+    tool("◐", "เฟด", () => change(() => { c.fade = !c.fade }), c.fade),
+    tool("⇄", "ทรานซิชัน", () => S.P.clips[0].id === c.id ? say("เลือกคลิปที่สองเป็นต้นไป ทรานซิชันอยู่ระหว่างสองคลิป") : open_("trans")(), S.panel === "trans"), tool("✨", "แอนิเมชัน", open_("anim"), S.panel === "anim"), tool("❄", "หยุดภาพ", freeze), tool("▧", "ตัดพื้นเขียว", () => change(() => { c.chroma = !c.chroma }), c.chroma), tool("⧉", "ทำซ้ำ", copy), tool("⇤", "ย้ายซ้าย", moveClip(-1)), tool("⇥", "ย้ายขวา", moveClip(1)), tool("🗑", "ลบ", remove)];
+  else list = [tool("✂", "แยก", split), tool("＋", "เพิ่มคลิป", () => pickFile("video/*,image/*", true, addClips)), tool("♪", "เพลง", () => pickFile("audio/*,video/*", false, addMusic)), tool("▣", "ซ้อนภาพ", () => pickFile("video/*,image/*", false, addPip)), tool("🎙", "พากย์เสียง", voiceStart), tool("T", "ข้อความ", () => addText(window.T ? window.T("ข้อความ") : "ข้อความ")),
     tool("☺", "สติกเกอร์", () => { pause(); window.xEmoji?.(e => S && addText(e, true)) }), tool("🎨", "ฟิลเตอร์", open_("filter"), S.panel === "filter"), tool("☀", "ปรับภาพ", open_("adjust"), S.panel === "adjust"), tool("▭", "สัดส่วน", open_("ratio"), S.panel === "ratio")];
   S.tools.replaceChildren(...list);
 }
 
+/* ขนาดเริ่มต้น: ไม่เกิน 45% ของความกว้างและความสูงของภาพหลัก */
+const pipSize = src => { const [W, H] = size(1280); return clamp(Math.min(.45, .45 * H / W * src.w / src.h), .1, .45) };
+async function addPip([f]) {
+  const s = S;
+  try {
+    if (kindOf(f) === "audio") throw new Error();
+    const src = await loadSource(f); if (S !== s) return; s.sources.set(src.id, src);
+    const start = Math.min(S.T, Math.max(0, total() - .5));
+    change(() => { const o = { id: uid(), src: src.id, start, end: Math.min(total(), start + (src.kind === "video" ? src.dur : 3)), x: .5, y: .3, size: pipSize(src), vol: 0, chroma: false, round: true }; pips().push(o); S.sel = o.id });
+    S.panel = "pip"; drawPanel(); drawTools();
+  } catch (e) { say("เพิ่มไฟล์นี้ไม่ได้: " + f.name) }
+}
+/* หยุดภาพ: เก็บเฟรมปัจจุบันเป็นภาพนิ่ง 3 วินาที แทรกตรงหัวอ่าน */
+async function freeze() {
+  pause();
+  const s = S, at = clipAt(S.T), src = S.sources.get(at.c.src), node = nodeOf(at.c.id, src);
+  if (!usable(node, src)) return say("ภาพยังโหลดไม่เสร็จ ลองอีกครั้ง");
+  const shot = mk("canvas", { width: node.videoWidth || src.w, height: node.videoHeight || src.h }); shot.getContext("2d").drawImage(node, 0, 0);
+  const blob = await new Promise(ok => shot.toBlob(ok, "image/jpeg", .92)); if (!blob || S !== s) return;
+  const still = await loadSource(new File([blob], "ภาพหยุด.jpg", { type: "image/jpeg" })); if (S !== s) return;
+  s.sources.set(still.id, still);
+  change(() => {
+    const clip = { ...at.c, id: uid(), src: still.id, in: 0, out: 3, speed: 1, anim: "none", trans: "none" };
+    let i = at.i + 1;
+    if (at.local < .2) i = at.i;
+    else if (at.d - at.local >= .2) { const cut = at.c.in + at.local * at.c.speed, two = { ...at.c, id: uid(), in: cut, trans: "none" }; if (src.kind === "image") { two.in = 0; two.out = at.d - at.local; at.c.out = at.local } else at.c.out = cut; S.P.clips.splice(i, 0, two) }
+    S.P.clips.splice(i, 0, clip); S.sel = clip.id;
+  });
+  thumbs(still); seek(startOf(S.sel));
+}
+/* พากย์เสียง: อัดจากไมค์ขณะเล่นวิดีโอ เริ่มที่ตำแหน่งหัวอ่าน */
+async function voiceStart() {
+  pause(); const s = S;
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder !== "function") return say("เบราว์เซอร์นี้บันทึกเสียงไม่ได้");
+  const mic = on => typeof micMode === "function" && micMode(on);
+  let stream;
+  try { mic(true); stream = await navigator.mediaDevices.getUserMedia({ audio: true }) } catch (e) { mic(false); return say("เปิดไมโครโฟนไม่ได้") }
+  if (S !== s) { stream.getTracks().forEach(t => t.stop()); return mic(false) }
+  const rec = new MediaRecorder(stream), chunks = [], start = S.T >= total() - .2 ? 0 : S.T;
+  s.voice = rec; S.T = start;
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = async () => {
+    stream.getTracks().forEach(t => t.stop()); mic(false);
+    if (S !== s) return;
+    s.voice = null; pause(); busy();
+    const type = (rec.mimeType || chunks[0]?.type || "audio/webm").split(";")[0];
+    try {
+      const n = voices().length + 1, src = await loadSource(new File([new Blob(chunks, { type })], "เสียงพากย์ " + n + (type.includes("mp4") ? ".m4a" : ".webm"), { type }));
+      if (S !== s) return; src.kind = "audio"; s.sources.set(src.id, src);
+      change(() => { const v = { id: uid(), src: src.id, start, in: 0, vol: 1 }; voices().push(v); S.sel = v.id });
+    } catch (e) { console.warn(e); say("บันทึกเสียงพากย์ไม่สำเร็จ") }
+  };
+  rec.start(500);
+  const stop = btn("■ หยุดพากย์", "หยุดพากย์", voiceStop, "on");
+  stop.style.cssText = "background:#e5484d;font-weight:700";
+  S.panelBox.hidden = false; S.panel = null; S.panelBox.replaceChildren(mk("div", { className: "vchips" }, stop)); S.tools.replaceChildren();
+  play();
+}
+function voiceStop() { const r = S?.voice; if (r && r.state !== "inactive") { pause(); r.stop() } }
 /* ---------- ส่งออก ---------- */
 const mime = () => ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1,mp4a", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(m => MediaRecorder.isTypeSupported(m)) || "";
 function busy(...c) { S.busy.replaceChildren(...c); S.busy.hidden = !c.length }
@@ -564,6 +716,7 @@ async function deliver(chunks, type, stream) {
 /* ---------- เปิด/ปิด ---------- */
 async function close() {
   const s = S; if (!s) return;
+  if (s.voice) voiceStop();
   if (s.rec) { if (!confirm("หยุดการส่งออกและปิดตัวตัดต่อ?")) return; cancelExport() }
   pause(); await save();
   if (S !== s) return;
@@ -576,6 +729,7 @@ async function close() {
 }
 function hidden() {
   if (!S || !document.hidden) return;
+  if (S.voice) voiceStop();
   if (S.rec) cancelExport("หยุดส่งออกเพราะสลับออกจากหน้าจอ ลองส่งออกใหม่"); else pause();
   save();
 }
@@ -597,6 +751,7 @@ function keys(e) {
   e.preventDefault();
 }
 /* แตะ/ลากข้อความบนภาพ และกางสองนิ้วเพื่อปรับขนาด */
+const curLayer = () => layers().find(x => x.id === S.sel);
 function stageTouch(cv) {
   const pts = new Map();
   let grab = null;
@@ -605,17 +760,17 @@ function stageTouch(cv) {
   cv.onpointerdown = e => {
     if (S.rec) return;
     const p = pos(e); pts.set(e.pointerId, p); cv.setPointerCapture?.(e.pointerId);
-    if (pts.size === 2 && grab) { grab.gap = gap(); grab.size = curText().size; return }
+    if (pts.size === 2 && grab) { grab.gap = gap(); grab.size = curLayer().size; return }
     const hit = [...(S.boxes || [])].reverse().find(b => p.x * cv.width >= b.x - 20 && p.x * cv.width <= b.x + b.w + 20 && p.y * cv.height >= b.y - 20 && p.y * cv.height <= b.y + b.h + 20);
-    if (hit) { pause(); if (S.sel !== hit.id) select(hit.id); const t = curText(); grab = { before: snap(), dx: t.x - p.x, dy: t.y - p.y } }
+    if (hit) { pause(); if (S.sel !== hit.id) select(hit.id); const t = curLayer(); grab = { before: snap(), dx: t.x - p.x, dy: t.y - p.y } }
     else grab = null;
     if (!hit && !S.sel) S.playing ? pause() : play(); else if (!hit) select(null);
   };
   cv.onpointermove = e => {
     if (!grab || !pts.has(e.pointerId)) return;
     const p = pos(e); pts.set(e.pointerId, p);
-    const t = curText(); if (!t) return;
-    if (pts.size === 2 && grab.gap) t.size = clamp(grab.size * gap() / grab.gap, .03, .35);
+    const t = curLayer(); if (!t) return;
+    if (pts.size === 2 && grab.gap) t.size = clamp(grab.size * gap() / grab.gap, t.src ? .1 : .03, t.src ? 1.5 : .35);
     else if (pts.size === 1 && !grab.gap) { t.x = clamp(p.x + grab.dx, 0, 1); t.y = clamp(p.y + grab.dy, 0, 1) }
   };
   cv.onpointerup = cv.onpointercancel = e => {
@@ -629,7 +784,7 @@ async function openEditor(file) {
   if (S || !file) return;
   document.querySelectorAll("video,audio").forEach(m => m.pause());
   const cv = mk("canvas", { width: 1280, height: 720 });
-  const s = S = { name: file.name, key: file.name + "|" + file.size + "|" + file.lastModified, sources: new Map(), players: new Map(), queue: Promise.resolve(), P: { clips: [], texts: [], music: null, ratio: "orig" }, T: 0, pps: 50, sel: null, panel: null, playing: false, undo: [], redo: [], last: 0, cv };
+  const s = S = { name: file.name, key: file.name + "|" + file.size + "|" + file.lastModified, sources: new Map(), players: new Map(), queue: Promise.resolve(), P: { clips: [], texts: [], pips: [], voices: [], music: null, ratio: "orig" }, T: 0, pps: 50, sel: null, panel: null, playing: false, undo: [], redo: [], last: 0, cv };
   s.undoB = btn("↶", "เลิกทำ", () => travel(s.undo, s.redo)); s.redoB = btn("↷", "ทำซ้ำอีกครั้ง", () => travel(s.redo, s.undo));
   s.play = btn("▶\uFE0E", "เล่น", () => s.playing ? pause() : play(), "vplay");
   s.clock = mk("time"); s.clock.setAttribute("data-noi18n", "");
@@ -666,13 +821,16 @@ async function openEditor(file) {
     if (saved?.P) {
       const P = saved.P;
       P.clips = P.clips.filter(c => s.sources.has(c.src));
+      P.pips = (P.pips || []).filter(c => s.sources.has(c.src));
+      P.voices = (P.voices || []).filter(c => s.sources.has(c.src));
+      for (const v of P.voices) s.sources.get(v.src).kind = "audio";
       if (P.music && !s.sources.has(P.music.src)) P.music = null; else if (P.music) s.sources.get(P.music.src).kind = "audio";
       if (P.clips.length) s.P = P;
     }
     if (!s.P.clips.length) s.P.clips = [newClip(main)];
     s.pps = clamp((innerWidth * .8) / Math.max(1, total()), 14, 70);
     busy(); drawAll(); s.last = performance.now(); step();
-    for (const src of s.sources.values()) if (src.kind !== "audio") thumbs(src);
+    for (const src of s.sources.values()) if (s.P.clips.some(c => c.src === src.id)) thumbs(src);
     if (saved?.P) say("เปิดงานตัดต่อที่ทำค้างไว้");
   } catch (e) {
     console.warn(e);
