@@ -690,13 +690,20 @@ new MutationObserver(() => {
 }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 /* นิ้วที่ไม่ได้ใช้วาด (ใช้ Apple Pencil อยู่): แตะเพื่อเลือกช่อง ลากเพื่อเลื่อนตาราง */
 let finger = null;
-cv.addEventListener("pointerdown", e => { finger = document.body.classList.contains("insheet") && e.pointerType === "touch" && e.isPrimary && !fingerDraws() ? { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: Date.now(), moved: false } : null });
+cv.addEventListener("pointerdown", e => { finger = document.body.classList.contains("insheet") && e.pointerType === "touch" && e.isPrimary && (!fingerDraws() || tool === "pen" || tool === "hi") ? { draws: fingerDraws(), id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: Date.now(), moved: false } : null });
 cv.addEventListener("pointermove", e => {
   if (!finger || e.pointerId !== finger.id) return;
   if (Math.hypot(e.clientX - finger.sx, e.clientY - finger.sy) > 8) finger.moved = true;
-  if (finger.moved) { const g = $("#xsheet .xgrid"); g.scrollLeft -= e.clientX - finger.x; g.scrollTop -= e.clientY - finger.y }
+  if (finger.moved && !finger.draws) { const g = $("#xsheet .xgrid"); g.scrollLeft -= e.clientX - finger.x; g.scrollTop -= e.clientY - finger.y }
   finger.x = e.clientX; finger.y = e.clientY;
 });
+/* เขียนด้วยนิ้วเปิดอยู่: แตะสั้นๆ โดยไม่ลาก = เลือกช่อง (ไม่ทิ้งจุดหมึก) ลาก = เขียน */
+const inkUp = cv.onpointerup;
+cv.onpointerup = e => {
+  if (finger && finger.draws && !finger.moved && Date.now() - finger.t <= 500 && live && live.id === e.pointerId) { clearTimeout(holdT); live = null; redraw(); return }
+  if (finger && finger.draws) finger = null;
+  inkUp(e);
+};
 cv.addEventListener("pointerup", e => {
   const f = finger; finger = null;
   if (!f || e.pointerId !== f.id || f.moved || Date.now() - f.t > 500) return;

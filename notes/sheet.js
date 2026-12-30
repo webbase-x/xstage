@@ -271,7 +271,7 @@ function suggestFor(n) {
 }
 
 /* ---------- ตัวชี้: เลือก ลาก ปรับขนาด ย้ายกราฟ ---------- */
-let lastTap = { t: 0 };
+let lastTap = { t: 0 }, downType = "";
 function hit(e) {
   const rect = grid.getBoundingClientRect(), s = S();
   let x = e.clientX - rect.left, y = e.clientY - rect.top;
@@ -286,6 +286,7 @@ function drag(e, move_, up) {
   addEventListener("pointermove", mm); addEventListener("pointerup", uu); addEventListener("pointercancel", uu);
 }
 function gridDown(e) {
+  downType = e.pointerType;
   if (e.target.closest(".xedit,.xfbtn")) return;
   const o = e.target.closest(".xobj");
   if (o) return objDown(e, o);
@@ -314,7 +315,9 @@ function tapCell(r, c, touch) {
 function gridClick(e) {
   const f = e.target.closest(".xfbtn");
   if (f) return f.dataset.dv ? dvMenu(f) : filterMenu(+f.dataset.filter, f);
-  if (e.pointerType === "mouse" || e.target.closest(".xedit,.xobj,.xhandle")) return;
+  /* Safari บางรุ่นรายงาน click จากนิ้วเป็น "mouse" จึงดูชนิดจาก pointerdown */
+  const type = e.isTrusted ? downType || e.pointerType : "touch";
+  if (type === "mouse" || e.target.closest(".xedit,.xobj,.xhandle")) return;
   const [r, c] = hit(e);
   if (pointing()) { editor.pick = null; return pointRef(r, c) }
   if (editor) stopEdit();

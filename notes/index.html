@@ -505,7 +505,7 @@ body.indoc #opts,body.onweb #opts{min-height:0;padding:0 10px;border:0}
 .wsty.s-h1 b{color:#185abd;font-size:15.5px;font-weight:700}.wsty.s-h2 b{color:#185abd;font-weight:700}.wsty.s-h3 b{color:#1f3763;font-size:14px;font-weight:700}
 .wpane[data-wpane=home] .wgrp{padding:0 4px}.wpane[data-wpane=home] select{max-width:104px}.wpane[data-wpane=home] button.small{font-size:12px;padding:0 4px;gap:4px}
 /* ไฟล์: แถบคำสั่งด้านข้างแบบ Word */
-#wbar{position:relative}.wpane[data-wpane=file]:not([hidden]){position:absolute;left:0;top:100%;z-index:44;height:calc(100vh - 140px);height:calc(100dvh - 140px);width:230px;flex-direction:column;background:#185abd;overflow:auto;padding:8px 0;box-shadow:0 0 0 100vmax #0004;clip-path:inset(0 -100vmax -100vmax 0)}
+#wbar{position:relative}.wpane[data-wpane=file]:not([hidden]){position:absolute;left:0;top:100%;z-index:60;box-sizing:border-box;height:calc(100vh - 140px);height:calc(100dvh - 140px);width:230px;flex-direction:column;background:#185abd;overflow:auto;padding:8px 0;box-shadow:0 0 0 100vmax #0004;clip-path:inset(0 -100vmax -100vmax 0)}
 .wpane[data-wpane=file] .wgrp{border:0;align-items:stretch;padding:0}.wpane[data-wpane=file] .wrow{flex-direction:column;align-items:stretch;flex:none}.wpane[data-wpane=file] .wcap{display:none}
 #wbar .wpane[data-wpane=file] button{flex-direction:row;justify-content:flex-start;height:48px;width:100%;gap:12px;padding:0 18px;background:transparent;color:#fff;border:0;border-radius:0}#wbar .wpane[data-wpane=file] button:hover{background:#0f3f87}.wpane[data-wpane=file] .wl{font-size:15px}.wpane[data-wpane=file] button svg.i{width:22px;height:22px}
 /* แถบสถานะ */
@@ -711,7 +711,7 @@ body.indoc #stzoom{display:block;width:120px}body.indoc #zout,body.indoc #zin{di
 </dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.89.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.89.1</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
@@ -2697,7 +2697,9 @@ const wabout=()=>$("#mabout").click();
     bf_add:()=>wspace("marginTop",8),bf_sub:()=>wspace("marginTop",-8),af_add:()=>wspace("marginBottom",8),af_sub:()=>wspace("marginBottom",-8),tocup:wtocUpdate,cite:wcite,bib:wbib,caption:wcaption,labels:wlabels,recipients:wrecipients,f_name:()=>wfield("ชื่อ"),f_no:()=>wfield("เลขที่"),f_group:()=>wfield("กลุ่ม"),merge:wmerge,
     spell:wspell,stats:wstats,speak:wspeak,cmnext:wcmNext,cmclear:wcmClear,accept:()=>wresolveAll(true),reject:()=>wresolveAll(false),vprint:()=>wview(false),vweb:()=>wview(true),nav:wnav,grid:()=>wtoggle("grid"),help:whelp,about:wabout};
   const drawUI=()=>bar.querySelectorAll("[data-draw]").forEach(b=>b.classList.toggle("on",b.dataset.draw===tool));
-  const tab=name=>{wdropClose();bar.querySelectorAll("[data-wtab]").forEach(t=>t.setAttribute("aria-selected",String(t.dataset.wtab===name)));bar.querySelectorAll("[data-wpane]").forEach(n=>n.hidden=n.dataset.wpane!==name);if(name==="draw")drawUI();fit()};
+  const tab=name=>{wdropClose();bar.querySelectorAll("[data-wtab]").forEach(t=>t.setAttribute("aria-selected",String(t.dataset.wtab===name)));bar.querySelectorAll("[data-wpane]").forEach(n=>n.hidden=n.dataset.wpane!==name);if(name==="draw")drawUI();fit();tall()};
+  /* แถบเมนูไฟล์ยาวถึงล่างสุดจอเสมอ */
+  const tall=()=>{const p=bar.querySelector('[data-wpane="file"]');if(p&&!p.hidden)p.style.height=Math.max(200,innerHeight-p.getBoundingClientRect().top)+"px"};addEventListener("resize",tall);
   bar.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
     if(b.dataset.wtab)return tab(b.getAttribute("aria-selected")==="true"&&bar.querySelector('[data-wpane="'+b.dataset.wtab+'"]:not([hidden])')?"":b.dataset.wtab);
     if(page.classList.contains("wait"))return;if(b.dataset.draw){setTool(b.dataset.draw);if(b.dataset.draw!=="move")showDraw(true);return drawUI()}
