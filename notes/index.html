@@ -710,7 +710,7 @@ body.indoc #stzoom{display:block;width:120px}body.indoc #zout,body.indoc #zin{di
 </dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.85.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.86.0</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
@@ -866,10 +866,10 @@ function paintRaw(k,c){const[a]=k.pts,b=k.pts[k.pts.length-1];if(k.t==="img"){c.
 const scrolled=()=>!$("#typing").hidden?[$("#typing").scrollLeft-$("#page").offsetLeft,$("#typing").scrollTop-12]:$("#viewer").hidden?[0,0]:[$("#viewer").scrollLeft,$("#viewer").scrollTop];
 /* เส้นที่เขียนเสร็จแล้วเก็บเป็นภาพไว้ ระหว่างลากจึงวาดใหม่เฉพาะเส้นล่าสุด เขียนได้ลื่นแม้มีเส้นบนกระดานมาก */
 const done=document.createElement("canvas"),dx=done.getContext("2d");let doneKey=[];
-function redraw(){const[sx,sy]=scrolled(),list=page().s,d=res,key=[page(),list,list.length,list[list.length-1],sx,sy,cv.width,cv.height,d];
+function redraw(){const[sx,sy]=scrolled(),list=window.xrView&&xrView()||page().s,d=res,key=[page(),list,list.length,list[list.length-1],sx,sy,cv.width,cv.height,d];
   if(key.some((v,i)=>v!==doneKey[i])){doneKey=key;done.width=cv.width||1;done.height=cv.height||1;dx.setTransform(d,0,0,d,0,0);dx.translate(-sx,-sy);list.forEach(k=>paint(k,dx))}
   cx.save();cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);if(cv.width&&cv.height)cx.drawImage(done,0,0);cx.restore();
-  cx.save();cx.translate(-sx,-sy);if(live)paint(live);if(rlive)paint(rlive);overlay(cx);cx.restore();$("#pno").textContent=(pi+1)+"/"+pages.length}
+  cx.save();cx.translate(-sx,-sy);if(live)paint(live);if(rlive)paint(rlive);overlay(cx);window.xrOverlay&&xrOverlay(cx);cx.restore();$("#pno").textContent=(pi+1)+"/"+pages.length}
 /* แตะด้วยปากกา: ไม่โฟกัสช่องพิมพ์ให้เอง แตะช่องด้วยนิ้วเมื่อต้องการคีย์บอร์ด */
 let byPen=false;addEventListener("pointerdown",e=>{byPen=e.pointerType==="pen"},true);
 const penBlur=()=>{const a=document.activeElement;if(byPen&&a&&a.matches("input,textarea"))a.blur()};
@@ -3454,6 +3454,7 @@ async function syncRun(){
     const nv=await(await driveGet(r)).json();if(!Array.isArray(nv.pages))throw lost();
     if(L!==null&&L!==B)await copyDoc(id,l.rec);
     await inkStore("readwrite",st=>st.put({id,t:Date.now(),order:nv.order||null,pages:nv.pages}));inkHash.delete(id);set(k,Rh);got++;changed=true;await refreshOpen(id)});
+  if(window.XReplay)await XReplay.sync({remote,each,set,sent:()=>sent++,got:()=>got++});
   /* ของที่ลบจากเอกสารแล้ว ลบสำเนาบนคลาวด์ด้วย */
   for(const k of Object.keys(SY.base).filter(k=>/^(file|ink):/.test(k)))if(!(k.startsWith("ink:")?inkOwners:owners).has(k.slice(k.indexOf(":")+1)))await each(k,async()=>{const r=remote.get(k);if(r&&r.h!==null){await drivePut(k,r,"",null);sent++}set(k,null)});
   if(changed){hush(()=>{navKeep();if(rooms)useRoom(Math.min(R.cur,R.list.length-1));keep()});navRender();if(!$("#lib").hidden&&!$("#lib input.iname")){const grid=$("#lgrid"),y=grid.scrollTop;libRender();grid.scrollTop=y}}
@@ -3532,6 +3533,6 @@ addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(renew,30
 <script src="sheet-io.js"></script>
 <script src="photo-core.js"></script>
 <script src="photo.js"></script>
-<script src="app-extra.js"></script>
+<script src="app-extra.js"></script><script src="replay.js"></script>
 </body>
 </html>

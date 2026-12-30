@@ -1,0 +1,392 @@
+/* บันทึกและเล่นย้อนหลัง (Replay): อัดเสียงพร้อมจดเหตุการณ์ในเอกสารตามเวลา
+   เก็บแยกในฐานข้อมูล xstage-replay ไม่แก้เอกสารต้นฉบับ */
+(() => {
+"use strict";
+const css = `
+#xr{position:absolute;left:50%;bottom:calc(70px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:7;background:#1d2130f2;color:#fff;border-radius:16px;box-shadow:0 10px 30px #0006;padding:8px;max-width:calc(100% - 16px);box-sizing:border-box;font-size:14px}
+#xr[hidden]{display:none}
+#xr button,#xr select{background:#ffffff14;color:#fff;border:0;border-radius:10px;padding:8px 11px;font:inherit;min-height:38px;cursor:pointer}
+#xr button.on{background:#3b82f6}#xr button.rec{background:#e5484d;font-weight:700}#xr select option{color:#111}
+#xr .xrrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+#xr.panel{width:420px}#xr .xrhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+#xr ul{list-style:none;margin:6px 0 0;padding:0;max-height:38vh;overflow:auto;display:flex;flex-direction:column;gap:6px}
+#xr li{background:#ffffff0f;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px}#xr li small{color:#aab2c8}
+#xr li .xrrow{justify-content:flex-start}
+#xr.player{width:700px}#xr .xrline{display:flex;align-items:center;gap:8px}
+#xr .xrtrack{position:relative;flex:1;min-width:0;display:flex;align-items:center}#xr input[type=range]{width:100%;margin:0;height:28px}
+#xr .xrpin{position:absolute;top:-2px;width:4px;height:10px;margin-left:-2px;background:#facc15;border-radius:2px;pointer-events:none}
+#xr time{font-variant-numeric:tabular-nums;white-space:nowrap}
+#xr .dot{width:12px;height:12px;border-radius:50%;background:#ff4d55;animation:xrblink 1.2s infinite}#xr .dot.paused{animation:none;background:#facc15}
+@keyframes xrblink{50%{opacity:.25}}
+body.xrplay #tools,body.xrplay #opts,body.xrplay #wbar,body.xrplay #selbar{pointer-events:none;opacity:.35}
+body.xrplay #zoombar{display:none}body.xrplay #xr{bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+body.xrplay #page{caret-color:transparent}
+@media(max-width:600px){#xr.panel,#xr.player{width:calc(100% - 16px)}#xr button{padding:7px 9px}}`;
+document.head.append(el("style", { textContent: css }));
+
+/* ---------- ที่เก็บ ---------- */
+let dbp;
+const db = () => dbp || (dbp = new Promise((ok, no) => { const r = indexedDB.open("xstage-replay", 1); r.onupgradeneeded = () => { r.result.createObjectStore("rec", { keyPath: "id" }); r.result.createObjectStore("chunk", { keyPath: ["id", "n"] }) }; r.onsuccess = () => ok(r.result); r.onerror = () => { dbp = null; no(r.error) } }));
+const store = async (name, mode, run) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction(name, mode), q = run(t.objectStore(name)); t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error) }) };
+const recPut = r => store("rec", "readwrite", s => s.put(r)), recGet = id => store("rec", "readonly", s => s.get(id)), recAll = () => store("rec", "readonly", s => s.getAll());
+const chunkRange = id => IDBKeyRange.bound([id, 0], [id, 1e9]);
+const chunks = id => store("chunk", "readonly", s => s.getAll(chunkRange(id)));
+const recDel = async id => { await store("rec", "readwrite", s => s.delete(id)); await store("chunk", "readwrite", s => s.delete(chunkRange(id))) };
+
+/* ---------- เอกสารที่เปิดอยู่ ---------- */
+const docId = () => !$("#web").hidden ? null : curFile ? fileId(curFile) : viewer.hidden && trail[ti] && trail[ti].doc || null;
+const isText = () => !$("#typing").hidden && !!textDoc();
+const clock = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ":" + String(m).padStart(2, "0") : String(m).padStart(2, "0")) + ":" + String(s % 60).padStart(2, "0") };
+const r1 = v => Math.round(v * 10) / 10;
+
+const imgData = new WeakMap();
+function ser(k, data) {
+  const o = { ...k };
+  /* รูปเก็บครั้งเดียว เหตุการณ์อ้างด้วยลำดับที่ */
+  if (k.img) { let d = imgData.get(k.img); if (!d) imgData.set(k.img, d = k.img.toDataURL()); let n = data.imgs.indexOf(d); if (n < 0) n = data.imgs.push(d) - 1; o.img = n }
+  o.pts = k.pts.map(p => [r1(p[0]), r1(p[1])]);
+  return o;
+}
+/* ลายเซ็นของสิ่งบนหน้า ใช้จับคู่ลายมือบนเอกสารกับเวลาในเสียง (ไม่ขึ้นกับขนาดจอ) */
+function sig(k, b) {
+  const q = p => b ? [Math.round((p[0] - b[0]) / b[2] * 300), Math.round((p[1] - b[1]) / b[2] * 300)] : [Math.round(p[0] / 3), Math.round(p[1] / 3)];
+  return k.t + "|" + (k.c || "") + "|" + (k.text || "") + "|" + k.pts.length + "|" + q(k.pts[0]) + "|" + q(k.pts[k.pts.length - 1]);
+}
+
+/* ---------- บันทึก ---------- */
+let job = null;
+async function start() {
+  if (job) return;
+  const doc = docId();
+  if (!doc) return walert("เปิดสมุดบันทึกหรือเอกสารก่อน แล้วจึงเริ่มบันทึก (หน้าเว็บบันทึกย้อนหลังไม่ได้)");
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder !== "function") return walert("เบราว์เซอร์นี้บันทึกเสียงไม่ได้");
+  stopPlay();
+  let stream;
+  try { micMode(true); stream = await navigator.mediaDevices.getUserMedia({ audio: true }) }
+  catch (e) { micMode(false); return walert(e?.name === "NotAllowedError" ? "ยังไม่ได้อนุญาตให้ใช้ไมโครโฟน อนุญาตในการตั้งค่าของเบราว์เซอร์แล้วลองใหม่" : "เปิดไมโครโฟนไม่ได้ ลองปิดแอปอื่นที่ใช้ไมค์แล้วลองใหม่") }
+  if (docId() !== doc) { stream.getTracks().forEach(t => t.stop()); micMode(false); return }
+  const rec = new MediaRecorder(stream, { audioBitsPerSecond: 48000 });
+  const n = (await recAll()).filter(r => r.doc === doc).length + 1;
+  const j = job = { rec, stream, doc, text: isText(), n: 0, writes: Promise.resolve(), base: 0, from: performance.now(), paused: false, keys: new Map(), keyN: 0, state: new Map(), ids: new WeakMap(), idN: 0, begun: new WeakMap(), shown: null, html: null, saved: 0,
+    data: { id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), doc, name: "บันทึกครั้งที่ " + n, t: Date.now(), mt: Date.now(), dur: 0, type: "", events: [], imgs: [], marks: [], live: true } };
+  rec.ondataavailable = e => { if (!e.data.size) return; const n = j.n++; j.writes = j.writes.then(async () => { const buf = await e.data.arrayBuffer(); await store("chunk", "readwrite", s => s.put({ id: j.data.id, n, buf })) }).catch(err => { console.warn(err); toast("พื้นที่ในเครื่องไม่พอ เสียงบางช่วงอาจไม่ถูกเก็บ") }) };
+  rec.onerror = () => job === j && stop("การบันทึกเสียงหยุดลง บันทึกส่วนที่อัดได้ไว้แล้ว");
+  stream.getAudioTracks()[0].onended = () => job === j && stop("ไมโครโฟนถูกตัด บันทึกส่วนที่อัดได้ไว้แล้ว");
+  rec.start(2000);
+  j.data.type = rec.mimeType || "audio/webm";
+  capture(true);
+  j.tick = setInterval(() => capture(), 120);
+  await recPut(j.data);
+  drawRec();
+}
+const now = j => (j.base + (j.paused ? 0 : performance.now() - j.from)) / 1000;
+const keyOf = (j, pg, i) => { if (pages.order && pages.order.length === pages.length) return pages.order[i]; let k = j.keys.get(pg); if (k === undefined) j.keys.set(pg, k = j.keys.size ? Math.max(...j.keys.values()) + 1 : 0); return k };
+function capture(first) {
+  const j = job;
+  if (!j || j.paused && !first) return;
+  if (docId() !== j.doc) return stop("เปลี่ยนเอกสาร จึงหยุดและบันทึกให้แล้ว");
+  const t = first ? 0 : r1(now(j)), ev = j.data.events;
+  if (j.text) {
+    const h = wpage().innerHTML;
+    if (h !== j.html && (first || t - (j.htmlAt || 0) >= .7)) { j.html = h; j.htmlAt = t; if (h.length < 3e6) ev.push({ t, html: h }) }
+  } else if (!(live && live.t === "drag")) {
+    if (live && live.pts && !j.begun.has(live.pts)) j.begun.set(live.pts, t);
+    if (live && tool === "laser") { const p = live.pts[live.pts.length - 1]; ev.push({ t, laser: [r1(p[0]), r1(p[1])], pg: keyOf(j, page(), pi) }) }
+    pages.forEach((pg, i) => {
+      const prev = j.state.get(pg), list = pg.s;
+      if (prev && prev.list === list) return;
+      const key = keyOf(j, pg, i), boxed = pg.box ? pg.box.map(r1) : null;
+      /* ย่อขยายจอ: ลายเส้นถูกสร้างใหม่ตามขนาด ให้นับเป็นชิ้นเดิม */
+      if (prev && boxed && prev.box && boxed.join() !== prev.box.join() && prev.list.length === list.length) {
+        list.forEach((k, n) => j.ids.set(k, j.ids.get(prev.list[n])));
+        j.state.set(pg, { list, box: boxed, o: prev.o }); return;
+      }
+      const add = [], o = list.map(k => {
+        let id = j.ids.get(k);
+        if (id === undefined) { j.ids.set(k, id = ++j.idN); const t0 = first ? 0 : j.begun.get(k.pts) ?? t; add.push([id, t0, ser(k, j.data)]) }
+        return id;
+      });
+      j.state.set(pg, { list, box: boxed, o });
+      if (add.length || (prev ? prev.o.join() !== o.join() : o.length)) ev.push({ t, pg: key, box: boxed, add, o });
+    });
+  }
+  const shown = keyOf(j, page(), pi);
+  if (shown !== j.shown) { j.shown = shown; ev.push({ t, show: shown }) }
+  j.data.dur = t;
+  if (t - j.saved >= 8) { j.saved = t; recPut(j.data).catch(console.warn) }
+  const out = $("#xr time.xrnow");
+  if (out) out.textContent = clock(t);
+}
+function pause() {
+  const j = job; if (!j) return;
+  if (!j.paused) { capture(); j.base += performance.now() - j.from; j.paused = true; j.rec.pause?.() }
+  else { j.from = performance.now(); j.paused = false; j.rec.resume?.() }
+  drawRec();
+}
+async function stop(note) {
+  const j = job; if (!j) return;
+  clearInterval(j.tick);
+  if (docId() === j.doc) { j.paused = false; const t = r1(now(j)); capture(); j.data.dur = t } else j.data.dur = r1(now(j));
+  job = null;
+  const done = new Promise(ok => { j.rec.onstop = ok; setTimeout(ok, 3000) });
+  try { j.rec.state !== "inactive" ? j.rec.stop() : j.rec.onstop() } catch (e) { console.warn(e) }
+  await done;
+  j.stream.getTracks().forEach(t => t.stop()); micMode(false);
+  await j.writes;
+  j.data.live = false; j.data.mt = Date.now();
+  try { await recPut(j.data) } catch (e) { return walert("บันทึกไม่สำเร็จ ตรวจพื้นที่ว่างในเครื่อง") }
+  changed();
+  toast(typeof note === "string" ? note : "บันทึกแล้ว " + clock(j.data.dur));
+  openPanel();
+}
+function mark() {
+  if (job) { job.data.marks.push(r1(now(job))); return toast("★ ปักหมุด " + clock(now(job))) }
+  if (play) { const t = r1(play.audio.currentTime); play.data.marks.push(t); play.data.mt = Date.now(); recPut(play.data).then(changed); drawPins(); toast("★ ปักหมุด " + clock(t)) }
+}
+/* ปิดแอปกลางคัน: เก็บส่วนที่บันทึกอัตโนมัติไว้แล้ว */
+const recover = async () => { for (const r of await recAll()) if (r.live && r.id !== job?.data.id) { r.live = false; r.mt = Date.now(); r.name += " (กู้คืน)"; await recPut(r) } };
+const flush = () => { if (job) { capture(); recPut(job.data); try { job.rec.requestData() } catch (e) {} } };
+addEventListener("visibilitychange", () => document.hidden && flush());
+addEventListener("pagehide", flush);
+
+/* ---------- แผง ---------- */
+const bar = el("div", { id: "xr", hidden: true, role: "region" });
+bar.setAttribute("aria-label", "บันทึกและเล่นย้อนหลัง");
+$("#center").append(bar);
+const B = (text, label, go, cls) => { const b = el("button", { type: "button", textContent: text, title: label, className: cls || "" }); b.setAttribute("aria-label", label); b.onclick = go; return b };
+const row = (...c) => el("div", { className: "xrrow" }, ...c);
+const show = (cls, ...c) => { bar.className = cls; bar.hidden = false; bar.replaceChildren(...c) };
+const close = () => { stopPlay(); if (!job) bar.hidden = true };
+function drawRec() {
+  const j = job; if (!j) return;
+  show("recording", row(el("span", { className: "dot" + (j.paused ? " paused" : "") }), el("time", { className: "xrnow", textContent: clock(now(j)) }),
+    B(j.paused ? "▶ ต่อ" : "❚❚ พัก", j.paused ? "บันทึกต่อ" : "พักการบันทึก", pause), B("★", "ปักหมุดช่วงสำคัญ", mark), B("■ หยุด", "หยุดและบันทึก", () => stop(), "rec")));
+}
+async function openPanel() {
+  if (job) return drawRec();
+  stopPlay();
+  const doc = docId();
+  await recover().catch(console.warn);
+  const list = doc ? (await recAll()).filter(r => r.doc === doc).sort((a, b) => b.t - a.t) : [];
+  const items = list.map(r => el("li", {},
+    el("div", {}, el("strong", { textContent: r.name }), el("br"), el("small", { textContent: new Date(r.t).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" }) + " · " + clock(r.dur) })),
+    row(B("▶ เล่นย้อนหลัง", "เล่นย้อนหลัง " + r.name, () => openPlay(r.id, "replay")), B("🎧 ฟังและจด", "ฟังและจดเพิ่ม " + r.name, () => openPlay(r.id, "note")),
+      B("✎", "เปลี่ยนชื่อ " + r.name, () => wform("เปลี่ยนชื่อการบันทึก", [["n", "ชื่อ", r.name]], [["ยกเลิก", null], ["ตกลง", async v => { if (!v.n.trim()) return; r.name = v.n.trim().slice(0, 80); r.mt = Date.now(); await recPut(r); changed(); openPanel() }, true]])),
+      B("⤓ เสียง", "ส่งออกเสียง " + r.name, () => exportAudio(r)),
+      B("🗑", "ลบ " + r.name, () => wconfirm("ลบ “" + r.name + "” ทั้งเสียงและเหตุการณ์? เอกสารไม่ถูกลบ", async () => { await recDel(r.id); changed(); openPanel() })))));
+  show("panel", el("div", { className: "xrhead" }, el("strong", { textContent: "บันทึกและเล่นย้อนหลัง" }), B("✕", "ปิด", close)),
+    row(B("● เริ่มบันทึก", "เริ่มบันทึก", start, "rec")),
+    items.length ? el("ul", {}, ...items) : el("small", { textContent: doc ? "ยังไม่มีการบันทึกของเอกสารนี้" : "เปิดสมุดบันทึกหรือเอกสารก่อน" }));
+}
+async function audioBlob(r) {
+  if (r.audio) return new Blob([r.audio], { type: r.type });
+  return new Blob((await chunks(r.id)).map(c => c.buf), { type: r.type });
+}
+async function exportAudio(r) {
+  const blob = await audioBlob(r), ext = r.type.includes("mp4") ? "m4a" : r.type.includes("ogg") ? "ogg" : "webm";
+  const file = new File([blob], r.name.replace(/[\\/:*?"<>|]/g, "") + "." + ext, { type: r.type });
+  if (navigator.canShare?.({ files: [file] })) try { return await navigator.share({ files: [file] }) } catch (e) { if (e.name === "AbortError") return }
+  const url = URL.createObjectURL(file), a = el("a", { href: url, download: file.name });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+/* ---------- เล่นย้อนหลัง ---------- */
+let play = null;
+async function loadImages(events, imgs = []) {
+  const made = new Map();
+  for (const e of events) for (const a of e.add || []) {
+    const k = a[2];
+    if (k.img === undefined) continue;
+    const src = String(imgs[k.img] || "");
+    if (!src.startsWith("data:image/")) { delete k.img; k.t = "none"; continue }
+    let c = made.get(src);
+    if (!c) { const im = new Image(); im.src = src; await im.decode(); c = el("canvas", { width: im.naturalWidth, height: im.naturalHeight }); c.getContext("2d").drawImage(im, 0, 0); made.set(src, c) }
+    k.img = c;
+  }
+}
+async function openPlay(id, mode) {
+  stopPlay();
+  const data = await recGet(id);
+  if (!data || data.doc !== docId()) return;
+  const blob = await audioBlob(data);
+  const events = data.events.map(e => e.add ? { ...e, add: e.add.map(([i, t0, k]) => [i, t0, { ...k }]) } : e);
+  await loadImages(events, data.imgs);
+  const items = new Map(), when = new Map();
+  for (const e of events) for (const [i, t0, k] of e.add || []) { items.set(i, { k, t0, t1: e.t, box: e.box }); const s = sig(k, e.box); if (e.t > 0 && !when.has(s)) when.set(s, t0) }
+  const url = URL.createObjectURL(blob), audio = new Audio(url);
+  const p = play = { data, events, items, when, audio, url, mode, doc: data.doc, auto: true, later: false, tap: true, a: null, b: null, last: "", cache: new Map(), html: null };
+  if (mode === "replay") { unpick(); document.body.classList.add("xrplay"); if (isText()) { p.html = wpage().innerHTML; p.editable = wpage().contentEditable; wpage().contentEditable = "false" } else if (tool === "lasso") setTool("move") }
+  audio.onplay = audio.onpause = () => drawPlayButton();
+  drawPlayer();
+  p.timer = setInterval(frame, 60);
+  frame();
+  audio.play().catch(() => {});
+}
+function stopPlay() {
+  const p = play; if (!p) return;
+  play = null; clearInterval(p.timer); p.audio.pause(); URL.revokeObjectURL(p.url);
+  document.body.classList.remove("xrplay");
+  if (p.html !== null && docId() === p.doc) { wpage().innerHTML = p.html; wpage().contentEditable = p.editable }
+  redraw();
+}
+const seek = t => { const p = play; if (!p) return; p.audio.currentTime = Math.max(0, Math.min(p.data.dur, t)); frame() };
+const place = (k, from, to) => {
+  if (!from || !to || from.every((v, i) => Math.abs(v - to[i]) < .5)) return k;
+  const s = to[2] / from[2];
+  return { ...k, w: k.w * s, pts: k.pts.map(q => [to[0] + (q[0] - from[0]) * s, to[1] + (q[1] - from[1]) * s]) };
+};
+const pageIndex = key => pages.order && pages.order.length === pages.length ? pages.order.indexOf(key) : key;
+const keyAt = i => pages.order && pages.order.length === pages.length ? pages.order[i] : i;
+/* สิ่งที่ต้องแสดงบนหน้าที่กำลังดู ณ เวลา T */
+function stateAt(T, key) {
+  const p = play; let last = null; const coming = [];
+  for (const e of p.events) {
+    if (e.pg !== key || !e.add) continue;
+    if (e.t <= T) last = e; else for (const a of e.add) if (a[1] <= T && a[1] < e.t && e.t > 0) coming.push([a, e]);
+  }
+  return { last, coming };
+}
+function partial(k, f) {
+  if (k.t === "img" || k.t === "text" || k.t === "stamp") return null;
+  if (k.pts.length === 2) { const [a, b] = k.pts; return { ...k, pts: [a, [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]] } }
+  return { ...k, pts: k.pts.slice(0, Math.max(2, Math.ceil(k.pts.length * f))) };
+}
+function view() {
+  const p = play; if (!p || p.mode !== "replay" || p.html !== null) return null;
+  const T = p.audio.currentTime, key = keyAt(pi), { last, coming } = stateAt(T, key), box = page().box;
+  const sign = [key, last && p.events.indexOf(last), coming.map(([a]) => a[0] + ":" + Math.floor((T - a[1]) * 16)).join(), p.later, page().s.length, box && box.join()].join("/");
+  if (p.cache.sign === sign) return p.cache.list;
+  const list = [];
+  if (last) for (const id of last.o) { const it = p.items.get(id); if (it) { const k = place(it.k, it.box || last.box, box); if (k.t !== "none") list.push(k) } }
+  for (const [[, t0, k], e] of coming) { const part = partial(k, (T - t0) / (e.t - t0)); if (part) list.push(place(part, e.box, box)) }
+  if (p.later) { const had = new Set(); for (const it of p.items.values()) had.add(sig(it.k, it.box)); for (const k of page().s) if (!had.has(sig(k, box))) list.push(k) }
+  p.cache = { sign, list };
+  return list;
+}
+window.xrView = view;
+window.xrOverlay = c => {
+  const p = play; if (!p || p.mode !== "replay") return;
+  const T = p.audio.currentTime, key = keyAt(pi);
+  let dot = null;
+  for (const e of p.events) if (e.laser && e.pg === key && e.t <= T && T - e.t < .35) dot = e.laser;
+  if (dot) { c.save(); c.fillStyle = "#ff1744"; c.shadowColor = "#ff1744"; c.shadowBlur = 14; c.beginPath(); c.arc(dot[0], dot[1], 7 / Z, 0, 7); c.fill(); c.restore() }
+};
+function frame() {
+  const p = play; if (!p) return;
+  if (docId() !== p.doc) return void (close(), bar.hidden = true);
+  const T = p.audio.currentTime, d = p.data.dur;
+  if (p.b !== null && T >= p.b) p.audio.currentTime = p.a || 0;
+  if (p.mode === "replay") {
+    let shown = null, html = null;
+    for (const e of p.events) { if (e.t > T) break; if (e.show !== undefined) shown = e.show; if (e.html !== undefined) html = e.html }
+    if (p.auto && shown !== null && shown !== p.shown) { p.shown = shown; const i = pageIndex(shown); if (i >= 0 && i !== pi) goPage(i) }
+    if (p.html !== null) { if (html !== null && html !== p.lastHtml) { p.lastHtml = html; wpage().innerHTML = wclean(html) } }
+    else redraw();
+  }
+  const range = $("#xr input[type=range]"), out = $("#xr time.xrnow");
+  if (range && !p.dragging) range.value = T;
+  if (out) out.textContent = clock(T) + " / " + clock(d);
+}
+function goPage(i) {
+  if (deck) return goSlide(i);
+  while (pages.length <= i) pages.push({ s: [], r: [] });
+  pi = i; redraw();
+}
+function turn(by) { const i = pi + by; if (i >= 0 && i < (deck ? deck.count : pages.length)) goPage(i) }
+function drawPlayButton() { const b = $("#xr .xrtoggle"); if (b && play) { const on = !play.audio.paused; b.textContent = on ? "❚❚" : "▶"; b.setAttribute("aria-label", on ? "หยุดชั่วคราว" : "เล่น"); b.title = on ? "หยุดชั่วคราว" : "เล่น" } }
+function drawPins() {
+  const track = $("#xr .xrtrack"), p = play; if (!track) return;
+  track.querySelectorAll(".xrpin").forEach(n => n.remove());
+  for (const t of p.data.marks) track.append(el("i", { className: "xrpin", style: `left:${Math.min(100, t / (p.data.dur || 1) * 100)}%` }));
+}
+function drawPlayer() {
+  const p = play, range = el("input", { type: "range", min: 0, max: p.data.dur, step: .1, value: 0 });
+  range.setAttribute("aria-label", "ตำแหน่งเวลา");
+  range.oninput = () => { p.dragging = true; seek(+range.value) };
+  range.onchange = () => p.dragging = false;
+  const speed = el("select", {}, ...[.5, .75, 1, 1.25, 1.5, 2].map(v => el("option", { value: v, textContent: v + "×", selected: v === 1 })));
+  speed.setAttribute("aria-label", "ความเร็ว"); speed.onchange = () => p.audio.playbackRate = +speed.value;
+  const flag = (text, label, k) => { const b = B(text, label, () => { p[k] = !p[k]; b.classList.toggle("on", p[k]); b.setAttribute("aria-pressed", p[k]); p.shown = null; frame() }, p[k] ? "on" : ""); b.setAttribute("aria-pressed", p[k]); return b };
+  const ab = B("A-B", "เล่นซ้ำช่วง: แตะกำหนดจุดเริ่ม แตะอีกครั้งกำหนดจุดจบ", () => {
+    const t = p.audio.currentTime;
+    if (p.a === null) { p.a = t; ab.textContent = "A…B" }
+    else if (p.b === null && t > p.a + 1) { p.b = t; ab.classList.add("on"); ab.textContent = "A-B " + clock(p.a) + "–" + clock(p.b) }
+    else { p.a = p.b = null; ab.classList.remove("on"); ab.textContent = "A-B" }
+  });
+  const pins = B("★▸", "ไปหมุดถัดไป", () => { const t = p.data.marks.slice().sort((a, b) => a - b).find(m => m > p.audio.currentTime + .5) ?? Math.min(...p.data.marks); if (Number.isFinite(t)) seek(t); else toast("ยังไม่มีหมุด") });
+  show("player",
+    el("div", { className: "xrline" }, B("▶", "เล่น", () => p.audio.paused ? p.audio.play() : p.audio.pause(), "xrtoggle"), el("div", { className: "xrtrack" }, range), el("time", { className: "xrnow", textContent: "00:00 / " + clock(p.data.dur) })),
+    row(B("−10", "ย้อน 10 วินาที", () => seek(p.audio.currentTime - 10)), B("+10", "เดินหน้า 10 วินาที", () => seek(p.audio.currentTime + 10)), speed,
+      B("‹", "หน้าก่อน", () => turn(-1)), B("›", "หน้าถัดไป", () => turn(1)), B("★", "ปักหมุดช่วงสำคัญ", mark), pins, ab,
+      ...(p.mode === "replay" ? [flag("ตามหน้า", "เปลี่ยนหน้าอัตโนมัติ", "auto"), flag("ที่แก้ทีหลัง", "แสดงสิ่งที่เขียนเพิ่มภายหลัง", "later")] : []),
+      flag("แตะฟัง", "แตะลายมือเพื่อย้อนฟัง", "tap"),
+      B(p.mode === "replay" ? "🎧 จดเพิ่ม" : "▶ เล่นย้อนหลัง", "สลับโหมด", async () => { const t = p.audio.currentTime; await openPlay(p.data.id, p.mode === "replay" ? "note" : "replay"); seek(t) }),
+      B("✕", "ปิดการเล่น", () => openPanel())));
+  drawPins(); drawPlayButton();
+}
+/* แตะลายมือเพื่อย้อนฟัง: โหมดเล่นย้อนหลังไม่ให้แก้เอกสาร ส่วนโหมดฟังและจดใช้เครื่องมือ “เลื่อน/กด” แตะ */
+let tapAt = null;
+const onPaper = e => e.target === cv || e.target.closest?.("#viewer");
+addEventListener("pointerdown", e => {
+  if (!play || !onPaper(e)) return;
+  tapAt = [e.clientX, e.clientY];
+  if (play.mode === "replay") { e.stopImmediatePropagation(); e.preventDefault() }
+}, true);
+addEventListener("pointerup", e => {
+  const a = tapAt; tapAt = null;
+  const p = play;
+  if (!p || !a || !onPaper(e)) return;
+  if (p.mode === "replay") e.stopImmediatePropagation();
+  if (!p.tap || p.mode !== "replay" && tool !== "move" || Math.hypot(e.clientX - a[0], e.clientY - a[1]) > 8) return;
+  const at = pos(e), list = p.mode === "replay" ? view() || [] : page().s, box2 = page().box;
+  const hit = [...list].reverse().find(k => { if (k.t === "erase") return false; const b = box(k); return at[0] >= b[0] - 8 && at[0] <= b[2] + 8 && at[1] >= b[1] - 8 && at[1] <= b[3] + 8 });
+  if (!hit) return;
+  const t = p.when.get(sig(hit, box2));
+  if (t === undefined) return toast("สิ่งนี้ไม่ได้เขียนขณะบันทึกครั้งนี้");
+  if (p.mode !== "replay") e.stopImmediatePropagation();
+  seek(t - 3); p.audio.play();
+}, true);
+addEventListener("keydown", e => {
+  if (!play || e.target.closest("input,select,textarea,[contenteditable=true]")) return;
+  if (e.key === " ") { e.preventDefault(); play.audio.paused ? play.audio.play() : play.audio.pause() }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); e.stopImmediatePropagation(); seek(play.audio.currentTime - 10) }
+  else if (e.key === "ArrowRight") { e.preventDefault(); e.stopImmediatePropagation(); seek(play.audio.currentTime + 10) }
+  else if (play.mode === "replay" && (e.ctrlKey || e.metaKey || e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); e.stopImmediatePropagation() }
+}, true);
+
+/* ---------- ปุ่มเปิด ---------- */
+const icon = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="3" width="7" height="11" rx="3.5"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21M9 21h6"/></svg>';
+const openButton = () => { const b = el("button", { type: "button", className: "xrbtn", title: "บันทึกและเล่นย้อนหลัง" }); b.setAttribute("aria-label", "บันทึกและเล่นย้อนหลัง"); b.innerHTML = icon; b.onclick = () => bar.hidden || bar.className === "recording" ? openPanel() : close(); return b };
+const tb = openButton(); tb.id = "treplay"; $("#paper").before(tb);
+const wt = $("#wbar .wtabs"); if (wt) { const b = openButton(); b.id = "wreplay"; wt.append(b) }
+
+/* ---------- ซิงก์ Google Drive ---------- */
+const b64 = buf => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(",") + 1)); r.onerror = () => no(r.error); r.readAsDataURL(new Blob([buf])) });
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
+async function sync({ remote, each, set, sent, got, owners }) {
+  const local = new Map((await recAll()).filter(r => !r.live).map(r => [r.id, r]));
+  const keys = new Set([...local.keys()].map(id => "rep:" + id));
+  for (const k of [...remote.keys(), ...Object.keys(SY.base)]) if (k.startsWith("rep:")) keys.add(k);
+  for (const key of keys) await each(key, async () => {
+    const id = key.slice(4), l = local.get(id), r = remote.get(key), Rh = r ? r.h : null, B = SY.base[key] ?? null, L = l ? String(l.mt) + "." + l.marks.length : null;
+    if (L === Rh) return set(key, L);
+    const push = async () => {
+      const audio = await b64(await (await audioBlob(l)).arrayBuffer()), { audio: _, ...meta } = l;
+      await drivePut(key, r, JSON.stringify({ ...meta, b64: audio }), L); set(key, L); sent();
+    };
+    if (L === null) {
+      if (B !== null) { if (r && Rh !== null) { await drivePut(key, r, "", null); sent() } return set(key, null) }
+      if (Rh === null) return;
+    } else if (Rh === null) {
+      if (B !== null && r && B === L) { await recDel(id); set(key, null); got(); return }
+      return push();
+    } else if (Rh === B || Number(L.split(".")[0]) > Number(Rh.split(".")[0])) return push();
+    const v = await (await driveGet(r)).json();
+    if (v.id !== id || typeof v.doc !== "string" || !Array.isArray(v.events) || typeof v.b64 !== "string") throw new Error("ข้อมูลบันทึกจากคลาวด์ไม่ถูกต้อง");
+    const { b64: data, ...meta } = v;
+    await recPut({ ...meta, marks: Array.isArray(meta.marks) ? meta.marks : [], name: String(meta.name).slice(0, 80), type: String(meta.type), audio: unb64(data), live: false });
+    set(key, Rh); got();
+  });
+}
+window.XReplay = { sync, open: openPanel, start, stop, pause, mark, state: () => ({ rec: job && job.data, play: play && { mode: play.mode, t: play.audio.currentTime, dur: play.data.dur, paused: play.audio.paused } }), seek };
+})();
