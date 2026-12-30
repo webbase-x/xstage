@@ -864,13 +864,13 @@ add = function (k, i, n) {
 const clockNode = $("#clock");
 let lastClock = clockNode.textContent;
 new MutationObserver(() => {
-  const now = clockNode.textContent, running = $("#tgo").textContent !== "เริ่ม" || now === "00:00";
+  const now = clockNode.textContent, running = $("#tgo").textContent !== T("เริ่ม") || now === "00:00";
   const [m, s] = now.split(":").map(Number), left = m * 60 + s;
   clockNode.classList.toggle("fxhot", fx() && running && left > 0 && left <= 10);
   if (now === "00:00" && lastClock === "00:01") { flashScreen("#ff4d6d"); burst(innerWidth / 2, innerHeight / 3, 60) }
   lastClock = now;
 }).observe(clockNode, { childList: true, characterData: true, subtree: true });
-new MutationObserver(() => { if ($("#tgo").textContent === "เริ่ม") clockNode.classList.remove("fxhot") }).observe($("#tgo"), { childList: true, characterData: true, subtree: true });
+new MutationObserver(() => { if ($("#tgo").textContent === T("เริ่ม")) clockNode.classList.remove("fxhot") }).observe($("#tgo"), { childList: true, characterData: true, subtree: true });
 /* ปุ่มเครื่องมือใน “…” มีเสียงคลิกเบา ๆ */
 $("#more").addEventListener("click", e => { if (e.target.closest("button[data-tab]")) beep(520, .05) });
 const fxBtn = el("button", { id: "fxtoggle", type: "button", title: "เปิด/ปิดแสงสีเอฟเฟกต์", ariaLabel: "เปิด/ปิดแสงสีเอฟเฟกต์", className: fxOn ? "on" : "" });

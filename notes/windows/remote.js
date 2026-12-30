@@ -79,7 +79,12 @@ module.exports = function setupRemote(win) {
       const [url, seen] = req.url.split("?");
       if (!url.startsWith(`/${token}/`)) return send(404, "text/plain", "not found");
       const route = url.slice(token.length + 2);
-      if (req.method === "GET" && route === "") return send(200, "text/html; charset=utf-8", fs.readFileSync(path.join(__dirname, "remote.html")));
+      if (req.method === "GET" && route === "") return win.webContents.executeJavaScript("window.xLang && window.xLang()").catch(() => "th").then((lang) => {
+        const file = (name) => fs.readFileSync(path.join(__dirname, name), "utf8");
+        /* หน้ารีโมตใช้ภาษาเดียวกับแอปบนคอม */
+        const head = lang === "en" ? `<script>try { localStorage.setItem("xstage-lang", "en"); } catch (e) {}</script><script>${file("i18n.js")}</script>` : `<script>try { localStorage.setItem("xstage-lang", "th"); } catch (e) {}</script>`;
+        send(200, "text/html; charset=utf-8", file("remote.html").replace("<title>", () => head + "<title>"));
+      }, fail);
       if (req.method === "GET" && (route === "frame" || route === "screen")) return shot(route === "screen").then((b) => (b && seen !== frameId ? send(200, "image/jpeg", b, { "x-frame": frameId }) : send(204, "text/plain", "")), fail);
       if (req.method === "POST" && route === "cmd") {
         let body = "";

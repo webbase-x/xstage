@@ -1,12 +1,17 @@
 // อัปเดตจาก GitHub Release ของ X-Stage: ถามก่อนดาวน์โหลดและก่อนติดตั้งทุกครั้ง
 const { app, dialog } = require("electron");
 const { autoUpdater } = require("electron-updater");
+const { en } = require("./i18n");
 
 module.exports = function setupUpdater(win) {
   let manual = false, busy = false;
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
-  const ask = (options) => dialog.showMessageBox(win, { title: "X-Stage Notes", ...options });
+  const ask = async (options) => {
+    const lang = await win.webContents.executeJavaScript("window.xLang && window.xLang()").catch(() => "th");
+    if (lang === "en") options = { ...options, message: en(options.message), detail: options.detail && en(options.detail), buttons: options.buttons && options.buttons.map((b) => en(b)) };
+    return dialog.showMessageBox(win, { title: "X-Stage Notes", ...options });
+  };
   const fail = () => {
     win.setProgressBar(-1);
     if (manual) ask({ message: "ตรวจหรือดาวน์โหลดอัปเดตไม่สำเร็จ", detail: "ตรวจการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่" });

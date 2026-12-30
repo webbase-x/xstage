@@ -1,12 +1,12 @@
 {
   "name": "xstage-classroom",
   "productName": "X-Stage Notes",
-  "version": "3.89.1",
+  "version": "3.90.0",
   "description": "X-Stage classroom board tools",
   "author": "webbase-x",
   "main": "main.js",
   "scripts": {
-    "prepare-page": "node -e \"require('fs').copyFileSync('../index.html','index.html');require('fs').cpSync('../vendor','vendor',{recursive:true});for(const f of ['sheet-calc.js','sheet.js','sheet-io.js','photo-core.js','photo.js','emoji.js','app-extra.js','replay.js'])require('fs').copyFileSync('../'+f,f)\"",
+    "prepare-page": "node -e \"require('fs').copyFileSync('../index.html','index.html');require('fs').cpSync('../vendor','vendor',{recursive:true});for(const f of ['i18n.js','sheet-calc.js','sheet.js','sheet-io.js','photo-core.js','photo.js','emoji.js','app-extra.js','replay.js'])require('fs').copyFileSync('../'+f,f)\"",
     "start": "npm run prepare-page && electron .",
     "dist": "npm run prepare-page && electron-builder --win nsis --x64 --publish never"
   },
@@ -24,6 +24,7 @@
       "google.js",
       "remote.html",
       "index.html",
+      "i18n.js",
       "sheet-calc.js",
       "emoji.js",
       "sheet.js",
