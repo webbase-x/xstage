@@ -395,4 +395,116 @@ XSheet.mount(host, {
   about: () => walert("ตารางคำนวณ · X-Stage Notes"),
 });
 if (!$("#lib").hidden) libRender();
+
+/* ---------- รูปภาพ: จัดการ ดู ปรับแสง แก้ไข ---------- */
+document.head.append(el("style", { textContent: `
+#xphoto{position:fixed;inset:0;z-index:49;display:flex;flex-direction:column;background:#1b1e26;color:#e8eaf0;font-size:14px;-webkit-user-select:none;user-select:none;padding-top:env(safe-area-inset-top)}
+#xphoto[hidden],#xphoto [hidden]{display:none!important}
+body.inphoto #wdrop{z-index:60}body.inphoto #ptoast{display:none}
+#xphoto button{font:inherit;color:inherit;background:transparent;border:0;border-radius:8px;min-height:34px;min-width:34px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;touch-action:manipulation}
+#xphoto button:hover{background:#ffffff14}#xphoto button.on{background:#2f6fed;color:#fff}#xphoto button.primary{background:#2f6fed;color:#fff;font-weight:700}
+#xphoto .pi{display:inline-flex}#xphoto .pi svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#xphoto input,#xphoto select,#xphoto textarea{font:inherit;color:inherit;background:#12141a;border:1px solid #3a3f4d;border-radius:7px;padding:4px 8px;-webkit-user-select:text;user-select:text}
+#xphoto input[type=range]{padding:0;border:0;background:transparent;accent-color:#4ea1ff;min-width:0}
+.phead{display:flex;align-items:center;gap:10px;padding:5px 8px;background:#12141a;flex:none}.ptitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ptabs{display:flex;gap:2px;flex:none}.ptabs button{padding:0 14px!important}.ptabs button[aria-selected=true]{background:#2f6fed;color:#fff;font-weight:700}
+.pbody{flex:1;display:flex;min-height:0;position:relative}
+.pleft,.pright{width:220px;flex:none;overflow-y:auto;background:#232733;padding:8px;display:flex;flex-direction:column;gap:3px;-webkit-overflow-scrolling:touch}
+.pright{width:290px}.pleft>*,.pright>*{flex:none}
+.pleft h3,.pright h3{margin:8px 2px 2px;font-size:12px;color:#9aa3b8}
+.pleft button{justify-content:flex-start!important;text-align:left;width:100%}.pleft button span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pleft button small{color:#9aa3b8}.pleft button i{width:12px;height:12px;border-radius:50%;flex:none}
+.pmain,.pcol{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
+.pbar{display:flex;align-items:center;gap:2px;padding:4px 6px;background:#2a2f3d;flex:none;overflow-x:auto;scrollbar-width:none;white-space:nowrap}.pbar::-webkit-scrollbar{display:none}.pbar>*{flex:none}
+.pbar input[type=search]{width:190px;margin-left:6px}.psize{display:flex;align-items:center;gap:4px;padding:0 6px}.psize input{width:90px}
+.pleft button .pi{flex:none}@media(min-width:601px){.pbar{flex-wrap:wrap}}
+.pgrid{flex:1;overflow:auto;padding:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--ts,150px),1fr));grid-auto-rows:max-content;gap:10px;align-content:start;-webkit-overflow-scrolling:touch}
+.pgrid h4{grid-column:1/-1;margin:6px 2px 0;font-size:14px;color:#cfd5e6;border-bottom:1px solid #3a3f4d;padding-bottom:4px}
+#xphoto .pcard{flex-direction:column;align-items:stretch;gap:3px;padding:6px;background:#262b37;border:2px solid transparent;border-radius:10px;min-width:0}
+#xphoto .pcard.cur{border-color:#4ea1ff}#xphoto .pcard.picked{background:#2f4a7d}.pcard.rejected{opacity:.45}
+.pth{position:relative;display:block;aspect-ratio:1;background:#12141a;border-radius:6px;overflow:hidden}.pth img{width:100%;height:100%;object-fit:contain;display:block}
+.pth em,.pth i{position:absolute;font-style:normal}.pbadge{left:4px;bottom:4px;font-size:10px;background:#2f6fed;border-radius:4px;padding:1px 5px}.pflag{right:5px;top:3px;text-shadow:0 0 3px #000}.pdot{left:6px;top:6px;width:11px;height:11px;border-radius:50%;box-shadow:0 0 0 1.5px #fff}.ptick{right:4px;bottom:4px;width:22px;height:22px;border-radius:50%;background:#2f6fed;display:flex;align-items:center;justify-content:center}
+.pname{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pstars{font-size:12px;color:#f5c518;min-height:16px;line-height:16px}
+.pempty{grid-column:1/-1;text-align:center;color:#9aa3b8;margin-top:40px}
+.pstatus{flex:none;padding:4px 10px calc(4px + env(safe-area-inset-bottom));font-size:12px;color:#9aa3b8;background:#12141a}
+.pprev{width:100%;max-height:200px;object-fit:contain;background:#12141a;border-radius:8px}
+.prate{display:inline-flex;flex:none}#xphoto .prate button{color:#f5c518;font-size:19px;min-width:30px;padding:0 2px}
+.plabels{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#xphoto .plabels button:not(.pf){min-width:24px;min-height:24px;width:24px;border-radius:50%}#xphoto .plabels button.on:not(.pf){box-shadow:0 0 0 3px #fff}#xphoto .pf{border:1px solid #3a3f4d}
+.pacts{display:flex;flex-wrap:wrap;gap:4px}.pacts button{border:1px solid #3a3f4d!important}
+.pright textarea{resize:vertical}
+.pdl{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;margin:0 0 8px;font-size:12px;-webkit-user-select:text;user-select:text}.pdl dt{color:#9aa3b8}.pdl dd{margin:0;overflow-wrap:anywhere}
+.phist{width:100%;height:90px;background:#12141a;border-radius:8px;flex:none}
+.pstage{flex:1;position:relative;overflow:hidden;background:#14161c;touch-action:none;min-height:0}
+.pholder{position:absolute;left:0;top:0;transform-origin:0 0}.pholder>img,.pholder>canvas{display:block;width:100%;height:100%}
+#xphoto .pnav{position:absolute;top:50%;margin-top:-30px;height:60px;width:42px;font-size:30px;background:#0006;z-index:3}.pnav.prev{left:6px}.pnav.next{right:6px}
+.pinfo{position:absolute;right:10px;top:10px;width:260px;max-height:calc(100% - 20px);overflow:auto;background:#1b1e26ee;border-radius:10px;padding:10px;z-index:4;touch-action:pan-y}
+.perr{position:absolute;inset:40% 10px auto;text-align:center}
+.pfilm{flex:none;display:flex;gap:4px;overflow-x:auto;padding:5px 6px calc(5px + env(safe-area-inset-bottom));background:#12141a;-webkit-overflow-scrolling:touch}
+#xphoto .pfilm button{flex:none;width:62px;height:62px;padding:0;border:2px solid transparent;border-radius:6px;overflow:hidden}#xphoto .pfilm button.cur{border-color:#4ea1ff}.pfilm img{width:100%;height:100%;object-fit:cover}
+#xphoto .pzv{min-width:54px;font-size:12px}
+.pdev details{border-top:1px solid #3a3f4d;padding:4px 0}.pdev summary{cursor:pointer;font-weight:700;padding:5px 0}
+.psl{display:grid;grid-template-columns:1fr auto;align-items:center;font-size:12px;margin:3px 0}.psl input{grid-column:1/-1;width:100%;height:28px}.psl output{color:#9aa3b8}
+.pchk{display:flex;gap:8px;align-items:center;padding:5px 0}
+.prow{display:flex;flex-wrap:wrap;gap:3px;align-items:center}.prow button{border:1px solid #3a3f4d!important}.ratios button{font-size:12px;min-height:28px!important}
+.pcurve{width:100%;aspect-ratio:1;border-radius:8px;touch-action:none;display:block;margin-bottom:4px}
+.pcrop{position:absolute;box-sizing:border-box;border:calc(var(--u,1px)*2) solid #fff;box-shadow:0 0 0 9999px #0009;cursor:move;background:linear-gradient(#fff6,#fff6) 33.33% 0/var(--u,1px) 100% no-repeat,linear-gradient(#fff6,#fff6) 66.66% 0/var(--u,1px) 100% no-repeat,linear-gradient(#fff6,#fff6) 0 33.33%/100% var(--u,1px) no-repeat,linear-gradient(#fff6,#fff6) 0 66.66%/100% var(--u,1px) no-repeat}
+.pcrop i{position:absolute;width:calc(var(--u,1px)*18);height:calc(var(--u,1px)*18);background:#fff;border-radius:50%;transform:translate(-50%,-50%)}
+.pcrop .nw{left:0;top:0}.pcrop .ne{left:100%;top:0}.pcrop .sw{left:0;top:100%}.pcrop .se{left:100%;top:100%}.pcrop .n{left:50%;top:0}.pcrop .s{left:50%;top:100%}.pcrop .w{left:0;top:50%}.pcrop .e{left:100%;top:50%}
+.psel{position:absolute;box-sizing:border-box;border:calc(var(--u,1px)*2) dashed #fff;box-shadow:0 0 0 var(--u,1px) #000;pointer-events:none}
+.prail{flex:none;width:44px;overflow-y:auto;background:#232733;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;scrollbar-width:none}.prail button{flex:none}
+.popts{flex:none;display:flex;align-items:center;gap:12px;overflow-x:auto;padding:4px 10px;background:#232733;white-space:nowrap;min-height:40px;font-size:12px}.popts>*{flex:none}.popts label{display:flex;align-items:center;gap:5px}.popts input[type=color]{width:34px;height:28px;padding:1px}#xphoto .popts .psw{min-width:22px;min-height:22px;width:22px;border-radius:50%;border:1px solid #888}
+.pedit label{display:flex;gap:8px;align-items:center}.pedit label span{width:62px;flex:none;font-size:12px}.pedit label input,.pedit label select{flex:1;min-width:0}
+.players{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column;gap:3px}.players li{display:flex;gap:3px;background:#2a2f3d;border-radius:8px}.players li.on{background:#2f4a7d}#xphoto .players .lname{flex:1;justify-content:flex-start;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pover{position:absolute;inset:0;z-index:20;background:#0c0d11;display:flex;flex-direction:column}
+.pobar{display:flex;gap:6px;align-items:center;justify-content:center;padding:8px calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom));flex:none;flex-wrap:wrap}
+.pcompare{flex:1;display:flex;gap:4px;min-height:0;touch-action:none;cursor:grab}.pcompare figure{flex:1;margin:0;display:flex;flex-direction:column;min-width:0}.pcompare figure>div{flex:1;overflow:hidden;min-height:0}.pcompare img{width:100%;height:100%;object-fit:contain;transform-origin:center}.pcompare figcaption{display:flex;flex-direction:column;align-items:center;font-size:12px;padding:4px}
+.pshow img{flex:1;min-height:0;width:100%;object-fit:contain;opacity:0}.pshow img.in{opacity:1;transition:opacity .5s}.pshow p{margin:6px;text-align:center}
+.ptoast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);z-index:25;background:#000d;color:#fff;padding:9px 18px;border-radius:999px;white-space:nowrap;pointer-events:none}
+#xphoto .only-narrow{display:none}
+@media(max-width:900px){
+#xphoto .only-narrow{display:inline-flex}
+.pleft,.pright{position:absolute;top:0;bottom:0;z-index:10;width:min(290px,84vw);box-shadow:0 0 30px #000a;display:none}.pleft{left:0}.pright{right:0}
+#xphoto.showleft .pleft{display:flex}
+#xphoto.showright[data-mode=manage] .pright,#xphoto.showright[data-mode=edit] .pright{display:flex}
+#xphoto[data-mode=develop].showright .pbody{flex-direction:column}
+#xphoto[data-mode=develop].showright .pdev{display:flex;position:static;width:auto;height:42%;box-shadow:none}
+#xphoto[data-mode=develop] .pfilm{display:none}
+.pinfo{width:min(240px,70vw)}
+}
+@media(max-width:600px){.phead{flex-wrap:wrap;gap:4px}.ptabs{order:3;width:100%}.ptabs button{flex:1}#xphoto .pback span:last-child{display:none}.pbar button span:not(.pi){display:none}.pbar input[type=search]{width:130px}#xphoto .pnav{display:none}}
+` }));
+const photoList = () => (N.lib || []).filter(x => !x.kind && mediaType(x) === "image" && !hiddenSrc(x));
+async function photoFile(fid) {
+  const r = await fstore("readonly", st => st.get(fid)).catch(() => null); if (!r) return null;
+  const buf = r.buf || await r.file.arrayBuffer();
+  return new File([buf], r.name || r.file.name, { type: (r.buf ? r.type : r.file.type) || "image/jpeg", lastModified: r.buf ? r.mod : r.file.lastModified });
+}
+async function photoAdd(f, group) {
+  if (!await libAdd(f, group)) return null;
+  const fid = fileId(f);
+  if (await fstore("readonly", st => st.getKey(fid))) return fid;
+  N.lib = N.lib.filter(x => x.fid !== fid); navKeep(); return null;
+}
+const filePick = (opts, go) => { const i = el("input", { type: "file", accept: "image/*", hidden: true, ...opts }); if (opts.capture) i.setAttribute("capture", opts.capture); i.onchange = () => { const list = [...i.files]; i.remove(); if (list.length) go(list) }; i.oncancel = () => i.remove(); document.body.append(i); i.click() };
+XPhoto.mount({
+  list: photoList,
+  folders: () => folderNames().filter(f => !(N.fmeta?.[f]?.web)),
+  file: photoFile, add: photoAdd, keep: navKeep,
+  remove: async ids => { await removeDocs(ids); if (!$("#lib").hidden) libRender() },
+  starred, star: (items, on) => setStar("", items, on),
+  move: (ids, done) => wform("ย้ายไปโฟลเดอร์", [["g", "โฟลเดอร์", "", [["", "(ไม่อยู่ในโฟลเดอร์)"], ...folderNames().map(f => [f, f])]], ["n", "หรือสร้างใหม่", ""]], [["ยกเลิก", null], ["ย้าย", v => { const g = (v.n || v.g).slice(0, 40); if (g && !folderNames().includes(g)) (N.folders || (N.folders = [])).push(g); for (const x of photoList()) if (ids.includes(x.fid)) { touchFolder(x.g); if (g) x.g = g; else delete x.g; x.t = Date.now() } touchFolder(g); navKeep(); done() }, true]]),
+  pick: (camera, done) => filePick(camera ? { capture: "environment" } : { multiple: true }, async list => {
+    const ids = []; for (const [i, f] of list.entries()) { XPhoto.toast(`กำลังนำเข้า ${i + 1}/${list.length}`); const fid = await photoAdd(f); if (fid) ids.push(fid) }
+    if (ids.length < list.length) walert("นำเข้าไม่ได้ " + (list.length - ids.length) + " ไฟล์ (ไฟล์ใหญ่เกินไปหรือพื้นที่เครื่องไม่พอ)");
+    done(ids);
+  }),
+  pickOne: go => filePick({}, list => go(list[0])),
+  zip: async () => { await lib("jszip"); return window.JSZip },
+  send: sendFile, download,
+  dialog: wform, alert: walert, confirm: wconfirm, menu: (key, items, a) => wmenuAt(key, items, a), closeMenu: () => wdropClose(),
+  toast: t => XPhoto.toast(t),
+  annotate: fid => libOpen0(photoList().find(x => x.fid === fid)),
+  closed: () => { if (view === "image") view = "docs"; if (!$("#lib").hidden) libRender() },
+});
+$("#lnav").addEventListener("click", e => { if (e.target.closest('[data-view="image"]')) XPhoto.open() });
+const libOpen1 = libOpen; libOpen = x => !x.kind && mediaType(x) === "image" ? XPhoto.open(x.fid) : libOpen1(x);
 })();
