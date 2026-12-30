@@ -134,7 +134,36 @@ async function pageCanvas() {
   if (APP && current) { try { const im = new Image(); im.src = (await $("#web").capturePage()).toDataURL(); await im.decode(); c.drawImage(im, 0, 0, o.width, o.height) } catch (e) {} }
   if (!$("#viewer").hidden) { const R = cv.getBoundingClientRect(), d = cv.width / R.width; c.fillStyle = "#e9edf5"; c.fillRect(0, 0, o.width, o.height);
     $$("#viewer canvas,#viewer img,#viewer video").forEach(m => { const r = m.getBoundingClientRect(); try { c.drawImage(m, (r.left - R.left) * d, (r.top - R.top) * d, r.width * d, r.height * d) } catch (e) {} }) }
+  const dom = document.body.classList.contains("insheet") ? $("#xsheet .xwork") : !$("#typing").hidden ? $("#typing") : null;
+  if (dom) { const R = cv.getBoundingClientRect(); c.save(); c.scale(cv.width / R.width, cv.height / R.height); c.translate(-R.left, -R.top); domShot(dom, c); c.restore() }
   c.drawImage(cv, 0, 0); return o;
+}
+/* วาดสิ่งที่เห็นบนจอ (พื้น เส้นขอบ ข้อความ รูป) ลงแคนวาส */
+function domShot(node, c) {
+  const cs = getComputedStyle(node); if (cs.display === "none" || cs.visibility === "hidden" || +cs.opacity === 0) return;
+  const r = node.getBoundingClientRect();
+  if (node.id === "page") { c.fillStyle = "#fff"; c.fillRect(r.left, r.top, r.width, r.height) }
+  else if (cs.backgroundColor !== "rgba(0, 0, 0, 0)") { c.fillStyle = cs.backgroundColor; c.fillRect(r.left, r.top, r.width, r.height) }
+  for (const [side, x, y, w, h] of [["Top", r.left, r.top, r.width, 0], ["Bottom", r.left, r.bottom, r.width, 0], ["Left", r.left, r.top, 0, r.height], ["Right", r.right, r.top, 0, r.height]]) {
+    const n = parseFloat(cs["border" + side + "Width"]); if (!n || cs["border" + side + "Style"] === "none") continue;
+    c.strokeStyle = cs["border" + side + "Color"]; c.lineWidth = n; c.beginPath(); c.moveTo(x, y); c.lineTo(x + w, y + h); c.stroke();
+  }
+  if (node.tagName === "IMG" || node.tagName === "CANVAS") { try { c.drawImage(node, r.left, r.top, r.width, r.height) } catch (e) {} return }
+  if (node.tagName === "svg" || node.tagName === "BUTTON") return;
+  c.save();
+  if (cs.overflowX !== "visible" || cs.overflowY !== "visible") { c.beginPath(); c.rect(r.left, r.top, r.width, r.height); c.clip() }
+  for (const n of node.childNodes) {
+    if (n.nodeType === 1) { domShot(n, c); continue }
+    if (n.nodeType !== 3 || !n.textContent.trim()) continue;
+    c.fillStyle = cs.color; c.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; c.textBaseline = "middle";
+    const range = document.createRange(), words = typeof Intl.Segmenter === "function" ? [...new Intl.Segmenter("th", { granularity: "word" }).segment(n.textContent)] : [...n.textContent.matchAll(/\S+\s*/g)].map(m => ({ segment: m[0], index: m.index }));
+    for (const w of words) {
+      if (!w.segment.trim()) continue;
+      range.setStart(n, w.index); range.setEnd(n, w.index + w.segment.length);
+      const b = range.getClientRects()[0]; if (b) c.fillText(w.segment, b.left, b.top + b.height / 2);
+    }
+  }
+  c.restore();
 }
 function boardPdf() {
   const W = cv.clientWidth, H = cv.clientHeight, k = Math.min(2, 1800 / W);
@@ -148,6 +177,12 @@ function shareItems() {
     { t: "บันทึก" + label + "ลงเครื่อง", go: async () => sendFile(name, await make(), true) }];
   const e = boardEntry(), x = e && e.doc && (N.lib || []).find(y => y.fid === e.doc), title = safeName(x ? x.name : "สมุดบันทึก");
   const png = async () => dataBlob((await pageCanvas()).toDataURL("image/png"));
+  if (x && (x.kind === "text" || x.kind === "sheet") && !curFile && $("#web").hidden) {
+    const file = x.kind === "text"
+      ? both("เอกสาร Word (.docx)", title + ".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", async () => { await lib("jszip"); return exportDocx() })
+      : both("ตาราง Excel (.xlsx)", title + ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", makeXlsx);
+    return [title, ...file, "-", ...both("ภาพหน้าจอพร้อมลายเขียน", title + ".png", "image/png", png)];
+  }
   if (curFile) return ["ไฟล์นี้", ...both("ไฟล์ต้นฉบับ", curFile.name, curFile.type || "application/octet-stream", () => curFile), "-", ...both("ภาพหน้าจอพร้อมลายเขียน", safeName(curFile.name) + ".png", "image/png", png)];
   if (current && !$("#web").hidden) {
     const url = current;
@@ -527,7 +562,7 @@ const imgbar = el("div", { id: "imgbar", hidden: true, role: "toolbar" }); imgba
 $("#stage").before(imgbar);
 const barButton = (text, label, go) => { const b = el("button", { type: "button", textContent: text, title: label }); b.setAttribute("aria-label", label); b.onclick = go; return b };
 const manage = mode => { const x = openImage(); if (x) XPhoto.open(x.fid, mode) };
-const beside = by => { const x = openImage(); if (!x) return; const list = libSort(photoList()), i = list.findIndex(y => y.fid === x.fid), y = list[(i + by + list.length) % list.length]; if (y && y !== x) libOpen(y) };
+const beside = by => { const x = openImage(); if (!x) return; const list = libSort(photoList()), i = list.findIndex(y => y.fid === x.fid), y = list[(i + by + list.length) % list.length]; if (y && y !== x) libOpen(y); else toast("ในคลังมีรูปนี้รูปเดียว") };
 imgbar.append(
   barButton("‹", "รูปก่อนหน้า (ในคลัง)", () => beside(-1)), barButton("›", "รูปถัดไป (ในคลัง)", () => beside(1)),
   barButton("จัดการ", "จัดการรูปภาพ: ดาว ป้ายสี คำค้น หลายรูป", () => manage("manage")), barButton("ดูรูป", "ดูรูปเต็มจอ", () => manage("view")),
@@ -569,4 +604,73 @@ document.head.append(el("style", { textContent: `
 #imgbar{display:flex;gap:4px;padding:4px 8px;background:var(--card);border-bottom:1px solid var(--line);overflow-x:auto;flex:none}
 #imgbar button{flex:none;min-height:34px;padding:4px 12px}
 @media(max-width:600px){#imgbar button{padding:4px 9px}}` }));
+
+/* ---------- ปุ่มบนแถบขีดเขียนทำงานตามชนิดงานที่เปิดอยู่ ---------- */
+const workKind = () => !$("#web").hidden ? "web" : document.body.classList.contains("indoc") ? "doc" : document.body.classList.contains("insheet") ? "sheet" : deck ? "deck" : !viewer.hidden ? "file" : "board";
+/* เลื่อนหนึ่งหน้าจอ คืน false ถ้าสุดแล้ว */
+const scrollPage = (box, by) => { const top = box.scrollTop; box.scrollTop += by * box.clientHeight * .9; return Math.abs(box.scrollTop - top) > 1 };
+function flip(by, original) {
+  const kind = workKind(), end = by > 0 ? "สุดท้ายแล้ว" : "แรกแล้ว";
+  if (kind === "board") return original();
+  /* หน้าลายเขียนที่เคยเพิ่มไว้หลังไฟล์ ยังพลิกไปหาได้เหมือนเดิม */
+  if (kind !== "deck" && pages.some((p, i) => i && p.s.length)) return by > 0 && pi === pages.length - 1 ? toast("หน้าสุดท้ายแล้ว") : original();
+  if (kind === "web") return toast("หน้าเว็บไม่มีเลขหน้า เลือกเครื่องมือ “เลื่อน/กด” แล้วเลื่อนในเว็บ");
+  if (kind === "deck") {
+    if (deck.count > 1) { if (pi + by < 0 || pi + by >= deck.count) return toast("หน้า" + end); return goSlide(pi + by) }
+    return openImage() ? beside(by) : toast("ไฟล์นี้มีหน้าเดียว");
+  }
+  if (kind === "sheet") {
+    const tabs = [...document.querySelectorAll("#xsheet .xsheets button")].filter(b => !/^[+＋]?$/.test(b.textContent.trim()) && !b.dataset.add);
+    const at = tabs.findIndex(b => b.classList.contains("on") || b.getAttribute("aria-selected") === "true");
+    if (at >= 0 && tabs[at + by]) return tabs[at + by].click();
+    if (!scrollPage($("#xsheet .xgrid"), by)) toast("ตาราง" + (by > 0 ? "สุดแล้ว" : "อยู่บนสุดแล้ว"));
+    return;
+  }
+  const box = kind === "doc" ? $("#typing") : [viewer, ...viewer.querySelectorAll("*")].find(n => n.scrollHeight > n.clientHeight + 4 && getComputedStyle(n).overflowY !== "visible");
+  if (!box || !scrollPage(box, by)) return toast(box ? "หน้า" + end : "ไฟล์นี้มีหน้าเดียว");
+  redraw();
+}
+for (const [id, by] of [["#prev", -1], ["#next", 1]]) { const original = $(id).onclick; $(id).onclick = () => flip(by, original) }
+const paper0 = $("#paper").onclick;
+$("#paper").onclick = () => workKind() === "board" ? paper0() : toast("เปลี่ยนแบบกระดาษได้เฉพาะสมุดบันทึก");
+const pdf0 = $("#savepdf").onclick;
+/* ทุกหน้าของ PDF หรือชุดรูป พร้อมลายเขียน */
+async function deckPdf() {
+  const d = deck, out = [];
+  for (let i = 0; i < d.count; i++) {
+    const made = await d.make(d.order[i]); if (made.paint) { made.node.style.cssText += ";position:fixed;left:-20000px;width:900px"; document.body.append(made.node); await made.paint() }
+    const n = made.node, w = n.naturalWidth || n.width || 900, h = n.naturalHeight || n.height || Math.round(w / made.ratio), k = Math.min(1, 1800 / Math.max(w, h));
+    const o = el("canvas", { width: Math.round(w * k), height: Math.round(h * k) }), c = o.getContext("2d");
+    c.fillStyle = "#fff"; c.fillRect(0, 0, o.width, o.height);
+    try { c.drawImage(n, 0, 0, o.width, o.height) } catch (e) { console.warn(e) }
+    if (made.paint) n.remove();
+    const pg = pages[i];
+    if (pg && pg.s.length && pg.box) {
+      const ink = el("canvas", { width: o.width, height: o.height }), g = ink.getContext("2d"), s = o.width / pg.box[2];
+      g.scale(s, s); g.translate(-pg.box[0], -pg.box[1]); pg.s.forEach(x => paint(x, g)); c.drawImage(ink, 0, 0);
+    }
+    out.push(jpegPage(o, .9));
+  }
+  return makePdf(out);
+}
+$("#savepdf").onclick = async () => {
+  const kind = workKind();
+  if (kind === "board") return pdf0();
+  $("#more").hidden = true;
+  if (kind === "doc") return wprint();
+  const name = safeName(curFile ? curFile.name.replace(/\.[^.]+$/, "") : (N.lib || []).find(y => y.fid === trail[ti]?.doc)?.name || "x-stage") + ".pdf";
+  try {
+    toast("กำลังสร้าง PDF…");
+    const blob = kind === "deck" ? await deckPdf() : makePdf([jpegPage(await pageCanvas(), .9)]);
+    download(name, blob);
+    if (kind === "web" && !APP) toast("ภาพหน้าเว็บบันทึกได้เฉพาะลายเขียน");
+  } catch (e) { console.warn(e); walert("สร้าง PDF ไม่สำเร็จ: " + (e.message || e.name)) }
+};
+const save0 = $("#save").onclick;
+$("#save").onclick = async () => {
+  if (workKind() !== "sheet") return save0();
+  $("#more").hidden = true; download("x-stage-sheet.png", dataBlob((await pageCanvas()).toDataURL("image/png")));
+};
+/* “เปิดในแท็บใหม่” ใช้ได้เฉพาะตอนเปิดหน้าเว็บ */
+$("#mmore").addEventListener("click", () => { $("#newtab").hidden = !current }, true);
 })();
