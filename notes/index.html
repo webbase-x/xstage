@@ -718,7 +718,7 @@ body.indoc #stzoom{display:block;width:120px}body.indoc #zout,body.indoc #zin{di
 </dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.90.4</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.91.0</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
@@ -1430,7 +1430,7 @@ async function openFile(f){if(!f)return;const many=Array.isArray(f)?f:null;if(ma
     if(restore){const saved=await inkLoad(fileId(f));if(!alive())return;if(saved)pages=saved}
     if(many)await pictures(many);
     else if(f.type.startsWith("image/"))await pictures([f]);
-    else if(f.type.startsWith("video/")||f.type.startsWith("audio/")){const m=el(f.type.startsWith("video/")?"video":"audio",{controls:true,src:media()});m.onerror=()=>viewer.append(note("เล่นไฟล์นี้ไม่ได้ ลองแปลงเป็น MP4 หรือ MP3"));viewer.append(m)}
+    else if(f.type.startsWith("video/")||f.type.startsWith("audio/")){const m=el(f.type.startsWith("video/")?"video":"audio",{controls:true,src:media()});m.onerror=()=>viewer.append(note("เล่นไฟล์นี้ไม่ได้ ลองแปลงเป็น MP4 หรือ MP3"));viewer.append(m);if(f.type.startsWith("video/")&&window.XVideo)viewer.append(XVideo.button(f))}
     else if(ext==="pdf")await pdf(f,alive);
     else if(ext==="docx")await docx(f,alive);
     else if(ext==="xlsx")await xlsx(f,alive);
@@ -3550,7 +3550,7 @@ addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(renew,30
 <script src="sheet-io.js"></script>
 <script src="photo-core.js"></script>
 <script src="photo.js"></script>
-<script src="emoji.js"></script><script src="app-extra.js"></script><script src="replay.js"></script>
+<script src="emoji.js"></script><script src="app-extra.js"></script><script src="replay.js"></script><script src="video.js"></script>
 <script>document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if(b){e.preventDefault();e.stopPropagation();xSetLang(b.dataset.lang)}},true);addEventListener("xlang",()=>{const b=document.querySelector("#lnav button[data-view].on");if(b)document.querySelector("#stitle").textContent=b.textContent.trim()});xSetLang(xLang());</script>
 </body>
 </html>
