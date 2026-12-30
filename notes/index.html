@@ -479,6 +479,13 @@ body.indoc #opts,body.onweb #opts{min-height:0;padding:0 10px;border:0}
 .phead{display:flex;align-items:center;justify-content:space-between}#pmore{display:flex;align-items:center;justify-content:center;width:40px;height:34px;min-height:34px;padding:0}#pmore svg.i{width:22px;height:22px}#pcols .swrow .sw{flex:none;width:32px;height:32px;min-width:32px;min-height:32px;padding:0;border-radius:50%}
 .swmore{flex:none;position:relative;width:36px;height:36px;border-radius:50%;background:conic-gradient(#f44,#fb0,#4c4,#0bf,#66f,#f4a,#f44);box-shadow:inset 0 0 0 3px #fff;border:1px solid var(--line);cursor:pointer}.swmore input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 #psize{display:grid!important;grid-template-columns:repeat(4,1fr);gap:6px}#psize button{display:flex;align-items:center;justify-content:center;min-height:42px;padding:0}#psize svg.i{width:26px;height:26px;stroke-width:1.4}
+#oedit{position:fixed;z-index:46;left:0;right:0;bottom:0;max-height:46vh;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -8px 30px #17213a33;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}#oedit[hidden]{display:none}
+@media(min-width:800px){#oedit{left:auto;right:10px;top:130px;bottom:10px;max-height:none;width:320px;border-radius:18px}}
+.ohead{display:flex;align-items:center;justify-content:space-between}.oclose{min-width:40px;min-height:36px}.obody{overflow:auto;overscroll-behavior:contain;min-height:0}
+.ogroup h5{margin:10px 0 5px;font-size:.8rem;color:var(--mute)}.orow{display:flex;flex-wrap:wrap;gap:6px}.orow>button{min-height:40px;padding:4px 12px}
+.oslide{display:flex;align-items:center;gap:8px;width:100%;font-size:.86rem}.oslide span{width:66px;flex:none}.oslide input{flex:1;min-width:0}.oslide output{width:34px;text-align:right;flex:none}
+.ocolor{display:flex;align-items:center;gap:6px;font-size:.86rem}.ocolor input{width:44px;height:38px;padding:2px}
+.ogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:3px;width:100%;max-height:132px;overflow:auto}.ogrid button{padding:0;min-height:42px;font-size:1.4rem;border-color:transparent}
 </style>
 </head>
 <body>
@@ -600,7 +607,8 @@ body.indoc #opts,body.onweb #opts{min-height:0;padding:0 10px;border:0}
   <button id="sound" title="เปิด/ปิดเสียง" aria-label="เปิด/ปิดเสียง" class="on"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg><span>เสียง</span></button>
   <button id="mremote" title="เชื่อม iPad" aria-label="เชื่อม iPad" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M11 18h2"/></svg><span>เชื่อม iPad</span></button>
 </div>
-<div id="selbar" hidden role="group" aria-label="จัดการสิ่งที่เลือก"><button data-sel="dup">ทำสำเนา</button><button data-sel="color">ใช้สีปัจจุบัน</button><button data-sel="lock">ล็อก</button><button data-sel="del">ลบ</button><button data-sel="done">เสร็จ</button></div>
+<div id="oedit" hidden role="dialog" aria-label="แก้ไขสิ่งที่เลือก"></div><input type="file" id="oreplace" accept="image/*" hidden>
+<div id="selbar" hidden role="group" aria-label="จัดการสิ่งที่เลือก"><button data-sel="edit">แก้ไข</button><button data-sel="dup">ทำสำเนา</button><button data-sel="color">ใช้สีปัจจุบัน</button><button data-sel="lock">ล็อก</button><button data-sel="del">ลบ</button><button data-sel="done">เสร็จ</button></div>
 <input type="file" id="imgpick" accept="image/*" hidden>
 
 <button id="show" hidden>แสดงเมนู</button>
@@ -654,7 +662,7 @@ body.indoc #opts,body.onweb #opts{min-height:0;padding:0 10px;border:0}
 </dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.77.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.78.0</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
@@ -712,7 +720,86 @@ let pages=[{s:[],r:[]}],pi=0,tool="move",color="#e5322d",live=null,rlive=null;
 const page=()=>pages[pi];
 let res=1;
 function fit(){layoutDeck();const W=cv.clientWidth,H=cv.clientHeight;if(!W)return;const d=res=Math.min(devicePixelRatio||1,Math.sqrt(12e6/(W*H||1)));cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);redraw()}
-function paint(k,c=cx){const[a]=k.pts,b=k.pts[k.pts.length-1];if(k.t==="img"){c.drawImage(k.img,a[0],a[1],b[0]-a[0],b[1]-a[1]);return}
+/* สิ่งที่วางบนกระดาน: หมุน พลิก โปร่งใส เงา (ทุกชนิด) · รูป: ครอบตัด มุมโค้ง กรอบ ปรับแสง สี ลบพื้นขาว */
+const xform=k=>!!(k.rot||k.flip||k.flipV||k.sh||k.op<1);
+const midOf=k=>{const b=rawBox(k);return[(b[0]+b[2])/2,(b[1]+b[3])/2]};
+function spinPt(q,c,deg){const r=deg*Math.PI/180,x=q[0]-c[0],y=q[1]-c[1];return[c[0]+x*Math.cos(r)-y*Math.sin(r),c[1]+x*Math.sin(r)+y*Math.cos(r)]}
+function ptsOf(k,list=k.pts){if(!k.rot&&!k.flip&&!k.flipV)return list;const c=midOf(k);return list.map(q=>spinPt([k.flip?2*c[0]-q[0]:q[0],k.flipV?2*c[1]-q[1]:q[1]],c,k.rot||0))}
+function box(k){const b=rawBox(k);if(!k.rot)return b;const c=[(b[0]+b[2])/2,(b[1]+b[3])/2],p=[[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]]].map(q=>spinPt(q,c,k.rot)),x=p.map(q=>q[0]),y=p.map(q=>q[1]);return[Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)]}
+function paint(k,c=cx){if(!xform(k))return paintRaw(k,c);const[x,y]=midOf(k);c.save();
+  if(k.op<1)c.globalAlpha=k.op;if(k.sh){c.shadowColor="#0007";c.shadowBlur=14;c.shadowOffsetY=6}
+  c.translate(x,y);if(k.rot)c.rotate(k.rot*Math.PI/180);if(k.flip||k.flipV)c.scale(k.flip?-1:1,k.flipV?-1:1);c.translate(-x,-y);paintRaw(k,c);c.restore()}
+const imgCache=new WeakMap();
+const lookKey=k=>[...(k.crop||[0,0,0,0]),k.rad||0,k.bd||0,k.bdc||"",k.br||0,k.ct||0,k.sa||0,k.fx||"",k.nobg?1:0].join();
+function styled(k){const src=k.img,key=lookKey(k);if(key==="0,0,0,0,0,0,,0,0,0,,0")return src;
+  let m=imgCache.get(src);if(!m)imgCache.set(src,m=new Map());if(m.has(key))return m.get(key);
+  const[l,t,r,b]=k.crop||[0,0,0,0],sw=Math.max(1,src.width*(1-l-r)),sh=Math.max(1,src.height*(1-t-b)),o=el("canvas",{width:Math.round(sw),height:Math.round(sh)}),g=o.getContext("2d",{willReadFrequently:true});
+  g.drawImage(src,src.width*l,src.height*t,sw,sh,0,0,o.width,o.height);
+  if(k.br||k.ct||k.sa||k.fx||k.nobg){const d=g.getImageData(0,0,o.width,o.height),a=d.data,br=(k.br||0)*2.55,ct=1+(k.ct||0)/100,sa=1+(k.sa||0)/100;
+    for(let i=0;i<a.length;i+=4){let R=a[i],G=a[i+1],B=a[i+2];
+      if(k.nobg&&R>232&&G>232&&B>232){a[i+3]=0;continue}
+      if(k.fx==="gray")R=G=B=.3*R+.59*G+.11*B;else if(k.fx==="sepia"){const y=.3*R+.59*G+.11*B;R=y+45;G=y+20;B=y-20}else if(k.fx==="invert"){R=255-R;G=255-G;B=255-B}else if(k.fx==="warm"){R+=25;B-=20}else if(k.fx==="cool"){R-=20;B+=25}else if(k.fx==="bw"){R=G=B=.3*R+.59*G+.11*B>128?255:0}
+      const y=.3*R+.59*G+.11*B;a[i]=(y+(R-y)*sa-128)*ct+128+br;a[i+1]=(y+(G-y)*sa-128)*ct+128+br;a[i+2]=(y+(B-y)*sa-128)*ct+128+br}
+    g.putImageData(d,0,0)}
+  const rad=(k.rad||0)/100*Math.min(o.width,o.height),path=(n=0)=>{const x=n,y=n,w=o.width-2*n,h=o.height-2*n,q=Math.max(0,Math.min(rad-n,w/2,h/2));g.beginPath();g.moveTo(x+q,y);g.arcTo(x+w,y,x+w,y+h,q);g.arcTo(x+w,y+h,x,y+h,q);g.arcTo(x,y+h,x,y,q);g.arcTo(x,y,x+w,y,q);g.closePath()};
+  if(rad){g.globalCompositeOperation="destination-in";path();g.fill();g.globalCompositeOperation="source-over"}
+  if(k.bd){const w=k.bd/100*Math.min(o.width,o.height);g.strokeStyle=k.bdc||"#ffffff";g.lineWidth=w;path(w/2);g.stroke()}
+  if(m.size>5)m.delete(m.keys().next().value);m.set(key,o);return o}
+/* แผงแก้ไขตามชนิด */
+let objEditing=false;
+const objKind=k=>k.t==="img"?"img":k.t==="text"?(/^[\p{Extended_Pictographic}\p{Emoji_Component}\s]+$/u.test(k.text)&&/\p{Extended_Pictographic}/u.test(k.text)?"emoji":"text"):["rect","oval"].includes(k.t)?"shape":"line";
+const KINDS={img:"รูปภาพ",emoji:"อิโมจิ",text:"ข้อความ",shape:"รูปร่าง",line:"เส้น",mix:"หลายรายการ"};
+const EMOJI="⭐ 🌟 ✨ 🏆 🥇 🥈 🥉 🎖️ 👍 👏 🙌 💪 👌 ✌️ 🤝 👀 😀 😄 😊 😍 🥰 😎 🤩 🥳 🤔 😮 😢 😴 ❤️ 🧡 💛 💚 💙 💜 ✅ ❌ ❓ ❗ ⚠️ 💯 🔥 💡 📌 📍 ✏️ 📝 📚 📖 🎯 🎉 🎊 🎁 🎈 🎵 🔔 ⏰ 🌈 ☀️ 🌙 🌸 🌻 🍎 🍌 🐶 🐱 🐘 🐰 🐢 🦋 🐝 🚀 🚗 🏫 ⚽ 🏀 ➡️ ⬅️ ⬆️ ⬇️".split(" ");
+/* แก้ในตำแหน่งเดิม (ไม่สลับลำดับชั้น) ลากแถบเลื่อนหนึ่งครั้ง = ย้อนกลับหนึ่งขั้น */
+function editSel(fn){const p=page();if(!objEditing){commit(p.s.slice());objEditing=true}
+  const map=new Map(sel.items.map(k=>[k,k.lock?k:fn(k)]));p.s=p.s.map(k=>map.get(k)||k);sel.items=sel.items.map(k=>map.get(k));redraw();inkSoon()}
+const editEnd=()=>{objEditing=false};
+function editNow(fn){editSel(fn);editEnd();drawEdit()}
+function moveBy(k,dx,dy){return{...k,pts:k.pts.map(q=>[q[0]+dx,q[1]+dy])}}
+function rotateSel(deg,g){return k=>{const c=midOf(k),n=spinPt(c,g,deg);return{...moveBy(k,n[0]-c[0],n[1]-c[1]),rot:(((k.rot||0)+deg)%360+360)%360}}}
+const groupMid=items=>{const b=items.map(box);return[(Math.min(...b.map(x=>x[0]))+Math.max(...b.map(x=>x[2])))/2,(Math.min(...b.map(x=>x[1]))+Math.max(...b.map(x=>x[3])))/2]};
+function scaleItem(k,c,f){const w=k.t==="text"?((k.w*4+20)*f-20)/4:k.w*f;return{...k,w,pts:k.pts.map(q=>[c[0]+(q[0]-c[0])*f,c[1]+(q[1]-c[1])*f])}}
+function zorder(dir){const p=page(),set=new Set(sel.items);let list=p.s.slice();
+  if(dir==="front")list=[...list.filter(k=>!set.has(k)),...sel.items];
+  else if(dir==="back")list=[...sel.items,...list.filter(k=>!set.has(k))];
+  else{const step=dir==="up"?1:-1,ids=[...list.keys()].filter(i=>set.has(list[i]));if(step>0)ids.reverse();for(const i of ids){const j=i+step;if(j>=0&&j<list.length&&!set.has(list[j]))[list[i],list[j]]=[list[j],list[i]]}}
+  commit(list);redraw()}
+function closeEdit(){$("#oedit").hidden=true;editEnd()}
+function drawEdit(){const box_=$("#oedit");if(box_.hidden)return;if(!sel||!sel.items.length||sel.pg!==page())return closeEdit();
+  const items=sel.items,kinds=new Set(items.map(objKind)),kind=kinds.size===1?[...kinds][0]:"mix",k=items[0],keep=box_.querySelector(".obody"),top=keep?keep.scrollTop:0;
+  const btn=(label,go,on)=>el("button",{type:"button",textContent:label,className:on?"on":"",onclick:go});
+  const row=(title,...c)=>el("div",{className:"ogroup"},el("h5",{textContent:title}),el("div",{className:"orow"},...c));
+  const slide=(label,min,max,value,fn)=>{const out=el("output",{textContent:Math.round(value)}),i=el("input",{type:"range",min,max,value,ariaLabel:label,oninput:()=>{out.textContent=i.value;editSel(fn(+i.value))},onchange:editEnd});return el("label",{className:"oslide"},el("span",{textContent:label}),i,out)};
+  const colour=(label,value,fn)=>el("label",{className:"ocolor"},el("input",{type:"color",value:/^#[0-9a-f]{6}$/i.test(value)?value:"#000000",ariaLabel:label,oninput:e=>editSel(fn(e.target.value)),onchange:editEnd}),el("span",{textContent:label}));
+  const parts=[];
+  if(kind==="img"){const crop=k.crop||[0,0,0,0];
+    /* ครอบตัดแบบไม่ทำลายต้นฉบับ: กรอบบนกระดานหดตามส่วนที่ตัด */
+    const cut=(side,v)=>s=>{const c0=s.crop||[0,0,0,0],c=c0.slice();c[side]=Math.min(v/100,.9-c0[(side+2)%4]);const[a,b]=[s.pts[0],s.pts[1]],W=(b[0]-a[0])/(1-c0[0]-c0[2]),H=(b[1]-a[1])/(1-c0[1]-c0[3]),x=a[0]-W*c0[0],y=a[1]-H*c0[1];return{...s,crop:c,pts:[[x+W*c[0],y+H*c[1]],[x+W*(1-c[2]),y+H*(1-c[3])]]}};
+    const stretch=(axis,v)=>s=>{const a=s.pts[0].slice(),b=s.pts[1].slice(),m=(a[axis]+b[axis])/2,full=s["base"+axis]||b[axis]-a[axis],size=full*v/100;a[axis]=m-size/2;b[axis]=m+size/2;return{...s,["base"+axis]:full,pts:[a,b]}};
+    const pc=axis=>100*(k.pts[1][axis]-k.pts[0][axis])/(k["base"+axis]||k.pts[1][axis]-k.pts[0][axis]);
+    parts.push(row("ฟิลเตอร์",...[["","ปกติ"],["gray","ขาวเทา"],["bw","ขาวดำ"],["sepia","ซีเปีย"],["warm","โทนอุ่น"],["cool","โทนเย็น"],["invert","กลับสี"]].map(([v,n])=>btn(n,()=>editNow(s=>({...s,fx:v})),(k.fx||"")===v))),
+      row("ปรับภาพ",slide("สว่าง",-60,60,k.br||0,v=>s=>({...s,br:v})),slide("คมชัด",-60,60,k.ct||0,v=>s=>({...s,ct:v})),slide("ความสด",-100,100,k.sa||0,v=>s=>({...s,sa:v})),btn("ลบพื้นขาว",()=>editNow(s=>({...s,nobg:!k.nobg})),k.nobg)),
+      row("ครอบตัด (%)",...[["ซ้าย",0],["บน",1],["ขวา",2],["ล่าง",3]].map(([n,i])=>slide(n,0,80,crop[i]*100,v=>cut(i,v)))),
+      row("สัดส่วน (%)",slide("กว้าง",20,300,pc(0),v=>stretch(0,v)),slide("สูง",20,300,pc(1),v=>stretch(1,v))),
+      row("กรอบและมุม",slide("มุมโค้ง",0,50,k.rad||0,v=>s=>({...s,rad:v})),slide("หนากรอบ",0,15,k.bd||0,v=>s=>({...s,bd:v})),colour("สีกรอบ",k.bdc||"#ffffff",v=>s=>({...s,bdc:v,bd:s.bd||4}))),
+      row("ไฟล์",btn("เปลี่ยนรูป",()=>$("#oreplace").click()),btn("บันทึกรูป",()=>styled(k).toBlob(b=>download("x-stage-image.png",b))),btn("คืนค่าเดิม",()=>editNow(s=>{const c=s.crop||[0,0,0,0],a=s.pts[0],b=s.pts[1],W=(b[0]-a[0])/(1-c[0]-c[2]),H=(W*s.img.height)/s.img.width,x=a[0]-W*c[0],y=a[1];return{t:"img",img:s.img,c:s.c,w:1,pts:[[x,y],[x+W,y+H]]}}))))}
+  if(kind==="emoji")parts.push(row("เปลี่ยนอิโมจิ",el("div",{className:"ogrid"},...EMOJI.map(x=>btn(x,()=>editNow(s=>({...s,text:x})),k.text===x))),btn("พิมพ์อิโมจิอื่น",()=>askText(t=>editNow(s=>({...s,text:t})),k.text))));
+  if(kind==="text")parts.push(row("ข้อความ",btn("แก้ข้อความ",()=>askText(t=>editNow(s=>({...s,text:t})),k.text)),colour("สีตัวอักษร",k.c,v=>s=>({...s,c:v}))));
+  if(kind==="shape"||kind==="line")parts.push(row("เส้นและสี",colour("สีเส้น",k.c,v=>s=>({...s,c:v})),slide("ความหนา",1,40,k.w,v=>s=>({...s,w:v})),...(kind==="shape"?[btn("เติมสี",()=>editNow(s=>({...s,fill:k.fill?"":(s.fill||s.c)})),!!k.fill),colour("สีพื้น",k.fill||k.c,v=>s=>({...s,fill:v}))]:[])));
+  if(kind==="emoji"||kind==="text"){const f=k.w*4+20;parts.push(row("ขนาด",slide("ขนาด",16,600,f,v=>s=>scaleItem(s,midOf(s),v/(s.w*4+20)))))}
+  else parts.push(row("ขนาด",btn("เล็กลง",()=>editNow(s=>scaleItem(s,midOf(s),1/1.2))),btn("ใหญ่ขึ้น",()=>editNow(s=>scaleItem(s,midOf(s),1.2)))));
+  const spin=d=>{const g=groupMid(sel.items);editNow(rotateSel(d,g))};
+  parts.push(row("หมุนและพลิก",btn("↺ 90°",()=>spin(-90)),btn("↻ 90°",()=>spin(90)),btn("พลิกซ้ายขวา",()=>editNow(s=>({...s,flip:!s.flip,rot:(360-(s.rot||0))%360}))),btn("พลิกบนล่าง",()=>editNow(s=>({...s,flipV:!s.flipV,rot:(360-(s.rot||0))%360}))),
+      ...(items.length===1?[slide("องศา",0,359,k.rot||0,v=>s=>({...s,rot:v}))]:[])),
+    row("ความทึบและเงา",slide("ความทึบ",10,100,(k.op??1)*100,v=>s=>({...s,op:v/100})),btn("เงา",()=>editNow(s=>({...s,sh:!k.sh})),k.sh)),
+    row("ลำดับชั้น",btn("หน้าสุด",()=>zorder("front")),btn("ขึ้นหน้า",()=>zorder("up")),btn("ลงหลัง",()=>zorder("down")),btn("หลังสุด",()=>zorder("back"))));
+  const body=el("div",{className:"obody"},...parts);
+  box_.replaceChildren(el("div",{className:"ohead"},el("b",{textContent:"แก้ไข"+KINDS[kind]}),el("button",{type:"button",className:"oclose",textContent:"✕",ariaLabel:"ปิด",onclick:()=>{closeEdit();selBar()}})),body);body.scrollTop=top}
+function openEdit(){$("#oedit").hidden=false;$("#selbar").hidden=true;drawEdit()}
+$("#oreplace").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f||!sel)return;const url=URL.createObjectURL(f),im=new Image();im.src=url;try{await im.decode()}catch(x){return alert("เปิดรูปนี้ไม่ได้")}
+  const q=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),o=el("canvas",{width:Math.round(im.naturalWidth*q),height:Math.round(im.naturalHeight*q)});o.getContext("2d").drawImage(im,0,0,o.width,o.height);URL.revokeObjectURL(url);
+  editNow(s=>{const a=s.pts[0],b=s.pts[1],W=b[0]-a[0],H=W*o.height/o.width,y=(a[1]+b[1]-H)/2;return{...s,img:o,crop:undefined,base0:0,base1:0,pts:[[a[0],y],[b[0],y+H]]}})};
+function paintRaw(k,c){const[a]=k.pts,b=k.pts[k.pts.length-1];if(k.t==="img"){c.drawImage(styled(k),a[0],a[1],b[0]-a[0],b[1]-a[1]);return}
   if(k.t==="tape"){paintTape(k,c,a,b);return}c.save();c.lineCap=c.lineJoin="round";c.strokeStyle=c.fillStyle=k.c;c.lineWidth=k.w;
   if(k.t==="hi"){c.globalAlpha=.35;c.lineWidth=k.w*4}
   if(k.t==="erase"){c.globalCompositeOperation="destination-out";c.lineWidth=k.w*5}
@@ -722,12 +809,13 @@ function paint(k,c=cx){const[a]=k.pts,b=k.pts[k.pts.length-1];if(k.t==="img"){c.
     else if(k.t==="oval")c.ellipse((a[0]+b[0])/2,(a[1]+b[1])/2,Math.abs(b[0]-a[0])/2,Math.abs(b[1]-a[1])/2,0,0,7);
     else if(k.t==="line"){c.moveTo(...a);c.lineTo(...b)}
     else{c.moveTo(...a);for(let i=1;i<k.pts.length-1;i++){const p=k.pts[i],q=k.pts[i+1];c.quadraticCurveTo(p[0],p[1],(p[0]+q[0])/2,(p[1]+q[1])/2)}c.lineTo(...b)}
+    if(k.fill&&(k.t==="rect"||k.t==="oval")){c.fillStyle=k.fill;c.fill()}
     c.stroke()}
   c.restore()}
 const scrolled=()=>!$("#typing").hidden?[$("#typing").scrollLeft-$("#page").offsetLeft,$("#typing").scrollTop-12]:$("#viewer").hidden?[0,0]:[$("#viewer").scrollLeft,$("#viewer").scrollTop];
 /* เส้นที่เขียนเสร็จแล้วเก็บเป็นภาพไว้ ระหว่างลากจึงวาดใหม่เฉพาะเส้นล่าสุด เขียนได้ลื่นแม้มีเส้นบนกระดานมาก */
 const done=document.createElement("canvas"),dx=done.getContext("2d");let doneKey=[];
-function redraw(){const[sx,sy]=scrolled(),list=page().s,d=res,key=[page(),list.length,list[list.length-1],sx,sy,cv.width,cv.height,d];
+function redraw(){const[sx,sy]=scrolled(),list=page().s,d=res,key=[page(),list,list.length,list[list.length-1],sx,sy,cv.width,cv.height,d];
   if(key.some((v,i)=>v!==doneKey[i])){doneKey=key;done.width=cv.width||1;done.height=cv.height||1;dx.setTransform(d,0,0,d,0,0);dx.translate(-sx,-sy);list.forEach(k=>paint(k,dx))}
   cx.save();cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);if(cv.width&&cv.height)cx.drawImage(done,0,0);cx.restore();
   cx.save();cx.translate(-sx,-sy);if(live)paint(live);if(rlive)paint(rlive);overlay(cx);cx.restore();$("#pno").textContent=(pi+1)+"/"+pages.length}
@@ -792,21 +880,22 @@ function shapeOf(pts){if(pts.length<6)return null;const a=pts[0],b=pts[pts.lengt
       eo+=(Math.abs(Math.hypot((x-cx0)/rx,(y-cy0)/ry)-1)-er*0)*Math.min(rx,ry);er+=Math.min(x-x0,x1-x,y-y0,y1-y)}}
   const t=er<eo?"rect":"oval";return[t,[x0,y0],[x1,y1]]}
 /* ขอบเขตของแต่ละสิ่งบนกระดาน */
-function box(k){if(k.t==="text"){const f=k.w*4+20;cx.save();cx.font=`700 ${f}px Sarabun,Tahoma,sans-serif`;const W=cx.measureText(k.text).width;cx.restore();const[x,y]=k.pts[0];return[x,y-f,x+W,y+f*.3]}
+function rawBox(k){if(k.t==="text"){const f=k.w*4+20;cx.save();cx.font=`700 ${f}px Sarabun,Tahoma,sans-serif`;const W=cx.measureText(k.text).width;cx.restore();const[x,y]=k.pts[0];return[x,y-f,x+W,y+f*.3]}
   const xs=k.pts.map(p=>p[0]),ys=k.pts.map(p=>p[1]);return[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]}
 const inBox=(p,b)=>p[0]>=b[0]&&p[0]<=b[2]&&p[1]>=b[1]&&p[1]<=b[3];
 const inPoly=(p,poly)=>{let hit=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])hit=!hit}return hit};
 function caught(k,poly){const b=box(k),mid=[(b[0]+b[2])/2,(b[1]+b[3])/2];
   if(["rect","oval","tape","img","text"].includes(k.t))return inPoly(mid,poly);
-  const pts=k.t==="line"?[k.pts[0],mid,k.pts[k.pts.length-1]]:k.pts;return pts.filter(p=>inPoly(p,poly)).length*2>pts.length}
+  const pts=ptsOf(k,k.t==="line"?[k.pts[0],midOf(k),k.pts[k.pts.length-1]]:k.pts);return pts.filter(p=>inPoly(p,poly)).length*2>pts.length}
 /* บ่วงเลือก */
 let sel=null;
 const selBox=()=>{const bs=sel.items.map(box);return[Math.min(...bs.map(b=>b[0]))-8,Math.min(...bs.map(b=>b[1]))-8,Math.max(...bs.map(b=>b[2]))+8,Math.max(...bs.map(b=>b[3]))+8]};
 const locked=()=>sel.items.every(k=>k.lock);
-function unpick(){sel=null;$("#selbar").hidden=true}
-function selBar(){const bar=$("#selbar");if(!sel||sel.pg!==page()||cv.hidden){bar.hidden=true;return}
+function unpick(){sel=null;$("#selbar").hidden=true;closeEdit()}
+function selBar(){const bar=$("#selbar");if(!sel||sel.pg!==page()||cv.hidden){bar.hidden=true;closeEdit();return}
+  if(!$("#oedit").hidden){bar.hidden=true;return drawEdit()}
   bar.hidden=false;bar.querySelector('[data-sel="lock"]').textContent=locked()?"ปลดล็อก":"ล็อก";
-  ["dup","color","del"].forEach(n=>bar.querySelector(`[data-sel="${n}"]`).disabled=locked());
+  ["edit","dup","color","del"].forEach(n=>bar.querySelector(`[data-sel="${n}"]`).disabled=locked());
   const b=selBox(),r=cv.getBoundingClientRect(),[sx,sy]=scrolled();
   let x=r.left+((b[0]+b[2])/2-sx)*Z-bar.offsetWidth/2,y=r.top+(b[1]-sy)*Z-bar.offsetHeight-12;
   if(y<r.top+4)y=r.top+(b[3]-sy)*Z+12;
@@ -816,14 +905,17 @@ function replace(next,save){const map=new Map(sel.items.map((k,i)=>[k,next[i]]))
   if(save)commit(list);else page().s=list;sel.items=next;redraw();selBar()}
 function lassoDown(e,p){e.preventDefault();cv.setPointerCapture(e.pointerId);
   if(sel&&sel.pg===page()){const b=selBox(),near=Math.hypot(p[0]-b[2],p[1]-b[3])<26/Z;
-    if(near||inBox(p,b)){if(locked())return;const move=sel.items.filter(k=>!k.lock);sel.items=move;
-      live={t:"drag",id:e.pointerId,pts:[p],from:move,b,size:near,moved:false};$("#selbar").hidden=true;return}}
+    const spin=Math.hypot(p[0]-b[0],p[1]-b[3])<26/Z;
+    if(near||spin||inBox(p,b)){if(locked())return;const move=sel.items.filter(k=>!k.lock);sel.items=move;
+      live={t:"drag",id:e.pointerId,pts:[p],from:move,b,size:near,spin,moved:false};$("#selbar").hidden=true;return}}
   unpick();live={t:"lasso",id:e.pointerId,pts:[p]};redraw()}
 cv.addEventListener("pointermove",e=>{if(!live||live.t!=="drag"||e.pointerId!==live.id)return;const p=pos(e),a=live.pts[0],b=live.b;
   if(!live.moved){if(Math.hypot(p[0]-a[0],p[1]-a[1])<3)return;replace(live.from,true);live.moved=true}
-  const k=live.size?Math.max(.2,Math.hypot(p[0]-b[0],p[1]-b[1])/Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1]))):1,
-    m=live.size?q=>[b[0]+(q[0]-b[0])*k,b[1]+(q[1]-b[1])*k]:q=>[q[0]+p[0]-a[0],q[1]+p[1]-a[1]];
-  replace(live.from.map(s=>({...s,pts:s.pts.map(m),w:s.w*(live.size?k:1)})),false);$("#selbar").hidden=true});
+  if(live.spin){const g=[(b[0]+b[2])/2,(b[1]+b[3])/2],at=q=>Math.atan2(q[1]-g[1],q[0]-g[0])*180/Math.PI;let d=at(p)-at(a);const one=live.from.length===1?(live.from[0].rot||0):0,near=Math.round((one+d)/45)*45;if(Math.abs(one+d-near)<5)d=near-one;
+    replace(live.from.map(rotateSel(d,g)),false)}
+  else if(live.size){const f=Math.max(.2,Math.hypot(p[0]-b[0],p[1]-b[1])/Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1])));replace(live.from.map(x=>scaleItem(x,[b[0],b[1]],f)),false)}
+  else replace(live.from.map(x=>moveBy(x,p[0]-a[0],p[1]-a[1])),false);
+  $("#selbar").hidden=true});
 function lassoUp(){const g=live;live=null;
   if(g.t==="drag"){inkSoon();redraw();return selBar()}
   if(g.pts.length<3){const p=g.pts[0],hit=[...page().s].reverse().find(k=>k.t!=="erase"&&inBox(p,box(k)));return void choose(hit?[hit]:[])}
@@ -834,9 +926,10 @@ function overlay(c){if(sel&&sel.pg!==page())unpick();
     const last=beam[beam.length-1];c.globalAlpha=Math.max(0,1-(now-last.t)/900);c.fillStyle="#ff1744";c.beginPath();c.arc(...last.p,7/Z,0,7);c.fill();c.restore()}
   if(live&&live.t==="lasso"&&live.pts.length>1){c.save();c.setLineDash([7,6]);c.lineWidth=2/Z;c.strokeStyle="#4f46e5";c.beginPath();c.moveTo(...live.pts[0]);live.pts.forEach(p=>c.lineTo(...p));c.stroke();c.restore()}
   if(sel&&sel.pg===page()&&sel.items.length){const b=selBox();c.save();c.setLineDash([6,5]);c.lineWidth=2/Z;c.strokeStyle="#4f46e5";c.strokeRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);
-    if(!locked()){c.setLineDash([]);c.fillStyle="#fff";c.beginPath();c.arc(b[2],b[3],9/Z,0,7);c.fill();c.stroke()}c.restore()}}
+    if(!locked()){c.setLineDash([]);c.fillStyle="#fff";c.beginPath();c.arc(b[2],b[3],9/Z,0,7);c.fill();c.stroke();c.beginPath();c.arc(b[0],b[3],11/Z,0,7);c.fill();c.stroke();c.fillStyle="#4f46e5";c.font=`${15/Z}px sans-serif`;c.textAlign="center";c.textBaseline="middle";c.fillText("↻",b[0],b[3])}c.restore()}}
 $("#selbar").onclick=e=>{const b=e.target.closest("[data-sel]");if(!b||!sel)return;const a=b.dataset.sel,items=sel.items;
   if(a==="done"){unpick();return redraw()}
+  if(a==="edit")return openEdit();
   if(a==="del"){commit(page().s.filter(k=>!items.includes(k)));unpick();return redraw()}
   if(a==="dup"){const copy=items.map(k=>({...k,lock:false,pts:k.pts.map(p=>[p[0]+28,p[1]+28])}));commit([...page().s,...copy]);sel={pg:page(),items:copy}}
   else if(a==="color")return replace(items.map(k=>k.t==="erase"||k.t==="img"?k:{...k,c:color}),true);
