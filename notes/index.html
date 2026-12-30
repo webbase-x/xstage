@@ -710,7 +710,7 @@ body.indoc #stzoom{display:block;width:120px}body.indoc #zout,body.indoc #zin{di
 </dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.86.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.87.0</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
@@ -1006,7 +1006,7 @@ function wRecord(){clearTimeout(wHT);wHT=0;if($("#typing").hidden)return;const h
 const caretAt=()=>{const g=getSelection();if(!g.rangeCount||!inPage(g.anchorNode))return null;const r=document.createRange();r.selectNodeContents(wpage());r.setEnd(g.anchorNode,g.anchorOffset);return r.toString().length};
 function caretTo(n){if(n===null)return;const w=document.createTreeWalker(wpage(),NodeFilter.SHOW_TEXT);let t,last=null;while((t=w.nextNode())){last=t;if(n<=t.length)break;n-=t.length}if(!last)return;const r=document.createRange();r.setStart(last,Math.min(n,last.length));r.collapse(true);const g=getSelection();g.removeAllRanges();g.addRange(r);wRange=r.cloneRange()}
 function wGo(d){if($("#typing").hidden||wpage().classList.contains("wait"))return;wRecord();const i=wH.i+d;if(i<0||i>=wH.list.length)return;wH.i=i;const at=caretAt();wClose();wpage().innerHTML=wH.list[i];wpage().focus({preventScroll:true});caretTo(at);docChanged();clearTimeout(wHT);wHT=0}
-for(const[q,d]of[["#undo",-1],["#redo",1]])$(q).addEventListener("click",e=>{if($("#typing").hidden)return;e.stopImmediatePropagation();wGo(d)},true);
+for(const[q,d]of[["#undo",-1],["#redo",1]])$(q).addEventListener("click",e=>{if($("#typing").hidden||tool!=="move"&&tool!=="lasso")return;e.stopImmediatePropagation();wGo(d)},true);
 $("#wbar").addEventListener("click",e=>{const b=e.target.closest('[data-cmd="undo"],[data-cmd="redo"]');if(!b)return;e.stopImmediatePropagation();wGo(b.dataset.cmd==="undo"?-1:1)},true);
 $("#page").addEventListener("beforeinput",e=>{if(e.inputType==="historyUndo"||e.inputType==="historyRedo"){e.preventDefault();wGo(e.inputType==="historyUndo"?-1:1)}});
 $("#page").addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey))return;const k=e.key.toLowerCase(),go={z:()=>wGo(e.shiftKey?1:-1),y:()=>wGo(1),f:()=>wfind(),h:()=>wfind(),k:()=>wlinkForm(),p:()=>wprint(),enter:()=>wbreak(),l:()=>wcmd("justifyLeft"),e:()=>wcmd("justifyCenter"),r:()=>wcmd("justifyRight"),j:()=>wcmd("justifyFull")}[k];if(go){e.preventDefault();e.stopPropagation();go()}});
@@ -1265,7 +1265,7 @@ function framed(v){let u;try{u=new URL(v)}catch(e){return v}
     const post=/\/posts\/|^\/(permalink|story|photo)(\.php)?\/?$|^\/share\/p\//.test(path);
     return video||post?`https://www.facebook.com/plugins/${video?"video":"post"}.php?autoplay=${video}&show_text=${!video}&href=${encodeURIComponent(v)}`:null}
   return v}
-function open(v){const fromFile=!viewer.hidden&&!replay;if(fromFile)inkFlush();visitTrail({v});if(fromFile){pages=[{s:[],r:[]}];pi=0}freshPage=true;closeFile();setZoom(1);const web=$("#web"),board=!v.startsWith("http");web.hidden=board;$("#bg").hidden=!board;if(board){current="";web.src="about:blank"}
+function open(v){const fromFile=(!viewer.hidden||!!trail[ti]?.doc)&&!replay;if(fromFile)inkFlush();visitTrail({v});if(fromFile){pages=[{s:[],r:[]}];pi=0}freshPage=true;closeFile();setZoom(1);const web=$("#web"),board=!v.startsWith("http");web.hidden=board;$("#bg").hidden=!board;if(board){current="";web.src="about:blank"}
   if(!board){current=v;const src=APP?v:framed(v);setTool("move");
     if(src)web.src=src;else{web.src="about:blank";if(confirm("เว็บนี้ไม่ยอมให้แสดงในกรอบ (Facebook และ YouTube ใช้ได้เฉพาะลิงก์โพสต์หรือวิดีโอ) เปิดในแท็บใหม่ไหม"))window.open(v,"_blank","noopener")}}else{current="";setTool("pen");setColor(v==="green"?"#ffffff":"#111111")}
   if(!board&&!APP&&!replay)log(pageTitle(v),v);if(fromFile)redraw();navRender()}
@@ -1396,7 +1396,7 @@ async function pdf(f,alive){await lib("pdf.worker");await lib("pdf");
       return{node:c,ratio:base.width/base.height,paint:()=>draw(pg,c,Math.min(2400,Math.max(viewer.clientWidth,800)*Math.min(2,devicePixelRatio||1)))}},
     async(n,b)=>draw(await doc.getPage(n+1),b.firstChild,200),[],[])}
 async function pictures(files){const urls=files.map(f=>URL.createObjectURL(f));
-  await startDeck(files.length,n=>new Promise((ok,no)=>{const im=el("img",{src:urls[n],alt:files[n].name,draggable:false});im.onload=()=>ok({node:im,ratio:im.naturalWidth/im.naturalHeight||1});im.onerror=()=>ok({node:note("เปิดรูปนี้ไม่ได้: "+files[n].name),ratio:4/3})}),
+  await startDeck(files.length,n=>new Promise(async(ok,no)=>{const im=el("img",{src:window.xpSrc?await xpSrc(files[n],urls[n]):urls[n],alt:files[n].name,draggable:false});im.onload=()=>ok({node:im,ratio:im.naturalWidth/im.naturalHeight||1});im.onerror=()=>ok({node:note("เปิดรูปนี้ไม่ได้: "+files[n].name),ratio:4/3})}),
     async(n,b)=>{b.firstChild.replaceWith(el("img",{src:urls[n],alt:"",draggable:false}))},urls,files.map(f=>f.name))}
 async function docx(f,alive){await lib("jszip");await lib("docx-preview");const fr=frame("allow-same-origin");viewer.append(fr);
   await new Promise(r=>setTimeout(r,50));const d=fr.contentDocument;if(!alive())return;
@@ -2384,8 +2384,8 @@ async function docShow(x){const n=++wLoad,p=wpage();await docFlush();const rec=a
 let toolsWas=null;
 function toolsShow(v){$("#tools").hidden=$("#opts").hidden=!v;$("#tLeft").classList.toggle("on",v)}
 function typer(){const t=$("#typing"),x=$("#viewer").hidden&&$("#web").hidden&&pi===0?textDoc():null;
-  t.hidden=$("#wbar").hidden=!x;if(!x){wClose();document.body.classList.remove("indoc");if(toolsWas!==null){toolsShow(toolsWas);toolsWas=null}if(wShown){wShown="";docFlush()}$('[data-tool="text"]').classList.toggle("on",tool==="text");return}
-  if(wShown!==x.fid){if(toolsWas===null)toolsWas=!$("#tools").hidden;toolsShow(false);document.body.classList.add("indoc");wShown=x.fid;wRange=null;wClose();wpage().replaceChildren();setTool("move");t.scrollTop=0;docShow(x)}}
+  t.hidden=$("#wbar").hidden=!x;if(!x){wClose();document.body.classList.remove("indoc");if(wShown){wShown="";docFlush()}$('[data-tool="text"]').classList.toggle("on",tool==="text");return}
+  if(wShown!==x.fid){document.body.classList.add("indoc");wShown=x.fid;wRange=null;wClose();wpage().replaceChildren();setTool("move");t.scrollTop=0;docShow(x)}}
 function wcount(){const t=wpage().innerText;let n=0;try{for(const s of new Intl.Segmenter("th",{granularity:"word"}).segment(t))if(s.isWordLike)n++}catch(e){n=(t.match(/\S+/g)||[]).length}$("#wcount").textContent=n+" คำ"}
 /* คำสั่งจัดรูปแบบ ต้องคืนตำแหน่งเคอร์เซอร์ก่อน เพราะเมนูเลือกจะแย่งโฟกัส */
 const inPage=n=>!!n&&wpage().contains(n);
@@ -3437,7 +3437,7 @@ async function syncRun(){
   /* รอบสอง: ไฟล์ต้นฉบับและลายเส้นของเอกสารที่ยังอยู่ */
   const owners=new Set([...(N.lib||[]).filter(x=>!x.kind).map(x=>x.fid),...N.fav.filter(x=>x.fid).map(x=>x.fid)]);
   /* สมุดโน้ต สมุดบันทึก และเอกสารข้อความ ไม่มีไฟล์ต้นฉบับ แต่มีลายเส้นที่ต้องซิงก์ */
-  const inkOwners=new Set([...owners,...(N.lib||[]).filter(x=>["note","white","text"].includes(x.kind)).map(x=>x.fid),...(N.lib||[]).filter(x=>x.kind==="text"||x.kind==="sheet").map(x=>"doc:"+x.fid)]);
+  const inkOwners=new Set([...owners,...(N.lib||[]).filter(x=>["note","white","text","sheet"].includes(x.kind)).map(x=>x.fid),...(N.lib||[]).filter(x=>x.kind==="text"||x.kind==="sheet").map(x=>"doc:"+x.fid)]);
   const stored=new Set(await fstore("readonly",st=>st.getAllKeys()));
   for(const id of owners)await each("file:"+id,async()=>{const k="file:"+id,r=remote.get(k),here=stored.has(id);
     if(here){if(r&&r.h!==null){set(k,"1");return}const rec=await fstore("readonly",st=>st.get(id));if(stSize(rec)>FMAX)return;

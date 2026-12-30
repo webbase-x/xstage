@@ -13,7 +13,11 @@ css.textContent = `
 #rule button{position:absolute;top:50%;transform:translate(-50%,-50%);min-width:46px;min-height:36px;padding:0 8px;border-radius:999px;border:1px solid #8a7a2a;background:#fff;color:#4a4010;box-shadow:none;font-size:14px}
 #rule [data-r=rot]{left:calc(50% + 120px);cursor:alias;touch-action:none;width:46px;height:46px;font-size:20px}#rule [data-r=ang]{left:50%;min-width:64px}#rule [data-r=off]{left:calc(50% - 120px)}
 #truler.on{background:#fff!important;color:var(--brand)!important}
-body.insheet #stage,body.insheet #tools,body.insheet #opts,body.insheet #thumbs,body.insheet #tthumbs,body.insheet #pmenu,body.insheet #zoombar{display:none!important}
+/* ตาราง: กระดานเขียนใสวางทับ ใช้แถบขีดเขียนเดียวกับงานอื่น (เครื่องมือ “เลื่อน/กด” = ใช้ตาราง) */
+body.insheet #center>#stage{position:absolute;inset:0;z-index:5;background:transparent;overflow:hidden;pointer-events:none;margin:0}
+body.insheet #stage #bg,body.insheet #stage #web,body.insheet #stage #viewer,body.insheet #stage #typing{display:none!important}
+body.insheet #stage #cv{pointer-events:auto}body.insheet #stage #cv.pass{pointer-events:none}
+body.insheet #thumbs,body.insheet #tthumbs,body.insheet #pmenu,body.insheet #zoombar{display:none!important}
 #xsheet{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:#fff;color:#201f1e;position:relative;font-size:13px}
 #xsheet[hidden],#xsheet [hidden]{display:none!important}
 #xsheet button,#xsheet select,#xsheet input{font:inherit;color:inherit}
@@ -503,8 +507,66 @@ XPhoto.mount({
   dialog: wform, alert: walert, confirm: wconfirm, menu: (key, items, a) => wmenuAt(key, items, a), closeMenu: () => wdropClose(),
   toast: t => XPhoto.toast(t),
   annotate: fid => libOpen0(photoList().find(x => x.fid === fid)),
-  closed: () => { if (view === "image") view = "docs"; if (!$("#lib").hidden) libRender() },
+  closed: () => photoBack(),
 });
-$("#lnav").addEventListener("click", e => { if (e.target.closest('[data-view="image"]')) XPhoto.open() });
-const libOpen1 = libOpen; libOpen = x => !x.kind && mediaType(x) === "image" ? XPhoto.open(x.fid) : libOpen1(x);
+
+/* ---------- รูปภาพเปิดในหน้าจดโน้ตเหมือนงานอื่น มีแถบรูปภาพสำหรับจัดการ ปรับแสง แก้ไข ---------- */
+const hasDev = x => x && x.ph && x.ph.dev && !XPhotoCore.isDefault(x.ph.dev);
+const entryOf = f => (N.lib || []).find(x => x.fid === fileId(f));
+async function developed(blob, dev, max) {
+  const url = URL.createObjectURL(blob), img = new Image(); img.src = url;
+  try { await img.decode(); return XPhotoCore.render(img, dev, max) } finally { URL.revokeObjectURL(url) }
+}
+/* รูปที่ปรับแสงไว้ แสดงตามค่าที่ปรับ (ไฟล์ต้นฉบับไม่เปลี่ยน) */
+window.xpSrc = async (f, url) => {
+  const x = entryOf(f); if (!hasDev(x)) return url;
+  try { return (await developed(f, x.ph.dev, 2400)).toDataURL("image/jpeg", .92) } catch (e) { console.warn(e); return url }
+};
+const openImage = () => curFile && !viewer.hidden && mediaType({ name: curFile.name }) === "image" ? entryOf(curFile) : null;
+const imgbar = el("div", { id: "imgbar", hidden: true, role: "toolbar" }); imgbar.setAttribute("aria-label", "เครื่องมือรูปภาพ");
+$("#stage").before(imgbar);
+const barButton = (text, label, go) => { const b = el("button", { type: "button", textContent: text, title: label }); b.setAttribute("aria-label", label); b.onclick = go; return b };
+const manage = mode => { const x = openImage(); if (x) XPhoto.open(x.fid, mode) };
+const beside = by => { const x = openImage(); if (!x) return; const list = libSort(photoList()), i = list.findIndex(y => y.fid === x.fid), y = list[(i + by + list.length) % list.length]; if (y && y !== x) libOpen(y) };
+imgbar.append(
+  barButton("‹", "รูปก่อนหน้า (ในคลัง)", () => beside(-1)), barButton("›", "รูปถัดไป (ในคลัง)", () => beside(1)),
+  barButton("จัดการ", "จัดการรูปภาพ: ดาว ป้ายสี คำค้น หลายรูป", () => manage("manage")), barButton("ดูรูป", "ดูรูปเต็มจอ", () => manage("view")),
+  barButton("ปรับแสง", "ปรับแสงและสี", () => manage("develop")), barButton("แก้ไข", "แก้ไขรูป เลเยอร์ ข้อความ", () => manage("edit")));
+async function photoBack() {
+  if (!$("#lib").hidden) libRender();
+  if (openImage() && deck) showSlide();
+  for (const x of photoList()) {
+    const key = hasDev(x) ? JSON.stringify(x.ph.dev) : "";
+    if (key === (x.thd || "")) continue;
+    try {
+      const f = await photoFile(x.fid); if (!f) continue;
+      const blob = key ? await new Promise(ok => developed(f, x.ph.dev, 520).then(c => c.toBlob(ok, "image/jpeg", .85))) : f;
+      const th = await cover(new File([blob], x.name, { type: blob.type || "image/jpeg" })), now = (N.lib || []).find(y => y.fid === x.fid);
+      if (!th || !now) continue;
+      now.th = th; now.thd = key; now.t = Date.now(); navKeep(); if (!$("#lib").hidden) libRender();
+    } catch (e) { console.warn(e) }
+  }
+}
+
+/* ---------- หน้าที่มีเครื่องมือของตัวเอง (เอกสาร ตาราง รูปภาพ): พับแถบขีดเขียนหลักไว้ กดปุ่มปากกามุมซ้ายเพื่อเรียกกลับ ---------- */
+let ownKey = "";
+function ownTools() {
+  const b = document.body.classList;
+  const key = b.contains("indoc") ? "doc:" + (textDoc()?.fid || "") : b.contains("insheet") ? "sheet:" + shown : !imgbar.hidden ? "img:" + openImage()?.fid : "";
+  if (key === ownKey) return;
+  ownKey = key;
+  if (key) { if (toolsWas === null) toolsWas = !$("#tools").hidden; toolsShow(false); setTool("move") }
+  else if (toolsWas !== null) { toolsShow(toolsWas); toolsWas = null }
+  fit();
+}
+function imgbarUI() { imgbar.hidden = !openImage(); ownTools() }
+new MutationObserver(imgbarUI).observe(viewer, { childList: true, attributes: true, attributeFilter: ["hidden"] });
+new MutationObserver(ownTools).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+const typer1 = typer;
+typer = function () { typer1(); ownTools() };
+document.head.append(el("style", { textContent: `
+#imgbar[hidden]{display:none}
+#imgbar{display:flex;gap:4px;padding:4px 8px;background:var(--card);border-bottom:1px solid var(--line);overflow-x:auto;flex:none}
+#imgbar button{flex:none;min-height:34px;padding:4px 12px}
+@media(max-width:600px){#imgbar button{padding:4px 9px}}` }));
 })();
