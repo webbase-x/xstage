@@ -1966,7 +1966,30 @@
     ["■ หยุดพากย์","■ Stop recording"],
     ["หยุดพากย์","Stop voice-over"],
     ["▶ เปิดใน YouTube (บัญชีของฉัน)","▶ Open in YouTube (my account)"],
-    ["แสดง/ซ่อนปุ่ม","Show/hide buttons"]
+    ["แสดง/ซ่อนปุ่ม","Show/hide buttons"],
+    ["หมดเวลาเชื่อมต่อ แตะเชื่อมต่อบัญชีอีกครั้ง","Connection expired. Tap to connect the account again."],
+    ["ยังไม่ได้เปิด YouTube Data API v3 ในโปรเจกต์ Google ของแอป","YouTube Data API v3 is not enabled in the app's Google project"],
+    ["ยังไม่ได้อนุญาตให้ดูบัญชี YouTube","Access to the YouTube account was not granted"],
+    ["ตั้งค่า YouTube","YouTube settings"],
+    ["แอป Windows ยังเชื่อมบัญชีเพื่อดูเพลย์ลิสต์ไม่ได้","The Windows app cannot connect an account to list playlists yet"],
+    ["บัญชีนี้ยังไม่มีช่อง YouTube","This account has no YouTube channel"],
+    ["ยังไม่ได้เชื่อมต่อบัญชี","No account connected"],
+    ["ใช้บัญชีเดียวกับ Notes","Use the same account as Notes"],
+    ["สลับบัญชี","Switch account"],
+    ["เลือกบัญชีอื่น","Choose another account"],
+    ["เพลย์ลิสต์ของฉัน","My playlists"],
+    ["วิดีโอที่ชอบ","Liked videos"],
+    ["เปิดใน Notes","Open in Notes"],
+    ["เปิดในแอป YouTube","Open in the YouTube app"],
+    ["เมื่อเลือกวิดีโอจากรายการ","When you pick a video from the list"],
+    ["การเชื่อมบัญชีใช้ดูชื่อและเพลย์ลิสต์เท่านั้น ตัวเล่นใน Notes จะไม่ได้สิทธิ์ Premium ตามไปด้วย หากต้องการ Premium หรือวิดีโอส่วนตัว ให้เลือกเปิดในแอป YouTube","Connecting only shows your name and playlists. The player inside Notes does not get Premium from it. For Premium or private videos, choose the YouTube app."],
+    ["ดูเพิ่มเติม","Show more"],
+    ["กำลังโหลด…","Loading…"],
+    ["ไม่มีรายการ","Nothing here"],
+    ["‹ กลับไปเพลย์ลิสต์","‹ Back to playlists"],
+    ["YouTube / เลือกบัญชี","YouTube / choose account"],
+    ["⚙ บัญชี YouTube","⚙ YouTube account"],
+    ["ยังเชื่อมต่อบัญชี YouTube ไม่สำเร็จ ลองอีกครั้ง","Could not connect the YouTube account, try again"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

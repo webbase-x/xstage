@@ -1004,3 +1004,127 @@ async function toTab(files) {
   if (/\.docx$/i.test(x.name)) await wordOpen({ fid: x.fid }); else if (isSheetFile(x)) await openSheetFile(x.fid); else await libOpen(x);
 }
 })();
+
+/* ---------- บัญชี YouTube: เลือกบัญชี ดูเพลย์ลิสต์ และเลือกว่าจะเปิดที่ไหน ---------- */
+(() => {
+const YKEY = "xstage-yt-v1", YTOK = "xstage-yt-token", YBACK = "xstage-yt-state", SCOPE = "https://www.googleapis.com/auth/youtube.readonly", API = "https://www.googleapis.com/youtube/v3/";
+const get = k => { try { return JSON.parse(localStorage.getItem(k)) || null } catch (e) { return null } };
+const put = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k) } catch (e) {} };
+let me = get(YKEY) || {}, client = null, wait = null, note = "";
+const keep = () => put(YKEY, me);
+const token = () => { const t = get(YTOK); return t && t.until > Date.now() ? t.t : "" };
+const setToken = (t, secs) => put(YTOK, { t, until: Date.now() + (secs - 60) * 1000 });
+
+const style = document.createElement("style");
+style.textContent = `
+#ytset{position:absolute;right:10px;bottom:118px;z-index:7;background:#232c55;color:#fff;border:0;border-radius:999px;padding:8px 14px;font-weight:700;font-size:.85rem;box-shadow:0 4px 14px #0005}
+#ytdlg{width:min(440px,calc(100vw - 20px));max-height:calc(100dvh - 30px);overflow:auto;box-sizing:border-box}
+#ytdlg .yh{display:flex;align-items:center;gap:8px}#ytdlg h3{margin:0;flex:1}
+#ytdlg .yme{display:flex;align-items:center;gap:10px;margin:10px 0}#ytdlg .yme img{width:44px;height:44px;border-radius:50%}
+#ytdlg .yrow{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#ytdlg button{min-height:38px}
+#ytdlg .ylist{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+#ytdlg .ylist button{display:flex;align-items:center;gap:8px;text-align:left;justify-content:flex-start;width:100%}
+#ytdlg .ylist img{width:64px;height:36px;object-fit:cover;border-radius:4px;flex:none}
+#ytdlg small{display:block;opacity:.75;margin-top:8px;line-height:1.5}#ytdlg .yerr{color:#c0262c;font-weight:700}`;
+document.head.append(style);
+const dlg = el("dialog", { id: "ytdlg" }); dlg.setAttribute("aria-label", "ตั้งค่า YouTube"); document.body.append(dlg);
+const btn = (text, fn, cls = "") => el("button", { type: "button", textContent: text, className: cls, onclick: fn });
+const user = (tag, text, p = {}) => { const e = el(tag, { ...p, textContent: text }); e.setAttribute("data-noi18n", ""); return e };
+
+async function call(path, q) {
+  const r = await fetch(API + path + "?" + new URLSearchParams(q), { cache: "no-store", headers: { Authorization: "Bearer " + token() } });
+  if (r.ok) return r.json();
+  let why = ""; try { why = (await r.json()).error.message } catch (e) {}
+  if (r.status === 401) { put(YTOK, null); throw new Error("หมดเวลาเชื่อมต่อ แตะเชื่อมต่อบัญชีอีกครั้ง") }
+  if (/has not been used|is disabled|accessNotConfigured/i.test(why)) throw new Error("ยังไม่ได้เปิด YouTube Data API v3 ในโปรเจกต์ Google ของแอป");
+  throw new Error("YouTube ตอบ " + r.status + " " + why.slice(0, 120));
+}
+async function profile() {
+  const c = (await call("channels", { part: "snippet", mine: "true" })).items?.[0];
+  me.name = c ? c.snippet.title : ""; me.pic = c ? c.snippet.thumbnails?.default?.url || "" : ""; me.on = true; keep();
+}
+/* ต้องเรียกจากการแตะโดยตรง: iPad/iPhone พาไปหน้าล็อกอินทั้งหน้า ที่อื่นใช้หน้าต่างของ Google */
+function connect(same) {
+  const email = same && SY.email, hint = email ? { login_hint: email } : { prompt: "select_account" };
+  note = "";
+  if (REDIR) {
+    const state = "notes.yt." + [...crypto.getRandomValues(new Uint8Array(18))].map(b => b.toString(16).padStart(2, "0")).join("");
+    put(YBACK, { state, at: Date.now() });
+    return Promise.resolve(inkFlush()).then(() => { leaving = true; location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({ client_id: GCID, redirect_uri: GBACK, response_type: "token", scope: SCOPE, include_granted_scopes: "false", state, ...hint })) });
+  }
+  if (!window.google?.accounts?.oauth2) { gsi().catch(() => {}); note = "กำลังเตรียมระบบล็อกอิน กรุณาแตะอีกครั้ง"; return draw() }
+  client = client || google.accounts.oauth2.initTokenClient({ client_id: GCID, scope: SCOPE, include_granted_scopes: false,
+    callback: r => { const w = wait; wait = null; if (!w) return; r.access_token && String(r.scope || "").includes("youtube.readonly") ? w[0](r) : w[1](new Error("ยังไม่ได้อนุญาตให้ดูบัญชี YouTube")) },
+    error_callback: () => { const w = wait; wait = null; if (w) w[1](new Error("ปิดหน้าต่าง Google ก่อนเสร็จ หรือเบราว์เซอร์บล็อกป๊อปอัป")) } });
+  new Promise((ok, no) => { wait = [ok, no]; client.requestAccessToken(email ? { prompt: "", login_hint: email } : { prompt: "select_account" }) })
+    .then(r => { setToken(r.access_token, +r.expires_in); return profile() }).then(draw).catch(fail);
+}
+const fail = e => { note = e.message || String(e); draw() };
+function signOut() { put(YTOK, null); me = { mode: me.mode }; keep(); note = ""; draw() }
+
+/* เปิดวิดีโอตามโหมดที่จำไว้ */
+function play(url) {
+  dlg.close();
+  if (me.mode === "app") window.open(url, "_blank", "noopener"); else { $("#lib").hidden = true; visit(url) }
+}
+const thumb = s => s.thumbnails?.default?.url || "";
+function row_(s, fn) { const b = btn("", fn); if (thumb(s)) b.append(el("img", { src: thumb(s), alt: "" })); b.append(user("span", s.title)); return b }
+function listInto(box, load) {
+  const list = el("div", { className: "ylist" }); box.replaceChildren(list);
+  const more = btn("ดูเพิ่มเติม", () => next(more.page));
+  const next = async page => {
+    more.remove(); const wait_ = el("p", { textContent: "กำลังโหลด…" }); list.append(wait_);
+    try { const j = await load(page); wait_.remove(); j.rows.forEach(r => list.append(r)); if (!list.children.length) list.append(el("p", { textContent: "ไม่มีรายการ" })); if (j.next) { more.page = j.next; list.append(more) } }
+    catch (e) { wait_.remove(); list.append(el("p", { className: "yerr", textContent: e.message })) }
+  };
+  next("");
+}
+const page_ = p => p ? { pageToken: p } : {};
+const playlists = box => listInto(box, async p => { const j = await call("playlists", { part: "snippet", mine: "true", maxResults: "25", ...page_(p) });
+  return { next: j.nextPageToken, rows: (j.items || []).map(x => row_(x.snippet, () => videos(box, x.id))) } });
+const videos = (box, id) => { listInto(box, async p => { const j = await call("playlistItems", { part: "snippet", playlistId: id, maxResults: "25", ...page_(p) });
+  return { next: j.nextPageToken, rows: (j.items || []).filter(x => thumb(x.snippet)).map(x => row_(x.snippet, () => play("https://www.youtube.com/watch?v=" + x.snippet.resourceId.videoId))) } });
+  box.prepend(btn("‹ กลับไปเพลย์ลิสต์", () => playlists(box))) };
+const liked = box => listInto(box, async p => { const j = await call("videos", { part: "snippet", myRating: "like", maxResults: "25", ...page_(p) });
+  return { next: j.nextPageToken, rows: (j.items || []).map(x => row_(x.snippet, () => play("https://www.youtube.com/watch?v=" + x.id))) } });
+
+function draw() {
+  const parts = [el("div", { className: "yh" }, el("h3", { textContent: "ตั้งค่า YouTube" }), btn("✕", () => dlg.close(), "dx"))];
+  dlg.classList.add("hasx");
+  parts[0].lastChild.setAttribute("aria-label", "ปิด");
+  if (note) parts.push(el("p", { className: "yerr", textContent: note }));
+  if (APP) parts.push(el("p", { textContent: "แอป Windows ยังเชื่อมบัญชีเพื่อดูเพลย์ลิสต์ไม่ได้" }));
+  else {
+    const who = el("div", { className: "yme" });
+    if (me.on) { if (me.pic) who.append(el("img", { src: me.pic, alt: "" })); who.append(me.name ? user("b", me.name) : el("b", { textContent: "บัญชีนี้ยังไม่มีช่อง YouTube" })) }
+    else who.append(el("span", { textContent: "ยังไม่ได้เชื่อมต่อบัญชี" }));
+    const actions = el("div", { className: "yrow" });
+    if (SY.email) actions.append(btn("ใช้บัญชีเดียวกับ Notes", () => connect(true), token() ? "" : "primary"));
+    actions.append(btn(me.on ? "สลับบัญชี" : "เลือกบัญชีอื่น", () => connect(false)));
+    if (me.on) actions.append(btn("ออกจากระบบ", signOut));
+    parts.push(who, actions);
+    if (token()) { const box = el("div"); parts.push(el("div", { className: "yrow" }, btn("เพลย์ลิสต์ของฉัน", () => playlists(box)), btn("วิดีโอที่ชอบ", () => liked(box))), box) }
+  }
+  const mode = el("div", { className: "yrow" });
+  for (const [v, t] of [["notes", "เปิดใน Notes"], ["app", "เปิดในแอป YouTube"]]) { const b = btn(t, () => { me.mode = v; keep(); draw() }, (me.mode || "notes") === v ? "primary" : ""); b.setAttribute("aria-pressed", (me.mode || "notes") === v); mode.append(b) }
+  parts.push(el("p", { textContent: "เมื่อเลือกวิดีโอจากรายการ" }), mode,
+    el("small", { textContent: "การเชื่อมบัญชีใช้ดูชื่อและเพลย์ลิสต์เท่านั้น ตัวเล่นใน Notes จะไม่ได้สิทธิ์ Premium ตามไปด้วย หากต้องการ Premium หรือวิดีโอส่วนตัว ให้เลือกเปิดในแอป YouTube" }));
+  dlg.replaceChildren(...parts);
+}
+function show() { note = ""; if (!dlg.open) dlg.showModal(); if (!APP && !REDIR) gsi().catch(() => {}); draw() }
+window.XYoutube = { open: show };
+draw();
+const open_ = btn("YouTube / เลือกบัญชี", () => { $("#more").hidden = true; show() }); open_.id = "ytmenu";
+$("#more").insertBefore(open_, $("#save"));
+/* ปุ่มข้างปุ่มสีแดง เมื่อกำลังดู YouTube */
+new MutationObserver(() => { const on = !!$("#ytopen"), mine = $("#ytset"); if (on && !mine) { const b = btn("⚙ บัญชี YouTube", show); b.id = "ytset"; $("#stage").append(b) } else if (!on) mine?.remove() }).observe($("#stage"), { childList: true });
+/* กลับจากหน้าล็อกอิน (iPad/iPhone) */
+addEventListener("load", () => {
+  const q = window.ytBack; if (!q) return;
+  const want = get(YBACK); put(YBACK, null);
+  show();
+  if (!want || want.state !== q.get("state") || Date.now() - want.at > 600000 || !q.get("access_token") || !String(q.get("scope") || "").includes("youtube.readonly")) return fail(new Error("ยังเชื่อมต่อบัญชี YouTube ไม่สำเร็จ ลองอีกครั้ง"));
+  setToken(q.get("access_token"), +q.get("expires_in"));
+  profile().then(draw).catch(fail);
+});
+})();
