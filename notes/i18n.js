@@ -1863,7 +1863,8 @@
     ["ค่า1","value1"],
     ["วางบนรูปนี้","Place on this picture"],
     ["ใส่เป็นหน้าใหม่ หลังรูปนี้","Add as a new page after this picture"],
-    ["ใส่เป็นหน้าใหม่ ก่อนรูปนี้","Add as a new page before this picture"]
+    ["ใส่เป็นหน้าใหม่ ก่อนรูปนี้","Add as a new page before this picture"],
+    ["เล่นเสียงนี้ไม่ได้ ลองกด ⤓ เสียง เพื่อส่งออกไฟล์","Can't play this audio; press ⤓ Audio to export the file"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

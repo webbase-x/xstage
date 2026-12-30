@@ -69,7 +69,7 @@ async function start() {
   const n = (await recAll()).filter(r => r.doc === doc).length + 1;
   const j = job = { rec, stream, doc, text: isText(), n: 0, writes: Promise.resolve(), base: 0, from: performance.now(), paused: false, keys: new Map(), keyN: 0, state: new Map(), ids: new WeakMap(), idN: 0, begun: new WeakMap(), shown: null, html: null, saved: 0,
     data: { id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), doc, name: "บันทึกครั้งที่ " + n, t: Date.now(), mt: Date.now(), dur: 0, type: "", events: [], imgs: [], marks: [], live: true } };
-  rec.ondataavailable = e => { if (!e.data.size) return; const n = j.n++; j.writes = j.writes.then(async () => { const buf = await e.data.arrayBuffer(); await store("chunk", "readwrite", s => s.put({ id: j.data.id, n, buf })) }).catch(err => { console.warn(err); toast("พื้นที่ในเครื่องไม่พอ เสียงบางช่วงอาจไม่ถูกเก็บ") }) };
+  rec.ondataavailable = e => { if (!e.data.size) return; if (e.data.type) j.data.type = e.data.type; const n = j.n++; j.writes = j.writes.then(async () => { const buf = await e.data.arrayBuffer(); await store("chunk", "readwrite", s => s.put({ id: j.data.id, n, buf })) }).catch(err => { console.warn(err); toast("พื้นที่ในเครื่องไม่พอ เสียงบางช่วงอาจไม่ถูกเก็บ") }) };
   rec.onerror = () => job === j && stop("การบันทึกเสียงหยุดลง บันทึกส่วนที่อัดได้ไว้แล้ว");
   stream.getAudioTracks()[0].onended = () => job === j && stop("ไมโครโฟนถูกตัด บันทึกส่วนที่อัดได้ไว้แล้ว");
   rec.start(2000);
@@ -178,13 +178,44 @@ async function openPanel() {
     row(B("● เริ่มบันทึก", "เริ่มบันทึก", start, "rec")),
     items.length ? el("ul", {}, ...items) : el("small", { textContent: doc ? "ยังไม่มีการบันทึกของเอกสารนี้" : "เปิดสมุดบันทึกหรือเอกสารก่อน" }));
 }
+/* ดูชนิดเสียงจากเนื้อไฟล์: Safari บางครั้งยังไม่บอกชนิดตอนเริ่มอัด ทำให้ไฟล์ MP4 ถูกติดป้ายเป็น WebM แล้วเล่นไม่ออก */
 async function audioBlob(r) {
-  if (r.audio) return new Blob([r.audio], { type: r.type });
-  return new Blob((await chunks(r.id)).map(c => c.buf), { type: r.type });
+  const raw = new Blob(r.audio ? [r.audio] : (await chunks(r.id)).map(c => c.buf));
+  const h = new Uint8Array(await raw.slice(0, 12).arrayBuffer()), tag = (at, text) => [...text].every((c, i) => h[at + i] === c.charCodeAt(0));
+  const type = tag(4, "ftyp") ? "audio/mp4" : h[0] === 0x1a && h[1] === 0x45 && h[2] === 0xdf && h[3] === 0xa3 ? "audio/webm" : tag(0, "OggS") ? "audio/ogg" : r.type;
+  return new Blob([raw], { type });
+}
+/* สำรองเมื่อตัวเล่นของเบราว์เซอร์เปิดไฟล์ไม่ได้: ถอดเสียงทั้งไฟล์แล้วทำเป็น WAV */
+async function toWav(blob) {
+  const Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx();
+  try {
+    const bytes = await blob.arrayBuffer(), buf = await new Promise((ok, no) => { const p = ctx.decodeAudioData(bytes, ok, no); p?.catch(no) });
+    const src = buf.getChannelData(0), step = Math.max(1, Math.round(buf.sampleRate / 16000)), rate = Math.round(buf.sampleRate / step), n = Math.floor(src.length / step), v = new DataView(new ArrayBuffer(44 + n * 2));
+    const text = (at, s) => { for (let i = 0; i < s.length; i++) v.setUint8(at + i, s.charCodeAt(i)) };
+    text(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); text(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); text(36, "data"); v.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) { let sum = 0; for (let k = 0; k < step; k++) sum += src[i * step + k]; v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, sum / step)) * 32767, true) }
+    return new Blob([v.buffer], { type: "audio/wav" });
+  } finally { ctx.close?.() }
+}
+/* กดเล่นแล้วเวลาไม่เดิน หรือเปิดไฟล์ไม่ได้: สลับไปเล่นจาก WAV ครั้งเดียว */
+function guard(p, blob) {
+  let done = false;
+  const rescue = async () => {
+    if (done || play !== p) return;
+    done = true; clearTimeout(wait);
+    try {
+      const wav = await toWav(blob); if (play !== p) return;
+      const at = p.audio.currentTime, speed = p.audio.playbackRate;
+      URL.revokeObjectURL(p.url); p.audio.src = p.url = URL.createObjectURL(wav); p.audio.playbackRate = speed; if (at) p.audio.currentTime = at;
+      p.audio.play().catch(() => drawPlayButton());
+    } catch (e) { console.warn(e); if (play === p) { p.audio.pause(); drawPlayButton(); toast("เล่นเสียงนี้ไม่ได้ ลองกด ⤓ เสียง เพื่อส่งออกไฟล์") } }
+  };
+  p.audio.addEventListener("error", rescue);
+  const wait = setTimeout(() => { if (!p.audio.paused && !p.audio.currentTime) rescue() }, 2000);
 }
 async function exportAudio(r) {
-  const blob = await audioBlob(r), ext = r.type.includes("mp4") ? "m4a" : r.type.includes("ogg") ? "ogg" : "webm";
-  const file = new File([blob], r.name.replace(/[\\/:*?"<>|]/g, "") + "." + ext, { type: r.type });
+  const blob = await audioBlob(r), ext = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
+  const file = new File([blob], r.name.replace(/[\\/:*?"<>|]/g, "") + "." + ext, { type: blob.type });
   if (navigator.canShare?.({ files: [file] })) try { return await navigator.share({ files: [file] }) } catch (e) { if (e.name === "AbortError") return }
   const url = URL.createObjectURL(file), a = el("a", { href: url, download: file.name });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
@@ -220,7 +251,8 @@ async function openPlay(id, mode) {
   drawPlayer();
   p.timer = setInterval(frame, 60);
   frame();
-  audio.play().catch(() => {});
+  guard(p, blob);
+  audio.play().catch(() => drawPlayButton());
 }
 function stopPlay() {
   const p = play; if (!p) return;
