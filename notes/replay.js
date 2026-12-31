@@ -25,9 +25,9 @@ const css = `
 #xr time{font-variant-numeric:tabular-nums;white-space:nowrap}
 #xr .dot{width:12px;height:12px;border-radius:50%;background:#ff4d55;animation:xrblink 1.2s infinite}#xr .dot.paused{animation:none;background:#facc15}
 @keyframes xrblink{50%{opacity:.25}}
-body.xrplay #tools,body.xrplay #opts,body.xrplay #wbar,body.xrplay #selbar{pointer-events:none;opacity:.35}
+body.xrlock #tools,body.xrlock #opts,body.xrlock #wbar,body.xrlock #selbar{pointer-events:none;opacity:.35}
 body.xrplay #zoombar{display:none}body.xrplay #xr{bottom:calc(8px + env(safe-area-inset-bottom,0px))}
-body.xrplay #page{caret-color:transparent}
+body.xrlock #page{caret-color:transparent}
 #xr.player,body.xrplay #xr.player{left:0;right:0;bottom:0;transform:none;width:100%;max-width:100%;border-radius:12px 12px 0 0;padding:2px 10px calc(2px + env(safe-area-inset-bottom,0px))}
 #xr.player .xrline{gap:8px;margin:0}#xr.player .xrline button{width:30px;min-height:30px;background:transparent}#xr.player .xrline button.on{background:#3b82f6}#xr.player .xrnow{font-size:12px}
 #xr.player input[type=range]::-webkit-slider-runnable-track{height:2px}#xr.player input[type=range]::-webkit-slider-thumb{width:12px;height:12px;margin-top:-5px}#xr.player input[type=range]::-moz-range-track{height:2px}#xr.player input[type=range]::-moz-range-progress{height:2px}#xr.player input[type=range]::-moz-range-thumb{width:12px;height:12px}
@@ -189,6 +189,8 @@ const recover = async () => {
 const flush = () => { if (job) { capture(); recPut(job.data); try { job.rec.requestData() } catch (e) {} } };
 addEventListener("visibilitychange", () => document.hidden && flush());
 addEventListener("pagehide", flush);
+addEventListener("visibilitychange", () => document.hidden && play && link(play));
+addEventListener("pagehide", () => play && link(play));
 
 /* ---------- แผง ---------- */
 const bar = el("div", { id: "xr", hidden: true, role: "region" });
@@ -205,7 +207,7 @@ function drawRec() {
 }
 async function openPanel() {
   if (job) return drawRec();
-  stopPlay();
+  await stopPlay();
   const doc = docId();
   await recover().catch(console.warn);
   const list = doc ? (await recAll()).filter(r => r.doc === doc).sort((a, b) => b.t - a.t) : [];
@@ -277,7 +279,7 @@ async function loadImages(events, imgs = []) {
   }
 }
 async function openPlay(id, mode) {
-  stopPlay();
+  await stopPlay();
   const data = await recGet(id);
   if (!data || data.doc !== docId()) return;
   const blob = await audioBlob(data);
@@ -286,8 +288,10 @@ async function openPlay(id, mode) {
   const items = new Map(), when = new Map();
   for (const e of events) for (const [i, t0, k] of e.add || []) { items.set(i, { k, t0, t1: e.t, box: e.box }); const s = sig(k, e.box); if (e.t > 0 && !when.has(s)) when.set(s, t0) }
   const url = URL.createObjectURL(blob), audio = new Audio(url);
-  const p = play = { data, events, items, when, audio, url, mode, doc: data.doc, auto: true, later: false, tap: true, a: null, b: null, last: "", cache: new Map(), html: null };
-  if (mode === "replay") { unpick(); document.body.classList.add("xrplay"); if (isText()) { p.html = wpage().innerHTML; p.editable = wpage().contentEditable; wpage().contentEditable = "false" } else if (tool === "lasso") setTool("move") }
+  const p = play = { data, events, items, when, audio, url, mode, doc: data.doc, auto: true, later: false, tap: true, a: null, b: null, last: "", cache: new Map(), html: null,
+    ink: !isText(), seen: new Map(), meta: new WeakMap(), begun: new WeakMap(), ver: 0 };
+  if (p.ink) pages.forEach((pg, i) => { pg.s.forEach(k => p.meta.set(k, {})); p.seen.set(pg, { list: pg.s, box: pg.box ? pg.box.map(r1) : null, key: keyAt(i), removed: new Set() }) });
+  if (mode === "replay") { unpick(); document.body.classList.add("xrplay"); if (!p.ink) { document.body.classList.add("xrlock"); p.html = wpage().innerHTML; p.editable = wpage().contentEditable; wpage().contentEditable = "false" } }
   audio.onplay = audio.onpause = () => drawPlayButton();
   drawPlayer();
   p.timer = setInterval(frame, 60);
@@ -296,11 +300,78 @@ async function openPlay(id, mode) {
   audio.play().catch(() => drawPlayButton());
 }
 function stopPlay() {
-  const p = play; if (!p) return;
+  const p = play; if (!p) return Promise.resolve();
+  const saved = link(p);
   play = null; clearInterval(p.timer); p.audio.pause(); URL.revokeObjectURL(p.url);
-  document.body.classList.remove("xrplay");
+  document.body.classList.remove("xrplay", "xrlock");
   if (p.html !== null && docId() === p.doc) { wpage().innerHTML = p.html; wpage().contentEditable = p.editable }
   redraw();
+  return saved;
+}
+/* ---------- เขียนตามเสียง: ติดตามสิ่งที่เขียนหรือลบระหว่างฟัง โดยไม่ยุ่งกับเอกสาร ---------- */
+function track(p) {
+  if (!p.ink || docId() !== p.doc) return;
+  const T = r1(p.audio.currentTime);
+  if (live && live.pts && !p.begun.has(live.pts)) p.begun.set(live.pts, T);
+  pages.forEach((pg, i) => {
+    const list = pg.s, box = pg.box ? pg.box.map(r1) : null;
+    let st = p.seen.get(pg);
+    if (st) st.key = keyAt(i);
+    if (st && st.list === list) return;
+    if (!st) {
+      p.seen.set(pg, st = { list: [], box, key: keyAt(i), removed: new Set() });
+      /* หน้าที่โหลดมาพร้อมหลายเส้น ไม่ใช่สิ่งที่เพิ่งเขียน */
+      if (list.length > 1) { list.forEach(k => p.meta.set(k, {})); st.list = list; return }
+    }
+    const prev = st.list;
+    /* ย่อขยายจอหรือแก้ทั้งหน้า: ลายเส้นถูกสร้างใหม่ ให้นับเป็นชิ้นเดิม */
+    if (prev.length && prev.length === list.length && (String(st.box) !== String(box) || list.length > 1 && list.every(k => !p.meta.has(k))))
+      list.forEach((k, n) => { const m = p.meta.get(prev[n]); if (m) p.meta.set(k, m) });
+    else {
+      const has = new Set(list);
+      for (const k of prev) if (!has.has(k)) { st.removed.add(k); const m = p.meta.get(k); if (m) m.gone = T }
+      for (const k of list) { st.removed.delete(k); const m = p.meta.get(k); if (!m) p.meta.set(k, { t0: p.begun.get(k.pts) ?? T, t1: T }); else { delete m.gone; m.dropped = false } }
+    }
+    st.list = list; st.box = box; p.ver++;
+  });
+}
+const fresh = (p, k) => p.meta.get(k)?.t1 !== undefined;
+/* ผูกสิ่งที่เขียนเพิ่มหรือลบเข้ากับเวลาในบันทึก เล่นรอบต่อไปจะขึ้นตรงจังหวะที่เขียน (เรียกซ้ำได้) */
+function link(p) {
+  track(p);
+  if (!p.ink) return Promise.resolve();
+  const data = p.data, events = data.events, d = data.dur || 0;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const after = t => { const n = events.findIndex(e => e.t > t); return n < 0 ? events.length : n };
+  const snapshot = (key, t) => { for (let n = after(t) - 1; n >= 0; n--) if (events[n].pg === key && events[n].o) return events[n] };
+  let top = 0, dirty = false;
+  for (const e of events) for (const a of e.add || []) top = Math.max(top, a[0]);
+  for (const [, st] of p.seen) {
+    const key = st.key, box = st.box;
+    if (key === undefined || key < 0) continue;
+    for (const k of st.removed) {
+      const m = p.meta.get(k);
+      if (!m || m.gone === undefined || m.dropped || m.t1 !== undefined && !m.linked) continue;
+      m.dropped = true; m.linked = false;
+      const name = sig(k, box), ids = new Set();
+      for (const e of events) if (e.pg === key) for (const a of e.add || []) if (sig(a[2], e.box) === name) ids.add(a[0]);
+      const at = clamp(m.gone, .1, d), base = ids.size && snapshot(key, at);
+      if (base && base.o.some(i => ids.has(i))) events.splice(after(at), 0, { t: at, pg: key, box, add: [], o: base.o.filter(i => !ids.has(i)) });
+      if (ids.size) for (const e of events) if (e.pg === key && e.o && e.t >= at) e.o = e.o.filter(i => !ids.has(i));
+      if (ids.size) dirty = true;
+    }
+    for (const k of st.list) {
+      const m = p.meta.get(k);
+      if (!m || m.t1 === undefined || m.linked) continue;
+      const t1 = clamp(m.t1, .1, Math.max(.1, d)), t0 = clamp(m.t0, 0, t1), prev = snapshot(key, t1), id = ++top, n = after(t1);
+      events.splice(n, 0, { t: t1, pg: key, box, add: [[id, t0, ser(k, data)]], o: [...(prev ? prev.o : []), id] });
+      for (let later = n + 1; later < events.length; later++) if (events[later].pg === key && events[later].o) events[later].o = [...events[later].o, id];
+      m.linked = true; p.when.set(sig(k, box), t0); dirty = true;
+    }
+  }
+  if (!dirty) return Promise.resolve();
+  data.mt = Date.now();
+  return recPut(data).then(changed).catch(e => { console.warn(e); toast("บันทึกเส้นตามเสียงไม่สำเร็จ ลายมือยังอยู่ในเอกสาร") });
 }
 const seek = t => { const p = play; if (!p) return; p.audio.currentTime = Math.max(0, Math.min(p.data.dur, t)); frame() };
 const place = (k, from, to) => {
@@ -326,13 +397,15 @@ function partial(k, f) {
 }
 function view() {
   const p = play; if (!p || p.mode !== "replay" || p.html !== null) return null;
+  track(p);
   const T = p.audio.currentTime, key = keyAt(pi), { last, coming } = stateAt(T, key), box = page().box;
-  const sign = [key, last && p.events.indexOf(last), coming.map(([a]) => a[0] + ":" + Math.floor((T - a[1]) * 16)).join(), p.later, page().s.length, box && box.join()].join("/");
+  const sign = [key, last && p.events.indexOf(last), coming.map(([a]) => a[0] + ":" + Math.floor((T - a[1]) * 16)).join(), p.later, p.ver, page().s.length, box && box.join()].join("/");
   if (p.cache.sign === sign) return p.cache.list;
-  const list = [];
-  if (last) for (const id of last.o) { const it = p.items.get(id); if (it) { const k = place(it.k, it.box || last.box, box); if (k.t !== "none") list.push(k) } }
-  for (const [[, t0, k], e] of coming) { const part = partial(k, (T - t0) / (e.t - t0)); if (part) list.push(place(part, e.box, box)) }
-  if (p.later) { const had = new Set(); for (const it of p.items.values()) had.add(sig(it.k, it.box)); for (const k of page().s) if (!had.has(sig(k, box))) list.push(k) }
+  const list = [], gone = new Set([...p.seen.get(page())?.removed || []].filter(k => !fresh(p, k)).map(k => sig(k, box)));
+  if (last) for (const id of last.o) { const it = p.items.get(id); if (it && !gone.has(sig(it.k, it.box))) { const k = place(it.k, it.box || last.box, box); if (k.t !== "none") list.push(k) } }
+  for (const [[, t0, k], e] of coming) { if (gone.has(sig(k, e.box))) continue; const part = partial(k, (T - t0) / (e.t - t0)); if (part) list.push(place(part, e.box, box)) }
+  if (p.later) { const had = new Set(); for (const it of p.items.values()) had.add(sig(it.k, it.box)); for (const k of page().s) if (!fresh(p, k) && !had.has(sig(k, box))) list.push(k) }
+  for (const k of page().s) if (fresh(p, k)) list.push(k);
   p.cache = { sign, list };
   return list;
 }
@@ -347,12 +420,13 @@ window.xrOverlay = c => {
 function frame() {
   const p = play; if (!p) return;
   if (docId() !== p.doc) return void (close(), bar.hidden = true);
+  track(p);
   const T = p.audio.currentTime, d = p.data.dur;
   if (p.b !== null && T >= p.b) p.audio.currentTime = p.a || 0;
   if (p.mode === "replay") {
     let shown = null, html = null;
     for (const e of p.events) { if (e.t > T) break; if (e.show !== undefined) shown = e.show; if (e.html !== undefined) html = e.html }
-    if (p.auto && shown !== null && shown !== p.shown) { p.shown = shown; const i = pageIndex(shown); if (i >= 0 && i !== pi) goPage(i) }
+    if (p.auto && !live && shown !== null && shown !== p.shown) { p.shown = shown; const i = pageIndex(shown); if (i >= 0 && i !== pi) goPage(i) }
     if (p.html !== null) { if (html !== null && html !== p.lastHtml) { p.lastHtml = html; wpage().innerHTML = wclean(html) } }
     else redraw();
   }
@@ -400,26 +474,28 @@ function drawPlayer() {
       B(p.mode === "replay" ? "🎧 จดเพิ่ม" : "▶ เล่นย้อนหลัง", "สลับโหมด", async () => { const t = p.audio.currentTime; await openPlay(p.data.id, p.mode === "replay" ? "note" : "replay"); seek(t) })));
   bar.classList.toggle("open", keysOpen()); drawPins(); drawPlayButton();
 }
-/* แตะลายมือเพื่อย้อนฟัง: โหมดเล่นย้อนหลังไม่ให้แก้เอกสาร ส่วนโหมดฟังและจดใช้เครื่องมือ “เลื่อน/กด” แตะ */
+/* แตะลายมือเพื่อย้อนฟัง ใช้กับเครื่องมือ “เลื่อน/กด” (หรือแตะด้วยนิ้วเมื่อปิดเขียนด้วยนิ้ว) จึงไม่ชนกับการเขียน
+   เอกสารข้อความตอนเล่นย้อนหลังแก้ไม่ได้ แตะได้เลย */
 let tapAt = null;
-const onPaper = e => e.target === cv || e.target.closest?.("#viewer");
+const onPaper = e => e.target === cv || !!e.target.closest?.("#viewer,#stage") && !e.target.closest("#typing,button,input,select,a,video,audio");
+const locked = () => play && play.html !== null;
 addEventListener("pointerdown", e => {
-  if (!play || !onPaper(e)) return;
+  if (!play || !onPaper(e) && !(locked() && e.target.closest?.("#typing"))) return;
   tapAt = [e.clientX, e.clientY];
-  if (play.mode === "replay") { e.stopImmediatePropagation(); e.preventDefault() }
+  if (locked()) { e.stopImmediatePropagation(); e.preventDefault() }
 }, true);
 addEventListener("pointerup", e => {
   const a = tapAt; tapAt = null;
   const p = play;
-  if (!p || !a || !onPaper(e)) return;
-  if (p.mode === "replay") e.stopImmediatePropagation();
-  if (!p.tap || p.mode !== "replay" && tool !== "move" || Math.hypot(e.clientX - a[0], e.clientY - a[1]) > 8) return;
+  if (!p || !a) return;
+  if (locked()) e.stopImmediatePropagation();
+  const reading = tool === "move" || e.pointerType === "touch" && !fingerDraws();
+  if (!p.tap || !p.ink || !reading || Math.hypot(e.clientX - a[0], e.clientY - a[1]) > 8) return;
   const at = pos(e), list = p.mode === "replay" ? view() || [] : page().s, box2 = page().box;
   const hit = [...list].reverse().find(k => { if (k.t === "erase") return false; const b = box(k); return at[0] >= b[0] - 8 && at[0] <= b[2] + 8 && at[1] >= b[1] - 8 && at[1] <= b[3] + 8 });
   if (!hit) return;
-  const t = p.when.get(sig(hit, box2));
+  const t = fresh(p, hit) ? p.meta.get(hit).t0 : p.when.get(sig(hit, box2));
   if (t === undefined) return toast("สิ่งนี้ไม่ได้เขียนขณะบันทึกครั้งนี้");
-  if (p.mode !== "replay") e.stopImmediatePropagation();
   seek(t - 3); p.audio.play();
 }, true);
 addEventListener("keydown", e => {
@@ -427,7 +503,7 @@ addEventListener("keydown", e => {
   if (e.key === " ") { e.preventDefault(); play.audio.paused ? play.audio.play() : play.audio.pause() }
   else if (e.key === "ArrowLeft") { e.preventDefault(); e.stopImmediatePropagation(); seek(play.audio.currentTime - 10) }
   else if (e.key === "ArrowRight") { e.preventDefault(); e.stopImmediatePropagation(); seek(play.audio.currentTime + 10) }
-  else if (play.mode === "replay" && (e.ctrlKey || e.metaKey || e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); e.stopImmediatePropagation() }
+  else if (play.html !== null && (e.ctrlKey || e.metaKey || e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); e.stopImmediatePropagation() }
 }, true);
 
 /* ---------- ปุ่มเปิด ---------- */
