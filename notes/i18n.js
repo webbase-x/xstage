@@ -2695,7 +2695,9 @@
     ["ซ้าย (L)","Left (L)"],
     ["ขวา (R)","Right (R)"],
     ["บันทึกเส้นตามเสียงไม่สำเร็จ ลายมือยังอยู่ในเอกสาร","Couldn't sync your strokes to the audio; your writing is still in the document"],
-    ["บางเว็บไซต์ไม่สามารถใช้ได้","Some websites can't be used"]
+    ["บางเว็บไซต์ไม่สามารถใช้ได้","Some websites can't be used"],
+    ["เริ่มบันทึกเสียงไม่ได้ ลองอีกครั้ง","Couldn't start recording. Try again."],
+    ["ยังอ่านชื่อบัญชีไม่ได้","Couldn't read the account name yet"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

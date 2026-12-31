@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<script src="i18n.js?v=3.118.0"></script>
+<script src="i18n.js?v=3.119.0"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Notes">
@@ -21,9 +21,9 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20512%20512%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22nbg%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%230284c7%22/%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%230369a1%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%23082f49%22/%3E%3C/linearGradient%3E%3ClinearGradient%20id=%22nam%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%220%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23ffc93c%22/%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%23ffb020%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%23f5890f%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width=%22512%22%20height=%22512%22%20rx=%22116%22%20fill=%22url%28%23nbg%29%22/%3E%3Cg%20fill=%22%23fff%22%3E%3Crect%20x=%22104%22%20y=%22104%22%20width=%2280%22%20height=%22304%22%20rx=%2240%22/%3E%3Crect%20x=%22328%22%20y=%22104%22%20width=%2280%22%20height=%22304%22%20rx=%2240%22%20opacity=%22.94%22/%3E%3C/g%3E%3Cg%20transform=%22translate%28144%20144%29%20rotate%28-45%29%22%3E%3Cpath%20d=%22M-40%200a40%2040%200%200%201%2080%200V274L0%20344-40%20274Z%22%20fill=%22url%28%23nam%29%22%20stroke=%22%23082f49%22%20stroke-opacity=%22.22%22%20stroke-width=%2210%22%20paint-order=%22stroke%22/%3E%3Cpath%20d=%22M-40%20274H40L0%20344Z%22%20fill=%22%23ffe3b3%22/%3E%3Cpath%20d=%22M-16%20316H16L0%20344Z%22%20fill=%22%23082f49%22/%3E%3Cpath%20d=%22M-40%2034H40v18H-40Z%22%20fill=%22%23fff%22%20opacity=%22.8%22/%3E%3C/g%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="icon-180.png?v=4">
 <link rel="manifest" href="manifest.webmanifest">
-<script src="theme.js?v=3.118.0"></script>
-<script src="save.js?v=3.118.0"></script>
-<script src="icons.js?v=3.118.0"></script>
+<script src="theme.js?v=3.119.0"></script>
+<script src="save.js?v=3.119.0"></script>
+<script src="icons.js?v=3.119.0"></script>
 <style>
 :root{--ink:#17213a;--mute:#56627d;--field:#7a86a3;--bg:#f8fafc;--card:#fff;--line:#e3e8f2;--brand:#0369a1;--brand2:#075985;--soft:#e8f5fd;--gold:#ffb020;--navy:#0c4a6e;--r:12px}
 *{box-sizing:border-box}
@@ -850,7 +850,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
   <fieldset><legend>ฟอนต์ของเมนู</legend><label><input type="radio" name="font" value="app"><span>IBM Plex Sans Thai และ Inter</span></label><label><input type="radio" name="font" value="system"><span>ฟอนต์เดิมของเครื่อง</span></label></fieldset>
   <p><small>มีผลเฉพาะหน้าตาของแอป กระดาษ เอกสาร และสีปากกาไม่เปลี่ยน</small></p></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><small class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</small><p>รุ่น 3.118.0</p><small id="offline" hidden>✓ พร้อมใช้งานแบบออฟไลน์</small>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><small class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</small><p>รุ่น 3.119.0</p><small id="offline" hidden>✓ พร้อมใช้งานแบบออฟไลน์</small>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button type="button" id="fixcache" hidden>ซ่อมไฟล์แอป</button><button class="primary">ปิด</button></div></form></dialog>
@@ -1408,10 +1408,14 @@ function step(d){const w=inner(d);if(w)return d<0?w.goBack():w.goForward();
 $("#back").onclick=()=>step(-1);$("#fwd").onclick=()=>step(1);
 if(!APP)$("#reload").onclick=()=>{const w=$("#web");if(!w.hidden)w.src=w.src};
 /* YouTube: ใช้ตัวเล่นของ youtube.com (ไม่ใช่ nocookie) เบราว์เซอร์ที่ยอมส่งคุกกี้จะเห็นบัญชีที่ลงชื่อไว้ รองรับเพลย์ลิสต์และเวลาเริ่ม */
-function ytParts(u){const h=u.hostname.replace(/^(www|m|music)\./,""),path=u.pathname;if(!["youtube.com","youtu.be","youtube-nocookie.com"].includes(h))return null;
-  const id=h==="youtu.be"?path.slice(1):u.searchParams.get("v")||(path.match(/^\/(?:shorts|live|embed|v)\/([\w-]+)/)||[])[1]||"",list=u.searchParams.get("list")||"";
-  const t=String(u.searchParams.get("t")||u.searchParams.get("start")||""),m=t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/);
-  return{id:/^[\w-]{11}$/.test(id)?id:"",list:/^[\w-]{10,64}$/.test(list)?list:"",start:t&&m?(+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0):0}}
+function ytParts(u){const h=u.hostname.replace(/^(www|m|music)\./,"");if(!["youtube.com","youtu.be","youtube-nocookie.com"].includes(h))return null;
+  /* ลิงก์แชร์แบบ attribution_link ซ่อนลิงก์จริงไว้ใน u */
+  if(u.pathname==="/attribution_link"&&u.searchParams.get("u")?.startsWith("/watch"))u=new URL(u.searchParams.get("u"),"https://www.youtube.com");
+  const path=u.pathname,id=h==="youtu.be"?path.split("/")[1]||"":u.searchParams.get("v")||(path.match(/^\/(?:shorts|live|embed|v|e|watch)\/(?!videoseries|live_stream)([\w-]+)/)||[])[1]||"",ok=/^[\w-]{11}$/.test(id);
+  /* เพลย์ลิสต์แบบ Mix (RD…) เล่นในกรอบไม่ได้ เมื่อมีคลิปอยู่แล้วจึงเล่นคลิปนั้น */
+  let list=u.searchParams.get("list")||"";if(ok&&list.startsWith("RD"))list="";
+  const t=String(u.searchParams.get("t")||u.searchParams.get("start")||u.searchParams.get("time_continue")||(u.hash.match(/^#t=([\dhms]+)/)||[])[1]||""),m=t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/);
+  return{id:ok?id:"",list:/^[\w-]{10,64}$/.test(list)?list:"",start:t&&m?(+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0):0}}
 function ytEmbed(u){const p=ytParts(u);if(!p||!p.id&&!p.list)return null;const q=new URLSearchParams({autoplay:"1",playsinline:"1",rel:"0"});
   if(p.list)q.set("list",p.list);if(p.start)q.set("start",p.start);return"https://www.youtube.com/embed/"+(p.id||"videoseries")+"?"+q}
 /* บางเว็บห้ามแสดงในกรอบ: ใช้ตัวฝังทางการของเว็บนั้น ถ้าไม่มีให้คืน null */
@@ -2507,8 +2511,8 @@ function libSort(list){const key=pref("xstage-lib-sort","t"),dir=+pref("xstage-l
    ส่งให้บริการภายนอกเฉพาะที่อยู่เว็บสาธารณะ ตัดพารามิเตอร์ท้ายลิงก์ทิ้ง และไม่ส่งลิงก์แชร์หรือที่อยู่ภายใน */
 const NOSHOT=/(^|\.)(docs\.google\.com|drive\.google\.com|photos\.google\.com|photos\.app\.goo\.gl|meet\.google\.com|forms\.gle|sharepoint\.com|onedrive\.live\.com|1drv\.ms|dropbox\.com|line\.me|lin\.ee|zoom\.us|canva\.com|supabase\.co|local|lan|internal|test|localhost)$/;
 function shotUrl(u){if(!SiteLinks.recordable(u))return"";const p=new URL(u);const h=p.hostname.toLowerCase().replace(/^www\./,"");
-  const yt=h==="youtu.be"?p.pathname.slice(1):/(^|\.)youtube\.com$/.test(h)?p.searchParams.get("v")||(p.pathname.match(/^\/(?:shorts|embed|live)\/([\w-]+)/)||[])[1]:"";
-  if(yt&&/^[\w-]{11}$/.test(yt))return"https://i.ytimg.com/vi/"+yt+"/hqdefault.jpg";
+  const yt=ytParts(p)?.id;
+  if(yt)return"https://i.ytimg.com/vi/"+yt+"/hqdefault.jpg";
   if(p.username||p.password||p.port||!h.includes(".")||/^[\d.]+$/.test(h)||h.includes(":")||NOSHOT.test(h)||p.pathname.split("/").some(x=>/^[\w-]{24,}$/.test(x)&&/\d/.test(x)))return"";
   return"https://s.wordpress.com/mshots/v1/"+encodeURIComponent(p.origin+p.pathname)+"?w=320&h=420"}
 /* รูปปก: รูปที่เลือกเอง > ภาพถ่ายหน้าเว็บ (Microlink, สำรอง mShots) > รูปประจำหน้าเพจ (og:image) */
@@ -2618,7 +2622,8 @@ const DRAFT="xstage-docdraft";
 function docDraft(){if(!wJob)return;try{localStorage.setItem(DRAFT,JSON.stringify(wJob))}catch(e){}}
 const docPending=new Map();
 function docFlush(){docDraft();const j=wJob;wJob=null;clearTimeout(wTimer);if(!j)return Promise.resolve();docPending.set(j.id,j.v);
-  return XSave.run("doc:"+j.id,async()=>{await docPut(j.id,j.v);if(docPending.get(j.id)===j.v)docPending.delete(j.id)}).then(ok=>{if(ok)changed()})}
+  return docWrite(j.id)}
+function docWrite(id){return XSave.run("doc:"+id,async()=>{const v=docPending.get(id);if(!v)return;await docPut(id,v);if(docPending.get(id)===v)docPending.delete(id)}).then(ok=>{if(ok)changed();return ok})}
 function docChanged(){const x=textDoc();if(!x||wShown!==x.fid)return;if(!wHT)wHT=setTimeout(wRecord,500);const p=wpage(),html=p.innerHTML,text=p.innerText.replace(/\n$/,"").slice(0,100000);
   if(html.length>8e6)return alert("เอกสารใหญ่เกินไป ลองลบรูปบางรูปออก");
   x.text=text;x.t=x.rev=Date.now();navKeep();if(wJob&&wJob.id!==x.fid)docFlush();wJob={id:x.fid,v:{s:[],html,text,rev:x.rev,meta:{...wMeta}}};clearTimeout(wTimer);wTimer=setTimeout(docFlush,400);wcount();repaginate()}
@@ -2774,7 +2779,7 @@ function makeDocx(root,meta={},ink=new Map()){const TEXTW=(PW-ML-MR)*15,hx=v=>/^
 function exportDocx(){reviewClose();const ink=inkPages();if(!wMeta.track)return makeDocx(wpage(),wMeta,ink);
   const root=diffRoot(wMeta.base||"",wpage().innerHTML);root.id="rvbody";root.style.cssText="position:absolute;visibility:hidden;width:"+(PW-ML-MR)+"px";$("#typing").append(root);try{return makeDocx(root,wMeta,ink)}finally{root.remove()}}
 /* บันทึก = เก็บไว้ในหน้าเอกสารของแอป เหมือนเอกสารอื่น */
-function wsaveApp(){const x=textDoc();if(!x||wpage().classList.contains("wait"))return;if($("#review").hidden)docChanged();docFlush().then(()=>toast("บันทึกไว้ในหน้าเอกสารแล้ว"))}
+function wsaveApp(){const x=textDoc();if(!x||wpage().classList.contains("wait"))return;if($("#review").hidden)docChanged();docFlush().then(()=>docPending.has(x.fid)?docWrite(x.fid):true).then(ok=>{if(ok)toast("บันทึกไว้ในหน้าเอกสารแล้ว")})}
 function saveDocx(){const x=textDoc();if(!x||wpage().classList.contains("wait"))return;docFlush();
   const name=(x.name.replace(/[\\\/:*?"<>|]+/g," ").trim()||"เอกสาร")+".docx",blob=exportDocx();
   /* iPad/iPhone: ใช้แผ่นแชร์ เลือก "บันทึกไปยังไฟล์" ได้ โดยไม่หลุดออกจากแอป */
@@ -3470,6 +3475,7 @@ async function trashErase(list){
   N.trash=(N.trash||[]).filter(t=>!list.includes(t));
   for(const {x} of list){const id=x.fid;if(favFile(id))continue;
     await fstore("readwrite",st=>st.delete(id)).catch(()=>{});await inkStore("readwrite",st=>st.delete(id)).catch(()=>{});await inkStore("readwrite",st=>st.delete("doc:"+id)).catch(()=>{})}
+  await window.XReplay?.forget(list.map(t=>t.x.fid).filter(id=>!favFile(id))).catch(e=>console.warn(e));
   navKeep()}
 /* ถังขยะเป็นหน้าเต็มแบบคลัง: การ์ดปกเดียวกัน พร้อมปุ่มกู้คืนและลบถาวร */
 function trashCard(t){const x=t.x;lateCover(x);const c=el("div",{className:"cover"});coverArt(c,x);
@@ -3504,11 +3510,50 @@ async function cloudStatus(){let used="";try{const e=await navigator.storage.est
   let keptSafe=false;try{keptSafe=await navigator.storage.persisted()||await navigator.storage.persist()}catch(e){}
   const last=+pref(BKEY,"0");$("#cstat").textContent=["ในเครื่องนี้ "+(N.lib||[]).length+" เอกสาร"+(used?" · "+used:""),keptSafe?"":"เบราว์เซอร์อาจล้างข้อมูลได้ ควรสำรองไว้",last?"สำรองล่าสุด: "+when(last):"ยังไม่เคยสำรอง"].filter(Boolean).join("\n")}
 $("#lcloud").onclick=()=>{bblob=null;$("#bsave").hidden=true;$("#bmake").hidden=false;$("#bmake").disabled=false;$("#bmake").textContent="เตรียมไฟล์สำรองทั้งหมด";cloudStatus();$("#cloud").showModal()};
-async function makeBackup(){inkFlush();keep();const files=[],bodies=[];
+/* ข้อมูลในฐานข้อมูลอื่น (เสียงย้อนหลัง โปรเจกต์เสียง/วิดีโอ ฟอนต์) ต้องสร้างโครงสร้างให้ตรงกับโมดูลเจ้าของ */
+const XDBS={"xstage-replay":{rec:"id",chunk:["id","n"]},"xstage-audio":{projects:"id",stems:"id"},"xstage-video":{p:"id"},"xstage-fonts":{f:"id"}},
+  XTRA=[["xstage-replay","rec"],["xstage-audio","projects"],["xstage-audio","stems"],["xstage-video","p"],["xstage-fonts","f"]];
+const xdb=(name,store,mode,run)=>new Promise((ok,no)=>{const r=indexedDB.open(name,1);
+  r.onupgradeneeded=()=>{for(const [s,k] of Object.entries(XDBS[name]))r.result.createObjectStore(s,{keyPath:k})};r.onerror=()=>no(r.error);
+  r.onsuccess=()=>{const d=r.result;try{const t=d.transaction(store,mode),q=run(t.objectStore(store));t.oncomplete=()=>{d.close();ok(q&&q.result)};t.onerror=t.onabort=()=>{d.close();no(t.error)}}catch(e){d.close();no(e)}}});
+/* ข้อมูลดิบแยกไปต่อท้ายไฟล์ หัวไฟล์เก็บเลขอ้างอิงและชนิด */
+function packBins(v,bins){
+  if(v instanceof Blob){bins.push(v);return{$bin:bins.length-1,k:"Blob",t:v.type}}
+  if(v instanceof ArrayBuffer||ArrayBuffer.isView(v)){bins.push(new Blob([v]));return{$bin:bins.length-1,k:v.constructor.name}}
+  if(Array.isArray(v))return v.map(x=>packBins(x,bins));
+  if(v&&typeof v==="object")return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,packBins(x,bins)]));
+  return v}
+async function unpackBins(v,bins){
+  if(Array.isArray(v))return Promise.all(v.map(x=>unpackBins(x,bins)));
+  if(!v||typeof v!=="object")return v;
+  if(Number.isInteger(v.$bin)){const b=bins[v.$bin];if(!b)throw new Error("file");if(v.k==="Blob")return new Blob([b],{type:String(v.t||"")});
+    const buf=await b.arrayBuffer(),C={Uint8Array,Int16Array,Float32Array}[v.k];return C?new C(buf):buf}
+  const out={};for(const [k,x] of Object.entries(v))out[k]=await unpackBins(x,bins);return out}
+async function makeExtra(bins){const extra=[],gone=new Set((N.trash||[]).map(t=>t.x.fid));
+  for(const [name,store] of XTRA)for(const key of await xdb(name,store,"readonly",s=>s.getAllKeys())){
+    let row=await xdb(name,store,"readonly",s=>s.get(key));if(!row)continue;
+    if(store==="rec"){if(gone.has(row.doc))continue;
+      if(!row.audio){const parts=await xdb(name,"chunk","readonly",s=>s.getAll(IDBKeyRange.bound([row.id,0],[row.id,1e9])));row={...row,audio:new Blob(parts.map(c=>c.buf))}}
+      row={...row,live:false}}
+    const packed=packBins(row,bins);if(store==="rec"&&packed.audio)packed.audio.k="ArrayBuffer";
+    extra.push({db:name,store,row:packed})}
+  return extra}
+async function restoreExtra(extra,bins){
+  for(const e of extra){if(!XTRA.some(([a,b])=>a===e.db&&b===e.store)||!e.row||typeof e.row.id!=="string")continue;
+    const old=await xdb(e.db,e.store,"readonly",s=>s.get(e.row.id));
+    /* ของในเครื่องไม่ถูกทับ ยกเว้นบันทึกย้อนหลังที่สำเนาใหม่กว่า */
+    if(old&&!(e.store==="rec"&&(+e.row.mt||0)>(old.mt||0)))continue;
+    const row=await unpackBins(e.row,bins);await xdb(e.db,e.store,"readwrite",s=>s.put(row))}}
+async function makeBackup(){inkFlush();keep();await docFlush();await window.sheetFlush?.();const files=[],bodies=[],bins=[];
   for(const x of N.lib||[]){if(x.kind)continue;const r=await fstore("readonly",st=>st.get(x.fid));if(!r)continue;const body=new Blob([r.buf||r.file]);files.push({id:r.id,name:r.name||r.file.name,type:r.buf?r.type:r.file.type,mod:r.buf?r.mod:r.file.lastModified,len:body.size});bodies.push(body)}
   const ids=new Set((N.lib||[]).flatMap(x=>[x.fid,"doc:"+x.fid])),ink=(await inkStore("readonly",st=>st.getAll())).filter(r=>ids.has(r.id));
-  const head=new TextEncoder().encode(JSON.stringify({rooms:R,fav:N.fav,lib:N.lib||[],folders:N.folders||[],fcol:N.fcol||{},fmeta:N.fmeta||{},orders:N.orders||{},ink,files}));
-  return new Blob([BMAGIC,String(head.length)+"\n",head,...bodies],{type:"application/octet-stream"})}
+  /* งานที่ยังเขียนลงเครื่องไม่สำเร็จ ใช้ฉบับในหน่วยความจำ */
+  const newest=new Map(ink.map(r=>[r.id,r]));
+  for(const [id,v] of [...docPending,...(window.sheetPending||[])])if(ids.has("doc:"+id))newest.set("doc:"+id,{id:"doc:"+id,t:Date.now(),order:null,pages:[v]});
+  for(const [id,v] of inkPending)if(ids.has(id))newest.set(id,v);
+  const extra=await makeExtra(bins);
+  const head=new TextEncoder().encode(JSON.stringify({rooms:R,fav:N.fav,lib:N.lib||[],folders:N.folders||[],fcol:N.fcol||{},fmeta:N.fmeta||{},orders:N.orders||{},ink:[...newest.values()],files,extra,bins:bins.map(b=>b.size)}));
+  return new Blob([BMAGIC,String(head.length)+"\n",head,...bodies,...bins],{type:"application/octet-stream"})}
 $("#bmake").onclick=async()=>{const b=$("#bmake");b.disabled=true;b.textContent="กำลังเตรียม…";try{bblob=await makeBackup();b.hidden=true;$("#bsave").hidden=false;$("#bsave").textContent="บันทึกไฟล์สำรอง ("+mb(bblob.size)+")"}catch(e){console.warn(e);alert("เตรียมไฟล์สำรองไม่สำเร็จ");b.disabled=false;b.textContent="เตรียมไฟล์สำรองทั้งหมด"}};
 $("#bsave").onclick=async()=>{if(!bblob)return;const name="x-stage-backup-"+new Date().toISOString().slice(0,10)+".xsb",file=new File([bblob],name,{type:bblob.type});
   if(navigator.canShare&&matchMedia("(pointer:coarse)").matches&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]})}catch(e){if(e.name==="AbortError")return;download(name,bblob)}}else download(name,bblob);
@@ -3518,6 +3563,9 @@ async function restoreBackup(f){const top=await f.slice(0,40).text();if(!top.sta
   const d=JSON.parse(await f.slice(start,at).text()),str=v=>typeof v==="string";
   for(const m of d.files){if(!str(m.id)||!str(m.name)||!(m.len>=0)||at+m.len>f.size)throw new Error("file");const body=f.slice(at,at+m.len);at+=m.len;
     if(!await fstore("readonly",st=>st.getKey(m.id))){const buf=await body.arrayBuffer();await fstore("readwrite",st=>st.put({id:m.id,buf,name:m.name,type:String(m.type||""),mod:+m.mod||Date.now(),t:Date.now()}))}}
+  /* ตรวจว่าไฟล์ครบก่อนเขียนข้อมูลเสียงและโปรเจกต์ */
+  const bins=(d.bins||[]).map(n=>{if(!(n>=0)||at+n>f.size)throw new Error("file");const b=f.slice(at,at+n);at+=n;return b});
+  await restoreExtra(d.extra||[],bins);
   for(const r of d.ink){if(!str(r.id)||!Array.isArray(r.pages))continue;const old=await inkStore("readonly",st=>st.get(r.id));if(!old||(+r.t||0)>(old.t||0))await inkStore("readwrite",st=>st.put(r))}
   N.lib=N.lib||[];d.lib.filter(x=>x&&str(x.fid)&&str(x.name)&&!N.lib.some(y=>y.fid===x.fid)).forEach(x=>{if(x.th&&!String(x.th).startsWith("data:image/"))delete x.th;N.lib.push(x)});
   N.folders=[...new Set([...(N.folders||[]),...(d.folders||[]).filter(str)])];
@@ -3872,7 +3920,7 @@ addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(renew,30
 <script src="sheet-io.js"></script>
 <script src="photo-core.js"></script>
 <script src="photo.js"></script>
-<script src="fonts.js"></script><script src="emoji.js"></script><script src="video-fx.js?v=3.118.0"></script><script src="player.js?v=3.118.0"></script><script src="app-extra.js?v=3.118.0"></script><script src="replay.js?v=3.118.0"></script><script src="enhance.js?v=3.118.0" type="text/x-lazy" data-g="audio"></script><script src="audio.js?v=3.118.0" type="text/x-lazy" data-g="audio"></script><script src="video.js?v=3.118.0" type="text/x-lazy" data-g="video"></script>
+<script src="fonts.js"></script><script src="emoji.js"></script><script src="video-fx.js?v=3.119.0"></script><script src="player.js?v=3.119.0"></script><script src="app-extra.js?v=3.119.0"></script><script src="replay.js?v=3.119.0"></script><script src="enhance.js?v=3.119.0" type="text/x-lazy" data-g="audio"></script><script src="audio.js?v=3.119.0" type="text/x-lazy" data-g="audio"></script><script src="video.js?v=3.119.0" type="text/x-lazy" data-g="video"></script>
 <script>
 /* สตูดิโอเสียงและตัวตัดต่อวิดีโอโหลดเมื่อเรียกใช้ครั้งแรก (ไฟล์ยังถูกเก็บไว้ใช้ออฟไลน์ตามเดิม) */
 (()=>{

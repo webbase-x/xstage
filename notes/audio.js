@@ -1300,7 +1300,11 @@ function jump(time) { S.cursor = time; S.range = null; S.run?.seek(time); if (S.
 async function record() {
   const s = S;
   if (s.rec) return s.rec.stop();
-  if (s.busy) return;
+  if (s.busy || s.arming) return;
+  s.arming = true;
+  try { await capture_(s) } finally { s.arming = false }
+}
+async function capture_(s) {
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder !== "function") return say("เบราว์เซอร์นี้บันทึกเสียงไม่ได้");
   stopPlay();
   let stream;

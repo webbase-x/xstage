@@ -288,8 +288,21 @@ const sheetDoc = () => { const e = trail[ti]; return e && e.doc && !e.f && (N.li
 const SDRAFT = "xstage-sheetdraft";
 function flush() {
   const j = job; job = null; clearTimeout(timer); if (!j) return Promise.resolve();
-  return docPut(j.id, j.v).then(() => { try { localStorage.removeItem(SDRAFT) } catch (e) {} changed() }).catch(e => console.warn(e));
+  sheetWaiting.set(j.id, j.v);
+  return sheetWrite(j.id);
 }
+const sheetWaiting = window.sheetPending = new Map();
+/* เขียนไม่ได้: เก็บฉบับล่าสุดไว้ในหน่วยความจำและแบบร่าง แจ้งเตือน แล้วลองใหม่จนสำเร็จ */
+function sheetWrite(id) {
+  return XSave.run("sheet:" + id, async () => {
+    const v = sheetWaiting.get(id); if (!v) return;
+    try { await docPut(id, v) } catch (e) { try { localStorage.setItem(SDRAFT, JSON.stringify({ id, v })) } catch (x) {} throw e }
+    if (sheetWaiting.get(id) !== v) return;
+    sheetWaiting.delete(id);
+    try { if (JSON.parse(localStorage.getItem(SDRAFT))?.id === id) localStorage.removeItem(SDRAFT) } catch (e) {}
+  }).then(ok => { if (ok) changed(); return ok });
+}
+window.sheetFlush = () => { if (XSheet.isOpen) XSheet.flush(); return flush() };
 function record(data, text) {
   const x = (N.lib || []).find(y => y.fid === shown); if (!x) return;
   x.text = text; x.t = x.rev = Date.now(); navKeep();
@@ -301,7 +314,7 @@ addEventListener("visibilitychange", () => { if (document.hidden) leaveDraft() }
 async function load(x) {
   const n = ++loads; host.classList.add("wait"); await flush();
   const rec = await docGet(x.fid).catch(() => null); if (n !== loads) return;
-  let v = rec && rec.pages && rec.pages[0], draft = null; try { draft = JSON.parse(localStorage.getItem(SDRAFT)) } catch (e) {}
+  let v = sheetWaiting.get(x.fid) || rec && rec.pages && rec.pages[0], draft = null; try { draft = JSON.parse(localStorage.getItem(SDRAFT)) } catch (e) {}
   if (draft && draft.id === x.fid && draft.v.rev === x.rev && !(v && v.rev >= x.rev)) v = draft.v, docPut(x.fid, v).catch(e => console.warn(e));
   host.classList.remove("wait"); XSheet.open(v && v.sheet);
 }
@@ -437,7 +450,7 @@ XSheet.mount(host, {
   menu: (key, items, anchor) => wmenuAt(key, items, anchor), closeMenu: () => wdropClose(), swatches: (list, go) => wswatches(list, go),
   newFile: () => newSheet(),
   openFile: () => picker(".xlsx,.csv", f => addSheetFile(f).catch(failed("เปิดไฟล์"))),
-  saveNow: () => { XSheet.flush(); flush().then(() => toast("บันทึกแล้ว (บันทึกอัตโนมัติ)")) },
+  saveNow: () => { XSheet.flush(); flush().then(() => shown && sheetWaiting.has(shown) ? sheetWrite(shown) : true).then(ok => { if (ok) toast("บันทึกแล้ว (บันทึกอัตโนมัติ)") }) },
   copyFile: async () => { XSheet.flush(); await flush(); const x = current_(), y = newEntry("sheet", autoName(x.name + " สำเนา"), { text: x.text, rev: Date.now() }); await docPut(y.fid, { s: [], sheet: XSheet.data(), text: y.text, rev: y.rev }); openEntry(y) },
   exportXlsx: () => makeXlsx().then(b => sendFile(fileName(".xlsx"), b)).catch(failed("ส่งออก")),
   exportCsv: () => sendFile(fileName(".csv"), csvBlob()),
@@ -1110,8 +1123,11 @@ async function call(path, q) {
   if (/has not been used|is disabled|accessNotConfigured/i.test(why)) throw new Error("ยังไม่ได้เปิด YouTube Data API v3 ในโปรเจกต์ Google ของแอป");
   throw new Error("YouTube ตอบ " + r.status + " " + why.slice(0, 120));
 }
+/* โทเคนใหม่อาจเป็นคนละบัญชี จึงไม่แสดงชื่อเดิมคู่กับรายการของบัญชีใหม่ */
+function signedIn(t, secs) { setToken(t, secs); me = { mode: me.mode, on: true }; keep(); draw(); return profile() }
 async function profile() {
-  const c = (await call("channels", { part: "snippet", mine: "true" })).items?.[0];
+  const t = token(), c = (await call("channels", { part: "snippet", mine: "true" })).items?.[0];
+  if (t !== token()) return;
   me.name = c ? c.snippet.title : ""; me.pic = c ? c.snippet.thumbnails?.default?.url || "" : ""; me.on = true; keep();
 }
 /* ต้องเรียกจากการแตะโดยตรง: iPad/iPhone พาไปหน้าล็อกอินทั้งหน้า ที่อื่นใช้หน้าต่างของ Google */
@@ -1128,7 +1144,7 @@ function connect(same) {
     callback: r => { const w = wait; wait = null; if (!w) return; r.access_token && String(r.scope || "").includes("youtube.readonly") ? w[0](r) : w[1](new Error("ยังไม่ได้อนุญาตให้ดูบัญชี YouTube")) },
     error_callback: () => { const w = wait; wait = null; if (w) w[1](new Error("ปิดหน้าต่าง Google ก่อนเสร็จ หรือเบราว์เซอร์บล็อกป๊อปอัป")) } });
   new Promise((ok, no) => { wait = [ok, no]; client.requestAccessToken(email ? { prompt: "", login_hint: email } : { prompt: "select_account" }) })
-    .then(r => { setToken(r.access_token, +r.expires_in); return profile() }).then(draw).catch(fail);
+    .then(r => signedIn(r.access_token, +r.expires_in)).then(draw).catch(fail);
 }
 const fail = e => { note = e.message || String(e); draw() };
 function signOut() { put(YTOK, null); me = { mode: me.mode }; keep(); note = ""; draw() }
@@ -1166,7 +1182,7 @@ function draw() {
   if (note) parts.push(el("p", { className: "yerr", textContent: note }));
   const linked = !!token();
   const who = el("div", { className: "yme" });
-  if (me.on) { if (me.pic) who.append(el("img", { src: me.pic, alt: "" })); who.append(me.name ? user("b", me.name) : el("b", { textContent: "บัญชีนี้ยังไม่มีช่อง YouTube" })) }
+  if (me.on) { if (me.pic) who.append(el("img", { src: me.pic, alt: "" })); who.append(me.name ? user("b", me.name) : el("b", { textContent: me.name === undefined ? "ยังอ่านชื่อบัญชีไม่ได้" : "บัญชีนี้ยังไม่มีช่อง YouTube" })) }
   else who.append(el("span", { textContent: "ยังไม่ได้เชื่อมต่อบัญชี" }));
   const actions = el("div", { className: "yrow" });
   if (SY.email) actions.append(btn("ใช้บัญชีเดียวกับ Notes", () => connect(true), linked ? "" : "primary"));
@@ -1214,8 +1230,7 @@ addEventListener("load", () => {
   const want = get(YBACK); put(YBACK, null);
   show();
   if (!want || want.state !== q.get("state") || Date.now() - want.at > 600000 || !q.get("access_token") || !String(q.get("scope") || "").includes("youtube.readonly")) return fail(new Error("ยังเชื่อมต่อบัญชี YouTube ไม่สำเร็จ ลองอีกครั้ง"));
-  setToken(q.get("access_token"), +q.get("expires_in"));
-  profile().then(draw).catch(fail);
+  signedIn(q.get("access_token"), +q.get("expires_in")).then(draw).catch(fail);
 });
 })();
 

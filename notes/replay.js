@@ -80,8 +80,13 @@ function chunkState(j, ok) {
   if (!ok) { j.warned = true; XSave.show("fail", "บันทึกเสียงลงเครื่องไม่สำเร็จ กำลังเก็บไว้ในหน่วยความจำ อย่าปิดแอป", false) }
   else if (j.warned) { j.warned = false; XSave.show("ok", "บันทึกแล้ว") }
 }
+let arming = false;
 async function start() {
-  if (job) return;
+  if (job || arming) return;
+  arming = true;
+  try { await begin() } finally { arming = false }
+}
+async function begin() {
   const doc = docId();
   if (!doc) return walert("เปิดสมุดบันทึกหรือเอกสารก่อน แล้วจึงเริ่มบันทึก (หน้าเว็บบันทึกย้อนหลังไม่ได้)");
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder !== "function") return walert("เบราว์เซอร์นี้บันทึกเสียงไม่ได้");
@@ -90,8 +95,11 @@ async function start() {
   try { micMode(true); stream = await XMic.open() }
   catch (e) { micMode(false); return walert(e?.name === "NotAllowedError" ? "ยังไม่ได้อนุญาตให้ใช้ไมโครโฟน อนุญาตในการตั้งค่าของเบราว์เซอร์แล้วลองใหม่" : "เปิดไมโครโฟนไม่ได้ ลองปิดแอปอื่นที่ใช้ไมค์แล้วลองใหม่") }
   if (docId() !== doc) { stream.getTracks().forEach(t => t.stop()); micMode(false); return }
-  const rec = new MediaRecorder(stream, { audioBitsPerSecond: 48000 });
-  const n = (await recAll()).filter(r => r.doc === doc).length + 1;
+  let rec, n;
+  try {
+    rec = new MediaRecorder(stream, { audioBitsPerSecond: 48000 });
+    n = (await recAll()).filter(r => r.doc === doc).length + 1;
+  } catch (e) { console.warn(e); stream.getTracks().forEach(t => t.stop()); micMode(false); return walert("เริ่มบันทึกเสียงไม่ได้ ลองอีกครั้ง") }
   const j = job = { rec, stream, doc, text: isText(), n: 0, writes: Promise.resolve(), pending: new Map(), warned: false, base: 0, from: performance.now(), paused: false, keys: new Map(), keyN: 0, state: new Map(), ids: new WeakMap(), idN: 0, begun: new WeakMap(), shown: null, html: null, saved: 0,
     data: { id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), doc, name: "บันทึกครั้งที่ " + n, t: Date.now(), mt: Date.now(), dur: 0, type: "", events: [], imgs: [], marks: [], live: true } };
   rec.ondataavailable = e => { if (!e.data.size) return; if (e.data.type) j.data.type = e.data.type; j.pending.set(j.n++, e.data); j.writes = j.writes.then(() => writeChunks(j)).then(ok => chunkState(j, ok)).catch(console.warn) };
@@ -540,5 +548,10 @@ async function sync({ remote, each, set, sent, got, owners }) {
     set(key, Rh); got();
   });
 }
-window.XReplay = { sync, open: openPanel, start, stop, pause, mark, state: () => ({ rec: job && job.data, play: play && { mode: play.mode, t: play.audio.currentTime, dur: play.data.dur, paused: play.audio.paused } }), seek };
+/* สมุดถูกลบถาวร: เสียงและเหตุการณ์ของสมุดนั้นลบตาม (ซิงก์จะลบบนคลาวด์ด้วย) */
+async function forget(docs) {
+  const gone = new Set(docs);
+  for (const r of await recAll()) if (gone.has(r.doc)) await recDel(r.id);
+}
+window.XReplay = { sync, forget, open: openPanel, start, stop, pause, mark, state: () => ({ rec: job && job.data, play: play && { mode: play.mode, t: play.audio.currentTime, dur: play.data.dur, paused: play.audio.paused } }), seek };
 })();

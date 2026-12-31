@@ -1114,7 +1114,11 @@ function templates() {
 
 /* ---------- อัดวิดีโอพร้อมสคริปต์ช่วยอ่าน ---------- */
 async function teleprompter(facing = "user") {
-  pause(); const s = S;
+  const s = S; if (s.arming) return; s.arming = true;
+  try { await teleOpen(s, facing) } finally { s.arming = false }
+}
+async function teleOpen(s, facing) {
+  pause();
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder !== "function") return say("เบราว์เซอร์นี้อัดวิดีโอไม่ได้");
   s.camStop?.();
   const mic = on => typeof micMode === "function" && micMode(on);
@@ -1319,7 +1323,11 @@ async function freeze() {
 }
 /* พากย์เสียง: อัดจากไมค์ขณะเล่นวิดีโอ เริ่มที่ตำแหน่งหัวอ่าน */
 async function voiceStart() {
-  pause(); const s = S;
+  const s = S; if (s.arming || s.voice) return; s.arming = true;
+  try { await dubStart(s) } finally { s.arming = false }
+}
+async function dubStart(s) {
+  pause();
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder !== "function") return say("เบราว์เซอร์นี้บันทึกเสียงไม่ได้");
   const mic = on => typeof micMode === "function" && micMode(on);
   let stream;
