@@ -54,6 +54,12 @@ body.insheet #thumbs,body.insheet #tthumbs,body.insheet #pmenu,body.insheet #zoo
 #xsheet .xribbon button.color{flex-direction:column;gap:1px}button.color em{display:block;width:18px;height:4px}
 #xsheet .xribbon select{height:28px;min-height:0;border:1px solid #8a8886;border-radius:3px;background:#fff;padding:0 2px;width:64px;margin:0}
 #xsheet .xribbon select.wide{width:100px}
+#xsheet .xtabs button[data-tab=file][aria-selected=true]{background:#0c4a6e;color:#fff}
+#xsheet .xribbon[data-pane=file]:not([hidden]){position:fixed;z-index:60;box-sizing:border-box;width:230px;flex-direction:column;align-items:stretch;overflow:auto;background:#155e85;border:0;padding:8px 0;box-shadow:0 0 0 100vmax #0004;clip-path:inset(0 -100vmax -100vmax 0)}
+#xsheet .xribbon[data-pane=file] button{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;width:100%;height:48px;min-height:48px;padding:0 18px;background:transparent;color:#fff;border:0;border-radius:0;font-size:15px}
+#xsheet .xribbon[data-pane=file] button:hover{background:#0c4a6e}
+#xsheet .xribbon[data-pane=file] button.big>svg{width:22px;height:22px}#xsheet .xribbon[data-pane=file] button.big>span{max-width:none;text-align:left}
+#xsheet .xribbon[data-pane=file] hr{width:calc(100% - 36px);margin:6px 18px;border:0;border-top:1px solid #ffffff40}
 @media(max-width:1250px){#xsheet .xribbon button.small{font-size:11px;gap:3px;padding:0 3px}#xsheet .xribbon button{min-width:26px}#xsheet .xribbon select{width:54px}}
 .xfbar{flex:none;display:flex;gap:4px;align-items:center;padding:3px 6px;border-bottom:1px solid #e3e8f2;background:#fff}
 #xsheet .xfbar input{height:30px;min-height:0;box-sizing:border-box;border:1px solid #c8c6c4;border-radius:3px;background:#fff;padding:0 6px;margin:0;font-size:16px}

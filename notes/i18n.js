@@ -2741,7 +2741,11 @@
     ["เปลี่ยนเป็นภาษาไทย","Switch to Thai"],
     ["ตัวเลขและสัญลักษณ์","Numbers and symbols"],
     ["กลับไปใช้ตัวอักษร","Back to letters"],
-    ["ใช้แป้นพิมพ์ของเครื่อง","Use the device keyboard"]
+    ["ใช้แป้นพิมพ์ของเครื่อง","Use the device keyboard"],
+    ["แอปใช้ {} · ดิสก์ว่าง {} จาก {}","App uses {} · {} free of {}"],
+    ["แอปใช้ {} · ใช้ได้อีก {}","App uses {} · {} available"],
+    ["ที่ว่างจริงของเครื่องดูในการตั้งค่า","Check the device's actual free space in Settings"],
+    ["พื้นที่ในเครื่องที่ใช้","Storage used on this device"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -96,16 +96,25 @@
 
   /* ---------- พิมพ์ลงช่อง ---------- */
   const fire = (n, type) => n.dispatchEvent(new Event(type, { bubbles: true }));
-  let fresh = false;
+  let fresh = false, typed = "", set = "";
+  /* ช่องตัวเลขไม่ยอมรับ "-" หรือ "1." ระหว่างพิมพ์ จึงจำสิ่งที่พิมพ์ไว้เองจนกลายเป็นตัวเลข */
+  function number(n, next) {
+    if (!/^-?\d*\.?\d*$/.test(next)) return;
+    typed = next; fresh = false;
+    if (next === "" || next === "-") n.value = "";
+    else if (!next.endsWith(".")) n.value = next;
+    set = n.value; fire(n, "input");
+  }
+  const sofar = n => fresh ? "" : n.value === set ? typed : n.value;
   function put(text) {
     const n = field; if (!n) return;
-    if (typeOf(n) === "number") { n.value = (fresh ? "" : n.value) + text; fresh = false; fire(n, "input"); return }
+    if (typeOf(n) === "number") return number(n, sofar(n) + text);
     if (document.execCommand("insertText", false, text) || n.isContentEditable) return;
     n.setRangeText(text, n.selectionStart ?? n.value.length, n.selectionEnd ?? n.value.length, "end"); fire(n, "input");
   }
   function erase() {
     const n = field; if (!n) return;
-    if (typeOf(n) === "number") { n.value = fresh ? "" : n.value.slice(0, -1); fresh = false; fire(n, "input"); return }
+    if (typeOf(n) === "number") return number(n, sofar(n).slice(0, -1));
     document.execCommand("delete");
   }
   function step(dir) {
@@ -175,7 +184,7 @@
     const t = typeOf(n);
     num = t === "number" || t === "tel" || n.dataset.kbim === "numeric" || n.dataset.kbim === "decimal";
     lang = thai && !isUrl(n) && !["email", "password"].includes(t);
-    shift = false; fresh = t === "number";
+    shift = false; fresh = t === "number"; typed = set = "";
     const host = n.closest("dialog") || document.body; if (pad.parentNode !== host) host.append(pad);
     draw(); pad.hidden = false; place();
     clearInterval(timer);
@@ -211,7 +220,7 @@
   const mine = e => !pad.hidden && pad.contains(e.target);
   const release = () => { clearTimeout(repeat); if (held) held.classList.remove("down"); held = null };
   addEventListener("pointerdown", e => {
-    if (!mine(e)) return mark(e.target.closest?.(FIELDS));
+    if (!mine(e)) { touched = e.target; return mark(e.target.closest?.(FIELDS)) }
     e.preventDefault(); e.stopImmediatePropagation(); release();
     const b = e.target.closest("button"); if (!b) return;
     held = b; b.classList.add("down");
@@ -230,7 +239,8 @@
     else if (b.dataset.key === "enter") enter();
     else if (b.dataset.key === "system") {
       const n = field; mode(false);
-      if (n) { n.blur(); focus0.call(n) }
+      /* เรียกแป้นของเครื่องด้วยการโฟกัสใหม่ โดยไม่ให้ช่องคิดว่าแก้เสร็จแล้ว */
+      if (n) { const done = n.onblur; n.onblur = null; n.blur(); focus0.call(n); n.onblur = done }
       toast(tr("ใช้แป้นของเครื่อง · เปิดแป้นเต็มได้ที่เมนู …"));
     }
   }, true);
@@ -240,9 +250,12 @@
     addEventListener(type, e => { if (mine(e)) { e.preventDefault(); e.stopImmediatePropagation() } }, true);
   for (const type of ["touchstart", "touchend"])
     addEventListener(type, e => { if (mine(e)) { if (e.cancelable) e.preventDefault(); e.stopImmediatePropagation() } }, { capture: true, passive: false });
-  addEventListener("focusin", e => { isField(e.target) ? show(e.target) : hide() }, true);
+  /* เอกสารถูกโฟกัสเองตอนเปิดไฟล์หรือกดปุ่มจัดรูปแบบ จึงขึ้นแป้นเมื่อผู้ใช้แตะในเนื้อหาเท่านั้น */
+  let touched = null;
+  const inside = n => !n.isContentEditable || !!touched && n.contains(touched);
+  addEventListener("focusin", e => { isField(e.target) && inside(e.target) ? show(e.target) : hide() }, true);
   addEventListener("focusout", () => setTimeout(() => { if (field && document.activeElement !== field) hide() }, 30), true);
-  addEventListener("click", e => { if (full && pad.hidden && e.target === document.activeElement && isField(e.target)) show(e.target) }, true);
+  addEventListener("click", e => { const n = document.activeElement; if (full && pad.hidden && isField(n) && (e.target === n || n.isContentEditable && n.contains(e.target))) show(n) }, true);
   /* มีแป้นพิมพ์จริงต่ออยู่: ซ่อนแป้นบนจอ แล้วพิมพ์จากแป้นจริงได้เลย */
   addEventListener("keydown", e => { if (e.isTrusted && !pad.hidden && (e.key.length === 1 || e.key === "Backspace")) { const n = field; clearInterval(timer); lower(); pad.hidden = true; field = n } }, true);
   addEventListener("resize", () => { if (!pad.hidden) place() });

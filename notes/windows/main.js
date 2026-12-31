@@ -47,6 +47,11 @@ app.whenReady().then(() => {
   setupRemote(win);
   setupGoogle(win);
   ipcMain.handle("xstage-clip", (event) => (event.sender === win.webContents ? clipboard.readText().slice(0, 4000) : ""));
+  ipcMain.handle("xstage-disk", async (event) => {
+    if (event.sender !== win.webContents) return null;
+    const s = await require("fs").promises.statfs(app.getPath("userData"));
+    return { free: s.bavail * s.bsize, total: s.blocks * s.bsize };
+  });
   ipcMain.on("xstage-check-update", (event) => { if (event.sender === win.webContents) checkUpdate(true); });
   win.webContents.once("did-finish-load", () => setTimeout(() => checkUpdate(false), 5000));
   // ตั้งหลังสร้างหน้าต่างแล้ว ถ้าตั้งใน web-contents-created ค่าจะไม่ถูกใช้

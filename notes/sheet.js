@@ -256,6 +256,7 @@ function pointing() {
   return v[0] === "=" && (editor.pick || /[=(,;+\-*/^&<>:]\s*$/.test(v.slice(0, at)));
 }
 function pointRef(r, c, r2 = r, c2 = c) {
+  if (!editor) return;
   const n = editor.node, ref = r === r2 && c === c2 ? A(r, c) : A(Math.min(r, r2), Math.min(c, c2)) + ":" + A(Math.max(r, r2), Math.max(c, c2));
   const from = editor.pick ? editor.pick[0] : n.selectionStart, to = editor.pick ? editor.pick[1] : n.selectionEnd;
   const pre = wb.active !== editor.sheet ? "'" + S().name.replace(/'/g, "''") + "'!" : "";
@@ -776,7 +777,8 @@ const grp = (name, ...inner) => `<div class="xg" role="group" aria-label="${name
 const two = (a, z) => `<div class="xtwo"><div>${a}</div><div>${z}</div></div>`;
 const col = (...x) => `<div class="xcol">${x.join("")}</div>`;
 const PANES = {
-  file: () => grp("ไฟล์", b("new", "สร้างใหม่", "new", "big"), b("open", "เปิด .xlsx / .csv", "open", "big"), b("save", "บันทึก", "save", "big"), b("copyfile", "บันทึกสำเนา", "copy", "big"), b("xlsx", "ส่งออก .xlsx", "down", "big"), b("csv", "ส่งออก .csv", "down", "big"), b("print", "พิมพ์ / PDF", "print", "big")) + grp("Google ชีต", b("gopen", "เปิดใน Google ชีต", "cloud", "big"), b("gpull", "ดึงการแก้ไขกลับ", "down", "big")),
+  /* เมนูไฟล์เป็นแถบแนวตั้งด้านซ้ายแบบเดียวกับเอกสารข้อความ */
+  file: () => [b("new", "สร้างใหม่", "new", "big"), b("open", "เปิด", "open", "big"), b("save", "บันทึก", "save", "big"), b("copyfile", "บันทึกสำเนา", "copy", "big"), b("xlsx", "ส่งออก .xlsx", "down", "big"), b("csv", "ส่งออก .csv", "down", "big"), b("print", "พิมพ์ / PDF", "print", "big"), "<hr>", b("gopen", "เปิดใน Google ชีต", "cloud", "big"), b("gpull", "ดึงการแก้ไขกลับ", "down", "big")].join(""),
   home: () => grp("คลิปบอร์ด", col(b("undo", "เลิกทำ", "undo"), b("redo", "ทำซ้ำ", "redo")), col(b("paste", "วาง", "paste", "big"), b("pasteMenu", "วางแบบพิเศษ", "▾", "arr")), col(b("cut", "ตัด", "cut", "small"), b("copy", "คัดลอก", "copy", "small"), b("painter", "คัดลอกรูปแบบ", "brush", "small"))) +
     grp("ฟอนต์", two(sel_("font", "แบบอักษร", FONTS.map(f => [f, f]), "wide") + sel_("size", "ขนาด", SIZES.map(n => [n, n])) + b("grow", "เพิ่มขนาดอักษร", "A▲") + b("shrink", "ลดขนาดอักษร", "A▼"), b("b", "ตัวหนา", "<b>B</b>") + b("i", "ตัวเอียง", "<i>I</i>") + b("u", "ขีดเส้นใต้", "<u>U</u>") + b("st", "ขีดฆ่า", "<s>S</s>") + b("borders", "เส้นขอบ", "borders") + b("bordersMenu", "เลือกเส้นขอบ", "▾", "arr") + b("fill", "สีเติม", '<b>▧</b><em data-c="bg"></em>', "color") + b("fillMenu", "เลือกสีเติม", "▾", "arr") + b("ink", "สีอักษร", '<b>ก</b><em data-c="fc"></em>', "color") + b("inkMenu", "เลือกสีอักษร", "▾", "arr"))) +
     grp("การจัดแนว", two(b("va-top", "ชิดบน", "top") + b("va-middle", "กึ่งกลางแนวตั้ง", "middle") + b("va-bottom", "ชิดล่าง", "bottom") + b("wrap", "ตัดข้อความ", "wrap", "small"), b("al-left", "ชิดซ้าย", "left") + b("al-center", "กึ่งกลาง", "center") + b("al-right", "ชิดขวา", "right") + b("merge", "ผสานและจัดกึ่งกลาง", "merge", "small") + b("mergeMenu", "ตัวเลือกการผสาน", "▾", "arr"))) +
@@ -794,10 +796,19 @@ const PANES = {
 };
 const TABS = [["file", "ไฟล์"], ["home", "หน้าแรก"], ["insert", "แทรก"], ["layout", "เค้าโครงหน้า"], ["formula", "สูตร"], ["data", "ข้อมูล"], ["review", "รีวิว"], ["view", "มุมมอง"], ["help", "ช่วยเหลือ"]];
 let colors = { bg: "#ffff00", fc: "#c00000" };
+/* เมนูไฟล์ลอยทับตารางยาวถึงล่างจอ ปิดแล้วกลับไปแท็บที่ใช้อยู่ก่อน */
+let before = "home";
+function fileMenuSize() {
+  if (tabName !== "file") return;
+  const r = tabsBar.getBoundingClientRect();
+  ribbon.style.cssText = `top:${r.bottom}px;left:${r.left}px;height:${Math.max(200, innerHeight - r.bottom)}px`;
+}
+const closeFile = () => { if (tabName === "file") setTab(before) };
 function setTab(name) {
+  if (name === "file" && tabName !== "file") before = tabName;
   tabName = name; H.closeMenu();
   tabsBar.querySelectorAll("button").forEach(t => t.setAttribute("aria-selected", String(t.dataset.tab === name)));
-  ribbon.innerHTML = name ? PANES[name]() : ""; ribbon.hidden = !name; ribbon.dataset.pane = name; window.XFonts?.refresh();
+  ribbon.innerHTML = name ? PANES[name]() : ""; ribbon.hidden = !name; ribbon.dataset.pane = name; ribbon.style.cssText = ""; fileMenuSize(); window.XFonts?.refresh();
   syncBar(); paint();
 }
 function syncBar() {
@@ -904,9 +915,12 @@ function mount(host, hooks) {
 <div class="xbottom"><div class="xsheets" aria-label="แผ่นงาน"></div></div><div class="xstatus"><span class="xstat"></span><button type="button" data-z="-1" aria-label="ย่อตาราง">−</button><button type="button" data-z="0" class="xzoom" aria-label="ขนาดจริง">100%</button><button type="button" data-z="1" aria-label="ขยายตาราง">＋</button></div>`;
   const q = s => root.querySelector(s);
   [tabsBar, ribbon, nameBox, fxIn, suggest, corner, colHead, rowHead, grid, canvas, frz, status] = [".xtabs", ".xribbon", ".xname", ".xfxin", ".xsuggest", ".xcorner", ".xcols", ".xrows", ".xgrid", ".xcanvas", ".xfrozen", ".xstatus"].map(q);
-  tabsBar.addEventListener("click", e => { const t = e.target.closest("[data-tab]"); if (t) setTab(t.getAttribute("aria-selected") === "true" ? "" : t.dataset.tab) });
+  tabsBar.addEventListener("click", e => { const t = e.target.closest("[data-tab]"); if (t) t.dataset.tab === "file" && tabName === "file" ? closeFile() : setTab(t.getAttribute("aria-selected") === "true" ? "" : t.dataset.tab) });
+  document.addEventListener("pointerdown", e => { if (!ribbon.contains(e.target) && !tabsBar.contains(e.target)) closeFile() }, true);
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && tabName === "file") { e.stopPropagation(); closeFile() } }, true);
+  addEventListener("resize", fileMenuSize);
   ribbon.addEventListener("pointerdown", e => { if (e.target.closest("button")) e.preventDefault() });
-  ribbon.addEventListener("click", e => { const n = e.target.closest("button[data-x]"); if (!n) return; const cmd = n.dataset.x; if (!/^(fx|fn-|sum|symbol)/.test(cmd)) stopEdit(); command(cmd, n) });
+  ribbon.addEventListener("click", e => { const n = e.target.closest("button[data-x]"); if (!n) return; const cmd = n.dataset.x; if (!/^(fx|fn-|sum|symbol)/.test(cmd)) stopEdit(); closeFile(); command(cmd, n) });
   ribbon.addEventListener("change", e => { const n = e.target.closest("select[data-x]"); if (n) stopEdit(), command(n.dataset.x, n, n.value) });
   grid.addEventListener("touchstart", pinchStart, { passive: false }); grid.addEventListener("touchmove", pinchMove, { passive: false }); grid.addEventListener("touchend", pinchEnd); grid.addEventListener("touchcancel", pinchEnd);
   grid.addEventListener("pointerdown", gridDown); grid.addEventListener("click", gridClick); grid.addEventListener("scroll", scrolled, { passive: true });
@@ -937,7 +951,7 @@ window.XSheet = {
   mount, blank, fix, fromCsv,
   open(data) { shut = false; wb = fix(data ? clone(data) : blank()); eng = X.engine(wb); undo = []; redo = []; sel = { r: 0, c: 0, r2: 0, c2: 0 }; extra = [0, 0]; editor = null; painter = null; pickedObj = null; if (finder) finder.hidden = true; grid.scrollTop = grid.scrollLeft = 0; draw() },
   /* ปิดก่อนสลับแท็บ: เก็บสิ่งที่กำลังพิมพ์ */
-  close() { if (shut) return; stopEdit(); shut = true },
+  close() { if (shut) return; closeFile(); stopEdit(); shut = true },
   flush() { stopEdit() },
   get isOpen() { return !shut },
   replace(d) { stopEdit(true); change(() => { wb = fix(clone(d)); sel = { r: 0, c: 0, r2: 0, c2: 0 } }) },
