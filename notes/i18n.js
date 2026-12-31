@@ -2628,7 +2628,10 @@
     ["EQ คลาสสิก","EQ Classical"],
     ["EQ ลูกทุ่ง","EQ Luk thung"],
     ["EQ ฟังพูด","EQ Speech"],
-    ["EQ ของฉัน","EQ Mine"]
+    ["EQ ของฉัน","EQ Mine"],
+    ["เสียงบางช่วงไม่ครบ","Some parts of the audio are missing"],
+    ["ไม่ได้รับข้อมูลเสียง","No audio data received"],
+    ["พื้นที่ในเครื่องไม่พอ","Not enough storage on this device"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

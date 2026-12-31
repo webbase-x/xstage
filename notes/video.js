@@ -82,14 +82,15 @@ let dbp = null;
 const db = () => dbp || (dbp = new Promise((ok, no) => { const r = indexedDB.open("xstage-video", 1); r.onupgradeneeded = () => r.result.createObjectStore("p", { keyPath: "id" }); r.onsuccess = () => ok(r.result); r.onerror = () => { dbp = null; no(r.error) } }));
 const store = async (mode, run) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction("p", mode), q = run(t.objectStore("p")); t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error) }) };
 async function save() {
-  const s = S; if (!s) return;
+  const s = S; if (!s) return false;
   clearTimeout(s.saveT); s.saveT = 0;
-  if (!s.dirty) return;
+  if (!s.dirty) return true;
   try {
     const used = new Set([...s.P.clips, ...pips(), ...tracks()].map(c => c.src).concat(s.P.bgImg || [], s.P.cover?.src || [])), files = [];
     for (const src of s.sources.values()) if (src.id !== "main" && used.has(src.id)) files.push({ id: src.id, name: src.file.name, type: src.file.type, buf: await src.file.arrayBuffer() });
     await store("readwrite", o => o.put({ id: s.key, P: JSON.parse(JSON.stringify(s.P)), files, t: Date.now() }));
-  } catch (e) { console.warn(e); say("พื้นที่ในเครื่องไม่พอ งานตัดต่อนี้อาจไม่ถูกจำไว้") }
+    return true;
+  } catch (e) { console.warn(e); say("พื้นที่ในเครื่องไม่พอ งานตัดต่อนี้อาจไม่ถูกจำไว้"); return false }
 }
 const touch = () => { const s = S; if (!s) return; s.dirty = true; clearTimeout(s.saveT); s.saveT = setTimeout(save, 900) };
 
@@ -1324,21 +1325,23 @@ async function voiceStart() {
   let stream;
   try { mic(true); stream = await navigator.mediaDevices.getUserMedia({ audio: true }) } catch (e) { mic(false); return say("เปิดไมโครโฟนไม่ได้") }
   if (S !== s) { stream.getTracks().forEach(t => t.stop()); return mic(false) }
-  const rec = new MediaRecorder(stream), chunks = [], start = S.T >= total() - .2 ? 0 : S.T;
+  const rec = new MediaRecorder(stream), log = XJournal.start({ kind: "dub" }), start = S.T >= total() - .2 ? 0 : S.T;
   s.voice = rec; S.T = start;
-  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.ondataavailable = e => { log.add(e.data) };
   rec.onstop = async () => {
     stream.getTracks().forEach(t => t.stop()); mic(false);
-    if (S !== s) return;
+    if (S !== s) return log.keep();
     s.voice = null; pause(); busy();
-    const type = (rec.mimeType || chunks[0]?.type || "audio/webm").split(";")[0];
+    const out = await log.finish(rec.mimeType), type = (rec.mimeType || out.blob.type || "audio/webm").split(";")[0];
     try {
-      const n = voices().length + 1, src = await loadSource(new File([new Blob(chunks, { type })], "เสียงพากย์ " + n + (type.includes("mp4") ? ".m4a" : ".webm"), { type }));
-      if (S !== s) return; src.kind = "audio"; s.sources.set(src.id, src);
+      const n = voices().length + 1, src = await loadSource(new File([out.blob], "เสียงพากย์ " + n + (type.includes("mp4") ? ".m4a" : ".webm"), { type }));
+      if (S !== s) return log.keep(); src.kind = "audio"; s.sources.set(src.id, src);
       change(() => { const v = { id: uid(), src: src.id, start, in: 0, vol: 1 }; voices().push(v); S.sel = v.id });
-    } catch (e) { console.warn(e); say("บันทึกเสียงพากย์ไม่สำเร็จ") }
+      /* ลบสำเนากู้คืนเมื่องานตัดต่อ (รวมเสียงพากย์) ถูกบันทึกแล้วเท่านั้น */
+      if (await save()) log.drop(); else log.keep();
+    } catch (e) { console.warn(e); log.keep(); say("บันทึกเสียงพากย์ไม่สำเร็จ") }
   };
-  rec.start(500);
+  rec.start(1000);
   const stop = btn("■ หยุดพากย์", "หยุดพากย์", voiceStop, "on");
   stop.style.cssText = "background:#e5484d;font-weight:700";
   S.panelBox.hidden = false; S.panel = null; S.panelBox.replaceChildren(mk("div", { className: "vchips" }, stop)); S.tools.replaceChildren();

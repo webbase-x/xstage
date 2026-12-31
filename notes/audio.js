@@ -1091,17 +1091,23 @@ async function record() {
   try { mic(true); stream = await navigator.mediaDevices.getUserMedia({ audio: true }) } catch (e) { mic(false); return say("เปิดไมโครโฟนไม่ได้") }
   if (S !== s) { stream.getTracks().forEach(t => t.stop()); return mic(false) }
   const c = context(); c.resume();
-  const rec = new MediaRecorder(stream), parts = [], at = s.cursor, started = Date.now();
+  /* ทยอยเก็บลงเครื่องระหว่างอัด ปิดแอปกลางคันยังกู้คืนได้ */
+  const rec = new MediaRecorder(stream), log = XJournal.start({ kind: "studio" }), at = s.cursor, started = Date.now();
   let listen = null;
   if (s.monitor) { const src = c.createMediaStreamSource(stream), fx = chain(c, s.fx); src.connect(fx.input); listen = () => { src.disconnect(); fx.off() } }
-  rec.ondataavailable = e => e.data.size && parts.push(e.data);
+  rec.ondataavailable = e => { log.add(e.data) };
   rec.onstop = async () => {
     listen?.(); stream.getTracks().forEach(t => t.stop()); mic(false); clearInterval(clockTick);
     s.rec = null; recFace(false);
-    if (S !== s) return;
+    /* ปิดสตูดิโอขณะอัด: เก็บไว้กู้คืน ไม่ทิ้ง */
+    if (S !== s) return log.keep();
     stopPlay();
     await busy("กำลังอ่านเสียงที่อัด…", async () => {
-      const d = await decode(new File(parts, "rec", { type: rec.mimeType }));
+      const out = await log.finish(rec.mimeType);
+      if (!out.blob.size) { log.drop(); throw new Error("ไม่ได้รับข้อมูลเสียง") }
+      const d = await decode(new File([out.blob], "rec", { type: rec.mimeType }));
+      s.logs.push(log);
+      if (out.missing) toast("เสียงบางช่วงไม่ครบ");
       const before = snapshot(), name = window.T("เสียงอัด") + " " + (s.tracks.filter(t => t.take).length + 1);
       s.tracks.push(newTrack(name, [newClip(d.data, d.rate, at)], { take: true })); s.sel = s.tracks.length - 1; s.range = null;
       push(before); drawTracks();
@@ -1109,7 +1115,7 @@ async function record() {
   };
   /* เล่นแทร็กอื่นประกอบตั้งแต่จุดที่เริ่มอัด */
   if (at < total() - .1 && s.tracks.some(t => t.clips.length)) play(at);
-  rec.start(); s.rec = rec; recFace(true);
+  rec.start(1000); s.rec = rec; recFace(true);
   const clockTick = setInterval(() => { if (S === s) s.status.textContent = "กำลังอัด " + clock((Date.now() - started) / 1000) + (s.monitor ? " · ใช้หูฟังเพื่อกันเสียงหอน" : "") }, 200);
 }
 /* ---------- แยกเสียง (ร้อง กลอง เบส อื่น ๆ) ---------- */
@@ -1246,7 +1252,8 @@ const projectName = () => (S.title.value.trim() || "เสียง").slice(0, 8
 async function saveProject() {
   await busy("กำลังบันทึกโปรเจกต์…", async () => {
     const s = S, name = projectName();
-    await stored("readwrite", st => st.put({ id: s.project || (s.project = "p" + Date.now()), name, date: Date.now(), blob: pack(s) }));
+    const row = { id: s.project || (s.project = "p" + Date.now()), name, date: Date.now(), blob: pack(s) }, logs = s.logs.splice(0);
+    if (!await XSave.run("studio:" + row.id, async () => { await stored("readwrite", st => st.put(row)); for (const log of logs) await log.drop() })) throw new Error("พื้นที่ในเครื่องไม่พอ");
     s.status.textContent = "บันทึกโปรเจกต์แล้ว"; return false;
   });
 }
@@ -1310,13 +1317,15 @@ function close() {
   const s = S;
   stopPlay(); s.job?.(); s.box.remove(); S = null;
   s.rec?.stop();
+  /* ผู้ใช้ปิดเองโดยไม่บันทึก: ไม่ต้องกู้คืนเสียงที่อัดในรอบนี้ */
+  for (const log of s.logs.splice(0)) log.drop();
 }
 async function save(toDevice) {
   await busy("กำลังสร้างไฟล์…", async () => {
     const s = S, rate = +s.rate.value, data = await render(rate);
     const tags = { title: s.title.value.trim(), artist: s.artist.value.trim(), album: s.album.value.trim(), cover: s.cover };
     const file = await output(data, rate, s.format.value, +s.kbps.value, tags, tags.title || "เสียง");
-    if (toDevice) download(file.name, file); else await libAdd(file, s.folder);
+    if (toDevice) download(file.name, file); else if (!await libAdd(file, s.folder)) throw new Error(libWhy());
     s.saved = file.name; toast((toDevice ? "ดาวน์โหลด " : "บันทึกในหมวดเสียง ") + file.name);
   });
 }
@@ -1348,7 +1357,7 @@ async function open(file, options = {}) {
   document.querySelectorAll("video,audio").forEach(m => m.pause());
   const base = file.name.replace(/\.[^.]+$/, "");
   const s = S = { tracks: [], sel: 0, range: null, cursor: 0, view: null, picked: new Set(), multi: false, envelope: false, keyS: false, guide: null, undos: [], redos: [], speed: 1, pitch: 0, loop: false,
-    fx: { volume: 1, eq: [0, 0, 0], reverb: 0, echo: 0, comp: false, cut: false }, p: prefs(), node: null, run: null, chain: null, analysers: null, rec: null, monitor: false, busy: false, at: null, cover: null, project: "", spectra: [], folder: options.folder || "", all: options.all || [] };
+    fx: { volume: 1, eq: [0, 0, 0], reverb: 0, echo: 0, comp: false, cut: false }, p: prefs(), node: null, run: null, chain: null, analysers: null, rec: null, monitor: false, busy: false, at: null, cover: null, project: "", spectra: [], logs: [], folder: options.folder || "", all: options.all || [] };
   s.playBtn = btn("", () => play(), { className: "go" }); s.recBtn = btn("", record, { className: "xadot" }); s.clock = mk("b"); s.time = mk("small"); s.status = mk("div", { role: "status" }); s.list = mk("div"); s.master = mk("i"); s.masterR = mk("i");
   const select = (label, items) => mk("select", { ariaLabel: label }, ...items.map(([v, t]) => mk("option", { value: v, textContent: t })));
   s.format = select("ชนิดไฟล์", [["mp3", "MP3"], ["wav", "WAV"]]); s.kbps = select("บิตเรต", [["192", "192 kbps"], ["320", "320 kbps"], ["128", "128 kbps"]]); s.rate = select("อัตราสุ่ม", RATES.map(r => [r, r / 1000 + " kHz"]));
