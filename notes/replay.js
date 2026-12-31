@@ -15,7 +15,6 @@ const css = `
 #xr.player{width:600px;padding:8px 10px 10px}#xr .xrline{display:flex;align-items:center;gap:10px;margin-bottom:6px}
 #xr.player button,#xr.player select{min-width:0;min-height:34px;padding:4px 2px;font-size:13px;line-height:1.15;text-align:center;text-align-last:center}
 #xr.player .xrline button{flex:none;width:34px;border-radius:50%;padding:0}
-#xr .xrkeys,#xr .xrmodes{display:grid;gap:5px}#xr .xrkeys{grid-template-columns:repeat(8,minmax(0,1fr))}#xr .xrmodes{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin-top:5px}
 #xr.player input[type=range]{-webkit-appearance:none;appearance:none;background:transparent}
 #xr.player input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#3b82f6 var(--p,0%),#ffffff3d var(--p,0%))}
 #xr.player input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 4px #0008}
@@ -31,8 +30,8 @@ body.xrlock #page{caret-color:transparent}
 #xr.player,body.xrplay #xr.player{left:0;right:0;bottom:0;transform:none;width:100%;max-width:100%;border-radius:12px 12px 0 0;padding:2px 10px calc(2px + env(safe-area-inset-bottom,0px))}
 #xr.player .xrline{gap:8px;margin:0}#xr.player .xrline button{width:30px;min-height:30px;background:transparent}#xr.player .xrline button.on{background:#3b82f6}#xr.player .xrnow{font-size:12px}
 #xr.player input[type=range]::-webkit-slider-runnable-track{height:2px}#xr.player input[type=range]::-webkit-slider-thumb{width:12px;height:12px;margin-top:-5px}#xr.player input[type=range]::-moz-range-track{height:2px}#xr.player input[type=range]::-moz-range-progress{height:2px}#xr.player input[type=range]::-moz-range-thumb{width:12px;height:12px}
-#xr.player .xrpin{top:8px;height:8px}#xr.player:not(.open) .xrkeys,#xr.player:not(.open) .xrmodes{display:none}#xr.player.open{padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}#xr.player.open .xrkeys{margin-top:4px}
-@media(max-width:600px){#xr.panel{width:calc(100% - 16px)}#xr button{padding:7px 9px}#xr .xrkeys{grid-template-columns:repeat(4,minmax(0,1fr))}}`;
+#xr.player .xrpin{top:8px;height:8px}
+@media(max-width:600px){#xr.panel{width:calc(100% - 16px)}#xr button{padding:7px 9px}}`;
 document.head.append(el("style", { textContent: css }));
 
 /* ---------- ที่เก็บ ---------- */
@@ -469,27 +468,10 @@ function drawPlayer() {
   range.setAttribute("aria-label", "ตำแหน่งเวลา");
   range.oninput = () => { p.dragging = true; seek(+range.value) };
   range.onchange = () => p.dragging = false;
-  const speed = el("select", {}, ...[.5, .75, 1, 1.25, 1.5, 2].map(v => el("option", { value: v, textContent: v + "×", selected: v === 1 })));
-  speed.setAttribute("aria-label", "ความเร็ว"); speed.onchange = () => p.audio.playbackRate = +speed.value;
-  const flag = (text, label, k) => { const b = B(text, label, () => { p[k] = !p[k]; b.classList.toggle("on", p[k]); b.setAttribute("aria-pressed", p[k]); p.shown = null; frame() }, p[k] ? "on" : ""); b.setAttribute("aria-pressed", p[k]); return b };
-  const keysOpen = () => { try { return localStorage.getItem("xstage-player-open") === "1" } catch (e) { return false } };
-  const keysButton = () => { const b = B("☰", "แสดง/ซ่อนปุ่ม", () => { const on = bar.classList.toggle("open"); b.setAttribute("aria-expanded", on); b.classList.toggle("on", on); try { localStorage.setItem("xstage-player-open", on ? "1" : "0") } catch (e) {} }, "xrmore" + (keysOpen() ? " on" : "")); b.setAttribute("aria-expanded", keysOpen()); return b };
-  const ab = B("A-B", "เล่นซ้ำช่วง: แตะกำหนดจุดเริ่ม แตะอีกครั้งกำหนดจุดจบ", () => {
-    const t = p.audio.currentTime;
-    if (p.a === null) { p.a = t; ab.textContent = "A…B" }
-    else if (p.b === null && t > p.a + 1) { p.b = t; ab.classList.add("on"); ab.textContent = "A-B " + clock(p.a) + "–" + clock(p.b) }
-    else { p.a = p.b = null; ab.classList.remove("on"); ab.textContent = "A-B" }
-  });
-  const pins = B("★▸", "ไปหมุดถัดไป", () => { const t = p.data.marks.slice().sort((a, b) => a - b).find(m => m > p.audio.currentTime + .5) ?? Math.min(...p.data.marks); if (Number.isFinite(t)) seek(t); else toast("ยังไม่มีหมุด") });
+  /* เหลือเฉพาะเส้นเวลาเล็ก ๆ ไม่มีแถวปุ่มด้านล่าง */
   show("player",
-    el("div", { className: "xrline" }, B("▶", "เล่น", () => p.audio.paused ? p.audio.play() : p.audio.pause(), "xrtoggle"), el("div", { className: "xrtrack" }, range), el("time", { className: "xrnow", textContent: "00:00 / " + clock(p.data.dur) }), keysButton(), B("✕", "ปิดการเล่น", () => openPanel())),
-    el("div", { className: "xrkeys" }, B("−10", "ย้อน 10 วินาที", () => seek(p.audio.currentTime - 10)), B("+10", "เดินหน้า 10 วินาที", () => seek(p.audio.currentTime + 10)), speed, ab,
-      B("‹", "หน้าก่อน", () => turn(-1)), B("›", "หน้าถัดไป", () => turn(1)), B("★", "ปักหมุดช่วงสำคัญ", mark), pins),
-    el("div", { className: "xrmodes" },
-      ...(p.mode === "replay" ? [flag("ตามหน้า", "เปลี่ยนหน้าอัตโนมัติ", "auto"), flag("ที่แก้ทีหลัง", "แสดงสิ่งที่เขียนเพิ่มภายหลัง", "later")] : []),
-      flag("แตะฟัง", "แตะลายมือเพื่อย้อนฟัง", "tap"),
-      B(p.mode === "replay" ? "🎧 จดเพิ่ม" : "▶ เล่นย้อนหลัง", "สลับโหมด", async () => { const t = p.audio.currentTime; await openPlay(p.data.id, p.mode === "replay" ? "note" : "replay"); seek(t) })));
-  bar.classList.toggle("open", keysOpen()); drawPins(); drawPlayButton();
+    el("div", { className: "xrline" }, B("▶", "เล่น", () => p.audio.paused ? p.audio.play() : p.audio.pause(), "xrtoggle"), el("div", { className: "xrtrack" }, range), el("time", { className: "xrnow", textContent: "00:00 / " + clock(p.data.dur) }), B("✕", "ปิดการเล่น", () => openPanel())));
+  drawPins(); drawPlayButton();
 }
 /* แตะลายมือเพื่อย้อนฟัง ใช้กับเครื่องมือ “เลื่อน/กด” (หรือแตะด้วยนิ้วเมื่อปิดเขียนด้วยนิ้ว) จึงไม่ชนกับการเขียน
    เอกสารข้อความตอนเล่นย้อนหลังแก้ไม่ได้ แตะได้เลย */

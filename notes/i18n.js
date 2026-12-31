@@ -2722,7 +2722,26 @@
     ["จับเวลาต่อ","Resume timer"],
     ["ใช้บ่อยในห้องเรียน","Classroom favorites"],
     ["เริ่มอัดวิดีโอไม่ได้ ลองอีกครั้ง","Couldn't start video recording. Try again."],
-    ["บัญชี YouTube เปลี่ยนแล้ว เลือกรายการใหม่อีกครั้ง","The YouTube account changed. Choose your list again."]
+    ["บัญชี YouTube เปลี่ยนแล้ว เลือกรายการใหม่อีกครั้ง","The YouTube account changed. Choose your list again."],
+    ["แป้นเต็ม","Full keys"],
+    ["แป้นพิมพ์เต็มความกว้าง","Full-width keyboard"],
+    ["แป้นพิมพ์เต็ม","Full keyboard"],
+    ["แป้นพิมพ์เต็ม: เปิด","Full keyboard: on"],
+    ["แป้นพิมพ์เต็ม: ปิด","Full keyboard: off"],
+    ["ใช้แป้นของเครื่อง · เปิดแป้นเต็มได้ที่เมนู …","Using the device keyboard · turn the full keyboard back on in the … menu"],
+    ["เว้นวรรค","Space"],
+    ["ไป","Go"],
+    ["บรรทัดใหม่","New line"],
+    ["แป้นระบบ","System"],
+    ["ซ่อนแป้นพิมพ์","Hide keyboard"],
+    ["ลบตัวอักษร","Delete"],
+    ["เลื่อนซ้าย","Move left"],
+    ["เลื่อนขวา","Move right"],
+    ["เปลี่ยนเป็นภาษาอังกฤษ","Switch to English"],
+    ["เปลี่ยนเป็นภาษาไทย","Switch to Thai"],
+    ["ตัวเลขและสัญลักษณ์","Numbers and symbols"],
+    ["กลับไปใช้ตัวอักษร","Back to letters"],
+    ["ใช้แป้นพิมพ์ของเครื่อง","Use the device keyboard"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
