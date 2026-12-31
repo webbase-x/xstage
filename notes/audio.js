@@ -103,6 +103,66 @@ async function render(rate) {
   }
   return copy(await off.startRendering());
 }
+/* ---------- เล่นสด ---------- */
+/* สังเคราะห์เสียงทีละช่วงสั้น ๆ ด้วยวิธีเดียวกับ stretch แต่อ่านความเร็ว คีย์ ความดัง ปิด/ฟังเดี่ยว
+   จาก s ใหม่ทุกช่วง จึงปรับแล้วได้ยินทันทีโดยไม่ต้องหยุดเล่น และไม่ต้องคัดลอกข้อมูลเสียง
+   ตำแหน่ง (วินาที) นับตามเสียงต้นฉบับ */
+function engine(s, outRate, from) {
+  const size = Math.round(outRate * .046) & ~1, hop = size >> 1, seek = .012, step = hop / outRate;
+  const win = Float32Array.from({ length: size }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / size));
+  const ready = [new Float32Array(hop), new Float32Array(hop)], tail = [new Float32Array(hop), new Float32Array(hop)];
+  const want = new Float32Array(Math.ceil(hop / 8));
+  let used = hop, nom = from, prev = null, done = false;
+  const heard = () => { const solo = s.tracks.some(t => t.solo); return s.tracks.filter(t => solo ? t.solo : !t.mute) };
+  function grain() {
+    const live = heard(), pitch = Math.pow(2, s.pitch / 12), speed = s.speed, dt = pitch / outRate;
+    const end = Math.max(0, ...(live.length ? live : s.tracks).map(t => t.data[0].length / t.rate));
+    let p = nom;
+    if (prev !== null) {
+      const next = prev + step * pitch;
+      if (Math.abs(speed - pitch) < .001) p = nom = next;          /* ไม่ยืด/หดเวลา ต่อคลื่นตรง ๆ */
+      else {
+        /* หาตำแหน่งใกล้จุดที่ควรเป็น ซึ่งคลื่นต่อกับช่วงก่อนหน้าสนิทที่สุด (ใช้ตำแหน่งเดียวกันทุกแทร็ก) */
+        const mix = x => { let v = 0; for (const t of live) v += t.gain * (t.data[0][(x * t.rate) | 0] || 0); return v };
+        for (let k = 0; k < want.length; k++) want[k] = mix(next + k * 8 * dt);
+        let best = -Infinity;
+        for (let d = -seek; d <= seek; d += 4 / outRate) {
+          if (nom + d < 0) continue;
+          let dot = 0, energy = 1e-9;
+          for (let k = 0; k < want.length; k += 1) { const v = mix(nom + d + k * 8 * dt); dot += v * want[k]; energy += v * v }
+          const score = dot / Math.sqrt(energy);
+          if (score > best) { best = score; p = nom + d }
+        }
+      }
+    }
+    const first = prev === null;
+    for (let c = 0; c < 2; c++) {
+      const out = ready[c], rest = tail[c];
+      out.set(rest); rest.fill(0);
+      for (const t of live) {
+        const d = t.data[c] || t.data[0], g = t.gain, inc = dt * t.rate;
+        let x = p * t.rate;
+        for (let i = 0; i < size; i++, x += inc) {
+          const k = x | 0; if (k + 1 >= d.length) break;
+          const v = (d[k] + (d[k + 1] - d[k]) * (x - k)) * g;
+          if (i < hop) out[i] += first ? v : v * win[i]; else rest[i - hop] += v * win[i];
+        }
+      }
+    }
+    prev = p; nom += step * speed; used = 0;
+    if (p >= end) done = true;
+  }
+  return {
+    fill(left, right) {
+      for (let i = 0; i < left.length; i++) {
+        if (used >= hop) { if (!done) grain(); if (done) { left.fill(0, i); right.fill(0, i); return false } }
+        left[i] = ready[0][used]; right[i] = ready[1][used]; used++;
+      }
+      return true;
+    },
+    get at() { return prev === null ? from : prev + used / outRate * s.speed },
+  };
+}
 /* ---------- ไฟล์ปลายทาง ---------- */
 const pcm = v => Math.max(-32768, Math.min(32767, Math.round(v * 32767)));
 function wav(data, rate) {
@@ -140,7 +200,10 @@ const output = async (data, rate, format, kbps, tags, name) => {
 /* ---------- หน้าจอ ---------- */
 const clock = s => Math.floor(s / 60) + ":" + (s % 60).toFixed(1).padStart(4, "0");
 const cur = () => S.tracks[S.sel];
-function stopPlay() { if (S?.src) { S.src.onended = null; try { S.src.stop() } catch (e) {} S.src = null } if (S) { S.playBtn.textContent = "▶ เล่น"; cancelAnimationFrame(S.raf); S.at = null } }
+function stopPlay() {
+  if (S?.node) { S.node.onaudioprocess = null; S.node.disconnect(); S.fx.forEach(f => f.disconnect()); S.node = S.fx = null }
+  if (S) { S.playBtn.textContent = "▶ เล่น"; cancelAnimationFrame(S.raf); S.at = null }
+}
 async function busy(text, run) {
   if (S.busy) return;
   const s = S; s.busy = true; s.status.textContent = text;
@@ -148,21 +211,26 @@ async function busy(text, run) {
   try { await run(); if (S === s) s.status.textContent = "" } catch (e) { console.warn(e); if (S === s) s.status.textContent = "ทำไม่สำเร็จ: " + (e.message || e) }
   s.busy = false;
 }
-async function play() {
-  if (S.src) { stopPlay(); paint(); return }
-  const c = context(); c.resume();
-  await busy("กำลังเตรียมเสียง…", async () => {
-    const rate = c.sampleRate, data = await render(rate);
-    if (!S) return;
-    const b = c.createBuffer(2, data[0].length, rate); data.forEach((d, i) => b.getChannelData(i).set(d));
-    const src = c.createBufferSource(); src.buffer = b; src.connect(c.destination);
-    const sel = S.range, from = sel ? sel[0] * cur().data[0].length / cur().rate / S.speed : 0, s = S;
-    src.start(0, Math.min(from, b.duration)); s.src = src; s.playBtn.textContent = "⏸ หยุด";
-    const t0 = c.currentTime - from;
-    src.onended = () => { if (s === S && s.src === src) { stopPlay(); paint() } };
-    const tick = () => { if (S !== s || s.src !== src) return; s.at = (c.currentTime - t0) * s.speed; paint(); s.raf = requestAnimationFrame(tick) };
-    tick();
-  });
+const EQ = [["lowshelf", 200], ["peaking", 1000], ["highshelf", 4000]];
+function play() {
+  if (S.node) { stopPlay(); paint(); return }
+  if (S.busy || !S.tracks.length) return;
+  const s = S, c = context(); c.resume();
+  const from = s.range ? s.range[0] * cur().data[0].length / cur().rate : 0;
+  const run = engine(s, c.sampleRate, from), size = 4096;
+  const node = c.createScriptProcessor(size, 1, 2);
+  s.fx = EQ.map(([type, hz], i) => { const f = c.createBiquadFilter(); f.type = type; f.frequency.value = hz; f.gain.value = s.eq[i]; if (type === "peaking") f.Q.value = .8; return f });
+  [node, ...s.fx].reduce((a, b) => (a.connect(b), b)).connect(c.destination);
+  let ending = 0;
+  node.onaudioprocess = e => {
+    if (s !== S || s.node !== node) return;
+    const out = e.outputBuffer;
+    if (!run.fill(out.getChannelData(0), out.getChannelData(1)) && ++ending > 2) { stopPlay(); paint() }
+  };
+  s.node = node; s.playBtn.textContent = "⏸ หยุด";
+  /* เส้นบอกตำแหน่งถอยหลังตามความหน่วงของบัฟเฟอร์เสียง */
+  const tick = () => { if (S !== s || s.node !== node) return; s.at = Math.max(from, run.at - size * 1.5 / c.sampleRate * s.speed); paint(); s.raf = requestAnimationFrame(tick) };
+  tick();
 }
 function paint() {
   S.tracks.forEach((t, i) => {
@@ -179,11 +247,11 @@ function paint() {
 function drawTracks() {
   S.list.replaceChildren(...S.tracks.map((t, i) => {
     const cv = t.canvas = mk("canvas"); t.peaks = null;
-    const flag = (text, key, label) => { const b = btn(text, () => { t[key] = !t[key]; stopPlay(); drawTracks() }, { title: label, ariaLabel: label }); b.classList.toggle("on", !!t[key]); return b };
-    const vol = mk("input", { type: "range", min: 0, max: 1.5, step: .05, value: t.gain, ariaLabel: "ความดังแทร็ก", oninput: () => { t.gain = +vol.value }, onchange: () => stopPlay() });
+    const flag = (text, key, label) => { const b = btn(text, () => { t[key] = !t[key]; drawTracks() }, { title: label, ariaLabel: label }); b.classList.toggle("on", !!t[key]); return b };
+    const vol = mk("input", { type: "range", min: 0, max: 1.5, step: .05, value: t.gain, ariaLabel: "ความดังแทร็ก", oninput: () => { t.gain = +vol.value } });
     const name = mk("span", { className: "nm", textContent: t.name }); name.setAttribute("data-noi18n", "");
     const box = mk("div", { className: "xatrack" + (i === S.sel ? " on" : "") },
-      mk("div", { className: "row" }, name, flag("M", "mute", "ปิดเสียงแทร็ก"), flag("S", "solo", "ฟังเฉพาะแทร็กนี้"), S.tracks.length > 1 ? btn("✕", () => { stopPlay(); S.tracks.splice(i, 1); S.sel = 0; S.range = null; drawTracks() }, { ariaLabel: "เอาแทร็กออก" }) : null),
+      mk("div", { className: "row" }, name, flag("M", "mute", "ปิดเสียงแทร็ก"), flag("S", "solo", "ฟังเฉพาะแทร็กนี้"), S.tracks.length > 1 ? btn("✕", () => { S.tracks.splice(i, 1); S.sel = 0; S.range = null; drawTracks() }, { ariaLabel: "เอาแทร็กออก" }) : null),
       cv, mk("div", { className: "row" }, vol));
     let from = null;
     const at = e => { const r = cv.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) };
@@ -277,7 +345,7 @@ async function addTrack(file) {
 }
 function slider(label, min, max, step, value, show, set) {
   const out = mk("output", { textContent: show(value) });
-  const input = mk("input", { type: "range", min, max, step, value, ariaLabel: label, oninput: () => { set(+input.value); out.textContent = show(+input.value) }, onchange: () => stopPlay() });
+  const input = mk("input", { type: "range", min, max, step, value, ariaLabel: label, oninput: () => { set(+input.value); out.textContent = show(+input.value) } });
   return mk("label", { className: "sl" }, mk("span", { textContent: label }), input, out);
 }
 function close() { if (!S) return; stopPlay(); S.job?.(); S.box.remove(); S = null }
@@ -313,7 +381,7 @@ async function open(file, options = {}) {
   if (S || !file) return;
   document.querySelectorAll("video,audio").forEach(m => m.pause());
   const base = file.name.replace(/\.[^.]+$/, "");
-  const s = S = { tracks: [], sel: 0, range: null, undo: [], speed: 1, pitch: 0, eq: [0, 0, 0], src: null, busy: false, at: null, cover: null, folder: options.folder || "", all: options.all || [] };
+  const s = S = { tracks: [], sel: 0, range: null, undo: [], speed: 1, pitch: 0, eq: [0, 0, 0], node: null, fx: null, busy: false, at: null, cover: null, folder: options.folder || "", all: options.all || [] };
   s.playBtn = btn("▶ เล่น", play, { className: "go" }); s.time = mk("span"); s.status = mk("div", { role: "status" }); s.list = mk("div");
   const select = (label, items) => { const e = mk("select", { ariaLabel: label }, ...items.map(([v, t]) => mk("option", { value: v, textContent: t }))); return e };
   s.format = select("ชนิดไฟล์", [["mp3", "MP3"], ["wav", "WAV"]]); s.kbps = select("บิตเรต", [["192", "192 kbps"], ["320", "320 kbps"], ["128", "128 kbps"]]); s.rate = select("อัตราสุ่ม", RATES.map(r => [r, r / 1000 + " kHz"]));
@@ -345,7 +413,7 @@ async function open(file, options = {}) {
     ["ปรับเสียง", mk("div", { className: "xrpane xform", hidden: true },
       slider("ความเร็ว", .5, 2, .05, 1, v => v.toFixed(2) + "×", v => s.speed = v),
       slider("คีย์", -12, 12, 1, 0, v => (v > 0 ? "+" : "") + v, v => s.pitch = v),
-      ...["ทุ้ม", "กลาง", "แหลม"].map((label, i) => slider(label, -12, 12, 1, 0, v => (v > 0 ? "+" : "") + v + " dB", v => s.eq[i] = v)))],
+      ...["ทุ้ม", "กลาง", "แหลม"].map((label, i) => slider(label, -12, 12, 1, 0, v => (v > 0 ? "+" : "") + v + " dB", v => { s.eq[i] = v; if (s.fx) s.fx[i].gain.value = v })))],
     ["บันทึก", mk("div", { className: "xrpane xform", hidden: true },
       mk("div", { className: "row" }, s.title, s.artist, s.album, coverBtn, pic),
       mk("div", { className: "row" }, s.format, s.kbps, s.rate),
@@ -368,5 +436,5 @@ async function open(file, options = {}) {
 }
 addEventListener("resize", () => { if (S) paint() });
 addEventListener("keydown", e => { if (S && e.key === "Escape") close() });
-return { open, close, state: () => S && { tracks: S.tracks.map(t => ({ name: t.name, seconds: t.data[0].length / t.rate })), range: S.range, busy: S.busy, playing: !!S.src, status: S.status.textContent, saved: S.saved }, test: { stretch, trimSilence, normalize, wav, mp3, id3 } };
+return { open, close, state: () => S && { tracks: S.tracks.map(t => ({ name: t.name, seconds: t.data[0].length / t.rate })), range: S.range, busy: S.busy, playing: !!S.node, at: S.at, status: S.status.textContent, saved: S.saved }, test: { stretch, trimSilence, normalize, wav, mp3, id3 } };
 })();
