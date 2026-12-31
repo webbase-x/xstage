@@ -570,15 +570,41 @@ window.xpSrc = async (f, url) => {
   try { return (await developed(f, x.ph.dev, 2400)).toDataURL("image/jpeg", .92) } catch (e) { console.warn(e); return url }
 };
 const openImage = () => curFile && !viewer.hidden && mediaType({ name: curFile.name }) === "image" ? entryOf(curFile) : null;
-const imgbar = el("div", { id: "imgbar", hidden: true, role: "toolbar" }); imgbar.setAttribute("aria-label", "เครื่องมือรูปภาพ");
+/* ไอคอนเส้นและปุ่มแบบเดียวกันสำหรับแถบเครื่องมือของรูป เสียง วิดีโอ และลิงก์ */
+const XPATHS = {
+  prev: "M15 5l-7 7 7 7", next: "M9 5l7 7-7 7", first: "M6 5v14M19 5l-9 7 9 7z", last: "M18 5v14M5 5l9 7-9 7z", play: "M4 5l9 7-9 7zM16 6v12M20 6v12",
+  loop: "M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1", cut: "M8.5 8L20 17M8.5 16L20 7M6 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  mixer: "M5 4v6M5 14v6M12 4v10M12 18v2M19 4v2M19 10v10M3 12h4M10 16h4M17 8h4", open: "M14 4h6v6M20 4l-9 9M18 14v5H5V6h5",
+  manage: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z", view: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  light: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19", edit: "M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4" };
+function xsButton(icon, text, label, run) {
+  const b = el("button", { type: "button", title: label, onclick: run });
+  b.setAttribute("aria-label", label);
+  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${XPATHS[icon]}"/></svg>`;
+  b.append(el("span", { textContent: text }));
+  return b;
+}
+window.xsButton = xsButton;
+document.head.append(el("style", { textContent: `
+.xstool{display:flex;justify-content:center;align-items:stretch;gap:4px;padding:5px 6px;background:var(--navy2,#232c55);color:#fff;box-sizing:border-box}
+.xstool button{flex:1 1 0;max-width:76px;min-width:0;height:46px;margin:0;padding:3px 0;border:0;border-radius:10px;background:transparent;color:#fff;box-shadow:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:inherit;font-size:.68rem;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.xstool button svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.xstool button span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.xstool button:hover:not(:disabled){background:#ffffff1a;color:#fff}
+.xstool button:active{transform:scale(.95)}
+.xstool button.on,.xstool button.on:hover:not(:disabled){background:#fff;color:var(--brand)}
+#center:has(#viewer.hasbar)~#zoombar,#center:has(#viewer.hasbar) #zoombar,body:has(#viewer.hasbar) #zoombar{display:none}` }));
+const imgbar = el("div", { id: "imgbar", className: "xstool", hidden: true, role: "toolbar" }); imgbar.setAttribute("aria-label", "เครื่องมือรูปภาพ");
 $("#stage").before(imgbar);
-const barButton = (text, label, go) => { const b = el("button", { type: "button", textContent: text, title: label }); b.setAttribute("aria-label", label); b.onclick = go; return b };
+/* แถบของเสียง วิดีโอ และลิงก์ อยู่ตำแหน่งเดียวกับแถบรูปภาพ */
+const mediabar = el("div", { id: "mediabar", hidden: true });
+$("#stage").before(mediabar);
 const manage = mode => { const x = openImage(); if (x) XPhoto.open(x.fid, mode) };
 const beside = by => { const x = openImage(); if (!x) return; if (deck && Array.isArray(trail[ti]?.f)) return goSlide(pi + by); const list = libSort(photoList()), i = list.findIndex(y => y.fid === x.fid), y = list[(i + by + list.length) % list.length]; if (y && y !== x) libOpen(y); else toast("ในคลังมีรูปนี้รูปเดียว") };
 imgbar.append(
-  barButton("‹", "รูปก่อนหน้า (ในคลัง)", () => beside(-1)), barButton("›", "รูปถัดไป (ในคลัง)", () => beside(1)),
-  barButton("จัดการ", "จัดการรูปภาพ: ดาว ป้ายสี คำค้น หลายรูป", () => manage("manage")), barButton("ดูรูป", "ดูรูปเต็มจอ", () => manage("view")),
-  barButton("ปรับแสง", "ปรับแสงและสี", () => manage("develop")), barButton("แก้ไข", "แก้ไขรูป เลเยอร์ ข้อความ", () => manage("edit")));
+  xsButton("prev", "ก่อนหน้า", "รูปก่อนหน้า (ในคลัง)", () => beside(-1)), xsButton("next", "ถัดไป", "รูปถัดไป (ในคลัง)", () => beside(1)),
+  xsButton("manage", "จัดการ", "จัดการรูปภาพ: ดาว ป้ายสี คำค้น หลายรูป", () => manage("manage")), xsButton("view", "ดูรูป", "ดูรูปเต็มจอ", () => manage("view")),
+  xsButton("light", "ปรับแสง", "ปรับแสงและสี", () => manage("develop")), xsButton("edit", "แก้ไข", "แก้ไขรูป เลเยอร์ ข้อความ", () => manage("edit")));
 async function photoBack() {
   if (!$("#lib").hidden) libRender();
   if (openImage() && deck) showSlide();
@@ -599,23 +625,28 @@ async function photoBack() {
 let ownKey = "";
 function ownTools() {
   const b = document.body.classList;
-  const key = b.contains("indoc") ? "doc:" + (textDoc()?.fid || "") : b.contains("insheet") ? "sheet:" + shown : !imgbar.hidden ? "img:" + openImage()?.fid : "";
+  const key = b.contains("indoc") ? "doc:" + (textDoc()?.fid || "") : b.contains("insheet") ? "sheet:" + shown : !imgbar.hidden ? "img:" + openImage()?.fid : !mediabar.hidden ? "media:" + at : "";
   if (key === ownKey) return;
   ownKey = key;
   if (key) { if (toolsWas === null) toolsWas = !$("#tools").hidden; toolsShow(false); setTool("move") }
   else if (toolsWas !== null) { toolsShow(toolsWas); toolsWas = null }
   fit();
 }
-function imgbarUI() { imgbar.hidden = !openImage(); ownTools() }
+function imgbarUI() {
+  imgbar.hidden = !openImage();
+  const on = !viewer.hidden && viewer.classList.contains("hasbar");
+  mediabar.hidden = !on; if (!on) mediabar.replaceChildren();
+  ownTools();
+}
 new MutationObserver(imgbarUI).observe(viewer, { childList: true, attributes: true, attributeFilter: ["hidden"] });
 new MutationObserver(ownTools).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 const typer1 = typer;
 typer = function () { typer1(); ownTools() };
 document.head.append(el("style", { textContent: `
 #imgbar[hidden]{display:none}
-#imgbar{display:flex;gap:4px;padding:4px 8px;background:var(--card);border-bottom:1px solid var(--line);overflow-x:auto;flex:none}
-#imgbar button{flex:none;min-height:34px;padding:4px 12px}
-@media(max-width:600px){#imgbar button{padding:4px 9px}}` }));
+#imgbar,#mediabar{flex:none}
+#mediabar[hidden]{display:none}
+` }));
 
 /* ---------- ปุ่มบนแถบขีดเขียนทำงานตามชนิดงานที่เปิดอยู่ ---------- */
 const workKind = () => !$("#web").hidden ? "web" : document.body.classList.contains("indoc") ? "doc" : document.body.classList.contains("insheet") ? "sheet" : deck ? "deck" : !viewer.hidden ? "file" : "board";
@@ -1153,10 +1184,9 @@ addEventListener("load", () => {
    เสียง วิดีโอ และ YouTube เล่นจบแล้วต่อรายการถัดไปทันที กดพักหรือปิดการเล่นต่อเนื่องได้ ---------- */
 (() => {
 document.head.append(el("style", { textContent: `
-.xsbar{position:absolute;top:6px;left:50%;transform:translateX(-50%);z-index:5;display:flex;gap:4px;padding:4px;border-radius:999px;background:#17203dee;white-space:nowrap}
-.xsbar button{all:unset;cursor:pointer;min-width:36px;height:36px;border-radius:999px;color:#fff;text-align:center;line-height:36px;font-size:1rem}
-.xsbar button.on{background:#4f46e5}
-.xsedge{position:absolute;top:52px;bottom:0;width:26px;z-index:4;touch-action:none;background:linear-gradient(90deg,#0000,#17203d14)}
+#viewer>.xsedge{margin:0}
+.xsedge{position:absolute;top:0;bottom:0;width:22px;z-index:4;touch-action:none}
+.xsedge::after{content:"";position:absolute;top:50%;left:8px;width:5px;height:56px;margin-top:-28px;border-radius:3px;background:#232c5566}
 .xsedge.l{left:0}.xsedge.r{right:0}
 #viewer iframe.xsweb,#viewer webview.xsweb{background:#fff;border:0}
 .titem .xsth{display:block;position:relative;font-size:2.4rem;line-height:76px;text-align:center}.titem .xsth img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}` }));
@@ -1170,12 +1200,12 @@ const here = node => deck && node.isConnected && trail[ti]?.f?.media;
 const ended = node => { if (auto && here(node) && pi < deck.count - 1) { wanted = true; goSlide(pi + 1) } };
 player.addEventListener("ended", () => ended(player));
 function bar(toggle, more) {
-  const b = (text, label, run) => el("button", { type: "button", textContent: text, title: label, ariaLabel: label, onclick: run });
-  const loop = b("🔁", "เล่นต่อเนื่อง", () => { auto = !auto; try { localStorage.setItem(AUTO, auto ? "1" : "0") } catch (e) {} mark(); toast(auto ? "จบแล้วเล่นรายการถัดไป" : "จบแล้วหยุด") });
+  const loop = xsButton("loop", "ต่อเนื่อง", "เล่นต่อเนื่อง", () => { auto = !auto; try { localStorage.setItem(AUTO, auto ? "1" : "0") } catch (e) {} mark(); toast(auto ? "จบแล้วเล่นรายการถัดไป" : "จบแล้วหยุด") });
   const mark = () => { loop.classList.toggle("on", auto); loop.setAttribute("aria-pressed", auto) };
   mark();
-  return el("div", { className: "xsbar" }, b("⏮", "ก่อนหน้า", () => goSlide(pi - 1)), ...(toggle ? [b("⏯", "เล่น / หยุด", toggle)] : []), b("⏭", "ถัดไป", () => goSlide(pi + 1)), ...(toggle ? [loop] : []), ...(more ? [more] : []));
+  return el("div", { className: "xsbar xstool", role: "toolbar" }, xsButton("first", "ก่อนหน้า", "ก่อนหน้า", () => goSlide(pi - 1)), ...(toggle ? [xsButton("play", "เล่น/พัก", "เล่น / หยุด", toggle)] : []), xsButton("last", "ถัดไป", "ถัดไป", () => goSlide(pi + 1)), ...(toggle ? [loop] : []), ...(more ? [more] : []));
 }
+const mount = b => $("#mediabar").replaceChildren(b);
 const edges = () => ["l", "r"].map(side => el("div", { className: "xsedge " + side, title: "ปัดเพื่อเปลี่ยนรายการ" }));
 async function fileOf(id) {
   try { const rec = await fstore("readonly", st => st.get(id)); if (!rec) return null;
@@ -1197,9 +1227,11 @@ async function media(items, first) {
     player.pause(); urls.splice(0).forEach(u => URL.revokeObjectURL(u));
     const url = URL.createObjectURL(file); urls.push(url); if (deck) deck.urls.splice(0, deck.urls.length, url);
     const ratio = await ratioOf(url), play = wanted; wanted = false;
-    const edit = mediaType(items[n]) === "video" && window.XVideo ? XVideo.button(file) : null;
-    if (edit) { edit.textContent = "✂"; edit.title = edit.ariaLabel = "ตัดต่อวิดีโอ"; edit.removeAttribute("class"); edit.removeAttribute("style"); edit.removeAttribute("id") }
-    return { node: player, ratio, file, bar: true, extra: bar(togglePlayer, edit), paint: async () => { if (play) playNow() } };
+    const type = mediaType(items[n]);
+    const edit = type === "video" && window.XVideo ? xsButton("cut", "ตัดต่อ", "ตัดต่อวิดีโอ", () => XVideo.open(file)) : null;
+    const studio = type === "audio" && window.XAudio ? xsButton("mixer", "สตูดิโอ", "สตูดิโอเสียง", () => XAudio.open(file, { folder: (N.lib || []).find(y => y.fid === items[n].fid)?.g || "", all: items.map(x => () => fileOf(x.fid)) })) : null;
+    mount(bar(togglePlayer, edit || studio));
+    return { node: player, ratio, file, bar: true, paint: async () => { if (play) playNow() } };
   }, async (n, b) => {
     const x = (N.lib || []).find(y => y.fid === items[n].fid), th = x && x.th;
     b.firstChild.replaceWith(th ? el("img", { src: th, alt: "", draggable: false }) : icon("🎵"));
@@ -1227,8 +1259,8 @@ async function links(items) {
   await startDeck(items.length, async n => {
     const link = items[n].link, url = link.url, u = new URL(url);
     player.pause();
-    const open = el("button", { type: "button", textContent: "↗", title: "เปิดเป็นแท็บเว็บ (บัญชี / เบราว์เซอร์)", ariaLabel: "เปิดเป็นแท็บเว็บ", onclick: () => intoTab(() => go(url)) });
-    const done = (node, ratio, toggle, paint) => ({ node, ratio, file: null, bar: true, extra: [bar(toggle, open), ...edges()], paint });
+    const open = xsButton("open", "เปิดเว็บ", "เปิดเป็นแท็บเว็บ", () => intoTab(() => go(url)));
+    const done = (node, ratio, toggle, paint) => { mount(bar(toggle, open)); return { node, ratio, file: null, bar: true, extra: edges(), paint } };
     if (/\.(mp4|m4v|webm|mov|mp3|m4a|wav|ogg|aac)$/i.test(u.pathname)) { yt = null; const ratio = await ratioOf(url); return done(player, ratio, togglePlayer, async () => playNow()) }
     const parts = ytParts(u), ratio = parts ? 16 / 9 : 0;
     if (APP) {
