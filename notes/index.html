@@ -768,7 +768,7 @@ body.indoc #stzoom{display:block;width:120px}body.indoc #zout,body.indoc #zin{di
 </dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.99.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><p>รุ่น 3.99.1</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
@@ -2823,6 +2823,11 @@ const wabout=()=>$("#mabout").click();
   const tab=name=>{wdropClose();bar.querySelectorAll("[data-wtab]").forEach(t=>t.setAttribute("aria-selected",String(t.dataset.wtab===name)));bar.querySelectorAll("[data-wpane]").forEach(n=>n.hidden=n.dataset.wpane!==name);if(name==="draw")drawUI();fit();tall()};
   /* แถบเมนูไฟล์ยาวถึงล่างสุดจอเสมอ */
   const tall=()=>{const p=bar.querySelector('[data-wpane="file"]');if(p&&!p.hidden)p.style.height=Math.max(200,innerHeight-p.getBoundingClientRect().top)+"px"};addEventListener("resize",tall);
+  /* เมนูไฟล์ลอยทับหน้า จึงต้องปิดเมื่อแตะที่อื่น เปิดคลัง สลับแท็บ หรือปิดแถบเอกสาร ไม่ให้ค้างทับหน้าอื่น */
+  const closeFileMenu=()=>{const p=bar.querySelector('[data-wpane="file"]');if(p&&!p.hidden)tab("home")};
+  document.addEventListener("pointerdown",e=>{if(!bar.contains(e.target))closeFileMenu()},true);
+  document.addEventListener("keydown",e=>{if(e.key==="Escape")closeFileMenu()});
+  new MutationObserver(()=>{if(!$("#lib").hidden||bar.hidden)closeFileMenu()}).observe(document.body,{subtree:true,attributes:true,attributeFilter:["hidden"]});
   bar.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
     if(b.dataset.wtab)return tab(b.getAttribute("aria-selected")==="true"&&bar.querySelector('[data-wpane="'+b.dataset.wtab+'"]:not([hidden])')?"":b.dataset.wtab);
     if(page.classList.contains("wait"))return;if(b.dataset.draw){setTool(b.dataset.draw);if(b.dataset.draw!=="move")showDraw(true);return drawUI()}
@@ -3676,7 +3681,7 @@ addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(renew,30
 <script src="sheet-io.js"></script>
 <script src="photo-core.js"></script>
 <script src="photo.js"></script>
-<script src="emoji.js"></script><script src="app-extra.js?v=3.99.0"></script><script src="replay.js"></script><script src="video.js"></script><script src="audio.js"></script>
+<script src="emoji.js"></script><script src="app-extra.js?v=3.99.1"></script><script src="replay.js"></script><script src="video.js"></script><script src="audio.js"></script>
 <script>document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if(b){e.preventDefault();e.stopPropagation();xSetLang(b.dataset.lang)}},true);addEventListener("xlang",()=>{const b=document.querySelector("#lnav button[data-view].on");if(b)document.querySelector("#stitle").textContent=b.textContent.trim()});xSetLang(xLang());</script>
 </body>
 </html>
