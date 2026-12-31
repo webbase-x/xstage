@@ -1420,11 +1420,12 @@ function endDeck(){if(!deck)return;deck.urls.forEach(u=>URL.revokeObjectURL(u));
 function placeInk(pg,box){const o=pg.box;pg.box=box;if(!o||o.every((v,i)=>Math.abs(v-box[i])<.5))return;const k=box[2]/o[2],m=p=>[box[0]+(p[0]-o[0])*k,box[1]+(p[1]-o[1])*k];
   const seen=new Map(),sc=t=>{let n=seen.get(t);if(!n){n={...t,w:t.w*k,pts:t.pts.map(m)};seen.set(t,n)}return n},all=l=>l.map(sc);
   pg.s=all(pg.s);pg.r=pg.r.map(all);if(pg.h)pg.h=pg.h.map(all)}
-function layoutDeck(){const d=deck;if(!d||!d.node)return;const W=viewer.clientWidth,H=viewer.clientHeight;if(!W||!H)return;
+function layoutDeck(){const d=deck;if(!d||!d.node)return;thumbs.style.top=$("#stage").offsetTop+"px";const W=viewer.clientWidth,H=viewer.clientHeight;if(!W||!H)return;
   const w=Math.min(W-16,(H-16)*d.ratio),h=w/d.ratio,box=[(W-w)/2,(H-h)/2,w,h];
   Object.assign(d.node.style,{left:box[0]+"px",top:box[1]+"px",width:w+"px",height:h+"px"});placeInk(page(),box)}
 async function showSlide(){const d=deck;if(!d)return;const n=pi,token=++d.token,made=await d.make(d.order[n]);if(d!==deck||token!==d.token||n!==pi)return;
-  d.node=made.node;d.ratio=made.ratio;viewer.replaceChildren(made.node);layoutDeck();redraw();if(made.paint)await made.paint();
+  d.node=made.node;d.ratio=made.ratio;const set=gallery();if(set){curFile=set[d.order[n]];navRender()}
+  viewer.replaceChildren(made.node);layoutDeck();redraw();if(made.paint)await made.paint();
   markSlide();const on=tlist.children[n];if(on&&center.classList.contains("thumbs"))on.scrollIntoView({block:"nearest"})}
 function goSlide(n){if(!deck||n<0||n>=deck.count||n===pi)return;live=rlive=null;pi=n;redraw();showSlide()}
 const markSlide=()=>[...tlist.children].forEach((x,i)=>x.firstChild.classList.toggle("on",i===pi));
@@ -1486,12 +1487,13 @@ async function xlsx(f,alive){await lib("exceljs");const wb=new ExcelJS.Workbook(
     box.replaceChildren(table(rows));[...tabs.children].forEach(b=>b.classList.toggle("on",b.textContent===ws.name))};
   wb.worksheets.forEach(ws=>tabs.append(el("button",{textContent:ws.name,onclick:()=>show(ws)})));viewer.append(tabs,box);if(wb.worksheets[0])show(wb.worksheets[0])}
 async function openFile(f){if(!f)return;const many=Array.isArray(f)?f:null;if(many&&!many.length)return;const first=many?many[0]:f;visitTrail({f});closeFile();setZoom(1);curFile=many?null:f;const id=fileNo,alive=()=>id===fileNo,ext=(first.name.split(".").pop()||"").toLowerCase();
-  $("#web").hidden=true;$("#bg").hidden=true;current="";$("#url").value=many?"รูปภาพ "+many.length+" รูป":f.name;viewer.hidden=false;viewer.scrollTop=viewer.scrollLeft=0;
+  $("#web").hidden=true;$("#bg").hidden=true;current="";$("#url").value=many?many.title||"รูปภาพ "+many.length+" รูป":f.name;viewer.hidden=false;viewer.scrollTop=viewer.scrollLeft=0;
   pages=[{s:[],r:[]}];pi=0;showDraw(true);setTool("move");const media=()=>fileUrl=URL.createObjectURL(f),restore=!replay&&!many;if(!many)libAdd(f);
   if(!replay&&many)log("เปิดรูปภาพ "+many.length+" รูป");else if(!replay){const keepIt=f.size<=FMAX;if(keepIt)saveFile(f);log("เปิดไฟล์ "+f.name,undefined,keepIt?fileId(f):undefined)}navRender();
   try{
     if(restore){const saved=await inkLoad(fileId(f));if(!alive())return;if(saved)pages=saved}
-    if(many)await pictures(many);
+    if(many&&many.gallery&&!replay){const saved=[];for(const x of many){const r=await inkLoad(fileId(x));if(!alive())return;saved.push(r&&r[0]||{s:[],r:[]})}pages=saved;pi=many.start||0}
+    if(many){await pictures(many);if(many.gallery&&alive()){center.classList.toggle("thumbs",many.length>1);fit()}}
     else if(f.type.startsWith("image/"))await pictures([f]);
     else if(f.type.startsWith("video/")||f.type.startsWith("audio/")){const m=el(f.type.startsWith("video/")?"video":"audio",{controls:true,src:media()});m.onerror=()=>viewer.append(note("เล่นไฟล์นี้ไม่ได้ ลองแปลงเป็น MP4 หรือ MP3"));viewer.append(m);if(f.type.startsWith("video/")&&window.XVideo)viewer.append(XVideo.button(f))}
     else if(ext==="pdf")await pdf(f,alive);
@@ -1845,7 +1847,8 @@ new ResizeObserver(fit).observe($("#stage"));
 let inkDbp,inkJob=null,inkT=0;
 const inkDb=()=>inkDbp||(inkDbp=new Promise((ok,no)=>{const r=indexedDB.open("xstage-ink",1);r.onupgradeneeded=()=>r.result.createObjectStore("p",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
 const inkStore=async(mode,run)=>{const db=await inkDb();return new Promise((ok,no)=>{const t=db.transaction("p",mode),q=run(t.objectStore("p"));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error)})};
-function inkSoon(){const id=curFile?fileId(curFile):$("#viewer").hidden&&trail[ti]&&trail[ti].doc;if(!id)return;if(inkJob&&inkJob.id!==id)inkFlush();inkJob={id,pg:pages};clearTimeout(inkT);inkT=setTimeout(inkFlush,500)}
+const gallery=()=>{const f=trail[ti]&&trail[ti].f;return Array.isArray(f)&&f.gallery?f:null};
+function inkSoon(){const set=deck&&gallery(),one=set&&set[deck.order[pi]],id=one?fileId(one):curFile?fileId(curFile):$("#viewer").hidden&&trail[ti]&&trail[ti].doc;if(!id)return;if(inkJob&&inkJob.id!==id)inkFlush();inkJob={id,pg:one?[pages[pi]]:pages};clearTimeout(inkT);inkT=setTimeout(inkFlush,500)}
 function inkFlush(){const j=inkJob;inkJob=null;clearTimeout(inkT);if(!j)return;changed();
   const own=(N.lib||[]).find(x=>x.fid===j.id);if(own){own.t=Date.now();navKeep()}
   const ser=k=>k.t==="img"?{...k,img:k.img.toDataURL()}:k;
@@ -2434,7 +2437,7 @@ function libRender(){
   adoptGroups();const all=libSort((N.lib||[]).filter(x=>!hiddenSrc(x))),parents=folderParents(),grid=$("#lgrid"),q=$("#lfind").value.trim().toLowerCase(),match=t=>t.toLowerCase().includes(q);
   if(folder&&!folderNames().includes(folder)){folder="";favOrigin=""}
   $$("#lnav [data-view]").forEach(b=>b.classList.toggle("on",b.dataset.view===view));$("#lback").hidden=!(view!=="fav"&&folder);
-  $("#lplay").hidden=!(VIEWS[view]&&!chosen&&all.some(x=>mediaType(x)===view&&(x.g||"")===folder));
+  $("#lplay").hidden=!(VIEWS[view]&&view!=="image"&&!chosen&&all.some(x=>mediaType(x)===view&&(x.g||"")===folder));
   $("#lsel").hidden=view==="web"||!!chosen;$("#lsel").setAttribute("aria-pressed",String(!!chosen&&view!=="web"));$("#ltitle").textContent=view==="fav"?"รายการโปรด":view==="web"?folder||"ลิงก์เว็บ":VIEWS[view]?folder||VIEWS[view]:folder||"เอกสาร";let cards=[];
   const web=view==="web",fav=view==="fav",ordered=()=>{
     const order=N.orders?.[orderKey()];
@@ -3359,7 +3362,7 @@ bindWeb($("#web"));
 let tabs=[{web:$("#web")}],at=0;
 function tabName(t,i){const tr=i===at?trail:t.trail,e=tr&&tr[i===at?ti:t.ti];if(!e)return"สมุดบันทึก";
   if(e.doc)return e.name;
-  if(e.f)return Array.isArray(e.f)?"รูปภาพ "+e.f.length+" รูป":e.f.name;
+  if(e.f)return Array.isArray(e.f)?e.f.title||"รูปภาพ "+e.f.length+" รูป":e.f.name;
   if(!e.v.startsWith("http"))return"สมุดบันทึก";
   if(APP){try{const n=t.web.getTitle();if(n&&n!=="about:blank")return n}catch(x){}}return e.v.replace(/^https?:\/\/(www\.)?/i,"")}
 /* กระดานที่เปิดอยู่ (ไม่ใช่เว็บหรือไฟล์) เปลี่ยนชื่อและบันทึกเข้าคลังได้ */
@@ -3393,7 +3396,7 @@ function newTab(){if(tabs.length>=8)return alert("เปิดได้สูง
   tabs.push({web,trail:[{v:"board",pages:[{s:[],r:[]}],pi:0}],ti:0});showTab(tabs.length-1)}
 /* แท็บมีลายเส้นบนกระดานที่ยังไม่บันทึกหรือไม่ */
 const inked=p=>(p||[]).some(x=>x.s&&x.s.length);
-function unsaved(i){const cur=i===at,list=cur?trail:tabs[i].trail,n=cur?ti:tabs[i].ti;return(list||[]).some((e,k)=>!entryId(e)&&inked(cur&&k===n?pages:e.pages))}
+function unsaved(i){const cur=i===at,list=cur?trail:tabs[i].trail,n=cur?ti:tabs[i].ti;return(list||[]).some((e,k)=>!entryId(e)&&!(e.f&&e.f.gallery)&&inked(cur&&k===n?pages:e.pages))}
 function closeTab(i){const t=tabs[i];if(!t)return;
   if(!unsaved(i))return dropTab(i);
   if(i!==at)switchTab(i);

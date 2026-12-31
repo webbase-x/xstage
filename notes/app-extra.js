@@ -574,7 +574,7 @@ const imgbar = el("div", { id: "imgbar", hidden: true, role: "toolbar" }); imgba
 $("#stage").before(imgbar);
 const barButton = (text, label, go) => { const b = el("button", { type: "button", textContent: text, title: label }); b.setAttribute("aria-label", label); b.onclick = go; return b };
 const manage = mode => { const x = openImage(); if (x) XPhoto.open(x.fid, mode) };
-const beside = by => { const x = openImage(); if (!x) return; const list = libSort(photoList()), i = list.findIndex(y => y.fid === x.fid), y = list[(i + by + list.length) % list.length]; if (y && y !== x) libOpen(y); else toast("ในคลังมีรูปนี้รูปเดียว") };
+const beside = by => { const x = openImage(); if (!x) return; if (deck && Array.isArray(trail[ti]?.f)) return goSlide(pi + by); const list = libSort(photoList()), i = list.findIndex(y => y.fid === x.fid), y = list[(i + by + list.length) % list.length]; if (y && y !== x) libOpen(y); else toast("ในคลังมีรูปนี้รูปเดียว") };
 imgbar.append(
   barButton("‹", "รูปก่อนหน้า (ในคลัง)", () => beside(-1)), barButton("›", "รูปถัดไป (ในคลัง)", () => beside(1)),
   barButton("จัดการ", "จัดการรูปภาพ: ดาว ป้ายสี คำค้น หลายรูป", () => manage("manage")), barButton("ดูรูป", "ดูรูปเต็มจอ", () => manage("view")),
@@ -1227,7 +1227,32 @@ function start(items, first) {
 }
 /* ลำดับตามที่เห็นในคลัง */
 const shownList = () => $$("#lgrid .card[data-fid]").map(c => (N.lib || []).find(x => x.fid === c.dataset.fid)).filter(x => x && mediaType(x) === view);
-libOpen = x => VIEWS[view] && !$("#lib").hidden && x.g && mediaType(x) === view ? start(shownList(), x.fid) : openPlain(x);
+/* รูป: เปิดเป็นเอกสารหลายหน้าในสมุด ปัดซ้ายขวาเปลี่ยนรูป มีบานนำทาง และขีดเขียนบนรูปได้ */
+async function openGallery(id) {
+  const ids = $$("#lgrid .card[data-fid]").map(c => c.dataset.fid).filter(i => { const x = (N.lib || []).find(y => y.fid === i); return x && mediaType(x) === "image" });
+  const title = folder || "รูปภาพ", files = [];
+  for (const i of ids) {
+    try { const rec = await fstore("readonly", st => st.get(i)); if (!rec) continue;
+      files.push(new File([rec.buf || await rec.file.arrayBuffer()], rec.name || rec.file.name, { type: rec.buf ? rec.type : rec.file.type, lastModified: rec.buf ? rec.mod : rec.file.lastModified })) } catch (e) { console.warn(e) }
+  }
+  const first = files.findIndex(f => fileId(f) === id);
+  if (first < 0) return walert("ไม่มีสำเนาไฟล์นี้ในเครื่อง");
+  Object.assign(files, { gallery: true, start: first, title, key: files.map(fileId).sort().join("\n") });
+  inkFlush();
+  const open_ = tabs.findIndex((t, i) => { const e = i === at ? trail[ti] : t.trail[t.ti]; return e && e.f && e.f.key === files.key });
+  if (open_ >= 0) {
+    const e = open_ === at ? trail[ti] : tabs[open_].trail[tabs[open_].ti], n = e.f.findIndex(f => fileId(f) === id), page = e.pages && e.pages.order ? e.pages.order.indexOf(n) : n;
+    $("#lib").hidden = true;
+    if (open_ === at) goSlide(page); else { e.pi = page; switchTab(open_) }
+    return;
+  }
+  intoTab(() => openFile(files));
+}
+libOpen = x => {
+  if ($("#lib").hidden) return openPlain(x);
+  if (mediaType(x) === "image") return openGallery(x.fid);
+  return VIEWS[view] && x.g && mediaType(x) === view ? start(shownList(), x.fid) : openPlain(x);
+};
 $("#lplay").onclick = () => start(shownList());
 window.XPlay = { start, stop, state: () => ({ i: at_, n: list.length, open: !box.hidden, paused: video.paused, slide: !!slide, name: list[at_]?.name }) };
 })();
