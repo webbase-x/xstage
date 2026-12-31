@@ -69,6 +69,7 @@ const CANIMS = [["none", "ไม่มี"], ["fade", "จาง"], ["zoom", "�
 const CURVES = [["hero", "ช้าช่วงกลาง", [1, 2, .5, .5, 2, 1]], ["montage", "เร็วสลับช้า", [2, 1, .5, 2, 1, .5]], ["up", "ค่อย ๆ เร่ง", [.5, .75, 1, 1.25, 1.5, 2]], ["down", "ค่อย ๆ ช้าลง", [2, 1.5, 1.25, 1, .75, .5]]];
 const MASKS = [["none", "ไม่มี"], ["circle", "วงกลม"], ["rect", "สี่เหลี่ยม"], ["round", "มุมมน"], ["heart", "หัวใจ"], ["star", "ดาว"], ["split", "แบ่งครึ่ง"]];
 const VFx = () => window.XVFx;
+const AUDIO = "audio/*,.mp3,.m4a,.wav,.aac,.ogg,.oga,.flac,.opus,.wma";
 const ease = p => p * p * (3 - 2 * p);
 const EFFECTS = [["none", "ไม่มี"], ["vignette", "ขอบมืด"], ["shake", "สั่น"], ["pulse", "ซูมจังหวะ"], ["flash", "แฟลช"], ["glitch", "ภาพกระตุก"], ["oldfilm", "ฟิล์มเก่า"], ["mirror", "กระจก"], ["cinema", "แถบหนัง"]];
 const BGS = ["#000000", "#ffffff", "#161c3a", "#4353e0", "#ffb020", "#22c55e", "#f472b6"];
@@ -104,12 +105,19 @@ function media(kind, url) {
   m.setAttribute("playsinline", ""); m.src = url; return m;
 }
 async function loadSource(file, id = uid()) {
+  file = VFx().typed(file);
   const kind = kindOf(file), url = URL.createObjectURL(file), src = { id, file, kind, url, dur: 3, w: 1280, h: 720, thumbs: [] };
   try {
     if (kind === "image") { const im = new Image(); im.src = url; await im.decode(); src.img = im; src.w = im.naturalWidth; src.h = im.naturalHeight }
     else if (kind) {
       const m = media(kind, url);
-      await waitFor(m, "loadedmetadata", () => m.load());
+      try { await waitFor(m, "loadedmetadata", () => m.load(), kind === "audio" ? 5000 : 15000) }
+      catch (e) {
+        /* บางเครื่องไม่อ่านข้อมูลเสียงล่วงหน้า: วัดความยาวจากการถอดรหัสแทน */
+        if (kind !== "audio") throw e;
+        src.dur = (await VFx().decode(audioCtx(), file)).duration;
+        return src;
+      }
       if (!Number.isFinite(m.duration)) await waitFor(m, "durationchange", () => { m.currentTime = 1e7 }, 8000).catch(() => {});
       if (!(m.duration > 0) || !Number.isFinite(m.duration)) throw new Error("อ่านความยาวของไฟล์ไม่ได้");
       src.dur = m.duration; src.w = m.videoWidth || src.w; src.h = m.videoHeight || src.h;
@@ -555,7 +563,7 @@ function drawTimeline() {
       n.append(l, r);
     }
     return n;
-  }), mk("button", { type: "button", className: "vadd", textContent: "＋", title: "เพิ่มสื่อต่อท้าย", ariaLabel: "เพิ่มสื่อต่อท้าย", onclick: () => pickFile("video/*,image/*", true, list => addClips(list, true)) }));
+  }), mk("button", { type: "button", className: "vadd", textContent: "＋", title: "เพิ่มสื่อต่อท้าย", ariaLabel: "เพิ่มสื่อต่อท้าย", onclick: () => pickFile("video/*,image/*," + AUDIO, true, list => addClips(list, true)) }));
   /* ชิ้นที่เวลาซ้อนกัน แยกคนละชั้น จะได้แตะเลือกได้ทุกชิ้น */
   const high = matchMedia("(max-height:500px)").matches ? 22 : 29;
   const stack = (row, list, end) => {
@@ -760,7 +768,7 @@ function muteClips() {
   change(() => S.P.clips.forEach(c => { if (all) c.vol = c.vol0 ?? 1; else { if (c.vol) c.vol0 = c.vol; c.vol = 0 } }));
   say(all ? "เปิดเสียงคลิปแล้ว" : "ปิดเสียงคลิปแล้ว");
 }
-async function clipAudio(src) { return audioCtx().decodeAudioData(await src.file.arrayBuffer()) }
+async function clipAudio(src) { return VFx().decode(audioCtx(), src.file) }
 /* ช่วงที่มีเสียง (วินาทีของไฟล์ต้นฉบับ) เงียบต่อเนื่องเกิน .6 วินาทีจึงตัด */
 function loudSpans(buf, from, to, level = .015, gap = .6, pad = .15) {
   const data = Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i)), step = Math.round(buf.sampleRate * .05), spans = [];
@@ -1182,7 +1190,7 @@ function fullscreen(on = !S.root.classList.contains("vfull")) {
 }
 function searchTools() {
   pause(); select(null);
-  const all = [["แยกคลิป", "ตัด split", split], ["เพิ่มสื่อต่อท้าย", "คลิป รูป วิดีโอ", () => pickFile("video/*,image/*", true, l => addClips(l, true))], ["ตัดช่วงเงียบ", "อัตโนมัติ", cutSilence], ["เพลง", "เสียง แทร็ก", () => pickFile("audio/*,video/*", false, addMusic)], ["พากย์เสียง", "ไมค์ อัด", voiceStart], ["ปิดเสียงคลิป", "เงียบ mute", muteClips],
+  const all = [["แยกคลิป", "ตัด split", split], ["เพิ่มสื่อต่อท้าย", "คลิป รูป วิดีโอ", () => pickFile("video/*,image/*," + AUDIO, true, l => addClips(l, true))], ["ตัดช่วงเงียบ", "อัตโนมัติ", cutSilence], ["เพลง", "เสียง แทร็ก", () => pickFile(AUDIO, false, addMusic)], ["พากย์เสียง", "ไมค์ อัด", voiceStart], ["ปิดเสียงคลิป", "เงียบ mute", muteClips],
     ["แยกเสียงร้อง (AI)", "ดนตรี คาราโอเกะ", splitVoice], ["ข้อความ", "ตัวอักษร", () => addText(window.T ? window.T("ข้อความ") : "ข้อความ")], ["คำบรรยาย", "ซับไตเติล subtitle srt", () => open_("subs")()], ["สติกเกอร์", "อิโมจิ", () => window.xEmoji?.(e => S && addText(e, true))], ["ซ้อนภาพ", "pip", () => pickFile("video/*,image/*", false, addPip)],
     ["เอฟเฟกต์", "effect", () => open_("effect")()], ["ฟิลเตอร์", "สี", () => open_("filter")()], ["ปรับภาพ", "แสง สี ความคมชัด", () => open_("adjust")()], ["สัดส่วน", "อัตราส่วน 9:16", () => open_("ratio")()], ["พื้นหลัง", "สี รูป เบลอ", () => open_("bg")()], ["ภาพปก", "หน้าปก cover", () => open_("cover")()], ["ส่งออก", "บันทึก export 4K", askExport],
     ["แม่แบบ", "autocut template", templates], ["อัดวิดีโอพร้อมสคริปต์", "กล้อง teleprompter", () => teleprompter()], ["จับเวลาเนื้อเพลง", "lyrics ซับ", lyrics], ["จังหวะความเร็ว", "curve", () => open_("curve")()], ["ย้อนคลิป", "reverse", reverseClip], ["กันสั่น", "stabilize", stabilise], ["ดึงเสียง", "extract audio", extractAudio], ["ลบพื้นหลัง", "ตัดตัวคน ฉากเขียว chroma", () => open_("cut")()], ["มาสก์", "mask รูปทรง", () => open_("mask")()], ["คีย์เฟรม", "keyframe ซูม", () => open_("kf")()]];
@@ -1232,7 +1240,9 @@ function pickFile(accept, multiple, use) {
 async function addClips(files, atEnd) {
   const s = S, got = [];
   for (const f of files) {
-    try { if (kindOf(f) === "audio") throw new Error(); const src = await loadSource(f); if (S !== s) return; s.sources.set(src.id, src); got.push(src) }
+    /* เลือกไฟล์เสียงมาตอนเพิ่มคลิป ให้ใส่เป็นแทร็กเสียงแทน */
+    if (kindOf(f) === "audio") { await addMusic([f]); if (S !== s) return; continue }
+    try { const src = await loadSource(f); if (S !== s) return; s.sources.set(src.id, src); got.push(src) }
     catch (e) { say("เพิ่มไฟล์นี้ไม่ได้: " + f.name) }
   }
   if (S !== s || !got.length) return;
@@ -1269,8 +1279,8 @@ function drawTools() {
     g("เคลื่อนไหว", tool("key", "คีย์เฟรม", open_("kf"), on("kf")), tool("trans", "ทรานซิชัน", () => S.P.clips[0].id === c.id ? say("เลือกคลิปที่สองเป็นต้นไป ทรานซิชันอยู่ระหว่างสองคลิป") : open_("trans")(), on("trans")), tool("anim", "แอนิเมชัน", open_("anim"), on("anim"))),
     g("จัดการ", tool("copy", "ทำสำเนา", copy), tool("first", "ย้ายซ้าย", moveClip(-1)), tool("last", "ย้ายขวา", moveClip(1)), tool("trash", "ลบ", remove))] }
   else list = [
-    g("คลิป", tool("cut", "แยก", split), tool("addclip", "เพิ่มคลิป", () => pickFile("video/*,image/*", true, addClips)), tool("silence", "ตัดเงียบ", cutSilence), tool("template", "แม่แบบ", templates), tool("camera", "อัดวิดีโอ", () => teleprompter())),
-    g("เสียง", tool("music", "เพลง", () => pickFile("audio/*,video/*", false, addMusic)), tool("mic", "พากย์เสียง", voiceStart), tool("mute", "ปิดเสียงคลิป", muteClips, S.P.clips.every(c => c.vol === 0)), tool("ai", "แยกเสียง AI", splitVoice)),
+    g("คลิป", tool("cut", "แยก", split), tool("addclip", "เพิ่มคลิป", () => pickFile("video/*,image/*," + AUDIO, true, addClips)), tool("silence", "ตัดเงียบ", cutSilence), tool("template", "แม่แบบ", templates), tool("camera", "อัดวิดีโอ", () => teleprompter())),
+    g("เสียง", tool("music", "เพลง", () => pickFile(AUDIO, false, addMusic)), tool("mic", "พากย์เสียง", voiceStart), tool("mute", "ปิดเสียงคลิป", muteClips, S.P.clips.every(c => c.vol === 0)), tool("ai", "แยกเสียง AI", splitVoice)),
     g("แทรก", tool("layers", "ซ้อนภาพ", () => pickFile("video/*,image/*", false, addPip)), tool("text", "ข้อความ", () => addText(window.T ? window.T("ข้อความ") : "ข้อความ")), tool("caption", "คำบรรยาย", open_("subs"), on("subs")), tool("sticker", "สติกเกอร์", () => { pause(); window.xEmoji?.(e => S && addText(e, true)) })),
     g("ภาพ", tool("filter", "ฟิลเตอร์", open_("filter"), on("filter")), tool("light", "ปรับภาพ", open_("adjust"), on("adjust")), tool("ratio", "สัดส่วน", open_("ratio"), on("ratio")), tool("fx", "เอฟเฟกต์", open_("effect"), on("effect")), tool("bg", "พื้นหลัง", open_("bg"), on("bg")), tool("cover", "ภาพปก", open_("cover"), on("cover")))];
   S.tools.replaceChildren(...list); S.tabEl.textContent = tab;

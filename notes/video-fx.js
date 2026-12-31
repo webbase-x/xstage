@@ -3,6 +3,26 @@ window.XVFx = (() => {
 "use strict";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+/* ---------- ไฟล์เสียง ---------- */
+/* บางแหล่ง (แชต ที่เก็บไฟล์บางตัว) ส่งไฟล์มาโดยไม่ระบุชนิด ทำให้เล่นไม่ได้ จึงเติมจากนามสกุล */
+const TYPES = { mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4", aac: "audio/aac", ogg: "audio/ogg", oga: "audio/ogg", flac: "audio/flac", opus: "audio/ogg", wma: "audio/x-ms-wma", mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm" };
+function typed(f) {
+  if (!(f instanceof File) || (f.type && f.type !== "application/octet-stream")) return f;
+  const type = TYPES[(f.name.split(".").pop() || "").toLowerCase()];
+  return type ? new File([f], f.name, { type, lastModified: f.lastModified }) : f;
+}
+/* บางเบราว์เซอร์ถอดรหัส MP3 ที่มีแท็ก ID3 (ปกเพลง เนื้อเพลง) ไม่ได้ ถ้าไม่สำเร็จให้ตัดแท็กแล้วลองใหม่ */
+async function decode(ctx, file) {
+  const run = buf => new Promise((ok, no) => { const p = ctx.decodeAudioData(buf, ok, no); p?.catch(no) });
+  const bytes = await file.arrayBuffer();
+  try { return await run(bytes.slice(0)) }
+  catch (e) {
+    const h = new Uint8Array(bytes, 0, Math.min(10, bytes.byteLength));
+    if (!(h[0] === 73 && h[1] === 68 && h[2] === 51)) throw e;
+    return run(bytes.slice(10 + ((h[6] << 21) | (h[7] << 14) | (h[8] << 7) | h[9]) + (h[5] & 16 ? 10 : 0)));
+  }
+}
+
 /* ---------- มาสก์ (พิกัดมีจุดกลางภาพเป็น 0,0) ---------- */
 function maskPath(g, m, W, H) {
   const cx = (m.x || 0) * W, cy = (m.y || 0) * H, r = Math.min(W, H) * (m.size ?? .7) / 2;
@@ -182,5 +202,5 @@ function segmenter() {
   })().catch(e => { segLoading = null; throw e }));
 }
 
-return { maskPath, keyAt, setKey, beats, denoise, voice, VOICES, pitch, gray, crop, match, segmenter };
+return { typed, decode, maskPath, keyAt, setKey, beats, denoise, voice, VOICES, pitch, gray, crop, match, segmenter };
 })();

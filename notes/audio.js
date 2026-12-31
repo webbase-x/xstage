@@ -34,7 +34,7 @@ let S = null, ac = null;
 const context = () => ac || (ac = new (window.AudioContext || window.webkitAudioContext)());
 const copy = b => Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c).slice());
 async function decode(file) {
-  const b = await context().decodeAudioData(await file.arrayBuffer());
+  const b = await window.XVFx.decode(context(), file);
   return { rate: b.sampleRate, data: copy(b).slice(0, 2) };
 }
 /* ---------- ประมวลผลตัวอย่างเสียง ---------- */
@@ -321,7 +321,7 @@ async function open(file, options = {}) {
   s.title = text("ชื่อเพลง", base); s.artist = text("ศิลปิน", ""); s.album = text("อัลบั้ม", "");
   const pic = mk("input", { type: "file", accept: "image/jpeg,image/png", hidden: true, onchange: () => { s.cover = pic.files[0] || null; coverBtn.textContent = s.cover ? "รูปปก ✓" : "รูปปก" } });
   const coverBtn = btn("รูปปก", () => pic.click());
-  const more = mk("input", { type: "file", accept: "audio/*", multiple: true, hidden: true, onchange: async () => { stopPlay(); for (const f of [...more.files]) await addTrack(f); more.value = "" } });
+  const more = mk("input", { type: "file", accept: "audio/*,.mp3,.m4a,.wav,.aac,.ogg,.oga,.flac,.opus,.wma", multiple: true, hidden: true, onchange: async () => { stopPlay(); for (const f of [...more.files]) await addTrack(f); more.value = "" } });
   const tool = window.xsButton, group = window.xsGroup;
   s.quality = mk("select", { ariaLabel: "คุณภาพการแยก" }, mk("option", { value: "fast", textContent: "เร็ว (แนะนำ)" }), mk("option", { value: "high", textContent: "คุณภาพสูง (ช้ามาก)" }));
   s.cancel = btn("ยกเลิกการแยก", () => s.job?.(), { hidden: true });
