@@ -571,6 +571,7 @@ window.xpSrc = async (f, url) => {
 const openImage = () => curFile && !viewer.hidden && mediaType({ name: curFile.name }) === "image" ? entryOf(curFile) : null;
 /* แถบเครื่องมือแบบเดียวกับหน้าเอกสาร (แท็บกรมท่า พื้นสว่าง แบ่งกลุ่มมีชื่อกลุ่ม) ใช้กับรูป เสียง วิดีโอ และลิงก์ */
 const XPATHS = {
+  split: "M12 3v18M7 8l-4 4 4 4M17 8l4 4-4 4",
   prev: "M15 5l-7 7 7 7", next: "M9 5l7 7-7 7", first: "M6 5v14M19 5l-9 7 9 7z", last: "M18 5v14M5 5l9 7-9 7z", play: "M4 5l9 7-9 7zM16 6v12M20 6v12",
   loop: "M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1", cut: "M8.5 8L20 17M8.5 16L20 7M6 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
   mixer: "M5 4v6M5 14v6M12 4v10M12 18v2M19 4v2M19 10v10M3 12h4M10 16h4M17 8h4", open: "M14 4h6v6M20 4l-9 9M18 14v5H5V6h5",
