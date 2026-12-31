@@ -66,6 +66,20 @@ function sig(k, b) {
 
 /* ---------- บันทึก ---------- */
 let job = null;
+const unsaved = new Set();
+/* ช่วงเสียงที่ยังเขียนไม่ได้คงอยู่ใน j.pending และลองใหม่ในรอบถัดไป */
+async function writeChunks(j) {
+  for (const [n, blob] of [...j.pending]) {
+    const buf = await blob.arrayBuffer();
+    if (!await XSave.attempt(() => store("chunk", "readwrite", s => s.put({ id: j.data.id, n, buf })))) return false;
+    j.pending.delete(n);
+  }
+  return true;
+}
+function chunkState(j, ok) {
+  if (!ok) { j.warned = true; XSave.show("fail", "บันทึกเสียงลงเครื่องไม่สำเร็จ กำลังเก็บไว้ในหน่วยความจำ อย่าปิดแอป", false) }
+  else if (j.warned) { j.warned = false; XSave.show("ok", "บันทึกแล้ว") }
+}
 async function start() {
   if (job) return;
   const doc = docId();
@@ -78,17 +92,17 @@ async function start() {
   if (docId() !== doc) { stream.getTracks().forEach(t => t.stop()); micMode(false); return }
   const rec = new MediaRecorder(stream, { audioBitsPerSecond: 48000 });
   const n = (await recAll()).filter(r => r.doc === doc).length + 1;
-  const j = job = { rec, stream, doc, text: isText(), n: 0, writes: Promise.resolve(), base: 0, from: performance.now(), paused: false, keys: new Map(), keyN: 0, state: new Map(), ids: new WeakMap(), idN: 0, begun: new WeakMap(), shown: null, html: null, saved: 0,
+  const j = job = { rec, stream, doc, text: isText(), n: 0, writes: Promise.resolve(), pending: new Map(), warned: false, base: 0, from: performance.now(), paused: false, keys: new Map(), keyN: 0, state: new Map(), ids: new WeakMap(), idN: 0, begun: new WeakMap(), shown: null, html: null, saved: 0,
     data: { id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), doc, name: "บันทึกครั้งที่ " + n, t: Date.now(), mt: Date.now(), dur: 0, type: "", events: [], imgs: [], marks: [], live: true } };
-  rec.ondataavailable = e => { if (!e.data.size) return; if (e.data.type) j.data.type = e.data.type; const n = j.n++; j.writes = j.writes.then(async () => { const buf = await e.data.arrayBuffer(); await store("chunk", "readwrite", s => s.put({ id: j.data.id, n, buf })) }).catch(err => { console.warn(err); toast("พื้นที่ในเครื่องไม่พอ เสียงบางช่วงอาจไม่ถูกเก็บ") }) };
+  rec.ondataavailable = e => { if (!e.data.size) return; if (e.data.type) j.data.type = e.data.type; j.pending.set(j.n++, e.data); j.writes = j.writes.then(() => writeChunks(j)).then(ok => chunkState(j, ok)).catch(console.warn) };
   rec.onerror = () => job === j && stop("การบันทึกเสียงหยุดลง บันทึกส่วนที่อัดได้ไว้แล้ว");
   stream.getAudioTracks()[0].onended = () => job === j && stop("ไมโครโฟนถูกตัด บันทึกส่วนที่อัดได้ไว้แล้ว");
   rec.start(2000);
   j.data.type = rec.mimeType || "audio/webm";
   capture(true);
   j.tick = setInterval(() => capture(), 120);
-  await recPut(j.data);
   drawRec();
+  await recPut(j.data).catch(() => chunkState(j, false));
 }
 const now = j => (j.base + (j.paused ? 0 : performance.now() - j.from)) / 1000;
 const keyOf = (j, pg, i) => { if (pages.order && pages.order.length === pages.length) return pages.order[i]; let k = j.keys.get(pg); if (k === undefined) j.keys.set(pg, k = j.keys.size ? Math.max(...j.keys.values()) + 1 : 0); return k };
@@ -137,16 +151,25 @@ function pause() {
 async function stop(note) {
   const j = job; if (!j) return;
   clearInterval(j.tick);
-  if (docId() === j.doc) { j.paused = false; const t = r1(now(j)); capture(); j.data.dur = t } else j.data.dur = r1(now(j));
+  /* หยุดขณะพัก: ตั้งจุดเริ่มใหม่ก่อน ไม่ให้เวลาที่พักถูกนับรวม */
+  if (j.paused) { j.from = performance.now(); j.paused = false }
+  const t = r1(now(j));
+  if (docId() === j.doc) capture();
+  j.data.dur = t;
   job = null;
   const done = new Promise(ok => { j.rec.onstop = ok; setTimeout(ok, 3000) });
   try { j.rec.state !== "inactive" ? j.rec.stop() : j.rec.onstop() } catch (e) { console.warn(e) }
   await done;
   j.stream.getTracks().forEach(t => t.stop()); micMode(false);
   await j.writes;
-  j.data.live = false; j.data.mt = Date.now();
-  try { await recPut(j.data) } catch (e) { return walert("บันทึกไม่สำเร็จ ตรวจพื้นที่ว่างในเครื่อง") }
-  changed();
+  j.data.live = false; j.data.mt = Date.now(); j.data.count = j.n;
+  unsaved.add(j.data.id);
+  const ok = await XSave.run("replay:" + j.data.id, async () => {
+    if (!await writeChunks(j)) throw new Error("chunk");
+    await recPut(j.data);
+    unsaved.delete(j.data.id); changed();
+  });
+  if (!ok) return walert("ยังบันทึกเสียงลงเครื่องไม่ครบ ตรวจพื้นที่ว่างแล้วกด “ลองใหม่” อย่าเพิ่งปิดแอป");
   toast(typeof note === "string" ? note : "บันทึกแล้ว " + clock(j.data.dur));
   openPanel();
 }
@@ -155,7 +178,12 @@ function mark() {
   if (play) { const t = r1(play.audio.currentTime); play.data.marks.push(t); play.data.mt = Date.now(); recPut(play.data).then(changed); drawPins(); toast("★ ปักหมุด " + clock(t)) }
 }
 /* ปิดแอปกลางคัน: เก็บส่วนที่บันทึกอัตโนมัติไว้แล้ว */
-const recover = async () => { for (const r of await recAll()) if (r.live && r.id !== job?.data.id) { r.live = false; r.mt = Date.now(); r.name += " (กู้คืน)"; await recPut(r) } };
+const recover = async () => {
+  for (const r of await recAll()) if (r.live && r.id !== job?.data.id && !unsaved.has(r.id)) {
+    const parts = await chunks(r.id), whole = parts.length >= (r.count || 1) && parts.every((c, i) => c.n === i);
+    r.live = false; r.mt = Date.now(); r.name += whole ? " (กู้คืน)" : " (กู้คืนบางส่วน)"; await recPut(r);
+  }
+};
 const flush = () => { if (job) { capture(); recPut(job.data); try { job.rec.requestData() } catch (e) {} } };
 addEventListener("visibilitychange", () => document.hidden && flush());
 addEventListener("pagehide", flush);

@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<script src="i18n.js?v=3.111.0"></script>
+<script src="i18n.js?v=3.112.0"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Notes">
@@ -21,7 +21,9 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20512%20512%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22nbg%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%230284c7%22/%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%230369a1%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%23082f49%22/%3E%3C/linearGradient%3E%3ClinearGradient%20id=%22nam%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%220%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23ffc93c%22/%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%23ffb020%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%23f5890f%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width=%22512%22%20height=%22512%22%20rx=%22116%22%20fill=%22url%28%23nbg%29%22/%3E%3Cg%20fill=%22%23fff%22%3E%3Crect%20x=%22104%22%20y=%22104%22%20width=%2280%22%20height=%22304%22%20rx=%2240%22/%3E%3Crect%20x=%22328%22%20y=%22104%22%20width=%2280%22%20height=%22304%22%20rx=%2240%22%20opacity=%22.94%22/%3E%3C/g%3E%3Cg%20transform=%22translate%28144%20144%29%20rotate%28-45%29%22%3E%3Cpath%20d=%22M-40%200a40%2040%200%200%201%2080%200V274L0%20344-40%20274Z%22%20fill=%22url%28%23nam%29%22%20stroke=%22%23082f49%22%20stroke-opacity=%22.22%22%20stroke-width=%2210%22%20paint-order=%22stroke%22/%3E%3Cpath%20d=%22M-40%20274H40L0%20344Z%22%20fill=%22%23ffe3b3%22/%3E%3Cpath%20d=%22M-16%20316H16L0%20344Z%22%20fill=%22%23082f49%22/%3E%3Cpath%20d=%22M-40%2034H40v18H-40Z%22%20fill=%22%23fff%22%20opacity=%22.8%22/%3E%3C/g%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="icon-180.png?v=4">
 <link rel="manifest" href="manifest.webmanifest">
-<script src="theme.js?v=3.111.0"></script>
+<script src="theme.js?v=3.112.0"></script>
+<script src="save.js?v=3.112.0"></script>
+<script src="icons.js?v=3.112.0"></script>
 <style>
 :root{--ink:#17213a;--mute:#56627d;--field:#7a86a3;--bg:#f8fafc;--card:#fff;--line:#e3e8f2;--brand:#0369a1;--brand2:#075985;--soft:#e8f5fd;--gold:#ffb020;--navy:#0c4a6e;--r:12px}
 *{box-sizing:border-box}
@@ -615,6 +617,18 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
 :root[data-hand="left"] #tthumbs{left:auto;right:10px}
 @media(min-width:701px){:root[data-hand="left"] #lnav{order:1}}
 #display{width:min(440px,94vw)}#display h3{margin-top:0}#display fieldset{border:1px solid var(--line);border-radius:12px;margin:0 0 10px;padding:6px 12px}
+/* หน้าต่างการแสดงผล: กรอบชัด หัวข้อชิดซ้าย เลื่อนได้บนจอเตี้ย */
+#display{text-align:left;border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px #0006;max-height:90vh;overflow-y:auto}
+#display h3{text-align:left;margin:0 44px 12px 0}#display legend{padding:0 6px;font-weight:700;text-align:left}#display fieldset{margin:0 0 12px;min-width:0}
+/* สถานะเขียนด้วยนิ้วใช้สีของตัวเอง ไม่ปนกับเครื่องมือที่กำลังเลือก */
+#tools #tFinger.on,:root[data-theme="dark"] #tools #tFinger.on{background:#0f7a52;color:#fff;box-shadow:0 0 0 2px #7ff0c0}
+#tools #tFinger.on:hover:not(:disabled){background:#0d6b48;color:#fff}
+/* เส้นแบ่งกลุ่มเครื่องมือ (เฉพาะจอกว้าง ไม่ให้แถบล้น) */
+@media(min-width:1100px){:root #tools b.tg{display:block;border-left-color:#ffffff59;margin:0 6px;font-size:0;align-self:center}:root #tools .tside+b.tg{display:none}}
+/* ย่อหน้ากระดาษ: เห็นขอบและเงาของแผ่น */
+#stage.zoomout{background:var(--bg)}#stage.zoomout #zoomer{background:#fff;box-shadow:0 0 0 1px #b9c1d3,0 8px 28px #17213a40}
+/* วงสีขาวมีขอบให้มองเห็นบนพื้นขาว */
+.sw[data-c="#ffffff"],.sw[style*="rgb(255, 255, 255)"]{box-shadow:0 0 0 1.5px #737c92,inset 0 0 0 1px #9aa3b8}
 #display label{display:flex;align-items:center;gap:10px;min-height:40px;cursor:pointer}#display input{width:20px;height:20px;accent-color:var(--brand);flex:none}
 </style>
 </head>
@@ -726,7 +740,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
 </div>
 <div id="lib" hidden role="dialog" aria-label="คลังเอกสาร">
   <aside id="lnav"><h2><i class="logo"></i><span class="bn"><small>X-Stage</small><span>Notes<em id="lver"></em></span></span></h2><p class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</p><button data-view="fav">🔖 <span>รายการโปรด</span></button><button data-view="docs" class="on">📁 <span>เอกสาร</span></button><button data-view="image">🖼️ <span>รูปภาพ</span></button><button data-view="audio">🎵 <span>เสียง/เพลง</span></button><button data-view="video">🎬 <span>วิดีโอ</span></button><button data-view="web">🌐 <span>ลิงก์เว็บ</span></button><button id="mdisplay" type="button">🎨 <span>การแสดงผล</span></button><button id="mtrash" type="button">🗑️ <span>ถังขยะ</span></button><button id="mabout" type="button">ℹ️ <span>เกี่ยวกับ</span></button><div class="langsw innav" data-noi18n role="group" aria-label="ภาษา / Language"><span aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 3.8 5.5 3.8 9S14.600 18.5 12 21c-2.600-2.5-3.8-5.500-3.8-9S9.400 5.500 12 3"/></svg></span><button type="button" data-lang="th" title="ภาษาไทย">ไทย</button><button type="button" data-lang="en" title="English">EN</button></div></aside>
-  <section id="lmain"><button type="button" id="gbar" hidden>☁ แตะเพื่อซิงก์ข้อมูลต่อ</button><header><button id="lside" type="button" aria-label="เปิด/ปิดแถบซ้าย" title="เปิด/ปิดแถบซ้าย" aria-expanded="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14"/></svg></button><button id="lback" type="button" hidden>‹ กลับ</button><h1 id="ltitle">เอกสาร</h1><input type="search" id="lfind" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ"><button id="lnew" type="button" class="primary" aria-haspopup="true">＋ ใหม่</button><button id="lsel" type="button" title="เลือกรายการ" aria-label="เลือกรายการ" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/></svg></button><button id="lmode" type="button" title="เลือก มุมมอง และเรียงลำดับ" aria-label="เลือก มุมมอง และเรียงลำดับ" aria-haspopup="true">☰</button><button id="lcloud" type="button" title="สถานะข้อมูลและแบ็คอัพ" aria-label="สถานะข้อมูลและแบ็คอัพ">☁</button><button id="lclose" type="button" aria-label="ไปที่สมุดโน้ต" title="ไปที่สมุดโน้ต"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5zM14.5 6l3.5 3.5M13 20h7"/></svg></button><button id="lacct" type="button"></button></header><div id="selact" hidden><span id="selcount"></span><button type="button" data-act="all">เลือกทั้งหมด</button><button type="button" data-act="star">ติดดาว</button><button type="button" data-act="merge">รวม</button><button type="button" data-act="move">ย้าย</button><button type="button" data-act="del">ลบ</button><button type="button" data-act="done" class="primary">เสร็จ</button></div><div id="lgrid"></div></section>
+  <section id="lmain"><button type="button" id="gbar" hidden>☁ แตะเพื่อซิงก์ข้อมูลต่อ</button><header><button id="lside" type="button" aria-label="เปิด/ปิดแถบซ้าย" title="เปิด/ปิดแถบซ้าย" aria-expanded="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14"/></svg></button><button id="lback" type="button" hidden>‹ กลับ</button><h1 id="ltitle">เอกสาร</h1><input type="search" id="lfind" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ"><button id="lnew" type="button" class="primary" aria-haspopup="true">＋ ใหม่</button><button id="lsel" type="button" title="เลือกรายการ" aria-label="เลือกรายการ" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/></svg></button><button id="lmode" type="button" title="เลือกรายการ มุมมอง และการเรียงลำดับ" aria-label="เลือกรายการ มุมมอง และการเรียงลำดับ" aria-haspopup="true">☰</button><button id="lcloud" type="button" title="สถานะข้อมูลและแบ็คอัพ" aria-label="สถานะข้อมูลและแบ็คอัพ">☁</button><button id="lclose" type="button" aria-label="ไปที่สมุดโน้ต" title="ไปที่สมุดโน้ต"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5zM14.5 6l3.5 3.5M13 20h7"/></svg></button><button id="lacct" type="button"></button></header><div id="selact" hidden><span id="selcount"></span><button type="button" data-act="all">เลือกทั้งหมด</button><button type="button" data-act="star">ติดดาว</button><button type="button" data-act="merge">รวม</button><button type="button" data-act="move">ย้าย</button><button type="button" data-act="del">ลบ</button><button type="button" data-act="done" class="primary">เสร็จ</button></div><div id="lgrid"></div></section>
   <input type="file" id="lcam" hidden accept="image/*" capture="environment"><input type="file" id="limg" hidden multiple accept="image/*">
   <div id="viewmenu" hidden role="menu"><button id="siteManage" type="button" aria-haspopup="dialog">บัญชีเว็บไซต์</button><hr><button type="button" data-v="pick">◉ เลือกรายการ</button><hr><button type="button" data-v="grid">▦ แบบตาราง</button><button type="button" data-v="list">☰ รายการ</button><hr><button type="button" data-s="manual">จัดเรียงเอง</button><button type="button" data-s="c">วันที่สร้าง</button><button type="button" data-s="t">แก้ไขล่าสุด</button><button type="button" data-s="name">ชื่อ</button><button type="button" data-s="kind">ประเภท</button></div>
   <div id="newmenu" hidden role="menu"><div class="n3"><button type="button" data-new="note"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 3v18"/></svg><span>สมุด<br>บันทึก</span></button><button type="button" data-new="text"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 7h3"/></svg><span>เอกสาร<br>ข้อความ</span></button><button type="button" data-new="sheet"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 9h16M4 14h16M10 4v16"/></svg><span>ตาราง<br>คำนวณ</span></button></div><div class="n2"><button type="button" data-new="import"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>นำเข้า</span></button><button type="button" data-new="audio"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span>บันทึกเสียง</span></button></div><div class="nl"><button type="button" data-new="link"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span>ลิงก์เว็บ</span></button><button type="button" data-new="quick"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L16 5l3 3L9 18zM12 20h8"/></svg><span>จดด่วน</span></button><button type="button" data-new="camera"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>ถ่ายรูป / สแกนใบงาน</span></button><button type="button" data-new="image"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5L5 20"/></svg><span>รูปภาพ</span></button><button type="button" data-new="cards"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M4 16V5a1 1 0 011-1h11"/></svg><span>ชุดบัตรคำ</span></button><button type="button" data-new="folder"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z"/></svg><span>โฟลเดอร์</span></button></div></div>
@@ -827,7 +841,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
   <fieldset><legend>ฟอนต์ของเมนู</legend><label><input type="radio" name="font" value="app"><span>IBM Plex Sans Thai และ Inter</span></label><label><input type="radio" name="font" value="system"><span>ฟอนต์เดิมของเครื่อง</span></label></fieldset>
   <p><small>มีผลเฉพาะหน้าตาของแอป กระดาษ เอกสาร และสีปากกาไม่เปลี่ยน</small></p></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><small class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</small><p>รุ่น 3.111.0</p><small id="offline" hidden>✓ พร้อมใช้งานแบบออฟไลน์</small>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><small class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</small><p>รุ่น 3.112.0</p><small id="offline" hidden>✓ พร้อมใช้งานแบบออฟไลน์</small>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
@@ -859,7 +873,8 @@ let R={cur:0,list:[{name:"ห้อง 1",data:S}]};
 try{const r=JSON.parse(localStorage.getItem(ROOMS));if(goodRooms(r)){R=r;S={...fresh(),...R.list[R.cur].data}}}catch(e){}
 let quiet=0;/* ระหว่างที่ตัวซิงก์เขียนเอง ไม่นับเป็นการแก้ของผู้ใช้ */
 const changed=()=>{if(!quiet)dispatchEvent(new Event("xsaved"))},hush=f=>{quiet++;try{return f()}finally{quiet--}};
-const keep=()=>{changed();R.list[R.cur].data=S;try{localStorage.setItem(ROOMS,JSON.stringify(R));localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const roomWrite=async()=>{localStorage.setItem(ROOMS,JSON.stringify(R));localStorage.setItem(KEY,JSON.stringify(S))};
+const keep=()=>{changed();R.list[R.cur].data=S;try{localStorage.setItem(ROOMS,JSON.stringify(R));localStorage.setItem(KEY,JSON.stringify(S))}catch(e){XSave.run("rooms",roomWrite)}};
 
 /* อิโมจิประจำกลุ่ม: ไม่ซ้ำกันภายในห้อง */
 const EMO=[...RUN,"🦁","🐼","🐨","🐸","🐧","🦊","🐰","🐬","🦋","🦄","🐙","🐞","🚀","⭐","🌈","🍉"];
@@ -1578,7 +1593,7 @@ let Z=1;
 const stage=$("#stage"),zoomer=$("#zoomer");
 function setZoom(v){const n=Math.min(3,Math.max(.5,Math.round(v*4)/4)),k=n/Z,cx0=(stage.scrollLeft+stage.clientWidth/2)*k,cy0=(stage.scrollTop+stage.clientHeight/2)*k;Z=n;
   zoomer.style.transform=Z===1?"":`translateX(${Math.max(0,(1-Z)*50)}%) scale(${Z})`;
-  stage.scrollLeft=cx0-stage.clientWidth/2;stage.scrollTop=cy0-stage.clientHeight/2;$("#zval").textContent=Math.round(Z*100)+"%"}
+  stage.scrollLeft=cx0-stage.clientWidth/2;stage.scrollTop=cy0-stage.clientHeight/2;$("#zval").textContent=Math.round(Z*100)+"%";stage.classList.toggle("zoomout",Z<1)}
 $("#zin").onclick=()=>setZoom(Z+.25);$("#zout").onclick=()=>setZoom(Z-.25);$("#zval").onclick=()=>setZoom(1);
 addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey))return;if(e.key==="="||e.key==="+"){e.preventDefault();setZoom(Z+.25)}else if(e.key==="-"){e.preventDefault();setZoom(Z-.25)}else if(e.key==="0"){e.preventDefault();setZoom(1)}});
 stage.addEventListener("wheel",e=>{if(e.ctrlKey){e.preventDefault();setZoom(Z+(e.deltaY<0?.25:-.25))}},{passive:false});
@@ -1590,7 +1605,7 @@ const mid=(a,b)=>({x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,d:Math.hy
 const shift=z=>Math.max(0,(1-z)*.5)*stage.clientWidth;
 function zoomTo(n,cxp,cyp,mx,my){const r=stage.getBoundingClientRect();Z=n;
   zoomer.style.transform=Z===1?"":`translateX(${Math.max(0,(1-Z)*50)}%) scale(${Z})`;
-  stage.scrollLeft=cxp*Z+shift(Z)-(mx-r.left);stage.scrollTop=cyp*Z-(my-r.top);$("#zval").textContent=Math.round(Z*100)+"%"}
+  stage.scrollLeft=cxp*Z+shift(Z)-(mx-r.left);stage.scrollTop=cyp*Z-(my-r.top);$("#zval").textContent=Math.round(Z*100)+"%";stage.classList.toggle("zoomout",Z<1)}
 function scrollBoth(dx,dy){const x=stage.scrollLeft,y=stage.scrollTop;stage.scrollLeft+=dx;stage.scrollTop+=dy;
   const inner_=!$("#typing").hidden?$("#typing"):viewer.hidden?null:viewer;if(inner_)inner_.scrollBy((dx-(stage.scrollLeft-x))/Z,(dy-(stage.scrollTop-y))/Z)}
 stage.addEventListener("touchstart",e=>{const f=fingers(e);
@@ -1693,7 +1708,8 @@ $$("[data-tab]").forEach(b=>b.onclick=()=>{$$("[data-tab]").forEach(x=>x.classLi
 const NAV="xstage-nav-v1";
 let N={fav:[],log:[]};
 try{const d=JSON.parse(localStorage.getItem(NAV));if(d&&Array.isArray(d.fav)&&Array.isArray(d.log))N=d}catch(e){}
-const navKeep=()=>{changed();try{localStorage.setItem(NAV,JSON.stringify(N))}catch(e){}};
+const navWrite=async()=>localStorage.setItem(NAV,JSON.stringify(N));
+const navKeep=()=>{changed();try{localStorage.setItem(NAV,JSON.stringify(N));return true}catch(e){XSave.run("nav",navWrite);return false}};
 const safeUrl=u=>typeof u==="string"&&/^https?:\/\//i.test(u);
 const when=t=>new Date(t).toLocaleString("th-TH",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
 /* สำเนาไฟล์ที่เคยเปิด (ในเครื่องนี้) เพื่อเปิดซ้ำจากประวัติ: 20 ไฟล์ล่าสุด รวมไม่เกิน 500 MB */
@@ -1705,9 +1721,10 @@ const fstore=async(mode,run)=>{const db=await fdb();return new Promise((ok,no)=>
 const fileId=f=>f.name+"|"+f.size+"|"+f.lastModified;
 /* เก็บเป็นข้อมูลดิบ (ไม่เก็บตัว File) เพราะ Safari บน iPad บางครั้งอ่าน File ที่เก็บไว้กลับมาไม่ได้ */
 const stSize=x=>x.buf?x.buf.byteLength:x.file.size;
-async function saveFile(f){try{const buf=await f.arrayBuffer();await fstore("readwrite",st=>st.put({id:fileId(f),buf,name:f.name,type:f.type,mod:f.lastModified,t:Date.now()}));
-  const all=(await fstore("readonly",st=>st.getAll())).sort((a,b)=>b.t-a.t);let sum=0;
+async function storeFile(f){const buf=await f.arrayBuffer();await fstore("readwrite",st=>st.put({id:fileId(f),buf,name:f.name,type:f.type,mod:f.lastModified,t:Date.now()}));
+  try{const all=(await fstore("readonly",st=>st.getAll())).sort((a,b)=>b.t-a.t);let sum=0;
   const old=all.filter(x=>!favFile(x.id)).filter((x,i)=>{sum+=stSize(x);return i>=FNUM||sum>FALL});if(old.length)await fstore("readwrite",st=>{old.forEach(x=>st.delete(x.id))})}catch(e){console.warn(e)}}
+const saveFile=f=>XSave.run("file:"+fileId(f),()=>storeFile(f));
 async function openStored(id){const own=(N.lib||[]).find(y=>y.fid===id&&y.kind);if(own)return openEntry(own);let rec;try{rec=await fstore("readonly",st=>st.get(id))}catch(e){}
   if(!rec){alert("ไม่มีสำเนาไฟล์นี้ในเครื่องแล้ว กรุณากดปุ่มโฟลเดอร์แล้วเลือกไฟล์อีกครั้ง");return}
   let f;try{const buf=rec.buf||await rec.file.arrayBuffer();if(!buf.byteLength)throw new Error("empty");
@@ -1915,8 +1932,14 @@ function inkSoon(){const set=deck&&gallery(),one=set&&set[deck.order[pi]],id=one
 function inkFlush(){const j=inkJob;inkJob=null;clearTimeout(inkT);if(!j)return;changed();
   const own=(N.lib||[]).find(x=>x.fid===j.id);if(own){own.t=Date.now();navKeep()}
   const ser=k=>k.t==="img"?{...k,img:k.img.toDataURL()}:k;
-  inkStore("readwrite",st=>st.put({id:j.id,t:Date.now(),order:j.pg.order||null,pages:j.pg.map(p=>({s:p.s.map(ser),box:p.box||null}))})).catch(e=>console.warn(e))}
-async function inkLoad(id){try{if(inkJob&&inkJob.id===id)inkFlush();const rec=await inkStore("readonly",st=>st.get(id));if(!rec)return null;
+  inkSave({id:j.id,t:Date.now(),order:j.pg.order||null,pages:j.pg.map(p=>({s:p.s.map(ser),box:p.box||null}))})}
+/* ลายเส้นที่ยังเขียนไม่ได้: ใช้จากหน่วยความจำ และสำรองไว้ใน localStorage จนกว่าจะบันทึกสำเร็จ */
+const inkPending=new Map(),UNSAVED="xstage-unsaved-ink:";
+function inkSave(data){inkPending.set(data.id,data);
+  return XSave.run("ink:"+data.id,async()=>{try{await inkStore("readwrite",st=>st.put(data))}catch(e){try{localStorage.setItem(UNSAVED+data.id,JSON.stringify(data))}catch(x){}throw e}
+    if(inkPending.get(data.id)===data){inkPending.delete(data.id);localStorage.removeItem(UNSAVED+data.id)}})}
+try{for(const k of Object.keys(localStorage))if(k.startsWith(UNSAVED))inkSave(JSON.parse(localStorage.getItem(k)))}catch(e){console.warn(e)}
+async function inkLoad(id){try{if(inkJob&&inkJob.id===id)inkFlush();const rec=inkPending.get(id)||await inkStore("readonly",st=>st.get(id));if(!rec)return null;
   const out=[];for(const p of rec.pages){const list=[];for(const k of p.s){if(k.t!=="img"){list.push(k);continue}if(!String(k.img).startsWith("data:image/"))continue;const im=new Image();im.src=k.img;await im.decode();const c=el("canvas",{width:im.naturalWidth,height:im.naturalHeight});c.getContext("2d").drawImage(im,0,0);list.push({...k,img:c})}
     out.push({s:list,r:[],...(p.box?{box:p.box}:{})})}
   if(rec.order)out.order=rec.order;return out.length?out:null}catch(e){console.warn(e);return null}}
@@ -1945,8 +1968,14 @@ function lateCover(x){if(x.th||x.kind||coverTried.has(x.fid)||mediaType(x)!=="vi
 /* เพิ่มเข้าคลังและเก็บสำเนาไว้เปิดซ้ำ (ไฟล์ในคลังจะไม่ถูกลบอัตโนมัติ) */
 async function libAdd(f,group){f=window.XVFx?XVFx.typed(f):f;if(f.size>FMAX)return false;const fid=fileId(f);N.lib=N.lib||[];let x=N.lib.find(y=>y.fid===fid);
   if(x)return true;
-  const old=(N.trash||[]).find(t=>t.x.fid===fid);if(old){await saveFile(f);trashRestore(old);if(group){old.x.g=group;touchFolder(group);navKeep()}if(!$("#lib").hidden)libRender();return true}
-  touchFolder(group);x={fid,name:f.name,t:Date.now(),c:Date.now(),...(group?{g:group}:{})};N.lib.unshift(x);coverTried.add(fid);navKeep();await saveFile(f);x.th=await cover(f);navKeep();if(!$("#lib").hidden)libRender();return true}
+  libAdd.full=false;
+  const old=(N.trash||[]).find(t=>t.x.fid===fid);if(old){if(!await saveFile(f)){libAdd.full=true;return false}trashRestore(old);if(group){old.x.g=group;touchFolder(group);navKeep()}if(!$("#lib").hidden)libRender();return true}
+  touchFolder(group);x={fid,name:f.name,t:Date.now(),c:Date.now(),...(group?{g:group}:{})};N.lib.unshift(x);coverTried.add(fid);navKeep();
+  /* บันทึกไฟล์ไม่ได้: เอารายการออก ไม่ให้ดูเหมือนสำเร็จ ถ้าลองใหม่สำเร็จจึงเพิ่มกลับ */
+  const ok=await XSave.run("lib:"+fid,async()=>{await storeFile(f);if(!N.lib.some(y=>y.fid===fid)){N.lib.unshift(x);if(!navKeep())throw new Error("nav");if(!$("#lib").hidden)libRender()}});
+  if(!ok){N.lib=N.lib.filter(y=>y!==x);coverTried.delete(fid);navKeep();libAdd.full=true;if(!$("#lib").hidden)libRender();return false}
+  x.th=await cover(f);navKeep();if(!$("#lib").hidden)libRender();return true}
+const libWhy=(big="ไฟล์ใหญ่เกินไป")=>libAdd.full?"ยังบันทึกไฟล์ลงเครื่องไม่ได้ ตรวจพื้นที่ว่าง แล้วกด “ลองใหม่”":big;
 let view="docs",folder="",favOrigin="";
 /* ชนิดของเอกสาร: รูปภาพ เสียง และวิดีโอมีเมนูของตัวเอง ที่เหลือคือเอกสาร */
 const VIEWS={image:"รูปภาพ",audio:"เสียง/เพลง",video:"วิดีโอ"};
@@ -2562,11 +2591,13 @@ let wJob=null,wTimer=0,wShown="",wLoad=0,wRange=null,wSize=null;
 const wpage=()=>$("#page");
 const DRAFT="xstage-docdraft";
 function docDraft(){if(!wJob)return;try{localStorage.setItem(DRAFT,JSON.stringify(wJob))}catch(e){}}
-function docFlush(){docDraft();const j=wJob;wJob=null;clearTimeout(wTimer);if(!j)return Promise.resolve();return docPut(j.id,j.v).then(changed).catch(e=>console.warn(e))}
+const docPending=new Map();
+function docFlush(){docDraft();const j=wJob;wJob=null;clearTimeout(wTimer);if(!j)return Promise.resolve();docPending.set(j.id,j.v);
+  return XSave.run("doc:"+j.id,async()=>{await docPut(j.id,j.v);if(docPending.get(j.id)===j.v)docPending.delete(j.id)}).then(ok=>{if(ok)changed()})}
 function docChanged(){const x=textDoc();if(!x||wShown!==x.fid)return;if(!wHT)wHT=setTimeout(wRecord,500);const p=wpage(),html=p.innerHTML,text=p.innerText.replace(/\n$/,"").slice(0,100000);
   if(html.length>8e6)return alert("เอกสารใหญ่เกินไป ลองลบรูปบางรูปออก");
   x.text=text;x.t=x.rev=Date.now();navKeep();if(wJob&&wJob.id!==x.fid)docFlush();wJob={id:x.fid,v:{s:[],html,text,rev:x.rev,meta:{...wMeta}}};clearTimeout(wTimer);wTimer=setTimeout(docFlush,400);wcount();repaginate()}
-async function docShow(x){const n=++wLoad,p=wpage();await docFlush();const rec=await docGet(x.fid).catch(()=>null);if(n!==wLoad)return;
+async function docShow(x){const n=++wLoad,p=wpage();await docFlush();const rec=docPending.has(x.fid)?{pages:[docPending.get(x.fid)]}:await docGet(x.fid).catch(()=>null);if(n!==wLoad)return;
   let v=rec&&rec.pages&&rec.pages[0],draft=null;try{draft=JSON.parse(localStorage.getItem(DRAFT))}catch(e){}
   if(draft&&draft.id===x.fid&&draft.v.rev===x.rev&&!(v&&v.rev>=x.rev)){v=draft.v;docPut(x.fid,v).catch(e=>console.warn(e))}
   const wait=!(v&&v.text===(x.text||""))&&SY.on&&(x.rev||0)>(v&&v.rev||0),same=v&&(v.text===(x.text||"")||!SY.on&&!!v.html);
@@ -2731,7 +2762,7 @@ const wtext=(tag,text,style)=>{const n=el(tag);if(text)n.textContent=text;else n
 const wkeepAt=()=>{wfocus();return wRange&&wRange.cloneRange()};
 function wput(text,at_){const g=getSelection();wpage().focus({preventScroll:true});if(at_){g.removeAllRanges();g.addRange(at_);wRange=at_.cloneRange()}wcmd("insertText",text)}
 function wnew(){const x=newEntry("text",autoName("เอกสารข้อความ"),{text:""});libRender();openEntry(x)}
-async function wcopydoc(){const x=textDoc();if(!x)return;docChanged();await docFlush();const rec=await docGet(x.fid).catch(()=>null);if(!rec)return;const v=rec.pages[0],y=newEntry("text",x.name+" (สำเนา)",{text:v.text,rev:Date.now()});if(x.g)y.g=x.g;await docPut(y.fid,{...v,rev:y.rev});navKeep();libRender();await openEntry(y);toast("เปิดสำเนาแล้ว")}
+async function wcopydoc(){const x=textDoc();if(!x)return;docChanged();await docFlush();const rec=docPending.has(x.fid)?{pages:[docPending.get(x.fid)]}:await docGet(x.fid).catch(()=>null);if(!rec)return;const v=rec.pages[0],y=newEntry("text",x.name+" (สำเนา)",{text:v.text,rev:Date.now()});if(x.g)y.g=x.g;await docPut(y.fid,{...v,rev:y.rev});navKeep();libRender();await openEntry(y);toast("เปิดสำเนาแล้ว")}
 async function wpaste(){wfocus();try{if(navigator.clipboard.read){for(const it of await navigator.clipboard.read()){if(it.types.includes("text/html"))return whtml(wclean(await(await it.getType("text/html")).text()));
       const img=it.types.find(t=>t.startsWith("image/"));if(img)return wpicture(await it.getType(img));if(it.types.includes("text/plain"))return wcmd("insertText",await(await it.getType("text/plain")).text())}return}
     wcmd("insertText",await navigator.clipboard.readText())}catch(e){walert("เบราว์เซอร์ไม่ให้วางจากปุ่ม ให้แตะค้างในหน้ากระดาษแล้วเลือก วาง")}}
@@ -3116,7 +3147,7 @@ function wordOpen(f,show=true){return wordBusy=wordBusy.then(async()=>{const x=(
     try{toast("กำลังเปิดไฟล์ .docx…");await importDocx(new File([rec.buf||rec.file],x.name,{type:rec.buf?rec.type:rec.file.type}),x,show)}
     catch(e){console.warn(e);alert("เปิดไฟล์ .docx ไม่สำเร็จ: "+(e.message||e.name))}}).catch(e=>console.warn(e))}
 /* จากปุ่มเปิดไฟล์ ลากวาง หรือปุ่มในตัวดูไฟล์ */
-async function addWord(f){if(!f)return;if(!await libAdd(f,view==="docs"?folder:""))return alert("ไฟล์ใหญ่เกินไป");await wordOpen({fid:fileId(f)})}
+async function addWord(f){if(!f)return;if(!await libAdd(f,view==="docs"?folder:""))return alert(libWhy());await wordOpen({fid:fileId(f)})}
 (()=>{const p=wpage();
   $("#wopen").onchange=e=>{const f=e.target.files[0];e.target.value="";addWord(f)};
   p.addEventListener("click",e=>{const f=e.target.closest("sup.fn"),c=e.target.closest("span.cm");if(f)fnEdit(f);else if(c&&getSelection().isCollapsed)cmShow(c)});
@@ -3274,24 +3305,29 @@ const openRecorder=(()=>{
     live=null;clearInterval(job.tick);job.save=save;
     try{if(job.rec.state!=="inactive")job.rec.stop()}finally{release(job.stream);micMode(false)}
   }
+  const extOf=type=>type.includes("mp4")?"m4a":type.includes("ogg")?"ogg":"webm";
+  const voiceName=at=>("เสียง "+new Date(at).toLocaleString("th-TH",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit"})).replace(/[:.]/g,"");
   function record(stream){
-    const rec=new MediaRecorder(stream),parts=[],into=view==="docs"?folder:"";
-    const job={rec,stream,save:false},start=Date.now();
-    rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
-    rec.onerror=()=>{if(live!==job)return;stop(false);status("error","การบันทึกเสียงหยุดลง","ตรวจสอบไมค์แล้วลองเริ่มบันทึกใหม่")};
+    const rec=new MediaRecorder(stream),into=view==="docs"?folder:"",log=XJournal.start({kind:"voice",into});
+    const job={rec,stream,save:false,kept:false},start=Date.now();
+    rec.ondataavailable=e=>{log.add(e.data)};
+    /* ไมค์หลุดหรือเครื่องอัดขัดข้อง: เก็บส่วนที่อัดได้ ไม่ทิ้ง */
+    rec.onerror=()=>{if(live!==job)return;stop(true);status("error","การบันทึกเสียงหยุดลง","เก็บส่วนที่อัดได้ไว้แล้ว ตรวจสอบไมค์แล้วเริ่มใหม่")};
     rec.onstop=async()=>{
       if(live===job){
-        live=null;clearInterval(job.tick);release(stream);micMode(false);
-        if(d.open)status("error","ไมค์หยุดทำงาน","ตรวจสอบการเชื่อมต่อแล้วเริ่มบันทึกใหม่")
+        live=null;job.save=true;clearInterval(job.tick);release(stream);micMode(false);
+        if(d.open)status("error","ไมค์หยุดทำงาน","เก็บส่วนที่อัดได้ไว้แล้ว ตรวจสอบการเชื่อมต่อแล้วเริ่มใหม่")
       }
-      if(!job.save)return;
-      if(!parts.length)return alert("ไม่ได้รับข้อมูลเสียง กรุณาลองบันทึกใหม่");
-      const type=rec.mimeType||parts[0].type||"audio/webm",ext=type.includes("mp4")?"m4a":type.includes("ogg")?"ogg":"webm";
+      if(!job.save)return job.kept?log.keep():log.drop();
+      const type=rec.mimeType||"audio/webm",out=await log.finish(type);
+      if(!out.blob.size){log.drop();return alert("ไม่ได้รับข้อมูลเสียง กรุณาลองบันทึกใหม่")}
       try{
-        if(!await libAdd(new File(parts,stampName("เสียง").replace(/[:.]/g,"")+"."+ext,{type}),into))alert("ไฟล์เสียงใหญ่เกินไป");
-        else if(!$("#lib").hidden&&!into){view="audio";folder=""}
+        if(!await libAdd(new File([out.blob],voiceName(out.at)+"."+extOf(type),{type,lastModified:out.at}),into)){log.keep();return walert(libWhy("ไฟล์เสียงใหญ่เกินไป")+(out.unsaved?" อย่าเพิ่งปิดแอป":" เสียงที่อัดยังอยู่ จะกู้คืนให้เมื่อเปิดแอปครั้งต่อไป"))}
+        log.drop();
+        if(out.missing)walert("บันทึกแล้ว แต่เสียงบางช่วงไม่ครบ");else toast("บันทึกเสียงแล้ว");
+        if(!$("#lib").hidden&&!into){view="audio";folder=""}
         libRender()
-      }catch{alert("บันทึกไฟล์เสียงไม่ได้ กรุณาตรวจพื้นที่ว่างในเครื่อง")}
+      }catch(e){console.warn(e);log.keep();walert("บันทึกไฟล์เสียงไม่ได้ กรุณาตรวจพื้นที่ว่างในเครื่อง")}
     };
     rec.start(1000);live=job;timer.textContent="00:00";
     status("live","กำลังบันทึกเสียง","แตะหยุดและบันทึกเพื่อเก็บเสียง หรือแตะ × เพื่อยกเลิก");
@@ -3315,7 +3351,17 @@ const openRecorder=(()=>{
   allow.onclick=()=>request(true);
   go.onclick=()=>{if(!live)return request(false);stop(true);d.close()};
   d.addEventListener("close",()=>{if(!d.open)stop(false)});
-  window.addEventListener("pagehide",()=>{if(d.open){stop(false);d.close()}});
+  /* ปิดแอปกลางคัน: ช่วงที่ทยอยเก็บไว้แล้วยังอยู่ และกู้คืนเมื่อเปิดใหม่ */
+  window.addEventListener("pagehide",()=>{if(live){live.kept=true;try{live.rec.requestData()}catch{}}if(d.open){stop(false);d.close()}});
+  async function recover(){let n=0;
+    for(const j of await XJournal.orphans("voice")){
+      const type=j.type||"audio/webm",name=voiceName(j.t),ext=extOf(type);
+      if(!j.blob.size||(N.lib||[]).some(y=>y.name===name+"."+ext)){await XJournal.forget(j.id);continue}
+      if(await libAdd(new File([j.blob],name+(j.missing?" (กู้คืนบางส่วน)":" (กู้คืน)")+"."+ext,{type,lastModified:j.t}),j.into)){await XJournal.forget(j.id);n++}
+    }
+    if(n){walert("กู้คืนเสียงที่อัดค้างไว้แล้ว อยู่ในหมวดเสียง/เพลง");if(!$("#lib").hidden)libRender()}
+  }
+  setTimeout(()=>recover().catch(e=>console.warn(e)),1500);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&d.open)check()});
   function askInfo(){status("ask","ขอสิทธิ์ใช้ไมโครโฟน","แตะ “อนุญาตใช้ไมค์” เพื่อเปิดไมค์ชั่วครู่แล้วปิดทันที โดยไม่บันทึกเสียง")}
   return ()=>{
@@ -3441,7 +3487,7 @@ $("#lback").onclick=()=>{
   $("#lfind").value="";libRender();$("#lgrid").scrollTop=0
 };
 $("#lnav").onclick=e=>{const b=e.target.closest("[data-view]");if(b){view=b.dataset.view;folder=favOrigin="";chosen=null;$("#lfind").value="";libRender();$("#lgrid").scrollTop=0}};
-$("#lpick").onchange=$("#lcam").onchange=$("#limg").onchange=async e=>{const list=[...e.target.files];e.target.value="";let big=0;for(const f of list)if(!await libAdd(f,view==="docs"||VIEWS[view]?folder:""))big++;showType(list);libRender();
+$("#lpick").onchange=$("#lcam").onchange=$("#limg").onchange=async e=>{const list=[...e.target.files];e.target.value="";let big=0;for(const f of list)if(!await libAdd(f,view==="docs"||VIEWS[view]?folder:"")&&!libAdd.full)big++;showType(list);libRender();
   const docs=list.filter(f=>/\.docx$/i.test(f.name)&&(N.lib||[]).some(y=>y.fid===fileId(f)));for(const f of docs)await wordOpen({fid:fileId(f)},list.length===1);if(big)alert("ข้าม "+big+" ไฟล์ที่ใหญ่เกิน 200 MB")};
 addEventListener("keydown",e=>{if(e.key!=="Escape"||$("#lib").hidden||$("dialog[open]"))return;if(ldrag)return dragEnd();if(!$("#newmenu").hidden)$("#newmenu").hidden=true;else $("#lib").hidden=true});
 /* แท็บแบบ Chrome: แต่ละแท็บมีหน้าเว็บ ประวัติย้อนกลับ และลายเส้นของตัวเอง สลับแท็บแล้วหน้าเว็บไม่โหลดใหม่ */
@@ -3765,7 +3811,7 @@ addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(renew,30
 <script src="sheet-io.js"></script>
 <script src="photo-core.js"></script>
 <script src="photo.js"></script>
-<script src="fonts.js"></script><script src="emoji.js"></script><script src="player.js?v=3.111.0"></script><script src="app-extra.js?v=3.111.0"></script><script src="replay.js"></script><script src="video-fx.js"></script><script src="video.js?v=3.111.0"></script><script src="enhance.js?v=3.111.0"></script><script src="audio.js?v=3.111.0"></script>
+<script src="fonts.js"></script><script src="emoji.js"></script><script src="player.js?v=3.112.0"></script><script src="app-extra.js?v=3.112.0"></script><script src="replay.js?v=3.112.0"></script><script src="video-fx.js"></script><script src="video.js?v=3.112.0"></script><script src="enhance.js?v=3.112.0"></script><script src="audio.js?v=3.112.0"></script>
 <script>addEventListener("xfonts",()=>{doneKey=[];redraw()});</script><script>document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if(b){e.preventDefault();e.stopPropagation();xSetLang(b.dataset.lang)}},true);addEventListener("xlang",()=>{const b=document.querySelector("#lnav button[data-view].on");if(b)document.querySelector("#stitle").textContent=b.textContent.trim()});xSetLang(xLang());</script>
 </body>
 </html>
