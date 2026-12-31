@@ -1149,110 +1149,162 @@ addEventListener("load", () => {
 });
 })();
 
-/* ---------- เล่นสื่อในโฟลเดอร์ต่อเนื่อง ลอยอยู่บนหน้าจดบันทึก ไม่เปิดแท็บใหม่ ---------- */
+/* ---------- แตะรูป เสียง วิดีโอ หรือลิงก์ในคลัง: เปิดเป็นชุดในสมุดเหมือนเอกสารหลายหน้า ปัดเปลี่ยนรายการ มีบานนำทาง
+   เสียง วิดีโอ และ YouTube เล่นจบแล้วต่อรายการถัดไปทันที กดพักหรือปิดการเล่นต่อเนื่องได้ ---------- */
 (() => {
-const style = document.createElement("style");
-style.textContent = `
-#xplay{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:49;width:min(400px,calc(100vw - 16px));display:flex;flex-direction:column;background:#17213a;color:#fff;border-radius:16px;box-shadow:0 10px 30px #0007;overflow:hidden}
-#xplay[hidden],#xplay [hidden]{display:none!important}
-#xplay button{min-width:40px;min-height:40px;border:0;border-radius:999px;background:transparent;color:#fff;font-size:1.05rem;justify-content:center}
-#xplay button.on{background:#3b82f6}
-#xplay .ph{display:flex;align-items:center;gap:2px;padding:4px 4px 0 14px}#xplay .ph b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.9rem}
-#xplay .pv{background:#000;display:flex;align-items:center;justify-content:center;min-height:0}
-#xplay .pv img,#xplay .pv video{max-width:100%;max-height:38dvh;width:100%;object-fit:contain}
-#xplay .pv audio{width:100%}#xplay video.sound{height:54px;background:#000}
-#xplay .pc{display:flex;justify-content:center;align-items:center;gap:4px;padding:4px}#xplay .pc span{font-size:.8rem;opacity:.8;min-width:56px;text-align:center}
-#xplay .pl{max-height:28dvh;overflow:auto;display:flex;flex-direction:column;padding:0 6px 6px}
-#xplay .pl button{justify-content:flex-start;text-align:left;border-radius:10px;padding:0 10px;min-height:38px;font-size:.9rem}
-#xplay.min .pv,#xplay.min .pl{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden}
-#xplay.big{inset:0;width:100%;border-radius:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-#xplay.big .pv{flex:1}#xplay.big .pv img,#xplay.big .pv video{max-height:100%;height:100%}
-body.xrplay #xplay{bottom:calc(46px + env(safe-area-inset-bottom,0px))}`;
-document.head.append(style);
-let list = [], at_ = 0, url = "", loop = false, slide = 0, seq = 0;
-const btn = (text, label, fn) => el("button", { type: "button", textContent: text, title: label, ariaLabel: label, onclick: fn });
-const video = el("video", { playsInline: true, controls: true }), img = el("img", { alt: "" });
-const title = el("b"), count = el("span"), msg = el("span"), plist = el("div", { className: "pl", hidden: true });
-title.setAttribute("data-noi18n", ""); plist.setAttribute("data-noi18n", "");
-const playBtn = btn("▶︎", "เล่นหรือหยุด", () => toggle());
-const loopBtn = btn("🔁", "เล่นวนซ้ำ", () => { loop = !loop; loopBtn.classList.toggle("on", loop); loopBtn.setAttribute("aria-pressed", loop) });
-const box = el("div", { id: "xplay", hidden: true, role: "region", ariaLabel: "เล่นสื่อต่อเนื่อง" },
-  el("div", { className: "ph" }, title, btn("⤢", "ขยายหรือย่อจอ", () => { box.classList.remove("min"); box.classList.toggle("big") }), btn("—", "พับเก็บ", () => { box.classList.remove("big"); box.classList.toggle("min") }), btn("✕", "ปิดการเล่น", () => stop())),
-  el("div", { className: "pv" }, video, img),
-  el("div", { className: "pc" }, btn("⏮︎", "รายการก่อน", () => go_(at_ - 1, true)), playBtn, btn("⏭︎", "รายการถัดไป", () => go_(at_ + 1, true)), count, loopBtn,
-    btn("☰", "รายการทั้งหมด", () => { plist.hidden = !plist.hidden }), btn("↗", "เปิดไฟล์นี้เพื่อแก้ไข", () => { const x = list[at_]; stop(); openPlain(x) })),
-  msg, plist);
-msg.style.cssText = "font-size:.8rem;text-align:center;padding:0 10px 6px"; msg.hidden = true;
-document.body.append(box);
-const isImg = () => list[at_] && mediaType(list[at_]) === "image";
-const icon = () => { playBtn.textContent = (isImg() ? slide : !video.paused) ? "❚❚" : "▶︎"; playBtn.classList.toggle("on", !!(isImg() && slide)) };
-const say = t => { msg.textContent = t; msg.hidden = !t };
-function halt() { clearInterval(slide); slide = 0 }
-function toggle() {
-  if (isImg()) { if (slide) halt(); else { if (at_ === list.length - 1) load(0); slide = setInterval(() => go_(at_ + 1, false), 4000) } return icon() }
-  if (video.paused) video.play().then(() => say("")).catch(() => say("แตะ ▶ อีกครั้งเพื่อเล่น")); else video.pause();
+document.head.append(el("style", { textContent: `
+.xsbar{position:absolute;top:6px;left:50%;transform:translateX(-50%);z-index:5;display:flex;gap:4px;padding:4px;border-radius:999px;background:#17203dee;white-space:nowrap}
+.xsbar button{all:unset;cursor:pointer;min-width:36px;height:36px;border-radius:999px;color:#fff;text-align:center;line-height:36px;font-size:1rem}
+.xsbar button.on{background:#4f46e5}
+.xsedge{position:absolute;top:52px;bottom:0;width:26px;z-index:4;touch-action:none;background:linear-gradient(90deg,#0000,#17203d14)}
+.xsedge.l{left:0}.xsedge.r{right:0}
+#viewer iframe.xsweb,#viewer webview.xsweb{background:#fff;border:0}
+.titem .xsth{display:block;position:relative;font-size:2.4rem;line-height:76px;text-align:center}.titem .xsth img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}` }));
+const AUTO = "xstage-autonext";
+let auto = true; try { auto = localStorage.getItem(AUTO) !== "0" } catch (e) {}
+/* เครื่องเล่นตัวเดียวใช้ทั้งชุด iPad จึงยอมให้เล่นรายการถัดไปเองได้ */
+const player = el("video", { controls: true, playsInline: true, preload: "metadata" });
+let wanted = false;
+const playNow = () => player.play().catch(() => {});
+const here = node => deck && node.isConnected && trail[ti]?.f?.media;
+const ended = node => { if (auto && here(node) && pi < deck.count - 1) { wanted = true; goSlide(pi + 1) } };
+player.addEventListener("ended", () => ended(player));
+function bar(toggle, more) {
+  const b = (text, label, run) => el("button", { type: "button", textContent: text, title: label, ariaLabel: label, onclick: run });
+  const loop = b("🔁", "เล่นต่อเนื่อง", () => { auto = !auto; try { localStorage.setItem(AUTO, auto ? "1" : "0") } catch (e) {} mark(); toast(auto ? "จบแล้วเล่นรายการถัดไป" : "จบแล้วหยุด") });
+  const mark = () => { loop.classList.toggle("on", auto); loop.setAttribute("aria-pressed", auto) };
+  mark();
+  return el("div", { className: "xsbar" }, b("⏮", "ก่อนหน้า", () => goSlide(pi - 1)), ...(toggle ? [b("⏯", "เล่น / หยุด", toggle)] : []), b("⏭", "ถัดไป", () => goSlide(pi + 1)), ...(toggle ? [loop] : []), ...(more ? [more] : []));
 }
-async function load(i) {
-  const x = list[i]; at_ = i; const my = ++seq;
-  title.textContent = x.name; count.textContent = (i + 1) + " / " + list.length; say("");
-  [...plist.children].forEach((b, n) => b.classList.toggle("on", n === i));
-  let blob = null;
-  try { const rec = await fstore("readonly", st => st.get(x.fid)); if (rec) blob = new Blob([rec.buf || await rec.file.arrayBuffer()], { type: rec.buf ? rec.type : rec.file.type }) } catch (e) { console.warn(e) }
-  if (my !== seq) return;
-  if (url) URL.revokeObjectURL(url); url = "";
-  const kind = mediaType(x); video.hidden = kind === "image"; img.hidden = kind !== "image"; video.classList.toggle("sound", kind === "audio");
-  if (!blob) { video.removeAttribute("src"); img.removeAttribute("src"); say("ไม่มีสำเนาไฟล์นี้ในเครื่อง"); return icon() }
-  url = URL.createObjectURL(blob);
-  if (kind === "image") { video.pause(); video.removeAttribute("src"); img.src = url }
-  else { img.removeAttribute("src"); halt(); video.src = url; video.play().catch(() => say("แตะ ▶ อีกครั้งเพื่อเล่น")) }
-  icon();
+const edges = () => ["l", "r"].map(side => el("div", { className: "xsedge " + side, title: "ปัดเพื่อเปลี่ยนรายการ" }));
+async function fileOf(id) {
+  try { const rec = await fstore("readonly", st => st.get(id)); if (!rec) return null;
+    return new File([rec.buf || await rec.file.arrayBuffer()], rec.name || rec.file.name, { type: rec.buf ? rec.type : rec.file.type, lastModified: rec.buf ? rec.mod : rec.file.lastModified }) } catch (e) { console.warn(e); return null }
 }
-/* ถึงรายการสุดท้าย: วนใหม่เมื่อเปิด 🔁 หรือผู้ใช้กดเอง ไม่อย่างนั้นหยุด */
-function go_(i, byUser) {
-  if (i >= list.length || i < 0) { if (!byUser && !loop) { halt(); return icon() } i = (i + list.length) % list.length }
-  load(i);
+const icon = text => el("span", { textContent: text, style: "display:block;font-size:2.4rem;padding:18px 0" });
+const togglePlayer = () => player.paused ? playNow() : player.pause();
+async function ratioOf(url) {
+  const shape = new Promise(ok => { player.onloadedmetadata = () => ok(player.videoWidth / player.videoHeight || 16 / 9); player.onerror = () => ok(16 / 9); setTimeout(() => ok(16 / 9), 2500) });
+  player.src = url; return shape;
 }
-function stop() { seq++; halt(); video.pause(); video.removeAttribute("src"); video.load(); img.removeAttribute("src"); if (url) URL.revokeObjectURL(url); url = ""; box.hidden = true }
-video.addEventListener("ended", () => go_(at_ + 1, false));
-video.addEventListener("play", icon); video.addEventListener("pause", icon);
-const openPlain = libOpen;
-function start(items, first) {
-  if (!items.length) return;
-  halt(); list = items; box.hidden = false; box.classList.remove("min", "big");
-  plist.replaceChildren(...items.map((x, i) => el("button", { type: "button", textContent: (i + 1) + ". " + x.name, onclick: () => load(i) })));
-  /* เรียก play ในจังหวะที่แตะ เพื่อให้ iPad ยอมเล่นหลังโหลดไฟล์เสร็จ */
-  video.play().catch(() => {});
-  $("#lclose").click(); load(Math.max(0, items.findIndex(x => x.fid === first)));
-  if (mediaType(items[0]) === "image") box.classList.add("big");
+/* โหลดไฟล์ทีละรายการตอนจะเล่น วิดีโอใหญ่จึงไม่กินหน่วยความจำพร้อมกัน */
+async function media(items, first) {
+  const urls = [];
+  wanted = first;
+  await startDeck(items.length, async n => {
+    const file = await fileOf(items[n].fid);
+    if (!file) return { node: note("ไม่มีสำเนาไฟล์นี้ในเครื่อง: " + items[n].name), ratio: 4 / 3 };
+    player.pause(); urls.splice(0).forEach(u => URL.revokeObjectURL(u));
+    const url = URL.createObjectURL(file); urls.push(url); if (deck) deck.urls.splice(0, deck.urls.length, url);
+    const ratio = await ratioOf(url), play = wanted; wanted = false;
+    const edit = mediaType(items[n]) === "video" && window.XVideo ? XVideo.button(file) : null;
+    if (edit) { edit.textContent = "✂"; edit.title = edit.ariaLabel = "ตัดต่อวิดีโอ"; edit.removeAttribute("class"); edit.removeAttribute("style"); edit.removeAttribute("id") }
+    return { node: player, ratio, file, bar: true, extra: bar(togglePlayer, edit), paint: async () => { if (play) playNow() } };
+  }, async (n, b) => {
+    const x = (N.lib || []).find(y => y.fid === items[n].fid), th = x && x.th;
+    b.firstChild.replaceWith(th ? el("img", { src: th, alt: "", draggable: false }) : icon("🎵"));
+  }, [], items.map(x => x.name));
 }
-/* ลำดับตามที่เห็นในคลัง */
-const shownList = () => $$("#lgrid .card[data-fid]").map(c => (N.lib || []).find(x => x.fid === c.dataset.fid)).filter(x => x && mediaType(x) === view);
-/* รูป: เปิดเป็นเอกสารหลายหน้าในสมุด ปัดซ้ายขวาเปลี่ยนรูป มีบานนำทาง และขีดเขียนบนรูปได้ */
-async function openGallery(id) {
-  const ids = $$("#lgrid .card[data-fid]").map(c => c.dataset.fid).filter(i => { const x = (N.lib || []).find(y => y.fid === i); return x && mediaType(x) === "image" });
-  const title = folder || "รูปภาพ", files = [];
-  for (const i of ids) {
-    try { const rec = await fstore("readonly", st => st.get(i)); if (!rec) continue;
-      files.push(new File([rec.buf || await rec.file.arrayBuffer()], rec.name || rec.file.name, { type: rec.buf ? rec.type : rec.file.type, lastModified: rec.buf ? rec.mod : rec.file.lastModified })) } catch (e) { console.warn(e) }
-  }
-  const first = files.findIndex(f => fileId(f) === id);
-  if (first < 0) return walert("ไม่มีสำเนาไฟล์นี้ในเครื่อง");
-  Object.assign(files, { gallery: true, start: first, title, key: files.map(fileId).sort().join("\n") });
+/* ลิงก์: YouTube บอกได้ว่าคลิปจบ ส่วนเว็บทั่วไปไม่มี "จบ" จึงเปลี่ยนด้วยการปัดที่ขอบจอหรือปุ่ม */
+let yt = null;
+const ytSend = (func, args) => yt && yt.node.contentWindow?.postMessage(JSON.stringify(func ? { event: "command", func, args: args || [], id: "xs", channel: "widget" } : { event: "listening", id: "xs", channel: "widget" }), "*");
+addEventListener("message", e => {
+  if (!yt || e.source !== yt.node.contentWindow || !here(yt.node)) return;
+  yt.ready = true;
+  let d; try { d = typeof e.data === "string" ? JSON.parse(e.data) : e.data } catch (err) { return }
+  const info = d && d.info;
+  if (info && typeof info === "object") { if (info.playlist) yt.list = info.playlist; if (info.playlistIndex >= 0) yt.at = info.playlistIndex }
+  const state = d?.event === "onStateChange" ? info : info?.playerState;
+  if (state === undefined || state === null) return;
+  if (state !== 0) { yt.state = state; return }
+  if (yt.state === 0) return;
+  yt.state = 0;
+  if (!yt.list || yt.list.length < 2 || yt.at >= yt.list.length - 1) ended(yt.node);
+});
+const appVideo = (view, code) => { try { return view.executeJavaScript(`(()=>{const v=document.querySelector("video");if(!v||document.querySelector(".ad-showing"))return false;${code}})()`).catch(() => false) } catch (e) { return Promise.resolve(false) } };
+async function links(items) {
+  let frameNode = null;
+  await startDeck(items.length, async n => {
+    const link = items[n].link, url = link.url, u = new URL(url);
+    player.pause();
+    const open = el("button", { type: "button", textContent: "↗", title: "เปิดเป็นแท็บเว็บ (บัญชี / เบราว์เซอร์)", ariaLabel: "เปิดเป็นแท็บเว็บ", onclick: () => intoTab(() => go(url)) });
+    const done = (node, ratio, toggle, paint) => ({ node, ratio, file: null, bar: true, extra: [bar(toggle, open), ...edges()], paint });
+    if (/\.(mp4|m4v|webm|mov|mp3|m4a|wav|ogg|aac)$/i.test(u.pathname)) { yt = null; const ratio = await ratioOf(url); return done(player, ratio, togglePlayer, async () => playNow()) }
+    const parts = ytParts(u), ratio = parts ? 16 / 9 : 0;
+    if (APP) {
+      yt = null;
+      const view = el("webview", { className: "xsweb" }); view.setAttribute("partition", "persist:classroom"); view.src = url;
+      let was = false;
+      const timer = setInterval(async () => { if (!view.isConnected) { if (deck?.node !== view) clearInterval(timer); return } const end = await appVideo(view, "return v.ended"); if (end && !was) ended(view); was = end }, 1000);
+      return done(view, ratio, () => appVideo(view, "v.paused?v.play():v.pause();return true"));
+    }
+    if (parts) {
+      const reuse = yt && yt.ready && yt.node === frameNode && frameNode.isConnected && parts.id && !parts.list;
+      if (reuse) { yt = { node: frameNode, state: -1, ready: true }; return done(frameNode, ratio, () => ytSend(yt.state === 1 ? "pauseVideo" : "playVideo"), async () => ytSend("loadVideoById", [parts.id, parts.start])) }
+    }
+    const node = el("iframe", { className: "xsweb", title: link.text });
+    node.allow = "autoplay; fullscreen; encrypted-media; picture-in-picture"; node.referrerPolicy = "strict-origin-when-cross-origin";
+    let src = framed(url);
+    if (parts) {
+      src += "&enablejsapi=1" + (location.protocol.startsWith("http") ? "&origin=" + encodeURIComponent(location.origin) : "");
+      yt = { node, state: -1 }; frameNode = node;
+      node.onload = () => [0, 500, 1500].forEach(ms => setTimeout(() => { ytSend(); ytSend("addEventListener", ["onStateChange"]) }, ms));
+    } else yt = null;
+    node.src = src;
+    return done(node, ratio, parts ? () => ytSend(yt.state === 1 ? "pauseVideo" : "playVideo") : null);
+  }, async (n, b) => { const im = shotImg(items[n].link), box = el("span", { className: "xsth" }, "🌐"); if (im) box.append(im); b.firstChild.replaceWith(box) }, [], items.map(x => x.name));
+}
+/* เปลี่ยนรายการด้วยการปัด ปุ่ม หรือบานนำทาง: เล่นรายการใหม่ต่อเลย */
+const goSlide0 = goSlide;
+goSlide = n => { if (deck && trail[ti]?.f?.media && n !== pi && n >= 0 && n < deck.count) { wanted = true; if (player.isConnected) playNow() } goSlide0(n) };
+function reuseTab(key, id) {
+  const open_ = tabs.findIndex((t, i) => { const e = i === at ? trail[ti] : t.trail[t.ti]; return e && e.f && e.f.key === key });
+  if (open_ < 0) return false;
+  const e = open_ === at ? trail[ti] : tabs[open_].trail[tabs[open_].ti], n = e.f.findIndex(f => fileId(f) === id), page = e.pages && e.pages.order ? e.pages.order.indexOf(n) : n;
+  $("#lib").hidden = true;
+  if (open_ === at) goSlide(page); else { e.pi = page; switchTab(open_) }
+  return true;
+}
+async function openSet(id, kind) {
+  const list = $$("#lgrid .card[data-fid]").map(c => (N.lib || []).find(y => y.fid === c.dataset.fid)).filter(x => x && mediaType(x) === kind);
+  const title = folder || VIEWS[kind], key = list.map(x => x.fid).sort().join("\n");
   inkFlush();
-  const open_ = tabs.findIndex((t, i) => { const e = i === at ? trail[ti] : t.trail[t.ti]; return e && e.f && e.f.key === files.key });
-  if (open_ >= 0) {
-    const e = open_ === at ? trail[ti] : tabs[open_].trail[tabs[open_].ti], n = e.f.findIndex(f => fileId(f) === id), page = e.pages && e.pages.order ? e.pages.order.indexOf(n) : n;
-    $("#lib").hidden = true;
-    if (open_ === at) goSlide(page); else { e.pi = page; switchTab(open_) }
-    return;
+  if (reuseTab(key, id)) return;
+  let items;
+  if (kind === "image") {
+    items = (await Promise.all(list.map(x => fileOf(x.fid)))).filter(Boolean);
+  } else {
+    items = list.map(x => { const p = x.fid.split("|"), lastModified = +p.pop(), size = +p.pop(); return { fid: x.fid, name: p.join("|"), size, lastModified } });
   }
-  intoTab(() => openFile(files));
+  const first = items.findIndex(f => fileId(f) === id);
+  if (first < 0) return walert("ไม่มีสำเนาไฟล์นี้ในเครื่อง");
+  Object.assign(items, { gallery: true, start: first, title, key, ...(kind === "image" ? {} : { media }) });
+  intoTab(() => openFile(items));
 }
-libOpen = x => {
-  if ($("#lib").hidden) return openPlain(x);
-  if (mediaType(x) === "image") return openGallery(x.fid);
-  return VIEWS[view] && x.g && mediaType(x) === view ? start(shownList(), x.fid) : openPlain(x);
+const openPlain = libOpen;
+libOpen = x => !$("#lib").hidden && mediaType(x) ? openSet(x.fid, mediaType(x)) : openPlain(x);
+/* ลิงก์ที่ตั้งให้เปิดนอกแอป หรือเว็บที่ห้ามแสดงในกรอบ ยังเปิดแบบเดิม */
+function canShow(x) {
+  const u = SiteLinks.parse(x.url); if (!u || !SiteLinks.recordable(x.url)) return false;
+  try { if (JSON.parse(localStorage.getItem("xstage-web-external-v1") || "[]").includes(u.origin)) return false } catch (e) {}
+  return APP || !!framed(x.url);
+}
+const hash = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+function openLinks(x) {
+  const list = $$("#lgrid .card[data-link]").map(c => N.fav.find(y => y.url === c.dataset.link)).filter(y => y && canShow(y));
+  if (list.length < 2 || !list.includes(x)) return false;
+  const items = list.map(link => ({ link, fid: "link:" + link.url, name: link.text, size: 0, lastModified: hash(link.url) }));
+  const first = list.indexOf(x), key = list.map(y => y.url).sort().join("\n");
+  inkFlush();
+  if (reuseTab(key, fileId(items[first]))) return true;
+  Object.assign(items, { gallery: true, start: first, title: folder || "ลิงก์เว็บ", key, media: links });
+  intoTab(() => openFile(items));
+  return true;
+}
+const linkCard0 = linkCard;
+linkCard = x => {
+  const box = linkCard0(x), cover = box.querySelector(".cover.link"), plain = cover.onclick;
+  cover.onclick = e => { if (!openLinks(x)) plain.call(cover, e) };
+  return box;
 };
-$("#lplay").onclick = () => start(shownList());
-window.XPlay = { start, stop, state: () => ({ i: at_, n: list.length, open: !box.hidden, paused: video.paused, slide: !!slide, name: list[at_]?.name }) };
 })();
