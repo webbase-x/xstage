@@ -1,4 +1,4 @@
-/* เครื่องเล่นเสียง: EQ 10 แถบ ค่าสำเร็จรูป เอฟเฟกต์เสียง และเอฟเฟกต์ไฟตามจังหวะ
+/* เครื่องเล่นเสียง: EQ 31 แถบพร้อมไฟหลังปุ่ม ค่าสำเร็จรูป เอฟเฟกต์เสียง และเอฟเฟกต์ไฟตามจังหวะ
    เสียงผ่าน Web Audio เฉพาะเมื่อระบบเสียงพร้อม ถ้าไม่พร้อมจะเล่นตรงจากไฟล์ จึงไม่เงียบ */
 "use strict";
 window.XPlayer = (() => {
@@ -21,11 +21,29 @@ const LIGHTS = [["bars", "แท่งสี"], ["ring", "วงแหวน"], 
 const THEMES = [["gold", "อำพัน", i => 26 + i * 26], ["rainbow", "รุ้ง", i => i * 300], ["ocean", "ทะเล", i => 175 + i * 75], ["fire", "ไฟ", i => i * 55], ["neon", "นีออน", i => 275 + i * 80]];
 const state = (() => {
   let p = {}; try { p = JSON.parse(localStorage.getItem(KEY)) || {} } catch (e) {}
-  const list = a => HZ31.map((_, i) => +a?.[i] || 0);
-  return { mode: p.mode === "31" ? "31" : "10", left: list(p.left), right: list(p.right), link: p.link !== false, mine31: p.mine31 || null,
-    eq: HZ.map((_, i) => +p.eq?.[i] || 0), preamp: +p.preamp || 0, preset: p.preset ?? "ปกติ", mine: p.mine || null, on: p.on !== false, bass: +p.bass || 0, reverb: +p.reverb || 0, echo: +p.echo || 0,
+  const list = a => HZ31.map((_, i) => +a?.[i] || 0), eq = HZ.map((_, i) => +p.eq?.[i] || 0);
+  const old10 = !p.uni && p.mode !== "31";
+  const mine31 = p.mine31 || (p.mine ? [spread(p.mine), spread(p.mine)] : null);
+  return { uni: 1, mode: "31", left: old10 ? spread(eq) : list(p.left), right: old10 ? spread(eq) : list(p.right), link: old10 || p.link !== false, mine31,
+    eq, preamp: +p.preamp || 0, preset: p.preset ?? "ปกติ", mine: p.mine || null, on: p.on !== false, bass: +p.bass || 0, reverb: +p.reverb || 0, echo: +p.echo || 0,
     balance: +p.balance || 0, comp: !!p.comp, volume: p.volume ?? 1, rate: p.rate || 1, light: p.light || "bars", theme: p.skin === 2 ? p.theme || "gold" : p.theme && p.theme !== "rainbow" ? p.theme : "gold", skin: 2, tab: p.tab || "eq" };
 })();
+/* ตัวกรอง 1/3 ออกเทฟข้างกันซ้อนเสริมกัน จึงคำนวณค่าของตัวกรองให้เสียงที่ได้ตรงกับตำแหน่งปุ่ม */
+const Q31 = 4.32;
+function peakDb(center, gain, hz, rate) {
+  const A = Math.pow(10, gain / 40), w0 = 2 * Math.PI * center / rate, al = Math.sin(w0) / (2 * Q31), w = 2 * Math.PI * hz / rate, c1 = Math.cos(w), c2 = Math.cos(2 * w), s1 = Math.sin(w), s2 = Math.sin(2 * w);
+  const size = (x0, x1, x2) => { const re = x0 + x1 * c1 + x2 * c2, im = x1 * s1 + x2 * s2; return re * re + im * im };
+  return 10 * Math.log10(size(1 + al * A, -2 * Math.cos(w0), 1 - al * A) / size(1 + al / A, -2 * Math.cos(w0), 1 - al / A));
+}
+function solve(values, rate) {
+  const gains = values.slice();
+  if (!values.some(v => v)) return gains;
+  for (let pass = 0; pass < 14; pass++) {
+    const heard = HZ31.map(hz => gains.reduce((sum, g, j) => g ? sum + peakDb(HZ31[j], g, hz, rate) : sum, 0));
+    values.forEach((v, i) => gains[i] = clamp(gains[i] + (v - heard[i]) * .55, -18, 18));
+  }
+  return gains;
+}
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(state)) } catch (e) {} };
 
 /* ---------- ตัวเล่นและสายเสียง ---------- */
@@ -35,25 +53,29 @@ let ac = null, graph = null;
 const context = () => ac || (ac = new (window.AudioContext || window.webkitAudioContext)());
 function build(c) {
   const gain = () => c.createGain(), filter = (type, hz, q) => { const f = c.createBiquadFilter(); f.type = type; f.frequency.value = hz; if (q) f.Q.value = q; return f };
-  const source = c.createMediaElementSource(audio), pre = gain(), bands = HZ.map((hz, i) => filter(i === 0 ? "lowshelf" : i === HZ.length - 1 ? "highshelf" : "peaking", hz, i && i < HZ.length - 1 ? 1.3 : 0));
+  const source = c.createMediaElementSource(audio), pre = gain();
   const bass = filter("lowshelf", 110), comp = c.createDynamicsCompressor(), dry = gain(), wet = gain(), mix = gain();
   comp.threshold.value = -26; comp.ratio.value = 4;
   const pan = c.createStereoPanner ? c.createStereoPanner() : gain(), volume = gain(), analyser = c.createAnalyser();
   analyser.fftSize = 2048; analyser.smoothingTimeConstant = .78;
   source.connect(pre);
-  bands.reduce((a, b) => (a.connect(b), b)).connect(bass);
-  /* 2x31: แยกซ้ายขวา ข้างละ 31 แถบ (1/3 ออกเทฟ) เสียงโมโนถูกคัดลอกให้ครบสองข้างก่อนแยก */
-  const up = gain(), split = c.createChannelSplitter(2), join = c.createChannelMerger(2);
-  up.channelCount = 2; up.channelCountMode = "explicit"; up.channelInterpretation = "speakers"; up.connect(split);
+  /* แยกซ้ายขวา ข้างละ 31 แถบ (1/3 ออกเทฟ) เสียงโมโนถูกคัดลอกให้ครบสองข้างก่อนแยก */
+  const stereo = () => { const g = gain(); g.channelCount = 2; g.channelCountMode = "explicit"; g.channelInterpretation = "speakers"; return g };
+  const up = stereo(), split = c.createChannelSplitter(2), join = c.createChannelMerger(2);
+  pre.connect(up); up.connect(split);
   const sides = [0, 1].map(ch => {
-    const list = HZ31.map(hz => filter("peaking", hz, 4.32));
+    const list = HZ31.map(hz => filter("peaking", hz, Q31));
     split.connect(list[0], ch); list.reduce((a, b) => (a.connect(b), b)).connect(join, 0, ch);
     return list;
   });
   join.connect(bass);
   bass.connect(dry); dry.connect(mix); bass.connect(comp); comp.connect(wet); wet.connect(mix);
   mix.connect(pan); pan.connect(volume); volume.connect(analyser); analyser.connect(c.destination);
-  return { pre, bands, up, sides, mode: "", bass, dry, wet, pan, volume, analyser, echo: null, reverb: null };
+  /* วัดหลังเอฟเฟกต์ทั้งหมด: ละเอียดย่านต่ำสำหรับไฟหลังปุ่ม และยอดเสียงแยกซ้ายขวา */
+  const fine = c.createAnalyser(); fine.fftSize = 8192; fine.smoothingTimeConstant = .6; fine.minDecibels = -90; fine.maxDecibels = -12; analyser.connect(fine);
+  const tap = stereo(), two = c.createChannelSplitter(2); analyser.connect(tap); tap.connect(two);
+  const meters = [0, 1].map(ch => { const a = c.createAnalyser(); a.fftSize = 1024; two.connect(a, ch); return a });
+  return { pre, sides, bass, dry, wet, pan, volume, analyser, fine, meters, key: "", echo: null, reverb: null };
 }
 function apply() {
   keep();
@@ -62,9 +84,12 @@ function apply() {
   const g = graph, on = state.on;
   audio.volume = 1;
   g.pre.gain.value = on ? Math.pow(10, state.preamp / 20) : 1;
-  if (g.mode !== state.mode) { if (g.mode) g.pre.disconnect(); g.pre.connect(state.mode === "31" ? g.up : g.bands[0]); g.mode = state.mode }
-  g.bands.forEach((f, i) => f.gain.value = on ? state.eq[i] : 0);
-  g.sides.forEach((list, ch) => list.forEach((f, i) => f.gain.value = on ? (ch ? state.right : state.left)[i] : 0));
+  const key = on ? state.left.join() + "|" + state.right.join() : "off";
+  if (g.key !== key) {
+    g.key = key;
+    const rate = context().sampleRate, left = on ? solve(state.left, rate) : null, right = !on ? null : state.right.join() === state.left.join() ? left : solve(state.right, rate);
+    g.sides.forEach((list, ch) => list.forEach((f, i) => f.gain.value = on ? (ch ? right : left)[i] : 0));
+  }
   g.bass.gain.value = state.bass;
   g.dry.gain.value = state.comp ? 0 : 1; g.wet.gain.value = state.comp ? 1 : 0;
   if (g.pan.pan) g.pan.pan.value = state.balance;
@@ -108,13 +133,24 @@ document.head.append(mk("style", { textContent: `
 #center.multi .xpl button.xpl-list{display:inline-block}
 #center.deck.multi:has(#viewer>.xpl) #tthumbs{display:none}
 /* จอแสดงผลกระจกดำ */
+.xpl .xpl-stage[hidden]{display:none}
 .xpl .xpl-stage{flex:1 0 160px;min-height:160px;position:relative;border-radius:12px;overflow:hidden;background:radial-gradient(90% 70% at 50% 100%,#1c150c,transparent),#08090b;border:1px solid #000;box-shadow:0 0 0 3px #2c2e34,0 0 0 4px #55575e,inset 0 0 22px #000,0 0 var(--glow,0px) var(--glow-color,transparent)}
 #viewer>.xpl .xpl-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;max-width:none;margin:0;background:transparent;box-shadow:none;cursor:pointer}
 .xpl .xpl-stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(168deg,#ffffff14 0,#ffffff05 34%,transparent 34.5%)}
-.xpl .xpl-title{position:absolute;left:14px;right:14px;top:9px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--amber-hi);text-shadow:0 0 12px #f0b45a66,0 1px 4px #000;pointer-events:none}
-.xpl .xpl-info{position:absolute;left:14px;right:14px;bottom:7px;display:flex;gap:6px;justify-content:flex-end;white-space:nowrap;overflow:hidden;font-size:.64rem;letter-spacing:.06em;color:#c9b18a;pointer-events:none}
+.xpl .xpl-now{flex:none;display:flex;align-items:center;gap:8px;min-width:0;padding:5px 12px;border-radius:10px;background:#08090b;border:1px solid #000;box-shadow:inset 0 0 14px #000,0 1px 0 #ffffff17}
+.xpl .xpl-title{flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--amber-hi);text-shadow:0 0 12px #f0b45a66}
+.xpl .xpl-info{flex:none;display:flex;gap:6px;white-space:nowrap;font-size:.64rem;letter-spacing:.06em;color:#c9b18a}
 .xpl .xpl-info span{padding:1px 7px;border:1px solid #f0b45a44;border-radius:4px;background:#0008}
 .xpl .xpl-info span:empty{display:none}
+/* ชั้นปุ่มปรับเสียงพร้อมไฟ */
+.xpl .xpl-rack{flex:1 0 210px;min-height:210px;display:flex;gap:6px;padding:6px 8px;border-radius:12px;background:radial-gradient(90% 60% at 50% 100%,#1c150c,transparent),#08090b;border:1px solid #000;box-shadow:0 0 0 3px #2c2e34,0 0 0 4px #55575e,inset 0 0 22px #000,0 0 var(--glow,0px) var(--glow-color,transparent);margin:2px 4px}
+.xpl .xpl-rack[hidden]{display:none}
+.xpl .xpl-rack:fullscreen{border-radius:0;margin:0;padding:16px}
+.xpl .xpl-pre{flex:none;width:30px;display:flex;border-right:1px solid #ffffff1c;padding-right:4px}
+.xpl .xpl-scroll{flex:1;min-width:0;display:flex;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+.xpl .xpl-inner{flex:1 0 100%;position:relative;display:flex}
+#viewer>.xpl .xpl-inner>canvas,#viewer>.xpl .xpl-lr canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block;max-width:none;margin:0;background:transparent;box-shadow:none;pointer-events:none}
+.xpl .xpl-lr{flex:none;width:30px;position:relative}
 .xpl .xpl-row{flex:none;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
 .xpl .xpl-seek{flex-wrap:nowrap;font-variant-numeric:tabular-nums;font-size:.8rem;color:var(--amber-hi);gap:10px}
 .xpl .xpl-seek input{flex:1;min-width:0}
@@ -128,7 +164,7 @@ document.head.append(mk("style", { textContent: `
 /* ปุ่มกด */
 .xpl button,.xpl select{font:inherit;min-height:34px;padding:4px 12px;border:1px solid #0b0c0e;border-radius:9px;background:linear-gradient(180deg,#3a3c43,#232428);color:var(--ink);box-shadow:inset 0 1px 0 #ffffff24,0 2px 4px #0007;width:auto;margin:0;cursor:pointer}
 .xpl button:active{box-shadow:inset 0 2px 5px #000a;transform:translateY(1px)}
-.xpl button.on,.xpl button[aria-selected=true]{color:var(--amber-hi);border-color:#8a622a;background:linear-gradient(180deg,#2b2418,#1b1710);box-shadow:inset 0 2px 6px #000b,inset 0 -2px 0 var(--amber),0 0 9px #f0b45a33}
+.xpl button.on,.xpl button.on:hover:not(:disabled),.xpl button[aria-selected=true]{color:var(--amber-hi);border-color:#8a622a;background:linear-gradient(180deg,#2b2418,#1b1710);box-shadow:inset 0 2px 6px #000b,inset 0 -2px 0 var(--amber),0 0 9px #f0b45a33}
 .xpl button svg{width:20px;height:20px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .xpl .xpl-transport{gap:12px}
 .xpl .xpl-transport button{width:46px;height:46px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 28%,#55585f,#2a2c31 55%,#1b1c20);border-color:#08090a;box-shadow:inset 0 1px 1px #ffffff40,0 0 0 2px #2f3137,0 4px 8px #0009}
@@ -149,32 +185,32 @@ document.head.append(mk("style", { textContent: `
 .xpl .xpl-pane .xpl-row:has(>small:only-child:empty){display:none}
 .xpl .xpl-chips button{border-radius:16px;min-height:32px;font-size:.82rem}
 /* เฟเดอร์ EQ */
-.xpl .xpl-eq[hidden],.xpl .xpl-wide[hidden]{display:none}
-.xpl .xpl-eq{display:flex;justify-content:space-between;gap:2px;margin:4px 0 0}
-.xpl .xpl-band{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.66rem;color:var(--dim);font-variant-numeric:tabular-nums}
+.xpl .xpl-band{position:relative;z-index:1;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.62rem;line-height:1.2;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
 .xpl .xpl-band>span:first-child{color:var(--amber-hi);min-height:1.2em}
-.xpl .xpl-band .xpl-track{position:relative;width:100%;height:120px;touch-action:pan-x;cursor:pointer;background:repeating-linear-gradient(180deg,#ffffff1f 0 1px,transparent 1px 27px) center 6px/72% calc(100% - 11px) no-repeat}
-.xpl .xpl-band .xpl-track::before{content:"";position:absolute;left:50%;top:4px;bottom:4px;width:5px;margin-left:-2.5px;border-radius:3px;background:#000;box-shadow:inset 0 1px 2px #000,1px 0 0 #ffffff1f}
+.xpl .xpl-band .xpl-track{position:relative;flex:1;width:100%;min-height:80px;touch-action:none;cursor:pointer}
+.xpl .xpl-scrolls .xpl-inner .xpl-track{touch-action:pan-x}
+.xpl .xpl-band .xpl-track::before{content:"";position:absolute;left:50%;top:4px;bottom:4px;width:3px;margin-left:-1.5px;border-radius:3px;background:#000a;box-shadow:1px 0 0 #ffffff1f}
 .xpl .xpl-band .fill{position:absolute;left:50%;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--amber);box-shadow:0 0 6px var(--amber)}
-.xpl .xpl-band .knob{position:absolute;left:50%;width:22px;height:16px;margin:-8px 0 0 -11px;border-radius:3px;border:1px solid #0b0c0e;background:linear-gradient(180deg,transparent 6px,#d98f2a 6px 8px,transparent 8px),linear-gradient(180deg,#f4f5f7,#a9acb3 46%,#80838b 54%,#c9ccd2);box-shadow:0 3px 6px #000b}
-.xpl .xpl-band:first-child{color:var(--amber);border-right:1px solid #ffffff1c}
-.xpl .xpl-wide{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;margin:4px 0 0;padding-bottom:6px}
-.xpl .xpl-wide .xpl-side{min-width:744px}
-.xpl .xpl-wide h4{margin:4px 0 0;font-size:.72rem;font-weight:700;letter-spacing:.14em;color:#c9b18a;position:sticky;left:0;width:max-content}
-.xpl .xpl-wide .xpl-eq{margin:0;gap:0}
-.xpl .xpl-wide .xpl-band{min-width:24px;font-size:.55rem;border:0;color:var(--dim)}
-.xpl .xpl-wide .xpl-band .xpl-track{height:92px;background-size:80% calc(100% - 11px);background-image:repeating-linear-gradient(180deg,#ffffff1a 0 1px,transparent 1px 20px)}
-.xpl .xpl-wide .xpl-band .knob{width:17px;height:12px;margin:-6px 0 0 -8.5px;background:linear-gradient(180deg,transparent 4px,#d98f2a 4px 6px,transparent 6px),linear-gradient(180deg,#f4f5f7,#8b8e96)}
+.xpl .xpl-band .knob{position:absolute;left:50%;width:min(26px,calc(100% - 3px));height:16px;transform:translate(-50%,-50%);border-radius:3px;border:1px solid #0b0c0e;background:linear-gradient(180deg,transparent 6px,#d98f2a 6px 8px,transparent 8px),linear-gradient(180deg,#f4f5f7,#a9acb3 46%,#80838b 54%,#c9ccd2);box-shadow:0 3px 7px #000e}
+.xpl .xpl-pre .xpl-band{color:var(--amber)}
+.xpl .xpl-rack.xpl-dense .xpl-band{font-size:.5rem;letter-spacing:-.03em}
+.xpl .xpl-rack.xpl-dense .xpl-minor>span:last-child{visibility:hidden}
+.xpl .xpl-foot{display:contents}
+.xpl .xpl-eqbar{flex-wrap:nowrap;justify-content:safe center;overflow-x:auto;padding-bottom:2px;-webkit-overflow-scrolling:touch}
+.xpl .xpl-eqbar button{flex:none;white-space:nowrap}
+.xpl .xpl-eqbar button[hidden]{display:none}
 .xpl .xpl-line{display:grid;grid-template-columns:86px minmax(0,1fr) 58px;align-items:center;gap:8px}
 .xpl .xpl-line input{width:100%;min-width:0}
 .xpl .xpl-line output{font-size:.8rem;white-space:nowrap;text-align:right;color:var(--amber-hi);font-variant-numeric:tabular-nums}
 @media(max-width:560px){#viewer>.xpl{padding:8px;gap:8px}.xpl .xpl-pane button{padding:3px 9px;min-height:32px;font-size:.82rem}.xpl .xpl-chips{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;padding-bottom:4px}.xpl .xpl-chips button{flex:none;white-space:nowrap}.xpl .xpl-line{grid-template-columns:70px minmax(0,1fr) 54px;gap:6px}.xpl .xpl-transport{gap:10px}.xpl .xpl-pane{padding:6px}}
-@media(max-width:420px){.xpl .xpl-band{font-size:.58rem}.xpl .xpl-band .knob{width:17px;margin-left:-8.5px}}
-@media(min-width:760px) and (min-height:420px){#viewer>.xpl .xpl-stage{flex-basis:230px}}
+@media(max-width:420px){.xpl .xpl-band{font-size:.56rem}.xpl .xpl-rack{gap:4px;padding:5px 5px}.xpl .xpl-pre,.xpl .xpl-lr{width:24px}}
+@media(min-width:760px) and (min-height:420px){#viewer>.xpl .xpl-stage{flex-basis:230px}#viewer>.xpl .xpl-rack{flex-basis:250px}}
 /* มือถือแนวนอน: ย่อจอแสดงผลและหัวเครื่อง ให้ปุ่มเล่นอยู่ในหน้าจอโดยไม่ต้องเลื่อน */
-@media(max-height:500px){.xpl .xpl-info{display:none}#viewer>.xpl{padding:6px 10px;gap:6px}#viewer>.xpl .xpl-head{display:none}#viewer>.xpl .xpl-stage{flex:1 0 64px;min-height:64px}.xpl .xpl-transport button{width:36px;height:36px}.xpl .xpl-transport button.xpl-big{width:46px;height:46px}}
+@media(max-height:500px){.xpl .xpl-info{display:none}#viewer>.xpl .xpl-now{padding:2px 10px;font-size:.8rem}#viewer>.xpl .xpl-rack{flex:1 0 100px;min-height:100px;padding:3px 6px}.xpl .xpl-band .xpl-track{min-height:34px}#viewer>.xpl{padding:6px 10px;gap:6px}#viewer>.xpl .xpl-head{display:none}#viewer>.xpl .xpl-stage{flex:1 0 64px;min-height:64px}.xpl .xpl-transport button{width:34px;height:34px}.xpl .xpl-transport button.xpl-big{width:42px;height:42px}#viewer>.xpl .xpl-now{display:none}.xpl .xpl-controls{display:flex;align-items:center;gap:10px}.xpl .xpl-seek{flex:1;min-width:0}.xpl .xpl-transport{flex-wrap:nowrap;gap:8px}.xpl .xpl-foot{display:flex;flex:none;align-items:flex-start;gap:6px}.xpl .xpl-foot [role=tablist]{flex:none}.xpl .xpl-foot .xpl-pane{flex:1;min-width:0;padding:3px 5px}}
 /* ตัวเครื่องแคบ (เปิดรายการเพลงข้าง ๆ หรือจอมือถือ): ย่อปุ่มให้อยู่แถวเดียว */
 @container (max-width:420px){.xpl .xpl-transport{gap:8px}.xpl .xpl-transport button{width:38px;height:38px}.xpl .xpl-transport button.xpl-big{width:54px;height:54px}.xpl .xpl-transport select{height:30px;min-height:30px;padding:0 4px;font-size:.78rem}.xpl [role=tablist] button{padding:3px 8px;font-size:.8rem}.xpl .xpl-brand{letter-spacing:.14em}.xpl .xpl-info span:first-child{display:none}}
+@container (max-width:300px){.xpl .xpl-brand{display:none}.xpl .xpl-transport{flex-wrap:nowrap;gap:4px}.xpl .xpl-transport button{width:30px;height:30px;min-width:0;padding:0}.xpl .xpl-transport button.xpl-big{width:44px;height:44px}.xpl .xpl-transport select{width:42px;min-width:0;padding:0 2px}.xpl .xpl-lr{width:20px}.xpl .xpl-pre{width:20px}.xpl .xpl-rack{gap:3px;padding:4px}}
+@container (max-width:210px){.xpl .xpl-pre{display:none}.xpl .xpl-lr{width:14px}.xpl .xpl-rack{gap:2px;padding:4px 2px}.xpl .xpl-band{font-size:.48rem;letter-spacing:-.05em}.xpl .xpl-transport{gap:2px}.xpl .xpl-transport button{width:26px;height:26px}.xpl .xpl-transport button.xpl-big{width:36px;height:36px}.xpl .xpl-transport select{width:34px}}
 @container (max-width:300px){.xpl .xpl-transport{gap:5px}.xpl .xpl-transport button{width:32px;height:32px}.xpl .xpl-transport button.xpl-big{width:44px;height:44px}.xpl .xpl-big svg{width:22px;height:22px}.xpl .xpl-transport svg{width:17px;height:17px}.xpl .xpl-transport select{width:54px;font-size:.72rem}.xpl .xpl-brand{font-size:.58rem}.xpl [role=tablist]{gap:0}.xpl [role=tablist] button{padding:3px 6px;font-size:.74rem}.xpl .xpl-info span:nth-child(3){display:none}}
 ` }));
 const ICONS = { play: "M8 5l11 7-11 7z", pause: "M8 5v14M16 5v14", back: "M11 6l-6 6 6 6M19 6l-6 6 6 6", ahead: "M13 6l6 6-6 6M5 6l6 6-6 6", repeat: "M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1", full: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" };
@@ -186,7 +222,7 @@ function icon(name) {
 const button = (text, run, label = text) => { const b = mk("button", { type: "button", textContent: text, onclick: run, title: label }); b.setAttribute("aria-label", label); return b };
 const clock = s => Number.isFinite(s) ? Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") : "0:00";
 let box = null, ui = null, raf = 0;
-function band(label, value, set, name) {
+function band(label, value, set, name, start) {
   const fill = mk("i", { className: "fill" }), knob = mk("i", { className: "knob" }), track = mk("div", { className: "xpl-track" }, fill, knob), out = mk("span");
   track.setAttribute("role", "slider"); track.setAttribute("aria-label", name); track.setAttribute("aria-valuemin", -12); track.setAttribute("aria-valuemax", 12); track.tabIndex = 0;
   const show = v => {
@@ -199,15 +235,15 @@ function band(label, value, set, name) {
   const move = e => { const r = track.getBoundingClientRect(); put(12 - (e.clientY - r.top - 6) / (r.height - 12) * 24) };
   /* เมาส์ปรับทันที นิ้วรอให้รู้ว่าลากขึ้นลงหรือแตะ (ปัดซ้ายขวาคือเลื่อนดูแถบอื่น) */
   let from = null;
-  track.onpointerdown = e => { from = { x: e.clientX, y: e.clientY, moving: e.pointerType !== "touch" }; try { track.setPointerCapture(e.pointerId) } catch (err) {} if (from.moving) move(e) };
+  track.onpointerdown = e => { start?.(); from = { x: e.clientX, y: e.clientY, moving: e.pointerType !== "touch" || !track.closest(".xpl-scrolls .xpl-inner") }; try { track.setPointerCapture(e.pointerId) } catch (err) {} if (from.moving) move(e) };
   track.onpointermove = e => { if (!from) return; if (!from.moving && Math.abs(e.clientY - from.y) > 6 && Math.abs(e.clientY - from.y) > Math.abs(e.clientX - from.x)) from.moving = true; if (from.moving) move(e) };
   track.onpointerup = e => { if (from && !from.moving && Math.abs(e.clientX - from.x) < 8) move(e); from = null };
   track.onpointercancel = () => { from = null };
-  track.ondblclick = () => put(0);
-  track.onkeydown = e => { const d = { ArrowUp: 1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); put(+track.dataset.v + d) } };
+  track.ondblclick = () => { start?.(); put(0) };
+  track.onkeydown = e => { const d = { ArrowUp: 1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); start?.(); put(+track.dataset.v + d) } };
   show(value);
   const column = mk("div", { className: "xpl-band" }, out, track, mk("span", { textContent: label }));
-  column.show = show;
+  column.show = show; column.track = track;
   return column;
 }
 const paint = input => input.style.setProperty("--p", (input.value - input.min) / (input.max - input.min) * 100 + "%");
@@ -219,7 +255,7 @@ function line(label, min, max, step, value, show, set) {
 function create() {
   const canvas = mk("canvas", { onclick: toggle }), title = mk("div", { className: "xpl-title" }); title.setAttribute("data-noi18n", "");
   const info = [mk("span"), mk("span"), mk("span"), mk("span")];
-  const stage = mk("div", { className: "xpl-stage" }, canvas, title, mk("div", { className: "xpl-info" }, ...info));
+  const stage = mk("div", { className: "xpl-stage" }, canvas), strip = mk("div", { className: "xpl-now" }, title, mk("div", { className: "xpl-info" }, ...info));
   const listButton = button("รายการเพลง", () => document.querySelector("#tthumbs")?.click()); listButton.className = "xpl-list";
   const brand = mk("span", { className: "xpl-brand", textContent: "X-STAGE HI-FI" }); brand.setAttribute("data-noi18n", "");
   const head = mk("div", { className: "xpl-head" }, mk("i", { className: "xpl-led" }), brand, mk("i", { className: "xpl-grow" }), listButton);
@@ -229,46 +265,67 @@ function create() {
   const face = button("", toggle, "เล่น"); face.className = "xpl-big";
   const skip = (d, name, label) => { const b = button("", () => audio.currentTime = clamp(audio.currentTime + d, 0, audio.duration || 0), label); b.append(icon(name)); return b };
   const loop = button("", () => { audio.loop = !audio.loop; loop.classList.toggle("on", audio.loop) }, "เล่นซ้ำเพลงนี้"); loop.append(icon("repeat")); loop.classList.toggle("on", audio.loop);
-  const wide = button("", () => { if (document.fullscreenElement) document.exitFullscreen(); else stage.requestFullscreen?.().catch(() => {}) }, "ไฟเต็มจอ"); wide.append(icon("full")); wide.hidden = !stage.requestFullscreen;
+  const wide = button("", () => { if (document.fullscreenElement) document.exitFullscreen(); else (stage.hidden ? rack : stage).requestFullscreen?.().catch(() => {}) }, "ไฟเต็มจอ"); wide.append(icon("full")); wide.hidden = !stage.requestFullscreen;
   const speed = mk("select", { onchange: () => { state.rate = +speed.value; apply(); mark() } }, ...[.5, .75, 1, 1.25, 1.5, 2].map(v => mk("option", { value: v, textContent: v + "×" }))); speed.value = state.rate; speed.setAttribute("aria-label", "ความเร็ว");
-  /* EQ */
-  const bands = HZ.map((hz, i) => band(hz < 1000 ? hz : hz / 1000 + "k", state.eq[i], v => { state.eq[i] = v; state.preset = ""; mark(); apply() }, "EQ " + hz + " Hz"));
-  const sides = ["left", "right"].map((key, ch) => HZ31.map((hz, i) => band(hz < 1000 ? hz : hz / 1000 + "k", state[key][i], v => {
-    state[key][i] = v; state.preset = "";
-    if (state.link) { const other = ch ? "left" : "right"; state[other][i] = v; sides[1 - ch][i].show(v) }
-    mark(); apply();
-  }, (ch ? "ขวา " : "ซ้าย ") + hz + " Hz")));
+  /* EQ: ปุ่มที่เห็นปรับตามความกว้างจอ (10, 15, 31) แถบเสียงข้างในเป็น 31 แถบเสมอ ปุ่มใหญ่หนึ่งปุ่มจึงพาแถบรอบข้างไปด้วย */
+  let cols = [], shown = 0, side = 0, detail = false;
+  const values = () => state.link || !side ? state.left : state.right;
+  const hzLabel = hz => hz < 1000 ? String(Math.floor(hz)) : hz / 1000 + "k";
   const preamp = band("Pre", state.preamp, v => { state.preamp = v; apply() }, "ระดับรวม EQ");
-  const small = mk("div", { className: "xpl-eq" }, preamp, ...bands);
-  const wideSide = (title, list) => [mk("h4", { textContent: title }), mk("div", { className: "xpl-eq" }, ...list)];
-  const big = mk("div", { className: "xpl-wide" }, mk("div", { className: "xpl-side" }, ...wideSide("ซ้าย (L)", sides[0]), ...wideSide("ขวา (R)", sides[1])));
-  const redraw = () => { bands.forEach((b, i) => b.show(state.eq[i])); ["left", "right"].forEach((key, ch) => sides[ch].forEach((b, i) => b.show(state[key][i]))) };
-  const setEq = (eq, name) => { if (state.mode === "31") { state.left = spread(eq); state.right = state.left.slice() } else state.eq = eq.slice(); state.preset = name; state.on = true; redraw(); mark(); apply() };
+  const leds = mk("canvas"), meters = mk("canvas"), inner = mk("div", { className: "xpl-inner" }, leds), scroller = mk("div", { className: "xpl-scroll" }, inner);
+  const rack = mk("div", { className: "xpl-rack" }, mk("div", { className: "xpl-pre" }, preamp), scroller, mk("div", { className: "xpl-lr" }, meters));
+  const redraw = () => cols.forEach(c => c.show(values()[c.center]));
+  function column(center, lo, hi) {
+    let base = null;
+    const col = band(hzLabel(HZ31[center]), values()[center], v => {
+      if (!base) base = [state.left.slice(), state.right.slice()];
+      const from = base[state.link ? 0 : side], delta = v - from[center], targets = state.link ? [state.left, state.right] : [side ? state.right : state.left];
+      for (let j = lo; j <= hi; j++) { const next = j === center ? v : clamp(from[j] + delta, -12, 12); for (const t of targets) t[j] = next }
+      state.preset = ""; mark(); apply();
+    }, (state.link ? "EQ " : side ? "ขวา " : "ซ้าย ") + HZ31[center] + " Hz", () => base = [state.left.slice(), state.right.slice()]);
+    if (shown === 31 && center % 3 !== 2) col.classList.add("xpl-minor");
+    return Object.assign(col, { center, lo: HZ31[lo] / Math.pow(2, 1 / 6), hi: HZ31[hi] * Math.pow(2, 1 / 6), level: 0, peak: 0 });
+  }
+  function rebuild(n) {
+    shown = n;
+    cols = Array.from({ length: n }, (_, i) => n === 31 ? column(i, i, i) : n === 15 ? column(2 * i + 1, 2 * i, i === 14 ? 30 : 2 * i + 1) : column(3 * i + 2, i ? 3 * i + 1 : 0, i === 9 ? 30 : 3 * i + 3));
+    inner.replaceChildren(leds, ...cols);
+  }
+  function layout() {
+    const width = scroller.clientWidth; if (!width) return;
+    const fits = matchMedia("(max-height:500px)").matches ? 15 : width >= 540 ? 31 : width >= 440 ? 15 : 10, n = detail ? 31 : fits;
+    fine.hidden = fits === 31; fine.classList.toggle("on", detail);
+    inner.style.minWidth = detail && fits < 31 ? "930px" : "";
+    if (n !== shown) rebuild(n);
+    rack.classList.toggle("xpl-scrolls", inner.offsetWidth > scroller.clientWidth + 1);
+    rack.classList.toggle("xpl-dense", inner.offsetWidth / n < 24);
+  }
+  const fine = button("ละเอียด 31", () => { detail = !detail; layout(); if (!raf) frame() });
+  const setEq = (eq, name) => { state.left = spread(eq); state.right = state.left.slice(); state.preset = name; state.on = true; redraw(); mark(); apply() };
   const chips = PRESETS.map(([name, eq]) => button(name, () => setEq(eq, name)));
   const power = button("EQ เปิด", () => { state.on = !state.on; mark(); apply() }, "เปิดหรือปิด EQ");
   const mine = button("ของฉัน", () => {
-    if (state.mode === "31") {
-      if (!state.mine31) return flash("ยังไม่ได้บันทึกค่าของคุณ");
-      state.left = state.mine31[0].slice(); state.right = state.mine31[1].slice(); state.preset = "ของฉัน"; state.on = true; redraw(); mark(); apply();
-    } else if (state.mine) setEq(state.mine, "ของฉัน"); else flash("ยังไม่ได้บันทึกค่าของคุณ");
+    if (!state.mine31) return flash("ยังไม่ได้บันทึกค่าของคุณ");
+    state.left = state.mine31[0].slice(); state.right = state.mine31[1].slice(); state.preset = "ของฉัน"; state.on = true; redraw(); mark(); apply();
   }, "ใช้ค่าของฉัน");
-  const store = button("บันทึกค่านี้", () => { if (state.mode === "31") state.mine31 = [state.left.slice(), state.right.slice()]; else state.mine = state.eq.slice(); state.preset = "ของฉัน"; mark(); keep(); flash("บันทึกค่าของคุณแล้ว") });
+  const store = button("บันทึกค่านี้", () => { state.mine31 = [state.left.slice(), state.right.slice()]; state.preset = "ของฉัน"; mark(); keep(); flash("บันทึกค่าของคุณแล้ว") });
   const note = mk("small");
   const flash = text => { note.textContent = text; setTimeout(() => note.textContent = "", 2000) };
-  const modes = [["10", "10 แถบ"], ["31", "2×31 แถบ"]].map(([id, name]) => button(name, () => { state.mode = id; state.preset = ""; mark(); apply() }));
-  const link = button("ผูกซ้าย–ขวา", () => { state.link = !state.link; if (state.link) { state.right = state.left.slice(); redraw() } mark(); apply() }, "ปรับซ้ายและขวาพร้อมกัน");
+  const link = button("ผูกซ้าย–ขวา", () => { state.link = !state.link; if (state.link) { state.right = state.left.slice(); side = 0 } rebuild(shown); mark(); apply() }, "ปรับซ้ายและขวาพร้อมกัน");
+  const channels = ["ซ้าย (L)", "ขวา (R)"].map((name, i) => button(name, () => { side = i; rebuild(shown); mark() }));
   const mark = () => {
-    const wideOn = state.mode === "31";
     power.classList.toggle("on", state.on); power.textContent = state.on ? "EQ เปิด" : "EQ ปิด";
-    modes.forEach((b, i) => b.classList.toggle("on", (i === 1) === wideOn));
-    small.hidden = wideOn; big.hidden = !wideOn; link.hidden = !wideOn; link.classList.toggle("on", state.link);
+    link.classList.toggle("on", state.link);
+    channels.forEach((b, i) => { b.hidden = state.link; b.classList.toggle("on", i === side) });
     chips.forEach((b, i) => b.classList.toggle("on", state.preset === PRESETS[i][0])); mine.classList.toggle("on", state.preset === "ของฉัน");
     info[1].textContent = !state.on ? "EQ ปิด" : "EQ " + (state.preset || "กำหนดเอง");
-    info[2].textContent = wideOn ? "2×31 แถบ" : "10 แถบ";
+    info[2].textContent = state.link ? "31 แถบ" : "2×31 แถบ";
     info[3].textContent = state.rate + "×";
   };
   const eqPane = mk("div", { className: "xpl-pane" },
-    mk("div", { className: "xpl-row" }, power, ...modes, link), mk("div", { className: "xpl-row xpl-chips" }, ...chips, mine, store), small, big, mk("div", { className: "xpl-row" }, note));
+    mk("div", { className: "xpl-row xpl-eqbar" }, power, link, ...channels, fine, ...chips, mine, store), mk("div", { className: "xpl-row" }, note));
+  rebuild(10);
+  new ResizeObserver(() => { layout(); if (!raf && box?.isConnected) frame() }).observe(scroller);
   /* เอฟเฟกต์เสียง */
   const comp = button("บีบเสียงให้ดังสม่ำเสมอ", () => { state.comp = !state.comp; comp.classList.toggle("on", state.comp); apply() }); comp.classList.toggle("on", state.comp);
   const soundPane = mk("div", { className: "xpl-pane" },
@@ -283,17 +340,17 @@ function create() {
   const lightPane = mk("div", { className: "xpl-pane" },
     mk("div", { className: "xpl-row" }, ...choose(LIGHTS, "light")), mk("div", { className: "xpl-row" }, ...choose(THEMES, "theme")),
     mk("div", { className: "xpl-row" }, mk("small", { textContent: "แตะจอไฟเพื่อเล่นหรือหยุด" })));
-  const panes = [["eq", "EQ", eqPane], ["sound", "แต่งเสียง", soundPane], ["light", "เอฟเฟกต์ไฟ", lightPane]];
+  const panes = [["eq", "EQ + ไฟ", eqPane], ["sound", "แต่งเสียง", soundPane], ["light", "เอฟเฟกต์ไฟอื่น", lightPane]];
   const tabs = panes.map(([id, name]) => { const b = button(name, () => show(id)); b.setAttribute("role", "tab"); return b });
-  const show = id => { state.tab = id; keep(); panes.forEach(([key, , pane], i) => { pane.hidden = key !== id; tabs[i].setAttribute("aria-selected", key === id) }) };
+  const show = id => { state.tab = id; keep(); panes.forEach(([key, , pane], i) => { pane.hidden = key !== id; tabs[i].setAttribute("aria-selected", key === id) }); stage.hidden = id !== "light"; rack.hidden = id === "light"; if (box && !raf) frame() };
   const tabRow = mk("div", { className: "xpl-row" }, ...tabs); tabRow.setAttribute("role", "tablist");
   const controls = mk("div", { className: "xpl-controls" },
     mk("div", { className: "xpl-row xpl-seek" }, now, seek, length),
     mk("div", { className: "xpl-row xpl-transport" }, loop, skip(-10, "back", "ถอย 10 วินาที"), face, skip(10, "ahead", "ไปหน้า 10 วินาที"), speed, wide));
-  box = mk("div", { className: "xpl" }, head, stage, controls, tabRow, ...panes.map(p => p[2]), audio);
+  box = mk("div", { className: "xpl" }, head, strip, rack, stage, controls, mk("div", { className: "xpl-foot" }, tabRow, ...panes.map(p => p[2])), audio);
   /* ลากแถบปรับต้องไม่กลายเป็นการปัดเปลี่ยนเพลง (ปัดบนจอไฟยังเปลี่ยนเพลงได้) */
-  for (const e of [head, controls, tabRow, eqPane, soundPane, lightPane]) e.addEventListener("pointerdown", ev => ev.stopPropagation());
-  ui = { canvas, title, now, length, seek, face, stage, format: info[0] };
+  for (const e of [head, strip, rack, controls, tabRow, eqPane, soundPane, lightPane]) e.addEventListener("pointerdown", ev => ev.stopPropagation());
+  ui = { canvas, title, now, length, seek, face, stage, format: info[0], rack, inner, leds, meters, cols: () => cols };
   mark(); show(state.tab); sync();
   return box;
 }
@@ -337,23 +394,75 @@ function listen() {
   if (!playing) wave.fill(128);
   return energy / 64;
 }
+const fineData = new Uint8Array(4096), peakData = new Float32Array(1024), meter = [{ level: 0, clip: 0 }, { level: 0, clip: 0 }];
+function sized(cv) {
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (!W || !H) return null;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr) }
+  const x = cv.getContext("2d"); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
+  return { x, W, H };
+}
+/* วาดแท่งไฟ LED หลังปุ่มแต่ละปุ่ม ตามความแรงของย่านความถี่ที่ปุ่มนั้นคุม */
+function lamps() {
+  const cv = sized(ui.leds), playing = !audio.paused && graph, lit = state.light !== "off", cols = ui.cols();
+  let busy = false;
+  if (playing) graph.fine.getByteFrequencyData(fineData);
+  if (cv) {
+    const bin = playing ? context().sampleRate / graph.fine.fftSize : 1;
+    cols.forEach((col, i) => {
+      let v = 0;
+      if (playing) for (let k = Math.max(1, Math.floor(col.lo / bin)), z = Math.min(fineData.length - 1, Math.ceil(col.hi / bin)); k <= z; k++) v = Math.max(v, fineData[k] / 255);
+      col.level += (v - col.level) * (v > col.level ? .55 : .14);
+      col.peak = Math.max(col.level, col.peak - .008);
+      if (col.level > .01) busy = true;
+      if (!lit) return;
+      const track = col.track, w = Math.max(5, Math.min(20, col.offsetWidth * .62)), left = col.offsetLeft + (col.offsetWidth - w) / 2, top = col.offsetTop + track.offsetTop + 3, height = track.offsetHeight - 6;
+      const rows = Math.max(1, Math.floor(height / 6)), on = Math.round(col.level * rows), t = cols.length > 1 ? i / (cols.length - 1) : 0;
+      cv.x.fillStyle = "#ffffff0d";
+      for (let r = on; r < rows; r++) cv.x.fillRect(left, top + height - (r + 1) * 6, w, 4);
+      for (let r = 0; r < on; r++) { cv.x.fillStyle = hue(state.theme === "gold" ? r / rows : t, 46 + r / rows * 30, .88); cv.x.fillRect(left, top + height - (r + 1) * 6, w, 4) }
+      if (col.peak > .02) { cv.x.fillStyle = "#fff3d6"; cv.x.fillRect(left, top + height - Math.max(1, Math.round(col.peak * rows)) * 6 - 1, w, 2) }
+    });
+    if (!graph && !audio.paused) { cv.x.fillStyle = "#c9b18a"; cv.x.font = "12px sans-serif"; cv.x.textAlign = "center"; cv.x.fillText(window.T ? window.T("แตะหน้าจอ 1 ครั้งเพื่อเปิดไฟและ EQ") : "แตะหน้าจอ 1 ครั้งเพื่อเปิดไฟและ EQ", cv.W / 2, cv.H / 2) }
+  }
+  const m = sized(ui.meters);
+  meter.forEach((side, ch) => {
+    let top = 0;
+    if (playing) { graph.meters[ch].getFloatTimeDomainData(peakData); for (const v of peakData) top = Math.max(top, Math.abs(v)) }
+    if (top >= .999) side.clip = performance.now() + 1200;
+    const level = top ? clamp((20 * Math.log10(top) + 48) / 48, 0, 1) : 0;
+    side.level = Math.max(level, side.level - .025);
+    if (side.level > .01) busy = true;
+    if (!m) return;
+    const w = m.W / 2 - 3, left = ch * (w + 4) + 1, base = m.H - 16, rows = Math.max(1, Math.floor((base - 14) / 6)), on = Math.round(side.level * rows);
+    for (let r = 0; r < rows; r++) { const t = r / rows; m.x.fillStyle = r < on ? (t > .9 ? "#e5484d" : t > .72 ? "#ffcf4a" : "#3fc47e") : "#ffffff0d"; m.x.fillRect(left, base - (r + 1) * 6, w, 4) }
+    m.x.font = "bold 10px sans-serif"; m.x.textAlign = "center"; m.x.fillStyle = "#ffe0a8"; m.x.fillText(ch ? "R" : "L", left + w / 2, m.H - 4);
+    if (side.clip > performance.now()) { m.x.fillStyle = "#e5484d"; m.x.fillRect(left, 2, w, 8) }
+  });
+  return busy;
+}
 function frame(time = 0) {
+  cancelAnimationFrame(raf);
   raf = 0;
   if (!box?.isConnected) return;
   const cv = ui.canvas, W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+  const energy = listen(), bass = (levels[2] + levels[6] + levels[10]) / 3;
+  glow += (bass - glow) * .2;
+  for (const el of [ui.stage, ui.rack]) {
+    el.style.setProperty("--glow", state.light === "off" ? "0px" : Math.round(glow * 30) + "px");
+    el.style.setProperty("--glow-color", hue(.5, 55, glow * .7));
+  }
+  const busy = ui.rack.hidden ? false : lamps();
   if (W && H) {
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr) }
-    const x = cv.getContext("2d"), energy = listen(), bass = (levels[2] + levels[6] + levels[10]) / 3;
-    glow += (bass - glow) * .2;
+    const x = cv.getContext("2d");
     x.setTransform(dpr, 0, 0, dpr, 0, 0); x.globalCompositeOperation = "source-over";
     x.clearRect(0, 0, W, H);
-    ui.stage.style.setProperty("--glow", state.light === "off" ? "0px" : Math.round(glow * 30) + "px");
-    ui.stage.style.setProperty("--glow-color", hue(.5, 55, glow * .7));
     draw[state.light]?.(x, W, H, time / 1000, energy, bass);
     if (!graph && !audio.paused) { x.fillStyle = "#c9b18a"; x.font = "12px sans-serif"; x.textAlign = "center"; x.fillText(window.T ? window.T("แตะหน้าจอ 1 ครั้งเพื่อเปิดไฟและ EQ") : "แตะหน้าจอ 1 ครั้งเพื่อเปิดไฟและ EQ", W / 2, H - 10) }
   }
   /* หยุดเพลงแล้ววาดต่อจนแสงจางหมด */
-  if (!audio.paused || levels.some(v => v > .01)) raf = requestAnimationFrame(frame);
+  if (!audio.paused || busy || levels.some(v => v > .01)) raf = requestAnimationFrame(frame);
 }
 const draw = {
   /* แท่งไฟ LED เป็นช่อง ๆ พร้อมจุดค้างยอดและเงาสะท้อน */

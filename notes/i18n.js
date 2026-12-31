@@ -2687,7 +2687,13 @@
     ["วิเคราะห์แยกคลิป","Clips analyzed separately:"],
     ["ซ้ายขวาเหลื่อมเวลา","left and right out of time"],
     ["ความดังเฉลี่ย","Loudness"],
-    ["พรีเซ็ตที่","Preset"]
+    ["พรีเซ็ตที่","Preset"],
+    ["EQ + ไฟ","EQ + lights"],
+    ["เอฟเฟกต์ไฟอื่น","Other light effects"],
+    ["ละเอียด 31","All 31 bands"],
+    ["31 แถบ","31 bands"],
+    ["ซ้าย (L)","Left (L)"],
+    ["ขวา (R)","Right (R)"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
