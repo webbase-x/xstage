@@ -1311,13 +1311,16 @@ async function capture_(s) {
   const mic = on => window.micMode?.(on);
   try { mic(true); stream = await XMic.open() } catch (e) { mic(false); return say("เปิดไมโครโฟนไม่ได้") }
   if (S !== s) { stream.getTracks().forEach(t => t.stop()); return mic(false) }
+  /* เครื่องอัดเริ่มไม่ได้หลังเปิดไมค์แล้ว: ปิดไมค์และคืนสถานะ เพื่อให้กดเริ่มใหม่ได้ */
+  let rec = null, log = null, listen = null, unwatch = null, wake = null;
+  const at = s.cursor, started = Date.now();
+  try {
   const c = context(); c.resume();
   /* ทยอยเก็บลงเครื่องระหว่างอัด ปิดแอปกลางคันยังกู้คืนได้ */
-  const rec = new MediaRecorder(stream), log = XJournal.start({ kind: "studio" }), at = s.cursor, started = Date.now();
-  let listen = null;
+  rec = new MediaRecorder(stream); log = XJournal.start({ kind: "studio" });
   if (s.monitor) { const src = c.createMediaStreamSource(stream), fx = chain(c, s.fx); src.connect(fx.input); listen = () => { src.disconnect(); fx.off() } }
   rec.ondataavailable = e => { log.add(e.data) };
-  const unwatch = XMic.watch(stream, () => { if (s.rec === rec) { if (rec.state !== "inactive") rec.stop(); say("ไมโครโฟนหลุดระหว่างอัด เก็บส่วนที่อัดได้ไว้แล้ว") } }), wake = XMic.awake();
+  unwatch = XMic.watch(stream, () => { if (s.rec === rec) { if (rec.state !== "inactive") rec.stop(); say("ไมโครโฟนหลุดระหว่างอัด เก็บส่วนที่อัดได้ไว้แล้ว") } }); wake = XMic.awake();
   rec.onstop = async () => {
     unwatch(); wake();
     listen?.(); stream.getTracks().forEach(t => t.stop()); mic(false); clearInterval(clockTick);
@@ -1338,7 +1341,15 @@ async function capture_(s) {
   };
   /* เล่นแทร็กอื่นประกอบตั้งแต่จุดที่เริ่มอัด */
   if (at < total() - .1 && s.tracks.some(t => t.clips.length)) play(at);
-  rec.start(1000); s.rec = rec; recFace(true);
+  rec.start(1000);
+  } catch (e) {
+    console.warn(e);
+    if (rec) rec.ondataavailable = rec.onstop = null;
+    listen?.(); unwatch?.(); wake?.(); log?.drop(); stopPlay();
+    stream.getTracks().forEach(t => t.stop()); mic(false);
+    return say("เริ่มบันทึกเสียงไม่ได้ ลองอีกครั้ง");
+  }
+  s.rec = rec; recFace(true);
   const clockTick = setInterval(() => { if (S === s) s.status.textContent = "กำลังอัด " + clock((Date.now() - started) / 1000) + (s.monitor ? " · ใช้หูฟังเพื่อกันเสียงหอน" : "") }, 200);
 }
 /* ---------- แยกเสียง (ร้อง กลอง เบส อื่น ๆ) ---------- */

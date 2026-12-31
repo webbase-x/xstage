@@ -1135,6 +1135,7 @@ async function teleOpen(s, facing) {
     if (rec) { if (rec.state !== "inactive") rec.stop(); return }
     s.script = script.value;
     const m = mime(), chunks = [];
+    try {
     rec = new MediaRecorder(stream, m ? { mimeType: m } : {});
     rec.ondataavailable = e => e.data.size && chunks.push(e.data);
     rec.onstop = async () => {
@@ -1143,6 +1144,10 @@ async function teleOpen(s, facing) {
       await addClips([new File(chunks, "อัดวิดีโอ " + time(total()).replace(/[:.]/g, "") + (type.includes("mp4") ? ".mp4" : ".webm"), { type })], true);
     };
     rec.start(500);
+    } catch (e) {
+      console.warn(e); if (rec) rec.ondataavailable = rec.onstop = null; rec = null; close_();
+      return say("เริ่มอัดวิดีโอไม่ได้ ลองอีกครั้ง");
+    }
     go.textContent = "■ หยุดและใส่ในคลิป"; go.setAttribute("aria-label", "หยุดอัดวิดีโอ"); go.classList.add("rec");
     if (script.value.trim()) {
       roll.textContent = script.value; roll.hidden = false; script.hidden = true;
@@ -1333,10 +1338,13 @@ async function dubStart(s) {
   let stream;
   try { mic(true); stream = await XMic.open() } catch (e) { mic(false); return say("เปิดไมโครโฟนไม่ได้") }
   if (S !== s) { stream.getTracks().forEach(t => t.stop()); return mic(false) }
-  const rec = new MediaRecorder(stream), log = XJournal.start({ kind: "dub" }), start = S.T >= total() - .2 ? 0 : S.T;
-  s.voice = rec; S.T = start;
+  const start = S.T >= total() - .2 ? 0 : S.T;
+  let rec = null, log = null, unwatch = null, wake = null;
+  /* เครื่องอัดเริ่มไม่ได้หลังเปิดไมค์แล้ว: ปิดไมค์และคืนสถานะ เพื่อให้กดเริ่มใหม่ได้ */
+  try {
+  rec = new MediaRecorder(stream); log = XJournal.start({ kind: "dub" });
   rec.ondataavailable = e => { log.add(e.data) };
-  const unwatch = XMic.watch(stream, () => { if (s.voice === rec) { voiceStop(); say("ไมโครโฟนหลุดระหว่างอัด เก็บส่วนที่อัดได้ไว้แล้ว") } }), wake = XMic.awake();
+  unwatch = XMic.watch(stream, () => { if (s.voice === rec) { voiceStop(); say("ไมโครโฟนหลุดระหว่างอัด เก็บส่วนที่อัดได้ไว้แล้ว") } }); wake = XMic.awake();
   rec.onstop = async () => {
     unwatch(); wake();
     stream.getTracks().forEach(t => t.stop()); mic(false);
@@ -1352,6 +1360,12 @@ async function dubStart(s) {
     } catch (e) { console.warn(e); log.keep(); say("บันทึกเสียงพากย์ไม่สำเร็จ") }
   };
   rec.start(1000);
+  } catch (e) {
+    console.warn(e); if (rec) rec.ondataavailable = rec.onstop = null;
+    unwatch?.(); wake?.(); log?.drop(); stream.getTracks().forEach(t => t.stop()); mic(false);
+    return say("เริ่มบันทึกเสียงไม่ได้ ลองอีกครั้ง");
+  }
+  s.voice = rec; S.T = start;
   const stop = btn("■ หยุดพากย์", "หยุดพากย์", voiceStop, "on");
   stop.style.cssText = "background:#e5484d;font-weight:700";
   S.panelBox.hidden = false; S.panel = null; S.panelBox.replaceChildren(mk("div", { className: "vchips" }, stop)); S.tools.replaceChildren();

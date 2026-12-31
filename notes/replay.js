@@ -104,14 +104,23 @@ async function begin() {
     data: { id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), doc, name: "บันทึกครั้งที่ " + n, t: Date.now(), mt: Date.now(), dur: 0, type: "", events: [], imgs: [], marks: [], live: true } };
   rec.ondataavailable = e => { if (!e.data.size) return; if (e.data.type) j.data.type = e.data.type; j.pending.set(j.n++, e.data); j.writes = j.writes.then(() => writeChunks(j)).then(ok => chunkState(j, ok)).catch(console.warn) };
   rec.onerror = () => job === j && stop("การบันทึกเสียงหยุดลง บันทึกส่วนที่อัดได้ไว้แล้ว");
-  const unwatch = XMic.watch(stream, () => job === j && stop("ไมโครโฟนถูกตัด บันทึกส่วนที่อัดได้ไว้แล้ว")), wake = XMic.awake();
-  j.end = () => { unwatch(); wake() };
-  if (stream.fallback) toast("ไม่พบไมค์ที่เลือก ใช้ไมค์หลักแทน");
-  rec.start(2000);
-  j.data.type = rec.mimeType || "audio/webm";
-  capture(true);
-  j.tick = setInterval(() => capture(), 120);
-  drawRec();
+  /* เครื่องอัดเริ่มไม่ได้หลังเปิดไมค์แล้ว: ปิดไมค์และคืนสถานะ เพื่อให้กดเริ่มใหม่ได้ */
+  try {
+    const unwatch = XMic.watch(stream, () => job === j && stop("ไมโครโฟนถูกตัด บันทึกส่วนที่อัดได้ไว้แล้ว")), wake = XMic.awake();
+    j.end = () => { unwatch(); wake() };
+    rec.start(2000);
+    j.data.type = rec.mimeType || "audio/webm";
+    capture(true);
+    j.tick = setInterval(() => capture(), 120);
+    if (stream.fallback) toast("ไม่พบไมค์ที่เลือก ใช้ไมค์หลักแทน");
+    drawRec();
+  } catch (e) {
+    console.warn(e);
+    job = null; clearInterval(j.tick); j.end?.(); rec.ondataavailable = rec.onerror = null;
+    try { if (rec.state !== "inactive") rec.stop() } catch (x) {}
+    stream.getTracks().forEach(t => t.stop()); micMode(false);
+    return walert("เริ่มบันทึกเสียงไม่ได้ ลองอีกครั้ง");
+  }
   await recPut(j.data).catch(() => chunkState(j, false));
 }
 const now = j => (j.base + (j.paused ? 0 : performance.now() - j.from)) / 1000;

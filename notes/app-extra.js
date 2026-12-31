@@ -1096,7 +1096,12 @@ const put = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : l
 let me = get(YKEY) || {}, client = null, wait = null, note = "";
 const keep = () => put(YKEY, me);
 const token = () => { const t = get(YTOK); return t && t.until > Date.now() ? t.t : "" };
-const setToken = (t, secs) => put(YTOK, { t, until: Date.now() + (secs - 60) * 1000 });
+/* ทุกแท็บใช้โทเคนร่วมกัน จึงติดรหัส k ให้โทเคน และจำว่าชื่อที่อ่านได้เป็นของรหัสไหน */
+const setToken = (t, secs) => put(YTOK, { t, until: Date.now() + (secs - 60) * 1000, k: Math.random().toString(36).slice(2, 10) });
+const account = () => { const t = get(YTOK); return (t && t.k) || "" };
+const SWITCHED = "บัญชี YouTube เปลี่ยนแล้ว เลือกรายการใหม่อีกครั้ง";
+/* อ่านค่าล่าสุดที่แท็บอื่นอาจเปลี่ยนไว้ */
+const sync = () => { me = get(YKEY) || {} };
 
 const style = document.createElement("style");
 style.textContent = `
@@ -1116,19 +1121,22 @@ const btn = (text, fn, cls = "") => el("button", { type: "button", textContent: 
 const user = (tag, text, p = {}) => { const e = el(tag, { ...p, textContent: text }); e.setAttribute("data-noi18n", ""); return e };
 
 async function call(path, q) {
-  const r = await fetch(API + path + "?" + new URLSearchParams(q), { cache: "no-store", headers: { Authorization: "Bearer " + token() } });
-  if (r.ok) return r.json();
+  const used = token();
+  const r = await fetch(API + path + "?" + new URLSearchParams(q), { cache: "no-store", headers: { Authorization: "Bearer " + used } });
+  /* สลับบัญชีระหว่างรอ: ทิ้งผลของบัญชีเดิม */
+  if (token() && token() !== used) throw new Error(SWITCHED);
+  if (r.ok) { const data = await r.json(); if (token() !== used) throw new Error(SWITCHED); return data }
   let why = ""; try { why = (await r.json()).error.message } catch (e) {}
-  if (r.status === 401) { put(YTOK, null); throw new Error("หมดเวลาเชื่อมต่อ แตะเชื่อมต่อบัญชีอีกครั้ง") }
+  if (r.status === 401) { if (get(YTOK)?.t === used) put(YTOK, null); throw new Error("หมดเวลาเชื่อมต่อ แตะเชื่อมต่อบัญชีอีกครั้ง") }
   if (/has not been used|is disabled|accessNotConfigured/i.test(why)) throw new Error("ยังไม่ได้เปิด YouTube Data API v3 ในโปรเจกต์ Google ของแอป");
   throw new Error("YouTube ตอบ " + r.status + " " + why.slice(0, 120));
 }
 /* โทเคนใหม่อาจเป็นคนละบัญชี จึงไม่แสดงชื่อเดิมคู่กับรายการของบัญชีใหม่ */
 function signedIn(t, secs) { setToken(t, secs); me = { mode: me.mode, on: true }; keep(); draw(); return profile() }
 async function profile() {
-  const t = token(), c = (await call("channels", { part: "snippet", mine: "true" })).items?.[0];
+  const t = token(), k = account(), c = (await call("channels", { part: "snippet", mine: "true" })).items?.[0];
   if (t !== token()) return;
-  me.name = c ? c.snippet.title : ""; me.pic = c ? c.snippet.thumbnails?.default?.url || "" : ""; me.on = true; keep();
+  sync(); me.k = k; me.name = c ? c.snippet.title : ""; me.pic = c ? c.snippet.thumbnails?.default?.url || "" : ""; me.on = true; keep();
 }
 /* ต้องเรียกจากการแตะโดยตรง: iPad/iPhone พาไปหน้าล็อกอินทั้งหน้า ที่อื่นใช้หน้าต่างของ Google */
 function connect(same) {
@@ -1147,7 +1155,7 @@ function connect(same) {
     .then(r => signedIn(r.access_token, +r.expires_in)).then(draw).catch(fail);
 }
 const fail = e => { note = e.message || String(e); draw() };
-function signOut() { put(YTOK, null); me = { mode: me.mode }; keep(); note = ""; draw() }
+function signOut() { put(YTOK, null); sync(); me = { mode: me.mode }; keep(); note = ""; draw() }
 
 /* เปิดวิดีโอตามโหมดที่จำไว้ */
 function play(url) {
@@ -1158,8 +1166,10 @@ const thumb = s => s.thumbnails?.default?.url || "";
 function row_(s, fn) { const b = btn("", fn); if (thumb(s)) b.append(el("img", { src: thumb(s), alt: "" })); b.append(user("span", s.title)); return b }
 function listInto(box, load) {
   const list = el("div", { className: "ylist" }); box.replaceChildren(list);
-  const more = btn("ดูเพิ่มเติม", () => next(more.page));
+  const more = btn("ดูเพิ่มเติม", () => next(more.page)), owner = account();
   const next = async page => {
+    /* รายการนี้เปิดไว้ด้วยบัญชีอื่น ห้ามดึงต่อด้วยบัญชีใหม่ */
+    if (account() !== owner) { sync(); note = SWITCHED; return draw() }
     more.remove(); const wait_ = el("p", { textContent: "กำลังโหลด…" }); list.append(wait_);
     try { const j = await load(page); wait_.remove(); j.rows.forEach(r => list.append(r)); if (!list.children.length) list.append(el("p", { textContent: "ไม่มีรายการ" })); if (j.next) { more.page = j.next; list.append(more) } }
     catch (e) { wait_.remove(); list.append(el("p", { className: "yerr", textContent: e.message })) }
@@ -1180,9 +1190,9 @@ function draw() {
   dlg.classList.add("hasx");
   parts[0].lastChild.setAttribute("aria-label", "ปิด");
   if (note) parts.push(el("p", { className: "yerr", textContent: note }));
-  const linked = !!token();
+  const linked = !!token(), mine = !linked || (me.k || "") === account();
   const who = el("div", { className: "yme" });
-  if (me.on) { if (me.pic) who.append(el("img", { src: me.pic, alt: "" })); who.append(me.name ? user("b", me.name) : el("b", { textContent: me.name === undefined ? "ยังอ่านชื่อบัญชีไม่ได้" : "บัญชีนี้ยังไม่มีช่อง YouTube" })) }
+  if (me.on) { if (mine && me.pic) who.append(el("img", { src: me.pic, alt: "" })); who.append(mine && me.name ? user("b", me.name) : el("b", { textContent: !mine || me.name === undefined ? "ยังอ่านชื่อบัญชีไม่ได้" : "บัญชีนี้ยังไม่มีช่อง YouTube" })) }
   else who.append(el("span", { textContent: "ยังไม่ได้เชื่อมต่อบัญชี" }));
   const actions = el("div", { className: "yrow" });
   if (SY.email) actions.append(btn("ใช้บัญชีเดียวกับ Notes", () => connect(true), linked ? "" : "primary"));
@@ -1199,7 +1209,7 @@ function draw() {
     }
   };
   for (const [v, t] of [["notes", "Notes"], ["app", "YouTube"]]) {
-    const b = btn(t, () => { me.mode = v; keep(); selectMode() });
+    const b = btn(t, () => { sync(); me.mode = v; keep(); selectMode() });
     b.value = v; mode.append(b);
   }
   selectMode();
@@ -1214,12 +1224,14 @@ function draw() {
 }
 function show() {
   if (APP) return SiteLinks.settings("https://www.youtube.com/");
-  note = "";
+  note = ""; sync();
   if (!dlg.open) dlg.showModal();
   if (!REDIR) gsi().catch(() => {});
   draw();
 }
 window.XYoutube = { open: show };
+/* แท็บอื่นสลับบัญชี ออกจากระบบ หรืออ่านชื่อได้แล้ว: วาดใหม่ทั้งหมด รายการเดิมจะถูกล้าง */
+addEventListener("storage", e => { if (e.key !== YKEY && e.key !== YTOK && e.key !== null) return; sync(); note = ""; if (dlg.open) draw() });
 draw();
 const open_ = btn("YouTube / เลือกบัญชี", () => { $("#more").hidden = true; show() }); open_.id = "ytmenu";
 $("#more").insertBefore(open_, $("#save"));

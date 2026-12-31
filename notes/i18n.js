@@ -2720,7 +2720,9 @@
     ["ปิดจับเวลา","Close timer"],
     ["หมดเวลา","Time's up"],
     ["จับเวลาต่อ","Resume timer"],
-    ["ใช้บ่อยในห้องเรียน","Classroom favorites"]
+    ["ใช้บ่อยในห้องเรียน","Classroom favorites"],
+    ["เริ่มอัดวิดีโอไม่ได้ ลองอีกครั้ง","Couldn't start video recording. Try again."],
+    ["บัญชี YouTube เปลี่ยนแล้ว เลือกรายการใหม่อีกครั้ง","The YouTube account changed. Choose your list again."]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
