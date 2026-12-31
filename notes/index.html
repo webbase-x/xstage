@@ -792,7 +792,7 @@ body.indoc #stzoom{display:block;width:120px}body.indoc #zout,body.indoc #zin{di
 <dialog id="trash"><h3>ถังขยะ</h3><p><small>รายการอยู่ในเครื่องนี้จนกว่าจะลบถาวร และไม่รวมในไฟล์สำรอง</small></p><p id="trashnone">ถังขยะว่าง</p><ul id="trashlist"></ul>
   <div class="row"><button type="button" id="trashall" class="primary">กู้คืนทั้งหมด</button><button type="button" id="trashempty" class="erase">ล้างถังขยะ</button></div></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><small class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</small><p>รุ่น 3.108.0</p>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><small class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</small><p>รุ่น 3.108.0</p><small id="offline" hidden>✓ พร้อมใช้งานแบบออฟไลน์</small>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button class="primary">ปิด</button></div></form></dialog>
@@ -3341,6 +3341,10 @@ function trashDraw(){const items=N.trash||[];
     return el("li",{},pic,el("div",{},name,el("small",{textContent:libraryDate.format(t.at)})),
       el("button",{type:"button",textContent:"กู้คืน",onclick:()=>{trashRestore(t);trashDraw();libRender()}}),
       el("button",{type:"button",className:"erase",textContent:"ลบถาวร",onclick:async()=>{if(!confirm("ลบ \""+t.x.name+"\" ถาวร? กู้คืนไม่ได้อีก"))return;await trashErase([t]);trashDraw()}}))}))}
+/* ใช้งานเว็บแบบออฟไลน์: เฉพาะเมื่อเปิดผ่านเว็บ (แอป Windows มีไฟล์ในเครื่องอยู่แล้ว) */
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))addEventListener("load",()=>{
+  const v=($("#about p").textContent.match(/\d+\.\d+\.\d+/)||[""])[0];
+  navigator.serviceWorker.register("sw.js?v="+v).then(()=>navigator.serviceWorker.ready).then(()=>$("#offline").hidden=false).catch(e=>console.warn(e))});
 $("#mtrash").onclick=()=>{trashDraw();$("#trash").showModal()};
 $("#trashall").onclick=()=>{for(const t of [...(N.trash||[])].reverse())trashRestore(t);trashDraw();libRender()};
 $("#trashempty").onclick=async()=>{const list=[...(N.trash||[])];if(!list.length||!confirm("ลบ "+list.length+" รายการในถังขยะถาวร? กู้คืนไม่ได้อีก"))return;await trashErase(list);trashDraw()};
