@@ -20,22 +20,47 @@ document.head.append(mk("style", { textContent: `
 #xaudio .xform small{flex:1 1 100%;color:#66728c}
 #xaudio .xrpane select{align-self:center;margin:0 2px}
 #xaudio .xswatch{width:30px;min-width:30px;height:30px;min-height:30px;padding:0;border-radius:50%;margin:0 2px;align-self:center}
-#xaudio .xatransport{flex:none;display:flex;gap:6px;align-items:center;padding:5px 8px;background:#fff;border-bottom:1px solid #d5dbea}
-#xaudio .xatransport button{padding:6px 10px;white-space:nowrap}
-#xaudio .xatransport .xatime{margin-left:auto;font-variant-numeric:tabular-nums;color:#66728c;font-size:.85rem;text-align:right}
-#xaudio .xameter{height:4px;background:#e3e8f2;border-radius:2px;overflow:hidden}
-#xaudio .xameter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2fb36f 0 70%,#ffb020 85%,#e5484d)}
-#xaudio .xameter i{background-size:var(--w,300px) 100%}
+#xaudio .xatransport{flex:none;display:flex;gap:4px;align-items:center;padding:4px 6px;background:#232c55;color:#fff;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+#xaudio .xatransport button{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:38px;padding:0 7px;background:#353f6e;border-color:#4a558a;color:#fff}
+#xaudio .xatransport button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#xaudio .xatransport button.go{background:#2f9e63;border-color:#2f9e63}
+#xaudio .xatransport button.on{background:#4353e0;border-color:#8b97ff}
+#xaudio .xatransport button.rec{background:#e5484d;border-color:#e5484d}
+#xaudio .xatransport .xadot svg{fill:#ff6b70;stroke:#ff6b70}
+#xaudio .xatransport .rec svg{fill:#fff;stroke:#fff}
+#xaudio .xasep{flex:none;width:1px;align-self:stretch;background:#4a558a;margin:3px 3px}
+#xaudio .xatime{flex:none;min-width:88px;padding:1px 8px;background:#10142a;border-radius:6px;text-align:center;font-variant-numeric:tabular-nums}
+#xaudio .xatime b{display:block;font-size:1.05rem}
+#xaudio .xatime small{display:block;color:#9aa6cc;font-size:.68rem}
+#xaudio .xatransport label{flex:none;display:flex;align-items:center;gap:4px;font-size:.8rem}
+#xaudio .xamaster{flex:none;width:120px;display:flex;flex-direction:column;justify-content:center}
+#xaudio .xamaster input{margin:0;height:24px}
+#xaudio .xameter{height:4px;background:#10142a;border-radius:2px;overflow:hidden}
+#xaudio .xameter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2fb36f,#ffb020 80%,#e5484d)}
 #xaudio [role=status]:not(:empty){flex:none;padding:5px 12px;background:#fff3d6}
-#xaudio .xaruler{flex:none;padding:0 18px;background:#f3f5fa;border-bottom:1px solid #d5dbea}
-#xaudio .xaruler canvas{height:28px;background:transparent;touch-action:none;cursor:pointer}
-#xaudio .xaruler input{display:block;height:20px;margin:0}
-#xaudio .xaruler input[hidden]{display:none}
-#xaudio .xbody{flex:1;min-height:0;overflow:auto;padding:0 8px calc(16px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
-#xaudio .xatrack{background:#fff;border:2px solid #e3e8f2;border-radius:10px;padding:8px;margin:8px 0;box-shadow:0 1px 4px #161c3a14}
-#xaudio .xatrack .row{display:flex;gap:6px;align-items:center;margin:4px 0}
-#xaudio .xatrack.on{border-color:#4353e0}
-#xaudio canvas{width:100%;display:block;touch-action:pan-y;background:#f3f5fa;border-radius:4px;-webkit-user-select:none;user-select:none}
+#xaudio .xatimeline{flex:1;min-height:0;display:flex;flex-direction:column;background:#1b2036;--panel:124px}
+#xaudio .xaruler{flex:none;display:flex;background:#262d4f;border-bottom:1px solid #10142a}
+#xaudio .xaruler button{flex:none;width:var(--panel);min-height:30px;padding:0;border:0;border-right:1px solid #10142a;border-radius:0;background:#2b3359;color:#fff;font-size:.85rem}
+#xaudio .xaruler canvas{width:auto;height:30px;background:transparent;border-radius:0;touch-action:none;cursor:pointer}
+#xaudio .xascroll{flex:none;padding:0 8px 0 var(--panel);background:#262d4f}
+#xaudio .xascroll input{display:block;height:22px;margin:0}
+#xaudio .xascroll[hidden],#xaudio .xascroll:has(input[hidden]){display:none}
+#xaudio .xbody{flex:1;min-height:0;overflow:auto;padding-bottom:env(safe-area-inset-bottom);-webkit-overflow-scrolling:touch}
+#xaudio .xatrack{display:flex;border-bottom:2px solid #10142a}
+#xaudio .xapanel{flex:none;width:var(--panel);box-sizing:border-box;display:flex;gap:4px;padding:3px 3px 3px 6px;background:#2b3359;color:#fff;border-right:1px solid #10142a;overflow:hidden}
+#xaudio .xatrack.on .xapanel{background:#3b4578;box-shadow:inset 3px 0 0 #ffb020}
+#xaudio .xactl{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between}
+#xaudio .xapanel .row{display:flex;flex-wrap:nowrap;gap:3px;align-items:center;margin:0}
+#xaudio .xapanel button{min-width:26px;min-height:26px;height:26px;padding:0 5px;font-size:.75rem;background:#4a5388;border-color:transparent;color:#fff;border-radius:5px}
+#xaudio .xapanel button.on{background:#ffb020;color:#1b2036}
+#xaudio .xapanel input[type=range]{height:18px;margin:0;min-width:0}
+#xaudio .xapanel .pan{accent-color:#9aa6cc}
+#xaudio .xapanel .nm{font-size:.8rem}
+#xaudio .xapanel .xameter{width:5px;height:auto;flex:none;display:flex;align-items:flex-end}
+#xaudio .xapanel .xameter i{width:100%;height:0;background:linear-gradient(0deg,#2fb36f,#ffb020 80%,#e5484d)}
+#xaudio .xalane{flex:1;min-width:0}
+#xaudio canvas{width:100%;display:block;touch-action:pan-y;background:#1f2540;-webkit-user-select:none;user-select:none}
+@media(min-width:700px){#xaudio .xatimeline{--panel:210px}#xaudio .xapanel button{font-size:.82rem}}
 #xaudio label.sl{flex:1 1 280px;display:grid;grid-template-columns:72px 1fr 52px;align-items:center;gap:8px;margin:2px 0;white-space:nowrap}
 #xaudio input[type=range]{width:100%;accent-color:#4353e0}
 #xaudio .nm{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -44,8 +69,8 @@ document.head.append(mk("style", { textContent: `
 #xaudio .xamodal .top{display:flex;align-items:center;gap:8px}
 #xaudio .xamodal .top b{flex:1}
 #xaudio .xamodal .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
-#xaudio .xamodal canvas{height:240px;touch-action:none}
-@media(max-height:500px){#xaudio .xform{max-height:40vh;padding:4px 10px;gap:4px 10px}#xaudio .xform .row{flex:0 1 auto}#xaudio .xform small{display:none}#xaudio .xform button,#xaudio .xform select,#xaudio .xform input[type=text]{min-height:32px;padding:4px 10px}#xaudio .xform input[type=text]{width:150px}#xaudio .xatransport{padding:3px 10px}#xaudio .xatransport button{min-height:32px;padding:3px 10px}}
+#xaudio .xamodal canvas{height:240px;touch-action:none;background:#f3f5fa}
+@media(max-height:500px){#xaudio .xform{max-height:40vh;padding:4px 10px;gap:4px 10px}#xaudio .xform .row{flex:0 1 auto}#xaudio .xform small{display:none}#xaudio .xform button,#xaudio .xform select,#xaudio .xform input[type=text]{min-height:32px;padding:4px 10px}#xaudio .xform input[type=text]{width:150px}#xaudio .xatransport{padding:2px 6px}#xaudio .xatransport button{min-height:32px}}
 ` }));
 const RATES = [44100, 48000, 22050];
 let S = null, ac = null, seq = 0, board = null; /* board = คลิปที่คัดลอกไว้ */
@@ -111,7 +136,41 @@ function stretch(data, factor, rate) {
    env คือจุดปรับความดังเฉพาะที่ [ตำแหน่งตัวอย่าง, ค่าความดัง] */
 const newClip = (data, rate, at = 0) => ({ id: "c" + ++seq, data, rate, a: 0, z: data[0].length, at, env: [], color: "", group: "", speed: 1, orig: null, rev: 0 });
 const again = (c, p = {}) => ({ ...c, env: c.env.map(x => x.slice()), id: "c" + ++seq, ...p });
-const newTrack = (name, clips = [], p = {}) => ({ id: "t" + ++seq, name, clips, gain: 1, mute: false, solo: false, level: 0, ...p });
+const newTrack = (name, clips = [], p = {}) => ({ id: "t" + ++seq, name, clips, gain: 1, pan: 0, mute: false, solo: false, level: 0, color: "", fx: noFx(), ...p });
+const noFx = () => ({ low: 0, mid: 0, high: 0, cut: false, echo: 0 });
+const hasFx = f => !!f && !!(f.low || f.mid || f.high || f.cut || f.echo);
+/* เอฟเฟกต์ต่อแทร็ก (ตัดเสียงหึ่ง EQ สะท้อน) คำนวณเองทีละช่วง ใช้ชุดเดียวกันตอนเล่นและตอนส่งออก */
+function trackFx(rate) {
+  const state = Array.from({ length: 8 }, () => [0, 0, 0, 0]), line = [new Float32Array(Math.round(rate * .28)), new Float32Array(Math.round(rate * .28))];
+  let at = 0;
+  const design = (type, hz, db, q = .707) => {
+    const w = 2 * Math.PI * hz / rate, cos = Math.cos(w), sin = Math.sin(w), A = Math.pow(10, db / 40);
+    let b0, b1, b2, a0, a1, a2;
+    if (type === "cut") { const al = sin / (2 * q); b0 = (1 + cos) / 2; b1 = -(1 + cos); b2 = b0; a0 = 1 + al; a1 = -2 * cos; a2 = 1 - al }
+    else if (type === "peak") { const al = sin / (2 * q); b0 = 1 + al * A; b1 = -2 * cos; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * cos; a2 = 1 - al / A }
+    else {
+      const s = type === "low" ? 1 : -1, root = 2 * Math.sqrt(A) * sin / Math.SQRT2;
+      b0 = A * (A + 1 - s * (A - 1) * cos + root); b1 = 2 * s * A * (A - 1 - s * (A + 1) * cos); b2 = A * (A + 1 - s * (A - 1) * cos - root);
+      a0 = A + 1 + s * (A - 1) * cos + root; a1 = -2 * s * (A - 1 + s * (A + 1) * cos); a2 = A + 1 + s * (A - 1) * cos - root;
+    }
+    return [b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0];
+  };
+  return (outs, n, f) => {
+    const bands = [f.cut && design("cut", 100, 0), f.low && design("low", 200, f.low), f.mid && design("peak", 1000, f.mid, .8), f.high && design("high", 4000, f.high)];
+    for (let c = 0; c < 2; c++) {
+      const d = outs[c];
+      bands.forEach((k, b) => {
+        if (!k) return;
+        const [b0, b1, b2, a1, a2] = k, z = state[c * 4 + b];
+        let [x1, x2, y1, y2] = z;
+        for (let i = 0; i < n; i++) { const x = d[i], y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; d[i] = y }
+        z[0] = x1; z[1] = x2; z[2] = y1; z[3] = y2;
+      });
+      if (f.echo) { const l = line[c]; for (let i = 0, k = at; i < n; i++, k = (k + 1) % l.length) { const echo = l[k]; l[k] = d[i] + echo * .35; d[i] += echo * f.echo * .7 } }
+    }
+    if (f.echo) at = (at + n) % line[0].length;
+  };
+}
 const dur = c => (c.z - c.a) / c.rate;
 const end = c => c.at + dur(c);
 const trackEnd = t => t.clips.reduce((m, c) => Math.max(m, end(c)), 0);
@@ -133,7 +192,7 @@ function mixTrack(track, t0, dt, outs, n, gain) {
     if (i1 <= i0) continue;
     const inc = dt * clip.rate, first = clip.a + (t0 + i0 * dt - clip.at) * clip.rate, env = clip.env;
     for (let c = 0; c < outs.length; c++) {
-      const d = clip.data[c] || clip.data[0], out = outs[c], last = d.length - 1;
+      const d = clip.data[c] || clip.data[0], out = outs[c], last = d.length - 1, level = outs.length < 2 ? gain : gain * Math.min(1, c ? 1 + (track.pan || 0) : 1 - (track.pan || 0));
       let x = Math.max(0, first), j = 0;
       for (let i = i0; i < i1; i++, x += inc) {
         const k = x | 0; if (k > last) break;
@@ -142,14 +201,23 @@ function mixTrack(track, t0, dt, outs, n, gain) {
           while (j < env.length && env[j][0] < x) j++;
           v *= !j ? env[0][1] : j === env.length ? env[j - 1][1] : env[j - 1][1] + (env[j][1] - env[j - 1][1]) * (x - env[j - 1][0]) / (env[j][0] - env[j - 1][0] || 1);
         }
-        out[i] += v * gain;
+        out[i] += v * level;
       }
     }
   }
 }
 function mixdown(tracks, rate, seconds = lengthOf(tracks)) {
   const n = Math.max(1, Math.round(seconds * rate)), outs = [new Float32Array(n), new Float32Array(n)];
-  for (const t of tracks) mixTrack(t, 0, 1 / rate, outs, n, t.gain);
+  for (const t of tracks) {
+    if (!hasFx(t.fx)) { mixTrack(t, 0, 1 / rate, outs, n, t.gain); continue }
+    const run = trackFx(rate), part = [new Float32Array(65536), new Float32Array(65536)];
+    for (let at = 0; at < n; at += 65536) {
+      const size = Math.min(65536, n - at);
+      part[0].fill(0); part[1].fill(0);
+      mixTrack(t, at / rate, 1 / rate, part, size, t.gain); run(part, size, t.fx);
+      for (let c = 0; c < 2; c++) for (let i = 0; i < size; i++) outs[c][at + i] += part[c][i];
+    }
+  }
   return outs;
 }
 /* แยกคลิปที่คร่อมเวลา t ออกเป็นสองคลิป */
@@ -184,12 +252,14 @@ function splitSilence(c, level = .012, gap = .3, keep = .08) {
 function engine(s, outRate, from) {
   const size = Math.round(outRate * .046) & ~1, hop = size >> 1, seek = .012, step = hop / outRate;
   const win = Float32Array.from({ length: size }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / size));
-  const ready = [new Float32Array(hop), new Float32Array(hop)], tail = [new Float32Array(hop), new Float32Array(hop)];
+  const ready = [new Float32Array(hop), new Float32Array(hop)], lanes = new Map();
+  const pair = () => [new Float32Array(hop), new Float32Array(hop)];
   const part = [new Float32Array(size), new Float32Array(size)], want = new Float32Array(Math.ceil(hop / 8));
   let used = hop, nom = from, prev = null, done = false;
   function grain() {
     const live = heard(s.tracks), pitch = Math.pow(2, s.pitch / 12), speed = s.speed, dt = pitch / outRate;
-    const stop = lengthOf(live.length ? live : s.tracks);
+    const stop = lengthOf(live.length ? live : s.tracks), loop = s.loop ? s.range || [0, stop] : null;
+    if (loop && nom >= loop[1] - 1e-6) { nom = loop[0]; prev = null; lanes.forEach(l => l.tail.forEach(d => d.fill(0))) }
     let p = nom;
     if (prev !== null) {
       const next = prev + step * pitch;
@@ -210,22 +280,25 @@ function engine(s, outRate, from) {
       }
     }
     const first = prev === null;
-    for (let c = 0; c < 2; c++) { ready[c].set(tail[c]); tail[c].fill(0) }
+    ready[0].fill(0); ready[1].fill(0);
     for (const t of s.tracks) {
-      if (!live.includes(t)) { t.level = 0; continue }
+      if (!live.includes(t)) { t.level = 0; lanes.delete(t.id); continue }
       part[0].fill(0); part[1].fill(0);
       mixTrack(t, p, dt, part, size, t.gain);
+      let lane = lanes.get(t.id);
+      if (!lane) lanes.set(t.id, lane = { out: pair(), tail: pair(), fx: null });
       let peak = 0;
       for (let c = 0; c < 2; c++) {
-        const src = part[c], out = ready[c], rest = tail[c];
-        for (let i = 0; i < hop; i++) out[i] += first ? src[i] : src[i] * win[i];
-        for (let i = hop; i < size; i++) rest[i - hop] += src[i] * win[i];
-        for (let i = 0; i < hop; i += 4) peak = Math.max(peak, Math.abs(src[i]));
+        const src = part[c], out = lane.out[c], rest = lane.tail[c];
+        for (let i = 0; i < hop; i++) out[i] = rest[i] + (first ? src[i] : src[i] * win[i]);
+        for (let i = hop; i < size; i++) rest[i - hop] = src[i] * win[i];
       }
+      if (hasFx(t.fx)) (lane.fx || (lane.fx = trackFx(outRate)))(lane.out, hop, t.fx);
+      for (let c = 0; c < 2; c++) { const out = lane.out[c]; for (let i = 0; i < hop; i++) ready[c][i] += out[i]; for (let i = 0; i < hop; i += 4) peak = Math.max(peak, Math.abs(out[i])) }
       t.level = peak;
     }
     prev = p; nom += step * speed; used = 0;
-    if (p >= stop) done = true;
+    if (!loop && p >= stop) done = true;
   }
   return {
     fill(left, right) {
@@ -235,7 +308,7 @@ function engine(s, outRate, from) {
       }
       return true;
     },
-    seek(time) { nom = from = time; prev = null; done = false; used = hop; tail[0].fill(0); tail[1].fill(0) },
+    seek(time) { nom = from = time; prev = null; done = false; used = hop; lanes.clear() },
     get at() { return prev === null ? from : prev + used / outRate * s.speed },
   };
 }
@@ -252,9 +325,10 @@ function chain(c, p) {
   high.connect(dry); dry.connect(out); high.connect(comp); comp.connect(wet); wet.connect(out); out.connect(c.destination);
   let echo = null, reverb = null;
   const api = {
-    input,
+    input, out,
     set(v) {
       cut.frequency.value = v.cut ? 100 : 0;
+      out.gain.value = v.volume ?? 1;
       low.gain.value = v.eq[0]; mid.gain.value = v.eq[1]; high.gain.value = v.eq[2];
       dry.gain.value = v.comp ? 0 : 1; wet.gain.value = v.comp ? 1 : 0;
       if (v.echo && !echo) {
@@ -278,8 +352,8 @@ function chain(c, p) {
 /* มิกซ์แทร็กที่เปิดอยู่ แล้วปรับความเร็ว ระดับเสียง และเอฟเฟกต์ */
 async function render(rate) {
   const live = heard(S.tracks), base = rateOf(live), speed = S.speed, pitch = Math.pow(2, S.pitch / 12);
-  const data = stretch(mixdown(live, base, Math.max(.05, lengthOf(live))), pitch / speed, base);
-  const tail = S.fx.reverb || S.fx.echo ? 1.8 : 0;
+  const data = stretch(mixdown(live, base, Math.max(.05, lengthOf(live)) + (live.some(t => t.fx?.echo) ? 1.5 : 0)), pitch / speed, base);
+  const tail = S.fx.reverb || S.fx.echo || live.some(t => t.fx?.echo) ? 1.8 : 0;
   const off = new (Offline())(2, Math.ceil((data[0].length / base / pitch + tail) * rate), rate);
   const fx = chain(off, S.fx), b = off.createBuffer(2, data[0].length, base); data.forEach((d, i) => b.getChannelData(i).set(d));
   const src = off.createBufferSource(); src.buffer = b; src.playbackRate.value = pitch; src.connect(fx.input); src.start();
@@ -359,11 +433,12 @@ function average(d, rate, n = 4096) {
 const heat = v => { const x = clamp((v + 90) / 80, 0, 1); return [Math.round(255 * clamp(x * 2.2 - .4, 0, 1)), Math.round(255 * clamp(x * 2.2 - 1.2, 0, 1)), Math.round(255 * clamp(x < .45 ? x * 2 : 1.35 - x * 1.6, .12, 1))] };
 /* ---------- หน้าจอ ---------- */
 const HEAD = 24;
-const COLORS = ["#4353e0", "#e5484d", "#2f9e63", "#d9840b", "#8a4fd6", "#0e8fa8"];
-const PRESETS = { "ทั่วไป": { spec: false, height: 110 }, "ดูละเอียด": { spec: true, height: 170 }, "มิกซ์": { spec: false, height: 68 } };
+const COLORS = ["#e58a86", "#e8c662", "#62b79d", "#7ea6f2", "#d291cb", "#f2a976", "#93c870"], INK = "#171c33";
+const PRESETS = { "ทั่วไป": { spec: false, height: 112 }, "ดูละเอียด": { spec: true, height: 176 }, "มิกซ์": { spec: false, height: 96 } };
 const VIEWKEY = "xstage-audio-view";
-const prefs = () => { let p = {}; try { p = JSON.parse(localStorage.getItem(VIEWKEY)) || {} } catch (e) {} return { spec: false, height: 110, snap: true, ripple: true, mine: null, ...p } };
+const prefs = () => { let p = {}; try { p = JSON.parse(localStorage.getItem(VIEWKEY)) || {} } catch (e) {} return { spec: false, height: 112, snap: true, ripple: true, mine: null, ...p } };
 const keep = () => { try { localStorage.setItem(VIEWKEY, JSON.stringify(S.p)) } catch (e) {} };
+const exact = s => Math.floor(s / 60) + ":" + (s % 60).toFixed(3).padStart(6, "0");
 const clock = s => Math.floor(s / 60) + ":" + (s % 60).toFixed(1).padStart(4, "0");
 const cur = () => S.tracks[S.sel];
 const total = () => Math.max(.05, lengthOf(S.tracks));
@@ -378,14 +453,14 @@ function setView(from, span) {
 }
 const zoom = (factor, center) => { const v = view(), mid = center ?? (S.at ?? S.cursor), c = mid >= v.from && mid <= v.from + v.span ? mid : v.from + v.span / 2; const span = v.span * factor; setView(c - (c - v.from) * factor, span) };
 function layer(t, W, H, v) {
-  const key = [W, H, v.from, v.span, S.p.spec, ...t.clips.map(c => [c.id, c.at, c.a, c.z, c.color, c.rev].join())].join("|");
+  const key = [W, H, v.from, v.span, S.p.spec, t.color, ...t.clips.map(c => [c.id, c.at, c.a, c.z, c.color, c.rev].join())].join("|");
   if (t.cache?.key === key) return t.cache.cv;
   const cv = mk("canvas", { width: W, height: H }), x = cv.getContext("2d"), px = s => (s - v.from) / v.span * W, body = H - HEAD, spp = v.span / W;
   for (const c of t.clips) {
     const x0 = px(c.at), x1 = px(end(c)); if (x1 < 0 || x0 > W) continue;
-    const color = c.color || COLORS[0], left = Math.max(0, Math.floor(x0)), right = Math.min(W, Math.ceil(x1));
-    x.fillStyle = "#fff"; x.fillRect(x0, 0, x1 - x0, H);
-    x.fillStyle = color + "38"; x.fillRect(x0, 0, x1 - x0, HEAD);
+    const color = c.color || t.color, left = Math.max(0, Math.floor(x0)), right = Math.min(W, Math.ceil(x1));
+    x.fillStyle = color; x.fillRect(x0, 0, x1 - x0, H);
+    x.fillStyle = "#ffffff30"; x.fillRect(x0, 0, x1 - x0, HEAD);
     const d = c.data[0], at = px0 => c.a + Math.round((v.from + px0 * spp - c.at) * c.rate);
     if (S.p.spec && spp * c.rate > .05) {
       const img = x.createImageData(Math.max(1, right - left), body);
@@ -396,15 +471,20 @@ function layer(t, W, H, v) {
       }
       x.putImageData(img, left, HEAD);
     } else if (spp * c.rate > 1) {
-      x.fillStyle = color;
-      for (let i = left; i < right; i++) {
-        const a = Math.max(c.a, at(i)), z = Math.min(c.z, at(i + 1)); if (a >= c.z) break;
-        let p = 0; for (let j = a; j < Math.max(z, a + 1); j += Math.max(1, (z - a) >> 6)) p = Math.max(p, Math.abs(d[j]));
-        x.fillRect(i, HEAD + body / 2 - p * body / 2, 1, Math.max(1, p * body));
-      }
+      /* สเตอริโอแสดงสองแถวเมื่อเลนสูงพอ */
+      const rows = c.data.length > 1 && body >= 80 ? c.data : [d], h = body / rows.length;
+      x.fillStyle = INK + "d0";
+      rows.forEach((row, r) => {
+        for (let i = left; i < right; i++) {
+          const a = Math.max(c.a, at(i)), z = Math.min(c.z, at(i + 1)); if (a >= c.z) break;
+          let p = 0; for (let j = a; j < Math.max(z, a + 1); j += Math.max(1, (z - a) >> 6)) p = Math.max(p, Math.abs(row[j]));
+          p = Math.min(1, p);
+          x.fillRect(i, HEAD + h * (r + .5) - p * h / 2, 1, Math.max(1, p * h));
+        }
+      });
     } else {
       /* ซูมถึงระดับตัวอย่าง: ลากวาดแก้คลื่นได้ */
-      x.strokeStyle = x.fillStyle = color; x.beginPath();
+      x.strokeStyle = x.fillStyle = INK; x.beginPath();
       const step = 1 / (spp * c.rate);
       for (let k = Math.max(c.a, at(0) - 1); k < Math.min(c.z, at(W) + 2); k++) {
         const sx = px(c.at + (k - c.a) / c.rate), sy = HEAD + body / 2 - d[k] * body / 2;
@@ -412,9 +492,9 @@ function layer(t, W, H, v) {
       }
       x.stroke();
     }
-    x.strokeStyle = color; x.lineWidth = 1; x.strokeRect(x0 + .5, .5, Math.max(1, x1 - x0 - 1), H - 1);
-    x.fillStyle = color; x.fillRect(x0 + 3, 6, 3, HEAD - 12); x.fillRect(x1 - 6, 6, 3, HEAD - 12);
-    if (x1 - x0 > 50) { x.save(); x.beginPath(); x.rect(x0 + 9, 0, x1 - x0 - 18, HEAD); x.clip(); x.fillStyle = "#17213a"; x.font = "12px sans-serif"; x.textBaseline = "middle"; x.fillText((c.group ? "⛓ " : "") + (c.speed !== 1 ? Math.round(c.speed * 100) + "% " : "") + t.name, Math.max(x0, 0) + 10, HEAD / 2); x.restore() }
+    x.strokeStyle = INK; x.lineWidth = 1; x.strokeRect(x0 + .5, .5, Math.max(1, x1 - x0 - 1), H - 1);
+    x.fillStyle = INK + "99"; x.fillRect(x0 + 3, 6, 3, HEAD - 12); x.fillRect(x1 - 6, 6, 3, HEAD - 12);
+    if (x1 - x0 > 50) { x.save(); x.beginPath(); x.rect(x0 + 9, 0, x1 - x0 - 18, HEAD); x.clip(); x.fillStyle = INK; x.font = "12px sans-serif"; x.textBaseline = "middle"; x.fillText((c.group ? "⛓ " : "") + (c.speed !== 1 ? Math.round(c.speed * 100) + "% " : "") + t.name, Math.max(x0, 0) + 10, HEAD / 2); x.restore() }
   }
   t.cache = { key, cv };
   return cv;
@@ -424,38 +504,43 @@ function paintTrack(t, i, v) {
   const W = cv.clientWidth, H = S.p.height;
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; cv.style.height = H + "px" }
   const x = cv.getContext("2d"), px = s => (s - v.from) / v.span * W, body = H - HEAD;
-  x.clearRect(0, 0, W, H); x.drawImage(layer(t, W, H, v), 0, 0);
-  if (i === S.sel && S.range) { x.fillStyle = "#ffb02055"; x.fillRect(px(S.range[0]), HEAD, px(S.range[1]) - px(S.range[0]), body) }
+  x.clearRect(0, 0, W, H);
+  const grid = gridStep(v.span, W);
+  x.fillStyle = "#ffffff14"; for (let n = Math.ceil(v.from / grid); n * grid <= v.from + v.span; n++) x.fillRect(px(n * grid), 0, 1, H);
+  x.drawImage(layer(t, W, H, v), 0, 0);
+  if (i === S.sel && S.range) { x.fillStyle = "#4353e066"; x.fillRect(px(S.range[0]), HEAD, px(S.range[1]) - px(S.range[0]), body) }
   for (const c of t.clips) {
     const x0 = px(c.at), x1 = px(end(c)); if (x1 < 0 || x0 > W) continue;
-    if (S.picked.has(c.id)) { x.strokeStyle = "#ffb020"; x.lineWidth = 3; x.strokeRect(x0 + 1.5, 1.5, Math.max(1, x1 - x0 - 3), H - 3) }
+    if (S.picked.has(c.id)) { x.strokeStyle = "#fff"; x.lineWidth = 3; x.strokeRect(x0 + 1.5, 1.5, Math.max(1, x1 - x0 - 3), H - 3) }
     if (S.envelope || c.env.length) {
       const y = g => H - g / 2 * body, at = k => px(c.at + (k - c.a) / c.rate);
-      x.strokeStyle = "#e07b00"; x.lineWidth = 2; x.beginPath(); x.moveTo(x0, y(envAt(c.env, c.a)));
+      x.strokeStyle = "#fff"; x.lineWidth = 2; x.beginPath(); x.moveTo(x0, y(envAt(c.env, c.a)));
       for (const [k, g] of c.env) if (k > c.a && k < c.z) x.lineTo(at(k), y(g));
       x.lineTo(x1, y(envAt(c.env, c.z))); x.stroke();
-      if (S.envelope) { x.fillStyle = "#e07b00"; for (const [k, g] of c.env) if (k >= c.a && k <= c.z) { x.beginPath(); x.arc(at(k), y(g), 5, 0, 7); x.fill() } }
+      if (S.envelope) { x.fillStyle = "#fff"; for (const [k, g] of c.env) if (k >= c.a && k <= c.z) { x.beginPath(); x.arc(at(k), y(g), 5, 0, 7); x.fill() } }
     }
   }
   if (S.guide !== null) { x.fillStyle = "#ffb020"; x.fillRect(px(S.guide) - 1, 0, 2, H) }
-  x.fillStyle = "#17213a88"; if (i === S.sel) x.fillRect(px(S.cursor), 0, 1, H);
-  if (S.at !== null) { x.fillStyle = "#e5484d"; x.fillRect(px(S.at), 0, 2, H) }
+  x.fillStyle = "#ffffff99"; if (i === S.sel) x.fillRect(px(S.cursor), 0, 1, H);
+  if (S.at !== null) { x.fillStyle = "#fff"; x.fillRect(px(S.at), 0, 2, H) }
 }
+const gridStep = (span, W) => [.001, .002, .005, .01, .02, .05, .1, .2, .5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600].find(s => s / span * W >= 56) || 1200;
 function paintRuler(v) {
-  const cv = S.ruler, W = cv.clientWidth, H = 28; if (!W) return;
-  if (cv.width !== W) { cv.width = W; cv.height = H }
+  /* กว้างเท่าเลนแทร็กพอดี แม้รายการมีแถบเลื่อน */
+  const cv = S.ruler, lane = S.tracks[0]?.canvas, W = lane?.clientWidth || cv.clientWidth, H = 30; if (!W) return;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; cv.style.width = W + "px" }
   const x = cv.getContext("2d"), px = s => (s - v.from) / v.span * W;
   x.clearRect(0, 0, W, H);
-  const step = [.001, .002, .005, .01, .02, .05, .1, .2, .5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600].find(s => s / v.span * W >= 56) || 1200;
+  const step = gridStep(v.span, W);
   const digits = step < .01 ? 3 : step < .1 ? 2 : step < 1 ? 1 : 0;
   x.font = "10px sans-serif"; x.textAlign = "center";
-  if (S.range) { x.fillStyle = "#ffb02066"; x.fillRect(px(S.range[0]), 0, px(S.range[1]) - px(S.range[0]), H) }
+  if (S.range) { x.fillStyle = "#4353e099"; x.fillRect(px(S.range[0]), 0, px(S.range[1]) - px(S.range[0]), H) }
   for (let n = Math.ceil(v.from / step); n * step <= v.from + v.span; n++) {
-    const s = n * step; x.fillStyle = "#8b95ad"; x.fillRect(px(s), 18, 1, 10);
-    x.fillStyle = "#66728c"; x.fillText(Math.floor(s / 60) + ":" + (s % 60).toFixed(digits).padStart(digits ? digits + 3 : 2, "0"), clamp(px(s), 14, W - 14), 13);
+    const s = n * step; x.fillStyle = "#6c78a8"; x.fillRect(px(s), 18, 1, 12);
+    x.fillStyle = "#dfe4ff"; x.fillText(Math.floor(s / 60) + ":" + (s % 60).toFixed(digits).padStart(digits ? digits + 3 : 2, "0"), clamp(px(s), 14, W - 14), 13);
   }
   const head = px(S.at ?? S.cursor);
-  x.fillStyle = S.at !== null ? "#e5484d" : "#17213a"; x.beginPath(); x.moveTo(head - 7, 17); x.lineTo(head + 7, 17); x.lineTo(head, 28); x.fill();
+  x.fillStyle = "#fff"; x.beginPath(); x.moveTo(head - 7, 17); x.lineTo(head + 7, 17); x.lineTo(head, 30); x.fill();
 }
 function paint() {
   if (!S) return;
@@ -465,10 +550,11 @@ function paint() {
   const all = total(), zoomed = v.span < all - 1e-6;
   S.scroll.hidden = !zoomed;
   if (zoomed && document.activeElement !== S.scroll) S.scroll.value = Math.round(v.from / (all - v.span) * 1000);
-  S.time.textContent = S.range ? "เลือก " + clock(S.range[0]) + " – " + clock(S.range[1]) : S.at !== null ? clock(S.at) + " / " + clock(all) : "ยาว " + clock(all);
+  S.clock.textContent = exact(S.at ?? S.cursor);
+  S.time.textContent = S.range ? "เลือก " + clock(S.range[0]) + " – " + clock(S.range[1]) : "ยาว " + clock(all);
 }
 function meters() {
-  S.tracks.forEach(t => { if (t.meter) t.meter.style.width = Math.min(100, (S.node ? t.level : 0) * 100) + "%" });
+  S.tracks.forEach(t => { if (t.meter) t.meter.style.height = Math.min(100, (S.node ? t.level : 0) * 100) + "%" });
   let peak = 0;
   if (S.node && S.analyser) { S.analyser.getFloatTimeDomainData(S.wave); for (const v of S.wave) peak = Math.max(peak, Math.abs(v)) }
   S.master.style.width = Math.min(100, peak * 100) + "%";
@@ -611,18 +697,36 @@ const kin = c => c.group ? S.tracks.flatMap(t => t.clips).filter(x => x.group ==
 function drawTracks() {
   if (S.sel >= S.tracks.length) S.sel = Math.max(0, S.tracks.length - 1);
   S.list.replaceChildren(...S.tracks.map((t, i) => {
+    if (!t.color) t.color = COLORS[S.tracks.reduce((n, x) => n + (x.color ? 1 : 0), 0) % COLORS.length];
     const cv = t.canvas = mk("canvas"); cv.style.height = S.p.height + "px"; t.cache = null; if (S.envelope) cv.style.touchAction = "none";
     const flag = (text, key, label) => { const b = btn(text, () => { t[key] = !t[key]; drawTracks() }, { title: label, ariaLabel: label }); b.classList.toggle("on", !!t[key]); return b };
-    const vol = mk("input", { type: "range", min: 0, max: 1.5, step: .05, value: t.gain, ariaLabel: "ความดังแทร็ก", oninput: () => { t.gain = +vol.value } });
-    const name = mk("span", { className: "nm", textContent: t.name }); name.setAttribute("data-noi18n", "");
+    const vol = mk("input", { type: "range", min: 0, max: 1.5, step: .05, value: t.gain, title: "ความดัง", ariaLabel: "ความดังแทร็ก", oninput: () => { t.gain = +vol.value } });
+    const pan = mk("input", { type: "range", min: -1, max: 1, step: .1, value: t.pan, className: "pan", title: "ซ้าย–ขวา", ariaLabel: "ซ้าย–ขวา", oninput: () => { t.pan = +pan.value }, ondblclick: () => { t.pan = pan.value = 0 } });
+    const name = mk("span", { className: "nm", textContent: t.name, title: t.name }); name.setAttribute("data-noi18n", "");
+    const effects = btn("FX", () => trackEffects(t), { title: "เอฟเฟกต์ของแทร็ก", ariaLabel: "เอฟเฟกต์ของแทร็ก" }); effects.classList.toggle("on", hasFx(t.fx));
     t.meter = mk("i");
-    const box = mk("div", { className: "xatrack" + (i === S.sel ? " on" : "") },
-      mk("div", { className: "row" }, name, flag("M", "mute", "ปิดเสียงแทร็ก"), flag("S", "solo", "ฟังเฉพาะแทร็กนี้"), S.tracks.length > 1 ? btn("✕", () => change(() => { S.tracks.splice(S.tracks.indexOf(t), 1); S.sel = 0; S.range = null }), { ariaLabel: "เอาแทร็กออก" }) : null),
-      cv, mk("div", { className: "row" }, vol), mk("div", { className: "xameter" }, t.meter));
+    const panel = mk("div", { className: "xapanel" },
+      mk("div", { className: "xactl" },
+        mk("div", { className: "row" }, name, S.tracks.length > 1 ? btn("✕", () => change(() => { S.tracks.splice(S.tracks.indexOf(t), 1); S.sel = 0; S.range = null }), { ariaLabel: "เอาแทร็กออก" }) : null),
+        vol, pan,
+        mk("div", { className: "row" }, flag("M", "mute", "ปิดเสียงแทร็ก"), flag("S", "solo", "ฟังเฉพาะแทร็กนี้"), effects)),
+      mk("div", { className: "xameter" }, t.meter));
+    panel.style.height = S.p.height + "px";
+    panel.onpointerdown = () => { if (S.sel !== S.tracks.indexOf(t)) { S.sel = S.tracks.indexOf(t); S.range = null; [...S.list.children].forEach((n, k) => n.classList.toggle("on", k === S.sel)); paint() } };
+    const box = mk("div", { className: "xatrack" + (i === S.sel ? " on" : "") }, panel, mk("div", { className: "xalane" }, cv));
     wire(cv, t);
     return box;
   }));
   paint();
+}
+function trackEffects(t) {
+  const rows = [["ทุ้ม", "low"], ["กลาง", "mid"], ["แหลม", "high"]].map(([label, key]) => slider(label, -12, 12, 1, t.fx[key], v => (v > 0 ? "+" : "") + v + " dB", v => { t.fx = { ...t.fx, [key]: v }; mark() }));
+  const echo = slider("เสียงสะท้อน", 0, 100, 5, Math.round(t.fx.echo * 100), v => v + "%", v => { t.fx = { ...t.fx, echo: v / 100 }; mark() });
+  const cut = btn("ตัดเสียงหึ่ง", () => { t.fx = { ...t.fx, cut: !t.fx.cut }; mark() });
+  const mark = () => { cut.classList.toggle("on", t.fx.cut); S.list.children[S.tracks.indexOf(t)]?.querySelector('[aria-label="เอฟเฟกต์ของแทร็ก"]')?.classList.toggle("on", hasFx(t.fx)) };
+  const name = mk("small", { textContent: t.name }); name.setAttribute("data-noi18n", "");
+  modal("เอฟเฟกต์ของแทร็ก", name, ...rows, echo, mk("div", { className: "row" }, cut, btn("ล้างเอฟเฟกต์", () => { t.fx = noFx(); rows.forEach(r => r.put(0)); echo.put(0); mark() })));
+  mark();
 }
 /* ---------- เลิกทำ ทำซ้ำ ---------- */
 const snapshot = () => ({ sel: S.sel, parts: S.saveParts.hidden, tracks: S.tracks.map(t => ({ ...t, clips: t.clips.map(c => ({ ...c, env: c.env.map(x => x.slice()) })) })) });
@@ -779,8 +883,19 @@ const ops = {
 /* ---------- เล่น หยุด อัด ---------- */
 function stopPlay() {
   if (S?.node) { S.node.onaudioprocess = null; S.node.disconnect(); S.chain.off(); S.analyser.disconnect(); S.node = S.chain = S.run = null }
-  if (S) { S.playBtn.textContent = "▶ เล่น"; cancelAnimationFrame(S.raf); S.at = null; S.tracks.forEach(t => t.level = 0); meters() }
+  if (S) { playFace(false); cancelAnimationFrame(S.raf); S.at = null; S.tracks.forEach(t => t.level = 0); meters() }
 }
+/* ไอคอนแถบควบคุม (วาดเอง ไม่ใช้อิโมจิ) */
+const ICONS = { play: "M8 5l11 7-11 7z", pause: "M8 5v14M16 5v14", stop: "M6 6h12v12H6z", record: "M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z", start: "M6 5v14M19 5l-9 7 9 7z", finish: "M18 5v14M5 5l9 7-9 7z",
+  loop: "M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1", undo: "M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12", redo: "M15 7l5 5-5 5M20 12H10a6 6 0 0 0 0 12", curve: "M3 17l5-9 6 6 7-9",
+  zin: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L21 21M8 10.500h5M10.500 8v5", zout: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L21 21M8 10.500h5", fit: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" };
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  svg.setAttribute("viewBox", "0 0 24 24"); path.setAttribute("d", ICONS[name]); svg.append(path);
+  return svg;
+}
+const iconButton = (name, label, run, className = "") => { const b = btn("", run, { title: label, ariaLabel: label, className }); b.append(icon(name)); return b };
+function playFace(on) { const b = S.playBtn; b.replaceChildren(icon(on ? "pause" : "play")); b.title = on ? "หยุดชั่วคราว" : "เล่น"; b.setAttribute("aria-label", b.title) }
 async function busy(text, run) {
   if (S.busy) return;
   const s = S; s.busy = true; s.status.textContent = text;
@@ -789,7 +904,7 @@ async function busy(text, run) {
   s.busy = false;
 }
 function play(fromTime) {
-  if (S.node) { stopPlay(); paint(); return }
+  if (S.node) { if (S.at !== null) S.cursor = S.at; stopPlay(); paint(); return }
   if (S.busy || !S.tracks.length) return;
   const s = S, c = context(); c.resume();
   let from = fromTime ?? (s.range ? s.range[0] : s.cursor);
@@ -797,14 +912,14 @@ function play(fromTime) {
   const run = engine(s, c.sampleRate, from), size = 4096;
   const node = c.createScriptProcessor(size, 1, 2);
   s.chain = chain(c, s.fx); s.analyser = c.createAnalyser(); s.analyser.fftSize = 2048; s.wave = new Float32Array(2048);
-  node.connect(s.chain.input); node.connect(s.analyser);
+  node.connect(s.chain.input); s.chain.out.connect(s.analyser);
   let ending = 0;
   node.onaudioprocess = e => {
     if (s !== S || s.node !== node) return;
     const out = e.outputBuffer;
     if (run.fill(out.getChannelData(0), out.getChannelData(1))) ending = 0; else if (++ending > 2) { stopPlay(); paint() }
   };
-  s.node = node; s.run = run; s.playBtn.textContent = "⏸ หยุด";
+  s.node = node; s.run = run; playFace(true);
   /* เส้นบอกตำแหน่งถอยหลังตามความหน่วงของบัฟเฟอร์เสียง */
   const tick = () => {
     if (S !== s || s.node !== node) return;
@@ -814,6 +929,10 @@ function play(fromTime) {
   };
   tick();
 }
+function recFace(on) { const b = S?.recBtn; if (!b) return; b.classList.toggle("rec", on); b.replaceChildren(icon(on ? "stop" : "record")); b.title = on ? "หยุดอัด" : "อัดเสียง"; b.setAttribute("aria-label", b.title) }
+/* หยุดแล้วกลับไปจุดเริ่มเล่นเดิม */
+function halt() { if (S.rec) S.rec.stop(); stopPlay(); paint() }
+function jump(time) { S.cursor = time; S.range = null; S.run?.seek(time); if (S.view) S.view.from = clamp(time - S.view.span / 2, 0, Math.max(0, total() - S.view.span)); paint() }
 async function record() {
   const s = S;
   if (s.rec) return s.rec.stop();
@@ -831,7 +950,7 @@ async function record() {
   rec.ondataavailable = e => e.data.size && parts.push(e.data);
   rec.onstop = async () => {
     listen?.(); stream.getTracks().forEach(t => t.stop()); mic(false); clearInterval(clockTick);
-    s.rec = null; s.recBtn.textContent = "● อัด"; s.recBtn.classList.remove("rec");
+    s.rec = null; recFace(false);
     if (S !== s) return;
     stopPlay();
     await busy("กำลังอ่านเสียงที่อัด…", async () => {
@@ -843,7 +962,7 @@ async function record() {
   };
   /* เล่นแทร็กอื่นประกอบตั้งแต่จุดที่เริ่มอัด */
   if (at < total() - .1 && s.tracks.some(t => t.clips.length)) play(at);
-  rec.start(); s.rec = rec; s.recBtn.textContent = "■ หยุดอัด"; s.recBtn.classList.add("rec");
+  rec.start(); s.rec = rec; recFace(true);
   const clockTick = setInterval(() => { if (S === s) s.status.textContent = "กำลังอัด " + clock((Date.now() - started) / 1000) + (s.monitor ? " · ใช้หูฟังเพื่อกันเสียงหอน" : "") }, 200);
 }
 /* ---------- แยกเสียง (ร้อง กลอง เบส อื่น ๆ) ---------- */
@@ -877,7 +996,7 @@ async function separate(two) {
   if (seconds > LIMIT) { say("แยกเสียงได้ครั้งละไม่เกิน 10 นาที เลือกช่วงแล้วกด “เก็บช่วง” ก่อน"); return }
   stopPlay();
   await busy("กำลังเตรียมเสียง…", async () => {
-    const rate = rateOf([t]), mix = mixdown([{ ...t, gain: 1 }], rate, seconds);
+    const rate = rateOf([t]), mix = mixdown([{ ...t, gain: 1, pan: 0, fx: null }], rate, seconds);
     const stems = await runWorker(s, rate === 44100 ? mix : await resample(mix, rate, 44100), two, high);
     if (!stems || S !== s) return;
     const before = snapshot();
@@ -947,7 +1066,7 @@ async function importTrack(file) {
 /* ---------- โปรเจกต์ (เก็บทุกแทร็ก คลิป และค่าปรับ ไว้แก้ต่อ) ---------- */
 function pack(s) {
   const sources = [], index = data => { if (!data) return -1; let i = sources.findIndex(x => x.data[0] === data[0]); if (i < 0) i = sources.push({ data }) - 1; return i };
-  const tracks = s.tracks.map(t => ({ name: t.name, gain: t.gain, mute: t.mute, solo: t.solo, part: t.part, base: t.base, take: t.take,
+  const tracks = s.tracks.map(t => ({ name: t.name, pan: t.pan, color: t.color, fx: t.fx, gain: t.gain, mute: t.mute, solo: t.solo, part: t.part, base: t.base, take: t.take,
     clips: t.clips.map(c => { const n = index(c.data); sources[n].rate = c.rate; const o = index(c.orig); if (o >= 0) sources[o].rate = c.rate; return { n, o, a: c.a, z: c.z, at: c.at, env: c.env, color: c.color, group: c.group, speed: c.speed } }) }));
   const head = new TextEncoder().encode(JSON.stringify({ v: 1, speed: s.speed, pitch: s.pitch, fx: s.fx, tracks, sources: sources.map(x => ({ rate: x.rate, ch: x.data.length, n: x.data[0].length })) }));
   const lead = new Uint8Array(8); lead.set([88, 83, 65, 49]); new DataView(lead.buffer).setUint32(4, head.length, true);
@@ -960,7 +1079,7 @@ async function unpack(blob) {
   let at = 8 + size;
   const sources = head.sources.map(x => ({ rate: x.rate, data: Array.from({ length: x.ch }, () => { const ints = new Int16Array(b.slice(at, at + x.n * 2)); at += x.n * 2; return Float32Array.from(ints, q => q / 32767) }) }));
   const tracks = head.tracks.map(t => newTrack(t.name, t.clips.map(c => ({ ...newClip(sources[c.n].data, sources[c.n].rate, c.at), a: c.a, z: c.z, env: c.env, color: c.color, group: c.group, speed: c.speed, orig: c.o >= 0 ? sources[c.o].data : null })),
-    { gain: t.gain, mute: t.mute, solo: t.solo, part: t.part, base: t.base, take: t.take }));
+    { gain: t.gain, pan: t.pan || 0, color: t.color || "", fx: { ...noFx(), ...t.fx }, mute: t.mute, solo: t.solo, part: t.part, base: t.base, take: t.take }));
   return { speed: head.speed, pitch: head.pitch, fx: head.fx, tracks };
 }
 const db = () => new Promise((ok, no) => { const q = indexedDB.open("xstage-audio", 1); q.onupgradeneeded = () => ["projects", "stems"].forEach(n => q.result.createObjectStore(n, { keyPath: "id" })); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error) });
@@ -1078,9 +1197,9 @@ async function open(file, options = {}) {
   if (S || !file) return;
   document.querySelectorAll("video,audio").forEach(m => m.pause());
   const base = file.name.replace(/\.[^.]+$/, "");
-  const s = S = { tracks: [], sel: 0, range: null, cursor: 0, view: null, picked: new Set(), multi: false, envelope: false, keyS: false, guide: null, undos: [], redos: [], speed: 1, pitch: 0,
-    fx: { eq: [0, 0, 0], reverb: 0, echo: 0, comp: false, cut: false }, p: prefs(), node: null, run: null, chain: null, analyser: null, rec: null, monitor: false, busy: false, at: null, cover: null, project: "", spectra: [], folder: options.folder || "", all: options.all || [] };
-  s.playBtn = btn("▶ เล่น", () => play(), { className: "go" }); s.recBtn = btn("● อัด", record); s.time = mk("span", { className: "xatime" }); s.status = mk("div", { role: "status" }); s.list = mk("div"); s.master = mk("i");
+  const s = S = { tracks: [], sel: 0, range: null, cursor: 0, view: null, picked: new Set(), multi: false, envelope: false, keyS: false, guide: null, undos: [], redos: [], speed: 1, pitch: 0, loop: false,
+    fx: { volume: 1, eq: [0, 0, 0], reverb: 0, echo: 0, comp: false, cut: false }, p: prefs(), node: null, run: null, chain: null, analyser: null, rec: null, monitor: false, busy: false, at: null, cover: null, project: "", spectra: [], folder: options.folder || "", all: options.all || [] };
+  s.playBtn = btn("", () => play(), { className: "go" }); s.recBtn = btn("", record, { className: "xadot" }); s.clock = mk("b"); s.time = mk("small"); s.status = mk("div", { role: "status" }); s.list = mk("div"); s.master = mk("i");
   const select = (label, items) => mk("select", { ariaLabel: label }, ...items.map(([v, t]) => mk("option", { value: v, textContent: t })));
   s.format = select("ชนิดไฟล์", [["mp3", "MP3"], ["wav", "WAV"]]); s.kbps = select("บิตเรต", [["192", "192 kbps"], ["320", "320 kbps"], ["128", "128 kbps"]]); s.rate = select("อัตราสุ่ม", RATES.map(r => [r, r / 1000 + " kHz"]));
   const text = (label, value) => mk("input", { type: "text", value, placeholder: label, ariaLabel: label, maxLength: 120 });
@@ -1111,7 +1230,19 @@ async function open(file, options = {}) {
   const prefToggle = (icon, label, title, key, after) => toggle(icon, label, title, () => s.p[key], v => { s.p[key] = v; keep(); after?.() });
   const specBtn = prefToggle("light", "สเปกโตรแกรม", "แสดงเป็นสเปกโตรแกรม", "spec", () => paint());
   const workspace = w => { Object.assign(s.p, { spec: w.spec, height: w.height }); keep(); specBtn.sync(); drawTracks() };
-  const envBtn = toggle("curve", "เส้นความดัง", "ปรับความดังเฉพาะจุด แตะเพื่อเพิ่มจุด แตะสองครั้งเพื่อลบ", () => s.envelope, v => { s.envelope = v; drawTracks(); if (v) s.status.textContent = "แตะบนคลื่นเพื่อเพิ่มจุด ลากปรับ แตะสองครั้งเพื่อลบ"; else s.status.textContent = "" });
+  const envelope = v => { s.envelope = v; envBtn.sync(); envQuick.classList.toggle("on", v); drawTracks(); s.status.textContent = v ? "แตะบนคลื่นเพื่อเพิ่มจุด ลากปรับ แตะสองครั้งเพื่อลบ" : "" };
+  const envBtn = toggle("curve", "เส้นความดัง", "ปรับความดังเฉพาะจุด แตะเพื่อเพิ่มจุด แตะสองครั้งเพื่อลบ", () => s.envelope, envelope);
+  const envQuick = iconButton("curve", "เส้นความดัง", () => envelope(!s.envelope));
+  const loopBtn = iconButton("loop", "เล่นวนซ้ำ (ช่วงเลือกหรือทั้งเพลง)", () => { s.loop = !s.loop; loopBtn.classList.toggle("on", s.loop) });
+  const snap = mk("input", { type: "checkbox", checked: s.p.snap, onchange: () => { s.p.snap = snap.checked; keep(); snapBtn.sync() } });
+  const snapBtn = prefToggle("follow", "ดูดติดขอบ", "ลากคลิปแล้วดูดติดขอบคลิปอื่นและหัวอ่าน", "snap", () => snap.checked = s.p.snap);
+  const volume = mk("input", { type: "range", min: 0, max: 1.5, step: .05, value: 1, ariaLabel: "ความดังรวม", title: "ความดังรวม", oninput: () => { s.fx.volume = +volume.value; s.chain?.set(s.fx) } });
+  const sep = () => mk("span", { className: "xasep" });
+  const bar1 = mk("div", { className: "xatransport" },
+    s.playBtn, iconButton("stop", "หยุด", halt), s.recBtn,
+    mk("span", { className: "xatime" }, s.clock, s.time),
+    iconButton("undo", "เลิกทำ", undo), iconButton("redo", "ทำซ้ำ", redo), sep(), iconButton("start", "ไปต้นเพลง", () => jump(0)), iconButton("finish", "ไปท้ายเพลง", () => jump(total())), loopBtn, envQuick, iconButton("zin", "ขยายไทม์ไลน์", () => zoom(.5)), iconButton("zout", "ย่อไทม์ไลน์", () => zoom(2)), iconButton("fit", "พอดีจอ", () => { s.view = null; paint() }), sep(),
+    mk("label", {}, snap, mk("span", { textContent: "ดูดติด" })), mk("div", { className: "xamaster" }, volume, mk("div", { className: "xameter" }, s.master)));
   const name = mk("b", { textContent: file.name }); name.setAttribute("data-noi18n", "");
   const bar = (...g) => mk("div", { className: "xrpane", hidden: true }, ...g), form = (...g) => mk("div", { className: "xrpane xform", hidden: true }, ...g);
   const panes = [
@@ -1159,7 +1290,7 @@ async function open(file, options = {}) {
         tool("keep", "ซูมช่วง", "ขยายเฉพาะช่วงเลือก", () => { if (needRange()) setView(s.range[0], s.range[1] - s.range[0]) })),
       group("แสดง", specBtn,
         tool("sliders", "ความถี่", "วิเคราะห์ความถี่", analyse),
-        prefToggle("follow", "ดูดติดขอบ", "ลากคลิปแล้วดูดติดขอบคลิปอื่นและหัวอ่าน", "snap")),
+        snapBtn),
       group("พื้นที่ทำงาน",
         ...Object.entries(PRESETS).map(([label, w], i) => tool(["view", "full", "mixer"][i], label, "พื้นที่ทำงาน " + label, () => workspace(w))),
         tool("save", "จำมุมมองนี้", "จำมุมมองปัจจุบันเป็นของฉัน", () => { s.p.mine = { spec: s.p.spec, height: s.p.height }; keep(); s.status.textContent = "จำมุมมองนี้แล้ว" }),
@@ -1190,11 +1321,13 @@ async function open(file, options = {}) {
   s.ruler.onpointerup = s.ruler.onpointercancel = () => { seeking = false };
   s.box = mk("div", { id: "xaudio" },
     mk("header", {}, window.xsIcon("mixer"), name, btn("✕", close, { ariaLabel: "ปิด" })),
-    tabBar, ...panes.map(p => p[1]),
-    mk("div", { className: "xatransport" }, s.playBtn, s.recBtn, btn("↶ เลิกทำ", undo), btn("↷", redo, { ariaLabel: "ทำซ้ำ", title: "ทำซ้ำ" }), s.time), mk("div", { className: "xameter" }, s.master), s.status,
-    mk("div", { className: "xaruler" }, s.ruler, s.scroll),
-    mk("div", { className: "xbody" }, s.list), more);
+    tabBar, ...panes.map(p => p[1]), bar1, s.status,
+    mk("div", { className: "xatimeline" },
+      mk("div", { className: "xaruler" }, btn("＋ เพิ่มแทร็ก", () => more.click()), s.ruler),
+      mk("div", { className: "xbody" }, s.list),
+      mk("div", { className: "xascroll" }, s.scroll)), more);
   document.body.append(s.box);
+  playFace(false); recFace(false);
   await importTrack(file);
   await restoreStems(s, file.name + "|" + file.size);
 }
