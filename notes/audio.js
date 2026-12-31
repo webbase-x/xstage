@@ -66,6 +66,9 @@ document.head.append(mk("style", { textContent: `
 #xaudio .xalane{flex:1;min-width:0}
 #xaudio canvas{width:100%;display:block;touch-action:pan-y;background:#0a3550;-webkit-user-select:none;user-select:none}
 @media(min-width:700px){#xaudio .xatimeline{--panel:210px}#xaudio .xapanel button{font-size:.82rem}}
+#xaudio .xaai select,#xaudio .xaai button{min-height:36px;padding:0 8px;font-size:.9rem}#xaudio .xaai button.on{background:#ffb020;border-color:#ffb020;color:#082f49}
+#xaudio .xaparts{flex:1 1 100%}#xaudio .xaparts summary{cursor:pointer;min-height:28px;color:#0369a1}#xaudio .xaparts>div{display:flex;flex-wrap:wrap;gap:2px 14px}#xaudio .xaparts label{display:flex;align-items:center;gap:6px;min-height:30px}
+#xaudio .xform .xareport{color:#0b6b3a;font-weight:600}
 #xaudio label.sl.off{opacity:.45}#xaudio .xareset select,#xaudio .xareset button{min-height:36px;padding:0 8px;font-size:.9rem}#xaudio .xareset{gap:6px}
 #xaudio label.sl{flex:1 1 280px;display:grid;grid-template-columns:72px 1fr 52px;align-items:center;gap:8px;margin:2px 0;white-space:nowrap}
 #xaudio input[type=range]{width:100%;accent-color:#0369a1}
@@ -113,61 +116,6 @@ function normalize(data) {
   if (!peak) return data;
   const k = Math.min(Math.pow(10, -16 / 20) / Math.sqrt(sum / (data.length * data[0].length)), Math.pow(10, -1 / 20) / peak);
   return data.map(c => c.map(v => v * k));
-}
-/* ตัวกรอง biquad (สูตร RBJ) ทำงานบนสำเนาข้อมูล */
-function biquad(d, rate, type, hz, gain = 0, q = .707) {
-  const w = 2 * Math.PI * Math.min(hz, rate * .45) / rate, cos = Math.cos(w), al = Math.sin(w) / (2 * q), A = Math.pow(10, gain / 40), r = 2 * Math.sqrt(A) * al;
-  const [b0, b1, b2, a0, a1, a2] = type === "low" ? [(1 - cos) / 2, 1 - cos, (1 - cos) / 2, 1 + al, -2 * cos, 1 - al]
-    : type === "high" ? [(1 + cos) / 2, -1 - cos, (1 + cos) / 2, 1 + al, -2 * cos, 1 - al]
-    : [A * (A + 1 - (A - 1) * cos + r), 2 * A * (A - 1 - (A + 1) * cos), A * (A + 1 - (A - 1) * cos - r), A + 1 + (A - 1) * cos + r, -2 * (A - 1 + (A + 1) * cos), A + 1 + (A - 1) * cos - r];
-  const out = new Float32Array(d.length);
-  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-  for (let i = 0; i < d.length; i++) { const x = d[i], y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0; x2 = x1; x1 = x; y2 = y1; y1 = y; out[i] = y }
-  return out;
-}
-/* ค่าสุ่มที่เปลี่ยนอย่างนุ่มนวล ระหว่าง -1 ถึง 1 (ได้ผลเดิมทุกครั้งเมื่อใช้ seed เดิม) */
-function wander(seed, every) {
-  const next = () => (seed = seed * 48271 % 2147483647) / 1073741824 - 1;
-  let a = next(), b = next(), at = 0;
-  return i => { while (i >= at + every) { at += every; a = b; b = next() } const f = .5 - .5 * Math.cos(Math.PI * (i - at) / every); return a + (b - a) * f };
-}
-/* ทำเสียงสังเคราะห์ให้ฟังเป็นธรรมชาติขึ้น: คลายเสียงโลหะย่านแหลม เติมความอุ่น ให้ระดับเสียงและความดังไม่นิ่งเกินไป
-   แบบคนร้อง และเติมเสียงสะท้อนของห้องเล็ก ๆ · k คือความแรง 0..1 · ความยาวเท่าเดิม */
-function humanize(data, rate, k) {
-  const n = data[0].length, drift = wander(11, Math.round(rate * .4)), level = wander(29, Math.round(rate * .25));
-  const base = .004 * rate, deep = .0011 * rate * k, vib = .00006 * rate * k, speed = 2 * Math.PI * 5.3 / rate;
-  const delay = new Float32Array(n), gain = new Float32Array(n);
-  for (let i = 0; i < n; i++) { delay[i] = (drift(i) * deep + Math.sin(i * speed) * vib) * Math.min(1, i / base, (n - 1 - i) / base); gain[i] = 1 + level(i) * .07 * k }
-  const taps = [[.0071, .075], [.0113, .06], [.0173, .045], [.0231, .03]].map(([t, g]) => [Math.round(t * rate), g * k]);
-  return data.map((d, ch) => {
-    /* 1) ระดับเสียงแกว่งเล็กน้อย */
-    let x = new Float32Array(n);
-    for (let i = 0; i < n; i++) { const p = clamp(i + delay[i], 0, n - 1), j = p | 0, f = p - j; x[i] = d[j] + ((j < n - 1 ? d[j + 1] : d[j]) - d[j]) * f }
-    /* 2) กดย่านแหลมเฉพาะตอนที่แหลมจัดเกินส่วนอื่น */
-    const top = biquad(x, rate, "high", 5500), fall = Math.exp(-1 / (rate * .03));
-    let eh = 0, ea = 0;
-    for (let i = 0; i < n; i++) {
-      eh = Math.max(Math.abs(top[i]), eh * fall); ea = Math.max(Math.abs(x[i]), ea * fall);
-      const over = ea > 1e-4 ? clamp(eh / ea - .22, 0, 1) : 0;
-      x[i] -= top[i] * Math.min(.7, over * 1.8) * k;
-    }
-    /* 3) โทนอุ่นขึ้น แหลมนุ่มลง */
-    x = biquad(biquad(biquad(x, rate, "shelf", 240, 2.5 * k), rate, "low", 18000 - 5500 * k), rate, "low", 18000 - 4000 * k);
-    /* 4) อิ่มเสียงแบบอนาล็อกเบา ๆ ความดังขึ้นลงเล็กน้อย และสะท้อนห้อง */
-    const drive = 1 + .9 * k, out = new Float32Array(n);
-    for (let i = 0; i < n; i++) x[i] = Math.tanh(x[i] * drive) / drive * gain[i];
-    const room = biquad(x, rate, "low", 3800);
-    for (let i = 0; i < n; i++) { let v = x[i]; for (const [t, g] of taps) { const q = i - t - ch * 37; if (q >= 0) v += room[q] * g } out[i] = v }
-    /* รักษาความดังเฉลี่ยให้เท่าเดิม */
-    let a = 0, b = 0;
-    for (let i = 0; i < n; i++) { a += d[i] * d[i]; b += out[i] * out[i] }
-    const fit = b ? Math.sqrt(a / b) : 1;
-    let peak = 0;
-    for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(out[i] * fit));
-    const safe = fit * Math.min(1, .99 / (peak || 1));
-    for (let i = 0; i < n; i++) out[i] *= safe;
-    return out;
-  });
 }
 /* ยืด/หดเวลาโดยระดับเสียงคงเดิม (ซ้อนทับหน้าต่างแบบหาตำแหน่งที่คลื่นต่อกันสนิท) */
 function stretch(data, factor, rate) {
@@ -247,6 +195,8 @@ function envAt(env, x) {
   const [x0, v0] = env[j - 1], [x1, v1] = env[j];
   return v0 + (v1 - v0) * (x - x0) / (x1 - x0 || 1);
 }
+let listenDry = false;
+const sound = c => listenDry && c.dry || c.data;
 /* บวกเสียงของแทร็กลงบัฟเฟอร์ ตัวอย่างที่ i คือเวลา t0 + i*dt */
 function mixTrack(track, t0, dt, outs, n, gain) {
   for (const clip of track.clips) {
@@ -254,7 +204,7 @@ function mixTrack(track, t0, dt, outs, n, gain) {
     if (i1 <= i0) continue;
     const inc = dt * clip.rate, first = clip.a + (t0 + i0 * dt - clip.at) * clip.rate;
     for (let c = 0; c < outs.length; c++) {
-      const d = clip.data[c] || clip.data[0], out = outs[c], last = d.length - 1, env = (c ? clip.envR : clip.env) || [], level = gain * (outs.length < 2 ? 1 : c ? (track.mr ? 0 : track.gr ?? 1) : (track.ml ? 0 : track.gl ?? 1));
+      const data = sound(clip), d = data[c] || data[0], out = outs[c], last = d.length - 1, env = (c ? clip.envR : clip.env) || [], level = gain * (outs.length < 2 ? 1 : c ? (track.mr ? 0 : track.gr ?? 1) : (track.ml ? 0 : track.gl ?? 1));
       let x = Math.max(0, first), j = 0;
       for (let i = i0; i < i1; i++, x += inc) {
         const k = x | 0; if (k > last) break;
@@ -319,6 +269,7 @@ function engine(s, outRate, from) {
   const part = [new Float32Array(size), new Float32Array(size)], want = new Float32Array(Math.ceil(hop / 8));
   let used = hop, nom = from, prev = null, done = false;
   function grain() {
+    listenDry = !!s.bypass;
     const live = heard(s.tracks), pitch = Math.pow(2, s.pitch / 12), speed = s.speed, dt = pitch / outRate;
     const stop = lengthOf(live.length ? live : s.tracks), loop = s.loop ? s.range || [0, stop] : null;
     if (loop && nom >= loop[1] - 1e-6) { nom = loop[0]; prev = null; lanes.forEach(l => l.tail.forEach(d => d.fill(0))) }
@@ -329,7 +280,7 @@ function engine(s, outRate, from) {
       else {
         /* หาตำแหน่งใกล้จุดที่ควรเป็น ซึ่งคลื่นต่อกับช่วงก่อนหน้าสนิทที่สุด (ใช้ตำแหน่งเดียวกันทุกแทร็ก) */
         const near = live.flatMap(t => t.clips.filter(c => c.at < nom + .3 && end(c) > nom - .1).map(c => [c, t.gain]));
-        const mix = x => { let v = 0; for (const [c, g] of near) { const k = c.a + ((x - c.at) * c.rate | 0); if (k >= c.a && k < c.z) v += g * c.data[0][k] } return v };
+        const mix = x => { let v = 0; for (const [c, g] of near) { const k = c.a + ((x - c.at) * c.rate | 0); if (k >= c.a && k < c.z) v += g * sound(c)[0][k] } return v };
         for (let k = 0; k < want.length; k++) want[k] = mix(next + k * 8 * dt);
         let best = -Infinity;
         for (let d = -seek; d <= seek; d += 4 / outRate) {
@@ -359,6 +310,7 @@ function engine(s, outRate, from) {
       for (let c = 0; c < 2; c++) { const out = lane.out[c]; for (let i = 0; i < hop; i++) ready[c][i] += out[i]; for (let i = 0; i < hop; i += 4) peaks[c] = Math.max(peaks[c], Math.abs(out[i])) }
       t.peaks = peaks; t.level = Math.max(...peaks);
     }
+    listenDry = false;
     prev = p; nom += step * speed; used = 0;
     if (!loop && p >= stop) done = true;
   }
@@ -815,6 +767,81 @@ function drawTracks() {
   paint();
   S.syncSliders?.();
 }
+/* ---------- ปรับคุณภาพเสียงเพลง AI (enhance.js ทำงานใน worker ถ้าใช้ไม่ได้ทำในหน้านี้) ---------- */
+let fxWorker = null, fxSeq = 0;
+const fxWait = new Map();
+const fxHere = (type, data, rate, parts) => type === "analyze" ? XEnhance.analyze(data, rate) : XEnhance.render(data, rate, parts);
+function enhanceJob(type, data, rate, parts) {
+  if (fxWorker === null) try {
+    fxWorker = new Worker(document.querySelector('script[src^="enhance.js"]').src);
+    fxWorker.onmessage = e => { const job = fxWait.get(e.data.id); if (!job) return; fxWait.delete(e.data.id); e.data.error ? job.fail(new Error(e.data.error)) : job.ok(e.data.result) };
+    fxWorker.onerror = e => { e.preventDefault(); fxWorker = false; for (const job of fxWait.values()) job.here(); fxWait.clear() };
+  } catch (e) { fxWorker = false }
+  if (!fxWorker) return new Promise(ok => setTimeout(() => ok(fxHere(type, data, rate, parts)), 0));
+  return new Promise((ok, fail) => {
+    const id = ++fxSeq;
+    fxWait.set(id, { ok, fail, here: () => { try { ok(fxHere(type, data, rate, parts)) } catch (error) { fail(error) } } });
+    fxWorker.postMessage({ id, type, data, rate, parts });
+  });
+}
+const enhanceTargets = () => !S.tracks.length ? [] : S.aiScope.value === "one" ? [cur()] : heard(S.tracks);
+const roleOf = t => !t.part ? "full" : [STEM_NAMES.vocals, window.T(STEM_NAMES.vocals), "Vocals"].includes(t.part) ? "vocal" : "music";
+function askSplit() {
+  return new Promise(ok => {
+    const done = v => { win.shut(); ok(v) };
+    const win = modal("แยกเสียงร้องกับดนตรีก่อนปรับไหม", mk("p", { textContent: "แยกก่อนจะปรับเสียงร้องกับดนตรีได้ละเอียดกว่า แต่ใช้เวลาหลายนาที" }),
+      mk("div", { className: "row" }, btn("แยกก่อน", () => done(true), { className: "go" }), btn("ปรับทั้งเพลงเลย", () => done(false))));
+    win.box.querySelector('[aria-label="ปิดหน้าต่าง"]').addEventListener("click", () => ok(null));
+  });
+}
+async function enhanceSound() {
+  const s = S;
+  if (s.busy || !s.tracks.length) return;
+  const mode = s.fxMode.value, strength = +s.fxStrength.value, allowed = s.fxChecks();
+  if (mode === "original") return ops.unnatural();
+  if (!enhanceTargets().some(t => t.part)) {
+    const split = await askSplit();
+    if (split === null || S !== s) return;
+    if (split) {
+      const had = s.tracks.length;
+      await separate(true);
+      if (S !== s || s.tracks.length === had) return;
+      s.aiScope.value = "all";
+    }
+  }
+  const list = enhanceTargets();
+  if (!list.some(t => t.clips.length)) return say("ไม่มีคลิปในแทร็กนี้");
+  stopPlay();
+  await busy(mode === "auto" ? "กำลังวิเคราะห์และปรับเสียง…" : "กำลังปรับเสียง…", async () => {
+    const preset = XEnhance.MODES.find(m => m[0] === mode)[2], before = snapshot(), made = new Map(), found = new Set(), used = new Set();
+    for (const t of list) {
+      if (!t.clips.length) continue;
+      let chosen = {};
+      if (mode === "auto") {
+        const longest = t.clips.reduce((a, b) => dur(b) > dur(a) ? b : a), report = await enhanceJob("analyze", longest.dry || longest.data, longest.rate);
+        const plan = XEnhance.plan(report); plan.found.forEach(x => found.add(x));
+        for (const k in plan.parts) if (allowed.includes(k)) chosen[k] = plan.parts[k];
+      } else for (const k of allowed) chosen[k] = preset[k] || .6;
+      const parts = XEnhance.fit(chosen, roleOf(t), strength), key = JSON.stringify(parts);
+      Object.keys(parts).forEach(k => used.add(k));
+      for (const c of t.clips) {
+        const dry = c.dry || c.data;
+        if (!Object.keys(parts).length) { if (c.dry) Object.assign(c, { data: dry, dry: null, human: 0, rev: c.rev + 1 }); continue }
+        let same = made.get(dry);
+        if (!same) made.set(dry, same = {});
+        if (!same[key]) same[key] = await enhanceJob("render", dry, c.rate, parts);
+        if (S !== s) return false;
+        Object.assign(c, { dry, data: same[key], human: parts, rev: c.rev + 1 });
+      }
+    }
+    push(before); s.setBypass(false); drawTracks();
+    const names = XEnhance.PARTS.filter(x => used.has(x[0])).map(x => window.T(x[1]));
+    s.report.hidden = false;
+    s.report.textContent = (found.size ? window.T("พบ: ").trim() + " " + [...found].map(x => window.T(x)).join(" · ") + " — " : "") + (names.length ? window.T("ปรับแล้ว: ").trim() + " " + names.join(" · ") : window.T("ไม่พบปัญหาที่ต้องปรับ"));
+    s.status.textContent = names.length ? "ปรับแล้ว กดเล่น แล้วกด ฟังต้นฉบับ เพื่อเทียบ" : "ไม่พบปัญหาที่ต้องปรับ";
+    return false;
+  });
+}
 function setLink(t, on) {
   change(() => { t.link = on; if (on) { t.gr = t.gl; t.mr = t.ml; t.clips.forEach(c => c.envR = c.env.map(x => x.slice())) }
     S.status.textContent = on ? "ปรับซ้ายและขวารวมกัน" : "ปรับซ้ายและขวาแยกกัน" });
@@ -987,28 +1014,14 @@ const ops = {
       if (!made.has(source)) made.set(source, value === 1 ? source : stretch(source, 1 / value, c.rate));
       const data = made.get(source);
       Object.assign(c, { data, orig: value === 1 ? null : source, a: Math.min(data[0].length - 2, Math.round(c.a * k)), z: Math.min(data[0].length, Math.round(c.z * k)), envR: (c.envR || []).map(([q, g]) => [Math.round(q * k), g]), env: c.env.map(([q, g]) => [Math.round(q * k), g]), speed: value, rev: c.rev + 1 });
-      if (human) { c.dry = c.data; c.data = humanize(c.dry, c.rate, human) }
+      if (human) { c.dry = c.data; c.data = XEnhance.render(c.dry, c.rate, typeof human === "number" ? XEnhance.fit(XEnhance.MODES[1][2], "full", human) : human) }
       c.rev++;
     }
   }),
-  natural: k => {
-    if (!S.tracks.length) return;
-    busy("กำลังปรับเสียงให้เป็นธรรมชาติ…", async () => {
-      const before = snapshot(), made = new Map(), list = target().clips;
-      if (!list.length) return say("ไม่มีคลิปในแทร็กนี้");
-      for (const c of list) {
-        const dry = c.dry || c.data;
-        if (!made.has(dry)) { made.set(dry, humanize(dry, c.rate, k)); await new Promise(ok => setTimeout(ok)) }
-        Object.assign(c, { dry, data: made.get(dry), human: k, rev: c.rev + 1 });
-      }
-      push(before); drawTracks();
-      S.status.textContent = "ปรับแล้ว กดเล่นเพื่อฟัง · กด คืนเสียงเดิม เพื่อเทียบ"; return false;
-    });
-  },
   unnatural: () => change(() => {
-    const list = target().clips.filter(c => c.dry); if (!list.length) return say("แทร็กนี้ยังเป็นเสียงเดิม");
+    const list = enhanceTargets().flatMap(t => t.clips).filter(c => c.dry);
     for (const c of list) Object.assign(c, { data: c.dry, dry: null, human: 0, rev: c.rev + 1 });
-    S.status.textContent = "คืนเสียงเดิมแล้ว";
+    S.setBypass(false); S.status.textContent = list.length ? "คืนเสียงเดิมแล้ว" : "ยังเป็นเสียงต้นฉบับอยู่";
   }),
   color: value => change(() => { const own = picked(); if (!own.length) return say("แตะแถบบนของคลิปเพื่อเลือกก่อน"); own.forEach(c => c.color = value) }),
   flat: () => change(() => { const list = picked().length ? picked() : cur().clips; list.forEach(c => { c.env = []; c.envR = [] }) }),
@@ -1227,7 +1240,7 @@ async function stored(mode, run, store = "projects") {
 function load(project) {
   stopPlay();
   Object.assign(S, { tracks: project.tracks, speed: project.speed, pitch: project.pitch, fx: { ...S.fx, ...project.fx }, sel: 0, range: null, cursor: 0, view: null });
-  S.picked.clear(); S.undos = []; S.redos = []; S.syncSliders(); S.saveParts.hidden = !S.tracks.some(t => t.part); drawTracks();
+  S.picked.clear(); S.undos = []; S.redos = []; S.setBypass(false); S.report.hidden = true; S.syncSliders(); S.saveParts.hidden = !S.tracks.some(t => t.part); drawTracks();
 }
 const projectName = () => (S.title.value.trim() || "เสียง").slice(0, 80);
 async function saveProject() {
@@ -1390,8 +1403,24 @@ async function open(file, options = {}) {
   const snapBtn = prefToggle("follow", "ดูดติดขอบ", "ลากคลิปแล้วดูดติดขอบคลิปอื่นและหัวอ่าน", "snap", () => snap.checked = s.p.snap);
   const volume = mk("input", { type: "range", min: 0, max: 1.5, step: .05, value: 1, ariaLabel: "ความดังรวม", title: "ความดังรวม", oninput: () => { s.fx.volume = +volume.value; s.chain?.set(s.fx) } });
   s.volumeInput = volume;
-  const strength = mk("select", { ariaLabel: "ความแรงของการปรับ" }, ...[[.35, "เบา"], [.65, "กลาง"], [1, "มาก"]].map(([v, label]) => mk("option", { value: v, textContent: label })));
-  strength.value = .65;
+  s.fxMode = mk("select", { ariaLabel: "โหมดปรับเสียง" }, ...XEnhance.MODES.map(([value, label]) => mk("option", { value, textContent: label })));
+  s.fxStrength = mk("select", { ariaLabel: "ความแรงของการปรับ" }, ...[[.6, "เบา"], [1, "ปานกลาง"], [1.5, "มาก"]].map(([value, label]) => mk("option", { value, textContent: label })));
+  s.fxStrength.value = 1;
+  s.aiScope = mk("select", { ariaLabel: "ปรับเสียง AI กับแทร็กไหน" }, mk("option", { value: "all", textContent: "รวมทุกแทร็ก" }), mk("option", { value: "one", textContent: "แยกแทร็กที่เลือก" }));
+  const boxes = XEnhance.PARTS.map(([value, label]) => { const input = mk("input", { type: "checkbox", value, checked: true }); return { input, label: mk("label", {}, input, mk("span", { textContent: label })) } });
+  s.fxChecks = () => boxes.filter(b => b.input.checked).map(b => b.input.value);
+  s.fxMode.onchange = () => { const preset = XEnhance.MODES.find(m => m[0] === s.fxMode.value)[2]; boxes.forEach(b => b.input.checked = !preset || !!preset[b.input.value]); s.report.hidden = true };
+  const abButton = btn("ฟังต้นฉบับ", () => {
+    if (!s.tracks.some(t => t.clips.some(c => c.dry))) return say("ยังไม่ได้ปรับเสียง");
+    s.setBypass(!s.bypass); s.status.textContent = s.bypass ? "กำลังฟังเสียงต้นฉบับ" : "กำลังฟังเสียงที่ปรับแล้ว";
+  }, { ariaLabel: "สลับฟังต้นฉบับกับเสียงที่ปรับ" });
+  s.setBypass = on => { s.bypass = on; abButton.classList.toggle("on", on); abButton.setAttribute("aria-pressed", String(on)) };
+  s.report = mk("small", { className: "xareport", hidden: true });
+  const enhanceRows = [
+    mk("div", { className: "row xaai" }, s.fxMode, s.fxStrength, s.aiScope, btn("ปรับให้สมจริง", enhanceSound, { className: "go" }), abButton, btn("คืนเสียงเดิม", ops.unnatural)),
+    mk("details", { className: "xaparts" }, mk("summary", { textContent: "เลือกส่วนที่จะปรับ (ติ๊กออกเพื่อปิด)" }), mk("div", {}, ...boxes.map(b => b.label))),
+    s.report,
+    mk("small", { textContent: "ไม่เปลี่ยนคีย์ จังหวะ หรือความยาวเพลง · ไม่เขียนทับไฟล์ต้นฉบับ · ช่วยลดความแข็งและความเป็นเสียงสังเคราะห์ได้ แต่สร้างลมหายใจหรืออารมณ์ร้องที่ไม่มีไม่ได้" })];
   const sep = () => mk("span", { className: "xasep" });
   const bar1 = mk("div", { className: "xatransport" },
     s.playBtn, iconButton("stop", "หยุด", halt), s.recBtn,
@@ -1436,9 +1465,7 @@ async function open(file, options = {}) {
       mk("div", { className: "row" }, btn("แยก 4 ส่วน", () => separate(false), { className: "go" }), btn("แยก ร้อง/ดนตรี", () => separate(true)), s.quality, s.cancel),
       s.saveParts,
       mk("small", { textContent: "ได้ ร้อง กลอง เบส ดนตรีอื่น เป็นแทร็ก กด S ฟังเดี่ยว กด M ปิดเสียง · ประมวลผลในเครื่อง อาจมีเสียงส่วนอื่นปนบ้าง · คุณภาพสูงเหมาะกับคอมพิวเตอร์และคลิปสั้น" }))],
-    ["เสียง AI", form(
-      mk("div", { className: "row" }, mk("span", { textContent: "ความแรง" }), strength, btn("ทำให้เป็นธรรมชาติ", () => ops.natural(+strength.value), { className: "go" }), btn("คืนเสียงเดิม", ops.unnatural)),
-      mk("small", { textContent: "ลดความแข็งและเสียงโลหะของเสียง AI เติมความอุ่น ความไม่นิ่งแบบคนร้อง และเสียงห้อง ทำกับแทร็กที่เลือก ควรแยกเสียงร้องก่อน · เป็นการตกแต่งเสียง ไม่ได้เปลี่ยนเป็นเสียงคนจริง" }))],
+    ["เสียง AI", form(...enhanceRows)],
     ["ปรับเสียง", form(
       mk("div", { className: "row xareset" }, scope, sides, btn("คืนค่าแทร็กนี้", () => resetSound(false)), btn("คืนค่าเดิมทั้งหมด", () => resetSound(true))),
       ...sliders, mk("div", { className: "row" }, comp, cut), mk("small", { textContent: "ได้ยินผลทันทีขณะเล่น และติดไปกับไฟล์ที่บันทึก" }))],
@@ -1505,5 +1532,5 @@ addEventListener("keyup", e => { if (S && (e.key.toLowerCase() === "s" || e.code
 return { open, close,
   state: () => S && { tracks: S.tracks.map(t => ({ name: t.name, gl: t.gl, gr: t.gr, ml: t.ml, mr: t.mr, link: t.link, seconds: trackEnd(t), clips: t.clips.map(c => ({ at: c.at, seconds: dur(c), env: c.env.length, envR: (c.envR || []).length, human: c.human, group: c.group, speed: c.speed, color: c.color })) })),
     range: S.range && cur() ? S.range.map(v => v / (trackEnd(cur()) || 1)) : null, cursor: S.cursor, view: S.view, picked: S.picked.size, busy: S.busy, playing: !!S.node, recording: !!S.rec, at: S.at, status: S.status.textContent, saved: S.saved },
-  test: { humanize, stretch, trimSilence, normalize, wav, mp3, id3, engine, mixdown, splitAt, cutRange, splitSilence, pack, unpack, newClip, newTrack, average } };
+  test: { stretch, trimSilence, normalize, wav, mp3, id3, engine, mixdown, splitAt, cutRange, splitSilence, pack, unpack, newClip, newTrack, average } };
 })();
