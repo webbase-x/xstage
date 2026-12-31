@@ -32,6 +32,17 @@ css.textContent = `
 #xv .vbusy{position:absolute;inset:0;background:#f3f5faf2;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center}#xv .vbusy progress{width:min(320px,80%);accent-color:var(--brand,#4353e0)}
 #xv .vmsg{position:absolute;left:50%;top:60px;transform:translateX(-50%);background:#000c;color:#fff;border-radius:999px;padding:8px 16px;z-index:11;pointer-events:none;max-width:90%;text-align:center}
 @media(max-height:500px){#xv .vtop{padding:2px 8px}#xv .vclips,#xv .vclip{height:34px}#xv .vrow{height:20px;margin-top:2px}#xv .vitem{height:20px;line-height:16px}#xv .vin{padding-top:3px;padding-bottom:3px}#xv .vbar{padding:0 8px}#xv .vbar .vplay{width:34px;min-height:34px}#xv .xrtabs{display:none}#xv .vpanel{max-height:26vh;padding:4px 10px;gap:4px 10px;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center}#xv .vpanel label{flex:1 1 300px}}`;
+css.textContent += `
+#xv .vtop button svg,#xv .vbar button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+#xv .vclips .vadd{flex:none;width:44px;height:52px;margin-left:6px;font-size:22px;padding:0}
+#xv .vsw.sel{border-color:#4353e0!important;box-shadow:0 0 0 2px #4353e0}#xv .vpanel small{color:#66728c;text-align:center}
+#xv .vpanel .vcover{align-self:center;flex:none;max-width:60%;max-height:90px;border-radius:6px;box-shadow:0 2px 8px #0004}
+#xv .vsub{display:flex;gap:6px;align-items:center}#xv .vsub input{flex:1;min-width:0}#xv .vsub button{flex:none;font-variant-numeric:tabular-nums}
+#xv .vbusy input[type=search]{width:min(360px,90%);font:inherit;font-size:16px;border:1px solid #cdd4e6;border-radius:8px;padding:9px;background:#fff;color:#111;-webkit-user-select:text;user-select:text}
+#xv .vfind{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:520px;max-height:55%;overflow:auto}
+#xv.vfull{background:#000}#xv.vfull .vtop,#xv.vfull .xrtabs,#xv.vfull .vtools,#xv.vfull .vpanel,#xv.vfull .vtlwrap{display:none!important}#xv.vfull .vstage{padding:0;background:#000}#xv.vfull .vstage canvas{border-radius:0;width:100%;height:100%;object-fit:contain}
+@media(max-width:420px){#xv .vtop{gap:4px;padding-left:6px;padding-right:4px}#xv .vtop button{padding:4px 7px}}
+`;
 document.head.append(css);
 
 const mk = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k !== null && k !== undefined)); return n };
@@ -45,6 +56,8 @@ const COLORS = ["#ffffff", "#111111", "#ffe14d", "#ff4d55", "#3b82f6", "#22c55e"
 const TRANS = [["none", "ไม่มี"], ["dissolve", "ละลาย"], ["slide", "เลื่อนเข้า"], ["wipe", "กวาด"], ["zoom", "ซูมเข้า"], ["black", "ผ่านดำ"], ["white", "แฟลชขาว"]];
 const ANIMS = [["none", "ไม่มี"], ["zoomin", "ค่อย ๆ ซูมเข้า"], ["zoomout", "ค่อย ๆ ซูมออก"], ["panl", "แพนซ้าย"], ["panr", "แพนขวา"]];
 const TANIMS = [["none", "ไม่มี"], ["fade", "จางเข้าออก"], ["pop", "เด้ง"], ["up", "เลื่อนขึ้น"], ["type", "พิมพ์ดีด"]];
+const EFFECTS = [["none", "ไม่มี"], ["vignette", "ขอบมืด"], ["shake", "สั่น"], ["pulse", "ซูมจังหวะ"], ["flash", "แฟลช"], ["glitch", "ภาพกระตุก"], ["oldfilm", "ฟิล์มเก่า"], ["mirror", "กระจก"], ["cinema", "แถบหนัง"]];
+const BGS = ["#000000", "#ffffff", "#161c3a", "#4353e0", "#ffb020", "#22c55e", "#f472b6"];
 const newClip = src => ({ id: uid(), src: src.id, in: 0, out: src.dur, speed: 1, vol: 1, rot: 0, flip: false, filter: "none", bright: 0, contrast: 0, sat: 0, fade: false, fit: "contain", trans: "none", anim: "none", chroma: false });
 
 let S = null; // สถานะของตัวตัดต่อที่เปิดอยู่
@@ -58,7 +71,7 @@ async function save() {
   clearTimeout(s.saveT); s.saveT = 0;
   if (!s.dirty) return;
   try {
-    const used = new Set([...s.P.clips, ...pips(), ...tracks()].map(c => c.src)), files = [];
+    const used = new Set([...s.P.clips, ...pips(), ...tracks()].map(c => c.src).concat(s.P.bgImg || [], s.P.cover?.src || [])), files = [];
     for (const src of s.sources.values()) if (src.id !== "main" && used.has(src.id)) files.push({ id: src.id, name: src.file.name, type: src.file.type, buf: await src.file.arrayBuffer() });
     await store("readwrite", o => o.put({ id: s.key, P: JSON.parse(JSON.stringify(s.P)), files, t: Date.now() }));
   } catch (e) { console.warn(e); say("พื้นที่ในเครื่องไม่พอ งานตัดต่อนี้อาจไม่ถูกจำไว้") }
@@ -274,8 +287,8 @@ function size(long) {
 /* ฟิลเตอร์ใช้ WebGL เพราะ Safari บน iPad ไม่มี ctx.filter */
 function graded(node, w, h, c) {
   const f = FILTERS.find(x => x[0] === c.filter) || FILTERS[0];
-  const bright = f[2] + c.bright / 200, contrast = f[3] * (1 + c.contrast / 100), sat = f[4] * (1 + c.sat / 100), warm = f[5];
-  if (!bright && contrast === 1 && sat === 1 && !warm && !c.chroma) return node;
+  const bright = f[2] + c.bright / 200, contrast = f[3] * (1 + c.contrast / 100), sat = f[4] * (1 + c.sat / 100), warm = f[5] + (c.temp || 0) / 700, sharp = (c.sharp || 0) / 50;
+  if (!bright && contrast === 1 && sat === 1 && !warm && !sharp && !c.chroma) return node;
   let G = S.gl;
   if (G === undefined) {
     G = S.gl = null;
@@ -283,13 +296,13 @@ function graded(node, w, h, c) {
     if (gl) {
       const sh = (type, code) => { const o = gl.createShader(type); gl.shaderSource(o, code); gl.compileShader(o); return o }, pr = gl.createProgram();
       gl.attachShader(pr, sh(gl.VERTEX_SHADER, "attribute vec2 p;varying vec2 v;void main(){v=vec2((p.x+1.)/2.,(1.-p.y)/2.);gl_Position=vec4(p,0.,1.);}"));
-      gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, "precision mediump float;varying vec2 v;uniform sampler2D t;uniform float b,k,s,w,h;void main(){vec3 c=texture2D(t,v).rgb;float a=1.;if(h>0.){float d=c.g-max(c.r,c.b);a=1.-smoothstep(.08,.28,d);c.g=min(c.g,max(c.r,c.b)+.04);}c=(c-.5)*k+.5+b;float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,s);c+=vec3(w,0.,-w);gl_FragColor=vec4(clamp(c,0.,1.)*a,a);}"));
+      gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, "precision mediump float;varying vec2 v;uniform sampler2D t;uniform float b,k,s,w,h,q;uniform vec2 px;void main(){vec3 c=texture2D(t,v).rgb;if(q>0.){vec3 n=(texture2D(t,v+vec2(px.x,0.)).rgb+texture2D(t,v-vec2(px.x,0.)).rgb+texture2D(t,v+vec2(0.,px.y)).rgb+texture2D(t,v-vec2(0.,px.y)).rgb)/4.;c=clamp(c+(c-n)*q,0.,1.);}float a=1.;if(h>0.){float d=c.g-max(c.r,c.b);a=1.-smoothstep(.08,.28,d);c.g=min(c.g,max(c.r,c.b)+.04);}c=(c-.5)*k+.5+b;float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,s);c+=vec3(w,0.,-w);gl_FragColor=vec4(clamp(c,0.,1.)*a,a);}"));
       gl.linkProgram(pr); gl.useProgram(pr);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
       const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
       for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
-      G = S.gl = { cv, gl, u: Object.fromEntries(["b", "k", "s", "w", "h"].map(n => [n, gl.getUniformLocation(pr, n)])) };
+      G = S.gl = { cv, gl, u: Object.fromEntries(["b", "k", "s", "w", "h", "q", "px"].map(n => [n, gl.getUniformLocation(pr, n)])) };
     }
   }
   if (!G) return node;
@@ -297,7 +310,7 @@ function graded(node, w, h, c) {
   const k = Math.min(1, 1920 / Math.max(w, h)), W = Math.round(w * k), H = Math.round(h * k);
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; gl.viewport(0, 0, W, H) }
   try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, node) } catch (e) { return node }
-  gl.uniform1f(u.b, bright); gl.uniform1f(u.k, contrast); gl.uniform1f(u.s, sat); gl.uniform1f(u.w, warm); gl.uniform1f(u.h, c.chroma ? 1 : 0);
+  gl.uniform1f(u.b, bright); gl.uniform1f(u.k, contrast); gl.uniform1f(u.s, sat); gl.uniform1f(u.w, warm); gl.uniform1f(u.h, c.chroma ? 1 : 0); gl.uniform1f(u.q, sharp); gl.uniform2f(u.px, 1 / W, 1 / H);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   return cv;
 }
@@ -319,8 +332,38 @@ function drawClip(g, c, node, W, H, alpha, progress) {
   }
   const zoom = c.anim === "zoomin" ? 1 + .2 * progress : c.anim === "zoomout" ? 1.2 - .2 * progress : c.anim === "panl" || c.anim === "panr" ? 1.15 : 1;
   const dx = c.anim === "panl" ? W * .07 * (1 - 2 * progress) : c.anim === "panr" ? W * .07 * (2 * progress - 1) : 0;
-  put(pick(c.fit === "cover" ? Math.max : Math.min), zoom, dx);
+  const fit = pick(c.fit === "cover" ? Math.max : Math.min), fx = c.effect || "none", t = progress * dur(c);
+  if (fx === "shake") { g.translate(Math.sin(t * 47) * W * .008, Math.sin(t * 39) * H * .008); put(fit, zoom * 1.04, dx) }
+  else if (fx === "pulse") put(fit, zoom * (1 + .07 * Math.max(0, Math.sin(t * Math.PI * 4))), dx);
+  else if (fx === "mirror") for (const side of [1, -1]) { g.save(); g.scale(side, 1); g.beginPath(); g.rect(-W / 2, -H / 2, W / 2 + 1, H); g.clip(); put(fit, zoom, dx); g.restore() }
+  else {
+    put(fit, zoom, dx);
+    if (fx === "glitch" && t * 2.5 % 1 < .3) for (let i = 0; i < 5; i++) { const y = -H / 2 + ((i * 37 + Math.floor(t * 12) * 53) % 100) / 100 * H; g.save(); g.beginPath(); g.rect(-W / 2, y, W, H * .045); g.clip(); put(fit, zoom, dx + Math.sin(i * 9 + t * 60) * W * .06); g.restore() }
+  }
+  if (fx === "vignette" || fx === "oldfilm") {
+    if (fx === "oldfilm") { g.globalCompositeOperation = "color"; g.fillStyle = "#8a6a43"; g.fillRect(-W / 2, -H / 2, W, H); g.globalCompositeOperation = "source-over"; g.fillStyle = "#fff5"; for (let i = 0; i < 3; i++) g.fillRect(-W / 2 + ((Math.floor(t * 14) * 197 + i * 331) % 1000) / 1000 * W, -H / 2, 2, H) }
+    const r = Math.hypot(W, H) / 2, shade = g.createRadialGradient(0, 0, r * .45, 0, 0, r); shade.addColorStop(0, "#0000"); shade.addColorStop(1, "#000d"); g.fillStyle = shade; g.fillRect(-W / 2, -H / 2, W, H);
+  }
+  if (fx === "flash") { g.globalAlpha = alpha * .75 * Math.max(0, 1 - (t % 1) * 5); g.fillStyle = "#fff"; g.fillRect(-W / 2, -H / 2, W, H) }
+  if (fx === "cinema") { g.fillStyle = "#000"; g.fillRect(-W / 2, -H / 2, W, H * .11); g.fillRect(-W / 2, H * .39, W, H * .11) }
   g.restore();
+}
+/* พื้นหลังหลังคลิป: สีหรือรูปจากเครื่อง */
+function backdrop(g, W, H) {
+  g.fillStyle = S.P.bg || "#000"; g.fillRect(0, 0, W, H);
+  const img = S.P.bgImg && S.sources.get(S.P.bgImg)?.img;
+  if (img) { const k = Math.max(W / img.naturalWidth, H / img.naturalHeight); g.drawImage(img, (W - img.naturalWidth * k) / 2, (H - img.naturalHeight * k) / 2, img.naturalWidth * k, img.naturalHeight * k) }
+}
+/* ตัดบรรทัดคำบรรยายยาวให้พอดีจอ (ภาษาไทยไม่เว้นวรรค จึงตัดตามคำ) */
+function wrapLines(g, text, max) {
+  const out = [];
+  for (const line of text.split("\n")) {
+    const words = window.Intl?.Segmenter ? [...new Intl.Segmenter("th", { granularity: "word" }).segment(line)].map(x => x.segment) : line.split(/(\s+)/);
+    let row = "";
+    for (const w of words) { if (row && g.measureText(row + w).width > max) { out.push(row.trim()); row = w.trimStart() } else row += w }
+    out.push(row);
+  }
+  return out;
 }
 const letters = text => window.Intl?.Segmenter ? [...new Intl.Segmenter("th").segment(text)].map(x => x.segment) : [...text];
 function paint(at) {
@@ -331,15 +374,15 @@ function paint(at) {
   const c = at.c, src = S.sources.get(c.src), node = nodeOf(c.id, src);
   /* ยังไม่มีภาพใหม่ให้คงภาพเดิมไว้ ไม่กะพริบดำ */
   if (!usable(node, src)) return;
-  g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+  backdrop(g, W, H);
   const fade = fadeAt(at), prog = clamp(at.local / at.d, 0, 1);
   const prev = S.P.clips[at.i - 1], p = clamp(at.local / .5, 0, 1);
   const prevSrc = prev && S.sources.get(prev.src), prevNode = prev && nodeOf(prev.id, prevSrc);
   if (prev && c.trans && c.trans !== "none" && p < 1 && usable(prevNode, prevSrc)) {
     const old = a => drawClip(g, prev, prevNode, W, H, a, 1), now = a => drawClip(g, c, node, W, H, a * fade, prog);
     if (c.trans === "dissolve") { old(1); now(p) }
-    else if (c.trans === "slide") { old(1); g.save(); g.translate(W * (1 - p), 0); g.fillStyle = "#000"; g.fillRect(0, 0, W, H); now(1); g.restore() }
-    else if (c.trans === "wipe") { old(1); g.save(); g.beginPath(); g.rect(0, 0, W * p, H); g.clip(); g.fillStyle = "#000"; g.fillRect(0, 0, W, H); now(1); g.restore() }
+    else if (c.trans === "slide") { old(1); g.save(); g.translate(W * (1 - p), 0); backdrop(g, W, H); now(1); g.restore() }
+    else if (c.trans === "wipe") { old(1); g.save(); g.beginPath(); g.rect(0, 0, W * p, H); g.clip(); backdrop(g, W, H); now(1); g.restore() }
     else if (c.trans === "zoom") { old(1); g.save(); g.translate(W / 2, H / 2); const k = 1.4 - .4 * p; g.scale(k, k); g.translate(-W / 2, -H / 2); now(p); g.restore() }
     else { if (c.trans === "white") { g.fillStyle = "#fff"; g.fillRect(0, 0, W, H) } if (p < .5) old(1 - p * 2); else now(p * 2 - 1) }
   } else drawClip(g, c, node, W, H, fade, prog);
@@ -363,12 +406,13 @@ function paint(at) {
     const age = S.T - t.start, inP = S.playing || S.rec ? clamp(age / .4, 0, 1) : 1, left = S.playing || S.rec ? clamp((t.end - S.T) / .3, 0, 1) : 1;
     const px = t.size * Math.min(W, H), x = t.x * W, y = t.y * H + (t.anim === "up" ? (1 - inP) * px * 1.5 : 0), all = t.text.split("\n");
     let lines = all;
-    if (t.anim === "type" && (S.playing || S.rec)) { const list = letters(t.text); lines = list.slice(0, Math.ceil(list.length * clamp(age / Math.min(2, list.length * .08), 0, 1))).join("").split("\n") }
+    if (t.sub) { g.font = `700 ${px}px "Sarabun","Noto Sans Thai",-apple-system,sans-serif`; lines = wrapLines(g, t.text, W * .9) }
+    else if (t.anim === "type" && (S.playing || S.rec)) { const list = letters(t.text); lines = list.slice(0, Math.ceil(list.length * clamp(age / Math.min(2, list.length * .08), 0, 1))).join("").split("\n") }
     g.save();
     g.globalAlpha = t.anim === "fade" ? Math.min(inP, left) : t.anim === "up" ? inP : 1;
     if (t.anim === "pop" && inP < 1) { const k = .4 + .6 * inP + Math.sin(inP * Math.PI) * .18; g.translate(x, y); g.scale(k, k); g.translate(-x, -y) }
     g.font = `700 ${px}px "Sarabun","Noto Sans Thai",-apple-system,sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
-    const wide = Math.max(1, ...all.map(l => g.measureText(l).width)), high = all.length * px * 1.3;
+    const rows = t.sub ? lines : all, wide = Math.max(1, ...rows.map(l => g.measureText(l).width)), high = rows.length * px * 1.3;
     if (t.bg) { g.fillStyle = t.color === "#111111" ? "#ffffffd9" : "#000000a6"; g.fillRect(x - wide / 2 - px * .3, y - high / 2, wide + px * .6, high) }
     g.lineJoin = "round"; g.lineWidth = px * .12; g.strokeStyle = t.color === "#111111" ? "#fff" : "#000000b3";
     lines.forEach((l, i) => { const ly = y - high / 2 + px * 1.3 * (i + .5); if (!t.bg && !t.sticker) g.strokeText(l, x, ly); g.fillStyle = t.color; g.fillText(l, x, ly) });
@@ -412,7 +456,7 @@ function drag(node, move) {
 }
 /* ระหว่างลาก ปรับเฉพาะความกว้าง ไม่สร้างใหม่ ปลายนิ้วจึงไม่หลุดจากขอบ */
 function widths() {
-  for (const n of S.clipRow.children) { const c = S.P.clips.find(x => x.id === n.dataset.id); if (c) n.style.width = dur(c) * S.pps + "px" }
+  for (const n of S.clipRow.querySelectorAll(".vclip")) { const c = S.P.clips.find(x => x.id === n.dataset.id); if (c) n.style.width = dur(c) * S.pps + "px" }
   for (const n of S.tl.querySelectorAll(".vitem")) {
     const t = layers().find(x => x.id === n.dataset.id), m = !t && track(n.dataset.id);
     if (t) { n.style.left = t.start * S.pps + "px"; n.style.width = (t.end - t.start) * S.pps + "px" }
@@ -439,7 +483,7 @@ function drawTimeline() {
       n.append(l, r);
     }
     return n;
-  }));
+  }), mk("button", { type: "button", className: "vadd", textContent: "＋", title: "เพิ่มสื่อต่อท้าย", ariaLabel: "เพิ่มสื่อต่อท้าย", onclick: () => pickFile("video/*,image/*", true, list => addClips(list, true)) }));
   /* ชิ้นที่เวลาซ้อนกัน แยกคนละชั้น จะได้แตะเลือกได้ทุกชิ้น */
   const high = matchMedia("(max-height:500px)").matches ? 22 : 29;
   const stack = (row, list, end) => {
@@ -465,7 +509,7 @@ function drawTimeline() {
   }));
   const audio = tracks(), alane = stack(S.musicRow, audio, t => t.start + S.sources.get(t.src).dur - (t.in || 0));
   S.musicRow.replaceChildren(...audio.map(m => {
-    const n = mk("div", { className: "vitem music" + (S.sel === m.key ? " sel" : ""), textContent: (m.key === "music" ? "♪ " : "🎙 ") + S.sources.get(m.src).file.name });
+    const n = mk("div", { className: "vitem music" + (S.sel === m.key ? " sel" : ""), textContent: (m.key === "music" || m.song ? "♪ " : "🎙 ") + S.sources.get(m.src).file.name });
     n.dataset.id = m.key; n.setAttribute("data-noi18n", ""); n.style.top = alane.get(m.key) * high + "px";
     if (S.sel === m.key) drag(n, (d, P0) => { const o = m.key === "music" ? P0.music : P0.voices.find(v => v.id === m.key); track(m.key).start = clamp(o.start + d, 0, total()) }); else n.onclick = () => select(m.key);
     return n;
@@ -502,7 +546,15 @@ function drawPanel() {
   if (kind === "volume" && m) items.push(slider(S.sel === "music" ? "เสียงเพลง" : "เสียงพากย์", 0, 1.5, .05, () => m.vol, v => { m.vol = v }, v => Math.round(v * 100) + "%"), slider("เริ่มเสียงที่", 0, Math.max(0, S.sources.get(m.src).dur - 1), .5, () => m.in || 0, v => { m.in = v }, v => Math.round(v) + "s"));
   else if (kind === "volume" && c) items.push(slider("เสียงคลิป", 0, 1.5, .05, () => c.vol, v => { c.vol = v }, v => Math.round(v * 100) + "%"), chips([[true, "ปิดเสียงทุกคลิป"]], null, () => change(() => S.P.clips.forEach(k => { k.vol = 0 }))));
   if (kind === "filter" && c) items.push(chips(FILTERS.map(f => [f[0], f[1]]), c.filter, v => change(() => { c.filter = v })), chips([[1, "ใช้กับทุกคลิป"]], 0, () => change(() => S.P.clips.forEach(k => { k.filter = c.filter }))));
-  if (kind === "adjust" && c) items.push(slider("ความสว่าง", -50, 50, 1, () => c.bright, v => { c.bright = v }), slider("คอนทราสต์", -50, 50, 1, () => c.contrast, v => { c.contrast = v }), slider("ความสดสี", -100, 100, 1, () => c.sat, v => { c.sat = v }));
+  if (kind === "adjust" && c) items.push(slider("ความสว่าง", -50, 50, 1, () => c.bright, v => { c.bright = v }), slider("คอนทราสต์", -50, 50, 1, () => c.contrast, v => { c.contrast = v }), slider("ความสดสี", -100, 100, 1, () => c.sat, v => { c.sat = v }), slider("ความคมชัด", 0, 100, 1, () => c.sharp || 0, v => { c.sharp = v }), slider("อุณหภูมิสี", -100, 100, 1, () => c.temp || 0, v => { c.temp = v }));
+  if (kind === "effect" && c) items.push(chips(EFFECTS, c.effect || "none", v => { change(() => { c.effect = v }); if (v !== "none") { seek(startOf(c.id) + .05); play() } }), chips([[1, "ใช้กับทุกคลิป"]], 0, () => change(() => S.P.clips.forEach(k => { k.effect = c.effect || "none" }))));
+  if (kind === "bg") {
+    const sw = mk("div", { className: "vchips" }, ...BGS.map(col => { const b = btn("", "สี " + col, () => { change(() => { S.P.bg = col; delete S.P.bgImg }); drawPanel() }, "vsw" + ((S.P.bg || "#000000") === col && !S.P.bgImg ? " sel" : "")); b.style.background = col; return b }),
+      btn("รูปจากเครื่อง", "รูปพื้นหลังจากเครื่อง", () => pickFile("image/*", false, addBackdrop), S.P.bgImg ? "on" : ""));
+    items.push(sw, ...(c ? [chips([["contain", "พอดีภาพ"], ["cover", "เต็มกรอบ"], ["blur", "พื้นหลังเบลอ"]], c.fit, v => change(() => S.P.clips.forEach(k => { k.fit = v })))] : []), mk("small", { textContent: "เห็นพื้นหลังเมื่อภาพไม่เต็มกรอบ ลองเปลี่ยนสัดส่วน" }));
+  }
+  if (kind === "cover") items.push(...coverPanel());
+  if (kind === "subs") items.push(...subPanel());
   if (kind === "ratio") { items.push(chips(RATIOS, S.P.ratio, v => change(() => { S.P.ratio = v }))); if (c) items.push(chips([["contain", "พอดีภาพ"], ["cover", "เต็มกรอบ"], ["blur", "พื้นหลังเบลอ"]], c.fit, v => change(() => S.P.clips.forEach(k => { k.fit = v })))) }
   if (kind === "text" && t) {
     const input = mk("input", { type: "text", value: t.text, maxLength: 200 });
@@ -519,6 +571,186 @@ function drawPanel() {
   box.replaceChildren(...items); box.hidden = !items.length;
 }
 const open_ = k => () => { S.panel = S.panel === k ? null : k; pause(); drawPanel(); drawTools() };
+
+/* ---------- พื้นหลัง ภาพปก คำบรรยาย ---------- */
+async function addImage(f) {
+  const s = S;
+  if (kindOf(f) !== "image") throw new Error("ต้องเป็นไฟล์รูปภาพ");
+  const src = await loadSource(f); if (S !== s) return null;
+  s.sources.set(src.id, src); return src;
+}
+async function addBackdrop([f]) {
+  try { const src = await addImage(f); if (!src) return; change(() => { S.P.bgImg = src.id }); S.panel = "bg"; drawPanel(); drawTools() }
+  catch (e) { say("เพิ่มรูปนี้ไม่ได้: " + f.name) }
+}
+const canvasFile = (cv, name) => new Promise(ok => cv.toBlob(b => ok(b && new File([b], name, { type: "image/jpeg" })), "image/jpeg", .92));
+/* ภาพปก: รูปที่เลือก + ชื่อเรื่อง วาดตามสัดส่วนของวิดีโอ */
+function coverCanvas(long = 1280) {
+  const C = S.P.cover, img = S.sources.get(C.src).img, [W, H] = size(long), cv = mk("canvas", { width: W, height: H }), g = cv.getContext("2d");
+  const k = Math.max(W / img.naturalWidth, H / img.naturalHeight); g.drawImage(img, (W - img.naturalWidth * k) / 2, (H - img.naturalHeight * k) / 2, img.naturalWidth * k, img.naturalHeight * k);
+  if (C.title) {
+    const px = Math.min(W, H) * .1; g.font = `700 ${px}px "Sarabun","Noto Sans Thai",sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = px * .16; g.strokeStyle = "#000c"; g.fillStyle = "#fff";
+    const lines = wrapLines(g, C.title, W * .9); lines.forEach((l, i) => { const y = H * .8 + (i - (lines.length - 1) / 2) * px * 1.25; g.strokeText(l, W / 2, y); g.fillText(l, W / 2, y) });
+  }
+  return cv;
+}
+async function coverFrom(file) {
+  try { const src = await addImage(file); if (!src) return; change(() => { S.P.cover = { src: src.id, title: S.P.cover?.title || "" } }); S.panel = "cover"; drawPanel(); drawTools() }
+  catch (e) { console.warn(e); say("ทำภาพปกไม่สำเร็จ") }
+}
+async function coverFrame() {
+  pause(); const s = S;
+  select(null); paint(clipAt(S.T));
+  const file = await canvasFile(S.cv, "ภาพปก.jpg"); if (file && S === s) await coverFrom(file);
+}
+function coverPanel() {
+  const C = S.P.cover, out = [mk("div", { className: "vchips" }, btn("ใช้ภาพตรงนี้", "ใช้ภาพตรงหัวอ่านเป็นปก", coverFrame), btn("เลือกรูป", "เลือกรูปปกจากเครื่อง", () => pickFile("image/*", false, ([f]) => coverFrom(f))))];
+  if (!C || !S.sources.has(C.src)) return out;
+  const prev = coverCanvas(320); prev.className = "vcover";
+  const input = mk("input", { type: "text", value: C.title, maxLength: 80, placeholder: "ชื่อบนปก", ariaLabel: "ชื่อบนปก" });
+  input.onchange = () => { change(() => { S.P.cover.title = input.value.trim() }); drawPanel() };
+  input.onkeydown = e => { if (e.key === "Enter") input.blur() };
+  out.push(prev, mk("label", {}, input), mk("div", { className: "vchips" },
+    btn("บันทึกภาพปก", "บันทึกภาพปกลงคลัง", async () => { const f = await canvasFile(coverCanvas(1920), S.name.replace(/\.[^.]+$/, "") + " ปก.jpg"); if (!f) return; say(await libAdd(f, "") ? "เก็บภาพปกในหมวดรูปภาพแล้ว" : "บันทึกไม่สำเร็จ") }),
+    btn("ใส่ต้นวิดีโอ 1 วินาที", "ใส่ปกเป็นคลิปแรก", async () => { const s = S, f = await canvasFile(coverCanvas(1920), "ปกต้นวิดีโอ.jpg"); if (!f || S !== s) return; const src = await addImage(f); if (!src) return; change(() => S.P.clips.unshift({ ...newClip(src), out: 1 })); thumbs(src); seek(0) }),
+    btn("ลบปก", "ลบภาพปก", () => { change(() => { delete S.P.cover }); drawPanel() })));
+  return out;
+}
+const subs = () => S.P.texts.filter(t => t.sub).sort((a, b) => a.start - b.start);
+const newSub = (text, start, end) => ({ id: uid(), text, start, end, x: .5, y: .86, size: .055, color: "#ffffff", bg: true, sticker: false, sub: true });
+function addSub() {
+  pause();
+  const start = Math.min(S.T, Math.max(0, total() - .3)), next = subs().find(t => t.start > start + .05), end = Math.min(total(), start + 2.5, next ? next.start : Infinity);
+  if (subs().some(t => start >= t.start && start < t.end - .05)) return say("ตรงนี้มีคำบรรยายแล้ว เลื่อนหัวอ่านไปตำแหน่งอื่น");
+  const t = newSub("คำบรรยาย", start, Math.max(start + .3, end));
+  change(() => { S.P.texts.push(t) }); drawPanel();
+  const i = S.panelBox.querySelector(`[data-sub="${t.id}"] input`); i?.focus(); i?.select();
+}
+/* อ่านไฟล์ .srt / .vtt */
+function parseSrt(raw) {
+  const sec = t => t.replace(",", ".").split(":").reduce((a, v) => a * 60 + parseFloat(v), 0), out = [];
+  for (const block of raw.replace(/\r/g, "").split(/\n\s*\n/)) {
+    const lines = block.split("\n"), at = lines.findIndex(l => l.includes("-->")); if (at < 0) continue;
+    const [a, b] = lines[at].split("-->").map(x => sec(x.trim().split(/\s+/)[0])), text = lines.slice(at + 1).join("\n").replace(/<[^>]+>/g, "").trim();
+    if (text && b > a) out.push({ start: a, end: b, text: text.slice(0, 300) });
+  }
+  return out;
+}
+const toSrt = list => { const stamp = s => { const ms = Math.round(s * 1000), p = (n, w = 2) => String(n).padStart(w, "0"); return p(Math.floor(ms / 3600000)) + ":" + p(Math.floor(ms / 60000) % 60) + ":" + p(Math.floor(ms / 1000) % 60) + "," + p(ms % 1000, 3) };
+  return list.map((t, i) => (i + 1) + "\n" + stamp(t.start) + " --> " + stamp(t.end) + "\n" + t.text + "\n").join("\n") };
+async function importSrt([f]) {
+  const got = parseSrt(await f.text()).filter(t => t.start < total());
+  if (!got.length) return say("ไม่พบคำบรรยายที่อยู่ในช่วงความยาววิดีโอ");
+  change(() => { S.P.texts = S.P.texts.filter(t => !t.sub).concat(got.map(t => newSub(t.text, t.start, Math.min(t.end, total())))) });
+  S.panel = "subs"; drawPanel(); drawTools(); say("นำเข้าคำบรรยาย " + got.length + " ข้อ");
+}
+function subPanel() {
+  const list = subs().map(t => {
+    const input = mk("input", { type: "text", value: t.text.replace(/\n/g, " "), maxLength: 300, ariaLabel: "คำบรรยาย" });
+    input.onchange = () => { change(() => { S.P.texts.find(x => x.id === t.id).text = input.value.trim() || " " }) };
+    input.onkeydown = e => { if (e.key === "Enter") input.blur() };
+    const at = btn(time(t.start), "ไปที่ " + time(t.start), () => seek(t.start + .01));
+    at.setAttribute("data-noi18n", "");
+    const row = mk("div", { className: "vsub" }, at, input, btn("✕", "ลบคำบรรยายนี้", () => { change(() => { S.P.texts = S.P.texts.filter(x => x.id !== t.id) }); drawPanel() }));
+    row.dataset.sub = t.id; input.setAttribute("data-noi18n", ""); return row;
+  });
+  return [mk("div", { className: "vchips" }, btn("＋ เพิ่มตรงนี้", "เพิ่มคำบรรยายตรงหัวอ่าน", addSub, "on"), btn("นำเข้า .srt", "นำเข้าไฟล์คำบรรยาย", () => pickFile("", false, importSrt)),
+    ...(list.length ? [btn("บันทึก .srt", "บันทึกไฟล์คำบรรยาย", () => download(S.name.replace(/\.[^.]+$/, "") + ".srt", new Blob(["\ufeff" + toSrt(subs())], { type: "text/plain" })))] : [])), ...list];
+}
+
+/* ---------- เสียงของคลิป: ปิดเสียง ตัดช่วงเงียบ แยกเสียง ---------- */
+function muteClips() {
+  const all = S.P.clips.every(c => c.vol === 0);
+  change(() => S.P.clips.forEach(c => { if (all) c.vol = c.vol0 ?? 1; else { if (c.vol) c.vol0 = c.vol; c.vol = 0 } }));
+  say(all ? "เปิดเสียงคลิปแล้ว" : "ปิดเสียงคลิปแล้ว");
+}
+async function clipAudio(src) { return audioCtx().decodeAudioData(await src.file.arrayBuffer()) }
+/* ช่วงที่มีเสียง (วินาทีของไฟล์ต้นฉบับ) เงียบต่อเนื่องเกิน .6 วินาทีจึงตัด */
+function loudSpans(buf, from, to, level = .015, gap = .6, pad = .15) {
+  const data = Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i)), step = Math.round(buf.sampleRate * .05), spans = [];
+  for (let i = Math.floor(from * buf.sampleRate); i < Math.min(data[0].length, to * buf.sampleRate); i += step) {
+    let peak = 0; for (const d of data) for (let j = i; j < Math.min(d.length, i + step); j += 4) peak = Math.max(peak, Math.abs(d[j]));
+    if (peak < level) continue;
+    const a = Math.max(from, i / buf.sampleRate - pad), b = Math.min(to, (i + step) / buf.sampleRate + pad), last = spans.at(-1);
+    if (last && a - last[1] < gap) last[1] = b; else spans.push([a, b]);
+  }
+  return spans;
+}
+async function cutSilence() {
+  pause(); select(null); const s = S, found = new Map(); let saved = 0;
+  busy(mk("b", { textContent: "กำลังหาช่วงเงียบ…" }));
+  try {
+    for (const c of s.P.clips) {
+      const src = s.sources.get(c.src); if (src.kind !== "video") continue;
+      if (!found.has(src.id)) found.set(src.id, await clipAudio(src).catch(() => null));
+      if (S !== s) return;
+    }
+    const next = [];
+    for (const c of s.P.clips) {
+      const buf = found.get(c.src), spans = buf && loudSpans(buf, c.in, c.out);
+      if (!spans?.length) { next.push(c); continue }
+      const kept = spans.reduce((n, [a, b]) => n + b - a, 0);
+      if (c.out - c.in - kept < .3) { next.push(c); continue }
+      saved += (c.out - c.in - kept) / c.speed;
+      spans.forEach(([a, b], i) => next.push({ ...c, id: i ? uid() : c.id, in: a, out: b, trans: i ? "none" : c.trans }));
+    }
+    busy();
+    if (!saved) return say("ไม่พบช่วงเงียบที่ตัดได้");
+    change(() => { s.P.clips = next }); seek(0); say("ตัดช่วงเงียบออก " + saved.toFixed(1) + " วินาที กด ↶ เพื่อย้อน");
+  } catch (e) { console.warn(e); if (S === s) { busy(); say("อ่านเสียงของคลิปนี้ไม่ได้") } }
+}
+/* แยกเสียงร้อง/ดนตรีของคลิปด้วยโมเดลในเครื่อง ได้สองแทร็ก แล้วปิดเสียงเดิมของคลิป */
+async function splitVoice() {
+  pause(); const s = S, c = current() || clipAt(S.T).c, src = s.sources.get(c.src);
+  if (src.kind !== "video") return say("เลือกคลิปวิดีโอที่มีเสียง");
+  if (c.speed !== 1) return say("ตั้งความเร็วคลิปเป็น 1× ก่อนแยกเสียง");
+  if (c.out - c.in > 180) return say("แยกเสียงได้ครั้งละไม่เกิน 3 นาที แยกคลิปให้สั้นลงก่อน");
+  let worker = null;
+  const note = mk("b", { textContent: "กำลังเตรียมเสียง…" });
+  busy(note, mk("small", { textContent: "ประมวลผลในเครื่อง ครั้งแรกโหลดโมเดลประมาณ 95 MB อย่าปิดจอ" }), btn("ยกเลิก", "ยกเลิกการแยกเสียง", () => { worker?.terminate(); worker = null; busy() }));
+  const mine = s.busy.firstChild;
+  try {
+    const buf = await clipAudio(src), rate = 44100;
+    const off = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, Math.ceil((c.out - c.in) * rate), rate);
+    const node = off.createBufferSource(); node.buffer = buf; node.connect(off.destination); node.start(0, c.in, c.out - c.in);
+    const mixed = await off.startRendering(), channels = [0, 1].map(i => mixed.getChannelData(i).slice());
+    if (S !== s || s.busy.firstChild !== mine) return;
+    const stems = await new Promise((ok, fail) => {
+      worker = new Worker(new URL("separate.worker.mjs", document.baseURI), { type: "module" });
+      worker.onerror = e => fail(new Error(e.message || "เริ่มตัวแยกเสียงไม่ได้"));
+      worker.onmessage = ({ data }) => { if (data.type === "progress") note.textContent = "กำลังแยกเสียง " + Math.round(data.done / data.total * 100) + "%"; else if (data.type === "load") note.textContent = "กำลังโหลดโมเดล " + (data.done + 1) + "/" + data.total; else if (data.type === "done") ok(data.stems); else fail(new Error(data.message)) };
+      worker.postMessage({ channels, two: true }, channels.map(x => x.buffer));
+    });
+    worker.terminate(); worker = null;
+    const made = [];
+    for (const stem of stems) {
+      const label = stem.name === "vocals" ? "เสียงร้อง" : "ดนตรี";
+      const track = await loadSource(new File([window.XAudio.test.wav(stem.data, rate)], (window.T ? window.T(label) : label) + ".wav", { type: "audio/wav" }));
+      if (S !== s) return; track.kind = "audio"; s.sources.set(track.id, track); made.push(track);
+    }
+    busy();
+    const start = startOf(c.id);
+    change(() => { made.forEach(t => voices().push({ id: uid(), src: t.id, start, in: 0, vol: 1, song: true })); const k = s.P.clips.find(x => x.id === c.id); if (k.vol) k.vol0 = k.vol; k.vol = 0 });
+    say("แยกเป็นแทร็กเสียงร้องและดนตรีแล้ว แตะแทร็กเพื่อปรับหรือลบ");
+  } catch (e) { console.warn(e); worker?.terminate(); if (S === s) { busy(); say("แยกเสียงคลิปนี้ไม่สำเร็จ") } }
+}
+
+/* ---------- เต็มจอ และค้นหาเครื่องมือ ---------- */
+function fullscreen(on = !S.root.classList.contains("vfull")) {
+  S.root.classList.toggle("vfull", on);
+  const b = S.fullB, label = on ? "ออกจากเต็มจอ" : "ขยายเต็มจอ"; b.title = label; b.setAttribute("aria-label", label); b.classList.toggle("on", on);
+  if (on) S.root.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+function searchTools() {
+  pause(); select(null);
+  const all = [["แยกคลิป", "ตัด split", split], ["เพิ่มสื่อต่อท้าย", "คลิป รูป วิดีโอ", () => pickFile("video/*,image/*", true, l => addClips(l, true))], ["ตัดช่วงเงียบ", "อัตโนมัติ", cutSilence], ["เพลง", "เสียง แทร็ก", () => pickFile("audio/*,video/*", false, addMusic)], ["พากย์เสียง", "ไมค์ อัด", voiceStart], ["ปิดเสียงคลิป", "เงียบ mute", muteClips],
+    ["แยกเสียงร้อง (AI)", "ดนตรี คาราโอเกะ", splitVoice], ["ข้อความ", "ตัวอักษร", () => addText(window.T ? window.T("ข้อความ") : "ข้อความ")], ["คำบรรยาย", "ซับไตเติล subtitle srt", () => open_("subs")()], ["สติกเกอร์", "อิโมจิ", () => window.xEmoji?.(e => S && addText(e, true))], ["ซ้อนภาพ", "pip", () => pickFile("video/*,image/*", false, addPip)],
+    ["เอฟเฟกต์", "effect", () => open_("effect")()], ["ฟิลเตอร์", "สี", () => open_("filter")()], ["ปรับภาพ", "แสง สี ความคมชัด", () => open_("adjust")()], ["สัดส่วน", "อัตราส่วน 9:16", () => open_("ratio")()], ["พื้นหลัง", "สี รูป เบลอ", () => open_("bg")()], ["ภาพปก", "หน้าปก cover", () => open_("cover")()], ["ส่งออก", "บันทึก export 4K", askExport]];
+  const input = mk("input", { type: "search", placeholder: "ค้นหาเครื่องมือ", ariaLabel: "ค้นหาเครื่องมือ" }), list = mk("div", { className: "vfind" });
+  const show = () => { const q = input.value.trim().toLowerCase(); list.replaceChildren(...all.filter(([name, extra]) => !q || (name + " " + extra + " " + (window.T?.(name) || "")).toLowerCase().includes(q)).map(([name, , run]) => btn(name, name, () => { busy(); run() }))) };
+  input.oninput = show; input.onkeyup = e => { if (e.key === "Enter") list.firstChild?.click() };
+  show(); busy(input, list, btn("ปิด", "ปิดการค้นหา", () => busy())); input.focus();
+}
 
 /* ---------- คำสั่ง ---------- */
 function split() {
@@ -557,7 +789,7 @@ function pickFile(accept, multiple, use) {
   i.onchange = async () => { const list = [...i.files]; i.remove(); if (list.length && S) await use(list) };
   S.root.append(i); i.click();
 }
-async function addClips(files) {
+async function addClips(files, atEnd) {
   const s = S, got = [];
   for (const f of files) {
     try { if (kindOf(f) === "audio") throw new Error(); const src = await loadSource(f); if (S !== s) return; s.sources.set(src.id, src); got.push(src) }
@@ -565,13 +797,14 @@ async function addClips(files) {
   }
   if (S !== s || !got.length) return;
   /* แทรกต่อจากคลิปที่เลือก หรือคลิปที่เส้นเวลาชี้อยู่ */
-  const after = current(), i = after ? S.P.clips.indexOf(after) + 1 : S.P.clips.length;
+  const after = atEnd ? null : current(), i = after ? S.P.clips.indexOf(after) + 1 : S.P.clips.length;
   change(() => { const list = got.map(newClip); S.P.clips.splice(i, 0, ...list); S.sel = list[0].id });
   got.forEach(thumbs); seek(startOf(S.sel));
 }
 async function addMusic([f]) {
   const s = S;
-  try { if (kindOf(f) === "image") throw new Error(); const src = await loadSource(f); if (S !== s) return; src.kind = "audio"; s.sources.set(src.id, src); change(() => { S.P.music = { src: src.id, start: 0, in: 0, vol: .8 }; S.sel = "music" }) }
+  try { if (kindOf(f) === "image") throw new Error(); const src = await loadSource(f); if (S !== s) return; src.kind = "audio"; s.sources.set(src.id, src); /* เพลงแรกเป็นเพลงพื้นหลัง เพลงต่อไปเป็นแทร็กเพิ่มที่ตำแหน่งหัวอ่าน */
+    change(() => { if (!S.P.music) { S.P.music = { src: src.id, start: 0, in: 0, vol: .8 }; S.sel = "music" } else { const v = { id: uid(), src: src.id, start: Math.min(S.T, Math.max(0, total() - .5)), in: 0, vol: .8, song: true }; voices().push(v); S.sel = v.id } }) }
   catch (e) { say("เพิ่มเพลงนี้ไม่ได้: " + f.name) }
 }
 function drawTools() {
@@ -588,14 +821,14 @@ function drawTools() {
   else if (c) { tab = "คลิป"; list = [pick(),
     g("ตัดต่อ", tool("cut", "แยก", split), tool("speed", "ความเร็ว", open_("speed"), on("speed")), tool("volume", "เสียง", open_("volume"), on("volume")), tool("freeze", "หยุดภาพ", freeze)),
     g("จัดวาง", tool("rotate", "หมุน", () => change(() => { c.rot = (c.rot + 90) % 360 })), tool("flip", "กลับด้าน", () => change(() => { c.flip = !c.flip }))),
-    g("ภาพ", tool("filter", "ฟิลเตอร์", open_("filter"), on("filter")), tool("light", "ปรับภาพ", open_("adjust"), on("adjust")), tool("fade", "เฟด", () => change(() => { c.fade = !c.fade }), c.fade), tool("chroma", "ตัดพื้นเขียว", () => change(() => { c.chroma = !c.chroma }), c.chroma)),
+    g("ภาพ", tool("fx", "เอฟเฟกต์", open_("effect"), on("effect")), tool("filter", "ฟิลเตอร์", open_("filter"), on("filter")), tool("light", "ปรับภาพ", open_("adjust"), on("adjust")), tool("fade", "เฟด", () => change(() => { c.fade = !c.fade }), c.fade), tool("chroma", "ตัดพื้นเขียว", () => change(() => { c.chroma = !c.chroma }), c.chroma)),
     g("เคลื่อนไหว", tool("trans", "ทรานซิชัน", () => S.P.clips[0].id === c.id ? say("เลือกคลิปที่สองเป็นต้นไป ทรานซิชันอยู่ระหว่างสองคลิป") : open_("trans")(), on("trans")), tool("anim", "แอนิเมชัน", open_("anim"), on("anim"))),
     g("จัดการ", tool("copy", "ทำซ้ำ", copy), tool("first", "ย้ายซ้าย", moveClip(-1)), tool("last", "ย้ายขวา", moveClip(1)), tool("trash", "ลบ", remove))] }
   else list = [
-    g("คลิป", tool("cut", "แยก", split), tool("addclip", "เพิ่มคลิป", () => pickFile("video/*,image/*", true, addClips))),
-    g("เสียง", tool("music", "เพลง", () => pickFile("audio/*,video/*", false, addMusic)), tool("mic", "พากย์เสียง", voiceStart)),
-    g("แทรก", tool("layers", "ซ้อนภาพ", () => pickFile("video/*,image/*", false, addPip)), tool("text", "ข้อความ", () => addText(window.T ? window.T("ข้อความ") : "ข้อความ")), tool("sticker", "สติกเกอร์", () => { pause(); window.xEmoji?.(e => S && addText(e, true)) })),
-    g("ภาพ", tool("filter", "ฟิลเตอร์", open_("filter"), on("filter")), tool("light", "ปรับภาพ", open_("adjust"), on("adjust")), tool("ratio", "สัดส่วน", open_("ratio"), on("ratio")))];
+    g("คลิป", tool("cut", "แยก", split), tool("addclip", "เพิ่มคลิป", () => pickFile("video/*,image/*", true, addClips)), tool("silence", "ตัดเงียบ", cutSilence)),
+    g("เสียง", tool("music", "เพลง", () => pickFile("audio/*,video/*", false, addMusic)), tool("mic", "พากย์เสียง", voiceStart), tool("mute", "ปิดเสียงคลิป", muteClips, S.P.clips.every(c => c.vol === 0)), tool("ai", "แยกเสียง AI", splitVoice)),
+    g("แทรก", tool("layers", "ซ้อนภาพ", () => pickFile("video/*,image/*", false, addPip)), tool("text", "ข้อความ", () => addText(window.T ? window.T("ข้อความ") : "ข้อความ")), tool("caption", "คำบรรยาย", open_("subs"), on("subs")), tool("sticker", "สติกเกอร์", () => { pause(); window.xEmoji?.(e => S && addText(e, true)) })),
+    g("ภาพ", tool("filter", "ฟิลเตอร์", open_("filter"), on("filter")), tool("light", "ปรับภาพ", open_("adjust"), on("adjust")), tool("ratio", "สัดส่วน", open_("ratio"), on("ratio")), tool("fx", "เอฟเฟกต์", open_("effect"), on("effect")), tool("bg", "พื้นหลัง", open_("bg"), on("bg")), tool("cover", "ภาพปก", open_("cover"), on("cover")))];
   S.tools.replaceChildren(...list); S.tabEl.textContent = tab;
 }
 
@@ -665,7 +898,8 @@ function askExport() {
   pause(); select(null);
   if (typeof MediaRecorder !== "function" || !S.cv.captureStream) return say("เบราว์เซอร์นี้ส่งออกวิดีโอไม่ได้");
   busy(mk("b", { textContent: "ส่งออกวิดีโอ" }), mk("small", { textContent: "ใช้เวลาเท่าความยาววิดีโอ ระหว่างนี้อย่าปิดจอหรือสลับแอป" }),
-    btn("720p (แนะนำ)", "ส่งออก 720p", () => startExport(1280)), btn("1080p", "ส่งออก 1080p", () => startExport(1920)), btn("ยกเลิก", "ยกเลิก", () => busy()));
+    btn("720p (แนะนำ)", "ส่งออก 720p", () => startExport(1280)), btn("1080p", "ส่งออก 1080p", () => startExport(1920)), btn("2K", "ส่งออก 2K", () => startExport(2560)), btn("4K", "ส่งออก 4K", () => startExport(3840)),
+    mk("small", { textContent: "2K/4K เป็นการขยายขนาดภาพ ไม่ได้เพิ่มรายละเอียดด้วย AI เครื่องเล็กอาจส่งออกไม่สำเร็จ" }), btn("ยกเลิก", "ยกเลิก", () => busy()));
 }
 async function startExport(long) {
   const s = S;
@@ -677,7 +911,7 @@ async function startExport(long) {
   if (ac) { s.dest = ac.createMediaStreamDestination(); s.master.connect(s.dest); s.dest.stream.getAudioTracks().forEach(t => stream.addTrack(t)) }
   const chunks = [];
   let rec;
-  try { const m = mime(); rec = new MediaRecorder(stream, { ...(m ? { mimeType: m } : {}), videoBitsPerSecond: long > 1280 ? 10e6 : 6e6, audioBitsPerSecond: 160000 }) }
+  try { const m = mime(); rec = new MediaRecorder(stream, { ...(m ? { mimeType: m } : {}), videoBitsPerSecond: long > 2560 ? 35e6 : long > 1920 ? 18e6 : long > 1280 ? 10e6 : 6e6, audioBitsPerSecond: 160000 }) }
   catch (e) { endStream(stream); busy(); return say("เริ่มส่งออกไม่ได้") }
   rec.ondataavailable = e => e.data.size && chunks.push(e.data);
   rec.onerror = () => cancelExport("ส่งออกไม่สำเร็จ");
@@ -711,6 +945,8 @@ async function deliver(chunks, type, stream) {
   const file = new File([blob], base + " ตัดต่อ " + stamp + (type.includes("mp4") ? ".mp4" : ".webm"), { type: type.split(";")[0], lastModified: Date.now() });
   let kept = false;
   try { kept = await libAdd(file, "") } catch (e) { console.warn(e) }
+  /* ใช้ภาพปกที่ตั้งไว้เป็นปกในคลัง */
+  if (kept && s.P.cover && S === s) try { const small = mk("canvas", { width: 200, height: 260 }), big = coverCanvas(640), k = Math.max(200 / big.width, 260 / big.height); small.getContext("2d").drawImage(big, (200 - big.width * k) / 2, (260 - big.height * k) / 2, big.width * k, big.height * k); const x = N.lib.find(y => y.fid === fileId(file)); if (x) { x.th = small.toDataURL("image/jpeg", .85); navKeep() } } catch (e) { console.warn(e) }
   if (S !== s) return;
   const share = async () => {
     if (navigator.canShare?.({ files: [file] })) try { return await navigator.share({ files: [file] }) } catch (e) { if (e.name === "AbortError") return }
@@ -744,7 +980,7 @@ function hidden() {
 function keys(e) {
   if (!S || document.querySelector("dialog[open]")) return;
   e.stopPropagation();
-  if (e.target.closest?.("input[type=text]")) return;
+  if (e.target.closest?.("input[type=text],input[type=search]")) return;
   const k = e.key.toLowerCase();
   if (S.rec) { if (k === "escape") cancelExport(); return e.preventDefault() }
   if (k === " ") S.playing ? pause() : play();
@@ -754,7 +990,7 @@ function keys(e) {
   else if (k === "arrowleft") seek(S.T - .1);
   else if (k === "arrowright") seek(S.T + .1);
   else if (k === "s" && !e.ctrlKey && !e.metaKey) split();
-  else if (k === "escape") S.sel ? select(null) : close();
+  else if (k === "escape") S.root.classList.contains("vfull") ? fullscreen(false) : S.sel ? select(null) : close();
   else return;
   e.preventDefault();
 }
@@ -806,11 +1042,12 @@ async function openEditor(file) {
   const title = mk("b", { textContent: file.name }); title.setAttribute("data-noi18n", "");
   const zoom = k => () => { s.pps = clamp(s.pps * k, 8, 200); drawTimeline() };
   s.exportB = btn("ส่งออก", "ส่งออกวิดีโอ", askExport, "on");
+  s.findB = btn("", "ค้นหาเครื่องมือ", searchTools); s.findB.append(window.xsIcon("search")); s.fullB = btn("", "ขยายเต็มจอ", () => fullscreen()); s.fullB.append(window.xsIcon("full"));
   s.root = mk("div", { id: "xv" },
-    mk("div", { className: "vtop" }, title, s.undoB, s.redoB, s.exportB, btn("✕", "ปิดตัวตัดต่อ", close, "vx")),
+    mk("div", { className: "vtop" }, title, s.findB, s.undoB, s.redoB, s.exportB, btn("✕", "ปิดตัวตัดต่อ", close, "vx")),
     mk("div", { className: "xrtabs" }, s.tabEl), s.tools, s.panelBox,
     mk("div", { className: "vstage" }, cv),
-    mk("div", { className: "vbar" }, s.clock, s.play, mk("span", {}, btn("－", "ย่อเส้นเวลา", zoom(1 / 1.5)), btn("＋", "ขยายเส้นเวลา", zoom(1.5)))),
+    mk("div", { className: "vbar" }, s.clock, s.play, mk("span", {}, s.fullB, btn("－", "ย่อเส้นเวลา", zoom(1 / 1.5)), btn("＋", "ขยายเส้นเวลา", zoom(1.5)))),
     mk("div", { className: "vtlwrap" }, mk("div", { className: "vhead" }), s.tl),
     s.busy, s.msg, s.bin);
   s.root.setAttribute("role", "dialog"); s.root.setAttribute("aria-label", "ตัดต่อวิดีโอ");
@@ -834,6 +1071,8 @@ async function openEditor(file) {
       P.pips = (P.pips || []).filter(c => s.sources.has(c.src));
       P.voices = (P.voices || []).filter(c => s.sources.has(c.src));
       for (const v of P.voices) s.sources.get(v.src).kind = "audio";
+      if (P.bgImg && !s.sources.has(P.bgImg)) delete P.bgImg;
+      if (P.cover && !s.sources.has(P.cover.src)) delete P.cover;
       if (P.music && !s.sources.has(P.music.src)) P.music = null; else if (P.music) s.sources.get(P.music.src).kind = "audio";
       if (P.clips.length) s.P = P;
     }
