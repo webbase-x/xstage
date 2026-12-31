@@ -2487,7 +2487,32 @@
     ["ไปท้ายเพลง","Go to end"],
     ["ไม้บรรทัดเวลา","Time ruler"],
     ["จดทุกไอเดีย สร้างทุกความเป็นไปได้","Capture Ideas. Create Possibilities."],
-    ["แต่งเสียง","Sound"]
+    ["แต่งเสียง","Sound"],
+    ["ถังขยะ","Trash"],
+    ["ถังขยะว่าง","Trash is empty"],
+    ["กู้คืน","Restore"],
+    ["กู้คืนทั้งหมด","Restore all"],
+    ["ลบถาวร","Delete forever"],
+    ["ล้างถังขยะ","Empty trash"],
+    ["🗑 ย้ายไปถังขยะ","🗑 Move to trash"],
+    ["รายการอยู่ในเครื่องนี้จนกว่าจะลบถาวร และไม่รวมในไฟล์สำรอง","Items stay on this device until deleted forever, and are not included in backups"],
+    ["ลบ \"{}\" ถาวร? กู้คืนไม่ได้อีก","Delete \"{}\" forever? This cannot be undone"],
+    ["ลบ {} รายการในถังขยะถาวร? กู้คืนไม่ได้อีก","Delete {} items in the trash forever? This cannot be undone"],
+    ["ย้าย \"{}\" ไปถังขยะ? กู้คืนได้ภายหลัง","Move \"{}\" to the trash? You can restore it later"],
+    ["ย้าย {} รายการไปถังขยะ? กู้คืนได้ภายหลัง","Move {} items to the trash? You can restore them later"],
+    ["ย้าย {} รูปไปถังขยะ? กู้คืนได้ภายหลัง","Move {} photos to the trash? You can restore them later"],
+    ["✓ พร้อมใช้งานแบบออฟไลน์","✓ Ready to use offline"],
+    ["การแสดงผล","Appearance"],
+    ["น้ำเงินทะเล (ค่าเริ่มต้น)","Ocean Blue (default)"],
+    ["ครามคลาสสิก","Classic Indigo"],
+    ["โหมดมืด","Dark"],
+    ["ตามการตั้งค่าเครื่อง","Match device"],
+    ["การจัดวาง","Layout"],
+    ["ถนัดซ้าย","Left-handed"],
+    ["ฟอนต์ของเมนู","Menu font"],
+    ["IBM Plex Sans Thai และ Inter","IBM Plex Sans Thai and Inter"],
+    ["ฟอนต์เดิมของเครื่อง","Device font"],
+    ["มีผลเฉพาะหน้าตาของแอป กระดาษ เอกสาร และสีปากกาไม่เปลี่ยน","Affects the app's look only. Paper, documents and pen colors stay the same"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

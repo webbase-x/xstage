@@ -4,6 +4,7 @@
 const CACHE = "xstage-notes-app-v1";
 const ROOT = new URL("./", self.location).href, PAGE = ROOT + "index.html";
 const EXTRA = ["manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png", "separate.worker.mjs",
+  ...[400, 600, 700].flatMap(n => ["vendor/fonts/inter-latin-" + n + "-normal.woff2", "vendor/fonts/ibm-plex-sans-thai-thai-" + n + "-normal.woff2"]),
   ...["pdf", "pdf.worker", "exceljs", "jszip", "docx-preview", "lamejs"].map(n => "vendor/" + n + ".min.js")];
 
 const keep = async (cache, key, res) => { await cache.delete(key, { ignoreSearch: true }); await cache.put(key, res) };

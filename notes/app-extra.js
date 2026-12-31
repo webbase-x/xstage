@@ -40,7 +40,7 @@ body.insheet #thumbs,body.insheet #tthumbs,body.insheet #pmenu,body.insheet #zoo
 #xsheet .xtabs button[aria-selected=true]{background:#f3f5fa;color:#0369a1;font-weight:700}
 .xribbon{flex:none;display:flex;overflow-x:auto;background:#f3f5fa;border-bottom:1px solid #e3e8f2;padding:3px 2px 1px;scrollbar-width:thin}
 .xg{flex:none;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:0 3px;border-right:1px solid #e3e8f2}
-.xg>span{font-size:10.5px;color:#66728c;white-space:nowrap}
+.xg>span{font-size:10.5px;color:var(--mute);white-space:nowrap}
 .xr{display:flex;align-items:center;gap:2px;min-height:68px}
 .xcol{display:flex;flex-direction:column;justify-content:center;gap:1px}
 .xtwo{display:flex;flex-direction:column;gap:3px}.xtwo>div{display:flex;align-items:center;gap:1px}
@@ -457,7 +457,7 @@ body.inphoto #wdrop{z-index:60}body.inphoto #ptoast{display:none}
 #xphoto .pi{display:inline-flex}#xphoto .pi svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #xphoto input,#xphoto select,#xphoto textarea{font:inherit;color:inherit;background:#fff;border:1px solid #cdd4e6;border-radius:6px;padding:4px 8px;-webkit-user-select:text;user-select:text}
 #xphoto input[type=range]{padding:0;border:0;background:transparent;accent-color:#0369a1;min-width:0}
-.phead{display:flex;align-items:center;gap:10px;padding:2px 8px 0;background:#0c4a6e;color:#fff;flex:none}#xphoto .phead .pback:hover{background:#ffffff1f}.ptitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#xphoto .phead{display:flex;align-items:center;gap:10px;padding:2px 8px 0;background:#0c4a6e;color:#fff;flex:none}#xphoto .phead .pback:hover{background:#ffffff1f}.ptitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #xphoto .ptabs{flex:none;align-self:flex-end;background:transparent;padding:4px 0 0}
 .pbody{flex:1;display:flex;min-height:0;position:relative}
 .pleft,.pright{width:220px;flex:none;overflow-y:auto;background:#fff;padding:8px;display:flex;flex-direction:column;gap:3px;box-sizing:border-box;-webkit-overflow-scrolling:touch}
@@ -474,7 +474,7 @@ body.inphoto #wdrop{z-index:60}body.inphoto #ptoast{display:none}
 .pth{position:relative;display:block;aspect-ratio:1;background:#eef0f6;border-radius:6px;overflow:hidden}.pth img{width:100%;height:100%;object-fit:contain;display:block}
 .pth em,.pth i{position:absolute;font-style:normal}.pbadge{left:4px;bottom:4px;font-size:10px;background:#0369a1;color:#fff;border-radius:4px;padding:1px 5px}.pflag{right:5px;top:3px;color:#fff;text-shadow:0 0 3px #000}.pdot{left:6px;top:6px;width:11px;height:11px;border-radius:50%;box-shadow:0 0 0 1.5px #fff}.ptick{right:4px;bottom:4px;width:22px;height:22px;border-radius:50%;background:#0369a1;color:#fff;display:flex;align-items:center;justify-content:center}
 .pname{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pstars{font-size:12px;color:#e0a100;min-height:16px;line-height:16px}
-.pempty{grid-column:1/-1;text-align:center;color:#66728c;margin-top:40px}
+.pempty{grid-column:1/-1;text-align:center;color:var(--mute);margin-top:40px}
 .pstatus{flex:none;padding:4px 10px calc(4px + env(safe-area-inset-bottom));font-size:12px;color:#66728c;background:#fff;border-top:1px solid #d5dbea}
 .pprev{width:100%;max-height:200px;object-fit:contain;background:#eef0f6;border-radius:8px}
 .prate{display:inline-flex;flex:none}#xphoto .prate button{color:#e0a100;font-size:19px;min-width:28px;padding:0 2px}
@@ -520,7 +520,7 @@ body.inphoto #wdrop{z-index:60}body.inphoto #ptoast{display:none}
 #xphoto[data-mode=develop] .pfilm{display:none}
 .pinfo{width:min(240px,70vw)}
 }
-@media(max-width:600px){.phead{flex-wrap:wrap;gap:0 4px}#xphoto .ptabs{order:3;width:100%}#xphoto .ptabs .xrtab{flex:1}#xphoto .pback span:last-child{display:none}.pbar input[type=search]{width:140px}#xphoto .pnav{display:none}}
+@media(max-width:600px){#xphoto .phead{flex-wrap:wrap;gap:0 4px}#xphoto .ptabs{order:3;width:100%}#xphoto .ptabs .xrtab{flex:1}#xphoto .pback span:last-child{display:none}.pbar input[type=search]{width:140px}#xphoto .pnav{display:none}}
 ` }));
 const photoList = () => (N.lib || []).filter(x => !x.kind && mediaType(x) === "image" && !hiddenSrc(x));
 async function photoFile(fid) {
