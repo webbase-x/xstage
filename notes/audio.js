@@ -13,6 +13,7 @@ document.head.append(mk("style", { textContent: `
 #xaudio button,#xaudio select,#xaudio input[type=text]{font:inherit;border:1px solid #cdd4e6;border-radius:6px;padding:7px 12px;background:#fff;color:#17213a;min-height:38px;box-shadow:none}
 #xaudio button.on,#xaudio button.go{background:#4353e0;border-color:#4353e0;color:#fff}
 #xaudio .xform{flex-wrap:wrap;align-content:flex-start;gap:6px 18px;padding:8px 12px;max-height:40vh;overflow-y:auto;white-space:normal}
+#xaudio .xform [hidden]{display:none!important}
 #xaudio .xform .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex:1 1 100%}
 #xaudio .xform small{flex:1 1 100%;color:#66728c}
 #xaudio .xatransport{flex:none;display:flex;gap:8px;align-items:center;padding:6px 10px;background:#fff;border-bottom:1px solid #d5dbea}
@@ -205,7 +206,72 @@ function edit(run, needRange) {
     t.data = next; S.range = null; drawTracks();
   });
 }
-function undo() { const u = S.undo.pop(); if (!u) return; stopPlay(); u.t.data = u.data; S.range = null; drawTracks() }
+function undo() { const u = S.undo.pop(); if (!u) return; stopPlay(); if (u.back) u.back(); else u.t.data = u.data; S.range = null; drawTracks() }
+/* ---------- แยกเสียง (ร้อง กลอง เบส อื่น ๆ) ---------- */
+const STEM_NAMES = { vocals: "เสียงร้อง", drums: "กลอง", bass: "เบส", other: "ดนตรีอื่น", music: "ดนตรี" }, LIMIT = 600;
+async function to441(t) {
+  const off = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, Math.max(1, Math.ceil(t.data[0].length * 44100 / t.rate)), 44100);
+  const b = off.createBuffer(2, t.data[0].length, t.rate); [0, 1].forEach(c => b.getChannelData(c).set(t.data[c] || t.data[0]));
+  const src = off.createBufferSource(); src.buffer = b; src.connect(off.destination); src.start();
+  return copy(await off.startRendering());
+}
+function runWorker(s, channels, two, high) {
+  return new Promise((ok, fail) => {
+    const w = new Worker(new URL("separate.worker.mjs", document.baseURI), { type: "module" }), started = Date.now();
+    let tick = null, done = 0;
+    const report = () => { s.status.textContent = "กำลังแยกเสียง " + done + "% · ใช้เวลาแล้ว " + Math.round((Date.now() - started) / 1000) + " วินาที · อย่าปิดหน้านี้" };
+    const end = () => { clearInterval(tick); w.terminate(); s.job = null; s.cancel.hidden = true };
+    s.job = () => { end(); ok(null) };
+    s.cancel.hidden = false;
+    w.onerror = e => { end(); fail(new Error(e.message || "เครื่องนี้เริ่มตัวแยกเสียงไม่ได้")) };
+    w.onmessage = ({ data }) => {
+      if (data.type === "load") s.status.textContent = "กำลังโหลดโมเดลแยกเสียง " + (data.done + 1) + "/" + data.total + " (ครั้งแรกใช้อินเทอร์เน็ตประมาณ " + (high ? 30 : 95) + " MB)";
+      else if (data.type === "progress") { done = Math.round(data.done / data.total * 100); report(); tick = tick || setInterval(report, 1000) }
+      else if (data.type === "done") { end(); ok(data.stems) }
+      else { end(); fail(new Error(data.message)) }
+    };
+    w.postMessage({ channels, two, high }, channels.map(c => c.buffer));
+  });
+}
+async function separate(two) {
+  const s = S, t = cur();
+  if (s.busy) return;
+  const high = s.quality.value === "high";
+  /* คุณภาพสูงใช้หน่วยความจำมาก บนจอสัมผัสถามก่อน */
+  if (high && matchMedia("(pointer: coarse)").matches && !confirm("คุณภาพสูงใช้หน่วยความจำราว 2 GB และช้ากว่าแบบเร็วราว 10 เท่า บนมือถือหรือ iPad หน้านี้อาจปิดตัว ทำต่อไหม")) return;
+  if (t.data[0].length / t.rate > LIMIT) { s.status.textContent = "แยกเสียงได้ครั้งละไม่เกิน 10 นาที เลือกช่วงแล้วกด “เก็บช่วง” ก่อน"; return }
+  stopPlay();
+  await busy("กำลังเตรียมเสียง…", async () => {
+    const stems = await runWorker(s, await to441(t), two, high);
+    if (!stems || S !== s) return;
+    const before = s.tracks.slice(), muted = before.map(x => [x.mute, x.solo]), sel = s.sel;
+    before.forEach(x => { x.mute = true; x.solo = false });
+    const base = t.name.replace(/\.[^.]+$/, "");
+    const made = stems.map(x => ({ name: window.T(STEM_NAMES[x.name]) + " · " + base, part: window.T(STEM_NAMES[x.name]), base, rate: 44100, data: x.data, gain: 1, mute: false, solo: false }));
+    s.tracks = [...made, ...before]; s.sel = 0; s.range = null;
+    s.undo.push({ back: () => { s.tracks = before; before.forEach((x, i) => [x.mute, x.solo] = muted[i]); s.sel = sel; s.saveParts.hidden = !before.some(x => x.part) } });
+    s.saveParts.hidden = false;
+    drawTracks();
+  });
+}
+/* บันทึกทุกส่วนที่แยกได้เป็นคนละไฟล์ */
+async function saveParts(toDevice) {
+  await busy("กำลังสร้างไฟล์…", async () => {
+    const s = S, parts = s.tracks.filter(t => t.part);
+    for (const [i, t] of parts.entries()) {
+      if (S !== s) return;
+      s.status.textContent = "กำลังบันทึก " + (i + 1) + "/" + parts.length;
+      const title = t.base + " - " + t.part, rate = +s.rate.value;
+      const off = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, Math.ceil(t.data[0].length * rate / t.rate), rate);
+      const b = off.createBuffer(2, t.data[0].length, t.rate); t.data.forEach((c, k) => b.getChannelData(k).set(c));
+      const src = off.createBufferSource(); src.buffer = b; src.connect(off.destination); src.start();
+      const file = await output(copy(await off.startRendering()), rate, s.format.value, +s.kbps.value, { title, album: t.base }, title);
+      if (toDevice) download(file.name, file); else await libAdd(file, s.folder);
+      s.saved = file.name;
+    }
+    toast((toDevice ? "ดาวน์โหลดแล้ว " : "บันทึกในหมวดเสียงแล้ว ") + parts.length + " ไฟล์");
+  });
+}
 async function addTrack(file) {
   await busy("กำลังอ่านไฟล์…", async () => { const d = await decode(file); if (!S) return; S.tracks.push({ name: file.name, ...d, gain: 1, mute: false, solo: false }); S.sel = S.tracks.length - 1; S.range = null; drawTracks() });
 }
@@ -214,7 +280,7 @@ function slider(label, min, max, step, value, show, set) {
   const input = mk("input", { type: "range", min, max, step, value, ariaLabel: label, oninput: () => { set(+input.value); out.textContent = show(+input.value) }, onchange: () => stopPlay() });
   return mk("label", { className: "sl" }, mk("span", { textContent: label }), input, out);
 }
-function close() { if (!S) return; stopPlay(); S.box.remove(); S = null }
+function close() { if (!S) return; stopPlay(); S.job?.(); S.box.remove(); S = null }
 async function save(toDevice) {
   await busy("กำลังสร้างไฟล์…", async () => {
     const s = S, rate = +s.rate.value, data = await render(rate);
@@ -257,6 +323,9 @@ async function open(file, options = {}) {
   const coverBtn = btn("รูปปก", () => pic.click());
   const more = mk("input", { type: "file", accept: "audio/*", multiple: true, hidden: true, onchange: async () => { stopPlay(); for (const f of [...more.files]) await addTrack(f); more.value = "" } });
   const tool = window.xsButton, group = window.xsGroup;
+  s.quality = mk("select", { ariaLabel: "คุณภาพการแยก" }, mk("option", { value: "fast", textContent: "เร็ว (แนะนำ)" }), mk("option", { value: "high", textContent: "คุณภาพสูง (ช้ามาก)" }));
+  s.cancel = btn("ยกเลิกการแยก", () => s.job?.(), { hidden: true });
+  s.saveParts = mk("div", { className: "row", hidden: true }, btn("บันทึกทุกส่วนในหมวดเสียง", () => saveParts(false)), btn("ดาวน์โหลดทุกส่วน", () => saveParts(true)));
   const name = mk("b", { textContent: file.name }); name.setAttribute("data-noi18n", "");
   const panes = [
     ["ตัดต่อ", mk("div", { className: "xrpane" },
@@ -269,6 +338,10 @@ async function open(file, options = {}) {
         tool("fadeout", "เฟดออก", "เฟดออก", () => edit((t, a, z) => fade(t.data, S.range ? a : Math.max(0, z - t.rate * 3), z, true))),
         tool("level", "ปรับดัง", "ปรับความดังให้พอดี", () => edit(t => normalize(t.data)))),
       group("มิกซ์", tool("plus", "เพิ่มแทร็ก", "เพิ่มแทร็กมิกซ์", () => more.click())))],
+    ["แยกเสียง", mk("div", { className: "xrpane xform", hidden: true },
+      mk("div", { className: "row" }, btn("แยก 4 ส่วน", () => separate(false), { className: "go" }), btn("แยก ร้อง/ดนตรี", () => separate(true)), s.quality, s.cancel),
+      s.saveParts,
+      mk("small", { textContent: "ได้ ร้อง กลอง เบส ดนตรีอื่น เป็นแทร็ก กด S ฟังเดี่ยว กด M ปิดเสียง · ประมวลผลในเครื่อง อาจมีเสียงส่วนอื่นปนบ้าง · คุณภาพสูงเหมาะกับคอมพิวเตอร์และคลิปสั้น" }))],
     ["ปรับเสียง", mk("div", { className: "xrpane xform", hidden: true },
       slider("ความเร็ว", .5, 2, .05, 1, v => v.toFixed(2) + "×", v => s.speed = v),
       slider("คีย์", -12, 12, 1, 0, v => (v > 0 ? "+" : "") + v, v => s.pitch = v),

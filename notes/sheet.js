@@ -771,7 +771,7 @@ const IC = { undo: "M9 7H5V3M5 7c3-3 9-4 12 0s2 10-3 12H8", redo: "M15 7h4V3M19 
 const icon = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg>`;
 /* b(คำสั่ง, ชื่อ, ไอคอน/ตัวอักษร, แบบ) */
 const b = (cmd, title, face, cls = "") => `<button type="button" data-x="${cmd}" title="${title}" aria-label="${title}" class="${cls}">${IC[face] ? icon(face) : face}${cls.includes("big") || cls.includes("small") ? `<span>${title}</span>` : ""}</button>`;
-const sel_ = (cmd, title, options, cls = "") => `<select data-x="${cmd}" aria-label="${title}" title="${title}" class="${cls}"><option value="" hidden>${title}</option>${options.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select>`;
+const sel_ = (cmd, title, options, cls = "") => `<select ${cmd === "font" ? "data-fonts " : ""}data-x="${cmd}" aria-label="${title}" title="${title}" class="${cls}"><option value="" hidden>${title}</option>${options.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select>`;
 const grp = (name, ...inner) => `<div class="xg" role="group" aria-label="${name}"><div class="xr">${inner.join("")}</div><span>${name}</span></div>`;
 const two = (a, z) => `<div class="xtwo"><div>${a}</div><div>${z}</div></div>`;
 const col = (...x) => `<div class="xcol">${x.join("")}</div>`;
@@ -797,7 +797,7 @@ let colors = { bg: "#ffff00", fc: "#c00000" };
 function setTab(name) {
   tabName = name; H.closeMenu();
   tabsBar.querySelectorAll("button").forEach(t => t.setAttribute("aria-selected", String(t.dataset.tab === name)));
-  ribbon.innerHTML = name ? PANES[name]() : ""; ribbon.hidden = !name; ribbon.dataset.pane = name;
+  ribbon.innerHTML = name ? PANES[name]() : ""; ribbon.hidden = !name; ribbon.dataset.pane = name; window.XFonts?.refresh();
   syncBar(); paint();
 }
 function syncBar() {

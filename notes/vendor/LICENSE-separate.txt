@@ -1,0 +1,35 @@
+Stem separation in X-Stage Notes
+
+Model: Spleeter 4 stems (vendor/spleeter/*.fp16.onnx)
+  Spleeter by Deezer Research, https://github.com/deezer/spleeter, MIT License, Copyright (c) 2019-present, Deezer SA.
+  Weights from the official release v1.4.0 (4stems.tar.gz), converted to ONNX with float16 storage for this app.
+  Hennequin et al., "Spleeter: a fast and efficient music source separation tool with pre-trained models",
+  Journal of Open Source Software 5(50), 2154, 2020.
+
+Model: SCNet (vendor/scnet/scnet.int8.onnx), the "high quality" choice
+  SCNet by starrytong (Tong et al., "SCNet: Sparse Compression Network for Music Source Separation"), MIT License;
+  the released weights are MIT per the author (starrytong/SCNet issue 35). ONNX export and int8 weights by audiojs,
+  https://huggingface.co/audiojs/scnet (file supplied by the owner of this app, SHA-256
+  98228931494151762a1c4ab1ec7899a894b1f81fd4a509921a9d2f9bacc50845). Trained on MUSDB18-HQ, a data set licensed
+  for educational use. Processing around the model follows demix() of Music-Source-Separation-Training
+  (MIT, Copyright (c) 2024 Roman Solovyev) and @audio/neural-separate (MIT, Copyright 2026 Dmitry Iv. and
+  audiojs contributors).
+
+Runtime: onnxruntime-web (ort.wasm.bundle.min.mjs, ort-wasm-simd-threaded.wasm)
+  MIT License, Copyright (c) Microsoft Corporation.
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and
+to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of
+the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
