@@ -67,7 +67,7 @@ document.head.append(mk("style", { textContent: `
 #xaudio canvas{width:100%;display:block;touch-action:pan-y;background:#0a3550;-webkit-user-select:none;user-select:none}
 @media(min-width:700px){#xaudio .xatimeline{--panel:210px}#xaudio .xapanel button{font-size:.82rem}}
 #xaudio .xaai select,#xaudio .xaai button{min-height:36px;padding:0 8px;font-size:.9rem}#xaudio .xaai button.on{background:#ffb020;border-color:#ffb020;color:#082f49}
-#xaudio .xaparts{flex:1 1 100%}#xaudio .xaparts summary{cursor:pointer;min-height:28px;color:#0369a1}#xaudio .xaparts>div{display:flex;flex-wrap:wrap;gap:2px 14px}#xaudio .xaparts label{display:flex;align-items:center;gap:6px;min-height:30px}
+#xaudio .xaai button[hidden]{display:none}#xaudio .xaai input[type=text]{min-height:36px;padding:0 8px;width:150px;max-width:100%}#xaudio .xapresets,#xaudio .xaparts{flex:1 1 100%}#xaudio .xapresets summary,#xaudio .xaparts summary{cursor:pointer;min-height:28px;color:#0369a1}#xaudio .xaparts>div{display:flex;flex-wrap:wrap;gap:2px 14px}#xaudio .xaparts label{display:flex;align-items:center;gap:6px;min-height:30px}
 #xaudio .xform .xareport{color:#0b6b3a;font-weight:600}
 #xaudio label.sl.off{opacity:.45}#xaudio .xareset select,#xaudio .xareset button{min-height:36px;padding:0 8px;font-size:.9rem}#xaudio .xareset{gap:6px}
 #xaudio label.sl{flex:1 1 280px;display:grid;grid-template-columns:72px 1fr 52px;align-items:center;gap:8px;margin:2px 0;white-space:nowrap}
@@ -143,7 +143,7 @@ function stretch(data, factor, rate) {
    คลิปชี้ไปที่ข้อมูลเสียงต้นฉบับ (data) และใช้เฉพาะช่วง a–z วางบนไทม์ไลน์ที่วินาที at
    การแยก ย้าย และย่อขอบจึงไม่แก้ข้อมูลเสียง ดึงขอบกลับได้เสมอ
    env คือจุดปรับความดังเฉพาะที่ [ตำแหน่งตัวอย่าง, ค่าความดัง] */
-const newClip = (data, rate, at = 0) => ({ id: "c" + ++seq, data, rate, a: 0, z: data[0].length, at, env: [], envR: [], color: "", group: "", speed: 1, orig: null, dry: null, human: 0, rev: 0 });
+const newClip = (data, rate, at = 0) => ({ id: "c" + ++seq, data, rate, a: 0, z: data[0].length, at, env: [], envR: [], color: "", group: "", speed: 1, orig: null, dry: null, human: 0, ab: 1, rev: 0 });
 const copyEnv = c => ({ env: c.env.map(x => x.slice()), envR: (c.envR || []).map(x => x.slice()) });
 const again = (c, p = {}) => ({ ...c, ...copyEnv(c), id: "c" + ++seq, ...p });
 const newTrack = (name, clips = [], p = {}) => ({ id: "t" + ++seq, name, clips, gain: 1, gl: 1, gr: 1, ml: false, mr: false, link: true, mute: false, solo: false, level: 0, color: "", fx: noFx(), ...p });
@@ -203,8 +203,10 @@ function mixTrack(track, t0, dt, outs, n, gain) {
     const i0 = Math.max(0, Math.ceil((clip.at - t0) / dt - 1e-6)), i1 = Math.min(n, Math.ceil((end(clip) - t0) / dt - 1e-6));
     if (i1 <= i0) continue;
     const inc = dt * clip.rate, first = clip.a + (t0 + i0 * dt - clip.at) * clip.rate;
+    /* ฟังต้นฉบับ: ลดต้นฉบับลงให้ดังเท่าเสียงที่ปรับแล้ว ในกรณีที่ปรับให้ดังเท่าเดิมไม่ได้ */
+    const match = listenDry && clip.dry ? clip.ab || 1 : 1;
     for (let c = 0; c < outs.length; c++) {
-      const data = sound(clip), d = data[c] || data[0], out = outs[c], last = d.length - 1, env = (c ? clip.envR : clip.env) || [], level = gain * (outs.length < 2 ? 1 : c ? (track.mr ? 0 : track.gr ?? 1) : (track.ml ? 0 : track.gl ?? 1));
+      const data = sound(clip), d = data[c] || data[0], out = outs[c], last = d.length - 1, env = (c ? clip.envR : clip.env) || [], level = gain * match * (outs.length < 2 ? 1 : c ? (track.mr ? 0 : track.gr ?? 1) : (track.ml ? 0 : track.gl ?? 1));
       let x = Math.max(0, first), j = 0;
       for (let i = i0; i < i1; i++, x += inc) {
         const k = x | 0; if (k > last) break;
@@ -770,7 +772,25 @@ function drawTracks() {
 /* ---------- ปรับคุณภาพเสียงเพลง AI (enhance.js ทำงานใน worker ถ้าใช้ไม่ได้ทำในหน้านี้) ---------- */
 let fxWorker = null, fxSeq = 0;
 const fxWait = new Map();
-const fxHere = (type, data, rate, parts) => type === "analyze" ? XEnhance.analyze(data, rate) : XEnhance.render(data, rate, parts);
+const fxHere = (type, data, rate, parts) => type === "analyze" ? XEnhance.analyze(data, rate) : type === "measure" ? XEnhance.measure(data, rate) : XEnhance.render(data, rate, parts);
+/* หยุดงานปรับเสียงที่ค้างอยู่ทันที ครั้งต่อไปสร้าง worker ใหม่ */
+function stopFx() {
+  if (fxWorker) { fxWorker.terminate(); fxWorker = null }
+  for (const job of fxWait.values()) job.fail(new Error("ยกเลิกแล้ว"));
+  fxWait.clear();
+}
+/* งานยาวที่กดยกเลิกได้ run(job) คืน false เพื่อคงข้อความสถานะไว้ */
+function cancellable(text, run) {
+  return busy(text, async () => {
+    const s = S, job = s.aiJob = { stopped: false };
+    s.aiStop.hidden = false;
+    try { return await run(job) } catch (error) {
+      if (!job.stopped) throw error;
+      s.status.textContent = "ยกเลิกแล้ว ไม่มีอะไรเปลี่ยน"; return false;
+    } finally { if (s.aiJob === job) { s.aiJob = null; s.aiStop.hidden = true } }
+  });
+}
+function stopAi() { if (!S?.aiJob) return; S.aiJob.stopped = true; stopFx() }
 function enhanceJob(type, data, rate, parts) {
   if (fxWorker === null) try {
     fxWorker = new Worker(document.querySelector('script[src^="enhance.js"]').src);
@@ -794,6 +814,22 @@ function askSplit() {
     win.box.querySelector('[aria-label="ปิดหน้าต่าง"]').addEventListener("click", () => ok(null));
   });
 }
+const decibel = v => isFinite(v) && v > -100 ? (v < 0 ? "−" : "") + Math.abs(v).toFixed(1) : "—";
+const meterText = m => window.T("ความดังเฉลี่ย") + " " + decibel(m.from) + " → " + decibel(m.to) + " LUFS · " + window.T("ยอดสูงสุด") + " " + decibel(m.peakFrom) + " → " + decibel(m.peakTo) + " dBTP";
+const chosenFor = (report, preset, allowed, found) => {
+  const chosen = {};
+  if (preset) for (const k of allowed) chosen[k] = preset[k] || .6;
+  else { const plan = XEnhance.plan(report); plan.found.forEach(x => found?.add(x)); for (const k in plan.parts) if (allowed.includes(k)) chosen[k] = plan.parts[k] }
+  return chosen;
+};
+/* วางผลของช่วง [a, z) ลงในเสียงเต็ม ต่อรอยนุ่ม 10 ms */
+function paste(out, piece, from, a, z, rate) {
+  const fade = Math.min(Math.round(rate * .01), (z - a) >> 1);
+  out.forEach((d, ch) => {
+    const src = piece[ch];
+    for (let i = a; i < z; i++) { const edge = Math.min(i - a, z - 1 - i), mix = edge < fade ? edge / fade : 1; d[i] += (src[i - from] - d[i]) * mix }
+  });
+}
 async function enhanceSound() {
   const s = S;
   if (s.busy || !s.tracks.length) return;
@@ -812,35 +848,215 @@ async function enhanceSound() {
   const list = enhanceTargets();
   if (!list.some(t => t.clips.length)) return say("ไม่มีคลิปในแทร็กนี้");
   stopPlay();
-  await busy(mode === "auto" ? "กำลังวิเคราะห์และปรับเสียง…" : "กำลังปรับเสียง…", async () => {
-    const preset = XEnhance.MODES.find(m => m[0] === mode)[2], before = snapshot(), made = new Map(), found = new Set(), used = new Set();
+  await cancellable(mode === "auto" ? "กำลังวิเคราะห์และปรับเสียง…" : "กำลังปรับเสียง…", async job => {
+    const preset = XEnhance.MODES.find(m => m[0] === mode)[2], found = new Set(), used = new Set(), sources = new Map();
+    const alive = () => { if (job.stopped || S !== s) throw new Error("ยกเลิกแล้ว") };
+    let analysed = 0;
     for (const t of list) {
       if (!t.clips.length) continue;
-      let chosen = {};
-      if (mode === "auto") {
-        const longest = t.clips.reduce((a, b) => dur(b) > dur(a) ? b : a), report = await enhanceJob("analyze", longest.dry || longest.data, longest.rate);
-        const plan = XEnhance.plan(report); plan.found.forEach(x => found.add(x));
-        for (const k in plan.parts) if (allowed.includes(k)) chosen[k] = plan.parts[k];
-      } else for (const k of allowed) chosen[k] = preset[k] || .6;
-      const parts = XEnhance.fit(chosen, roleOf(t), strength), key = JSON.stringify(parts);
-      Object.keys(parts).forEach(k => used.add(k));
+      const role = roleOf(t), seen = new Map();
+      /* โหมดอัตโนมัติ วิเคราะห์ทีละคลิป คลิปสั้นกว่า 2 วินาทีใช้ผลของคลิปที่ยาวที่สุด */
+      const look = async c => {
+        const dry = c.dry || c.data, key = c.a + ":" + c.z;
+        let by = seen.get(dry); if (!by) seen.set(dry, by = new Map());
+        if (!by.has(key)) { by.set(key, chosenFor(preset ? null : await enhanceJob("analyze", dry.map(d => d.slice(c.a, c.z)), c.rate), preset, allowed, found)); alive(); if (!preset) analysed++ }
+        return by.get(key);
+      };
+      const longest = t.clips.reduce((a, b) => dur(b) > dur(a) ? b : a), main = await look(longest);
       for (const c of t.clips) {
-        const dry = c.dry || c.data;
-        if (!Object.keys(parts).length) { if (c.dry) Object.assign(c, { data: dry, dry: null, human: 0, rev: c.rev + 1 }); continue }
-        let same = made.get(dry);
-        if (!same) made.set(dry, same = {});
-        if (!same[key]) same[key] = await enhanceJob("render", dry, c.rate, parts);
-        if (S !== s) return false;
-        Object.assign(c, { dry, data: same[key], human: parts, rev: c.rev + 1 });
+        const chosen = preset || dur(c) < 2 ? main : await look(c), parts = XEnhance.fit(chosen, role, strength), dry = c.dry || c.data;
+        Object.keys(parts).forEach(k => used.add(k));
+        let items = sources.get(dry); if (!items) sources.set(dry, items = []);
+        items.push({ c, parts, key: JSON.stringify(parts) });
       }
     }
+    const patches = [];
+    let meter = null, meterLength = 0, done = 0;
+    for (const [dry, items] of sources) {
+      s.status.textContent = window.T("กำลังปรับเสียง…") + " " + ++done + "/" + sources.size;
+      const base = items.reduce((a, b) => dur(b.c) > dur(a.c) ? b : a), rate = base.c.rate;
+      let out = dry;
+      if (Object.keys(base.parts).length) { out = await enhanceJob("render", dry, rate, base.parts); alive(); base.ab = out.ab; if (out.meter && dur(base.c) > meterLength) { meter = out.meter; meterLength = dur(base.c) } }
+      /* คลิปจากไฟล์เดียวกันที่ต้องปรับต่างออกไป ปรับเฉพาะช่วงของคลิปนั้น */
+      const pieces = new Map();
+      for (const item of items) {
+        const { a, z } = item.c;
+        item.ab = base.ab || 1; item.on = base.parts;
+        if (item.key === base.key || (a < base.c.z && z > base.c.a)) continue;
+        const where = a + ":" + z;
+        if (!pieces.has(where)) {
+          const pad = Math.round(rate * .2), from = Math.max(0, a - pad), to = Math.min(dry[0].length, z + pad), seg = dry.map(d => d.slice(from, to));
+          const res = Object.keys(item.parts).length ? await enhanceJob("render", seg, rate, item.parts) : seg;
+          alive();
+          if (out === dry) out = dry.map(d => d.slice());
+          paste(out, res, from, a, z, rate);
+          pieces.set(where, { ab: res.ab || 1, parts: item.parts });
+        }
+        item.ab = pieces.get(where).ab; item.on = pieces.get(where).parts;
+      }
+      for (const { c, ab, on } of items) {
+        if (out !== dry && Object.keys(on).length) patches.push([c, { dry, data: out, human: on, ab }]);
+        else if (c.dry) patches.push([c, { data: dry, dry: null, human: 0, ab: 1 }]);
+      }
+    }
+    alive();
+    const before = snapshot();
+    for (const [c, p] of patches) Object.assign(c, p, { rev: c.rev + 1 });
     push(before); s.setBypass(false); drawTracks();
     const names = XEnhance.PARTS.filter(x => used.has(x[0])).map(x => window.T(x[1]));
     s.report.hidden = false;
-    s.report.textContent = (found.size ? window.T("พบ: ").trim() + " " + [...found].map(x => window.T(x)).join(" · ") + " — " : "") + (names.length ? window.T("ปรับแล้ว: ").trim() + " " + names.join(" · ") : window.T("ไม่พบปัญหาที่ต้องปรับ"));
+    s.report.replaceChildren(...[
+      (found.size ? window.T("พบ: ").trim() + " " + [...found].map(x => window.T(x)).join(" · ") + " — " : "") + (names.length ? window.T("ปรับแล้ว: ").trim() + " " + names.join(" · ") : window.T("ไม่พบปัญหาที่ต้องปรับ")),
+      analysed > 1 ? window.T("วิเคราะห์แยกคลิป") + " " + analysed : "",
+      meter ? meterText(meter) : ""].filter(Boolean).map(x => mk("div", { textContent: x })));
     s.status.textContent = names.length ? "ปรับแล้ว กดเล่น แล้วกด ฟังต้นฉบับ เพื่อเทียบ" : "ไม่พบปัญหาที่ต้องปรับ";
     return false;
   });
+}
+/* วัดความดังของไฟล์ที่จะได้จริง (รวมเอฟเฟกต์ทั้งหมด) */
+async function measureSound() {
+  const s = S;
+  if (s.busy || !s.tracks.length) return;
+  await cancellable("กำลังวัดความดัง…", async job => {
+    const rate = +s.rate.value, data = await render(rate);
+    if (job.stopped || S !== s) return false;
+    const m = await enhanceJob("measure", data, rate);
+    s.report.hidden = false;
+    s.report.replaceChildren(mk("div", { textContent: window.T("ความดังทั้งเพลง") + " " + decibel(m.lufs) + " LUFS · " + window.T("ยอดสูงสุด") + " " + decibel(m.peak) + " dBTP" }));
+  });
+}
+/* ลองปรับเฉพาะช่วงสั้น ๆ แล้วฟังเทียบที่ความดังเท่ากัน โดยยังไม่แก้โปรเจกต์ */
+async function preview() {
+  const s = S;
+  if (s.busy || !s.tracks.length) return;
+  const mode = s.fxMode.value, strength = +s.fxStrength.value, allowed = s.fxChecks();
+  if (mode === "original") return say("เลือกโหมดปรับเสียงก่อน");
+  const list = enhanceTargets().filter(t => t.clips.length);
+  if (!list.length) return say("ไม่มีคลิปในแทร็กนี้");
+  stopPlay();
+  const all = Math.max(...list.map(trackEnd));
+  let length = Math.min(all, s.range ? clamp(s.range[1] - s.range[0], 15, 30) : 20);
+  const from = clamp(s.range ? s.range[0] : s.cursor, 0, Math.max(0, all - length));
+  await cancellable("กำลังเตรียมช่วงทดลอง…", async job => {
+    const alive = () => { if (job.stopped || S !== s) throw new Error("ยกเลิกแล้ว") };
+    const preset = XEnhance.MODES.find(m => m[0] === mode)[2], rate = rateOf(list), size = Math.max(1, Math.round(length * rate));
+    const sum = () => [new Float32Array(size), new Float32Array(size)], dry = sum(), wet = sum();
+    const add = (to, x) => to.forEach((d, c) => { for (let i = 0; i < size; i++) d[i] += x[c][i] });
+    for (const t of list) {
+      const part = sum();
+      mixTrack({ ...t, clips: t.clips.map(c => ({ ...c, data: c.dry || c.data, dry: null, at: c.at - from })).filter(c => end(c) > 0 && c.at < length) }, 0, 1 / rate, part, size, t.gain);
+      const parts = XEnhance.fit(chosenFor(preset ? null : await enhanceJob("analyze", part, rate), preset, allowed), roleOf(t), strength);
+      alive();
+      add(dry, part);
+      add(wet, Object.keys(parts).length ? await enhanceJob("render", part, rate, parts) : part);
+      alive();
+    }
+    const a = (await enhanceJob("measure", dry, rate)), b = (await enhanceJob("measure", wet, rate));
+    alive();
+    const low = Math.min(a.lufs, b.lufs), gains = [a, b].map(m => isFinite(low) ? Math.pow(10, (low - m.lufs) / 20) : 1);
+    const top = Math.max(...[a, b].map((m, i) => Math.pow(10, m.peak / 20) * gains[i])), safe = top > .89 ? .89 / top : 1;
+    previewBox([dry, wet], gains.map(g => g * safe), rate, from, length, { from: a.lufs, to: b.lufs, peakFrom: a.peak, peakTo: b.peak });
+  });
+}
+function previewBox(sides, gains, rate, from, length, meter) {
+  const s = S, c = context();
+  let nodes = null, side = 1;
+  const stop = () => { if (!nodes) return; for (const n of nodes) { try { n.source.stop() } catch (e) {} n.source.disconnect(); n.gain.disconnect() } nodes = null; face() };
+  const listen = i => {
+    side = i; c.resume();
+    if (!nodes) {
+      const at = c.currentTime + .05;
+      nodes = sides.map(data => {
+        const buffer = c.createBuffer(2, data[0].length, rate); data.forEach((d, k) => buffer.getChannelData(k).set(d));
+        const source = c.createBufferSource(), gain = c.createGain(); source.buffer = buffer; source.loop = true;
+        source.connect(gain); gain.connect(c.destination); source.start(at);
+        return { source, gain };
+      });
+    }
+    /* สองเสียงเล่นพร้อมกันตลอด สลับที่ความดังจึงต่อเนื่องตำแหน่งเดิม */
+    nodes.forEach((n, k) => n.gain.gain.value = k === side ? gains[k] : 0); face();
+  };
+  const buttons = [btn("ฟังต้นฉบับ", () => listen(0)), btn("ฟังหลังปรับ", () => listen(1))];
+  const face = () => buttons.forEach((b, i) => { b.classList.toggle("on", !!nodes && i === side); b.setAttribute("aria-pressed", String(!!nodes && i === side)) });
+  const win = modal("ลองปรับเฉพาะช่วง",
+    mk("p", { textContent: window.T("ช่วง") + " " + clock(from) + "–" + clock(from + length) }),
+    mk("div", { className: "row xaai" }, ...buttons, btn("หยุด", () => stop())),
+    mk("small", { textContent: meterText(meter) }),
+    mk("p", {}, mk("small", { textContent: "เล่นวนซ้ำ ทั้งสองแบบดังเท่ากันเพื่อเทียบอย่างยุติธรรม ยังไม่ได้แก้โปรเจกต์" })),
+    mk("div", { className: "row xaai" }, btn("ปรับทั้งเพลง", () => { win.shut(); enhanceSound() }, { className: "go" })));
+  const remove = win.box.remove.bind(win.box);
+  win.box.remove = () => { stop(); s.previewStop = null; remove() };
+  s.previewStop = stop;
+  face();
+}
+/* ปรับเสียง AI ให้ทุกเพลงในชุดที่เปิดอยู่ ได้เป็นไฟล์ใหม่ ต้นฉบับไม่ถูกแก้ */
+async function enhanceAll() {
+  const s = S;
+  if (s.busy) return;
+  const mode = s.fxMode.value, strength = +s.fxStrength.value, allowed = s.fxChecks();
+  if (mode === "original") return say("เลือกโหมดปรับเสียงก่อน");
+  stopPlay();
+  await cancellable("กำลังปรับเสียงทั้งชุด…", async job => {
+    const preset = XEnhance.MODES.find(m => m[0] === mode)[2], rate = +s.rate.value;
+    let done = 0, same = 0, failed = 0;
+    for (const [i, get] of s.all.entries()) {
+      if (job.stopped || S !== s) break;
+      s.status.textContent = window.T("กำลังปรับเสียง…") + " " + (i + 1) + "/" + s.all.length;
+      try {
+        const file = await get(); if (!file) { failed++; continue }
+        const d = await decode(file);
+        const parts = XEnhance.fit(chosenFor(preset ? null : await enhanceJob("analyze", d.data, d.rate), preset, allowed), "full", strength);
+        if (job.stopped) break;
+        if (!Object.keys(parts).length) { same++; continue }
+        const made = await enhanceJob("render", d.data, d.rate, parts), out = await resample(made, d.rate, rate), name = file.name.replace(/\.[^.]+$/, "");
+        const result = await output(out, rate, s.format.value, +s.kbps.value, { title: name }, name + " (AI)");
+        if (job.stopped || S !== s) break;
+        if (await libAdd(result, s.folder)) done++; else failed++;
+      } catch (error) { if (job.stopped) break; console.warn(error); failed++ }
+    }
+    const text = [window.T("สร้างไฟล์ใหม่ในหมวดเสียง") + " " + done, same ? window.T("ไม่ต้องปรับ") + " " + same : "", failed ? window.T("ไม่สำเร็จ") + " " + failed : "", job.stopped ? window.T("ยกเลิกเพลงที่เหลือ") : ""].filter(Boolean).join(" · ");
+    s.status.textContent = text; toast(text);
+    return false;
+  });
+}
+/* ---------- พรีเซ็ตปรับเสียงส่วนตัว ---------- */
+const PRESETKEY = "xstage-ai-presets";
+function presets() { try { const list = JSON.parse(localStorage.getItem(PRESETKEY)); return Array.isArray(list) ? list.filter(p => p && typeof p.name === "string" && Array.isArray(p.parts)) : [] } catch (e) { return [] } }
+function presetsKeep(list) {
+  try { localStorage.setItem(PRESETKEY, JSON.stringify(list)) } catch (e) { return false }
+  if (typeof userSet === "function") userSet("aipresets");
+  return true;
+}
+function presetRow(s, boxes) {
+  const pick = mk("select", { ariaLabel: "พรีเซ็ตของฉัน" }), name = mk("input", { type: "text", placeholder: "ชื่อพรีเซ็ต", ariaLabel: "ชื่อพรีเซ็ต", maxLength: 40 });
+  const fill = selected => {
+    const list = presets();
+    pick.replaceChildren(mk("option", { value: "", textContent: list.length ? "เลือกพรีเซ็ต" : "ยังไม่มีพรีเซ็ต" }), ...list.map(p => { const o = mk("option", { value: p.name, textContent: p.name }); o.setAttribute("data-noi18n", ""); return o }));
+    pick.value = selected || "";
+  };
+  pick.onchange = () => {
+    const p = presets().find(x => x.name === pick.value); if (!p) return;
+    if (XEnhance.MODES.some(m => m[0] === p.mode)) s.fxMode.value = p.mode;
+    s.fxStrength.value = p.strength; if (!s.fxStrength.value) s.fxStrength.value = 1;
+    boxes.forEach(b => b.input.checked = p.parts.includes(b.input.value));
+    name.value = p.name; s.report.hidden = true;
+  };
+  const save = btn("บันทึกพรีเซ็ต", () => {
+    const list = presets();
+    let title = name.value.trim();
+    if (!title) { let n = list.length + 1; while (list.some(p => p.name === window.T("พรีเซ็ตที่") + " " + n)) n++; title = window.T("พรีเซ็ตที่") + " " + n }
+    const row = { name: title, mode: s.fxMode.value, strength: +s.fxStrength.value, parts: s.fxChecks() }, i = list.findIndex(p => p.name === title);
+    if (i < 0) list.push(row); else list[i] = row;
+    if (!presetsKeep(list)) return say("พื้นที่ในเครื่องเต็ม บันทึกพรีเซ็ตไม่ได้");
+    name.value = title; fill(title); s.status.textContent = "บันทึกพรีเซ็ตแล้ว";
+  });
+  const drop = btn("ลบพรีเซ็ต", () => {
+    if (!pick.value) return say("เลือกพรีเซ็ตก่อน");
+    if (!confirm(window.T("ลบพรีเซ็ตนี้ใช่ไหม") + " " + pick.value)) return;
+    presetsKeep(presets().filter(p => p.name !== pick.value)); name.value = ""; fill(""); s.status.textContent = "ลบพรีเซ็ตแล้ว";
+  });
+  fill("");
+  return mk("div", { className: "row xaai" }, pick, name, save, drop);
 }
 function setLink(t, on) {
   change(() => { t.link = on; if (on) { t.gr = t.gl; t.mr = t.ml; t.clips.forEach(c => c.envR = c.env.map(x => x.slice())) }
@@ -1050,6 +1266,7 @@ async function busy(text, run) {
   s.busy = false;
 }
 function play(fromTime) {
+  S.previewStop?.();
   if (S.node) { if (S.at !== null) S.cursor = S.at; stopPlay(); paint(); return }
   if (S.busy || !S.tracks.length) return;
   const s = S, c = context(); c.resume();
@@ -1222,7 +1439,7 @@ async function importTrack(file) {
 function pack(s) {
   const sources = [], index = data => { if (!data) return -1; let i = sources.findIndex(x => x.data[0] === data[0]); if (i < 0) i = sources.push({ data }) - 1; return i };
   const tracks = s.tracks.map(t => ({ name: t.name, gl: t.gl, gr: t.gr, ml: t.ml, mr: t.mr, link: t.link, color: t.color, fx: t.fx, gain: t.gain, mute: t.mute, solo: t.solo, part: t.part, base: t.base, take: t.take,
-    clips: t.clips.map(c => { const n = index(c.data); sources[n].rate = c.rate; const d = index(c.dry); if (d >= 0) sources[d].rate = c.rate; const o = index(c.orig); if (o >= 0) sources[o].rate = c.rate; return { n, o, d, h: c.human || 0, a: c.a, z: c.z, at: c.at, env: c.env, envR: c.envR, color: c.color, group: c.group, speed: c.speed } }) }));
+    clips: t.clips.map(c => { const n = index(c.data); sources[n].rate = c.rate; const d = index(c.dry); if (d >= 0) sources[d].rate = c.rate; const o = index(c.orig); if (o >= 0) sources[o].rate = c.rate; return { n, o, d, h: c.human || 0, x: c.ab || 1, a: c.a, z: c.z, at: c.at, env: c.env, envR: c.envR, color: c.color, group: c.group, speed: c.speed } }) }));
   const head = new TextEncoder().encode(JSON.stringify({ v: 1, speed: s.speed, pitch: s.pitch, fx: s.fx, tracks, sources: sources.map(x => ({ rate: x.rate, ch: x.data.length, n: x.data[0].length })) }));
   const lead = new Uint8Array(8); lead.set([88, 83, 65, 49]); new DataView(lead.buffer).setUint32(4, head.length, true);
   return new Blob([lead, head, ...sources.flatMap(x => x.data.map(d => Int16Array.from(d, pcm)))], { type: "application/octet-stream" });
@@ -1236,7 +1453,7 @@ async function unpack(blob) {
   const size = v.getUint32(4, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 8, size)));
   let at = 8 + size;
   const sources = head.sources.map(x => ({ rate: x.rate, data: Array.from({ length: x.ch }, () => { const ints = new Int16Array(b.slice(at, at + x.n * 2)); at += x.n * 2; return Float32Array.from(ints, q => q / 32767) }) }));
-  const tracks = head.tracks.map(t => newTrack(t.name, t.clips.map(c => ({ ...newClip(sources[c.n].data, sources[c.n].rate, c.at), a: c.a, z: c.z, env: c.env, envR: c.envR || c.env.map(x => x.slice()), color: c.color, group: c.group, speed: c.speed, human: c.h || 0, dry: c.d >= 0 ? sources[c.d].data : null, orig: c.o >= 0 ? sources[c.o].data : null })),
+  const tracks = head.tracks.map(t => newTrack(t.name, t.clips.map(c => ({ ...newClip(sources[c.n].data, sources[c.n].rate, c.at), a: c.a, z: c.z, env: c.env, envR: c.envR || c.env.map(x => x.slice()), color: c.color, group: c.group, speed: c.speed, human: c.h || 0, ab: c.x || 1, dry: c.d >= 0 ? sources[c.d].data : null, orig: c.o >= 0 ? sources[c.o].data : null })),
     { ...sides(t), color: t.color || "", fx: { ...noFx(), ...t.fx }, mute: t.mute, solo: t.solo, part: t.part, base: t.base, take: t.take }));
   return { speed: head.speed, pitch: head.pitch, fx: head.fx, tracks };
 }
@@ -1317,7 +1534,7 @@ function analyse() {
 function close() {
   if (!S) return;
   const s = S;
-  stopPlay(); s.job?.(); s.box.remove(); S = null;
+  stopPlay(); s.job?.(); stopAi(); s.previewStop?.(); s.box.remove(); S = null;
   s.rec?.stop();
   /* ผู้ใช้ปิดเองโดยไม่บันทึก: ไม่ต้องกู้คืนเสียงที่อัดในรอบนี้ */
   for (const log of s.logs.splice(0)) log.drop();
@@ -1427,8 +1644,11 @@ async function open(file, options = {}) {
   }, { ariaLabel: "สลับฟังต้นฉบับกับเสียงที่ปรับ" });
   s.setBypass = on => { s.bypass = on; abButton.classList.toggle("on", on); abButton.setAttribute("aria-pressed", String(on)) };
   s.report = mk("small", { className: "xareport", hidden: true });
+  s.aiStop = btn("ยกเลิกการประมวลผล", stopAi, { hidden: true, className: "xastopai" });
   const enhanceRows = [
-    mk("div", { className: "row xaai" }, s.fxMode, s.fxStrength, s.aiScope, btn("ปรับให้สมจริง", enhanceSound, { className: "go" }), abButton, btn("คืนเสียงเดิม", ops.unnatural)),
+    mk("div", { className: "row xaai" }, s.fxMode, s.fxStrength, s.aiScope, btn("ปรับให้สมจริง", enhanceSound, { className: "go" }), abButton, btn("คืนเสียงเดิม", ops.unnatural), s.aiStop),
+    mk("div", { className: "row xaai" }, btn("ทดลองช่วงสั้น", preview), btn("วัดความดัง", measureSound), s.all.length > 1 ? btn("ปรับเสียงทั้งชุด (" + s.all.length + ")", enhanceAll) : null),
+    mk("details", { className: "xapresets" }, mk("summary", { textContent: "พรีเซ็ตของฉัน" }), presetRow(s, boxes)),
     mk("details", { className: "xaparts" }, mk("summary", { textContent: "เลือกส่วนที่จะปรับ (ติ๊กออกเพื่อปิด)" }), mk("div", {}, ...boxes.map(b => b.label))),
     s.report,
     mk("small", { textContent: "ไม่เปลี่ยนคีย์ จังหวะ หรือความยาวเพลง · ไม่เขียนทับไฟล์ต้นฉบับ · ช่วยลดความแข็งและความเป็นเสียงสังเคราะห์ได้ แต่สร้างลมหายใจหรืออารมณ์ร้องที่ไม่มีไม่ได้" })];

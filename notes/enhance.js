@@ -39,6 +39,81 @@ function fft(re, im, { cos, sin, rev }) {
   }
 }
 
+/* ---------- ความดัง (ITU-R BS.1770 LUFS) และยอดเสียงจริง (True Peak) ---------- */
+function loudness(data, rate) {
+  const n = data[0].length; if (!n) return -Infinity;
+  /* ตัวกรอง K-weighting สองชั้น คำนวณตามอัตราสุ่มจริง */
+  const K1 = Math.tan(Math.PI * 1681.974450955533 / rate), Q1 = .7071752369554196, Vh = Math.pow(10, 3.999843853973347 / 20), Vb = Math.pow(Vh, .4996667741545416), A1 = 1 + K1 / Q1 + K1 * K1;
+  const b0 = (Vh + Vb * K1 / Q1 + K1 * K1) / A1, b1 = 2 * (K1 * K1 - Vh) / A1, b2 = (Vh - Vb * K1 / Q1 + K1 * K1) / A1, a1 = 2 * (K1 * K1 - 1) / A1, a2 = (1 - K1 / Q1 + K1 * K1) / A1;
+  const K2 = Math.tan(Math.PI * 38.13547087602444 / rate), Q2 = .5003270373238773, A2 = 1 + K2 / Q2 + K2 * K2, c1 = 2 * (K2 * K2 - 1) / A2, c2 = (1 - K2 / Q2 + K2 * K2) / A2;
+  const hop = Math.max(1, Math.round(rate * .1)), count = Math.ceil(n / hop), sum = new Float64Array(count);
+  for (const d of data) {
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0, z1 = 0, z2 = 0;
+    for (let i = 0; i < n; i++) {
+      const x = d[i], y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2, z = y - 2 * y1 + y2 - c1 * z1 - c2 * z2;
+      x2 = x1; x1 = x; y2 = y1; y1 = y; z2 = z1; z1 = z; sum[(i / hop) | 0] += z * z;
+    }
+  }
+  /* ช่วงละ 400 ms เลื่อนทีละ 100 ms ตัดช่วงเงียบสองรอบตามมาตรฐาน */
+  const blocks = [], full = Math.floor(n / hop);
+  for (let i = 0; i + 4 <= full; i++) blocks.push((sum[i] + sum[i + 1] + sum[i + 2] + sum[i + 3]) / (hop * 4));
+  if (!blocks.length) { let s = 0; for (const v of sum) s += v; blocks.push(s / n) }
+  const lk = z => -.691 + 10 * Math.log10(z), mean = list => list.reduce((s, z) => s + z, 0) / list.length;
+  const loud = blocks.filter(z => z > 0 && lk(z) > -70); if (!loud.length) return -Infinity;
+  const gate = lk(mean(loud)) - 10;
+  return lk(mean(loud.filter(z => lk(z) > gate)));
+}
+/* ประมาณค่าระหว่างตัวอย่าง 4 เท่า (sinc หน้าต่าง Hann 32 จุด) */
+const TAPS = 32, BACK = TAPS / 2 - 1;
+const PHASES = [1, 2, 3].map(p => {
+  const t = []; let s = 0;
+  for (let k = -BACK; k <= TAPS / 2; k++) { const u = k - p / 4, w = .5 + .5 * Math.cos(Math.PI * u / (TAPS / 2 + .5)), v = Math.sin(Math.PI * u) / (Math.PI * u) * w; t.push(v); s += v }
+  return Float32Array.from(t, v => v / s);
+});
+function between(d, i) {
+  let top = 0;
+  const lo = Math.max(0, BACK - i), hi = Math.min(TAPS, d.length - i + BACK), at = i - BACK;
+  for (const t of PHASES) { let v = 0; for (let k = lo; k < hi; k++) v += d[at + k] * t[k]; v = Math.abs(v); if (v > top) top = v }
+  return top;
+}
+function peakLinear(data) {
+  let top = 0;
+  for (const d of data) for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > top) top = v }
+  const near = top * .6;
+  for (const d of data) for (let i = 0; i < d.length - 1; i++) if (Math.abs(d[i]) > near || Math.abs(d[i + 1]) > near) { const v = between(d, i); if (v > top) top = v }
+  return top;
+}
+const truePeak = data => 20 * Math.log10(peakLinear(data) || 1e-9);
+/* คุมยอดเสียงจริงไม่ให้เกินเพดาน: ลดเฉพาะช่วงยอด มองล่วงหน้า 1.5 ms ปล่อยคืนนุ่มนวล */
+function limit(x, rate, ceiling = -1) {
+  const C = Math.pow(10, ceiling / 20) * .998, n = x[0].length, need = new Float32Array(n).fill(1);
+  let any = false;
+  for (const d of x) for (let i = 0; i < n; i++) {
+    let p = Math.abs(d[i]);
+    if (p > C * .5 || (i + 1 < n && Math.abs(d[i + 1]) > C * .5)) p = Math.max(p, between(d, i));
+    if (p > C) { const g = C / p; any = true; for (let j = i; j <= Math.min(n - 1, i + 1); j++) if (g < need[j]) need[j] = g }
+  }
+  if (!any) return x;
+  const L = Math.max(1, Math.round(rate * .0015)), low = new Float32Array(n), queue = new Int32Array(n);
+  let head = 0, tail = 0;
+  for (let i = n - 1; i >= 0; i--) {
+    while (tail > head && need[queue[tail - 1]] >= need[i]) tail--;
+    queue[tail++] = i;
+    while (queue[head] > i + L) head++;
+    low[i] = need[queue[head]];
+  }
+  const release = 1 - Math.exp(-1 / (rate * .06));
+  let held = low[0];
+  for (let i = 0; i < n; i++) low[i] = held = low[i] < held ? low[i] : held + (low[i] - held) * release;
+  let sum = low[0] * (L + 1);
+  for (let i = 0; i < n; i++) {
+    sum += low[i] - (i - L - 1 >= 0 ? low[i - L - 1] : low[0]);
+    const g = Math.min(1, sum / (L + 1));
+    for (const d of x) d[i] *= g;
+  }
+  return x;
+}
+
 /* ---------- ปรับตามความถี่: เสียงโลหะ เสียงแข็งแหลม เสียง ส ซ ช และเสียงอื้อขุ่น (ไม่มีดีเลย์) ---------- */
 function spectral(data, rate, p) {
   const N = rate > 24000 ? 2048 : 1024, hop = N / 4, half = N / 2, t = table(N), n = data[0].length;
@@ -121,6 +196,33 @@ function correlation(x) {
   for (let i = 0; i < x[0].length; i++) { const l = x[0][i], r = x[1][i]; lr += l * r; ll += l * l; rr += r * r }
   return ll && rr ? lr / Math.sqrt(ll * rr) : 1;
 }
+/* ซ้ายขวาเหลื่อมเวลากันเล็กน้อย (ไม่เกิน 2 ms) ทำให้เสียงหายเมื่อรวมเป็นโมโน
+   คืนจำนวนตัวอย่างที่ต้องเลื่อนข้างขวา หรือ 0 ถ้าไม่ชัดเจนพอ */
+function offset(x, rate) {
+  if (x.length < 2) return 0;
+  const n = x[0].length, D = Math.round(rate * .002), size = Math.min(n - 2 * D, 200000);
+  if (size < 1000) return 0;
+  const from = Math.max(D, Math.floor((n - size) / 2)), L = x[0], R = x[1];
+  let ll = 0; for (let i = from; i < from + size; i++) ll += L[i] * L[i];
+  const at = lag => { let lr = 0, rr = 0; for (let i = from; i < from + size; i++) { const r = R[i + lag]; lr += L[i] * r; rr += r * r } return ll && rr ? lr / Math.sqrt(ll * rr) : 0 };
+  const zero = at(0); let best = 0, top = zero;
+  if (zero > .6) return 0;
+  for (let lag = -D; lag <= D; lag++) { const v = at(lag); if (v > top) { top = v; best = lag } }
+  return top > .7 && top - zero > .3 ? best : 0;
+}
+/* บางท่อนกลับเฟส (ซ้ายขวาสวนทางกันชัดเจน) กลับเฉพาะท่อนนั้น ต่อรอยนุ่ม 10 ms */
+function polarity(x, rate) {
+  const n = x[0].length, size = Math.max(64, Math.round(rate * .5)), sign = [];
+  for (let at = 0; at < n; at += size) {
+    let lr = 0, ll = 0, rr = 0;
+    for (let i = at; i < Math.min(n, at + size); i++) { const l = x[0][i], r = x[1][i]; lr += l * r; ll += l * l; rr += r * r }
+    sign.push(ll > 1e-6 && rr > 1e-6 && lr / Math.sqrt(ll * rr) < -.6 ? -1 : 1);
+  }
+  if (!sign.includes(-1)) return;
+  const fade = Math.max(1, Math.round(rate * .01)), step = 2 / fade;
+  let now = sign[0];
+  for (let i = 0; i < n; i++) { const want = sign[(i / size) | 0]; now = want > now ? Math.min(want, now + step) : Math.max(want, now - step); x[1][i] *= now }
+}
 function sides(x, run) {
   const n = x[0].length, mid = new Float32Array(n), side = new Float32Array(n);
   for (let i = 0; i < n; i++) { mid[i] = (x[0][i] + x[1][i]) / 2; side[i] = (x[0][i] - x[1][i]) / 2 }
@@ -135,6 +237,9 @@ function render(data, rate, parts) {
   if (!on || n < 64) return x;
   if (p.phase && x.length > 1) {
     if (correlation(x) < -.2) for (let i = 0; i < n; i++) x[1][i] = -x[1][i];
+    else polarity(x, rate);
+    const lag = offset(x, rate);
+    if (lag) { const from = x[1].slice(); for (let i = 0; i < n; i++) x[1][i] = from[i + lag] || 0 }
     sides(x, s => { const hi = biquad(biquad(s, rate, "high", 120), rate, "high", 120), k = Math.min(1, p.phase); for (let i = 0; i < n; i++) hi[i] = s[i] * (1 - k) + hi[i] * k; return hi });
   }
   if (p.artifact || p.smooth || p.deess || p.balance) x = spectral(x, rate, p);
@@ -148,9 +253,16 @@ function render(data, rate, parts) {
   }
   if (p.stereo && x.length > 1) sides(x, s => { const hi = biquad(s, rate, "high", 250); for (let i = 0; i < n; i++) hi[i] = s[i] + hi[i] * .4 * p.stereo; return hi });
   if (p.room) room(x, rate, p.room);
-  /* ความดังเฉลี่ยเท่าต้นฉบับ เพื่อเทียบ A/B ได้ยุติธรรม และกันเสียงแตก */
-  const before = Math.hypot(...data.map(rms)), after = Math.hypot(...x.map(rms)), fit = after ? before / after : 1;
-  for (const d of x) for (let i = 0; i < n; i++) { const v = d[i] * fit, a = Math.abs(v); d[i] = a <= .9 ? v : Math.sign(v) * (.9 + .099 * Math.tanh((a - .9) / .099)) }
+  /* ความดัง (LUFS) เท่าต้นฉบับ เพื่อเทียบ A/B ได้ยุติธรรม และยอดเสียงจริงไม่เกิน -1 dBTP กันเสียงแตก */
+  const target = loudness(data, rate), gain = amount => { if (amount !== 1) for (const d of x) for (let i = 0; i < n; i++) d[i] *= amount };
+  let now = loudness(x, rate);
+  if (isFinite(target) && isFinite(now)) gain(Math.pow(10, (target - now) / 20));
+  limit(x, rate);
+  now = loudness(x, rate);
+  if (isFinite(target) && isFinite(now) && target - now > .2) { gain(Math.pow(10, Math.min(3, target - now) / 20)); limit(x, rate); now = loudness(x, rate) }
+  /* ถ้าต้นฉบับดังจนปรับให้เท่าไม่ได้ ตอนเทียบ A/B จะลดต้นฉบับลงให้เท่ากันแทน */
+  x.ab = isFinite(target) && isFinite(now) && target - now > .1 ? +Math.pow(10, (now - target) / 20).toFixed(4) : 1;
+  x.meter = { from: target, to: now, peakFrom: truePeak(data), peakTo: truePeak(x) };
   return x;
 }
 
@@ -186,6 +298,7 @@ function analyze(data, rate) {
     harsh: band(long, 2500, 5500) / (band(long, 300, 2000) + 1e-9), sib: sib[Math.floor(sib.length * .95)],
     mud: band(long, 180, 500) / (band(long, 500, 2000) + 1e-9), peaky: peaky / frames, cutoff: Math.round(top * rate / N),
     crest: 20 * Math.log10((peak || 1e-9) / (level || 1e-9)), corr: correlation(data), width: mid ? Math.sqrt(side / mid) : 0,
+    lag: offset(data, rate), lufs: loudness(data, rate), peak: truePeak(data),
   };
 }
 
@@ -213,6 +326,7 @@ function plan(r) {
   if (r.cutoff < 16500 && r.rate >= 30000) { parts.restore = .6; found.push("ย่านสูงถูกตัด") }
   if (r.crest < 11) { parts.dynamics = .6; parts.transient = .4; found.push("น้ำหนักเสียงแบน") }
   if (r.stereo && r.corr < 0) { parts.phase = 1; found.push("ซ้ายขวาหักล้างกัน") }
+  else if (r.stereo && r.lag) { parts.phase = 1; found.push("ซ้ายขวาเหลื่อมเวลา") }
   if (r.stereo && r.width > .02 && r.width < .2) { parts.stereo = .5; found.push("มิติซ้ายขวาแคบ") }
   if (found.length) parts.warmth = .3;
   return { parts, found };
@@ -225,13 +339,15 @@ function fit(parts, role, strength) {
   return out;
 }
 
-const api = { render, analyze, plan, fit, biquad, PARTS, MODES };
+const measure = (data, rate) => ({ lufs: loudness(data, rate), peak: truePeak(data) });
+const api = { measure, render, analyze, plan, fit, biquad, loudness, truePeak, limit, offset, PARTS, MODES };
 if (typeof module !== "undefined" && module.exports) module.exports = api;
 if (typeof document === "undefined" && typeof self !== "undefined" && self.postMessage) {
   self.onmessage = e => {
     const { id, type, data, rate, parts } = e.data;
     try {
       if (type === "analyze") self.postMessage({ id, result: analyze(data, rate) });
+      else if (type === "measure") self.postMessage({ id, result: measure(data, rate) });
       else { const result = render(data, rate, parts); self.postMessage({ id, result }, result.map(d => d.buffer)) }
     } catch (error) { self.postMessage({ id, error: String(error && error.message || error) }) }
   };
