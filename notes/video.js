@@ -3,35 +3,35 @@
 "use strict";
 const css = document.createElement("style");
 css.textContent = `
-#vedit{position:absolute;right:14px;top:14px;z-index:6;background:#4f46e5;color:#fff;border:0;border-radius:999px;padding:10px 18px;font-weight:700;box-shadow:0 4px 14px #0006}
-#xv{position:fixed;inset:0;z-index:200;background:#0f1117;color:#fff;display:flex;flex-direction:column;font-size:14px;-webkit-user-select:none;user-select:none;touch-action:manipulation;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
-#xv button,#xv select{background:#ffffff14;color:#fff;border:0;border-radius:10px;font:inherit;min-height:36px;padding:4px 10px;cursor:pointer;box-shadow:none}
-#xv button:disabled{opacity:.35}#xv select option{color:#111}#xv button.on{background:#4f46e5}
-#xv .vtop{display:flex;align-items:center;gap:6px;padding:6px 8px}#xv .vtop b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#xv .vtop .vx{background:transparent;font-size:20px}
-#xv .vstage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:4px 8px}
-#xv .vstage canvas{max-width:100%;max-height:100%;background:#000;touch-action:none;border-radius:4px}
-#xv .vbar{display:flex;align-items:center;justify-content:center;gap:8px;padding:4px 8px}#xv .vbar time{flex:1;font-variant-numeric:tabular-nums;font-size:13px;color:#c5cade;white-space:nowrap}#xv .vbar .vplay{width:44px;min-height:44px;border-radius:50%;font-size:17px;padding:0}#xv .vbar span{flex:1;display:flex;justify-content:flex-end;gap:6px}
-#xv .vtlwrap{position:relative;background:#171a23}#xv .vin{max-height:30vh;overflow-y:auto;scrollbar-width:none}
-#xv .vhead{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;z-index:3;pointer-events:none;border-radius:2px}
+#vedit{position:absolute;right:14px;top:14px;z-index:6;background:var(--brand,#4353e0);color:#fff;border:0;border-radius:999px;padding:10px 18px;font-weight:700;box-shadow:0 4px 14px #0006}
+#xv{position:fixed;inset:0;z-index:200;background:#e9ecf5;color:#17213a;display:flex;flex-direction:column;font-size:14px;-webkit-user-select:none;user-select:none;touch-action:manipulation;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#xv::before{content:"";position:absolute;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);background:#161c3a}
+#xv button,#xv select{background:#fff;color:#17213a;border:1px solid #d5dbea;border-radius:6px;font:inherit;min-height:36px;padding:4px 9px;cursor:pointer;box-shadow:none}
+#xv button:disabled{opacity:.35}#xv select{color:#17213a}#xv button.on{background:var(--brand,#4353e0);border-color:var(--brand,#4353e0);color:#fff}
+#xv .vtop{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#161c3a;color:#fff}#xv .vtop b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#xv .vtop button{background:#ffffff1f;border-color:transparent;color:#fff}#xv .vtop button.on{background:var(--brand,#4353e0)}#xv .vtop .vx{background:transparent;font-size:20px}
+#xv .vstage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:6px 8px;background:#dfe3ee}
+#xv .vstage canvas{max-width:100%;max-height:100%;background:#000;touch-action:none;border-radius:4px;box-shadow:0 2px 10px #161c3a40}
+#xv .vbar{display:flex;align-items:center;justify-content:center;gap:8px;padding:4px 8px;background:#fff;border-top:1px solid #d5dbea}#xv .vbar time{flex:1;font-variant-numeric:tabular-nums;font-size:13px;color:#66728c;white-space:nowrap}#xv .vbar .vplay{width:44px;min-height:44px;border-radius:50%;font-size:17px;padding:0;background:var(--brand,#4353e0);border-color:var(--brand,#4353e0);color:#fff}#xv .vbar span{flex:1;display:flex;justify-content:flex-end;gap:6px}
+#xv .vtlwrap{position:relative;background:#f3f5fa;border-top:1px solid #d5dbea}#xv .vin{max-height:30vh;overflow-y:auto;scrollbar-width:none}
+#xv .vhead{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:#161c3a;z-index:3;pointer-events:none;border-radius:2px}
 #xv .vtl{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:pan-x}
 #xv .vin{position:relative;box-sizing:content-box;width:max-content;padding:6px 0 8px}
 #xv .vclips{display:flex;height:52px}
-#xv .vclip{position:relative;flex:none;height:52px;box-sizing:border-box;border:2px solid transparent;border-right:1px solid #0f1117;border-radius:6px;overflow:hidden;background:#2a2f42}
-#xv .vclip canvas{display:block;height:100%;pointer-events:none}#xv .vclip small{position:absolute;left:12px;bottom:2px;font-size:10px;background:#000a;border-radius:4px;padding:0 4px;pointer-events:none}
+#xv .vclip{position:relative;flex:none;height:52px;box-sizing:border-box;border:2px solid transparent;border-right:1px solid #f3f5fa;border-radius:6px;overflow:hidden;background:#cfd5e6}
+#xv .vclip canvas{display:block;height:100%;pointer-events:none}#xv .vclip small{position:absolute;left:12px;bottom:2px;font-size:10px;background:#000a;color:#fff;border-radius:4px;padding:0 4px;pointer-events:none}
 #xv .vrow{position:relative;height:26px;margin-top:5px}
-#xv .vitem{position:absolute;top:0;height:26px;box-sizing:border-box;border:2px solid transparent;border-radius:6px;background:#b45309;font-size:12px;line-height:22px;padding:0 12px;white-space:nowrap;overflow:hidden}
+#xv .vitem{position:absolute;top:0;height:26px;box-sizing:border-box;border:2px solid transparent;border-radius:6px;background:#b45309;color:#fff;font-size:12px;line-height:22px;padding:0 12px;white-space:nowrap;overflow:hidden}
 #xv .vitem.music{background:#0f766e}#xv .vitem.pip{background:#7c3aed}
-#xv .sel{border-color:#fff!important}
-#xv .vh{position:absolute;top:0;bottom:0;width:14px;background:#fff;touch-action:none;cursor:ew-resize;z-index:2}#xv .vh::after{content:"";position:absolute;left:6px;top:30%;bottom:30%;width:2px;background:#333}#xv .vh.l{left:0}#xv .vh.r{right:0}
-#xv .vpanel{display:flex;flex-direction:column;gap:6px;padding:8px 10px;background:#1d2130;max-height:34vh;overflow:auto}
-#xv .vpanel label{display:flex;align-items:center;gap:8px}#xv .vpanel label span{width:76px;flex:none;font-size:13px}#xv .vpanel input[type=range]{flex:1;min-width:0}#xv .vpanel output{width:44px;text-align:right;font-size:12px}
-#xv .vpanel input[type=text]{flex:1;min-width:0;font:inherit;font-size:16px;border:0;border-radius:8px;padding:8px;background:#fff;color:#111;-webkit-user-select:text;user-select:text}
-#xv .vpanel .vchips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}#xv .vsw{width:32px;min-height:32px;border-radius:50%!important;border:2px solid #ffffff66!important;padding:0!important}
-#xv .vtools{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;padding:4px 6px 6px;justify-content:safe center;background:#0f1117}
-#xv .vtools button{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:62px;background:transparent;font-size:11px;padding:4px 6px}#xv .vtools button i{font-style:normal;font-size:19px;line-height:22px}
-#xv .vbusy{position:absolute;inset:0;background:#0f1117e6;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center}#xv .vbusy progress{width:min(320px,80%)}
-#xv .vmsg{position:absolute;left:50%;top:60px;transform:translateX(-50%);background:#000c;border-radius:999px;padding:8px 16px;z-index:11;pointer-events:none;max-width:90%;text-align:center}
-@media(max-height:500px){#xv .vtop{padding:2px 8px}#xv .vclips,#xv .vclip{height:34px}#xv .vrow{height:20px;margin-top:2px}#xv .vitem{height:20px;line-height:16px}#xv .vin{padding-top:3px;padding-bottom:3px}#xv .vbar{padding:0 8px}#xv .vbar .vplay{width:34px;min-height:34px}#xv .vtools{padding:0 6px}#xv .vtools button{min-height:34px}#xv .vtools button i{font-size:15px;line-height:17px}}`;
+#xv .sel{border-color:#ffb020!important}
+#xv .vh{position:absolute;top:0;bottom:0;width:14px;background:#ffb020;touch-action:none;cursor:ew-resize;z-index:2}#xv .vh::after{content:"";position:absolute;left:6px;top:30%;bottom:30%;width:2px;background:#161c3a}#xv .vh.l{left:0}#xv .vh.r{right:0}
+#xv .vpanel{flex:none;display:flex;flex-direction:column;gap:6px;padding:8px 10px;background:#fff;border-bottom:1px solid #d5dbea;max-height:30vh;overflow:auto}
+#xv .vpanel label{display:flex;align-items:center;gap:8px}#xv .vpanel label span{width:76px;flex:none;font-size:13px}#xv .vpanel input[type=range]{flex:1;min-width:0;accent-color:var(--brand,#4353e0)}#xv .vpanel output{width:44px;text-align:right;font-size:12px}
+#xv .vpanel input[type=text]{flex:1;min-width:0;font:inherit;font-size:16px;border:1px solid #cdd4e6;border-radius:8px;padding:8px;background:#fff;color:#111;-webkit-user-select:text;user-select:text}
+#xv .vpanel .vchips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}#xv .vsw{width:32px;min-height:32px;border-radius:50%!important;border:2px solid #cdd4e6!important;padding:0!important}
+#xv .vbusy{position:absolute;inset:0;background:#f3f5faf2;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center}#xv .vbusy progress{width:min(320px,80%);accent-color:var(--brand,#4353e0)}
+#xv .vmsg{position:absolute;left:50%;top:60px;transform:translateX(-50%);background:#000c;color:#fff;border-radius:999px;padding:8px 16px;z-index:11;pointer-events:none;max-width:90%;text-align:center}
+@media(max-height:500px){#xv .vtop{padding:2px 8px}#xv .vclips,#xv .vclip{height:34px}#xv .vrow{height:20px;margin-top:2px}#xv .vitem{height:20px;line-height:16px}#xv .vin{padding-top:3px;padding-bottom:3px}#xv .vbar{padding:0 8px}#xv .vbar .vplay{width:34px;min-height:34px}#xv .xrtabs{display:none}#xv .vpanel{max-height:26vh;padding:4px 10px;gap:4px 10px;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center}#xv .vpanel label{flex:1 1 300px}}`;
 document.head.append(css);
 
 const mk = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k !== null && k !== undefined)); return n };
@@ -575,20 +575,28 @@ async function addMusic([f]) {
   catch (e) { say("เพิ่มเพลงนี้ไม่ได้: " + f.name) }
 }
 function drawTools() {
-  const tool = (icon, label, go, on) => { const b = btn("", label, go, on ? "on" : ""); b.append(mk("i", { textContent: icon }), mk("span", { textContent: label })); return b };
+  const tool = (icon, label, go, on) => { const b = window.xsButton(icon, label, label, go); if (on) b.classList.add("on"); return b };
+  const g = (name, ...items) => window.xsGroup(name, ...items);
   if (S.voice) return;
-  const o = curPip(), t = curText(), c = S.P.clips.find(x => x.id === S.sel), back = tool("‹", "กลับ", () => select(null));
+  let tab = "หน้าหลัก";
+  const o = curPip(), t = curText(), c = S.P.clips.find(x => x.id === S.sel), back = tool("back", "กลับ", () => select(null));
+  const on = k => S.panel === k, pick = () => g("เลือก", back);
   let list;
-  if (o) list = [back, tool("⚙", "ปรับชั้นภาพ", open_("pip"), S.panel === "pip"), tool("⧉", "ทำซ้ำ", copy), tool("🗑", "ลบ", remove)];
-  else if (t) list = [back, tool("✎", "แก้ข้อความ", open_("text"), S.panel === "text"), tool("✨", "แอนิเมชัน", open_("tanim"), S.panel === "tanim"), tool("⧉", "ทำซ้ำ", copy), tool("🗑", "ลบ", remove)];
-  else if (S.sel && track(S.sel)) list = [back, tool("🔊", "เสียง", open_("volume"), S.panel === "volume"), tool("🗑", "ลบ", remove)];
-  else if (c) list = [back, tool("✂", "แยก", split), tool("⏱", "ความเร็ว", open_("speed"), S.panel === "speed"), tool("🔊", "เสียง", open_("volume"), S.panel === "volume"),
-    tool("⟳", "หมุน", () => change(() => { c.rot = (c.rot + 90) % 360 })), tool("⇋", "กลับด้าน", () => change(() => { c.flip = !c.flip })), tool("🎨", "ฟิลเตอร์", open_("filter"), S.panel === "filter"), tool("☀", "ปรับภาพ", open_("adjust"), S.panel === "adjust"),
-    tool("◐", "เฟด", () => change(() => { c.fade = !c.fade }), c.fade),
-    tool("⇄", "ทรานซิชัน", () => S.P.clips[0].id === c.id ? say("เลือกคลิปที่สองเป็นต้นไป ทรานซิชันอยู่ระหว่างสองคลิป") : open_("trans")(), S.panel === "trans"), tool("✨", "แอนิเมชัน", open_("anim"), S.panel === "anim"), tool("❄", "หยุดภาพ", freeze), tool("▧", "ตัดพื้นเขียว", () => change(() => { c.chroma = !c.chroma }), c.chroma), tool("⧉", "ทำซ้ำ", copy), tool("⇤", "ย้ายซ้าย", moveClip(-1)), tool("⇥", "ย้ายขวา", moveClip(1)), tool("🗑", "ลบ", remove)];
-  else list = [tool("✂", "แยก", split), tool("＋", "เพิ่มคลิป", () => pickFile("video/*,image/*", true, addClips)), tool("♪", "เพลง", () => pickFile("audio/*,video/*", false, addMusic)), tool("▣", "ซ้อนภาพ", () => pickFile("video/*,image/*", false, addPip)), tool("🎙", "พากย์เสียง", voiceStart), tool("T", "ข้อความ", () => addText(window.T ? window.T("ข้อความ") : "ข้อความ")),
-    tool("☺", "สติกเกอร์", () => { pause(); window.xEmoji?.(e => S && addText(e, true)) }), tool("🎨", "ฟิลเตอร์", open_("filter"), S.panel === "filter"), tool("☀", "ปรับภาพ", open_("adjust"), S.panel === "adjust"), tool("▭", "สัดส่วน", open_("ratio"), S.panel === "ratio")];
-  S.tools.replaceChildren(...list);
+  if (o) { tab = "ภาพซ้อน"; list = [pick(), g("ชั้นภาพ", tool("sliders", "ปรับชั้นภาพ", open_("pip"), on("pip")), tool("copy", "ทำซ้ำ", copy), tool("trash", "ลบ", remove))] }
+  else if (t) { tab = "ข้อความ"; list = [pick(), g("ปรับแต่ง", tool("edit", "แก้ข้อความ", open_("text"), on("text")), tool("anim", "แอนิเมชัน", open_("tanim"), on("tanim"))), g("จัดการ", tool("copy", "ทำซ้ำ", copy), tool("trash", "ลบ", remove))] }
+  else if (S.sel && track(S.sel)) { tab = "เสียง"; list = [pick(), g("เสียง", tool("volume", "เสียง", open_("volume"), on("volume")), tool("trash", "ลบ", remove))] }
+  else if (c) { tab = "คลิป"; list = [pick(),
+    g("ตัดต่อ", tool("cut", "แยก", split), tool("speed", "ความเร็ว", open_("speed"), on("speed")), tool("volume", "เสียง", open_("volume"), on("volume")), tool("freeze", "หยุดภาพ", freeze)),
+    g("จัดวาง", tool("rotate", "หมุน", () => change(() => { c.rot = (c.rot + 90) % 360 })), tool("flip", "กลับด้าน", () => change(() => { c.flip = !c.flip }))),
+    g("ภาพ", tool("filter", "ฟิลเตอร์", open_("filter"), on("filter")), tool("light", "ปรับภาพ", open_("adjust"), on("adjust")), tool("fade", "เฟด", () => change(() => { c.fade = !c.fade }), c.fade), tool("chroma", "ตัดพื้นเขียว", () => change(() => { c.chroma = !c.chroma }), c.chroma)),
+    g("เคลื่อนไหว", tool("trans", "ทรานซิชัน", () => S.P.clips[0].id === c.id ? say("เลือกคลิปที่สองเป็นต้นไป ทรานซิชันอยู่ระหว่างสองคลิป") : open_("trans")(), on("trans")), tool("anim", "แอนิเมชัน", open_("anim"), on("anim"))),
+    g("จัดการ", tool("copy", "ทำซ้ำ", copy), tool("first", "ย้ายซ้าย", moveClip(-1)), tool("last", "ย้ายขวา", moveClip(1)), tool("trash", "ลบ", remove))] }
+  else list = [
+    g("คลิป", tool("cut", "แยก", split), tool("addclip", "เพิ่มคลิป", () => pickFile("video/*,image/*", true, addClips))),
+    g("เสียง", tool("music", "เพลง", () => pickFile("audio/*,video/*", false, addMusic)), tool("mic", "พากย์เสียง", voiceStart)),
+    g("แทรก", tool("layers", "ซ้อนภาพ", () => pickFile("video/*,image/*", false, addPip)), tool("text", "ข้อความ", () => addText(window.T ? window.T("ข้อความ") : "ข้อความ")), tool("sticker", "สติกเกอร์", () => { pause(); window.xEmoji?.(e => S && addText(e, true)) })),
+    g("ภาพ", tool("filter", "ฟิลเตอร์", open_("filter"), on("filter")), tool("light", "ปรับภาพ", open_("adjust"), on("adjust")), tool("ratio", "สัดส่วน", open_("ratio"), on("ratio")))];
+  S.tools.replaceChildren(...list); S.tabEl.textContent = tab;
 }
 
 /* ขนาดเริ่มต้น: ไม่เกิน 45% ของความกว้างและความสูงของภาพหลัก */
@@ -791,7 +799,8 @@ async function openEditor(file) {
   s.clipRow = mk("div", { className: "vclips" }); s.textRow = mk("div", { className: "vrow" }); s.musicRow = mk("div", { className: "vrow" });
   const inner = s.inner = mk("div", { className: "vin" }, s.clipRow, s.textRow, s.musicRow);
   s.tl = mk("div", { className: "vtl" }, inner);
-  s.panelBox = mk("div", { className: "vpanel", hidden: true }); s.tools = mk("div", { className: "vtools" });
+  s.panelBox = mk("div", { className: "vpanel", hidden: true }); s.tools = mk("div", { className: "vtools xrpane", role: "toolbar" });
+  s.tabEl = mk("span", { className: "xrtab on", textContent: "หน้าหลัก" });
   s.busy = mk("div", { className: "vbusy", hidden: true }); s.msg = mk("div", { className: "vmsg", hidden: true });
   s.bin = mk("div"); s.bin.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;overflow:hidden;opacity:0;pointer-events:none";
   const title = mk("b", { textContent: file.name }); title.setAttribute("data-noi18n", "");
@@ -799,10 +808,11 @@ async function openEditor(file) {
   s.exportB = btn("ส่งออก", "ส่งออกวิดีโอ", askExport, "on");
   s.root = mk("div", { id: "xv" },
     mk("div", { className: "vtop" }, title, s.undoB, s.redoB, s.exportB, btn("✕", "ปิดตัวตัดต่อ", close, "vx")),
+    mk("div", { className: "xrtabs" }, s.tabEl), s.tools, s.panelBox,
     mk("div", { className: "vstage" }, cv),
     mk("div", { className: "vbar" }, s.clock, s.play, mk("span", {}, btn("－", "ย่อเส้นเวลา", zoom(1 / 1.5)), btn("＋", "ขยายเส้นเวลา", zoom(1.5)))),
     mk("div", { className: "vtlwrap" }, mk("div", { className: "vhead" }), s.tl),
-    s.panelBox, s.tools, s.busy, s.msg, s.bin);
+    s.busy, s.msg, s.bin);
   s.root.setAttribute("role", "dialog"); s.root.setAttribute("aria-label", "ตัดต่อวิดีโอ");
   s.tl.onscroll = () => { if (Math.abs(s.tl.scrollLeft - s.auto) < 2 || s.rec) return; seek(s.tl.scrollLeft / s.pps, true) };
   s.tl.addEventListener("pointerdown", () => { if (s.playing && !s.rec) pause() });

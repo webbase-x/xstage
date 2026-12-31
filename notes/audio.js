@@ -5,21 +5,28 @@ window.XAudio = (() => {
 const mk = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k.filter(x => x !== null)); return e };
 const btn = (text, run, p = {}) => mk("button", { type: "button", textContent: text, onclick: run, ...p });
 document.head.append(mk("style", { textContent: `
-#xaudio{position:fixed;inset:0;z-index:70;background:#161c3a;color:#fff;display:flex;flex-direction:column;font-size:.95rem}
-#xaudio header{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;background:#232c55;margin-bottom:6px}
-#xaudio header b{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#xaudio .xbody{flex:1;overflow:auto;padding:0 10px calc(16px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
-#xaudio button,#xaudio select,#xaudio input[type=text]{font:inherit;border:0;border-radius:10px;padding:9px 12px;background:#2f3a6b;color:#fff;min-height:40px}
-#xaudio button.on,#xaudio button.go{background:#4353e0}
-#xaudio .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
-#xaudio .xatrack{background:#232c55;border-radius:12px;padding:8px;margin:8px 0;border:2px solid transparent}
-#xaudio .xatrack.on{border-color:#ffb020}
-#xaudio canvas{width:100%;height:84px;display:block;touch-action:none;background:#0c1126;border-radius:8px}
-#xaudio fieldset{border:0;background:#232c55;border-radius:12px;margin:10px 0;padding:8px 10px}
-#xaudio label.sl{display:grid;grid-template-columns:92px 1fr 56px;align-items:center;gap:8px;margin:6px 0}
-#xaudio input[type=range]{width:100%;accent-color:#ffb020}
-#xaudio legend{float:left;width:100%;font-weight:600;color:#ffb020;padding:0}#xaudio legend+*{clear:both}
+#xaudio{position:fixed;inset:0;z-index:70;background:#e9ecf5;color:#17213a;display:flex;flex-direction:column;font-size:.95rem}
+#xaudio header{flex:none;display:flex;align-items:center;gap:8px;padding:calc(6px + env(safe-area-inset-top)) 10px 4px;background:#161c3a;color:#fff}
+#xaudio header svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+#xaudio header b{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#xaudio header button{background:transparent;border-color:transparent;color:#fff;font-size:20px}
+#xaudio button,#xaudio select,#xaudio input[type=text]{font:inherit;border:1px solid #cdd4e6;border-radius:6px;padding:7px 12px;background:#fff;color:#17213a;min-height:38px;box-shadow:none}
+#xaudio button.on,#xaudio button.go{background:#4353e0;border-color:#4353e0;color:#fff}
+#xaudio .xform{flex-wrap:wrap;align-content:flex-start;gap:6px 18px;padding:8px 12px;max-height:40vh;overflow-y:auto;white-space:normal}
+#xaudio .xform .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex:1 1 100%}
+#xaudio .xform small{flex:1 1 100%;color:#66728c}
+#xaudio .xatransport{flex:none;display:flex;gap:8px;align-items:center;padding:6px 10px;background:#fff;border-bottom:1px solid #d5dbea}
+#xaudio .xatransport span{margin-left:auto;font-variant-numeric:tabular-nums;color:#66728c}
+#xaudio [role=status]:not(:empty){flex:none;padding:5px 12px;background:#fff3d6}
+#xaudio .xbody{flex:1;min-height:0;overflow:auto;padding:0 10px calc(16px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+#xaudio .xatrack{background:#fff;border:2px solid #e3e8f2;border-radius:10px;padding:8px;margin:8px 0;box-shadow:0 1px 4px #161c3a14}
+#xaudio .xatrack .row{display:flex;gap:6px;align-items:center;margin:4px 0}
+#xaudio .xatrack.on{border-color:#4353e0}
+#xaudio canvas{width:100%;height:84px;display:block;touch-action:none;background:#f3f5fa;border-radius:6px}
+#xaudio label.sl{flex:1 1 280px;display:grid;grid-template-columns:72px 1fr 52px;align-items:center;gap:8px;margin:2px 0;white-space:nowrap}
+#xaudio input[type=range]{width:100%;accent-color:#4353e0}
 #xaudio .nm{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(max-height:500px){#xaudio .xform{max-height:46vh;padding:4px 10px;gap:4px 10px}#xaudio .xform .row{flex:0 1 auto}#xaudio .xform small{display:none}#xaudio .xform button,#xaudio .xform select,#xaudio .xform input[type=text]{min-height:32px;padding:4px 10px}#xaudio .xform input[type=text]{width:150px}#xaudio .xatransport{padding:3px 10px}#xaudio .xatransport button{min-height:32px;padding:3px 10px}}
 ` }));
 const RATES = [44100, 48000, 22050];
 let S = null, ac = null;
@@ -161,9 +168,9 @@ function paint() {
     const cv = t.canvas; if (!cv || !cv.clientWidth) return;
     const W = cv.width = cv.clientWidth, H = cv.height = 84, x = cv.getContext("2d"), n = t.data[0].length;
     if (!t.peaks || t.peaks.length !== W) t.peaks = Array.from({ length: W }, (_, k) => { let p = 0; const a = Math.floor(k * n / W), z = Math.floor((k + 1) * n / W); for (let j = a; j < z; j += Math.max(1, (z - a) >> 6)) p = Math.max(p, Math.abs(t.data[0][j])); return p });
-    if (i === S.sel && S.range) { x.fillStyle = "#4f46e566"; x.fillRect(S.range[0] * W, 0, (S.range[1] - S.range[0]) * W, H) }
-    x.fillStyle = "#8ea2ff"; t.peaks.forEach((p, k) => x.fillRect(k, H / 2 - p * H / 2, 1, Math.max(1, p * H)));
-    if (S.at !== null && S.at !== undefined) { x.fillStyle = "#fbbf24"; x.fillRect(S.at * t.rate / n * W, 0, 2, H) }
+    if (i === S.sel && S.range) { x.fillStyle = "#ffb02066"; x.fillRect(S.range[0] * W, 0, (S.range[1] - S.range[0]) * W, H) }
+    x.fillStyle = "#4353e0"; t.peaks.forEach((p, k) => x.fillRect(k, H / 2 - p * H / 2, 1, Math.max(1, p * H)));
+    if (S.at !== null && S.at !== undefined) { x.fillStyle = "#e5484d"; x.fillRect(S.at * t.rate / n * W, 0, 2, H) }
   });
   const t = cur(), sec = t.data[0].length / t.rate;
   S.time.textContent = S.range ? "เลือก " + clock(S.range[0] * sec) + " – " + clock(S.range[1] * sec) : "ยาว " + clock(sec);
@@ -249,30 +256,40 @@ async function open(file, options = {}) {
   const pic = mk("input", { type: "file", accept: "image/jpeg,image/png", hidden: true, onchange: () => { s.cover = pic.files[0] || null; coverBtn.textContent = s.cover ? "รูปปก ✓" : "รูปปก" } });
   const coverBtn = btn("รูปปก", () => pic.click());
   const more = mk("input", { type: "file", accept: "audio/*", multiple: true, hidden: true, onchange: async () => { stopPlay(); for (const f of [...more.files]) await addTrack(f); more.value = "" } });
-  const panel = (title, ...kids) => mk("fieldset", {}, mk("legend", { textContent: title }), ...kids);
+  const tool = window.xsButton, group = window.xsGroup;
   const name = mk("b", { textContent: file.name }); name.setAttribute("data-noi18n", "");
+  const panes = [
+    ["ตัดต่อ", mk("div", { className: "xrpane" },
+      group("ช่วงเลือก",
+        tool("keep", "เก็บช่วง", "เก็บเฉพาะช่วงเลือก", () => edit((t, a, z) => slice(t.data, a, z), true)),
+        tool("remove", "ลบช่วง", "ลบช่วงเลือก", () => edit((t, a, z, n) => join([slice(t.data, 0, a), slice(t.data, z, n)]), true))),
+      group("ปรับคลื่นเสียง",
+        tool("silence", "ตัดเงียบ", "ตัดช่วงเงียบ", () => edit(t => trimSilence(t.data, t.rate))),
+        tool("fadein", "เฟดเข้า", "เฟดเข้า", () => edit((t, a, z) => fade(t.data, a, S.range ? z : Math.min(z, t.rate * 3), false))),
+        tool("fadeout", "เฟดออก", "เฟดออก", () => edit((t, a, z) => fade(t.data, S.range ? a : Math.max(0, z - t.rate * 3), z, true))),
+        tool("level", "ปรับดัง", "ปรับความดังให้พอดี", () => edit(t => normalize(t.data)))),
+      group("มิกซ์", tool("plus", "เพิ่มแทร็ก", "เพิ่มแทร็กมิกซ์", () => more.click())))],
+    ["ปรับเสียง", mk("div", { className: "xrpane xform", hidden: true },
+      slider("ความเร็ว", .5, 2, .05, 1, v => v.toFixed(2) + "×", v => s.speed = v),
+      slider("คีย์", -12, 12, 1, 0, v => (v > 0 ? "+" : "") + v, v => s.pitch = v),
+      ...["ทุ้ม", "กลาง", "แหลม"].map((label, i) => slider(label, -12, 12, 1, 0, v => (v > 0 ? "+" : "") + v + " dB", v => s.eq[i] = v)))],
+    ["บันทึก", mk("div", { className: "xrpane xform", hidden: true },
+      mk("div", { className: "row" }, s.title, s.artist, s.album, coverBtn, pic),
+      mk("div", { className: "row" }, s.format, s.kbps, s.rate),
+      mk("div", { className: "row" }, btn("บันทึกในหมวดเสียง", () => save(false), { className: "go" }), btn("ดาวน์โหลด", () => save(true)),
+        s.all.length > 1 ? btn("แปลง+ปรับความดังทั้งชุด (" + s.all.length + ")", batch) : null),
+      mk("small", { textContent: "แท็กและรูปปกใส่ได้ในไฟล์ MP3 · ต้นฉบับไม่ถูกแก้" }))]];
+  const tabs = panes.map(([label, pane], i) => {
+    const b = btn(label, () => { panes.forEach(([, p], k) => { p.hidden = k !== i; tabs[k].setAttribute("aria-selected", k === i) }) }, { className: "xrtab" });
+    b.setAttribute("role", "tab"); b.setAttribute("aria-selected", !i);
+    return b;
+  });
+  const tabBar = mk("div", { className: "xrtabs" }, ...tabs); tabBar.setAttribute("role", "tablist");
   s.box = mk("div", { id: "xaudio" },
-    mk("header", {}, mk("span", { textContent: "🎛" }), name, btn("✕", close, { ariaLabel: "ปิด" })),
-    mk("div", { className: "xbody" },
-      mk("div", { className: "row" }, s.playBtn, btn("↶ เลิกทำ", undo), s.time), s.status, s.list,
-      mk("div", { className: "row" }, btn("＋ เพิ่มแทร็กมิกซ์", () => more.click()), more),
-      panel("ตัดต่อ (แทร็กที่เลือก)", mk("div", { className: "row" },
-        btn("เก็บเฉพาะช่วงเลือก", () => edit((t, a, z) => slice(t.data, a, z), true)),
-        btn("ลบช่วงเลือก", () => edit((t, a, z, n) => join([slice(t.data, 0, a), slice(t.data, z, n)]), true)),
-        btn("ตัดช่วงเงียบ", () => edit(t => trimSilence(t.data, t.rate))),
-        btn("เฟดเข้า", () => edit((t, a, z) => fade(t.data, a, S.range ? z : Math.min(z, t.rate * 3), false))),
-        btn("เฟดออก", () => edit((t, a, z) => fade(t.data, S.range ? a : Math.max(0, z - t.rate * 3), z, true))),
-        btn("ปรับความดังให้พอดี", () => edit(t => normalize(t.data))))),
-      panel("ความเร็ว ระดับเสียง และ EQ (ทั้งมิกซ์)",
-        slider("ความเร็ว", .5, 2, .05, 1, v => v.toFixed(2) + "×", v => s.speed = v),
-        slider("คีย์", -12, 12, 1, 0, v => (v > 0 ? "+" : "") + v, v => s.pitch = v),
-        ...["ทุ้ม", "กลาง", "แหลม"].map((label, i) => slider(label, -12, 12, 1, 0, v => (v > 0 ? "+" : "") + v + " dB", v => s.eq[i] = v))),
-      panel("บันทึก / แปลงไฟล์",
-        mk("div", { className: "row" }, s.title, s.artist, s.album, coverBtn, pic),
-        mk("div", { className: "row" }, s.format, s.kbps, s.rate),
-        mk("div", { className: "row" }, btn("บันทึกในหมวดเสียง", () => save(false), { className: "go" }), btn("ดาวน์โหลด", () => save(true)),
-          s.all.length > 1 ? btn("แปลง+ปรับความดังทั้งชุด (" + s.all.length + ")", batch) : null),
-        mk("small", { textContent: "แท็กและรูปปกใส่ได้ในไฟล์ MP3 · ต้นฉบับไม่ถูกแก้" }))));
+    mk("header", {}, window.xsIcon("mixer"), name, btn("✕", close, { ariaLabel: "ปิด" })),
+    tabBar, ...panes.map(p => p[1]),
+    mk("div", { className: "xatransport" }, s.playBtn, btn("↶ เลิกทำ", undo), s.time), s.status,
+    mk("div", { className: "xbody" }, s.list), more);
   document.body.append(s.box);
   await addTrack(file);
 }

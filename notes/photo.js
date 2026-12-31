@@ -16,6 +16,11 @@ const P = {
 const icon = n => { const s = E("span", { className: "pi" }); s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`; return s };
 const btn = (ic, label, run, o = {}) => { const b = E("button", { type: "button", className: o.cls || "", title: label, "aria-label": label }, ic ? icon(ic) : null, o.text ? E("span", { textContent: o.text }) : null); if (o.id) b.dataset.k = o.id; b.onclick = () => run(b); return b };
 const menu = (key, items, anchor) => H.menu("ph" + key, items, anchor);
+/* แถบเครื่องมือแบบเดียวกับหน้าเอกสาร: ปุ่มมีไอคอนกับชื่อ แบ่งกลุ่มและมีชื่อกลุ่ม */
+const tb = (ic, text, label, run, o = {}) => btn(ic, label, run, { ...o, text, cls: "xrbtn" + (o.cls ? " " + o.cls : "") });
+const grp = (name, ...items) => window.xsGroup(name, ...items);
+const rib = (...groups) => { const e = E("div", { className: "pbar xrpane" }, ...groups); e.setAttribute("role", "toolbar"); return e };
+const narrow = g => { g.classList.add("xr-narrow"); return g };
 
 /* ---------- ข้อมูลรูป ---------- */
 const LABELS = { red: ["แดง", "#e5484d"], yellow: ["เหลือง", "#f5c518"], green: ["เขียว", "#30a46c"], blue: ["น้ำเงิน", "#3b82f6"], purple: ["ม่วง", "#8e4ec6"] };
@@ -176,7 +181,7 @@ let body, tabs, title, stageCleanup = [];
 function mount(hooks) {
   H = hooks;
   root = E("section", { id: "xphoto", hidden: true, "aria-label": "รูปภาพ" });
-  tabs = E("div", { className: "ptabs", role: "tablist" }, ...MODES.map(([k, t]) => { const b = E("button", { type: "button", role: "tab", textContent: t }); b.dataset.mode = k; b.onclick = () => go(k); return b }));
+  tabs = E("div", { className: "ptabs xrtabs", role: "tablist" }, ...MODES.map(([k, t]) => { const b = E("button", { type: "button", className: "xrtab", role: "tab", textContent: t }); b.dataset.mode = k; b.onclick = () => go(k); return b }));
   title = E("b", { className: "ptitle" });
   body = E("div", { className: "pbody" });
   root.append(E("header", { className: "phead" }, btn("back", "กลับหน้าเอกสาร", () => leave(close), { cls: "pback", text: "กลับ" }), title, tabs), body, E("div", { className: "ptoast", hidden: true }));
@@ -249,19 +254,13 @@ function manage(groups) {
   search.oninput = () => { filter.q = search.value; drawGrid() };
   const size = E("input", { type: "range", min: 90, max: 280, value: view.size, "aria-label": "ขนาดรูปย่อ" });
   size.oninput = () => { view.size = +size.value; gridBox.style.setProperty("--ts", view.size + "px"); keepView() };
-  const bar = E("div", { className: "pbar" },
-    btn("panel", "แผงโฟลเดอร์และตัวกรอง", () => toggle("showleft"), { cls: "only-narrow" }),
-    btn("plus", "นำเข้ารูป", () => H.pick(false, imported), { text: "นำเข้า", cls: "primary" }),
-    btn("camera", "ถ่ายรูป", () => H.pick(true, imported)),
-    btn("sort", "เรียงลำดับ", sortMenu, { text: "เรียง" }),
-    btn("group", "จัดกลุ่ม", groupMenu, { text: "กลุ่ม" }),
-    btn("check", "เลือกหลายรูป", () => { multi = !multi; if (!multi) picked.clear(); draw() }, { text: "เลือก", cls: multi ? "on" : "" }),
-    btn("batch", "คำสั่งกับรูปที่เลือก", batchMenu, { text: "คำสั่ง" }),
-    btn("play", "สไลด์โชว์", () => startShow(), { text: "สไลด์" }),
-    btn("compare", "เทียบรูป", () => need(compare), { text: "เทียบ" }),
-    btn("dup", "หารูปซ้ำ", () => findDups().catch(fail("หารูปซ้ำ")), { text: "รูปซ้ำ" }),
-    search, E("label", { className: "psize" }, icon("image"), size),
-    btn("props", "แผงคุณสมบัติ", () => toggle("showright"), { cls: "only-narrow" }));
+  const bar = rib(
+    narrow(grp("แผง", tb("panel", "ตัวกรอง", "แผงโฟลเดอร์และตัวกรอง", () => toggle("showleft")), tb("props", "ข้อมูล", "แผงคุณสมบัติ", () => toggle("showright")))),
+    grp("นำเข้า", tb("plus", "นำเข้า", "นำเข้ารูป", () => H.pick(false, imported), { cls: "primary" }), tb("camera", "ถ่ายรูป", "ถ่ายรูป", () => H.pick(true, imported))),
+    grp("จัดเรียง", tb("sort", "เรียง", "เรียงลำดับ", sortMenu), tb("group", "กลุ่ม", "จัดกลุ่ม", groupMenu)),
+    grp("เลือก", tb("check", "เลือก", "เลือกหลายรูป", () => { multi = !multi; if (!multi) picked.clear(); draw() }, { cls: multi ? "on" : "" }), tb("batch", "คำสั่ง", "คำสั่งกับรูปที่เลือก", batchMenu)),
+    grp("แสดง", tb("play", "สไลด์", "สไลด์โชว์", () => startShow()), tb("compare", "เทียบ", "เทียบรูป", () => need(compare)), tb("dup", "รูปซ้ำ", "หารูปซ้ำ", () => findDups().catch(fail("หารูปซ้ำ")))),
+    grp("ค้นหา", E("div", { className: "pfind" }, search, E("label", { className: "psize" }, icon("image"), size))));
   gridBox = E("div", { className: "pgrid" }); gridBox.style.setProperty("--ts", view.size + "px");
   propBox = right;
   main.append(bar, gridBox, E("div", { className: "pstatus" }));
@@ -443,7 +442,7 @@ function zoomStage(opts = {}) {
   fit = () => z.fit();
   return z;
 }
-const zoomButtons = z => { const label = E("button", { type: "button", className: "pzv", title: "ขนาดจริง 100%" }); label.onclick = () => z.zoom(1); z.onchange = () => label.textContent = Math.round(z.k * 100) + "%"; return [btn("zout", "ย่อ", () => z.zoom(z.k / 1.3)), label, btn("zin", "ขยาย", () => z.zoom(z.k * 1.3)), btn("fit", "พอดีจอ", () => z.fit())] };
+const zoomButtons = z => { const label = E("button", { type: "button", className: "pzv xrbtn", title: "ขนาดจริง 100%" }); label.onclick = () => z.zoom(1); z.onchange = () => label.textContent = Math.round(z.k * 100) + "%"; return grp("ซูม", tb("zout", "ย่อ", "ย่อ", () => z.zoom(z.k / 1.3)), label, tb("zin", "ขยาย", "ขยาย", () => z.zoom(z.k * 1.3)), tb("fit", "พอดีจอ", "พอดีจอ", () => z.fit())) };
 function filmstrip() {
   const strip = E("div", { className: "pfilm" }, ...listed().map(x => { const img = E("img", { alt: x.name, draggable: false }), b = E("button", { type: "button", className: x.fid === cur ? "cur" : "", title: x.name }, img); b.onclick = () => go(mode, x.fid); lazyThumb(x, img); return b }));
   requestAnimationFrame(() => strip.querySelector(".cur")?.scrollIntoView({ inline: "center", block: "nearest" }));
@@ -456,15 +455,15 @@ function viewMode() {
   const z = zoomStage({ swipe: by => step(by), pad: 8 });
   const panel = E("div", { className: "pinfo", hidden: !view.info });
   const stars = ratingRow([x], x);
-  const bar = E("div", { className: "pbar" }, ...zoomButtons(z),
-    btn("left", "หมุนซ้าย", () => turnItems([x], -90)), btn("right", "หมุนขวา", () => turnItems([x], 90)),
-    stars, btn("flag", "คัดไว้", () => { setMeta([x], { f: meta(x).f === "pick" ? "" : "pick" }); draw() }, { cls: meta(x).f === "pick" ? "on" : "" }),
-    btn("info", "ข้อมูลและฮิสโทแกรม", () => { view.info = !view.info; keepView(); panel.hidden = !view.info }),
-    btn("play", "สไลด์โชว์", () => startShow()),
-    btn("full", "เต็มจอ", () => document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.()),
-    btn("pen", "เขียนบนรูปด้วยปากกา", () => { close(); H.annotate(x.fid) }, { text: "เขียนบนรูป" }),
-    btn("share", "แชร์ / ส่งออก", () => exportDialog([x]), { text: "แชร์" }),
-    btn("trash", "ลบ", () => removeItems([x])));
+  const bar = rib(zoomButtons(z),
+    grp("หมุน", tb("left", "ซ้าย", "หมุนซ้าย", () => turnItems([x], -90)), tb("right", "ขวา", "หมุนขวา", () => turnItems([x], 90))),
+    grp("จัดเกรด", stars, tb("flag", "คัดไว้", "คัดไว้", () => { setMeta([x], { f: meta(x).f === "pick" ? "" : "pick" }); draw() }, { cls: meta(x).f === "pick" ? "on" : "" })),
+    grp("แสดง", tb("info", "ข้อมูล", "ข้อมูลและฮิสโทแกรม", () => { view.info = !view.info; keepView(); panel.hidden = !view.info }),
+      tb("play", "สไลด์", "สไลด์โชว์", () => startShow()),
+      tb("full", "เต็มจอ", "เต็มจอ", () => document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.())),
+    grp("รูป", tb("pen", "เขียนบนรูป", "เขียนบนรูปด้วยปากกา", () => { close(); H.annotate(x.fid) }),
+      tb("share", "แชร์", "แชร์ / ส่งออก", () => exportDialog([x])),
+      tb("trash", "ลบ", "ลบ", () => removeItems([x]))));
   const nav = (by, cls, label) => { const b = E("button", { type: "button", className: "pnav " + cls, textContent: by < 0 ? "‹" : "›", "aria-label": label }); b.onclick = () => step(by); return b };
   z.stage.append(nav(-1, "prev", "รูปก่อนหน้า"), nav(1, "next", "รูปถัดไป"), panel);
   body.append(E("div", { className: "pcol" }, bar, z.stage, filmstrip()));
@@ -609,18 +608,17 @@ function develop() {
     btn("plus", "บันทึกค่านี้เป็นพรีเซ็ต", () => H.dialog("บันทึกพรีเซ็ต", [["n", "ชื่อ", "พรีเซ็ตของฉัน"]], [["ยกเลิก", null], ["บันทึก", v => { if (!v.n) return; const p = C.compact(dev); for (const k of ["rot", "flipH", "flipV", "angle", "crop"]) delete p[k]; view.mine = { ...view.mine, [v.n.slice(0, 40)]: p }; keepView(); drawPresets() }, true]]), { text: "บันทึกพรีเซ็ต" }),
     ...(view.mine && Object.keys(view.mine).length ? [btn("trash", "ลบพรีเซ็ตของฉัน", b => menu("delp", Object.keys(view.mine).map(n => ({ t: "ลบ " + n, go: () => { delete view.mine[n]; keepView(); drawPresets() } })), b), { text: "ลบพรีเซ็ต" })] : []));
   drawPresets();
-  const hold = btn("eye", "กดค้างเพื่อดูก่อนปรับ", () => {}, { text: "ก่อนปรับ" });
+  const hold = tb("eye", "ก่อนปรับ", "กดค้างเพื่อดูก่อนปรับ", () => {});
   hold.onpointerdown = () => { before = true; devDraw() }; hold.onpointerup = hold.onpointerleave = hold.onpointercancel = () => { if (before) { before = false; devDraw() } };
-  const bar = E("div", { className: "pbar" },
-    btn("panel", "พรีเซ็ต", () => root.classList.toggle("showleft"), { cls: "only-narrow" }),
-    ...zoomButtons(z), hold,
-    btn("undo", "ย้อน", () => devStep(-1)), btn("redo", "ทำซ้ำ", () => devStep(1)),
-    btn("auto", "ปรับอัตโนมัติ", () => { if (!small) return; devSet({ ...C.autoLevels(small), vibrance: 15, shadows: 8 }); sliders() }, { text: "อัตโนมัติ" }),
-    btn("reset", "คืนค่าทั้งหมด", () => { devSet({ ...C.DEF }); smallKey = ""; sliders() }, { text: "รีเซ็ต" }),
-    btn("copy", "คัดลอกค่าปรับ", () => { devClip = C.compact(dev); H.toast("คัดลอกค่าปรับแล้ว") }),
-    btn("paste", "วางค่าปรับ", () => { if (!devClip) return H.alert("ยังไม่ได้คัดลอกค่าปรับ"); devSet({ ...C.DEF, ...devClip }); sliders() }),
-    btn("share", "ส่งออกรูปที่ปรับแล้ว", () => exportDialog([x]), { text: "ส่งออก" }),
-    btn("props", "แถบปรับ", () => root.classList.toggle("showright"), { cls: "only-narrow" }));
+  const bar = rib(
+    narrow(grp("แผง", tb("panel", "พรีเซ็ต", "พรีเซ็ต", () => root.classList.toggle("showleft")), tb("props", "แถบปรับ", "แถบปรับ", () => root.classList.toggle("showright")))),
+    grp("ประวัติ", tb("undo", "ย้อน", "ย้อน", () => devStep(-1)), tb("redo", "ทำซ้ำ", "ทำซ้ำ", () => devStep(1))),
+    grp("ปรับ", tb("auto", "อัตโนมัติ", "ปรับอัตโนมัติ", () => { if (!small) return; devSet({ ...C.autoLevels(small), vibrance: 15, shadows: 8 }); sliders() }),
+      hold, tb("reset", "รีเซ็ต", "คืนค่าทั้งหมด", () => { devSet({ ...C.DEF }); smallKey = ""; sliders() })),
+    grp("ค่าปรับ", tb("copy", "คัดลอก", "คัดลอกค่าปรับ", () => { devClip = C.compact(dev); H.toast("คัดลอกค่าปรับแล้ว") }),
+      tb("paste", "วาง", "วางค่าปรับ", () => { if (!devClip) return H.alert("ยังไม่ได้คัดลอกค่าปรับ"); devSet({ ...C.DEF, ...devClip }); sliders() })),
+    grp("ส่งออก", tb("share", "ส่งออก", "ส่งออกรูปที่ปรับแล้ว", () => exportDialog([x]))),
+    zoomButtons(z));
   root.classList.add("showright");
   body.append(left, E("div", { className: "pcol" }, bar, z.stage, filmstrip()), side);
   sliders();
@@ -833,13 +831,14 @@ function edit() {
       const s = C.canvas(c.width / 6, c.height / 6); s.getContext("2d").drawImage(c, 0, 0, s.width, s.height); const g = c.getContext("2d"); g.clearRect(0, 0, c.width, c.height); g.imageSmoothingQuality = "high"; g.drawImage(s, 0, 0, c.width, c.height); return c });
   }
   const posterize = () => filtered(c => { const g = c.getContext("2d"), d = g.getImageData(0, 0, c.width, c.height); for (let i = 0; i < d.data.length; i++) if (i % 4 !== 3) d.data[i] = Math.round(d.data[i] / 64) * 64; g.putImageData(d, 0, 0); return c });
-  const bar = E("div", { className: "pbar" }, ...zoomButtons(z),
-    btn("undo", "ย้อน", editUndo), btn("redo", "ทำซ้ำ", editRedo),
-    btn("size", "ขนาดและกรอบ", b => doc && imageMenu(b), { text: "ภาพ" }),
-    btn("filter", "ฟิลเตอร์กับเลเยอร์ที่เลือก", b => doc && filterMenu(b), { text: "ฟิลเตอร์" }),
-    btn("save", "บันทึกเป็นรูปใหม่", () => saveDoc().catch(fail("บันทึก")), { text: "บันทึก", cls: "primary" }),
-    btn("share", "แชร์ / บันทึกลงเครื่อง", () => { if (!doc) return; const t = typeFor(x); toBlob(composite(), t, .93).then(b => H.send(stem(x.name) + " (แก้ไข)." + EXT[b.type], b)).catch(fail("แชร์")) }, { text: "แชร์" }),
-    btn("layers", "แผงเลเยอร์", () => root.classList.toggle("showright"), { cls: "only-narrow" }));
+  const bar = rib(
+    grp("ประวัติ", tb("undo", "ย้อน", "ย้อน", editUndo), tb("redo", "ทำซ้ำ", "ทำซ้ำ", editRedo)),
+    grp("รูปภาพ", tb("size", "ภาพ", "ขนาดและกรอบ", b => doc && imageMenu(b)), tb("filter", "ฟิลเตอร์", "ฟิลเตอร์กับเลเยอร์ที่เลือก", b => doc && filterMenu(b))),
+    narrow(grp("แผง", tb("layers", "เลเยอร์", "แผงเลเยอร์", () => root.classList.toggle("showright")))),
+    grp("บันทึก", tb("save", "บันทึก", "บันทึกเป็นรูปใหม่", () => saveDoc().catch(fail("บันทึก")), { cls: "primary" }),
+      tb("share", "แชร์", "แชร์ / บันทึกลงเครื่อง", () => { if (!doc) return; const t = typeFor(x); toBlob(composite(), t, .93).then(b => H.send(stem(x.name) + " (แก้ไข)." + EXT[b.type], b)).catch(fail("แชร์")) })),
+    zoomButtons(z));
+
   body.append(rail, E("div", { className: "pcol" }, bar, opts, z.stage), side);
   stageCleanup.push(() => { editApi = null; root.classList.remove("showright") });
   if (doc) return refresh();

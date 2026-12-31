@@ -2063,7 +2063,32 @@
     ["กำลังเปิดไฟล์ .docx…","Opening .docx file…"],
     ["เปิดไฟล์ .docx ไม่สำเร็จ: ","Couldn't open the .docx file: "],
     ["เอกสาร (.docx)","Document (.docx)"],
-    ["ตารางคำนวณ (.xlsx)","Spreadsheet (.xlsx)"]
+    ["ตารางคำนวณ (.xlsx)","Spreadsheet (.xlsx)"],
+    ["คลิป","Clip"],
+    ["ค่าปรับ","Settings"],
+    ["จัดวาง","Arrange"],
+    ["จัดเกรด","Rating"],
+    ["จัดเรียง","Sort"],
+    ["ชั้นภาพ","Overlay"],
+    ["ช่วงเลือก","Selection"],
+    ["ซูม","Zoom"],
+    ["ตัวเลือก","Options"],
+    ["ประวัติ","History"],
+    ["ปรับ","Adjust"],
+    ["ปรับคลื่นเสียง","Sound"],
+    ["ปรับดัง","Level"],
+    ["ปรับเสียง","Tone"],
+    ["ปรับแต่ง","Adjust"],
+    ["ภาพซ้อน","Overlay"],
+    ["มิกซ์","Mix"],
+    ["ลบช่วง","Delete part"],
+    ["เก็บช่วง","Keep part"],
+    ["เคลื่อนไหว","Motion"],
+    ["เพิ่มแทร็ก","Add track"],
+    ["เพิ่มแทร็กมิกซ์","Add mix track"],
+    ["เลื่อนดู","Browse"],
+    ["แผง","Panels"],
+    ["ตัดเงียบ","Cut silence"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
