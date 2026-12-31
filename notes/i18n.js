@@ -2697,7 +2697,24 @@
     ["บันทึกเส้นตามเสียงไม่สำเร็จ ลายมือยังอยู่ในเอกสาร","Couldn't sync your strokes to the audio; your writing is still in the document"],
     ["บางเว็บไซต์ไม่สามารถใช้ได้","Some websites can't be used"],
     ["เริ่มบันทึกเสียงไม่ได้ ลองอีกครั้ง","Couldn't start recording. Try again."],
-    ["ยังอ่านชื่อบัญชีไม่ได้","Couldn't read the account name yet"]
+    ["ยังอ่านชื่อบัญชีไม่ได้","Couldn't read the account name yet"],
+    ["สุ่ม","Random"],
+    ["สุ่มเลย","Draw"],
+    ["สุ่มคู่","Pair draw"],
+    ["ชุดแรกสุ่มอะไร","What the first set draws"],
+    ["ภาพการสุ่ม","Draw animation"],
+    ["ภาพการสุ่มคำหรือกิจกรรม","Word or activity draw animation"],
+    ["คำ / กิจกรรม ของชุดที่สอง","Words / activities for the second set"],
+    ["พิมพ์คำหรือกิจกรรมของชุดที่สองก่อน (บรรทัดละ 1 รายการ)","Type the second set's words or activities first (one per line)"],
+    ["สล็อต","Slots"],
+    ["ไฟวิ่ง","Lights"],
+    ["ลูกบอล","Balls"],
+    ["เปิดไพ่","Cards"],
+    ["แข่งวิ่ง","Race"],
+    ["ของขวัญ","Gift"],
+    ["สุ่มแบบ","Surprise"],
+    ["รูปแบบการสุ่ม","Draw style"],
+    ["ข้อมูลเก็บเฉพาะในเครื่องนี้ ย้ายไปเครื่องอื่นด้วยไฟล์สำรอง (ห้องเรียน รายชื่อ คะแนน คำในการสุ่มคู่ ลิงก์โปรด เอกสารข้อความ บัตรคำ แต่ไม่รวมไฟล์ สมุด และลายเส้น)","Data stays on this device. Move it to another device with a backup file (classes, names, scores, dual-draw words, favorite links, text documents, flashcards; not files, notebooks or ink)."]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
