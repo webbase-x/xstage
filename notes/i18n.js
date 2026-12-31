@@ -2057,7 +2057,13 @@
     ["ต่อเนื่อง","Auto next"],
     ["ตัดต่อ","Edit"],
     ["สตูดิโอ","Studio"],
-    ["เปิดเว็บ","Open web"]
+    ["เปิดเว็บ","Open web"],
+    ["นำเข้าไฟล์ .docx","Import a .docx file"],
+    ["ไม่ใช่ไฟล์ .docx","Not a .docx file"],
+    ["กำลังเปิดไฟล์ .docx…","Opening .docx file…"],
+    ["เปิดไฟล์ .docx ไม่สำเร็จ: ","Couldn't open the .docx file: "],
+    ["เอกสาร (.docx)","Document (.docx)"],
+    ["ตารางคำนวณ (.xlsx)","Spreadsheet (.xlsx)"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
