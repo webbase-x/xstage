@@ -13,10 +13,16 @@ self.addEventListener("install", e => e.waitUntil((async () => {
   const cache = await caches.open(CACHE), page = await fetch(PAGE, { cache: "no-cache" });
   if (!page.ok) throw new Error("index.html " + page.status);
   const scripts = [...(await page.clone().text()).matchAll(/<script src="([\w./?=-]+)"/g)].map(m => m[1]);
+  /* โหลดสคริปต์ให้ครบก่อนค่อยเขียน ถ้าขาดแม้ไฟล์เดียวให้ติดตั้งไม่สำเร็จ (ลองใหม่ครั้งหน้า)
+     สำเนาเดิมจึงไม่กลายเป็นแอปครึ่งรุ่น */
+  const load = async path => { const url = new URL(path, ROOT).href;
+    for (let n = 0; ; n++) {
+      try { const res = await fetch(url, { cache: "no-cache" }); if (res.ok) return [url, res]; throw new Error(path + " " + res.status) }
+      catch (err) { if (n) throw err } } };
+  const need = await Promise.all(scripts.map(load));
+  for (const [url, res] of need) await keep(cache, url, res);
   await keep(cache, PAGE, page);
-  await Promise.allSettled([...scripts, ...EXTRA].map(async path => {
-    const url = new URL(path, ROOT).href, res = await fetch(url, { cache: "no-cache" });
-    if (res.ok) await keep(cache, url, res) }));
+  await Promise.allSettled(EXTRA.map(async path => keep(cache, ...await load(path))));
   await self.skipWaiting() })()));
 
 self.addEventListener("activate", e => e.waitUntil((async () => {

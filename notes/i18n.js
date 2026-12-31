@@ -2631,7 +2631,29 @@
     ["EQ ของฉัน","EQ Mine"],
     ["เสียงบางช่วงไม่ครบ","Some parts of the audio are missing"],
     ["ไม่ได้รับข้อมูลเสียง","No audio data received"],
-    ["พื้นที่ในเครื่องไม่พอ","Not enough storage on this device"]
+    ["พื้นที่ในเครื่องไม่พอ","Not enough storage on this device"],
+    ["เสียงพูดชัด","Voice clear"],
+    ["ห้องเงียบ","Quiet room"],
+    ["ไม่ปรับแต่งเสียง เหมาะกับร้องเพลงและเล่นดนตรี","No processing. Good for singing and instruments."],
+    ["ลดเสียงรบกวนและเสียงก้อง ปรับความดังให้ เหมาะกับห้องเรียน","Reduces noise and echo and evens out volume. Good for classrooms."],
+    ["ช่วยขยายเสียงเบา ไม่ตัดเสียงใด ๆ ออก เหมาะกับห้องที่เงียบอยู่แล้ว","Boosts soft voices and removes nothing. Good for rooms that are already quiet."],
+    ["โหมดอัด","Mode"],
+    ["ไมโครโฟน","Microphone"],
+    ["ไมค์หลักของเครื่อง","Device default"],
+    ["ระดับเสียงไมค์","Microphone level"],
+    ["อัดได้อีกประมาณ {} ชม. {} นาที","About {} h {} min of recording left"],
+    ["อัดได้อีกประมาณ {} นาที","About {} min of recording left"],
+    ["ไม่พบไมค์ที่เลือก ใช้ไมค์หลักแทน","Selected microphone not found; using the default one"],
+    ["ไมโครโฟนหลุดหรือถูกแอปอื่นใช้","Microphone disconnected or taken by another app"],
+    ["ไมโครโฟนหลุดระหว่างอัด เก็บส่วนที่อัดได้ไว้แล้ว","The microphone disconnected during recording. What was recorded has been kept."],
+    ["อัดครบขนาดสูงสุดต่อไฟล์แล้ว บันทึกให้เรียบร้อย กดเริ่มบันทึกเพื่ออัดต่อเป็นไฟล์ใหม่","Maximum file size reached and saved. Start again to continue in a new file."],
+    ["ยกเลิกการอัด? เสียงที่อัดไว้จะถูกทิ้ง","Cancel recording? The audio will be discarded."],
+    ["กำลังอัดเสียงอยู่ หยุดอัดก่อนแล้วจึงอัปเดต","Recording in progress. Stop it before updating."],
+    ["กำลังอัดเสียงอยู่ หยุดอัดก่อนแล้วจึงซ่อม","Recording in progress. Stop it before repairing."],
+    ["ซ่อมไฟล์แอป","Repair app files"],
+    ["กำลังตรวจการเชื่อมต่อ…","Checking connection…"],
+    ["ต้องต่ออินเทอร์เน็ตก่อนจึงจะซ่อมได้ ยังไม่ได้ลบอะไร","Connect to the internet first. Nothing has been removed."],
+    ["กำลังโหลดไฟล์แอปใหม่…","Reloading app files…"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

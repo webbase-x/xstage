@@ -1119,7 +1119,7 @@ async function teleprompter(facing = "user") {
   s.camStop?.();
   const mic = on => typeof micMode === "function" && micMode(on);
   let stream;
-  try { mic(true); stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: true }) } catch (e) { mic(false); return say("เปิดกล้องไม่ได้") }
+  try { mic(true); stream = await XMic.open({ video: { facingMode: facing } }) } catch (e) { mic(false); return say("เปิดกล้องไม่ได้") }
   const close_ = () => { cancelAnimationFrame(raf); stream.getTracks().forEach(t => t.stop()); mic(false); box.remove(); s.camStop = null };
   if (S !== s) { stream.getTracks().forEach(t => t.stop()); return mic(false) }
   const view = mk("video", { muted: true, autoplay: true, playsInline: true }); view.setAttribute("playsinline", ""); view.srcObject = stream; if (facing === "user") view.style.transform = "scaleX(-1)";
@@ -1323,12 +1323,14 @@ async function voiceStart() {
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder !== "function") return say("เบราว์เซอร์นี้บันทึกเสียงไม่ได้");
   const mic = on => typeof micMode === "function" && micMode(on);
   let stream;
-  try { mic(true); stream = await navigator.mediaDevices.getUserMedia({ audio: true }) } catch (e) { mic(false); return say("เปิดไมโครโฟนไม่ได้") }
+  try { mic(true); stream = await XMic.open() } catch (e) { mic(false); return say("เปิดไมโครโฟนไม่ได้") }
   if (S !== s) { stream.getTracks().forEach(t => t.stop()); return mic(false) }
   const rec = new MediaRecorder(stream), log = XJournal.start({ kind: "dub" }), start = S.T >= total() - .2 ? 0 : S.T;
   s.voice = rec; S.T = start;
   rec.ondataavailable = e => { log.add(e.data) };
+  const unwatch = XMic.watch(stream, () => { if (s.voice === rec) { voiceStop(); say("ไมโครโฟนหลุดระหว่างอัด เก็บส่วนที่อัดได้ไว้แล้ว") } }), wake = XMic.awake();
   rec.onstop = async () => {
+    unwatch(); wake();
     stream.getTracks().forEach(t => t.stop()); mic(false);
     if (S !== s) return log.keep();
     s.voice = null; pause(); busy();

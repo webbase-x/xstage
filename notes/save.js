@@ -162,3 +162,87 @@ async function orphans(kind) {
 }
 window.XJournal = { start, orphans, forget };
 })();
+
+/* ---------- ไมโครโฟน: โหมดอัด เลือกไมค์ มิเตอร์ เตือนหลุด เวลาที่อัดได้อีก ---------- */
+(() => {
+"use strict";
+const KEY = "xstage-mic";
+const MODES = {
+  original: { name: "ต้นฉบับ", hint: "ไม่ปรับแต่งเสียง เหมาะกับร้องเพลงและเล่นดนตรี", audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } },
+  clear: { name: "เสียงพูดชัด", hint: "ลดเสียงรบกวนและเสียงก้อง ปรับความดังให้ เหมาะกับห้องเรียน", audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } },
+  quiet: { name: "ห้องเงียบ", hint: "ช่วยขยายเสียงเบา ไม่ตัดเสียงใด ๆ ออก เหมาะกับห้องที่เงียบอยู่แล้ว", audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } },
+};
+const prefs = () => { let p = {}; try { p = JSON.parse(localStorage.getItem(KEY)) || {} } catch (e) {} return { mode: MODES[p.mode] ? p.mode : "clear", id: typeof p.id === "string" ? p.id : "" } };
+const set = change => { try { localStorage.setItem(KEY, JSON.stringify({ ...prefs(), ...change })) } catch (e) {} };
+const streams = new Set();
+const live = s => s.getTracks().some(t => t.readyState === "live");
+const recording = () => { for (const s of streams) if (!live(s)) streams.delete(s); return streams.size > 0 };
+
+/* เปิดไมค์ตามโหมดและตัวที่เลือกไว้ ถ้าตัวนั้นไม่อยู่ใช้ไมค์หลักแทนและบอกใน stream.fallback */
+async function open(extra = {}) {
+  const { mode, id } = prefs(), audio = { ...MODES[mode].audio };
+  let stream, fallback = false;
+  try { stream = await navigator.mediaDevices.getUserMedia({ ...extra, audio: id ? { ...audio, deviceId: { exact: id } } : audio }) }
+  catch (e) {
+    if (!id || !["OverconstrainedError", "NotFoundError", "DevicesNotFoundError"].includes(e?.name)) throw e;
+    stream = await navigator.mediaDevices.getUserMedia({ ...extra, audio }); fallback = true;
+  }
+  stream.fallback = fallback;
+  streams.add(stream);
+  return stream;
+}
+async function devices() {
+  try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput" && d.deviceId && d.label) } catch (e) { return [] }
+}
+/* ระดับเสียง 0..1 ส่งให้ show ประมาณ 15 ครั้งต่อวินาที คืนฟังก์ชันหยุด */
+function meter(stream, show) {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return () => {};
+  let c, source, timer;
+  try {
+    c = new Ctx(); source = c.createMediaStreamSource(stream);
+    const a = c.createAnalyser(); a.fftSize = 1024; source.connect(a);
+    const d = new Float32Array(a.fftSize);
+    c.resume?.();
+    timer = setInterval(() => {
+      a.getFloatTimeDomainData(d);
+      let sum = 0, peak = 0;
+      for (const v of d) { sum += v * v; peak = Math.max(peak, Math.abs(v)) }
+      /* -60 dB ถึง 0 dB */
+      show(Math.max(0, Math.min(1, 1 + Math.log10(Math.sqrt(sum / d.length) + 1e-9) / 3)), peak);
+    }, 66);
+  } catch (e) { console.warn(e) }
+  return () => { clearInterval(timer); try { source?.disconnect(); c?.close() } catch (e) {} };
+}
+/* เรียก lost ครั้งเดียวเมื่อไมค์ถูกถอด หรือถูกระบบแย่งไปนานเกิน 3 วินาที */
+function watch(stream, lost) {
+  const track = stream.getAudioTracks()[0];
+  if (!track) return () => {};
+  let done = false, muted = 0;
+  const fire = why => { if (done) return; done = true; stop(); lost(why) };
+  const ended = () => fire("ended"), mute = () => { clearTimeout(muted); muted = setTimeout(() => fire("muted"), 3000) }, unmute = () => clearTimeout(muted);
+  const stop = () => { clearTimeout(muted); track.removeEventListener("ended", ended); track.removeEventListener("mute", mute); track.removeEventListener("unmute", unmute) };
+  track.addEventListener("ended", ended); track.addEventListener("mute", mute); track.addEventListener("unmute", unmute);
+  return stop;
+}
+/* พื้นที่ว่างโดยประมาณ หารสองเพราะระหว่างอัดมีสำเนากู้คืนอีกชุด คืนจำนวนวินาที หรือ null ถ้าบอกไม่ได้ */
+async function remaining(bytesPerSecond, cap = Infinity) {
+  try {
+    const { quota, usage } = await navigator.storage.estimate();
+    if (!quota) return null;
+    return Math.max(0, Math.min((quota - usage) / 2, cap) / bytesPerSecond);
+  } catch (e) { return null }
+}
+const duration = s => s >= 3600 ? Math.floor(s / 3600) + " ชม. " + Math.floor(s % 3600 / 60) + " นาที" : Math.floor(s / 60) + " นาที";
+/* กันหน้าจอดับระหว่างอัด (เครื่องที่รองรับ) คืนฟังก์ชันปล่อย */
+function awake() {
+  let lock = null, off = false;
+  const take = async () => { try { lock = await navigator.wakeLock?.request("screen"); if (off) lock?.release() } catch (e) {} };
+  const again = () => { if (!document.hidden && !off) take() };
+  document.addEventListener("visibilitychange", again); take();
+  navigator.storage?.persist?.().catch(() => {});
+  return () => { off = true; document.removeEventListener("visibilitychange", again); lock?.release().catch(() => {}) };
+}
+addEventListener("beforeunload", e => { if (recording()) { e.preventDefault(); e.returnValue = "" } });
+window.XMic = { MODES, prefs, set, open, devices, meter, watch, remaining, duration, awake, recording };
+})();

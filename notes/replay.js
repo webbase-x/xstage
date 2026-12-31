@@ -87,7 +87,7 @@ async function start() {
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder !== "function") return walert("เบราว์เซอร์นี้บันทึกเสียงไม่ได้");
   stopPlay();
   let stream;
-  try { micMode(true); stream = await navigator.mediaDevices.getUserMedia({ audio: true }) }
+  try { micMode(true); stream = await XMic.open() }
   catch (e) { micMode(false); return walert(e?.name === "NotAllowedError" ? "ยังไม่ได้อนุญาตให้ใช้ไมโครโฟน อนุญาตในการตั้งค่าของเบราว์เซอร์แล้วลองใหม่" : "เปิดไมโครโฟนไม่ได้ ลองปิดแอปอื่นที่ใช้ไมค์แล้วลองใหม่") }
   if (docId() !== doc) { stream.getTracks().forEach(t => t.stop()); micMode(false); return }
   const rec = new MediaRecorder(stream, { audioBitsPerSecond: 48000 });
@@ -96,7 +96,9 @@ async function start() {
     data: { id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), doc, name: "บันทึกครั้งที่ " + n, t: Date.now(), mt: Date.now(), dur: 0, type: "", events: [], imgs: [], marks: [], live: true } };
   rec.ondataavailable = e => { if (!e.data.size) return; if (e.data.type) j.data.type = e.data.type; j.pending.set(j.n++, e.data); j.writes = j.writes.then(() => writeChunks(j)).then(ok => chunkState(j, ok)).catch(console.warn) };
   rec.onerror = () => job === j && stop("การบันทึกเสียงหยุดลง บันทึกส่วนที่อัดได้ไว้แล้ว");
-  stream.getAudioTracks()[0].onended = () => job === j && stop("ไมโครโฟนถูกตัด บันทึกส่วนที่อัดได้ไว้แล้ว");
+  const unwatch = XMic.watch(stream, () => job === j && stop("ไมโครโฟนถูกตัด บันทึกส่วนที่อัดได้ไว้แล้ว")), wake = XMic.awake();
+  j.end = () => { unwatch(); wake() };
+  if (stream.fallback) toast("ไม่พบไมค์ที่เลือก ใช้ไมค์หลักแทน");
   rec.start(2000);
   j.data.type = rec.mimeType || "audio/webm";
   capture(true);
@@ -150,7 +152,7 @@ function pause() {
 }
 async function stop(note) {
   const j = job; if (!j) return;
-  clearInterval(j.tick);
+  clearInterval(j.tick); j.end?.();
   /* หยุดขณะพัก: ตั้งจุดเริ่มใหม่ก่อน ไม่ให้เวลาที่พักถูกนับรวม */
   if (j.paused) { j.from = performance.now(); j.paused = false }
   const t = r1(now(j));

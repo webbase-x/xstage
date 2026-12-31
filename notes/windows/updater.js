@@ -29,6 +29,10 @@ module.exports = function setupUpdater(win) {
   autoUpdater.on("download-progress", (p) => win.setProgressBar(p.percent / 100));
   autoUpdater.on("update-downloaded", async () => {
     win.setProgressBar(-1);
+    /* ระหว่างอัดเสียงหรือวิดีโอ ไม่ถามให้ปิดแอป */
+    if (await win.webContents.executeJavaScript("!!(window.XMic && window.XMic.recording())").catch(() => false)) {
+      busy = false; await ask({ message: "ดาวน์โหลดรุ่นใหม่แล้ว", detail: "กำลังอัดเสียงอยู่ จึงยังไม่ติดตั้ง หยุดอัดแล้วกด ตรวจหาอัปเดต อีกครั้ง" }); return;
+    }
     const { response } = await ask({ message: "ดาวน์โหลดเสร็จแล้ว", detail: "ปิดแอปและติดตั้งรุ่นใหม่ตอนนี้ไหม ลายเส้นบนกระดานจะหาย", buttons: ["ติดตั้งและเปิดใหม่", "ภายหลัง"], defaultId: 0, cancelId: 1 });
     if (response === 0) autoUpdater.quitAndInstall(); else busy = false;
   });

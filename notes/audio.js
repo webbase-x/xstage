@@ -1088,7 +1088,7 @@ async function record() {
   stopPlay();
   let stream;
   const mic = on => window.micMode?.(on);
-  try { mic(true); stream = await navigator.mediaDevices.getUserMedia({ audio: true }) } catch (e) { mic(false); return say("เปิดไมโครโฟนไม่ได้") }
+  try { mic(true); stream = await XMic.open() } catch (e) { mic(false); return say("เปิดไมโครโฟนไม่ได้") }
   if (S !== s) { stream.getTracks().forEach(t => t.stop()); return mic(false) }
   const c = context(); c.resume();
   /* ทยอยเก็บลงเครื่องระหว่างอัด ปิดแอปกลางคันยังกู้คืนได้ */
@@ -1096,7 +1096,9 @@ async function record() {
   let listen = null;
   if (s.monitor) { const src = c.createMediaStreamSource(stream), fx = chain(c, s.fx); src.connect(fx.input); listen = () => { src.disconnect(); fx.off() } }
   rec.ondataavailable = e => { log.add(e.data) };
+  const unwatch = XMic.watch(stream, () => { if (s.rec === rec) { if (rec.state !== "inactive") rec.stop(); say("ไมโครโฟนหลุดระหว่างอัด เก็บส่วนที่อัดได้ไว้แล้ว") } }), wake = XMic.awake();
   rec.onstop = async () => {
+    unwatch(); wake();
     listen?.(); stream.getTracks().forEach(t => t.stop()); mic(false); clearInterval(clockTick);
     s.rec = null; recFace(false);
     /* ปิดสตูดิโอขณะอัด: เก็บไว้กู้คืน ไม่ทิ้ง */
