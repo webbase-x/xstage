@@ -18,6 +18,7 @@ css.textContent = `
 document.head.append(css);
 const mk = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n };
 let box = null, last = 1;
+const remember = c => { try { localStorage.setItem(KEY, JSON.stringify([c, ...recent().filter(x => x !== c)].slice(0, 32))) } catch (e) {} };
 window.XEMOJI = DATA;
 window.xEmoji = pick => {
   if (box) box.remove();
@@ -27,8 +28,7 @@ window.xEmoji = pick => {
   const show = i => {
     last = i; [...tabs.children].forEach((b, k) => b.classList.toggle("on", k === i)); name.textContent = groups[i][1];
     grid.replaceChildren(...groups[i][2].split(" ").filter(Boolean).map(c => mk("button", { type: "button", textContent: c, onclick: () => {
-      try { localStorage.setItem(KEY, JSON.stringify([c, ...recent().filter(x => x !== c)].slice(0, 32))) } catch (e) {}
-      close(); pick(c);
+      remember(c); close(); pick(c);
     } })));
     grid.scrollTop = 0;
   };
@@ -37,4 +37,28 @@ window.xEmoji = pick => {
     mk("div", { className: "h" }, name, mk("button", { type: "button", className: "oclose", textContent: "✕", ariaLabel: "ปิด", onclick: close })), tabs, grid);
   document.body.append(box); box.showModal(); show(last && groups[last][2] ? last : recent().length ? 0 : 1);
 };
+
+/* ===== สติกเกอร์ของเครื่องมือวาด: อิโมจิทั้งหมดแบ่งหมวด อยู่ในแถบเครื่องมือเลย ===== */
+(() => {
+  const host = document.getElementById("stamps"); if (!host) return;
+  const FAVS = "⭐ 🏆 👍 👏 🎉 ✅ ❌ ❓ ❗ 💡 😊 🤔 ❤️ 🌟 ➡️";
+  const groups = [["⭐", "ใช้บ่อยในห้องเรียน", FAVS], ["🕘", "ใช้ล่าสุด", ""], ...DATA];
+  const title = mk("small"), tabs = mk("div", { className: "t" }), grid = mk("div", { className: "g" });
+  let tab = 0;
+  const show = i => {
+    tab = i;
+    [...tabs.children].forEach((b, k) => b.classList.toggle("on", k === i));
+    title.textContent = groups[i][1];
+    const list = (i === 1 ? recent() : groups[i][2].split(" ")).filter(Boolean);
+    grid.replaceChildren(...list.map(c => mk("button", { type: "button", textContent: c, ariaLabel: "สติกเกอร์ " + c, className: c === stamp ? "on" : "", onclick: e => {
+      stamp = c; remember(c);
+      for (const b of grid.children) b.classList.toggle("on", b === e.currentTarget);
+      toast("แตะบนหน้าเพื่อวาง " + c);
+    } })));
+    grid.scrollTop = 0;
+  };
+  tabs.append(...groups.map((g, i) => mk("button", { type: "button", textContent: g[0], title: g[1], ariaLabel: g[1], onclick: () => show(i) })));
+  host.replaceChildren(title, tabs, grid);
+  show(tab);
+})();
 })();

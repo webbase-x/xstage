@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<script src="i18n.js?v=3.120.0"></script>
+<script src="i18n.js?v=3.121.0"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Notes">
@@ -21,9 +21,9 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20512%20512%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22nbg%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%230284c7%22/%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%230369a1%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%23082f49%22/%3E%3C/linearGradient%3E%3ClinearGradient%20id=%22nam%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%220%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23ffc93c%22/%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%23ffb020%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%23f5890f%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width=%22512%22%20height=%22512%22%20rx=%22116%22%20fill=%22url%28%23nbg%29%22/%3E%3Cg%20fill=%22%23fff%22%3E%3Crect%20x=%22104%22%20y=%22104%22%20width=%2280%22%20height=%22304%22%20rx=%2240%22/%3E%3Crect%20x=%22328%22%20y=%22104%22%20width=%2280%22%20height=%22304%22%20rx=%2240%22%20opacity=%22.94%22/%3E%3C/g%3E%3Cg%20transform=%22translate%28144%20144%29%20rotate%28-45%29%22%3E%3Cpath%20d=%22M-40%200a40%2040%200%200%201%2080%200V274L0%20344-40%20274Z%22%20fill=%22url%28%23nam%29%22%20stroke=%22%23082f49%22%20stroke-opacity=%22.22%22%20stroke-width=%2210%22%20paint-order=%22stroke%22/%3E%3Cpath%20d=%22M-40%20274H40L0%20344Z%22%20fill=%22%23ffe3b3%22/%3E%3Cpath%20d=%22M-16%20316H16L0%20344Z%22%20fill=%22%23082f49%22/%3E%3Cpath%20d=%22M-40%2034H40v18H-40Z%22%20fill=%22%23fff%22%20opacity=%22.8%22/%3E%3C/g%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="icon-180.png?v=4">
 <link rel="manifest" href="manifest.webmanifest">
-<script src="theme.js?v=3.120.0"></script>
-<script src="save.js?v=3.120.0"></script>
-<script src="icons.js?v=3.120.0"></script>
+<script src="theme.js?v=3.121.0"></script>
+<script src="save.js?v=3.121.0"></script>
+<script src="icons.js?v=3.121.0"></script>
 <style>
 :root{--ink:#17213a;--mute:#56627d;--field:#7a86a3;--bg:#f8fafc;--card:#fff;--line:#e3e8f2;--brand:#0369a1;--brand2:#075985;--soft:#e8f5fd;--gold:#ffb020;--navy:#0c4a6e;--r:12px}
 *{box-sizing:border-box}
@@ -84,7 +84,24 @@ main{flex:1;display:flex;min-height:0}
 #more button[hidden]{display:none}
 #selbar{position:fixed;z-index:44;display:flex;gap:4px;padding:5px;background:var(--card);border:1px solid var(--line);border-radius:999px;box-shadow:0 10px 30px #17213a40;max-width:96vw;overflow-x:auto}
 #selbar button{border-radius:999px;border-color:transparent;white-space:nowrap;padding:4px 12px}
-#stamps{display:flex;gap:2px;flex:none}#stamps button{font-size:1.35rem;padding:0;min-width:36px;border-color:transparent}#stamps button.on{background:var(--soft);box-shadow:none}
+#tfloat{position:fixed;z-index:60;touch-action:none;user-select:none;-webkit-user-select:none}#tfloat[hidden]{display:none}
+#tfloat .face{position:relative;aspect-ratio:2.2;container-type:inline-size;display:flex;align-items:center;justify-content:center;background:var(--card);color:var(--ink);border:3px solid var(--brand);border-radius:22px;box-shadow:0 10px 30px #0b102040;cursor:move;overflow:hidden;touch-action:none}
+#tfloat .face b{font-size:calc(150cqw / var(--n,5));line-height:1;font-variant-numeric:tabular-nums;font-weight:800;pointer-events:none}
+#tfloat .face small{display:none;position:absolute;top:4%;font-size:9cqw;font-weight:700;pointer-events:none}
+#tfloat .face i{position:absolute;left:0;right:0;bottom:0;height:9%;background:var(--soft);pointer-events:none}#tfloat .face i span{display:block;height:100%;background:var(--brand);transition:width .3s linear}
+#tfloat.warn .face{border-color:#f59e0b}#tfloat.warn .face i span{background:#f59e0b}
+#tfloat.end .face{border-color:#dc2626;color:#dc2626;animation:tfbeat 1s ease-in-out infinite}#tfloat.end .face i span{background:#dc2626}
+#tfloat.held .face{animation:none;border-style:dashed}#tfloat.held .face b{opacity:.6}
+#tfloat.done .face{background:#dc2626;color:#fff;animation:tfring .5s linear 8}#tfloat.done .face small{display:block}#tfloat.done .face b{font-size:calc(115cqw / var(--n,5));transform:translateY(16%)}
+#tfloat .bar{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(calc(-50% + var(--shift,0px)));display:none;gap:4px;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 18px #0b102033;white-space:nowrap}
+#tfloat.up .bar{top:auto;bottom:calc(100% + 6px)}#tfloat.open .bar,#tfloat.held .bar,#tfloat.done .bar{display:flex}
+#tfloat .bar button{min-width:44px;min-height:44px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center}#tfloat .bar button[hidden]{display:none}
+#tfloat .grip{position:absolute;right:-8px;bottom:-8px;width:28px;height:28px;border-radius:50%;cursor:nwse-resize;background:var(--brand);border:3px solid var(--card);touch-action:none;display:none}
+#tfloat.open .grip,#tfloat.held .grip{display:block}
+@keyframes tfbeat{50%{transform:scale(1.04)}}@keyframes tfring{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
+@media(prefers-reduced-motion:reduce){#tfloat .face{animation:none!important}}
+@media print{#tfloat{display:none!important}}
+#stamps{display:flex;flex-direction:column;gap:4px;width:min(520px,100vw - 48px);min-width:0;padding-bottom:4px}#stamps>small{color:var(--mute);font-weight:700;font-size:.78rem}#stamps .t,#stamps .g{gap:2px}#stamps .t{display:flex}#stamps .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));grid-auto-rows:42px;align-content:start;height:min(212px,32vh);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}#stamps button{font-size:1.6rem;padding:0;min-width:0;min-height:0;border:0;border-radius:10px;background:transparent;box-shadow:none;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}#stamps .t button{flex:1 1 0;height:38px;font-size:clamp(1rem,5.2vw,1.35rem);overflow:hidden}#stamps button.on{background:var(--soft);outline:2px solid var(--brand);outline-offset:-2px}
 #pop.stamps #colors,#pop.stamps .custom,#pop.stamps #sprev{display:none}
 #pno{grid-column:1/-1;text-align:center;font-size:12px;line-height:1.4}
 #center{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
@@ -850,7 +867,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
   <fieldset><legend>ฟอนต์ของเมนู</legend><label><input type="radio" name="font" value="app"><span>IBM Plex Sans Thai และ Inter</span></label><label><input type="radio" name="font" value="system"><span>ฟอนต์เดิมของเครื่อง</span></label></fieldset>
   <p><small>มีผลเฉพาะหน้าตาของแอป กระดาษ เอกสาร และสีปากกาไม่เปลี่ยน</small></p></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><small class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</small><p>รุ่น 3.120.0</p><small id="offline" hidden>✓ พร้อมใช้งานแบบออฟไลน์</small>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><small class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</small><p>รุ่น 3.121.0</p><small id="offline" hidden>✓ พร้อมใช้งานแบบออฟไลน์</small>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button type="button" id="fixcache" hidden>ซ่อมไฟล์แอป</button><button class="primary">ปิด</button></div></form></dialog>
@@ -866,7 +883,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
   <div class="row"><button id="pok" class="primary">ตกลง</button><button id="pno0">ปิด</button></div>
 </dialog>
 <script src="web-links.js?v=3.96.0"></script>
-<script src="draw.js?v=3.120.0"></script>
+<script src="draw.js?v=3.121.0"></script>
 <script>
 "use strict";
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -1231,9 +1248,7 @@ $("#wreplace").onchange=e=>{const f=e.target.files[0];e.target.value="";const n=
   im.onerror=()=>{URL.revokeObjectURL(u);alert("เปิดรูปไม่ได้")};im.src=u};
 /* สติกเกอร์ */
 let stamp="⭐";
-$("#stamps").replaceChildren(...["⭐","🏆","👍","👏","🎉","✅","❌","❓","❗","💡","😊","🤔","❤️","🌟","➡️"].map(x=>el("button",{type:"button",textContent:x,ariaLabel:"สติกเกอร์ "+x,onclick:e=>{stamp=x;$$("#stamps button").forEach(b=>b.classList.toggle("on",b===e.currentTarget))}})));
-const stampAll=el("button",{type:"button",textContent:"＋",title:"อิโมจิทั้งหมด",ariaLabel:"อิโมจิทั้งหมด",onclick:()=>xEmoji(x=>{stamp=x;$$("#stamps button").forEach(b=>b.classList.toggle("on",b===stampAll));stampAll.textContent=x;toast("แตะบนหน้าเพื่อวาง "+x)})});
-$("#stamps").prepend(stampAll);
+/* แถบเลือกอิโมจิแบบแบ่งหมวดสร้างใน emoji.js */
 /* แทรกรูป: ย่อไม่ให้กินหน่วยความจำ แล้ววางกลางจอพร้อมให้ย้ายและปรับขนาด */
 $("#addimg").onclick=()=>$("#imgpick").click();
 $("#imgpick").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
@@ -1938,16 +1953,67 @@ $("#file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)
   alert("นำข้อมูลเข้าแล้ว")}catch(x){alert("ไฟล์สำรองไม่ถูกต้อง")}};
 
 /* จับเวลา */
-let total=60,left=60,timer=null,end=0;
-const clock=()=>{$("#clock").textContent=String(left/60|0).padStart(2,"0")+":"+String(left%60).padStart(2,"0");$("#clock").classList.toggle("end",left<=10)};
-const stop=()=>{clearInterval(timer);timer=null;$("#tgo").textContent="เริ่ม"};
-const reset=()=>{stop();left=total;clock()};
+let total=60,left=60,timer=null,end=0,tfSpan=60,tfOn=false,tfDone=false;
+const mmss=()=>String(left/60|0).padStart(2,"0")+":"+String(left%60).padStart(2,"0");
+const clock=()=>{$("#clock").textContent=mmss();$("#clock").classList.toggle("end",left<=10);tfDraw()};
+const stop=()=>{clearInterval(timer);timer=null;$("#tgo").textContent="เริ่ม";tfDraw()};
+const reset=()=>{tfOn=tfDone=false;stop();left=tfSpan=total;clock();tfSync()};
+const tfChime=(a,b)=>{beep(a,.1);beep(b,.18,.1)};
 $$("[data-sec]").forEach(b=>b.onclick=()=>{total=+b.dataset.sec;reset()});
 $("#treset").onclick=reset;
 $("#tset").onclick=()=>{const v=Math.round((Math.max(0,+$("#tmin").value||0))*60+Math.max(0,+$("#tsec").value||0));if(!v)return alert("ใส่นาทีหรือวินาทีก่อน");total=Math.min(v,59999);reset()};
 $("#tmin").onkeydown=$("#tsec").onkeydown=e=>{if(e.key==="Enter")$("#tset").click()};
-$("#tgo").onclick=()=>{if(timer)return stop();if(!left)left=total;end=Date.now()+left*1000;$("#tgo").textContent="หยุด";clock();
-  timer=setInterval(()=>{const v=Math.max(0,Math.ceil((end-Date.now())/1000));if(v===left)return;left=v;clock();if(v>5)beep(1200,.03);else if(v)beep(700,.14);if(!v){stop();alarm()}},200)};
+$("#tgo").onclick=()=>{if(timer){tfChime(660,440);return stop()}
+  if(!left)left=tfSpan=total;end=Date.now()+left*1000;tfDone=false;tfOn=true;$("#tgo").textContent="หยุด";tfChime(660,990);
+  timer=setInterval(()=>{const v=Math.max(0,Math.ceil((end-Date.now())/1000));if(v===left)return;left=v;clock();if(v===10)tfChime(1568,1175);else if(v>5)beep(1200,.03);else if(v)beep(700,.14);if(!v){tfDone=true;stop();alarm();tfOpen(true)}},200);
+  clock();if(!side.hidden)$("#sclose").onclick();tfSync();tfOpen(true)};
+
+/* นาฬิกาลอย: ขณะจับเวลาปิดแถบข้างเหลือเฉพาะเวลา ลากย้ายได้ กางนิ้ว ล้อเมาส์ หรือมุมขวาล่าง เพื่อย่อขยาย แตะเพื่อดูปุ่ม */
+const TF="xstage-timer-float",PLAY='<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>',HOLD='<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg>';
+let tfPos=null,tfTimer=0;
+try{const p=JSON.parse(localStorage.getItem(TF));if(p&&[p.x,p.y,p.w].every(Number.isFinite))tfPos=p}catch(e){}
+const tf=el("div",{id:"tfloat",hidden:true});
+tf.innerHTML='<div class="face" role="button" tabindex="0" aria-label="จับเวลา"><b data-noi18n></b><small>หมดเวลา</small><i><span></span></i></div><div class="bar"><button type="button" data-tf="go"></button><button type="button" data-tf="plus">+1 นาที</button><button type="button" data-tf="panel" aria-label="เปิดแผงจับเวลา">⛶</button><button type="button" data-tf="close" aria-label="ปิดจับเวลา">✕</button></div><div class="grip" aria-hidden="true"></div>';
+document.body.append(tf);
+const face=tf.querySelector(".face"),tfGo=tf.querySelector('[data-tf="go"]');
+function tfDraw(){if(!tfOn)return;const b=face.querySelector("b"),t=mmss();b.textContent=t;
+  face.style.setProperty("--n",t.length);face.querySelector("span").style.width=Math.min(100,left/span*100)+"%";
+  tf.classList.toggle("warn",left>10&&left<=tfSpan*.25);tf.classList.toggle("end",left<=10);tf.classList.toggle("done",tfDone);tf.classList.toggle("held",!timer&&!tfDone);
+  const run=timer?"go":"stop";if(tfGo.dataset.run!==run){tfGo.dataset.run=run;tfGo.innerHTML=timer?HOLD:PLAY;tfGo.setAttribute("aria-label",timer?"หยุดชั่วคราว":"จับเวลาต่อ")}
+  tfGo.hidden=tfDone}
+function tfPlace(){const W=innerWidth,H=innerHeight;if(!tfPos)tfPos={w:Math.min(240,W*.6),x:W,y:H-Math.min(240,W*.6)/2.2-90};
+  const w=tfPos.w=Math.max(130,Math.min(tfPos.w,W-16,(H-90)*2.2)),h=w/2.2;
+  tfPos.x=Math.max(8,Math.min(tfPos.x,W-w-8));tfPos.y=Math.max(8,Math.min(tfPos.y,H-h-8));
+  tf.style.left=tfPos.x+"px";tf.style.top=tfPos.y+"px";tf.style.width=w+"px";
+  const bar=tf.querySelector(".bar"),bw=bar.offsetWidth,mid=tfPos.x+w/2;
+  tf.style.setProperty("--shift",Math.max(8-(mid-bw/2),Math.min(0,W-8-(mid+bw/2)))+"px");tf.classList.toggle("up",tfPos.y+h+60>H)}
+const tfKeep=()=>{try{localStorage.setItem(TF,JSON.stringify(tfPos))}catch(e){}};
+/* ปุ่มซ่อนเองหลังแตะ ยกเว้นตอนหยุดพักหรือหมดเวลา */
+function tfOpen(v){clearTimeout(tfTimer);tf.classList.toggle("open",v);if(!tf.hidden)tfPlace();if(v)tfTimer=setTimeout(()=>{if(timer)tf.classList.remove("open")},3500)}
+function tfSync(){tf.hidden=!tfOn||(!side.hidden&&!$('[data-pane="time"]').hidden);if(!tf.hidden){tfDraw();tfPlace()}}
+const tfWatch=new MutationObserver(tfSync);tfWatch.observe(side,{attributes:true,attributeFilter:["hidden"]});tfWatch.observe($('[data-pane="time"]'),{attributes:true,attributeFilter:["hidden"]});
+addEventListener("resize",()=>{if(!tf.hidden)tfPlace()});
+tfGo.onclick=()=>{$("#tgo").onclick();if(!timer)tfOpen(true)};
+tf.querySelector('[data-tf="plus"]').onclick=()=>{tfChime(880,1320);if(tfDone){tfDone=false;left=0;tfSpan=60;left=60;return void $("#tgo").onclick()}
+  left=Math.min(59999,left+60);tfSpan=Math.max(tfSpan+60,left);if(timer)end+=60000;clock();tfOpen(true)};
+tf.querySelector('[data-tf="panel"]').onclick=()=>$('[data-tab="time"]').click();
+tf.querySelector('[data-tf="close"]').onclick=()=>{tfChime(520,390);reset()};
+{const pts=new Map();let g=null,moved=false;
+  const mid=()=>{const a=[...pts.values()];return{x:a.reduce((s,p)=>s+p[0],0)/a.length,y:a.reduce((s,p)=>s+p[1],0)/a.length,d:a.length>1?Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]):0}};
+  const anchor=()=>{g={...tfPos,m:mid()}};
+  const size=(w,cx,cy,from)=>{w=Math.max(130,Math.min(w,innerWidth-16,(innerHeight-90)*2.2));const k=w/from.w;tfPos={w,x:cx-(from.m.x-from.x)*k,y:cy-(from.m.y-from.y)*k};tfPlace()};
+  face.onpointerdown=e=>{e.preventDefault();try{face.setPointerCapture(e.pointerId)}catch(x){}if(!pts.size)moved=false;pts.set(e.pointerId,[e.clientX,e.clientY]);anchor()};
+  face.onpointermove=e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);const m=mid();if(Math.hypot(m.x-g.m.x,m.y-g.m.y)>6||pts.size>1)moved=true;if(!moved)return;
+    size(g.m.d&&m.d?g.w*m.d/g.m.d:g.w,m.x,m.y,g)};
+  face.onpointerup=face.onpointercancel=e=>{if(!pts.delete(e.pointerId))return;if(pts.size)return anchor();if(moved)return tfKeep();if(e.type==="pointerup"){if(tfDone)reset();else tfOpen(!tf.classList.contains("open"))}};
+  face.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();tfDone?reset():tfOpen(!tf.classList.contains("open"))}};
+  const zoom=(w)=>{size(w,tfPos.x+tfPos.w/2,tfPos.y+tfPos.w/4.4,{...tfPos,m:{x:tfPos.x+tfPos.w/2,y:tfPos.y+tfPos.w/4.4}});tfKeep()};
+  face.addEventListener("wheel",e=>{e.preventDefault();zoom(tfPos.w*Math.exp(-e.deltaY*.002))},{passive:false});
+  const grip=tf.querySelector(".grip");let from=null;
+  grip.onpointerdown=e=>{e.preventDefault();try{grip.setPointerCapture(e.pointerId)}catch(x){}from={x:e.clientX,y:e.clientY,w:tfPos.w}};
+  grip.onpointermove=e=>{if(!from)return;const dx=e.clientX-from.x,dy=(e.clientY-from.y)*2.2;tfPos.w=from.w+(Math.abs(dx)>Math.abs(dy)?dx:dy);tfPlace()};
+  grip.onpointerup=grip.onpointercancel=()=>{if(from){from=null;tfKeep()}};
+}
 
 new ResizeObserver(fit).observe($("#stage"));
 /* ===== คลังเอกสารและลายเส้นของแต่ละเล่ม (เก็บในเครื่องนี้) ===== */
@@ -3921,7 +3987,7 @@ addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(renew,30
 <script src="sheet-io.js"></script>
 <script src="photo-core.js"></script>
 <script src="photo.js"></script>
-<script src="fonts.js"></script><script src="emoji.js"></script><script src="video-fx.js?v=3.120.0"></script><script src="player.js?v=3.120.0"></script><script src="app-extra.js?v=3.120.0"></script><script src="replay.js?v=3.120.0"></script><script src="enhance.js?v=3.120.0" type="text/x-lazy" data-g="audio"></script><script src="audio.js?v=3.120.0" type="text/x-lazy" data-g="audio"></script><script src="video.js?v=3.120.0" type="text/x-lazy" data-g="video"></script>
+<script src="fonts.js"></script><script src="emoji.js"></script><script src="video-fx.js?v=3.121.0"></script><script src="player.js?v=3.121.0"></script><script src="app-extra.js?v=3.121.0"></script><script src="replay.js?v=3.121.0"></script><script src="enhance.js?v=3.121.0" type="text/x-lazy" data-g="audio"></script><script src="audio.js?v=3.121.0" type="text/x-lazy" data-g="audio"></script><script src="video.js?v=3.121.0" type="text/x-lazy" data-g="video"></script>
 <script>
 /* สตูดิโอเสียงและตัวตัดต่อวิดีโอโหลดเมื่อเรียกใช้ครั้งแรก (ไฟล์ยังถูกเก็บไว้ใช้ออฟไลน์ตามเดิม) */
 (()=>{

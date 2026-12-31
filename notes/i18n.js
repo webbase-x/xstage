@@ -2714,7 +2714,13 @@
     ["ของขวัญ","Gift"],
     ["สุ่มแบบ","Surprise"],
     ["รูปแบบการสุ่ม","Draw style"],
-    ["ข้อมูลเก็บเฉพาะในเครื่องนี้ ย้ายไปเครื่องอื่นด้วยไฟล์สำรอง (ห้องเรียน รายชื่อ คะแนน คำในการสุ่มคู่ ลิงก์โปรด เอกสารข้อความ บัตรคำ แต่ไม่รวมไฟล์ สมุด และลายเส้น)","Data stays on this device. Move it to another device with a backup file (classes, names, scores, dual-draw words, favorite links, text documents, flashcards; not files, notebooks or ink)."]
+    ["ข้อมูลเก็บเฉพาะในเครื่องนี้ ย้ายไปเครื่องอื่นด้วยไฟล์สำรอง (ห้องเรียน รายชื่อ คะแนน คำในการสุ่มคู่ ลิงก์โปรด เอกสารข้อความ บัตรคำ แต่ไม่รวมไฟล์ สมุด และลายเส้น)","Data stays on this device. Move it to another device with a backup file (classes, names, scores, dual-draw words, favorite links, text documents, flashcards; not files, notebooks or ink)."],
+    ["+1 นาที","+1 min"],
+    ["เปิดแผงจับเวลา","Open timer panel"],
+    ["ปิดจับเวลา","Close timer"],
+    ["หมดเวลา","Time's up"],
+    ["จับเวลาต่อ","Resume timer"],
+    ["ใช้บ่อยในห้องเรียน","Classroom favorites"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
