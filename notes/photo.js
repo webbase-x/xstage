@@ -149,7 +149,7 @@ async function findDups() {
 }
 function removeItems(items) {
   if (!items.length) return;
-  H.confirm(`ลบ ${items.length} รูปออกจากคลัง? (ไฟล์ต้นฉบับนอกแอปไม่ถูกลบ)`, () => (async () => {
+  H.confirm(`ย้าย ${items.length} รูปไปถังขยะ? กู้คืนได้ภายหลัง`, () => (async () => {
     const list = listed(), at = list.findIndex(x => x.fid === cur);
     await H.remove(items.map(x => x.fid)); picked.clear();
     if (!find(cur)) { const left = listed(); cur = left[Math.min(Math.max(at, 0), left.length - 1)]?.fid || null }

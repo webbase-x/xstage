@@ -409,6 +409,10 @@ img{-webkit-user-drag:none}
 .slogan{margin:-8px 10px 8px;font-size:.78rem;line-height:1.5;color:var(--mute)}#about .slogan{display:block;margin:-4px 0 6px}@media(max-width:700px){#lnav .slogan{display:none}}
 #lnav [data-view="fav"]{--cat:#ffb020}#lnav [data-view="docs"]{--cat:#0369a1}#lnav [data-view="image"]{--cat:#059669}#lnav [data-view="audio"]{--cat:#f97316}#lnav [data-view="video"]{--cat:#e0452c}#lnav [data-view="web"]{--cat:#38bdf8}
 #lnav [data-view]::before{content:"";flex:none;width:5px;height:20px;margin-right:2px;border-radius:3px;background:var(--cat)}#lnav [data-view].on{background:color-mix(in srgb,var(--cat) 18%,#fff);box-shadow:inset 0 0 0 1px var(--cat)}
+#trash{width:min(560px,94vw)}#trash h3{margin-top:0}#trashlist{list-style:none;margin:0;padding:0;max-height:55vh;overflow:auto}
+#trashlist li{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}#trashlist li>img,#trashlist li>span{width:40px;height:48px;flex:none;object-fit:cover;border-radius:5px;display:grid;place-items:center;font-size:1.4rem}
+#trashlist li>div{flex:1;min-width:0;display:flex;flex-direction:column}#trashlist li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#trashlist li button{flex:none}#trash button.erase{color:#b91c1c;border-color:#fca5a5}
+@media(min-width:701px){#lnav #mtrash{margin-top:auto}#lnav #mtrash~#mabout{margin-top:0}}
 #lnav [data-view].drop{outline:3px dashed var(--brand);outline-offset:-3px;background:var(--soft)}
 #lgrid .insert-before::before,#lgrid .insert-after::before{content:"";position:absolute;background:var(--brand);border-radius:4px;pointer-events:none}
 #lgrid:not(.list) .insert-before::before,#lgrid:not(.list) .insert-after::before{top:0;bottom:0;width:4px}
@@ -690,7 +694,7 @@ body.indoc #stzoom{display:block;width:120px}body.indoc #zout,body.indoc #zin{di
   <h4>ขนาดช่อง</h4><div id="psize" class="mrow"></div>
 </div>
 <div id="lib" hidden role="dialog" aria-label="คลังเอกสาร">
-  <aside id="lnav"><h2><i class="logo"></i><span class="bn"><small>X-Stage</small><span>Notes<em id="lver"></em></span></span></h2><p class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</p><button data-view="fav">🔖 <span>รายการโปรด</span></button><button data-view="docs" class="on">📁 <span>เอกสาร</span></button><button data-view="image">🖼️ <span>รูปภาพ</span></button><button data-view="audio">🎵 <span>เสียง/เพลง</span></button><button data-view="video">🎬 <span>วิดีโอ</span></button><button data-view="web">🌐 <span>ลิงก์เว็บ</span></button><button id="mabout" type="button">ℹ️ <span>เกี่ยวกับ</span></button><div class="langsw innav" data-noi18n role="group" aria-label="ภาษา / Language"><span aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 3.8 5.5 3.8 9S14.600 18.5 12 21c-2.600-2.5-3.8-5.500-3.8-9S9.400 5.500 12 3"/></svg></span><button type="button" data-lang="th" title="ภาษาไทย">ไทย</button><button type="button" data-lang="en" title="English">EN</button></div></aside>
+  <aside id="lnav"><h2><i class="logo"></i><span class="bn"><small>X-Stage</small><span>Notes<em id="lver"></em></span></span></h2><p class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</p><button data-view="fav">🔖 <span>รายการโปรด</span></button><button data-view="docs" class="on">📁 <span>เอกสาร</span></button><button data-view="image">🖼️ <span>รูปภาพ</span></button><button data-view="audio">🎵 <span>เสียง/เพลง</span></button><button data-view="video">🎬 <span>วิดีโอ</span></button><button data-view="web">🌐 <span>ลิงก์เว็บ</span></button><button id="mtrash" type="button">🗑️ <span>ถังขยะ</span></button><button id="mabout" type="button">ℹ️ <span>เกี่ยวกับ</span></button><div class="langsw innav" data-noi18n role="group" aria-label="ภาษา / Language"><span aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 3.8 5.5 3.8 9S14.600 18.5 12 21c-2.600-2.5-3.8-5.500-3.8-9S9.400 5.500 12 3"/></svg></span><button type="button" data-lang="th" title="ภาษาไทย">ไทย</button><button type="button" data-lang="en" title="English">EN</button></div></aside>
   <section id="lmain"><button type="button" id="gbar" hidden>☁ แตะเพื่อซิงก์ข้อมูลต่อ</button><header><button id="lside" type="button" aria-label="เปิด/ปิดแถบซ้าย" title="เปิด/ปิดแถบซ้าย" aria-expanded="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14"/></svg></button><button id="lback" type="button" hidden>‹ กลับ</button><h1 id="ltitle">เอกสาร</h1><input type="search" id="lfind" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ"><button id="lnew" type="button" class="primary" aria-haspopup="true">＋ ใหม่</button><button id="lsel" type="button" title="เลือกรายการ" aria-label="เลือกรายการ" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/></svg></button><button id="lmode" type="button" title="เลือก มุมมอง และเรียงลำดับ" aria-label="เลือก มุมมอง และเรียงลำดับ" aria-haspopup="true">☰</button><button id="lcloud" type="button" title="สถานะข้อมูลและแบ็คอัพ" aria-label="สถานะข้อมูลและแบ็คอัพ">☁</button><button id="lclose" type="button" aria-label="ไปที่สมุดโน้ต" title="ไปที่สมุดโน้ต"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5zM14.5 6l3.5 3.5M13 20h7"/></svg></button><button id="lacct" type="button"></button></header><div id="selact" hidden><span id="selcount"></span><button type="button" data-act="all">เลือกทั้งหมด</button><button type="button" data-act="star">ติดดาว</button><button type="button" data-act="merge">รวม</button><button type="button" data-act="move">ย้าย</button><button type="button" data-act="del">ลบ</button><button type="button" data-act="done" class="primary">เสร็จ</button></div><div id="lgrid"></div></section>
   <input type="file" id="lcam" hidden accept="image/*" capture="environment"><input type="file" id="limg" hidden multiple accept="image/*">
   <div id="viewmenu" hidden role="menu"><button id="siteManage" type="button" aria-haspopup="dialog">บัญชีเว็บไซต์</button><hr><button type="button" data-v="pick">◉ เลือกรายการ</button><hr><button type="button" data-v="grid">▦ แบบตาราง</button><button type="button" data-v="list">☰ รายการ</button><hr><button type="button" data-s="manual">จัดเรียงเอง</button><button type="button" data-s="c">วันที่สร้าง</button><button type="button" data-s="t">แก้ไขล่าสุด</button><button type="button" data-s="name">ชื่อ</button><button type="button" data-s="kind">ประเภท</button></div>
@@ -785,6 +789,8 @@ body.indoc #stzoom{display:block;width:120px}body.indoc #zout,body.indoc #zin{di
   </div>
 </dialog>
 <dialog id="pdel"><form method="dialog"><h3 id="pdwhat"></h3><div class="row"><button value="wipe" id="pdwipe">ล้างลายเส้น</button><button value="del">ลบหน้านี้</button><button class="primary" value="no">ยกเลิก</button></div><p class="mute">ลบหน้าแล้วเรียกคืนไม่ได้</p></form></dialog>
+<dialog id="trash"><h3>ถังขยะ</h3><p><small>รายการอยู่ในเครื่องนี้จนกว่าจะลบถาวร และไม่รวมในไฟล์สำรอง</small></p><p id="trashnone">ถังขยะว่าง</p><ul id="trashlist"></ul>
+  <div class="row"><button type="button" id="trashall" class="primary">กู้คืนทั้งหมด</button><button type="button" id="trashempty" class="erase">ล้างถังขยะ</button></div></dialog>
 <dialog id="about"><form method="dialog">
   <div id="alogo"></div><h3>X-Stage Notes</h3><small class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</small><p>รุ่น 3.108.0</p>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
@@ -1658,7 +1664,7 @@ const when=t=>new Date(t).toLocaleString("th-TH",{day:"numeric",month:"short",ho
 /* สำเนาไฟล์ที่เคยเปิด (ในเครื่องนี้) เพื่อเปิดซ้ำจากประวัติ: 20 ไฟล์ล่าสุด รวมไม่เกิน 500 MB */
 const FMAX=200*1048576,FALL=500*1048576,FNUM=20;
 let fdbp,curFile=null;
-const favFile=id=>N.fav.some(x=>x.fid===id)||(N.lib||[]).some(x=>x.fid===id);
+const favFile=id=>N.fav.some(x=>x.fid===id)||(N.lib||[]).some(x=>x.fid===id)||(N.trash||[]).some(t=>t.x.fid===id);
 const fdb=()=>fdbp||(fdbp=new Promise((ok,no)=>{const r=indexedDB.open("xstage-files",1);r.onupgradeneeded=()=>r.result.createObjectStore("f",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
 const fstore=async(mode,run)=>{const db=await fdb();return new Promise((ok,no)=>{const t=db.transaction("f",mode),q=run(t.objectStore("f"));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error)})};
 const fileId=f=>f.name+"|"+f.size+"|"+f.lastModified;
@@ -1904,6 +1910,7 @@ function lateCover(x){if(x.th||x.kind||coverTried.has(x.fid)||mediaType(x)!=="vi
 /* เพิ่มเข้าคลังและเก็บสำเนาไว้เปิดซ้ำ (ไฟล์ในคลังจะไม่ถูกลบอัตโนมัติ) */
 async function libAdd(f,group){f=window.XVFx?XVFx.typed(f):f;if(f.size>FMAX)return false;const fid=fileId(f);N.lib=N.lib||[];let x=N.lib.find(y=>y.fid===fid);
   if(x)return true;
+  const old=(N.trash||[]).find(t=>t.x.fid===fid);if(old){await saveFile(f);trashRestore(old);if(group){old.x.g=group;touchFolder(group);navKeep()}if(!$("#lib").hidden)libRender();return true}
   touchFolder(group);x={fid,name:f.name,t:Date.now(),c:Date.now(),...(group?{g:group}:{})};N.lib.unshift(x);coverTried.add(fid);navKeep();await saveFile(f);x.th=await cover(f);navKeep();if(!$("#lib").hidden)libRender();return true}
 let view="docs",folder="",favOrigin="";
 /* ชนิดของเอกสาร: รูปภาพ เสียง และวิดีโอมีเมนูของตัวเอง ที่เหลือคือเอกสาร */
@@ -1975,7 +1982,7 @@ function libManage(x){const d=$("#mv");$("#mvnew").value="";d.returnValue="";
   const to=g=>moveItems("",[x.fid],g),parents=folderParents();
   $("#mvlist").replaceChildren(...["",...parents.keys()].map(g=>el("button",{type:"button",className:(x.g||"")===g?"on":"",textContent:folderLabel(g,parents),onclick:()=>{d.close();to(g)}})),
     el("button",{type:"button",textContent:"✎ เปลี่ยนชื่อ",onclick:()=>{d.close();renameDoc(x,$(`#lgrid .card[data-fid="${CSS.escape(x.fid)}"] .cname`))}}),
-    el("button",{type:"button",textContent:"🗑 ลบออกจากคลัง",onclick:()=>{d.close();if(!confirm("ลบ \""+x.name+"\" และลายเส้นที่เขียนไว้ออกจากคลัง? (ไฟล์ต้นฉบับในเครื่องไม่ถูกลบ)"))return;
+    el("button",{type:"button",textContent:"🗑 ย้ายไปถังขยะ",onclick:()=>{d.close();if(!confirm("ย้าย \""+x.name+"\" ไปถังขยะ? กู้คืนได้ภายหลัง"))return;
       removeDocs([x.fid]);libRender()}}));
   d.onclose=()=>{const n=$("#mvnew").value.trim();if(d.returnValue==="new"&&n)to(n.slice(0,40))};d.showModal()}
 
@@ -3316,14 +3323,34 @@ $("#viewmenu").onclick=e=>{const b=e.target.closest("button");if(!b)return;$("#v
 async function removeDocs(ids){
   ids=[...ids,...(N.lib||[]).filter(x=>x.conv&&ids.includes(x.conv)&&!ids.includes(x.fid)).map(x=>x.fid)];
   for(const g of new Set((N.lib||[]).filter(x=>ids.includes(x.fid)).map(x=>x.g)))touchFolder(g);
-  for(const id of ids){N.lib=(N.lib||[]).filter(x=>x.fid!==id);N.fav=N.fav.filter(y=>y.fid!==id);fstore("readwrite",st=>st.delete(id)).catch(()=>{});inkStore("readwrite",st=>st.delete(id)).catch(()=>{});inkStore("readwrite",st=>st.delete("doc:"+id)).catch(()=>{})}navKeep();navRender()}
+  /* ย้ายไปถังขยะ: ไฟล์และลายเส้นยังอยู่ในเครื่องจนกว่าจะลบถาวร */
+  inkFlush();const at=Date.now();
+  for(const id of ids){const x=(N.lib||[]).find(y=>y.fid===id);if(x)N.trash=[{x,fav:N.fav.find(y=>y.fid===id)||null,at},...(N.trash||[]).filter(t=>t.x.fid!==id)];
+    N.lib=(N.lib||[]).filter(x=>x.fid!==id);N.fav=N.fav.filter(y=>y.fid!==id)}navKeep();navRender()}
+function trashRestore(t){N.lib=N.lib||[];N.trash=(N.trash||[]).filter(y=>y!==t);const x=t.x;
+  if(!N.lib.some(y=>y.fid===x.fid)){if(x.g&&!folderParents().has(x.g))delete x.g;if(x.g)touchFolder(x.g);x.t=Date.now();N.lib.unshift(x);if(t.fav&&!N.fav.some(y=>y.fid===x.fid))N.fav.push(t.fav)}
+  navKeep();navRender()}
+async function trashErase(list){
+  N.trash=(N.trash||[]).filter(t=>!list.includes(t));
+  for(const {x} of list){const id=x.fid;if(favFile(id))continue;
+    await fstore("readwrite",st=>st.delete(id)).catch(()=>{});await inkStore("readwrite",st=>st.delete(id)).catch(()=>{});await inkStore("readwrite",st=>st.delete("doc:"+id)).catch(()=>{})}
+  navKeep()}
+function trashDraw(){const items=N.trash||[];
+  $("#trashnone").hidden=!!items.length;$("#trashall").hidden=$("#trashempty").hidden=!items.length;
+  $("#trashlist").replaceChildren(...items.map(t=>{const pic=t.x.th?el("img",{src:t.x.th,alt:""}):el("span",{textContent:"📄",ariaHidden:"true"}),name=el("b",{textContent:t.x.name});name.setAttribute("data-noi18n","");
+    return el("li",{},pic,el("div",{},name,el("small",{textContent:libraryDate.format(t.at)})),
+      el("button",{type:"button",textContent:"กู้คืน",onclick:()=>{trashRestore(t);trashDraw();libRender()}}),
+      el("button",{type:"button",className:"erase",textContent:"ลบถาวร",onclick:async()=>{if(!confirm("ลบ \""+t.x.name+"\" ถาวร? กู้คืนไม่ได้อีก"))return;await trashErase([t]);trashDraw()}}))}))}
+$("#mtrash").onclick=()=>{trashDraw();$("#trash").showModal()};
+$("#trashall").onclick=()=>{for(const t of [...(N.trash||[])].reverse())trashRestore(t);trashDraw();libRender()};
+$("#trashempty").onclick=async()=>{const list=[...(N.trash||[])];if(!list.length||!confirm("ลบ "+list.length+" รายการในถังขยะถาวร? กู้คืนไม่ได้อีก"))return;await trashErase(list);trashDraw()};
 $("#selact").onclick=e=>{const b=e.target.closest("[data-act]");if(!b||!chosen)return;const a=b.dataset.act,items=(N.lib||[]).filter(x=>chosen.has(x.fid));
   if(a==="done"){chosen=null;return libRender()}
   if(a==="all"){$$("#lgrid .card[data-fid]").forEach(c=>chosen.add(c.dataset.fid));return libRender()}
   if(!items.length)return alert("แตะปกเพื่อเลือกก่อน");
   if(a==="merge")return mergeAsk([...chosen]);
   if(a==="star")return setStar("",items,true);
-  else if(a==="del"){if(!confirm("ลบ "+items.length+" รายการและลายเส้นที่เขียนไว้ออกจากคลัง? (ไฟล์ต้นฉบับในเครื่องไม่ถูกลบ)"))return;removeDocs(items.map(x=>x.fid));chosen=new Set()}
+  else if(a==="del"){if(!confirm("ย้าย "+items.length+" รายการไปถังขยะ? กู้คืนได้ภายหลัง"))return;removeDocs(items.map(x=>x.fid));chosen=new Set()}
   else if(a==="move")return movePicker("",[...chosen]);
   libRender()};
 /* แบ็คอัพครบทั้งเครื่อง: หัวไฟล์เป็น JSON ตามด้วยข้อมูลไฟล์ต้นฉบับเรียงกัน */
