@@ -6,12 +6,12 @@ const mk = (t, p = {}, ...k) => { const e = Object.assign(document.createElement
 const btn = (text, run, p = {}) => mk("button", { type: "button", textContent: text, onclick: run, ...p });
 document.head.append(mk("style", { textContent: `
 #xaudio{position:fixed;inset:0;z-index:70;background:#e9ecf5;color:#17213a;display:flex;flex-direction:column;font-size:.95rem}
-#xaudio header{flex:none;display:flex;align-items:center;gap:8px;padding:calc(6px + env(safe-area-inset-top)) 10px 4px;background:#161c3a;color:#fff}
+#xaudio header{flex:none;display:flex;align-items:center;gap:8px;padding:calc(6px + env(safe-area-inset-top)) 10px 4px;background:#0c4a6e;color:#fff}
 #xaudio header svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 #xaudio header b{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #xaudio header button{background:transparent;border-color:transparent;color:#fff;font-size:20px}
 #xaudio button,#xaudio select,#xaudio input[type=text]{font:inherit;border:1px solid #cdd4e6;border-radius:6px;padding:7px 12px;background:#fff;color:#17213a;min-height:38px;box-shadow:none}
-#xaudio button.on,#xaudio button.go{background:#4353e0;border-color:#4353e0;color:#fff}
+#xaudio button.on,#xaudio button.go{background:#0369a1;border-color:#0369a1;color:#fff}
 #xaudio button.rec{background:#e5484d;border-color:#e5484d;color:#fff}
 #xaudio button:disabled{opacity:.4}
 #xaudio .xform{flex-wrap:wrap;align-content:flex-start;gap:6px 18px;padding:8px 12px;max-height:34vh;overflow-y:auto;white-space:normal}
@@ -20,51 +20,51 @@ document.head.append(mk("style", { textContent: `
 #xaudio .xform small{flex:1 1 100%;color:#66728c}
 #xaudio .xrpane select{align-self:center;margin:0 2px}
 #xaudio .xswatch{width:30px;min-width:30px;height:30px;min-height:30px;padding:0;border-radius:50%;margin:0 2px;align-self:center}
-#xaudio .xatransport{flex:none;display:flex;gap:4px;align-items:center;padding:4px 6px;background:#232c55;color:#fff;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
-#xaudio .xatransport button{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:38px;padding:0 7px;background:#353f6e;border-color:#4a558a;color:#fff}
+#xaudio .xatransport{flex:none;display:flex;gap:4px;align-items:center;padding:4px 6px;background:#155e85;color:#fff;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+#xaudio .xatransport button{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:38px;padding:0 7px;background:#125e8a;border-color:#2a7aa8;color:#fff}
 #xaudio .xatransport button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #xaudio .xatransport button.go{background:#2f9e63;border-color:#2f9e63}
-#xaudio .xatransport button.on{background:#4353e0;border-color:#8b97ff}
+#xaudio .xatransport button.on{background:#0369a1;border-color:#7dd3fc}
 #xaudio .xatransport button.rec{background:#e5484d;border-color:#e5484d}
 #xaudio .xatransport .xadot svg{fill:#ff6b70;stroke:#ff6b70}
 #xaudio .xatransport .rec svg{fill:#fff;stroke:#fff}
-#xaudio .xasep{flex:none;width:1px;align-self:stretch;background:#4a558a;margin:3px 3px}
-#xaudio .xatime{flex:none;min-width:88px;padding:1px 8px;background:#10142a;border-radius:6px;text-align:center;font-variant-numeric:tabular-nums}
+#xaudio .xasep{flex:none;width:1px;align-self:stretch;background:#2a7aa8;margin:3px 3px}
+#xaudio .xatime{flex:none;min-width:88px;padding:1px 8px;background:#06283d;border-radius:6px;text-align:center;font-variant-numeric:tabular-nums}
 #xaudio .xatime b{display:block;font-size:1.05rem}
-#xaudio .xatime small{display:block;color:#9aa6cc;font-size:.68rem}
+#xaudio .xatime small{display:block;color:#9cc3da;font-size:.68rem}
 #xaudio .xatransport label{flex:none;display:flex;align-items:center;gap:4px;font-size:.8rem}
 #xaudio .xamaster{flex:none;width:120px;display:flex;flex-direction:column;justify-content:center}
 #xaudio .xamaster input{margin:0;height:24px}
-#xaudio .xameter{height:4px;background:#10142a;border-radius:2px;overflow:hidden}
+#xaudio .xameter{height:4px;background:#06283d;border-radius:2px;overflow:hidden}
 #xaudio .xameter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2fb36f,#ffb020 80%,#e5484d)}
 #xaudio [role=status]:not(:empty){flex:none;padding:5px 12px;background:#fff3d6}
-#xaudio .xatimeline{flex:1;min-height:0;display:flex;flex-direction:column;background:#1b2036;--panel:124px}
-#xaudio .xaruler{flex:none;display:flex;background:#262d4f;border-bottom:1px solid #10142a}
-#xaudio .xaruler button{flex:none;width:var(--panel);min-height:30px;padding:0;border:0;border-right:1px solid #10142a;border-radius:0;background:#2b3359;color:#fff;font-size:.85rem}
+#xaudio .xatimeline{flex:1;min-height:0;display:flex;flex-direction:column;background:#082f49;--panel:124px}
+#xaudio .xaruler{flex:none;display:flex;background:#0b3d5c;border-bottom:1px solid #06283d}
+#xaudio .xaruler button{flex:none;width:var(--panel);min-height:30px;padding:0;border:0;border-right:1px solid #06283d;border-radius:0;background:#0e4a6e;color:#fff;font-size:.85rem}
 #xaudio .xaruler canvas{width:auto;height:30px;background:transparent;border-radius:0;touch-action:none;cursor:pointer}
-#xaudio .xascroll{flex:none;padding:0 8px 0 var(--panel);background:#262d4f}
+#xaudio .xascroll{flex:none;padding:0 8px 0 var(--panel);background:#0b3d5c}
 #xaudio .xascroll input{display:block;height:22px;margin:0}
 #xaudio .xascroll[hidden],#xaudio .xascroll:has(input[hidden]){display:none}
 #xaudio .xbody{flex:1;min-height:0;overflow:auto;padding-bottom:env(safe-area-inset-bottom);-webkit-overflow-scrolling:touch}
-#xaudio .xatrack{display:flex;border-bottom:2px solid #10142a}
-#xaudio .xapanel{flex:none;width:var(--panel);box-sizing:border-box;display:flex;gap:4px;padding:3px 3px 3px 6px;background:#2b3359;color:#fff;border-right:1px solid #10142a;overflow:hidden}
-#xaudio .xatrack.on .xapanel{background:#3b4578;box-shadow:inset 3px 0 0 #ffb020}
+#xaudio .xatrack{display:flex;border-bottom:2px solid #06283d}
+#xaudio .xapanel{flex:none;width:var(--panel);box-sizing:border-box;display:flex;gap:4px;padding:3px 3px 3px 6px;background:#0e4a6e;color:#fff;border-right:1px solid #06283d;overflow:hidden}
+#xaudio .xatrack.on .xapanel{background:#136a9a;box-shadow:inset 3px 0 0 #ffb020}
 #xaudio .xactl{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between}
 #xaudio .xapanel .row{display:flex;flex-wrap:nowrap;gap:3px;align-items:center;margin:0}
-#xaudio .xapanel button{min-width:26px;min-height:26px;height:26px;padding:0 5px;font-size:.75rem;background:#4a5388;border-color:transparent;color:#fff;border-radius:5px}
-#xaudio .xapanel button.on{background:#ffb020;color:#1b2036}
+#xaudio .xapanel button{min-width:26px;min-height:26px;height:26px;padding:0 5px;font-size:.75rem;background:#1a76a8;border-color:transparent;color:#fff;border-radius:5px}
+#xaudio .xapanel button.on{background:#ffb020;color:#082f49}
 #xaudio .xapanel input[type=range]{height:18px;margin:0;min-width:0}
-#xaudio .xapanel .pan{accent-color:#9aa6cc}
+#xaudio .xapanel .pan{accent-color:#9cc3da}
 #xaudio .xapanel .nm{font-size:.8rem}
 #xaudio .xapanel .xameter{width:5px;height:auto;flex:none;display:flex;align-items:flex-end}
 #xaudio .xapanel .xameter i{width:100%;height:0;background:linear-gradient(0deg,#2fb36f,#ffb020 80%,#e5484d)}
 #xaudio .xalane{flex:1;min-width:0}
-#xaudio canvas{width:100%;display:block;touch-action:pan-y;background:#1f2540;-webkit-user-select:none;user-select:none}
+#xaudio canvas{width:100%;display:block;touch-action:pan-y;background:#0a3550;-webkit-user-select:none;user-select:none}
 @media(min-width:700px){#xaudio .xatimeline{--panel:210px}#xaudio .xapanel button{font-size:.82rem}}
 #xaudio label.sl{flex:1 1 280px;display:grid;grid-template-columns:72px 1fr 52px;align-items:center;gap:8px;margin:2px 0;white-space:nowrap}
-#xaudio input[type=range]{width:100%;accent-color:#4353e0}
+#xaudio input[type=range]{width:100%;accent-color:#0369a1}
 #xaudio .nm{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#xaudio .xamodal{position:absolute;inset:0;z-index:5;background:#161c3a99;display:flex;align-items:center;justify-content:center;padding:10px}
+#xaudio .xamodal{position:absolute;inset:0;z-index:5;background:#0c4a6e99;display:flex;align-items:center;justify-content:center;padding:10px}
 #xaudio .xamodal>div{background:#fff;border-radius:12px;width:min(640px,100%);max-height:100%;overflow:auto;padding:10px 12px}
 #xaudio .xamodal .top{display:flex;align-items:center;gap:8px}
 #xaudio .xamodal .top b{flex:1}
@@ -433,7 +433,7 @@ function average(d, rate, n = 4096) {
 const heat = v => { const x = clamp((v + 90) / 80, 0, 1); return [Math.round(255 * clamp(x * 2.2 - .4, 0, 1)), Math.round(255 * clamp(x * 2.2 - 1.2, 0, 1)), Math.round(255 * clamp(x < .45 ? x * 2 : 1.35 - x * 1.6, .12, 1))] };
 /* ---------- หน้าจอ ---------- */
 const HEAD = 24;
-const COLORS = ["#e58a86", "#e8c662", "#62b79d", "#7ea6f2", "#d291cb", "#f2a976", "#93c870"], INK = "#171c33";
+const COLORS = ["#e58a86", "#e8c662", "#62b79d", "#7ea6f2", "#d291cb", "#f2a976", "#93c870"], INK = "#0b2a3f";
 const PRESETS = { "ทั่วไป": { spec: false, height: 112 }, "ดูละเอียด": { spec: true, height: 176 }, "มิกซ์": { spec: false, height: 96 } };
 const VIEWKEY = "xstage-audio-view";
 const prefs = () => { let p = {}; try { p = JSON.parse(localStorage.getItem(VIEWKEY)) || {} } catch (e) {} return { spec: false, height: 112, snap: true, ripple: true, mine: null, ...p } };
@@ -508,7 +508,7 @@ function paintTrack(t, i, v) {
   const grid = gridStep(v.span, W);
   x.fillStyle = "#ffffff14"; for (let n = Math.ceil(v.from / grid); n * grid <= v.from + v.span; n++) x.fillRect(px(n * grid), 0, 1, H);
   x.drawImage(layer(t, W, H, v), 0, 0);
-  if (i === S.sel && S.range) { x.fillStyle = "#4353e066"; x.fillRect(px(S.range[0]), HEAD, px(S.range[1]) - px(S.range[0]), body) }
+  if (i === S.sel && S.range) { x.fillStyle = "#0369a166"; x.fillRect(px(S.range[0]), HEAD, px(S.range[1]) - px(S.range[0]), body) }
   for (const c of t.clips) {
     const x0 = px(c.at), x1 = px(end(c)); if (x1 < 0 || x0 > W) continue;
     if (S.picked.has(c.id)) { x.strokeStyle = "#fff"; x.lineWidth = 3; x.strokeRect(x0 + 1.5, 1.5, Math.max(1, x1 - x0 - 3), H - 3) }
@@ -534,10 +534,10 @@ function paintRuler(v) {
   const step = gridStep(v.span, W);
   const digits = step < .01 ? 3 : step < .1 ? 2 : step < 1 ? 1 : 0;
   x.font = "10px sans-serif"; x.textAlign = "center";
-  if (S.range) { x.fillStyle = "#4353e099"; x.fillRect(px(S.range[0]), 0, px(S.range[1]) - px(S.range[0]), H) }
+  if (S.range) { x.fillStyle = "#0369a199"; x.fillRect(px(S.range[0]), 0, px(S.range[1]) - px(S.range[0]), H) }
   for (let n = Math.ceil(v.from / step); n * step <= v.from + v.span; n++) {
-    const s = n * step; x.fillStyle = "#6c78a8"; x.fillRect(px(s), 18, 1, 12);
-    x.fillStyle = "#dfe4ff"; x.fillText(Math.floor(s / 60) + ":" + (s % 60).toFixed(digits).padStart(digits ? digits + 3 : 2, "0"), clamp(px(s), 14, W - 14), 13);
+    const s = n * step; x.fillStyle = "#5f93b3"; x.fillRect(px(s), 18, 1, 12);
+    x.fillStyle = "#e0f2fe"; x.fillText(Math.floor(s / 60) + ":" + (s % 60).toFixed(digits).padStart(digits ? digits + 3 : 2, "0"), clamp(px(s), 14, W - 14), 13);
   }
   const head = px(S.at ?? S.cursor);
   x.fillStyle = "#fff"; x.beginPath(); x.moveTo(head - 7, 17); x.lineTo(head + 7, 17); x.lineTo(head, 30); x.fill();

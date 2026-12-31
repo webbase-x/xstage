@@ -97,14 +97,14 @@ function manage() {
   document.body.append(box); show(); box.showModal();
 }
 document.head.append(Object.assign(document.createElement("style"), { textContent: `
-#xfontbox{width:min(440px,calc(100vw - 24px));max-height:min(80dvh,640px);border:0;border-radius:14px;padding:0 14px 14px;box-shadow:0 18px 50px #161c3a55;color:#17213a;background:#fff;box-sizing:border-box}
-#xfontbox[open]{display:flex;flex-direction:column;gap:10px}#xfontbox::backdrop{background:#161c3a66}
-#xfontbox header{display:flex;align-items:center;margin:0 -14px;padding:8px 8px 8px 14px;background:#161c3a;color:#fff}#xfontbox header b{flex:1}
+#xfontbox{width:min(440px,calc(100vw - 24px));max-height:min(80dvh,640px);border:0;border-radius:14px;padding:0 14px 14px;box-shadow:0 18px 50px #0c4a6e55;color:#17213a;background:#fff;box-sizing:border-box}
+#xfontbox[open]{display:flex;flex-direction:column;gap:10px}#xfontbox::backdrop{background:#0c4a6e66}
+#xfontbox header{display:flex;align-items:center;margin:0 -14px;padding:8px 8px 8px 14px;background:#0c4a6e;color:#fff}#xfontbox header b{flex:1}
 #xfontbox header button{background:transparent;border:0;color:#fff;font-size:20px;box-shadow:none;min-height:36px}
 #xfontbox .flist{flex:1;min-height:60px;overflow:auto}#xfontbox .frow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #e3e8f2}
 #xfontbox .frow>div{flex:1;min-width:0}#xfontbox .frow b{display:block;font-size:.85rem;color:#66728c}#xfontbox .frow span{display:block;font-size:1.25rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #xfontbox button{font:inherit;border:1px solid #cdd4e6;border-radius:8px;padding:8px 14px;background:#fff;color:#17213a;min-height:40px}
-#xfontbox button.go{background:#4353e0;border-color:#4353e0;color:#fff}#xfontbox small,#xfontbox .fnone{color:#66728c}#xfontbox p{margin:0}
+#xfontbox button.go{background:#0369a1;border-color:#0369a1;color:#fff}#xfontbox small,#xfontbox .fnone{color:#66728c}#xfontbox p{margin:0}
 ` }));
 /* เลือก "เพิ่มฟอนต์" ในช่องแบบอักษรใด ๆ ให้เปิดหน้าจัดการแทนการตั้งค่าฟอนต์ */
 document.addEventListener("change", e => { const s = e.target; if (s.matches?.("select[data-fonts]") && s.value === "__add") { e.stopImmediatePropagation(); s.value = ""; manage() } }, true);
