@@ -1254,7 +1254,7 @@ async function fileOf(id) {
   try { const rec = await fstore("readonly", st => st.get(id)); if (!rec) return null;
     return new File([rec.buf || await rec.file.arrayBuffer()], rec.name || rec.file.name, { type: rec.buf ? rec.type : rec.file.type, lastModified: rec.buf ? rec.mod : rec.file.lastModified }) } catch (e) { console.warn(e); return null }
 }
-const icon = text => el("span", { textContent: text, style: "display:block;font-size:2.4rem;padding:18px 0" });
+const icon = node => el("span", { style: "display:grid;place-items:center;padding:14px 0;font-size:2.4rem" }, node);
 const togglePlayer = () => player.paused ? playNow() : player.pause();
 async function ratioOf(url) {
   const shape = new Promise(ok => { player.onloadedmetadata = () => ok(player.videoWidth / player.videoHeight || 16 / 9); player.onerror = () => ok(16 / 9); setTimeout(() => ok(16 / 9), 2500) });
@@ -1279,7 +1279,7 @@ async function media(items, first) {
     return { node: own ? XPlayer.view(items[n].name) : player, ratio, file, bar: true, paint: async () => { if (play) own ? XPlayer.play() : playNow() } };
   }, async (n, b) => {
     const x = (N.lib || []).find(y => y.fid === items[n].fid), th = x && x.th;
-    b.firstChild.replaceWith(th ? el("img", { src: th, alt: "", draggable: false }) : icon("🎵"));
+    b.firstChild.replaceWith(th ? el("img", { src: th, alt: "", draggable: false }) : icon(XIcons.icon("music")));
   }, [], items.map(x => x.name));
 }
 /* ลิงก์: YouTube บอกได้ว่าคลิปจบ ส่วนเว็บทั่วไปไม่มี "จบ" จึงเปลี่ยนด้วยการปัดที่ขอบจอหรือปุ่ม */
@@ -1329,7 +1329,7 @@ async function links(items) {
     } else yt = null;
     node.src = src;
     return done(node, ratio, parts ? () => ytSend(yt.state === 1 ? "pauseVideo" : "playVideo") : null);
-  }, async (n, b) => { const im = shotImg(items[n].link), box = el("span", { className: "xsth" }, "🌐"); if (im) box.append(im); b.firstChild.replaceWith(box) }, [], items.map(x => x.name));
+  }, async (n, b) => { const im = shotImg(items[n].link), box = el("span", { className: "xsth" }, XIcons.icon("globe")); if (im) box.append(im); b.firstChild.replaceWith(box) }, [], items.map(x => x.name));
 }
 /* เปลี่ยนรายการด้วยการปัด ปุ่ม หรือบานนำทาง: เล่นรายการใหม่ต่อเลย */
 const goSlide0 = goSlide;

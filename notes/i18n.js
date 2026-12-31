@@ -211,7 +211,7 @@
     ["3 วินาที","3 seconds"],
     ["สลับลำดับ","Shuffle"],
     ["แก้คำ","Edit words"],
-    ["ซิงก์คลาวด์และแบ็คอัพ","Cloud sync and backup"],
+    ["ซิงก์คลาวด์และสำรองข้อมูล","Cloud sync and backup"],
     ["เข้าสู่ระบบด้วย Google","Sign in with Google"],
     ["ซิงก์เดี๋ยวนี้","Sync now"],
     ["ออกจากระบบ","Sign out"],
@@ -383,7 +383,7 @@
     ["ค้นหาชื่อ","Search names"],
     ["เลือกรายการ","Select items"],
     ["เลือก มุมมอง และเรียงลำดับ","Select, view and sort"],
-    ["สถานะข้อมูลและแบ็คอัพ","Data and backup status"],
+    ["สถานะข้อมูลและการสำรอง","Data and backup status"],
     ["ไปที่สมุดโน้ต","Go to notes"],
     ["เครื่องมือเพิ่มเติม","More tools"],
     ["เครื่องมือห้องเรียน","Classroom tools"],
@@ -2653,7 +2653,10 @@
     ["ซ่อมไฟล์แอป","Repair app files"],
     ["กำลังตรวจการเชื่อมต่อ…","Checking connection…"],
     ["ต้องต่ออินเทอร์เน็ตก่อนจึงจะซ่อมได้ ยังไม่ได้ลบอะไร","Connect to the internet first. Nothing has been removed."],
-    ["กำลังโหลดไฟล์แอปใหม่…","Reloading app files…"]
+    ["กำลังโหลดไฟล์แอปใหม่…","Reloading app files…"],
+    ["บัญชีและวิธีเปิดเว็บ","Web accounts and opening"],
+    ["กำลังเปิดเครื่องมือ…","Opening tool…"],
+    ["เปิดเครื่องมือไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่","Couldn't open the tool. Check your internet connection and try again."]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

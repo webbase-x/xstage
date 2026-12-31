@@ -171,6 +171,8 @@ document.head.append(mk("style", { textContent: `
 @media(max-width:560px){#viewer>.xpl{padding:8px;gap:8px}.xpl .xpl-pane button{padding:3px 9px;min-height:32px;font-size:.82rem}.xpl .xpl-chips{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;padding-bottom:4px}.xpl .xpl-chips button{flex:none;white-space:nowrap}.xpl .xpl-line{grid-template-columns:70px minmax(0,1fr) 54px;gap:6px}.xpl .xpl-transport{gap:10px}.xpl .xpl-pane{padding:6px}}
 @media(max-width:420px){.xpl .xpl-band{font-size:.58rem}.xpl .xpl-band .knob{width:17px;margin-left:-8.5px}}
 @media(min-width:760px) and (min-height:420px){#viewer>.xpl .xpl-stage{flex-basis:230px}}
+/* มือถือแนวนอน: ย่อจอแสดงผลและหัวเครื่อง ให้ปุ่มเล่นอยู่ในหน้าจอโดยไม่ต้องเลื่อน */
+@media(max-height:500px){.xpl .xpl-info{display:none}#viewer>.xpl{padding:6px 10px;gap:6px}#viewer>.xpl .xpl-head{display:none}#viewer>.xpl .xpl-stage{flex:1 0 64px;min-height:64px}.xpl .xpl-transport button{width:36px;height:36px}.xpl .xpl-transport button.xpl-big{width:46px;height:46px}}
 /* ตัวเครื่องแคบ (เปิดรายการเพลงข้าง ๆ หรือจอมือถือ): ย่อปุ่มให้อยู่แถวเดียว */
 @container (max-width:420px){.xpl .xpl-transport{gap:8px}.xpl .xpl-transport button{width:38px;height:38px}.xpl .xpl-transport button.xpl-big{width:54px;height:54px}.xpl .xpl-transport select{height:30px;min-height:30px;padding:0 4px;font-size:.78rem}.xpl [role=tablist] button{padding:3px 8px;font-size:.8rem}.xpl .xpl-brand{letter-spacing:.14em}.xpl .xpl-info span:first-child{display:none}}
 @container (max-width:300px){.xpl .xpl-transport{gap:5px}.xpl .xpl-transport button{width:32px;height:32px}.xpl .xpl-transport button.xpl-big{width:44px;height:44px}.xpl .xpl-big svg{width:22px;height:22px}.xpl .xpl-transport svg{width:17px;height:17px}.xpl .xpl-transport select{width:54px;font-size:.72rem}.xpl .xpl-brand{font-size:.58rem}.xpl [role=tablist]{gap:0}.xpl [role=tablist] button{padding:3px 6px;font-size:.74rem}.xpl .xpl-info span:nth-child(3){display:none}}
@@ -356,7 +358,7 @@ function frame(time = 0) {
 const draw = {
   /* แท่งไฟ LED เป็นช่อง ๆ พร้อมจุดค้างยอดและเงาสะท้อน */
   bars(x, W, H) {
-    const n = W < 560 ? 32 : 64, side = 12, gap = W < 560 ? 3 : 2, w = (W - side * 2 - gap * (n - 1)) / n, top = 38, base = H - 48, step = 6, rows = Math.max(1, Math.floor((base - top) / step));
+    const n = W < 560 ? 32 : 64, side = 12, gap = W < 560 ? 3 : 2, w = (W - side * 2 - gap * (n - 1)) / n, top = H < 110 ? 30 : 38, base = H < 110 ? H - 4 : H - 48, step = 6, rows = Math.max(1, Math.floor((base - top) / step));
     x.fillStyle = "#ffffff0d";
     for (let i = 0; i < n; i++) for (let r = 0; r < rows; r++) x.fillRect(side + i * (w + gap), base - (r + 1) * step, w, step - 2);
     for (let i = 0; i < n; i++) {
