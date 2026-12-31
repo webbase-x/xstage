@@ -33,6 +33,14 @@ css.textContent = `
 #xv .vmsg{position:absolute;left:50%;top:60px;transform:translateX(-50%);background:#000c;color:#fff;border-radius:999px;padding:8px 16px;z-index:11;pointer-events:none;max-width:90%;text-align:center}
 @media(max-height:500px){#xv .vtop{padding:2px 8px}#xv .vclips,#xv .vclip{height:34px}#xv .vrow{height:20px;margin-top:2px}#xv .vitem{height:20px;line-height:16px}#xv .vin{padding-top:3px;padding-bottom:3px}#xv .vbar{padding:0 8px}#xv .vbar .vplay{width:34px;min-height:34px}#xv .xrtabs{display:none}#xv .vpanel{max-height:26vh;padding:4px 10px;gap:4px 10px;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center}#xv .vpanel label{flex:1 1 300px}}`;
 css.textContent += `
+#xv .vkey{position:absolute;bottom:3px;width:8px;height:8px;margin-left:-4px;background:#ffb020;border:1px solid #161c3a;transform:rotate(45deg);z-index:1;pointer-events:none}
+#xv .vbeat{position:absolute;top:2px;bottom:2px;width:2px;background:#ffe14d;pointer-events:none}
+#xv .vpanel>small{margin-bottom:-2px}
+#xv .vbusy textarea,#xv .vcam textarea{width:min(520px,100%);min-height:90px;font:inherit;font-size:16px;border:1px solid #cdd4e6;border-radius:8px;padding:9px;background:#fff;color:#111;-webkit-user-select:text;user-select:text}
+#xv .vcam{position:absolute;inset:0;z-index:12;background:#161c3a;color:#fff;display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px}
+#xv .vcamview{position:relative;flex:1;min-height:0;width:100%;display:flex;justify-content:center}#xv .vcamview video{max-width:100%;height:100%;object-fit:contain;background:#000}
+#xv .vroll{position:absolute;left:0;right:0;top:0;height:45%;overflow:hidden;background:#000a;font-size:22px;line-height:1.7;text-align:center;white-space:pre-wrap;padding:10px 16px 40%}
+#xv .vcam label{display:flex;gap:8px;align-items:center;width:min(520px,100%);font-size:13px}#xv .vcam label input{flex:1}#xv .vcam .vchips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}#xv .vcam button.rec{background:#e5484d;border-color:#e5484d}
 #xv .vtop button svg,#xv .vbar button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 #xv .vclips .vadd{flex:none;width:44px;height:52px;margin-left:6px;font-size:22px;padding:0}
 #xv .vsw.sel{border-color:#4353e0!important;box-shadow:0 0 0 2px #4353e0}#xv .vpanel small{color:#66728c;text-align:center}
@@ -55,7 +63,13 @@ const RATIOS = [["orig", "ต้นฉบับ"], ["9:16", "9:16"], ["16:9", "1
 const COLORS = ["#ffffff", "#111111", "#ffe14d", "#ff4d55", "#3b82f6", "#22c55e", "#f472b6"];
 const TRANS = [["none", "ไม่มี"], ["dissolve", "ละลาย"], ["slide", "เลื่อนเข้า"], ["wipe", "กวาด"], ["zoom", "ซูมเข้า"], ["black", "ผ่านดำ"], ["white", "แฟลชขาว"]];
 const ANIMS = [["none", "ไม่มี"], ["zoomin", "ค่อย ๆ ซูมเข้า"], ["zoomout", "ค่อย ๆ ซูมออก"], ["panl", "แพนซ้าย"], ["panr", "แพนขวา"]];
-const TANIMS = [["none", "ไม่มี"], ["fade", "จางเข้าออก"], ["pop", "เด้ง"], ["up", "เลื่อนขึ้น"], ["type", "พิมพ์ดีด"]];
+const TANIMS = [["none", "ไม่มี"], ["fade", "จางเข้าออก"], ["pop", "เด้ง"], ["up", "เลื่อนขึ้น"], ["type", "พิมพ์ดีด"], ["karaoke", "คาราโอเกะ"], ["bounce", "เด้งดึ๋ง"]];
+const TOUTS = [["none", "ไม่มี"], ["fade", "จางหาย"], ["down", "เลื่อนลง"], ["shrink", "หดหาย"]];
+const CANIMS = [["none", "ไม่มี"], ["fade", "จาง"], ["zoom", "ซูม"], ["left", "เลื่อนข้าง"], ["up", "เลื่อนขึ้นจากล่าง"], ["spin", "หมุน"]];
+const CURVES = [["hero", "ช้าช่วงกลาง", [1, 2, .5, .5, 2, 1]], ["montage", "เร็วสลับช้า", [2, 1, .5, 2, 1, .5]], ["up", "ค่อย ๆ เร่ง", [.5, .75, 1, 1.25, 1.5, 2]], ["down", "ค่อย ๆ ช้าลง", [2, 1.5, 1.25, 1, .75, .5]]];
+const MASKS = [["none", "ไม่มี"], ["circle", "วงกลม"], ["rect", "สี่เหลี่ยม"], ["round", "มุมมน"], ["heart", "หัวใจ"], ["star", "ดาว"], ["split", "แบ่งครึ่ง"]];
+const VFx = () => window.XVFx;
+const ease = p => p * p * (3 - 2 * p);
 const EFFECTS = [["none", "ไม่มี"], ["vignette", "ขอบมืด"], ["shake", "สั่น"], ["pulse", "ซูมจังหวะ"], ["flash", "แฟลช"], ["glitch", "ภาพกระตุก"], ["oldfilm", "ฟิล์มเก่า"], ["mirror", "กระจก"], ["cinema", "แถบหนัง"]];
 const BGS = ["#000000", "#ffffff", "#161c3a", "#4353e0", "#ffb020", "#22c55e", "#f472b6"];
 const newClip = src => ({ id: uid(), src: src.id, in: 0, out: src.dur, speed: 1, vol: 1, rot: 0, flip: false, filter: "none", bright: 0, contrast: 0, sat: 0, fade: false, fit: "contain", trans: "none", anim: "none", chroma: false });
@@ -215,6 +229,7 @@ function seek(t, fromScroll) {
 function step() {
   const s = S; if (!s) return;
   s.raf = requestAnimationFrame(step);
+  if (s.noStep) { s.last = performance.now(); return }
   const now = performance.now(), dt = Math.min(.1, (now - s.last) / 1000); s.last = now;
   if (!s.P.clips.length) return paint(null);
   let at = clipAt(s.T);
@@ -250,7 +265,8 @@ function music() {
   for (const M of tracks()) {
     const src = S.sources.get(M.src), p = player(M.key, src), t = S.T - M.start + M.in;
     const on = S.playing && !S.voice && t >= M.in && t < src.dur - .05;
-    volume(p, on ? M.vol : 0);
+    const end = Math.min(M.start + src.dur - M.in, total()), fade = (M.fadeIn ? clamp((S.T - M.start) / M.fadeIn, 0, 1) : 1) * (M.fadeOut ? clamp((end - S.T) / M.fadeOut, 0, 1) : 1);
+    volume(p, on ? M.vol * fade : 0);
     if (!on) { if (!p.m.paused) p.m.pause(); continue }
     if (Math.abs(p.m.currentTime - t) > .3) p.m.currentTime = t;
     if (p.m.paused) p.m.play().catch(() => {});
@@ -288,7 +304,7 @@ function size(long) {
 function graded(node, w, h, c) {
   const f = FILTERS.find(x => x[0] === c.filter) || FILTERS[0];
   const bright = f[2] + c.bright / 200, contrast = f[3] * (1 + c.contrast / 100), sat = f[4] * (1 + c.sat / 100), warm = f[5] + (c.temp || 0) / 700, sharp = (c.sharp || 0) / 50;
-  if (!bright && contrast === 1 && sat === 1 && !warm && !sharp && !c.chroma) return node;
+  if (!bright && contrast === 1 && sat === 1 && !warm && !sharp && !c.chroma && !c.skin) return node;
   let G = S.gl;
   if (G === undefined) {
     G = S.gl = null;
@@ -296,13 +312,13 @@ function graded(node, w, h, c) {
     if (gl) {
       const sh = (type, code) => { const o = gl.createShader(type); gl.shaderSource(o, code); gl.compileShader(o); return o }, pr = gl.createProgram();
       gl.attachShader(pr, sh(gl.VERTEX_SHADER, "attribute vec2 p;varying vec2 v;void main(){v=vec2((p.x+1.)/2.,(1.-p.y)/2.);gl_Position=vec4(p,0.,1.);}"));
-      gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, "precision mediump float;varying vec2 v;uniform sampler2D t;uniform float b,k,s,w,h,q;uniform vec2 px;void main(){vec3 c=texture2D(t,v).rgb;if(q>0.){vec3 n=(texture2D(t,v+vec2(px.x,0.)).rgb+texture2D(t,v-vec2(px.x,0.)).rgb+texture2D(t,v+vec2(0.,px.y)).rgb+texture2D(t,v-vec2(0.,px.y)).rgb)/4.;c=clamp(c+(c-n)*q,0.,1.);}float a=1.;if(h>0.){float d=c.g-max(c.r,c.b);a=1.-smoothstep(.08,.28,d);c.g=min(c.g,max(c.r,c.b)+.04);}c=(c-.5)*k+.5+b;float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,s);c+=vec3(w,0.,-w);gl_FragColor=vec4(clamp(c,0.,1.)*a,a);}"));
+      gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, "precision mediump float;varying vec2 v;uniform sampler2D t;uniform float b,k,s,w,h,q,m;uniform vec2 px;uniform vec3 key;vec3 ycc(vec3 p){return vec3(dot(p,vec3(.299,.587,.114)),dot(p,vec3(-.169,-.331,.5)),dot(p,vec3(.5,-.419,-.081)));}void main(){vec3 c=texture2D(t,v).rgb;if(m>0.){float sk=step(.08,c.r-c.b)*step(c.g,c.r)*step(.25,c.r);vec3 sum=c;float n=1.;for(int i=-2;i<=2;i++){for(int j=-2;j<=2;j++){vec3 p=texture2D(t,v+vec2(float(i),float(j))*px*2.).rgb;float wt=max(0.,1.-distance(p,c)*5.);sum+=p*wt;n+=wt;}}c=mix(c,sum/n,m*sk);}if(q>0.){vec3 n=(texture2D(t,v+vec2(px.x,0.)).rgb+texture2D(t,v-vec2(px.x,0.)).rgb+texture2D(t,v+vec2(0.,px.y)).rgb+texture2D(t,v-vec2(0.,px.y)).rgb)/4.;c=clamp(c+(c-n)*q,0.,1.);}float a=1.;if(h>1.5){vec3 d=ycc(c)-ycc(key);a=smoothstep(.07,.17,length(vec3(d.x*.3,d.yz)));}else if(h>0.){float d=c.g-max(c.r,c.b);a=1.-smoothstep(.08,.28,d);c.g=min(c.g,max(c.r,c.b)+.04);}c=(c-.5)*k+.5+b;float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,s);c+=vec3(w,0.,-w);gl_FragColor=vec4(clamp(c,0.,1.)*a,a);}"));
       gl.linkProgram(pr); gl.useProgram(pr);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
       const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
       for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
-      G = S.gl = { cv, gl, u: Object.fromEntries(["b", "k", "s", "w", "h", "q", "px"].map(n => [n, gl.getUniformLocation(pr, n)])) };
+      G = S.gl = { cv, gl, u: Object.fromEntries(["b", "k", "s", "w", "h", "q", "px", "m", "key"].map(n => [n, gl.getUniformLocation(pr, n)])) };
     }
   }
   if (!G) return node;
@@ -310,16 +326,48 @@ function graded(node, w, h, c) {
   const k = Math.min(1, 1920 / Math.max(w, h)), W = Math.round(w * k), H = Math.round(h * k);
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; gl.viewport(0, 0, W, H) }
   try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, node) } catch (e) { return node }
-  gl.uniform1f(u.b, bright); gl.uniform1f(u.k, contrast); gl.uniform1f(u.s, sat); gl.uniform1f(u.w, warm); gl.uniform1f(u.h, c.chroma ? 1 : 0); gl.uniform1f(u.q, sharp); gl.uniform2f(u.px, 1 / W, 1 / H);
+  gl.uniform1f(u.b, bright); gl.uniform1f(u.k, contrast); gl.uniform1f(u.s, sat); gl.uniform1f(u.w, warm); gl.uniform1f(u.h, c.chroma ? (c.key ? 2 : 1) : 0); gl.uniform1f(u.m, (c.skin || 0) / 100);
+  const key = c.key || "#00ff00"; gl.uniform3f(u.key, ...[1, 3, 5].map(i => parseInt(key.slice(i, i + 2), 16) / 255)); gl.uniform1f(u.q, sharp); gl.uniform2f(u.px, 1 / W, 1 / H);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   return cv;
 }
 const nodeOf = (id, src) => src.kind === "image" ? src.img : S.players.get(id)?.m;
 const usable = (node, src) => !!node && !(src.kind === "video" && (node.readyState < 2 || node.seeking));
-function drawClip(g, c, node, W, H, alpha, progress) {
+/* ตัดตัวคนออกจากฉาก: หน้ากากคำนวณไม่พร้อมกับภาพ จึงใช้หน้ากากล่าสุดของคลิปนั้น */
+function loadSeg() {
+  if (S.seg) return Promise.resolve(S.seg);
+  const s = S;
+  if (!s.segWait) { say("กำลังเตรียมตัวตัดพื้นหลัง…"); s.segWait = VFx().segmenter().then(f => (s.seg = f)).catch(e => { console.warn(e); s.segWait = null; if (S === s) say("ตัดพื้นหลังบนเครื่องนี้ไม่ได้") }) }
+  return s.segWait;
+}
+function cutout(c, node, pic, w, h) {
+  let m = S.masks.get(c.id); if (!m) S.masks.set(c.id, m = {});
+  const at = node.currentTime || 0;
+  if (!S.seg) loadSeg();
+  else if (!m.busy && (m.at !== at || m.src !== c.src)) { m.busy = true; S.seg(node, m.mask).then(mask => { m.busy = false; if (mask) { m.mask = mask; m.at = at; m.src = c.src } }) }
+  if (!m.mask || m.src !== c.src) return pic;
+  const k = Math.min(1, 1280 / Math.max(w, h)), cv = m.cv || (m.cv = mk("canvas"));
+  cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+  const g = cv.getContext("2d");
+  g.drawImage(pic, 0, 0, cv.width, cv.height);
+  g.globalCompositeOperation = "destination-in"; g.drawImage(m.mask, 0, 0, cv.width, cv.height);
+  return cv;
+}
+function drawClip(g, c, node, W, H, alpha, progress, still) {
   const src = S.sources.get(c.src), w = node.videoWidth || src.w, h = node.videoHeight || src.h, turned = c.rot % 180;
   const pick = f => f(W / (turned ? h : w), H / (turned ? w : h));
-  const pic = graded(node, w, h, c);
+  let pic = graded(node, w, h, c);
+  if (c.person) pic = cutout(c, node, pic, w, h);
+  /* ตำแหน่ง/ขนาดจากคีย์เฟรม กันสั่น และแอนิเมชันเข้า-ออก */
+  const src0 = c.in + progress * (c.out - c.in), key = VFx().keyAt(c.kf, src0), steady = VFx().keyAt(c.stab, src0);
+  let tx = 0, ty = 0, sc = 1, turn = 0;
+  if (key) { tx += key.x * W; ty += key.y * H; sc *= key.s; turn += key.r * Math.PI / 180 }
+  if (steady) { tx += steady.x * W; ty += steady.y * H; sc *= c.stabZoom || 1.05 }
+  const now = progress * dur(c);
+  for (const [kind, p] of [[c.animIn, now < .5 ? ease(now / .5) : 1], [c.animOut, !still && dur(c) - now < .5 ? ease(clamp((dur(c) - now) / .5, 0, 1)) : 1]]) {
+    if (!kind || kind === "none" || p >= 1 || (still && kind === c.animIn)) continue;
+    if (kind === "fade") alpha *= p; else if (kind === "zoom") { sc *= .5 + .5 * p; alpha *= p } else if (kind === "left") tx -= W * (1 - p); else if (kind === "up") ty += H * (1 - p); else if (kind === "spin") { turn += (1 - p) * Math.PI; sc *= Math.max(.02, p) }
+  }
   g.save(); g.globalAlpha = alpha; g.translate(W / 2, H / 2);
   const put = (k, zoom = 1, dx = 0) => { g.save(); g.translate(dx, 0); g.rotate(c.rot * Math.PI / 180); if (c.flip) g.scale(-1, 1); g.drawImage(pic, -w * k * zoom / 2, -h * k * zoom / 2, w * k * zoom, h * k * zoom); g.restore() };
   if (c.fit === "blur") {
@@ -333,6 +381,9 @@ function drawClip(g, c, node, W, H, alpha, progress) {
   const zoom = c.anim === "zoomin" ? 1 + .2 * progress : c.anim === "zoomout" ? 1.2 - .2 * progress : c.anim === "panl" || c.anim === "panr" ? 1.15 : 1;
   const dx = c.anim === "panl" ? W * .07 * (1 - 2 * progress) : c.anim === "panr" ? W * .07 * (2 * progress - 1) : 0;
   const fit = pick(c.fit === "cover" ? Math.max : Math.min), fx = c.effect || "none", t = progress * dur(c);
+  g.save();
+  if (c.mask && c.mask.shape !== "none") { g.beginPath(); if (c.mask.invert) g.rect(-W / 2, -H / 2, W, H); VFx().maskPath(g, c.mask, W, H); g.clip(c.mask.invert ? "evenodd" : "nonzero") }
+  g.translate(tx, ty); g.rotate(turn); g.scale(sc, sc);
   if (fx === "shake") { g.translate(Math.sin(t * 47) * W * .008, Math.sin(t * 39) * H * .008); put(fit, zoom * 1.04, dx) }
   else if (fx === "pulse") put(fit, zoom * (1 + .07 * Math.max(0, Math.sin(t * Math.PI * 4))), dx);
   else if (fx === "mirror") for (const side of [1, -1]) { g.save(); g.scale(side, 1); g.beginPath(); g.rect(-W / 2, -H / 2, W / 2 + 1, H); g.clip(); put(fit, zoom, dx); g.restore() }
@@ -340,6 +391,7 @@ function drawClip(g, c, node, W, H, alpha, progress) {
     put(fit, zoom, dx);
     if (fx === "glitch" && t * 2.5 % 1 < .3) for (let i = 0; i < 5; i++) { const y = -H / 2 + ((i * 37 + Math.floor(t * 12) * 53) % 100) / 100 * H; g.save(); g.beginPath(); g.rect(-W / 2, y, W, H * .045); g.clip(); put(fit, zoom, dx + Math.sin(i * 9 + t * 60) * W * .06); g.restore() }
   }
+  g.restore();
   if (fx === "vignette" || fx === "oldfilm") {
     if (fx === "oldfilm") { g.globalCompositeOperation = "color"; g.fillStyle = "#8a6a43"; g.fillRect(-W / 2, -H / 2, W, H); g.globalCompositeOperation = "source-over"; g.fillStyle = "#fff5"; for (let i = 0; i < 3; i++) g.fillRect(-W / 2 + ((Math.floor(t * 14) * 197 + i * 331) % 1000) / 1000 * W, -H / 2, 2, H) }
     const r = Math.hypot(W, H) / 2, shade = g.createRadialGradient(0, 0, r * .45, 0, 0, r); shade.addColorStop(0, "#0000"); shade.addColorStop(1, "#000d"); g.fillStyle = shade; g.fillRect(-W / 2, -H / 2, W, H);
@@ -366,6 +418,8 @@ function wrapLines(g, text, max) {
   return out;
 }
 const letters = text => window.Intl?.Segmenter ? [...new Intl.Segmenter("th").segment(text)].map(x => x.segment) : [...text];
+/* ตำแหน่ง/ขนาดของข้อความหรือชั้นภาพ ณ เวลาปัจจุบัน */
+const place = t => VFx().keyAt(t.kf, S.T - t.start) || { x: t.x, y: t.y, s: t.size };
 function paint(at) {
   const cv = S.cv, g = cv.getContext("2d");
   const [W, H] = size(S.rec ? S.long : 1280);
@@ -379,7 +433,7 @@ function paint(at) {
   const prev = S.P.clips[at.i - 1], p = clamp(at.local / .5, 0, 1);
   const prevSrc = prev && S.sources.get(prev.src), prevNode = prev && nodeOf(prev.id, prevSrc);
   if (prev && c.trans && c.trans !== "none" && p < 1 && usable(prevNode, prevSrc)) {
-    const old = a => drawClip(g, prev, prevNode, W, H, a, 1), now = a => drawClip(g, c, node, W, H, a * fade, prog);
+    const old = a => drawClip(g, prev, prevNode, W, H, a, 1, true), now = a => drawClip(g, c, node, W, H, a * fade, prog);
     if (c.trans === "dissolve") { old(1); now(p) }
     else if (c.trans === "slide") { old(1); g.save(); g.translate(W * (1 - p), 0); backdrop(g, W, H); now(1); g.restore() }
     else if (c.trans === "wipe") { old(1); g.save(); g.beginPath(); g.rect(0, 0, W * p, H); g.clip(); backdrop(g, W, H); now(1); g.restore() }
@@ -388,34 +442,51 @@ function paint(at) {
   } else drawClip(g, c, node, W, H, fade, prog);
   S.boxes = [];
   const outline = (x, y, wide, high) => { if (S.playing || S.rec) return; g.setLineDash([12, 8]); g.lineWidth = 3; g.strokeStyle = "#fff"; g.strokeRect(x - 8, y - 8, wide + 16, high + 16); g.setLineDash([]) };
-  for (const o of pips()) {
+  for (const o of S.noOverlay ? [] : pips()) {
     if (S.T < o.start || S.T >= o.end) continue;
-    const os = S.sources.get(o.src), on = nodeOf(o.id, os);
-    const wide = o.size * W, high = wide * os.h / os.w, x = o.x * W - wide / 2, y = o.y * H - high / 2;
+    const os = S.sources.get(o.src), on = nodeOf(o.id, os), at = place(o);
+    const wide = at.s * W, high = wide * os.h / os.w, x = at.x * W - wide / 2, y = at.y * H - high / 2;
     S.boxes.push({ id: o.id, x, y, w: wide, h: high });
     if (usable(on, os)) {
       g.save();
+      if (o.mask && o.mask !== "none") { g.translate(x + wide / 2, y + high / 2); g.beginPath(); VFx().maskPath(g, { shape: o.mask, size: 1 }, wide, high); g.clip(); g.translate(-x - wide / 2, -y - high / 2) }
       if (o.round) { const r = Math.min(wide, high) * .12; g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + wide, y, x + wide, y + high, r); g.arcTo(x + wide, y + high, x, y + high, r); g.arcTo(x, y + high, x, y, r); g.arcTo(x, y, x + wide, y, r); g.clip() }
       g.drawImage(graded(on, os.w, os.h, { filter: "none", bright: 0, contrast: 0, sat: 0, chroma: o.chroma }), x, y, wide, high);
       g.restore();
     }
     if (S.sel === o.id) outline(x, y, wide, high);
   }
-  for (const t of S.P.texts) {
+  for (const t of S.noOverlay ? [] : S.P.texts) {
     if (S.T < t.start || S.T > t.end) continue;
     const age = S.T - t.start, inP = S.playing || S.rec ? clamp(age / .4, 0, 1) : 1, left = S.playing || S.rec ? clamp((t.end - S.T) / .3, 0, 1) : 1;
-    const px = t.size * Math.min(W, H), x = t.x * W, y = t.y * H + (t.anim === "up" ? (1 - inP) * px * 1.5 : 0), all = t.text.split("\n");
+    const where = place(t), px = where.s * Math.min(W, H), x = where.x * W, all = t.text.split("\n");
+    const outP = (S.playing || S.rec) && t.out && t.out !== "none" ? clamp((t.end - S.T) / .35, 0, 1) : 1;
+    let y = where.y * H + (t.anim === "up" ? (1 - inP) * px * 1.5 : 0) + (t.anim === "bounce" && (S.playing || S.rec) ? -Math.abs(Math.sin(age * 6)) * px * .3 : 0) + (t.out === "down" ? (1 - outP) * px * 2 : 0);
     let lines = all;
     if (t.sub) { g.font = `700 ${px}px "Sarabun","Noto Sans Thai",-apple-system,sans-serif`; lines = wrapLines(g, t.text, W * .9) }
     else if (t.anim === "type" && (S.playing || S.rec)) { const list = letters(t.text); lines = list.slice(0, Math.ceil(list.length * clamp(age / Math.min(2, list.length * .08), 0, 1))).join("").split("\n") }
     g.save();
-    g.globalAlpha = t.anim === "fade" ? Math.min(inP, left) : t.anim === "up" ? inP : 1;
+    g.globalAlpha = (t.anim === "fade" ? Math.min(inP, left) : t.anim === "up" ? inP : 1) * (t.out === "fade" || t.out === "down" ? outP : 1);
+    if (t.out === "shrink" && outP < 1) { g.translate(x, y); g.scale(Math.max(.02, outP), Math.max(.02, outP)); g.translate(-x, -y) }
     if (t.anim === "pop" && inP < 1) { const k = .4 + .6 * inP + Math.sin(inP * Math.PI) * .18; g.translate(x, y); g.scale(k, k); g.translate(-x, -y) }
     g.font = `700 ${px}px "Sarabun","Noto Sans Thai",-apple-system,sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
     const rows = t.sub ? lines : all, wide = Math.max(1, ...rows.map(l => g.measureText(l).width)), high = rows.length * px * 1.3;
-    if (t.bg) { g.fillStyle = t.color === "#111111" ? "#ffffffd9" : "#000000a6"; g.fillRect(x - wide / 2 - px * .3, y - high / 2, wide + px * .6, high) }
-    g.lineJoin = "round"; g.lineWidth = px * .12; g.strokeStyle = t.color === "#111111" ? "#fff" : "#000000b3";
-    lines.forEach((l, i) => { const ly = y - high / 2 + px * 1.3 * (i + .5); if (!t.bg && !t.sticker) g.strokeText(l, x, ly); g.fillStyle = t.color; g.fillText(l, x, ly) });
+    if (t.bg) {
+      g.fillStyle = t.color === "#111111" ? "#ffffffd9" : "#000000a6";
+      const bx = x - wide / 2 - px * .3, by = y - high / 2, bw = wide + px * .6;
+      if (t.round) { g.beginPath(); const k = Math.min(high / 2, px * .55); g.moveTo(bx + k, by); g.arcTo(bx + bw, by, bx + bw, by + high, k); g.arcTo(bx + bw, by + high, bx, by + high, k); g.arcTo(bx, by + high, bx, by, k); g.arcTo(bx, by, bx + bw, by, k); g.fill() }
+      else g.fillRect(bx, by, bw, high);
+    }
+    g.lineJoin = "round"; g.lineWidth = px * (t.stroke && t.stroke !== "none" ? .2 : .12); g.strokeStyle = t.stroke && t.stroke !== "none" ? t.stroke : t.color === "#111111" ? "#fff" : "#000000b3";
+    const outlined = t.stroke ? t.stroke !== "none" : !t.bg && !t.sticker, shade = on => { g.shadowColor = !on ? "transparent" : t.glow ? t.color : "#000000b0"; g.shadowBlur = on ? px * (t.glow ? .55 : .12) : 0; g.shadowOffsetX = g.shadowOffsetY = on && t.shadow && !t.glow ? px * .09 : 0 };
+    const sing = t.anim === "karaoke" && (S.playing || S.rec) ? clamp(age / Math.max(.5, (t.end - t.start) * .9), 0, 1) * lines.length : null;
+    lines.forEach((l, i) => {
+      const ly = y - high / 2 + px * 1.3 * (i + .5);
+      shade(t.shadow || t.glow);
+      if (outlined) { g.strokeText(l, x, ly); shade(false) }
+      g.fillStyle = t.color; g.fillText(l, x, ly); if (t.glow) g.fillText(l, x, ly); shade(false);
+      if (sing !== null && sing > i) { const lw = g.measureText(l).width; g.save(); g.beginPath(); g.rect(x - lw / 2 - px * .1, ly - px * .7, (lw + px * .2) * clamp(sing - i, 0, 1), px * 1.4); g.clip(); g.fillStyle = t.color === "#ffe14d" ? "#ff4d55" : "#ffe14d"; g.fillText(l, x, ly); g.restore() }
+    });
     g.restore();
     S.boxes.push({ id: t.id, x: x - wide / 2, y: y - high / 2, w: wide, h: high });
     if (S.sel === t.id) outline(x - wide / 2, y - high / 2, wide, high);
@@ -474,6 +545,7 @@ function drawTimeline() {
     const tw = 52 * src.w / src.h, list = src.thumbs;
     if (list.length) for (let x = 0; x < strip.width; x += tw) { const at = c.in + (x + tw / 2) / pps * c.speed; const t = list[clamp(Math.floor(at / src.dur * list.length), 0, list.length - 1)]; if (t) g.drawImage(t, x, 0, tw, 52) }
     strip.style.width = strip.width + "px";
+    n.append(...(c.kf || []).filter(k => k.t >= c.in - .01 && k.t <= c.out + .01).map(k => { const d = mk("i", { className: "vkey" }); d.style.left = (k.t - c.in) / c.speed * pps + "px"; return d }));
     n.append(strip, mk("small", { textContent: (dur(c)).toFixed(1) + "s" + (c.speed !== 1 ? " · " + c.speed + "×" : "") + (c.vol === 0 ? " · 🔇" : "") }));
     n.onclick = () => select(S.sel === c.id ? null : c.id);
     if (S.sel === c.id) {
@@ -511,6 +583,7 @@ function drawTimeline() {
   S.musicRow.replaceChildren(...audio.map(m => {
     const n = mk("div", { className: "vitem music" + (S.sel === m.key ? " sel" : ""), textContent: (m.key === "music" || m.song ? "♪ " : "🎙 ") + S.sources.get(m.src).file.name });
     n.dataset.id = m.key; n.setAttribute("data-noi18n", ""); n.style.top = alane.get(m.key) * high + "px";
+    for (const b of m.beats || []) if (b >= (m.in || 0)) { const tick = mk("i", { className: "vbeat" }); tick.style.left = (b - (m.in || 0)) * pps + "px"; n.append(tick) }
     if (S.sel === m.key) drag(n, (d, P0) => { const o = m.key === "music" ? P0.music : P0.voices.find(v => v.id === m.key); track(m.key).start = clamp(o.start + d, 0, total()) }); else n.onclick = () => select(m.key);
     return n;
   }));
@@ -538,15 +611,38 @@ function drawPanel() {
   const box = S.panelBox, kind = S.panel, c = kind && current(), t = curText();
   const items = [], o = curPip(), m = S.sel && track(S.sel);
   if (kind === "trans" && c) items.push(chips(TRANS, c.trans || "none", v => { change(() => { c.trans = v }); if (v !== "none") seek(startOf(c.id) + .25) }), chips([[1, "ใช้กับทุกคลิป"]], 0, () => change(() => S.P.clips.forEach(k => { k.trans = c.trans || "none" }))));
-  if (kind === "anim" && c) items.push(chips(ANIMS, c.anim || "none", v => change(() => { c.anim = v })));
-  if (kind === "tanim" && t) items.push(chips(TANIMS, t.anim || "none", v => { change(() => { t.anim = v }); if (v !== "none") { seek(t.start); play() } }));
+  if (kind === "anim" && c) for (const [title, list, prop] of [["ตอนเข้า", CANIMS, "animIn"], ["ตอนออก", CANIMS, "animOut"], ["ตลอดคลิป", ANIMS, "anim"]])
+    items.push(mk("small", { textContent: title }), chips(list, c[prop] || "none", v => { change(() => { c[prop] = v }); if (v !== "none") { seek(prop === "animOut" ? startOf(c.id) + dur(c) - .6 : startOf(c.id) + .01); play() } }));
+  if (kind === "curve" && c) items.push(chips(CURVES.map(x => [x[0], x[1]]), null, v => curve(v)), mk("small", { textContent: "แบ่งคลิปเป็น 6 ช่วงที่ความเร็วต่างกัน กด ↶ เพื่อย้อน" }));
+  if (kind === "cut" && c) items.push(mk("div", { className: "vchips" },
+    btn("ตัดตัวคน (AI)", "ตัดตัวคนออกจากฉาก", () => { change(() => { c.person = !c.person }); if (c.person) loadSeg(); drawPanel() }, c.person ? "on" : ""),
+    btn("ดูดสีฉาก", "ดูดสีฉากจากภาพ", () => { S.picking = c.id; say("แตะสีที่ต้องการลบบนภาพ") }, c.chroma && c.key ? "on" : ""),
+    btn("ฉากเขียว", "ตัดพื้นเขียว", () => { change(() => { c.chroma = !(c.chroma && !c.key); delete c.key }); drawPanel() }, c.chroma && !c.key ? "on" : "")),
+    mk("small", { textContent: "ส่วนที่ตัดออกจะเห็นพื้นหลังที่ตั้งไว้" }));
+  if (kind === "mask" && c) {
+    items.push(chips(MASKS, c.mask?.shape || "none", v => change(() => { if (v === "none") delete c.mask; else c.mask = { size: .7, x: 0, y: 0, ...c.mask, shape: v } })));
+    if (c.mask) items.push(slider("ขนาด", .2, 1.6, .01, () => c.mask.size, v => { c.mask.size = v }, v => Math.round(v * 100) + "%"), slider("ซ้าย-ขวา", -.5, .5, .01, () => c.mask.x, v => { c.mask.x = v }, v => Math.round(v * 100)), slider("บน-ล่าง", -.5, .5, .01, () => c.mask.y, v => { c.mask.y = v }, v => Math.round(v * 100)),
+      mk("div", { className: "vchips" }, btn("กลับด้าน", "กลับด้านมาสก์", () => { change(() => { c.mask.invert = !c.mask.invert }); drawPanel() }, c.mask.invert ? "on" : "")));
+  }
+  if (kind === "kf" && c) items.push(...keyPanel(c, false));
+  if (kind === "ikf" && (t || o)) items.push(...keyPanel(t || o, true));
+  if (kind === "style" && t) {
+    const flag = (label, prop) => btn(label, label, () => { change(() => { t[prop] = !t[prop]; if (prop === "round" && t.round) t.bg = true }); drawPanel() }, t[prop] ? "on" : "");
+    items.push(mk("small", { textContent: "สีขอบ" }), chips([["none", "ไม่มีขอบ"], ["#111111", "ดำ"], ["#ffffff", "ขาว"], ["#3b82f6", "น้ำเงิน"], ["#ff4d55", "แดง"]], t.stroke || "", v => change(() => { t.stroke = v })),
+      mk("div", { className: "vchips" }, flag("เงา", "shadow"), flag("เรืองแสง", "glow"), flag("พื้นหลังโค้ง", "round")));
+  }
+  if (kind === "fade" && m) items.push(slider("ดังขึ้นตอนเริ่ม", 0, 5, .5, () => m.fadeIn || 0, v => { m.fadeIn = v }, v => v + " s"), slider("เบาลงตอนจบ", 0, 5, .5, () => m.fadeOut || 0, v => { m.fadeOut = v }, v => v + " s"));
+  if (kind === "voicefx" && m) items.push(chips(VFx().VOICES, null, v => soundWork("กำลังแปลงเสียง…", (data, rate) => VFx().voice(data, rate, v))));
+  if (kind === "beats" && m) items.push(mk("div", { className: "vchips" }, btn("หาจังหวะ", "หาจังหวะเพลง", findBeats, "on"), ...(m.beats?.length ? [1, 2, 4].map(n => btn("ตัดทุก " + n + " บีท", "ตัดคลิปทุก " + n + " บีท", () => cutOnBeats(n))) : [])), mk("small", { textContent: m.beats?.length ? "พบ " + m.beats.length + " จังหวะ" : "ปักจุดจังหวะบนแทร็ก แล้วใช้ตัดภาพให้ลงบีท" }));
+  if (kind === "tanim" && t) items.push(mk("small", { textContent: "ตอนเข้า" }), chips(TANIMS, t.anim || "none", v => { change(() => { t.anim = v }); if (v !== "none") { seek(t.start); play() } }),
+    mk("small", { textContent: "ตอนออก" }), chips(TOUTS, t.out || "none", v => { change(() => { t.out = v }); if (v !== "none") { seek(Math.max(t.start, t.end - .6)); play() } }));
   if (kind === "pip" && o) items.push(slider("ขนาด", .1, 1.5, .01, () => o.size, v => { o.size = v }, v => Math.round(v * 100) + "%"), ...(S.sources.get(o.src).kind === "video" ? [slider("เสียง", 0, 1.5, .05, () => o.vol, v => { o.vol = v }, v => Math.round(v * 100) + "%")] : []),
-    mk("div", { className: "vchips" }, btn("ตัดพื้นเขียว", "ตัดพื้นเขียว", () => { change(() => { o.chroma = !o.chroma }); drawPanel() }, o.chroma ? "on" : ""), btn("มุมมน", "มุมมน", () => { change(() => { o.round = !o.round }); drawPanel() }, o.round ? "on" : "")));
+    mk("div", { className: "vchips" }, btn("ตัดพื้นเขียว", "ตัดพื้นเขียว", () => { change(() => { o.chroma = !o.chroma }); drawPanel() }, o.chroma ? "on" : ""), btn("มุมมน", "มุมมน", () => { change(() => { o.round = !o.round }); drawPanel() }, o.round ? "on" : ""), ...MASKS.filter(x => ["circle", "heart", "star"].includes(x[0])).map(([v, label]) => btn(label, "มาสก์" + label, () => { change(() => { o.mask = o.mask === v ? "none" : v }); drawPanel() }, o.mask === v ? "on" : ""))));
   if (kind === "speed" && c) items.push(chips([.25, .5, .75, 1, 1.5, 2, 3].map(v => [v, v + "×"]), c.speed, v => change(() => { c.speed = v })));
   if (kind === "volume" && m) items.push(slider(S.sel === "music" ? "เสียงเพลง" : "เสียงพากย์", 0, 1.5, .05, () => m.vol, v => { m.vol = v }, v => Math.round(v * 100) + "%"), slider("เริ่มเสียงที่", 0, Math.max(0, S.sources.get(m.src).dur - 1), .5, () => m.in || 0, v => { m.in = v }, v => Math.round(v) + "s"));
   else if (kind === "volume" && c) items.push(slider("เสียงคลิป", 0, 1.5, .05, () => c.vol, v => { c.vol = v }, v => Math.round(v * 100) + "%"), chips([[true, "ปิดเสียงทุกคลิป"]], null, () => change(() => S.P.clips.forEach(k => { k.vol = 0 }))));
   if (kind === "filter" && c) items.push(chips(FILTERS.map(f => [f[0], f[1]]), c.filter, v => change(() => { c.filter = v })), chips([[1, "ใช้กับทุกคลิป"]], 0, () => change(() => S.P.clips.forEach(k => { k.filter = c.filter }))));
-  if (kind === "adjust" && c) items.push(slider("ความสว่าง", -50, 50, 1, () => c.bright, v => { c.bright = v }), slider("คอนทราสต์", -50, 50, 1, () => c.contrast, v => { c.contrast = v }), slider("ความสดสี", -100, 100, 1, () => c.sat, v => { c.sat = v }), slider("ความคมชัด", 0, 100, 1, () => c.sharp || 0, v => { c.sharp = v }), slider("อุณหภูมิสี", -100, 100, 1, () => c.temp || 0, v => { c.temp = v }));
+  if (kind === "adjust" && c) items.push(slider("ความสว่าง", -50, 50, 1, () => c.bright, v => { c.bright = v }), slider("คอนทราสต์", -50, 50, 1, () => c.contrast, v => { c.contrast = v }), slider("ความสดสี", -100, 100, 1, () => c.sat, v => { c.sat = v }), slider("ความคมชัด", 0, 100, 1, () => c.sharp || 0, v => { c.sharp = v }), slider("อุณหภูมิสี", -100, 100, 1, () => c.temp || 0, v => { c.temp = v }), slider("ผิวเนียน", 0, 100, 1, () => c.skin || 0, v => { c.skin = v }), mk("div", { className: "vchips" }, btn("ปรับอัตโนมัติ", "ปรับแสงและคอนทราสต์อัตโนมัติ", autoEnhance)));
   if (kind === "effect" && c) items.push(chips(EFFECTS, c.effect || "none", v => { change(() => { c.effect = v }); if (v !== "none") { seek(startOf(c.id) + .05); play() } }), chips([[1, "ใช้กับทุกคลิป"]], 0, () => change(() => S.P.clips.forEach(k => { k.effect = c.effect || "none" }))));
   if (kind === "bg") {
     const sw = mk("div", { className: "vchips" }, ...BGS.map(col => { const b = btn("", "สี " + col, () => { change(() => { S.P.bg = col; delete S.P.bgImg }); drawPanel() }, "vsw" + ((S.P.bg || "#000000") === col && !S.P.bgImg ? " sel" : "")); b.style.background = col; return b }),
@@ -654,7 +750,7 @@ function subPanel() {
     const row = mk("div", { className: "vsub" }, at, input, btn("✕", "ลบคำบรรยายนี้", () => { change(() => { S.P.texts = S.P.texts.filter(x => x.id !== t.id) }); drawPanel() }));
     row.dataset.sub = t.id; input.setAttribute("data-noi18n", ""); return row;
   });
-  return [mk("div", { className: "vchips" }, btn("＋ เพิ่มตรงนี้", "เพิ่มคำบรรยายตรงหัวอ่าน", addSub, "on"), btn("นำเข้า .srt", "นำเข้าไฟล์คำบรรยาย", () => pickFile("", false, importSrt)),
+  return [mk("div", { className: "vchips" }, btn("＋ เพิ่มตรงนี้", "เพิ่มคำบรรยายตรงหัวอ่าน", addSub, "on"), btn("นำเข้า .srt", "นำเข้าไฟล์คำบรรยาย", () => pickFile("", false, importSrt)), btn("จับเวลาเนื้อเพลง", "จับเวลาเนื้อเพลง", lyrics),
     ...(list.length ? [btn("บันทึก .srt", "บันทึกไฟล์คำบรรยาย", () => download(S.name.replace(/\.[^.]+$/, "") + ".srt", new Blob(["\ufeff" + toSrt(subs())], { type: "text/plain" })))] : [])), ...list];
 }
 
@@ -701,9 +797,10 @@ async function cutSilence() {
 }
 /* แยกเสียงร้อง/ดนตรีของคลิปด้วยโมเดลในเครื่อง ได้สองแทร็ก แล้วปิดเสียงเดิมของคลิป */
 async function splitVoice() {
-  pause(); const s = S, c = current() || clipAt(S.T).c, src = s.sources.get(c.src);
-  if (src.kind !== "video") return say("เลือกคลิปวิดีโอที่มีเสียง");
-  if (c.speed !== 1) return say("ตั้งความเร็วคลิปเป็น 1× ก่อนแยกเสียง");
+  pause(); const s = S, id = S.sel, m = id && track(id), clip = !m && (current() || clipAt(S.T).c), src = s.sources.get((m || clip).src);
+  if (clip && src.kind !== "video") return say("เลือกคลิปวิดีโอที่มีเสียง");
+  if (clip && clip.speed !== 1) return say("ตั้งความเร็วคลิปเป็น 1× ก่อนแยกเสียง");
+  const c = clip || { in: m.in || 0, out: src.dur };
   if (c.out - c.in > 180) return say("แยกเสียงได้ครั้งละไม่เกิน 3 นาที แยกคลิปให้สั้นลงก่อน");
   let worker = null;
   const note = mk("b", { textContent: "กำลังเตรียมเสียง…" });
@@ -729,10 +826,352 @@ async function splitVoice() {
       if (S !== s) return; track.kind = "audio"; s.sources.set(track.id, track); made.push(track);
     }
     busy();
-    const start = startOf(c.id);
-    change(() => { made.forEach(t => voices().push({ id: uid(), src: t.id, start, in: 0, vol: 1, song: true })); const k = s.P.clips.find(x => x.id === c.id); if (k.vol) k.vol0 = k.vol; k.vol = 0 });
+    const start = clip ? startOf(clip.id) : m.start;
+    change(() => {
+      made.forEach(t => voices().push({ id: uid(), src: t.id, start, in: 0, vol: 1, song: true }));
+      if (clip) { const k = s.P.clips.find(x => x.id === clip.id); if (k.vol) k.vol0 = k.vol; k.vol = 0 }
+      else if (id === "music") { s.P.music = null; s.sel = null } else { s.P.voices = voices().filter(v => v.id !== id); s.sel = null }
+    });
     say("แยกเป็นแทร็กเสียงร้องและดนตรีแล้ว แตะแทร็กเพื่อปรับหรือลบ");
   } catch (e) { console.warn(e); worker?.terminate(); if (S === s) { busy(); say("แยกเสียงคลิปนี้ไม่สำเร็จ") } }
+}
+
+/* ---------- คีย์เฟรม ---------- */
+function keyPanel(item, layer) {
+  const when = () => layer ? clamp(S.T - item.start, 0, item.end - item.start) : item.in + clamp(S.T - startOf(item.id), 0, dur(item)) * item.speed;
+  const now = () => VFx().keyAt(item.kf, when()) || (layer ? { x: item.x, y: item.y, s: item.size } : { x: 0, y: 0, s: 1, r: 0 });
+  const put = (prop, v) => { const k = { ...now(), t: when(), [prop]: v }; VFx().setKey(item.kf || (item.kf = []), k); if (layer) item[{ x: "x", y: "y", s: "size" }[prop]] = v };
+  const pct = v => Math.round(v * 100) + "%";
+  const rows = layer ? [["ซ้าย-ขวา", 0, 1, "x", pct], ["บน-ล่าง", 0, 1, "y", pct], ["ขนาด", item.src ? .1 : .03, item.src ? 1.5 : .35, "s", pct]]
+    : [["ซูม", .5, 3, "s", pct], ["ซ้าย-ขวา", -.5, .5, "x", pct], ["บน-ล่าง", -.5, .5, "y", pct], ["หมุน", -180, 180, "r", v => Math.round(v) + "°"]];
+  const near = () => (item.kf || []).findIndex(k => Math.abs(k.t - when()) < .08);
+  return [...rows.map(([label, min, max, prop, show]) => slider(label, min, max, prop === "r" ? 1 : .01, () => now()[prop], v => put(prop, v), show)),
+    mk("div", { className: "vchips" },
+      btn("◆ ปักจุดตรงนี้", "ปักคีย์เฟรมตรงหัวอ่าน", () => { change(() => { VFx().setKey(item.kf || (item.kf = []), { ...now(), t: when() }) }); drawPanel() }, "on"),
+      btn("ลบจุดนี้", "ลบคีย์เฟรมตรงหัวอ่าน", () => { const i = near(); if (i < 0) return say("เลื่อนหัวอ่านไปที่จุดคีย์เฟรมก่อน"); change(() => { item.kf.splice(i, 1); if (!item.kf.length) delete item.kf }); drawPanel() }),
+      btn("ล้างทั้งหมด", "ล้างคีย์เฟรม", () => { change(() => { delete item.kf }); drawPanel() })),
+    mk("small", { textContent: "เลื่อนหัวอ่าน แล้วปรับค่า ระบบจะเคลื่อนไหวระหว่างจุดให้ · มี " + (item.kf?.length || 0) + " จุด" })];
+}
+
+/* ---------- ความเร็วเป็นจังหวะ แทนที่ ดึงเสียง ---------- */
+function curve(name) {
+  const c = current(), speeds = CURVES.find(x => x[0] === name)[2], src = S.sources.get(c.src);
+  if (src.kind !== "video") return say("ใช้ได้กับคลิปวิดีโอ");
+  const len = (c.out - c.in) / speeds.length;
+  if (len < .4) return say("คลิปสั้นเกินไป ต้องยาวอย่างน้อย 2.5 วินาที");
+  S.panel = null;
+  change(() => {
+    const i = S.P.clips.findIndex(x => x.id === c.id);
+    const parts = speeds.map((speed, n) => ({ ...c, id: n ? uid() : c.id, in: c.in + n * len, out: n === speeds.length - 1 ? c.out : c.in + (n + 1) * len, speed, fade: false, trans: n ? "none" : c.trans, animIn: n ? "none" : c.animIn, animOut: n === speeds.length - 1 ? c.animOut : "none" }));
+    S.P.clips.splice(i, 1, ...parts); S.sel = null;
+  });
+  thumbs(src); say("ปรับความเร็วเป็นจังหวะแล้ว");
+}
+async function replaceClip([f]) {
+  const s = S, id = S.sel;
+  try {
+    if (kindOf(f) === "audio") throw new Error();
+    const src = await loadSource(f); if (S !== s) return; s.sources.set(src.id, src);
+    change(() => {
+      const c = s.P.clips.find(x => x.id === id); if (!c) return;
+      const len = dur(c);
+      c.src = src.id; delete c.kf; delete c.stab;
+      if (src.kind === "image") { c.in = 0; c.out = len; c.speed = 1 } else { c.in = 0; c.out = Math.min(src.dur, len * c.speed) }
+    });
+    thumbs(src); seek(startOf(id));
+  } catch (e) { say("ใช้ไฟล์นี้แทนไม่ได้: " + f.name) }
+}
+async function sliceAudio(c) {
+  const src = S.sources.get(c.src), buf = await clipAudio(src), rate = buf.sampleRate;
+  const from = Math.floor(c.in * rate), to = Math.min(buf.length, Math.ceil(c.out * rate));
+  return { rate, data: Array.from({ length: Math.min(2, buf.numberOfChannels) }, (_, i) => buf.getChannelData(i).slice(from, to)) };
+}
+async function soundSource(data, rate, label) {
+  const src = await loadSource(new File([window.XAudio.test.wav(data, rate)], (window.T ? window.T(label) : label) + ".wav", { type: "audio/wav" }));
+  src.kind = "audio"; return src;
+}
+async function extractAudio() {
+  pause(); const s = S, c = current(), src = c && s.sources.get(c.src);
+  if (!src || src.kind !== "video") return say("เลือกคลิปวิดีโอที่มีเสียง");
+  if (c.speed !== 1) return say("ตั้งความเร็วคลิปเป็น 1× ก่อนดึงเสียง");
+  busy(mk("b", { textContent: "กำลังดึงเสียง…" }));
+  try {
+    const got = await sliceAudio(c), track = await soundSource(got.data, got.rate, "เสียงจากคลิป"); if (S !== s) return; s.sources.set(track.id, track); busy();
+    const start = startOf(c.id);
+    change(() => { const k = s.P.clips.find(x => x.id === c.id); if (k.vol) k.vol0 = k.vol; k.vol = 0; const v = { id: uid(), src: track.id, start, in: 0, vol: 1, song: true }; voices().push(v); s.sel = v.id });
+    say("ดึงเสียงเป็นแทร็กแยกแล้ว");
+  } catch (e) { console.warn(e); if (S === s) { busy(); say("อ่านเสียงของคลิปนี้ไม่ได้") } }
+}
+/* ปรับเสียงของแทร็กที่เลือก (ได้ไฟล์ใหม่ กดย้อนกลับได้) */
+async function soundWork(label, run) {
+  pause(); const s = S, id = S.sel, m = track(id);
+  if (!m) return;
+  if (s.sources.get(m.src).dur > 600) return say("เสียงยาวเกิน 10 นาที ตัดให้สั้นลงก่อน");
+  busy(mk("b", { textContent: label }));
+  try {
+    await new Promise(ok => setTimeout(ok, 30));
+    const buf = await clipAudio(s.sources.get(m.src));
+    const data = await run(Array.from({ length: Math.min(2, buf.numberOfChannels) }, (_, i) => buf.getChannelData(i).slice()), buf.sampleRate);
+    const out = await soundSource(data, buf.sampleRate, "เสียงปรับแล้ว"); if (S !== s) return; s.sources.set(out.id, out); busy();
+    change(() => { track(id).src = out.id }); say("ปรับเสียงแล้ว กด ↶ เพื่อย้อน");
+  } catch (e) { console.warn(e); if (S === s) { busy(); say("ปรับเสียงนี้ไม่สำเร็จ") } }
+}
+async function findBeats() {
+  pause(); const s = S, id = S.sel, m = track(id);
+  if (!m) return;
+  busy(mk("b", { textContent: "กำลังหาจังหวะ…" }));
+  try {
+    const buf = await clipAudio(s.sources.get(m.src)); if (S !== s) return;
+    const list = VFx().beats(buf.getChannelData(0), buf.sampleRate); busy();
+    if (!list.length) return say("ไม่พบจังหวะที่ชัดเจน");
+    change(() => { track(id).beats = list }); drawPanel();
+  } catch (e) { console.warn(e); if (S === s) { busy(); say("อ่านเสียงนี้ไม่ได้") } }
+}
+/* ตัดคลิปบนเส้นเวลาให้รอยต่อตรงกับจังหวะ */
+function cutOnBeats(every) {
+  const m = track(S.sel); if (!m?.beats) return;
+  const marks = m.beats.filter(b => b >= (m.in || 0)).map(b => m.start + b - (m.in || 0)).filter((t, i) => i % every === 0);
+  let made = 0;
+  change(() => {
+    for (const t of marks) {
+      const at = t < total() && clipAt(t); if (!at || at.local < .25 || at.d - at.local < .25) continue;
+      const two = { ...at.c, id: uid(), trans: "none" };
+      if (S.sources.get(at.c.src).kind === "image") { two.out = at.d - at.local; at.c.out = at.local }
+      else { const cut = at.c.in + at.local * at.c.speed; two.in = cut; at.c.out = cut }
+      delete two.animIn; delete at.c.animOut; S.P.clips.splice(at.i + 1, 0, two); made++;
+    }
+  });
+  say(made ? "ตัดตามจังหวะแล้ว " + made + " จุด" : "ไม่มีจุดให้ตัดเพิ่ม");
+}
+
+/* ---------- ดูดสีฉาก ปรับอัตโนมัติ ---------- */
+function keyColour(p) {
+  const id = S.picking; S.picking = null;
+  const c = S.P.clips.find(x => x.id === id), at = clipAt(S.T); if (!c || !at || at.c.id !== id) return say("เลื่อนหัวอ่านมาที่คลิปที่เลือกก่อน");
+  const before = snap(), was = c.chroma; c.chroma = false; paint(clipAt(S.T));
+  const d = S.cv.getContext("2d").getImageData(clamp(Math.round(p.x * S.cv.width) - 2, 0, S.cv.width - 5), clamp(Math.round(p.y * S.cv.height) - 2, 0, S.cv.height - 5), 5, 5).data;
+  c.chroma = was;
+  const rgb = [0, 1, 2].map(i => { let sum = 0; for (let j = i; j < d.length; j += 4) sum += d[j]; return Math.round(sum / (d.length / 4)) });
+  c.key = "#" + rgb.map(v => v.toString(16).padStart(2, "0")).join(""); c.chroma = true;
+  S.undo.push(before); S.redo = []; changed();
+}
+function autoEnhance() {
+  const at = clipAt(S.T), c = current() || at.c, src = S.sources.get(c.src), node = nodeOf(c.id, src) || (at.c.id === c.id && nodeOf(at.c.id, src));
+  if (!node || !usable(node, src)) return say("เลื่อนหัวอ่านมาที่คลิปที่เลือกก่อน");
+  const cv = mk("canvas", { width: 96, height: 96 }), g = cv.getContext("2d"); g.drawImage(node, 0, 0, 96, 96);
+  const d = g.getImageData(0, 0, 96, 96).data, lum = [];
+  for (let i = 0; i < d.length; i += 4) lum.push((d[i] * .299 + d[i + 1] * .587 + d[i + 2] * .114) / 255);
+  lum.sort((a, b) => a - b);
+  const lo = lum[Math.floor(lum.length * .02)], hi = lum[Math.floor(lum.length * .98)], k = hi - lo < .3 ? 1 : clamp(.92 / (hi - lo), 1, 1.4);
+  change(() => { c.contrast = Math.round((k - 1) * 100); c.bright = Math.round(clamp((.5 - (lo + hi) / 2) * k * 100, -20, 20)); c.sat = Math.max(c.sat, 8) });
+  drawPanel(); say("ปรับอัตโนมัติแล้ว");
+}
+
+/* ---------- วิเคราะห์ภาพ: ติดตามวัตถุ กันสั่น ย้อนคลิป ---------- */
+const nextFrame = () => new Promise(ok => requestAnimationFrame(() => ok()));
+async function frameAt(media, t) {
+  if (Math.abs(media.currentTime - t) > .005 || media.readyState < 2) await waitFor(media, "seeked", () => { media.currentTime = t }, 5000).catch(() => {});
+}
+function analysing(label) {
+  const s = S, job = { stop: false, bar: mk("progress", { max: 1, value: 0 }) };
+  s.noStep = true;
+  busy(mk("b", { textContent: label }), job.bar, mk("small", { textContent: "อย่าปิดจอหรือสลับแอป" }), btn("ยกเลิก", "ยกเลิก", () => { job.stop = true }));
+  job.end = () => { s.noStep = false; s.noOverlay = false; if (S === s) busy() };
+  return job;
+}
+/* ให้ข้อความ/สติกเกอร์/ชั้นภาพเคลื่อนตามวัตถุที่อยู่ใต้มัน ตั้งแต่หัวอ่านถึงท้ายชิ้น */
+async function follow_(item) {
+  pause(); const s = S;
+  const from = clamp(S.T, item.start, item.end - .2), to = Math.min(item.end, total()), start = place(item);
+  const job = analysing("กำลังติดตามวัตถุ…"), keys = [], cv = mk("canvas"), g = cv.getContext("2d", { willReadFrequently: true });
+  let tpl = null, tw = 0, th = 0, x = 0, y = 0, W = 0, H = 0, lost = false;
+  try {
+    for (let t = from; t <= to + .001 && !job.stop; t += .1) {
+      s.T = Math.min(t, total() - .001); s.noOverlay = true;
+      const at = clipAt(s.T), src = s.sources.get(at.c.src);
+      if (src.kind === "video") await frameAt(player(at.c.id, src).m, at.c.in + at.local * at.c.speed);
+      paint(clipAt(s.T)); if (S !== s) return;
+      const k = 240 / Math.max(s.cv.width, s.cv.height); W = Math.round(s.cv.width * k); H = Math.round(s.cv.height * k);
+      cv.width = W; cv.height = H; g.drawImage(s.cv, 0, 0, W, H);
+      const img = VFx().gray(g.getImageData(0, 0, W, H).data, W, H);
+      if (!tpl) { tw = th = Math.round(Math.min(W, H) * .18); x = clamp(Math.round(start.x * W - tw / 2), 0, W - tw); y = clamp(Math.round(start.y * H - th / 2), 0, H - th); tpl = VFx().crop(img, W, x, y, tw, th) }
+      else {
+        const hit = VFx().match(img, W, H, tpl, tw, th, x, y, 16);
+        if (hit.score < .35) { lost = true; break }
+        x = hit.x; y = hit.y;
+        if (hit.score > .8) { const fresh = VFx().crop(img, W, x, y, tw, th); for (let i = 0; i < tpl.length; i++) tpl[i] = .9 * tpl[i] + .1 * fresh[i] }
+      }
+      keys.push({ t: +(s.T - item.start).toFixed(3), x: clamp(start.x + (x + tw / 2) / W - (keys.base?.x ?? (keys.base = { x: (x + tw / 2) / W, y: (y + th / 2) / H }).x), 0, 1), y: clamp(start.y + (y + th / 2) / H - keys.base.y, 0, 1), s: start.s });
+      job.bar.value = (t - from) / Math.max(.1, to - from);
+      await nextFrame();
+    }
+  } catch (e) { console.warn(e) }
+  job.end(); if (S !== s) return;
+  if (keys.length < 2) { seek(from); return say("ติดตามไม่ได้ ลองวางบนจุดที่มีลวดลายชัดกว่านี้") }
+  change(() => { item.kf = (item.kf || []).filter(k => k.t < keys[0].t - .05).concat(keys) });
+  S.panel = null; seek(from); drawPanel(); drawTools();
+  say(lost ? "ติดตามได้ถึง " + time(item.start + keys.at(-1).t) + " หลังจากนั้นหาวัตถุไม่พบ" : "ติดตามวัตถุแล้ว กดเล่นเพื่อดู");
+}
+/* กันสั่น: วัดการขยับของภาพทีละเฟรม แล้วชดเชยให้เส้นทางกล้องเรียบ */
+async function stabilise() {
+  pause(); const s = S, c = current(), src = c && s.sources.get(c.src);
+  if (!src || src.kind !== "video") return say("ใช้ได้กับคลิปวิดีโอ");
+  if (c.stab) { change(() => { delete c.stab; delete c.stabZoom }); return say("ปิดกันสั่นแล้ว") }
+  if (c.out - c.in > 60) return say("กันสั่นได้ครั้งละไม่เกิน 60 วินาที");
+  const job = analysing("กำลังวิเคราะห์การสั่น…"), v = player(c.id, src).m, cv = mk("canvas"), g = cv.getContext("2d", { willReadFrequently: true });
+  const k = 200 / Math.max(src.w, src.h), W = Math.round(src.w * k), H = Math.round(src.h * k), bx = Math.round(W * .2), by = Math.round(H * .2), bw = Math.round(W * .6), bh = Math.round(H * .6);
+  cv.width = W; cv.height = H;
+  const path = []; let prev = null, px = 0, py = 0;
+  try {
+    for (let t = c.in; t < c.out && !job.stop; t += .1) {
+      await frameAt(v, t); if (S !== s) return;
+      g.drawImage(v, 0, 0, W, H);
+      const img = VFx().gray(g.getImageData(0, 0, W, H).data, W, H);
+      if (prev) { const hit = VFx().match(img, W, H, VFx().crop(prev, W, bx, by, bw, bh), bw, bh, bx, by, 10); px += hit.x - bx; py += hit.y - by }
+      prev = img; path.push({ t: +t.toFixed(3), x: px / W, y: py / H });
+      job.bar.value = (t - c.in) / (c.out - c.in);
+    }
+  } catch (e) { console.warn(e) }
+  job.end(); if (S !== s || job.stop || path.length < 3) { if (S === s) seek(startOf(c.id)); return }
+  const fix = path.map((p, i) => { const near = path.slice(Math.max(0, i - 8), i + 9); return { t: p.t, x: near.reduce((n, q) => n + q.x, 0) / near.length - p.x, y: near.reduce((n, q) => n + q.y, 0) / near.length - p.y } });
+  const most = Math.max(...fix.map(p => Math.max(Math.abs(p.x), Math.abs(p.y))));
+  change(() => { c.stab = fix; c.stabZoom = +Math.min(1.18, 1 + 2 * most).toFixed(3) });
+  seek(startOf(c.id)); say("กันสั่นแล้ว ภาพจะถูกซูมเข้าเล็กน้อย");
+}
+/* ย้อนคลิป: เก็บเฟรมทั้งหมดแล้วอัดใหม่จากท้ายไปต้น (อัดตามเวลาจริง) */
+async function reverseClip() {
+  pause(); const s = S, c = current(), src = c && s.sources.get(c.src);
+  if (!src || src.kind !== "video") return say("ใช้ได้กับคลิปวิดีโอ");
+  if (c.out - c.in > 20) return say("ย้อนได้ครั้งละไม่เกิน 20 วินาที แยกคลิปให้สั้นลงก่อน");
+  if (typeof MediaRecorder !== "function") return say("เบราว์เซอร์นี้สร้างวิดีโอไม่ได้");
+  const ac = audioCtx(); ac?.resume().catch(() => {});
+  const job = analysing("กำลังย้อนคลิป…"), v = player(c.id, src).m;
+  const k = Math.min(1, 1280 / Math.max(src.w, src.h)), W = Math.round(src.w * k / 2) * 2, H = Math.round(src.h * k / 2) * 2;
+  const cv = mk("canvas", { width: W, height: H }), g = cv.getContext("2d"), frames = [], fps = 25;
+  try {
+    for (let t = c.in; t < c.out && !job.stop; t += 1 / fps) {
+      await frameAt(v, t); if (S !== s) return;
+      g.drawImage(v, 0, 0, W, H);
+      frames.push(await new Promise(ok => cv.toBlob(ok, "image/jpeg", .85)));
+      job.bar.value = .5 * (t - c.in) / (c.out - c.in);
+    }
+    if (job.stop) throw 0;
+    const stream = cv.captureStream(fps);
+    let sound = null;
+    try {
+      const got = await sliceAudio(c), dest = ac.createMediaStreamDestination(), buf = ac.createBuffer(got.data.length, got.data[0].length, got.rate);
+      got.data.forEach((d, i) => buf.copyToChannel(d.reverse(), i));
+      sound = ac.createBufferSource(); sound.buffer = buf; sound.connect(dest); stream.addTrack(dest.stream.getAudioTracks()[0]);
+    } catch (e) { console.warn(e) }
+    const m = mime(), rec = new MediaRecorder(stream, { ...(m ? { mimeType: m } : {}), videoBitsPerSecond: 8e6 }), chunks = [];
+    rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    const show = async i => { const bm = await createImageBitmap(frames[i]); g.drawImage(bm, 0, 0); bm.close() };
+    await show(frames.length - 1);
+    rec.start(500); sound?.start();
+    const begun = performance.now();
+    for (let n = 0; n < frames.length && !job.stop && S === s;) {
+      await show(frames.length - 1 - n);
+      job.bar.value = .5 + .5 * n / frames.length;
+      await new Promise(ok => setTimeout(ok, Math.max(0, begun + (n + 1) * 1000 / fps - performance.now())));
+      n = Math.max(n + 1, Math.floor((performance.now() - begun) * fps / 1000));
+    }
+    await new Promise(ok => { rec.onstop = ok; setTimeout(() => rec.stop(), 120) });
+    try { sound?.stop() } catch (e) {}
+    stream.getTracks().forEach(x => x.stop());
+    if (job.stop || S !== s) throw 0;
+    const type = (rec.mimeType || "video/webm").split(";")[0];
+    const out = await loadSource(new File(chunks, "คลิปย้อน" + (type.includes("mp4") ? ".mp4" : ".webm"), { type })); if (S !== s) return;
+    s.sources.set(out.id, out); job.end();
+    change(() => { const x = s.P.clips.find(x => x.id === c.id); x.src = out.id; x.in = 0; x.out = out.dur; delete x.kf; delete x.stab });
+    thumbs(out); seek(startOf(c.id)); say("ย้อนคลิปแล้ว");
+  } catch (e) { if (e) console.warn(e); job.end(); if (S === s) { seek(startOf(c.id)); if (e) say("ย้อนคลิปไม่สำเร็จ") } }
+}
+
+/* ---------- แม่แบบ ---------- */
+const TEMPLATES = [
+  ["สดใส", () => S.P.clips.forEach((c, i) => { c.filter = "vivid"; c.anim = i % 2 ? "zoomout" : "zoomin"; c.trans = i ? (i % 2 ? "slide" : "zoom") : "none"; c.animIn = i ? "none" : "zoom" })],
+  ["ความทรงจำ", () => S.P.clips.forEach((c, i) => { c.effect = "oldfilm"; c.anim = "zoomin"; c.trans = i ? "dissolve" : "none"; c.fade = !i })],
+  ["บทเรียน", () => {
+    S.P.clips.forEach((c, i) => { c.trans = i ? "dissolve" : "none"; c.animIn = i ? "none" : "fade" });
+    if (!S.P.texts.some(t => t.title)) S.P.texts.push({ id: uid(), text: window.T ? window.T("ชื่อบทเรียน") : "ชื่อบทเรียน", start: 0, end: Math.min(total(), 3), x: .5, y: .18, size: .09, color: "#ffe14d", bg: true, round: true, anim: "pop", out: "fade", title: true });
+  }],
+  ["ภาพยนตร์", () => S.P.clips.forEach((c, i) => { c.effect = "cinema"; c.filter = "warm"; c.trans = i ? "black" : "none"; c.fade = true })]
+];
+function templates() {
+  pause(); select(null);
+  busy(mk("b", { textContent: "แม่แบบ" }), mk("small", { textContent: "ใส่ฟิลเตอร์ การเคลื่อนไหว และรอยต่อให้ทุกคลิป กด ↶ เพื่อย้อน" }),
+    mk("div", { className: "vfind" }, ...TEMPLATES.map(([name, run]) => btn(name, "แม่แบบ" + name, () => { busy(); change(run); seek(0); play() }))), btn("ปิด", "ปิด", () => busy()));
+}
+
+/* ---------- อัดวิดีโอพร้อมสคริปต์ช่วยอ่าน ---------- */
+async function teleprompter(facing = "user") {
+  pause(); const s = S;
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder !== "function") return say("เบราว์เซอร์นี้อัดวิดีโอไม่ได้");
+  s.camStop?.();
+  const mic = on => typeof micMode === "function" && micMode(on);
+  let stream;
+  try { mic(true); stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: true }) } catch (e) { mic(false); return say("เปิดกล้องไม่ได้") }
+  const close_ = () => { cancelAnimationFrame(raf); stream.getTracks().forEach(t => t.stop()); mic(false); box.remove(); s.camStop = null };
+  if (S !== s) { stream.getTracks().forEach(t => t.stop()); return mic(false) }
+  const view = mk("video", { muted: true, autoplay: true, playsInline: true }); view.setAttribute("playsinline", ""); view.srcObject = stream; if (facing === "user") view.style.transform = "scaleX(-1)";
+  const script = mk("textarea", { value: s.script || "", placeholder: "พิมพ์หรือวางสคริปต์ที่จะอ่านตรงนี้", ariaLabel: "สคริปต์" });
+  const roll = mk("div", { className: "vroll", hidden: true }); roll.setAttribute("data-noi18n", "");
+  const speed = mk("input", { type: "range", min: 10, max: 120, value: s.scroll || 40, ariaLabel: "ความเร็วข้อความ" }); speed.oninput = () => { s.scroll = +speed.value };
+  let rec = null, raf = 0;
+  const go = btn("● เริ่มอัด", "เริ่มอัดวิดีโอ", () => {
+    if (rec) { if (rec.state !== "inactive") rec.stop(); return }
+    s.script = script.value;
+    const m = mime(), chunks = [];
+    rec = new MediaRecorder(stream, m ? { mimeType: m } : {});
+    rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    rec.onstop = async () => {
+      const type = (rec.mimeType || chunks[0]?.type || "video/webm").split(";")[0]; close_();
+      if (S !== s || !chunks.length) return;
+      await addClips([new File(chunks, "อัดวิดีโอ " + time(total()).replace(/[:.]/g, "") + (type.includes("mp4") ? ".mp4" : ".webm"), { type })], true);
+    };
+    rec.start(500);
+    go.textContent = "■ หยุดและใส่ในคลิป"; go.setAttribute("aria-label", "หยุดอัดวิดีโอ"); go.classList.add("rec");
+    if (script.value.trim()) {
+      roll.textContent = script.value; roll.hidden = false; script.hidden = true;
+      let y = 0, last = performance.now();
+      const tick = now => { y += (now - last) / 1000 * +speed.value; last = now; roll.scrollTop = y; raf = requestAnimationFrame(tick) };
+      raf = requestAnimationFrame(tick);
+    }
+  }, "on");
+  const box = mk("div", { className: "vcam" }, mk("div", { className: "vcamview" }, view, roll), script,
+    mk("label", {}, mk("span", { textContent: "ความเร็วข้อความ" }), speed),
+    mk("div", { className: "vchips" }, go, btn("สลับกล้อง", "สลับกล้องหน้าหลัง", () => { if (!rec) { s.script = script.value; teleprompter(facing === "user" ? "environment" : "user") } }), btn("ปิด", "ปิดกล้อง", () => { if (rec && rec.state !== "inactive") { rec.onstop = null; rec.stop() } close_() })));
+  s.camStop = () => { if (rec && rec.state !== "inactive") { rec.onstop = null; rec.stop() } close_() };
+  s.root.append(box);
+}
+
+/* ---------- จับเวลาเนื้อเพลง: วางเนื้อ แล้วแตะทีละบรรทัดตามเพลง ---------- */
+function lyrics() {
+  pause(); select(null);
+  const text = mk("textarea", { placeholder: "วางเนื้อเพลงหรือคำบรรยาย บรรทัดละ 1 ข้อ", ariaLabel: "เนื้อเพลง", rows: 8, className: "vlyric" });
+  busy(mk("b", { textContent: "จับเวลาเนื้อเพลง" }), text, btn("เริ่มจับเวลา", "เริ่มจับเวลา", () => {
+    const lines = text.value.split("\n").map(x => x.trim()).filter(Boolean);
+    if (!lines.length) return say("ยังไม่มีเนื้อเพลง");
+    busy(); timeLines(lines);
+  }, "on"), btn("ยกเลิก", "ยกเลิก", () => busy()));
+  text.focus();
+}
+function timeLines(lines) {
+  const marks = [], next = mk("b", { textContent: lines[0] }); next.setAttribute("data-noi18n", "");
+  const finish = () => {
+    pause(); S.timing = false;
+    const got = marks.map((start, i) => newSub(lines[i], start, Math.min(total(), i + 1 < marks.length ? marks[i + 1] : start + 4))).filter(t => t.end - t.start > .1);
+    if (got.length) change(() => { S.P.texts = S.P.texts.filter(t => !t.sub).concat(got) });
+    S.panel = got.length ? "subs" : null; drawPanel(); drawTools();
+  };
+  const tap = btn("แตะเมื่อเริ่มบรรทัดนี้", "แตะเมื่อเริ่มบรรทัดนี้", () => {
+    marks.push(S.T);
+    if (marks.length >= lines.length) return finish();
+    next.textContent = lines[marks.length];
+  }, "on");
+  S.timing = true; S.panel = null; S.panelBox.hidden = false;
+  S.panelBox.replaceChildren(next, mk("div", { className: "vchips" }, tap, btn("เสร็จ", "จบการจับเวลา", finish)));
+  seek(0); play();
 }
 
 /* ---------- เต็มจอ และค้นหาเครื่องมือ ---------- */
@@ -745,7 +1184,8 @@ function searchTools() {
   pause(); select(null);
   const all = [["แยกคลิป", "ตัด split", split], ["เพิ่มสื่อต่อท้าย", "คลิป รูป วิดีโอ", () => pickFile("video/*,image/*", true, l => addClips(l, true))], ["ตัดช่วงเงียบ", "อัตโนมัติ", cutSilence], ["เพลง", "เสียง แทร็ก", () => pickFile("audio/*,video/*", false, addMusic)], ["พากย์เสียง", "ไมค์ อัด", voiceStart], ["ปิดเสียงคลิป", "เงียบ mute", muteClips],
     ["แยกเสียงร้อง (AI)", "ดนตรี คาราโอเกะ", splitVoice], ["ข้อความ", "ตัวอักษร", () => addText(window.T ? window.T("ข้อความ") : "ข้อความ")], ["คำบรรยาย", "ซับไตเติล subtitle srt", () => open_("subs")()], ["สติกเกอร์", "อิโมจิ", () => window.xEmoji?.(e => S && addText(e, true))], ["ซ้อนภาพ", "pip", () => pickFile("video/*,image/*", false, addPip)],
-    ["เอฟเฟกต์", "effect", () => open_("effect")()], ["ฟิลเตอร์", "สี", () => open_("filter")()], ["ปรับภาพ", "แสง สี ความคมชัด", () => open_("adjust")()], ["สัดส่วน", "อัตราส่วน 9:16", () => open_("ratio")()], ["พื้นหลัง", "สี รูป เบลอ", () => open_("bg")()], ["ภาพปก", "หน้าปก cover", () => open_("cover")()], ["ส่งออก", "บันทึก export 4K", askExport]];
+    ["เอฟเฟกต์", "effect", () => open_("effect")()], ["ฟิลเตอร์", "สี", () => open_("filter")()], ["ปรับภาพ", "แสง สี ความคมชัด", () => open_("adjust")()], ["สัดส่วน", "อัตราส่วน 9:16", () => open_("ratio")()], ["พื้นหลัง", "สี รูป เบลอ", () => open_("bg")()], ["ภาพปก", "หน้าปก cover", () => open_("cover")()], ["ส่งออก", "บันทึก export 4K", askExport],
+    ["แม่แบบ", "autocut template", templates], ["อัดวิดีโอพร้อมสคริปต์", "กล้อง teleprompter", () => teleprompter()], ["จับเวลาเนื้อเพลง", "lyrics ซับ", lyrics], ["จังหวะความเร็ว", "curve", () => open_("curve")()], ["ย้อนคลิป", "reverse", reverseClip], ["กันสั่น", "stabilize", stabilise], ["ดึงเสียง", "extract audio", extractAudio], ["ลบพื้นหลัง", "ตัดตัวคน ฉากเขียว chroma", () => open_("cut")()], ["มาสก์", "mask รูปทรง", () => open_("mask")()], ["คีย์เฟรม", "keyframe ซูม", () => open_("kf")()]];
   const input = mk("input", { type: "search", placeholder: "ค้นหาเครื่องมือ", ariaLabel: "ค้นหาเครื่องมือ" }), list = mk("div", { className: "vfind" });
   const show = () => { const q = input.value.trim().toLowerCase(); list.replaceChildren(...all.filter(([name, extra]) => !q || (name + " " + extra + " " + (window.T?.(name) || "")).toLowerCase().includes(q)).map(([name, , run]) => btn(name, name, () => { busy(); run() }))) };
   input.oninput = show; input.onkeyup = e => { if (e.key === "Enter") list.firstChild?.click() };
@@ -757,7 +1197,7 @@ function split() {
   pause();
   const at = clipAt(S.T);
   if (!at || at.local < .2 || at.d - at.local < .2) return say("เลื่อนเส้นเวลาไปตรงจุดที่ต้องการแยกก่อน");
-  change(() => { const cut = at.c.in + at.local * at.c.speed, two = { ...at.c, id: uid(), in: cut }; at.c.out = cut; if (S.sources.get(at.c.src).kind === "image") { two.in = 0; two.out = at.d - at.local; at.c.out = at.local } S.P.clips.splice(at.i + 1, 0, two); S.sel = two.id });
+  change(() => { const cut = at.c.in + at.local * at.c.speed, two = { ...at.c, id: uid(), in: cut }; at.c.out = cut; delete two.animIn; delete at.c.animOut; if (S.sources.get(at.c.src).kind === "image") { two.in = 0; two.out = at.d - at.local; at.c.out = at.local } S.P.clips.splice(at.i + 1, 0, two); S.sel = two.id });
 }
 const moveClip = by => () => { const i = S.P.clips.findIndex(c => c.id === S.sel), j = i + by; if (i < 0 || j < 0 || j >= S.P.clips.length) return say("อยู่ริมสุดแล้ว"); change(() => { const [c] = S.P.clips.splice(i, 1); S.P.clips.splice(j, 0, c) }); seek(startOf(S.sel)) };
 function copy() {
@@ -808,6 +1248,7 @@ async function addMusic([f]) {
   catch (e) { say("เพิ่มเพลงนี้ไม่ได้: " + f.name) }
 }
 function drawTools() {
+  if (S.timing) return;
   const tool = (icon, label, go, on) => { const b = window.xsButton(icon, label, label, go); if (on) b.classList.add("on"); return b };
   const g = (name, ...items) => window.xsGroup(name, ...items);
   if (S.voice) return;
@@ -815,17 +1256,20 @@ function drawTools() {
   const o = curPip(), t = curText(), c = S.P.clips.find(x => x.id === S.sel), back = tool("back", "กลับ", () => select(null));
   const on = k => S.panel === k, pick = () => g("เลือก", back);
   let list;
-  if (o) { tab = "ภาพซ้อน"; list = [pick(), g("ชั้นภาพ", tool("sliders", "ปรับชั้นภาพ", open_("pip"), on("pip")), tool("copy", "ทำซ้ำ", copy), tool("trash", "ลบ", remove))] }
-  else if (t) { tab = "ข้อความ"; list = [pick(), g("ปรับแต่ง", tool("edit", "แก้ข้อความ", open_("text"), on("text")), tool("anim", "แอนิเมชัน", open_("tanim"), on("tanim"))), g("จัดการ", tool("copy", "ทำซ้ำ", copy), tool("trash", "ลบ", remove))] }
-  else if (S.sel && track(S.sel)) { tab = "เสียง"; list = [pick(), g("เสียง", tool("volume", "เสียง", open_("volume"), on("volume")), tool("trash", "ลบ", remove))] }
+  if (o) { tab = "ภาพซ้อน"; list = [pick(), g("ชั้นภาพ", tool("sliders", "ปรับชั้นภาพ", open_("pip"), on("pip")), tool("copy", "ทำสำเนา", copy), tool("trash", "ลบ", remove)), g("เคลื่อนไหว", tool("key", "คีย์เฟรม", open_("ikf"), on("ikf")), tool("follow", "ติดตาม", () => follow_(o)))] }
+  else if (t) { tab = "ข้อความ"; list = [pick(), g("ปรับแต่ง", tool("edit", "แก้ข้อความ", open_("text"), on("text")), tool("anim", "แอนิเมชัน", open_("tanim"), on("tanim")), tool("style", "สไตล์", open_("style"), on("style"))), g("เคลื่อนไหว", tool("key", "คีย์เฟรม", open_("ikf"), on("ikf")), tool("follow", "ติดตาม", () => follow_(t))), g("จัดการ", tool("copy", "ทำสำเนา", copy), tool("trash", "ลบ", remove))] }
+  else if (S.sel && track(S.sel)) { tab = "เสียง"; list = [pick(), g("เสียง", tool("volume", "เสียง", open_("volume"), on("volume")), tool("fade", "เฟด", open_("fade"), on("fade")), tool("beat", "จังหวะ", open_("beats"), on("beats"))),
+    g("ปรับเสียง", tool("level", "ลดเสียงรบกวน", () => soundWork("กำลังลดเสียงรบกวน…", d => VFx().denoise(d))), tool("voice", "เอฟเฟกต์เสียง", open_("voicefx"), on("voicefx")), tool("ai", "แยกเสียง AI", splitVoice)),
+    g("จัดการ", tool("trash", "ลบ", remove))] }
   else if (c) { tab = "คลิป"; list = [pick(),
-    g("ตัดต่อ", tool("cut", "แยก", split), tool("speed", "ความเร็ว", open_("speed"), on("speed")), tool("volume", "เสียง", open_("volume"), on("volume")), tool("freeze", "หยุดภาพ", freeze)),
+    g("ตัดต่อ", tool("cut", "แยก", split), tool("speed", "ความเร็ว", open_("speed"), on("speed")), tool("curve", "จังหวะเร็ว", open_("curve"), on("curve")), tool("loop", "ย้อนคลิป", reverseClip), tool("freeze", "หยุดภาพ", freeze), tool("replace", "แทนที่", () => pickFile("video/*,image/*", false, replaceClip))),
+    g("เสียง", tool("volume", "เสียง", open_("volume"), on("volume")), tool("extract", "ดึงเสียง", extractAudio), tool("ai", "แยกเสียง AI", splitVoice)),
     g("จัดวาง", tool("rotate", "หมุน", () => change(() => { c.rot = (c.rot + 90) % 360 })), tool("flip", "กลับด้าน", () => change(() => { c.flip = !c.flip }))),
-    g("ภาพ", tool("fx", "เอฟเฟกต์", open_("effect"), on("effect")), tool("filter", "ฟิลเตอร์", open_("filter"), on("filter")), tool("light", "ปรับภาพ", open_("adjust"), on("adjust")), tool("fade", "เฟด", () => change(() => { c.fade = !c.fade }), c.fade), tool("chroma", "ตัดพื้นเขียว", () => change(() => { c.chroma = !c.chroma }), c.chroma)),
-    g("เคลื่อนไหว", tool("trans", "ทรานซิชัน", () => S.P.clips[0].id === c.id ? say("เลือกคลิปที่สองเป็นต้นไป ทรานซิชันอยู่ระหว่างสองคลิป") : open_("trans")(), on("trans")), tool("anim", "แอนิเมชัน", open_("anim"), on("anim"))),
-    g("จัดการ", tool("copy", "ทำซ้ำ", copy), tool("first", "ย้ายซ้าย", moveClip(-1)), tool("last", "ย้ายขวา", moveClip(1)), tool("trash", "ลบ", remove))] }
+    g("ภาพ", tool("fx", "เอฟเฟกต์", open_("effect"), on("effect")), tool("filter", "ฟิลเตอร์", open_("filter"), on("filter")), tool("light", "ปรับภาพ", open_("adjust"), on("adjust")), tool("fade", "เฟด", () => change(() => { c.fade = !c.fade }), c.fade), tool("chroma", "ลบพื้นหลัง", open_("cut"), on("cut")), tool("mask", "มาสก์", open_("mask"), on("mask")), tool("steady", "กันสั่น", stabilise, !!c.stab)),
+    g("เคลื่อนไหว", tool("key", "คีย์เฟรม", open_("kf"), on("kf")), tool("trans", "ทรานซิชัน", () => S.P.clips[0].id === c.id ? say("เลือกคลิปที่สองเป็นต้นไป ทรานซิชันอยู่ระหว่างสองคลิป") : open_("trans")(), on("trans")), tool("anim", "แอนิเมชัน", open_("anim"), on("anim"))),
+    g("จัดการ", tool("copy", "ทำสำเนา", copy), tool("first", "ย้ายซ้าย", moveClip(-1)), tool("last", "ย้ายขวา", moveClip(1)), tool("trash", "ลบ", remove))] }
   else list = [
-    g("คลิป", tool("cut", "แยก", split), tool("addclip", "เพิ่มคลิป", () => pickFile("video/*,image/*", true, addClips)), tool("silence", "ตัดเงียบ", cutSilence)),
+    g("คลิป", tool("cut", "แยก", split), tool("addclip", "เพิ่มคลิป", () => pickFile("video/*,image/*", true, addClips)), tool("silence", "ตัดเงียบ", cutSilence), tool("template", "แม่แบบ", templates), tool("camera", "อัดวิดีโอ", () => teleprompter())),
     g("เสียง", tool("music", "เพลง", () => pickFile("audio/*,video/*", false, addMusic)), tool("mic", "พากย์เสียง", voiceStart), tool("mute", "ปิดเสียงคลิป", muteClips, S.P.clips.every(c => c.vol === 0)), tool("ai", "แยกเสียง AI", splitVoice)),
     g("แทรก", tool("layers", "ซ้อนภาพ", () => pickFile("video/*,image/*", false, addPip)), tool("text", "ข้อความ", () => addText(window.T ? window.T("ข้อความ") : "ข้อความ")), tool("caption", "คำบรรยาย", open_("subs"), on("subs")), tool("sticker", "สติกเกอร์", () => { pause(); window.xEmoji?.(e => S && addText(e, true)) })),
     g("ภาพ", tool("filter", "ฟิลเตอร์", open_("filter"), on("filter")), tool("light", "ปรับภาพ", open_("adjust"), on("adjust")), tool("ratio", "สัดส่วน", open_("ratio"), on("ratio")), tool("fx", "เอฟเฟกต์", open_("effect"), on("effect")), tool("bg", "พื้นหลัง", open_("bg"), on("bg")), tool("cover", "ภาพปก", open_("cover"), on("cover")))];
@@ -906,6 +1350,7 @@ async function startExport(long) {
   pause(); s.T = 0; s.long = long; follow();
   const ac = audioCtx(); if (ac) await ac.resume().catch(() => {});
   if (S !== s) return;
+  if (s.P.clips.some(c => c.person)) { await loadSeg(); if (S !== s) return }
   const [W, H] = size(long); s.cv.width = W; s.cv.height = H;
   const stream = s.cv.captureStream(30);
   if (ac) { s.dest = ac.createMediaStreamDestination(); s.master.connect(s.dest); s.dest.stream.getAudioTracks().forEach(t => stream.addTrack(t)) }
@@ -961,6 +1406,7 @@ async function deliver(chunks, type, stream) {
 async function close() {
   const s = S; if (!s) return;
   if (s.voice) voiceStop();
+  s.camStop?.();
   if (s.rec) { if (!confirm("หยุดการส่งออกและปิดตัวตัดต่อ?")) return; cancelExport() }
   pause(); await save();
   if (S !== s) return;
@@ -974,13 +1420,14 @@ async function close() {
 function hidden() {
   if (!S || !document.hidden) return;
   if (S.voice) voiceStop();
+  S.camStop?.();
   if (S.rec) cancelExport("หยุดส่งออกเพราะสลับออกจากหน้าจอ ลองส่งออกใหม่"); else pause();
   save();
 }
 function keys(e) {
   if (!S || document.querySelector("dialog[open]")) return;
   e.stopPropagation();
-  if (e.target.closest?.("input[type=text],input[type=search]")) return;
+  if (e.target.closest?.("input[type=text],input[type=search],textarea")) return;
   const k = e.key.toLowerCase();
   if (S.rec) { if (k === "escape") cancelExport(); return e.preventDefault() }
   if (k === " ") S.playing ? pause() : play();
@@ -1003,10 +1450,11 @@ function stageTouch(cv) {
   const gap = () => { const [a, b] = [...pts.values()]; return Math.hypot((a.x - b.x) * cv.width, (a.y - b.y) * cv.height) };
   cv.onpointerdown = e => {
     if (S.rec) return;
+    if (S.picking) return keyColour(pos(e));
     const p = pos(e); pts.set(e.pointerId, p); cv.setPointerCapture?.(e.pointerId);
     if (pts.size === 2 && grab) { grab.gap = gap(); grab.size = curLayer().size; return }
     const hit = [...(S.boxes || [])].reverse().find(b => p.x * cv.width >= b.x - 20 && p.x * cv.width <= b.x + b.w + 20 && p.y * cv.height >= b.y - 20 && p.y * cv.height <= b.y + b.h + 20);
-    if (hit) { pause(); if (S.sel !== hit.id) select(hit.id); const t = curLayer(); grab = { before: snap(), dx: t.x - p.x, dy: t.y - p.y } }
+    if (hit) { pause(); if (S.sel !== hit.id) select(hit.id); const t = curLayer(), before = snap(); if (t.kf?.length) { const now = place(t); t.x = now.x; t.y = now.y; t.size = now.s } grab = { before, dx: t.x - p.x, dy: t.y - p.y } }
     else grab = null;
     if (!hit && !S.sel) S.playing ? pause() : play(); else if (!hit) select(null);
   };
@@ -1016,6 +1464,7 @@ function stageTouch(cv) {
     const t = curLayer(); if (!t) return;
     if (pts.size === 2 && grab.gap) t.size = clamp(grab.size * gap() / grab.gap, t.src ? .1 : .03, t.src ? 1.5 : .35);
     else if (pts.size === 1 && !grab.gap) { t.x = clamp(p.x + grab.dx, 0, 1); t.y = clamp(p.y + grab.dy, 0, 1) }
+    if (t.kf?.length) VFx().setKey(t.kf, { t: clamp(S.T - t.start, 0, t.end - t.start), x: t.x, y: t.y, s: t.size });
   };
   cv.onpointerup = cv.onpointercancel = e => {
     pts.delete(e.pointerId);
@@ -1028,7 +1477,7 @@ async function openEditor(file) {
   if (S || !file) return;
   document.querySelectorAll("video,audio").forEach(m => m.pause());
   const cv = mk("canvas", { width: 1280, height: 720 });
-  const s = S = { name: file.name, key: file.name + "|" + file.size + "|" + file.lastModified, sources: new Map(), players: new Map(), queue: Promise.resolve(), P: { clips: [], texts: [], pips: [], voices: [], music: null, ratio: "orig" }, T: 0, pps: 50, sel: null, panel: null, playing: false, undo: [], redo: [], last: 0, cv };
+  const s = S = { masks: new Map(), name: file.name, key: file.name + "|" + file.size + "|" + file.lastModified, sources: new Map(), players: new Map(), queue: Promise.resolve(), P: { clips: [], texts: [], pips: [], voices: [], music: null, ratio: "orig" }, T: 0, pps: 50, sel: null, panel: null, playing: false, undo: [], redo: [], last: 0, cv };
   s.undoB = btn("↶", "เลิกทำ", () => travel(s.undo, s.redo)); s.redoB = btn("↷", "ทำซ้ำอีกครั้ง", () => travel(s.redo, s.undo));
   s.play = btn("▶\uFE0E", "เล่น", () => s.playing ? pause() : play(), "vplay");
   s.clock = mk("time"); s.clock.setAttribute("data-noi18n", "");

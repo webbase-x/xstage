@@ -587,7 +587,10 @@ const XPATHS = {
   silence: "M3 12h3M8 8v8M11 11v2M13 11v2M16 8v8M18 12h3", fadein: "M4 19L20 5v14zM4 19h16", fadeout: "M4 5v14h16zM4 19h16", level: "M5 20V10M10 20V4M15 20v-7M20 20V7", plus: "M12 5v14M5 12h14",
   save: "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6", download: "M12 3v12M7 10l5 5 5-5M5 21h14", image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9h.01", batch: "M8 4h12v12M4 8h12v12H4z",
   full: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", search: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20", caption: "M3 5h18v14H3zM7 15h4M13 15h4M7 11h10", fx: "M13 3L5 14h6l-1 7 8-11h-6z",
-  bg: "M4 4h16v16H4zM8 8h8v8H8z", cover: "M6 3h12v18H6zM9 8h6M9 16l2-3 2 2 2-2", ai: "M12 3l1.8 5.2L19 10l-5.200 1.8L12 17l-1.800-5.200L5 10l5.2-1.8zM18.5 15l.8 2.200 2.2.800-2.200.8-.800 2.2-.800-2.200-2.200-.800 2.2-.800z", mute: "M4 9h4l5-4v14l-5-4H4zM16 9l5 6M21 9l-5 6" };
+  bg: "M4 4h16v16H4zM8 8h8v8H8z", cover: "M6 3h12v18H6zM9 8h6M9 16l2-3 2 2 2-2", ai: "M12 3l1.8 5.2L19 10l-5.200 1.8L12 17l-1.800-5.200L5 10l5.2-1.8zM18.5 15l.8 2.200 2.2.800-2.200.8-.800 2.2-.800-2.200-2.200-.800 2.2-.800z", mute: "M4 9h4l5-4v14l-5-4H4zM16 9l5 6M21 9l-5 6",
+  key: "M12 4l7 8-7 8-7-8z", follow: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v4M12 18v4M2 12h4M18 12h4", style: "M4 20l6-16h2l6 16M7 13h8M19 4v6M16 7h6", beat: "M4 14v-4M8 18V6M12 15V9M16 20V4M20 14v-4",
+  voice: "M12 4a3 3 0 0 1 3 3v4a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M9 21h6M19 3l2 2M19 7l2-2", curve: "M3 19c5 0 4-14 9-14s4 14 9 14", replace: "M4 8h13l-3-3M20 16H7l3 3", extract: "M9 17V5l8-2v8M9 17a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0zM15 18h7M19 15l3 3-3 3",
+  mask: "M4 4h16v16H4zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z", steady: "M7 8h10v8H7zM3 6v12M21 6v12M10 12h4", template: "M4 4h16v5H4zM4 12h7v8H4zM14 12h6v8h-6z", camera: "M3 7h11v10H3zM14 11l7-4v10l-7-4z" };
 const xsIcon = name => { const s = el("span", { className: "xrico" }); s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${XPATHS[name]}"/></svg>`; return s.firstChild };
 function xsButton(icon, text, label, run) {
   const b = el("button", { type: "button", className: "xrbtn", title: label, onclick: run });

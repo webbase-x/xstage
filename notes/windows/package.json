@@ -1,12 +1,12 @@
 {
   "name": "xstage-classroom",
   "productName": "X-Stage Notes",
-  "version": "3.102.0",
+  "version": "3.103.0",
   "description": "X-Stage classroom board tools",
   "author": "webbase-x",
   "main": "main.js",
   "scripts": {
-    "prepare-page": "node -e \"require('fs').copyFileSync('../index.html','index.html');require('fs').cpSync('../vendor','vendor',{recursive:true});for(const f of ['i18n.js','web-links.js','sheet-calc.js','sheet.js','sheet-io.js','photo-core.js','photo.js','emoji.js','app-extra.js','replay.js','video.js','audio.js','fonts.js','separate.worker.mjs','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'])require('fs').copyFileSync('../'+f,f)\"",
+    "prepare-page": "node -e \"require('fs').copyFileSync('../index.html','index.html');require('fs').cpSync('../vendor','vendor',{recursive:true});for(const f of ['i18n.js','web-links.js','sheet-calc.js','sheet.js','sheet-io.js','photo-core.js','photo.js','emoji.js','app-extra.js','replay.js','video-fx.js','video.js','audio.js','fonts.js','separate.worker.mjs','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'])require('fs').copyFileSync('../'+f,f)\"",
     "start": "npm run prepare-page && electron .",
     "dist": "npm run prepare-page && electron-builder --win nsis --x64 --publish never"
   },
@@ -33,6 +33,7 @@
       "photo-core.js",
       "photo.js",
       "replay.js",
+      "video-fx.js",
       "video.js",
       "audio.js",
       "fonts.js",
