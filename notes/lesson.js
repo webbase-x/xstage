@@ -79,7 +79,7 @@ img.lpv{max-width:100%;max-height:22vh;margin:0 auto;border-radius:10px}
 .lcover .ltiles{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr)}
 .lcover .ltiles button{min-height:0;min-width:0;margin:0;padding:0;border:1px solid #fff;border-radius:0;background:var(--brand);color:#fff;font-size:1.4rem;justify-content:center;box-shadow:none}
 .lcover .ltiles button.gone{visibility:hidden}
-@media(max-width:600px){.lhead{gap:4px;padding:6px}.lhead>span{display:none}.lhead button{padding:0 8px;font-size:.9rem}.lhead .lname{min-width:40px;font-size:1rem}}
+@media(max-width:600px){.lhead{gap:4px;padding:6px}.lhead>span{display:none}.lhead button{padding:0 8px;font-size:.9rem}.lhead .lname{min-width:40px;font-size:1rem;flex-basis:100%;min-height:32px}}
 .lchoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
 .card .cover.deck b{font-size:3rem;font-weight:400}
 #printbox .ws{white-space:normal}
@@ -121,7 +121,7 @@ const TYPES = {
   quiz: { name: "เลือกคำตอบ", icon: "✅", tip: "คำถามแบบตัวเลือก", f: ["คำถาม", "คำตอบที่ถูก", "ตัวลวง 1", "ตัวลวง 2", "ตัวลวง 3"], pic: true, min: 1 },
 };
 const KEYS = ["a", "b", "c", "d", "e"];
-const typeOf = x => Object.hasOwn(TYPES, x.media) ? x.media : "flash";
+const typeOf = x => Object.hasOwn(TYPES, x.media) || window.XSlides?.is(x) ? x.media : "flash";
 /* ชุดบัตรคำเดิมมีแต่ words กับ pics */
 const itemsOf = x => Array.isArray(x.items) ? x.items : (x.words || []).map(a => ({ a }));
 
@@ -163,6 +163,7 @@ const picEl = v => !v ? null : v.startsWith("data:image/") ? el("img", { src: v,
 const pic = it => picEl(picValue(it));
 
 function saveImages() {
+  if (L.sub) return L.sub.commit(); /* หน้ากิจกรรมในสไลด์/ชุดคละ: บันทึกรวมกับทั้งชุด */
   const x = L.x, img = L.img, used = new Set(L.items.map(i => i.p));
   const keep = Object.fromEntries(Object.entries(img).filter(([k]) => used.has("img:" + k))), names = Object.keys(keep).sort().join();
   /* เขียนเฉพาะเมื่อชุดรูปเปลี่ยน ไม่ให้เกิดความต่างระหว่างเครื่องโดยไม่จำเป็น */
@@ -171,6 +172,7 @@ function saveImages() {
   XSave.run("lesson:" + x.fid, () => docPut(x.fid, { s: [], lesson: { img: keep }, rev: x.rev })).then(ok => { if (ok) changed() });
 }
 function touch() {
+  if (L.sub) { L.x.items = L.items; L.sub.commit(); return }
   /* ซิงก์อาจแทนที่ออบเจกต์ในคลังระหว่างที่กำลังพิมพ์ ต้องเขียนลงตัวปัจจุบัน */
   const x = L.x = (N.lib || []).find(y => y.fid === L.x.fid) || L.x;
   x.items = L.items; x.words = L.items.map(i => (i.a || "").trim()).filter(Boolean).slice(0, 200); x.t = Date.now();
@@ -191,17 +193,20 @@ function ready() {
 
 /* ---------- เลือกชนิด ---------- */
 function typePicker() {
-  quit(); L = null; host.classList.remove("lfull");
+  quit(); window.XSlides?.close(); L = null; host.classList.remove("lfull");
+  const grid = types => el("div", { className: "ltypes" }, ...Object.entries(types).map(([id, t]) => {
+    const b = el("button", { type: "button", onclick: () => create(id) }, el("i", { textContent: t.icon }), el("b", { textContent: t.name }), el("small", { textContent: t.tip }));
+    b.dataset.type = id; return b;
+  }));
   host.replaceChildren(el("div", { className: "lbody" }, el("div", { className: "lwrap" },
     el("h2", { textContent: "สร้างสื่อการสอน" }), el("p", { className: "lnote", textContent: "เลือกชนิดสื่อที่ต้องการสร้าง" }),
-    el("div", { className: "ltypes" }, ...Object.entries(TYPES).map(([id, t]) => {
-      const b = el("button", { type: "button", onclick: () => create(id) }, el("i", { textContent: t.icon }), el("b", { textContent: t.name }), el("small", { textContent: t.tip }));
-      b.dataset.type = id; return b;
-    })))));
+    ...(window.XSlides ? [el("h3", { textContent: "นำเสนอและชุดคละ" }), grid(XSlides.DECKS), el("h3", { textContent: "กิจกรรมเดี่ยว" })] : []),
+    grid(TYPES))));
 }
 function create(id) {
   if (!picking()) return;
-  const x = newEntry("cards", autoName(TYPES[id].name), { media: id, items: [], words: [] });
+  const deck = window.XSlides?.DECKS[id];
+  const x = newEntry("cards", autoName((deck || TYPES[id]).name), { media: id, items: [], words: [], ...(deck ? { count: 0 } : {}) });
   const e = trail[ti]; delete e.lesson; Object.assign(e, { doc: x.fid, name: x.name });
   libRender(); drawTabs();
 }
@@ -209,6 +214,8 @@ function create(id) {
 /* ---------- หน้าสร้างและเล่น ---------- */
 async function open(x) {
   quit(); host.classList.remove("lfull");
+  if (window.XSlides?.is(x)) { L = null; return XSlides.open(x, host) }
+  window.XSlides?.close();
   const me = L = { x, type: typeOf(x), items: [], img: {}, mode: "edit", bulk: false };
   host.replaceChildren();
   const rec = await docGet(x.fid).catch(() => null); if (L !== me) return;
@@ -229,6 +236,7 @@ function setMode(mode) {
 }
 function render() {
   quit(); if (!L) return;
+  if (L.sub) return renderSub();
   const t = TYPES[L.type], name = user("button", L.x.name, { type: "button", className: "lname", title: "แตะเพื่อแก้ชื่อ" });
   name.onclick = () => inlineName(name, v => { L.x.name = v; touch(); for (const list of [trail, ...tabs.filter((q, i) => i !== at).map(q => q.trail)]) for (const e of list || []) if (e.doc === L.x.fid) e.name = v; drawTabs(); libRender() }, L.x.name);
   const seg = (mode, text) => { const b = btn(text, () => setMode(mode)); b.dataset.mode = mode; b.setAttribute("aria-pressed", L.mode === mode); return b };
@@ -236,10 +244,20 @@ function render() {
   const print = btn("พิมพ์ใบงาน", worksheet); print.dataset.act = "print";
   const body = el("div", { className: "lbody" }), wrap = el("div", { className: "lwrap" }); body.append(wrap);
   const scroll = $(".lbody", host)?.scrollTop || 0;
-  host.replaceChildren(el("div", { className: "lhead" }, el("span", { textContent: t.icon }), name, el("div", { className: "lseg" }, seg("edit", "สร้าง"), seg("play", "เล่น")), print, full), body);
+  const more = btn("＋ สร้างต่อ", () => window.XLesson.create()); more.dataset.act = "more";
+  host.replaceChildren(el("div", { className: "lhead" }, el("span", { textContent: t.icon }), name, el("div", { className: "lseg" }, seg("edit", "สร้าง"), seg("play", "เล่น")), more, print, full), body);
   if (L.mode === "edit") { editor(wrap); body.scrollTop = scroll } else PLAY[L.type](wrap, ready());
 }
 
+/* หน้ากิจกรรมที่ฝังในสไลด์/ชุดคละ: มีเฉพาะเนื้อหา ส่วนหัวเป็นของชุด */
+function renderSub() {
+  const body = el("div", { className: "lbody" }), wrap = el("div", { className: "lwrap" }); body.append(wrap);
+  const box = L.sub.box, scroll = $(".lbody", box)?.scrollTop || 0;
+  box.replaceChildren(body);
+  if (L.mode === "edit") { editor(wrap); body.scrollTop = scroll; return }
+  const list = ready();
+  if (list.length >= TYPES[L.type].min) PLAY[L.type](wrap, list); else wrap.append(el("p", { className: "lmsg", textContent: "กิจกรรมนี้ยังกรอกไม่ครบ" }));
+}
 function rowOf(it, i) {
   const t = TYPES[L.type];
   const fields = t.f.map((label, k) => {
@@ -732,9 +750,7 @@ const PLAY = {
 };
 
 /* ---------- ใบงาน ---------- */
-async function worksheet() {
-  const list = ready(), t = L.type;
-  if (list.length < TYPES[t].min) return setMode("play");
+async function sheetNodes(list, t) {
   const me = L, num = i => thai(i + 1) + ". ", text = (tag, s, cls) => user(tag, s, cls ? { className: cls } : {});
   const head = [text("h2", L.x.name), el("p", { className: "wsname", textContent: "ชื่อ ........................................ ชั้น ............ เลขที่ ............" })];
   const q = (i, ...kids) => el("div", { className: "wsq" }, el("span", { textContent: num(i) }), ...kids);
@@ -777,9 +793,15 @@ async function worksheet() {
     body = list.map((it, i) => q(i, ...[text("span", it.a || ""), sheetPic(it), el("div", {}, ...mix(["b", "c", "d", "e"].map(k => (it[k] || "").trim()).filter(Boolean)).map((c, j) => el("div", {}, el("span", { textContent: "กขคง"[j] + ". " }), text("span", c))))].filter(Boolean)));
   }
   if (L !== me) return;
+  const sheet = el("div", { className: "ws" }, ...head, ...body); sheet.setAttribute("data-noi18n", "");
+  return sheet;
+}
+async function worksheet() {
+  const list = ready(), t = L.type;
+  if (list.length < TYPES[t].min) return setMode("play");
+  const sheet = await sheetNodes(list, t); if (!sheet) return;
   $("#printbox")?.remove();
-  const box = el("div", { id: "printbox" }, el("div", { className: "ws" }, ...head, ...body));
-  box.firstChild.setAttribute("data-noi18n", "");
+  const box = el("div", { id: "printbox" }, sheet);
   document.body.append(box); document.body.classList.add("printing");
   const done = () => { box.remove(); document.body.classList.remove("printing") };
   addEventListener("afterprint", done, { once: true });
@@ -793,7 +815,7 @@ typer = function () {
   typer0();
   const free = $("#viewer").hidden && $("#web").hidden, x = free ? lessonDoc() : null, pickNow = free && picking();
   if (!x && !pickNow) {
-    if (shown) { shown = ""; quit(); L = null; host.hidden = true; host.classList.remove("lfull"); host.replaceChildren(); document.body.classList.remove("inlesson"); wdropClose(); fit(); redraw() }
+    if (shown) { shown = ""; window.XSlides?.close(); quit(); L = null; host.hidden = true; host.classList.remove("lfull"); host.replaceChildren(); document.body.classList.remove("inlesson"); wdropClose(); fit(); redraw() }
     return;
   }
   document.body.classList.add("inlesson"); host.hidden = false; setTool("move");
@@ -802,24 +824,40 @@ typer = function () {
 };
 /* ข้อมูลจากเครื่องอื่นเข้ามา: โหลดหน้าที่เปิดอยู่ใหม่เมื่อไม่ได้พิมพ์ค้าง */
 function reload(force) {
-  if (!L || host.contains(document.activeElement) && document.activeElement.matches("input,textarea")) return;
+  if (window.XSlides?.fid) return XSlides.reload(force);
+  if (!L || L.sub || host.contains(document.activeElement) && document.activeElement.matches("input,textarea")) return;
   const x = (N.lib || []).find(y => y.fid === L.x.fid); if (!x) return;
   if (force || x !== L.x || x.t !== L.stamp && x.t > L.x.t) open(x);
 }
-const navRender0 = navRender; navRender = function (...a) { navRender0(...a); if (L && (N.lib || []).find(y => y.fid === L.x.fid) !== L.x) reload() };
-const refresh0 = refreshOpen; refreshOpen = async function (id) { if (L && id === "doc:" + L.x.fid) return reload(true); return refresh0(id) };
+const navRender0 = navRender; navRender = function (...a) { navRender0(...a); if (window.XSlides?.fid || L && !L.sub && (N.lib || []).find(y => y.fid === L.x.fid) !== L.x) reload() };
+const refresh0 = refreshOpen; refreshOpen = async function (id) { const fid = window.XSlides?.fid || L && !L.sub && L.x.fid; if (fid && id === "doc:" + fid) return reload(true); return refresh0(id) };
 
 window.XLesson = {
-  types: TYPES,
+  types: TYPES, typeOf, itemsOf,
+  /* ให้สไลด์/ชุดคละยืมตัวสร้าง ตัวเล่น และใบงานของกิจกรรม */
+  embed(box, page, img, mode, commit) {
+    quit();
+    L = { x: page, type: page.media, items: page.items, img, mode, bulk: false, sub: { box, commit } };
+    while (L.items.length < TYPES[L.type].min) L.items.push({ a: "" });
+    render();
+  },
+  unembed() { if (L && L.sub) { quit(); L = null } },
+  playable(page, img) { const keep = L; L = { x: page, type: page.media, items: page.items, img }; const n = ready().length; L = keep; return n >= TYPES[page.media].min },
+  async sheet(page, img, name) {
+    const keep = L, me = L = { x: { ...page, name }, type: page.media, items: page.items, img };
+    try { const list = ready(); return list.length < TYPES[me.type].min ? null : await sheetNodes(list, me.type) } finally { L = keep }
+  },
   /* หน้าเลือกชนิดในแท็บใหม่ */
   create() { intoTab(() => { openPage("board"); Object.assign(trail[ti], { lesson: true, name: "สื่อการสอน" }); drawTabs() }) },
   cover(c, x) {
+    if (window.XSlides?.is(x)) return XSlides.cover(c, x);
     const t = TYPES[typeOf(x)];
     c.className = "cover deck";
     c.replaceChildren(el("b", { textContent: t.icon }), el("span", { className: "cbadge", textContent: t.name + " " + itemsOf(x).filter(i => (i.a || "").trim() || i.p).length + " ข้อ" }));
   },
   /* รวมชิ้นงานชนิดเดียวกันเป็นชิ้นใหม่ พร้อมรูป */
   async merge(items, add) {
+    if (window.XSlides?.is(items[0])) return XSlides.merge(items, add);
     const img = {}, list = [];
     for (const x of items) {
       const rec = await docGet(x.fid).catch(() => null);

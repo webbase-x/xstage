@@ -1,0 +1,741 @@
+"use strict";
+/* สื่อนำเสนอ: "สไลด์นำเสนอ" (จัดวางข้อความ รูป รูปทรง อิสระ) และ "ชุดคละ" (หลายกิจกรรมในชิ้นเดียว)
+   เป็นรายการคลังชนิด cards เหมือนสื่อการสอน: media = slides | mixed, count = จำนวนหน้า
+   หน้าทั้งหมดเก็บใน IndexedDB (รหัส "doc:"+fid) เป็น lesson:{img, deck:{pages}} รูปอ้างด้วย "img:<รหัส>"
+   หน้าออกแบบ {id,k:"d",bg,els:[]}  หน้ากิจกรรม {id,k:"a",media,items:[],...ตัวเลือก} (ใช้ตัวสร้างและตัวเล่นจาก lesson.js) */
+window.XSlides = (() => {
+const W = 1280, H = 720;
+const css = document.createElement("style");
+css.textContent = `
+.sbar{display:flex;gap:6px;align-items:center;padding:6px 10px;background:var(--card);border-bottom:1px solid var(--line);overflow-x:auto;flex:none;scrollbar-width:none}
+.sbar::-webkit-scrollbar{display:none}
+.sbar button{flex:none;margin:0;min-height:44px;min-width:44px;padding:0 12px;gap:6px;justify-content:center;white-space:nowrap}
+.sbar button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+.sbar .ssp{flex:1}.sbar .sname{flex:none;font-weight:700;white-space:nowrap;padding:0 4px}
+.sbar .sdot{width:18px;height:18px;border-radius:50%;border:1px solid var(--field);flex:none}
+.sstage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--bg)}
+.sfit{position:relative;flex:none;touch-action:none;box-shadow:0 6px 24px rgba(23,33,58,.22);user-select:none;-webkit-user-select:none}
+.sfit.clip>.sclip{overflow:hidden}
+.sclip{position:absolute;inset:0;overflow:hidden}
+.spage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden;background:#fff;color:#17213a;font-family:'TH Sarabun New',Sarabun,Thonburi,sans-serif;text-align:left;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.spage .sel-el{position:absolute;box-sizing:border-box;margin:0}
+.spage .stext{white-space:pre-wrap;overflow-wrap:break-word;line-height:1.35;outline:0;min-height:1.35em;padding:0 4px}
+.spage .stext[contenteditable]:not([contenteditable=false]){user-select:text;-webkit-user-select:text;cursor:text;box-shadow:0 0 0 2px #2563eb}
+.spage.edit .stext:empty::before{content:attr(data-ph);opacity:.45}
+.spage img.sel-el{object-fit:cover;pointer-events:auto;-webkit-touch-callout:none}
+.spage .semo{display:flex;align-items:center;justify-content:center;line-height:1;white-space:nowrap}
+.spage svg.sel-el{overflow:visible}
+.spage .sact{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:linear-gradient(135deg,#eef2ff,#fdf2f8);text-align:center;padding:60px}
+.spage .sact i{font-style:normal;font-size:220px;line-height:1.1}.spage .sact b{font-size:88px;line-height:1.3}.spage .sact span{font-size:52px;color:#52607a}
+.sover{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.sbox{position:absolute;border:2px solid #2563eb;box-sizing:border-box}
+.sbox i{position:absolute;width:30px;height:30px;margin:-15px;pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;font-style:normal}
+.sbox i::after{content:"";width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid #2563eb;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.sbox i[data-h=w]::after,.sbox i[data-h=e]::after{width:8px;height:22px;border-radius:5px}
+.sbox i[data-h=rot]{top:-34px;left:50%}
+.sguide{position:absolute;background:#ec4899}
+.sstrip{flex:none;display:flex;gap:8px;overflow-x:auto;padding:8px 10px;background:var(--card);border-top:1px solid var(--line)}
+.sstrip button{flex:none;position:relative;width:112px;height:63px;min-height:0;padding:0;margin:0;overflow:hidden;border:2px solid var(--line);border-radius:8px;background:#fff;box-shadow:none}
+.sstrip button[aria-pressed=true]{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand)}
+.sstrip button>b{position:absolute;left:3px;bottom:3px;min-width:18px;border-radius:6px;background:rgba(23,33,58,.75);color:#fff;font-size:.7rem;line-height:18px;text-align:center}
+.sstrip button.sadd{display:flex;align-items:center;justify-content:center;font-size:1.6rem;color:var(--ink);background:var(--bg);border-style:dashed}
+.sstrip .spage{pointer-events:none}
+.spanel{position:absolute;left:0;right:0;bottom:0;max-height:min(70%,480px);display:flex;flex-direction:column;background:var(--card);border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgba(23,33,58,.25);z-index:5}
+.spanel>header{display:flex;align-items:center;gap:8px;padding:8px 12px;flex:none}
+.spanel>header b{flex:1}.spanel>header button{margin:0;width:44px;height:44px;min-height:44px;padding:0;justify-content:center}
+.spanel>div{overflow:auto;-webkit-overflow-scrolling:touch;padding:0 12px 14px}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.sgrid button{margin:0;min-height:52px;padding:8px;justify-content:center;gap:8px;white-space:normal}
+.sgrid button.sthumb{position:relative;min-height:0;aspect-ratio:16/9;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:#fff}
+.sgrid button.sthumb .spage{pointer-events:none}
+.ssw{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.ssw button{width:44px;height:44px;min-height:44px;margin:0;padding:0;border-radius:50%;border:2px solid var(--line)}
+.ssw button[aria-pressed=true]{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand)}
+.ssw input[type=color]{width:52px;height:44px;min-height:44px;margin:0;padding:2px}
+.sshow{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#0b1020;touch-action:none}
+.sshow .sfit{box-shadow:none}
+.sshow.act{background:var(--bg);display:flex;flex-direction:column;align-items:stretch;touch-action:auto}
+.sshow.act>.lbody{flex:1}
+.snav{flex:none;display:flex;gap:10px;align-items:center;justify-content:center;padding:6px 10px;background:#0b1020;color:#fff}
+.snav button{margin:0;min-height:44px;min-width:56px;justify-content:center;background:#fff;color:#17213a;border:0;font-size:1.05rem}
+.snav button:disabled{opacity:.35}
+.snav span{min-width:60px;text-align:center}
+.sfade{animation:sfade .3s}@keyframes sfade{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.sfade{animation:none}}
+.sactbox{flex:1;min-height:0;display:flex;flex-direction:column}
+.card .cover.deck .sfit{position:absolute;left:0;top:0;box-shadow:none;pointer-events:none;border-radius:0}
+#printbox.sprint .spw{position:relative;width:267mm;height:150.2mm;overflow:hidden;break-after:page;page-break-after:always;white-space:normal}
+#printbox.sprint .spw .spage{transform:scale(.788)}`;
+document.head.append(css);
+
+const DECKS = {
+  slides: { name: "สไลด์นำเสนอ", icon: "📽️", tip: "จัดวางข้อความ รูป รูปทรง แล้วนำเสนอ" },
+  mixed: { name: "ชุดคละ", icon: "🗂️", tip: "หลายกิจกรรมในชิ้นเดียว" },
+};
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const en = () => window.xLang && xLang() === "en";
+const PH = { title: ["แตะเพื่อพิมพ์หัวข้อ", "Tap to add a title"], sub: ["พิมพ์ข้อความรอง", "Add a subtitle"], body: ["พิมพ์เนื้อหา", "Add text"], word: ["คำศัพท์", "Word"], mean: ["ความหมายหรือตัวอย่างประโยค", "Meaning or example"], q: ["พิมพ์คำถาม", "Add a question"] };
+const ph = k => PH[k] ? PH[k][en() ? 1 : 0] : "";
+
+/* สี: พื้น, ตัวหนังสือ, สีเน้น, สีอ่อน */
+const THEMES = [["#ffffff", "#17213a", "#4338ca", "#e0e7ff"], ["#fff7ed", "#431407", "#ea580c", "#fed7aa"], ["#ecfdf5", "#064e3b", "#059669", "#a7f3d0"], ["#fdf2f8", "#500724", "#db2777", "#fbcfe8"], ["#eff6ff", "#0c4a6e", "#0284c7", "#bae6fd"], ["#1e293b", "#f8fafc", "#facc15", "#334155"]];
+const GRADS = ["linear-gradient(135deg,#bfe3ff,#fff3c4 55%,#ffd0e0)", "linear-gradient(135deg,#4338ca,#7c3aed 55%,#db2777)", "linear-gradient(160deg,#d9f99d,#6ee7b7 55%,#67e8f9)", "linear-gradient(160deg,#fef08a,#fdba74 55%,#fca5a5)", "linear-gradient(180deg,#bae6fd 0%,#e0f2fe 62%,#bbf7d0 62%,#86efac 100%)", "linear-gradient(160deg,#0f172a,#1e3a8a 60%,#312e81)"];
+const COLORS = ["#17213a", "#ffffff", "#64748b", "#dc2626", "#ea580c", "#facc15", "#16a34a", "#0d9488", "#0284c7", "#4338ca", "#9333ea", "#db2777", "#92400e", "#fed7aa", "#bae6fd", "#bbf7d0"];
+const SHAPES = { rect: "สี่เหลี่ยม", round: "สี่เหลี่ยมมน", ellipse: "วงรี", triangle: "สามเหลี่ยม", star: "ดาว", heart: "หัวใจ", bubble: "กรอบคำพูด", arrow: "ลูกศร", line: "เส้นตรง" };
+
+const text = (key, x, y, w, size, color, more) => ({ id: uid(), t: "text", x, y, w, h: Math.round(size * 1.35), text: "", ph: key, size, color, align: "left", ...more });
+const shape = (kind, x, y, w, h, fill, more) => ({ id: uid(), t: "shape", shape: kind, x, y, w, h, fill, stroke: "none", ...more });
+const TEMPLATES = {
+  cover: ([bg, ink, ac, soft]) => ({ bg, els: [shape("ellipse", 930, -170, 520, 520, soft), shape("ellipse", -130, 510, 340, 340, soft), shape("round", 120, 205, 150, 16, ac), text("title", 110, 250, 1060, 104, ink, { bold: true }), text("sub", 110, 430, 900, 52, ac)] }),
+  content: ([bg, ink, ac, soft]) => ({ bg, els: [shape("rect", 0, 0, 1280, 160, soft), shape("rect", 0, 160, 1280, 10, ac), text("title", 70, 38, 1140, 68, ink, { bold: true }), text("body", 70, 220, 1140, 46, ink)] }),
+  two: ([bg, ink, ac, soft]) => ({ bg, els: [text("title", 70, 50, 1140, 68, ink, { bold: true, align: "center" }), shape("round", 70, 180, 550, 470, soft), shape("round", 660, 180, 550, 470, soft), text("body", 100, 210, 490, 44, ink), text("body", 690, 210, 490, 44, ink)] }),
+  picture: ([bg, ink, ac, soft]) => ({ bg, els: [shape("round", 60, 60, 600, 600, soft), text("title", 720, 110, 500, 68, ink, { bold: true }), shape("round", 724, 340, 120, 12, ac), text("body", 720, 380, 500, 44, ink)] }),
+  word: ([bg, ink, ac, soft]) => ({ bg, els: [shape("round", 90, 70, 1100, 580, soft), shape("round", 120, 100, 1040, 520, bg), text("word", 160, 220, 960, 180, ac, { bold: true, align: "center" }), text("mean", 160, 480, 960, 52, ink, { align: "center" })] }),
+  question: ([bg, ink, ac, soft]) => ({ bg, els: [shape("bubble", 120, 70, 1040, 420, soft), text("q", 180, 170, 920, 72, ink, { bold: true, align: "center" }), shape("ellipse", 560, 530, 150, 150, ac), { id: uid(), t: "emoji", ch: "🤔", x: 575, y: 545, w: 120, h: 120 }] }),
+  blank: ([bg]) => ({ bg, els: [] }),
+};
+const newPage = (tpl = "blank", theme = THEMES[0]) => ({ id: uid(), k: "d", ...TEMPLATES[tpl](theme) });
+
+/* ข้อมูลจากไฟล์สำรองหรือเครื่องอื่น: รับเฉพาะชนิดและค่าที่รู้จัก */
+const num = (v, d, a, b) => Number.isFinite(v) ? clamp(v, a, b) : d;
+const color = (v, d) => v === "none" || /^#[0-9a-f]{3,8}$/i.test(v) ? v : d;
+const bgOf = v => /^#[0-9a-f]{3,8}$/i.test(v) || /^g:\d$/.test(v) || /^img:\w+$/.test(v) ? v : "#ffffff";
+function fix(deck) {
+  const pages = (Array.isArray(deck?.pages) ? deck.pages : []).slice(0, 80).filter(p => p && typeof p === "object").map(p => {
+    const id = typeof p.id === "string" ? p.id.slice(0, 40) : uid();
+    if (p.k === "a" && Object.hasOwn(XLesson.types, p.media)) {
+      const items = (Array.isArray(p.items) ? p.items : []).slice(0, 100).filter(i => i && typeof i === "object").map(i => Object.fromEntries(["a", "b", "c", "d", "e", "p"].filter(k => typeof i[k] === "string").map(k => [k, i[k].slice(0, k === "p" ? 400000 : 200)])));
+      return { id, k: "a", media: p.media, items, ...Object.fromEntries(["sec", "n", "seed"].filter(k => Number.isFinite(p[k])).map(k => [k, p[k]])), ...Object.fromEntries(["emo", "fx", "down", "diag"].filter(k => typeof p[k] === "boolean").map(k => [k, p[k]])) };
+    }
+    const els = (Array.isArray(p.els) ? p.els : []).slice(0, 150).filter(e => e && ["text", "img", "emoji", "shape"].includes(e.t)).map(e => {
+      const out = { id: typeof e.id === "string" ? e.id.slice(0, 40) : uid(), t: e.t, x: num(e.x, 0, -W, 2 * W), y: num(e.y, 0, -H, 2 * H), w: num(e.w, 200, 4, 3 * W), h: num(e.h, 100, 4, 3 * H) };
+      if (e.r) out.r = num(e.r, 0, -360, 360);
+      if (e.t === "text") Object.assign(out, { text: String(e.text || "").slice(0, 4000), size: num(e.size, 48, 8, 500), color: color(e.color, "#17213a"), align: ["left", "center", "right"].includes(e.align) ? e.align : "left", ...(e.bold ? { bold: true } : {}), ...(typeof e.ph === "string" ? { ph: e.ph.slice(0, 12) } : {}), ...(typeof e.font === "string" ? { font: e.font.replace(/["'\\;<>{}]/g, "").slice(0, 60) } : {}) });
+      if (e.t === "img") out.p = /^img:\w+$/.test(e.p) ? e.p : "";
+      if (e.t === "emoji") out.ch = String(e.ch || "⭐").slice(0, 16);
+      if (e.t === "shape") Object.assign(out, { shape: Object.hasOwn(SHAPES, e.shape) ? e.shape : "rect", fill: color(e.fill, "#e0e7ff"), stroke: color(e.stroke, "none") });
+      return out;
+    });
+    return { id, k: "d", bg: bgOf(p.bg), els };
+  });
+  return { pages };
+}
+
+/* ---------- วาดหน้า ---------- */
+const NS = "http://www.w3.org/2000/svg";
+function shapeNode(e) {
+  const { w, h } = e, svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`); svg.setAttribute("preserveAspectRatio", "none");
+  const star = () => Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? .22 : .52, a = -Math.PI / 2 + i * Math.PI / 5; return `${(.5 + r * Math.cos(a)) * w},${(.54 + r * Math.sin(a)) * h}` }).join(" ");
+  const d = {
+    rect: `M0 0H${w}V${h}H0Z`,
+    round: (() => { const r = Math.min(36, w / 2, h / 2); return `M${r} 0H${w - r}Q${w} 0 ${w} ${r}V${h - r}Q${w} ${h} ${w - r} ${h}H${r}Q0 ${h} 0 ${h - r}V${r}Q0 0 ${r} 0Z` })(),
+    ellipse: `M0 ${h / 2}a${w / 2} ${h / 2} 0 1 0 ${w} 0a${w / 2} ${h / 2} 0 1 0 ${-w} 0Z`,
+    triangle: `M${w / 2} 0L${w} ${h}H0Z`,
+    star: "M" + star() + "Z",
+    heart: `M${w / 2} ${h}C${-w * .2} ${h * .55} ${w * .05} ${-h * .1} ${w / 2} ${h * .25}C${w * .95} ${-h * .1} ${w * 1.2} ${h * .55} ${w / 2} ${h}Z`,
+    bubble: (() => { const b = h * .82, r = Math.min(40, w / 4, b / 2); return `M${r} 0H${w - r}Q${w} 0 ${w} ${r}V${b - r}Q${w} ${b} ${w - r} ${b}H${w * .36}L${w * .18} ${h}L${w * .2} ${b}H${r}Q0 ${b} 0 ${b - r}V${r}Q0 0 ${r} 0Z` })(),
+    arrow: (() => { const head = Math.min(w * .45, h), y1 = h * .28, y2 = h * .72; return `M0 ${y1}H${w - head}V0L${w} ${h / 2}L${w - head} ${h}V${y2}H0Z` })(),
+    line: `M0 ${h / 2}H${w}`,
+  }[e.shape];
+  const path = document.createElementNS(NS, "path"); path.setAttribute("d", d);
+  if (e.shape === "line") { path.setAttribute("stroke", e.fill === "none" ? "#17213a" : e.fill); path.setAttribute("stroke-width", 10); path.setAttribute("stroke-linecap", "round"); path.setAttribute("fill", "none") }
+  else { path.setAttribute("fill", e.fill); if (e.stroke !== "none") { path.setAttribute("stroke", e.stroke); path.setAttribute("stroke-width", 8) } }
+  svg.append(path); return svg;
+}
+const picData = (v, img) => v && v.startsWith("img:") ? img[v.slice(4)] || "" : "";
+function elNode(e, img) {
+  let n;
+  if (e.t === "text") {
+    n = el("div", { className: "stext", textContent: e.text }); n.dataset.ph = ph(e.ph) || (en() ? "Text" : "ข้อความ");
+    Object.assign(n.style, { fontSize: e.size + "px", color: e.color, fontWeight: e.bold ? "700" : "400", textAlign: e.align });
+    if (e.font) n.style.fontFamily = `"${e.font}",'TH Sarabun New',Sarabun,sans-serif`;
+  } else if (e.t === "img") n = el("img", { src: picData(e.p, img), alt: "", draggable: false });
+  else if (e.t === "emoji") { n = el("div", { className: "semo", textContent: e.ch }); n.style.fontSize = Math.min(e.w, e.h) * .84 + "px" }
+  else n = shapeNode(e);
+  n.classList.add("sel-el"); n.dataset.el = e.id; place(n, e); return n;
+}
+function place(n, e) {
+  Object.assign(n.style, { left: e.x + "px", top: e.y + "px", width: e.w + "px", height: e.t === "text" ? "auto" : e.h + "px", transform: e.r ? `rotate(${e.r}deg)` : "" });
+}
+function pageNode(page, img, edit) {
+  const box = el("div", { className: "spage" + (edit ? " edit" : "") }); box.setAttribute("data-noi18n", "");
+  if (page.k === "a") {
+    const t = XLesson.types[page.media], count = page.items.filter(i => (i.a || "").trim() || i.p).length;
+    box.append(el("div", { className: "sact" }, el("i", { textContent: t.icon }), el("b", { textContent: en() ? "Activity" : t.name }), el("span", { textContent: count + (en() ? " items" : " ข้อ") })));
+    return box;
+  }
+  const bg = page.bg || "#ffffff";
+  if (bg.startsWith("g:")) box.style.background = GRADS[+bg.slice(2)] || GRADS[0];
+  else if (bg.startsWith("img:")) { box.style.background = "#fff"; const src = picData(bg, img); if (src) box.style.background = `url(${src}) center/cover` }
+  else box.style.background = bg;
+  box.append(...page.els.map(e => elNode(e, img)));
+  return box;
+}
+/* กรอบย่อขนาด: กว้าง w พิกเซล */
+function fitted(node, w) {
+  const k = w / W, box = el("div", { className: "sfit" }), clip = el("div", { className: "sclip" }, node);
+  box.style.width = w + "px"; box.style.height = H * k + "px"; node.style.transform = `scale(${k})`;
+  box.append(clip); return box;
+}
+
+/* ---------- สถานะหน้าที่เปิดอยู่ ---------- */
+let D = null;
+const lib = fid => (N.lib || []).find(x => x.fid === fid);
+const page = () => D.deck.pages[D.at];
+const selected = () => { const p = D && page(); return p && p.k === "d" && D.sel ? p.els.find(e => e.id === D.sel) : null };
+let cleanup = [];
+const drop = () => { cleanup.forEach(f => f()); cleanup = [] };
+const on = (target, name, fn, opt) => { target.addEventListener(name, fn, opt); cleanup.push(() => target.removeEventListener(name, fn, opt)) };
+
+function record() {
+  const json = JSON.stringify(D.deck), used = new Set(json.match(/img:\w+/g));
+  return { s: [], lesson: { img: Object.fromEntries(Object.entries(D.img).filter(([k]) => used.has("img:" + k))), deck: JSON.parse(json) }, rev: Date.now() };
+}
+function flush(d = D) {
+  if (!d || !d.dirty) return;
+  clearTimeout(d.timer); d.dirty = false;
+  const x = lib(d.fid); if (!x) return;
+  const keep = D; D = d; const rec = record(); D = keep;
+  const words = d.deck.pages.flatMap(p => p.k === "a" ? p.items.map(i => (i.a || "").trim()) : p.els.filter(e => e.t === "text").map(e => e.text.trim())).filter(Boolean);
+  Object.assign(x, { rev: rec.rev, t: Date.now(), count: d.deck.pages.length, words: words.slice(0, 200).map(w => w.slice(0, 200)), items: [] });
+  d.stamp = x.t; d.x = x; navKeep();
+  XSave.run("lesson:" + d.fid, () => docPut(d.fid, rec)).then(ok => { if (ok) changed() });
+}
+function save() { if (!D) return; D.dirty = true; clearTimeout(D.timer); const d = D; D.timer = setTimeout(() => flush(d), 500) }
+addEventListener("pagehide", () => flush());
+document.addEventListener("visibilitychange", () => { if (document.hidden) flush() });
+
+/* ---------- ย้อนกลับ ---------- */
+const snap = () => JSON.stringify(D.deck);
+function push(state = snap()) { D.undo.push(state); if (D.undo.length > 60) D.undo.shift(); D.redo = [] }
+function travel(from, to) {
+  endEdit();
+  if (!from.length) return;
+  to.push(snap());
+  const acts = new Map(D.deck.pages.filter(p => p.k === "a").map(p => [p.id, p]));
+  D.deck = JSON.parse(from.pop());
+  /* เนื้อหากิจกรรมแก้ในตัวสร้างของมันเอง ย้อนกลับเฉพาะงานออกแบบและลำดับหน้า */
+  D.deck.pages = D.deck.pages.map(p => p.k === "a" && acts.get(p.id) || p);
+  D.at = clamp(D.at, 0, Math.max(0, D.deck.pages.length - 1)); D.sel = null; save(); render();
+}
+function change(fn) { endEdit(); push(); fn(); save(); render() }
+
+/* ---------- เปิดปิด ---------- */
+async function open(x, host) {
+  close();
+  const me = D = { fid: x.fid, x, host, deck: { pages: [] }, img: {}, at: 0, mode: "edit", sel: null, undo: [], redo: [], dirty: false, stamp: x.t };
+  host.replaceChildren();
+  let rec;
+  try { rec = await docGet(x.fid) } catch (e) { console.warn(e); if (D === me) missing("อ่านข้อมูลสื่อไม่ได้ ลองเปิดใหม่อีกครั้ง"); return }
+  if (D !== me) return;
+  const lesson = rec?.pages?.[0]?.lesson;
+  me.img = { ...lesson?.img };
+  if (lesson?.deck) me.deck = fix(lesson.deck);
+  /* รายการมาถึงก่อนเนื้อหา (ซิงก์ยังไม่ครบ): ไม่สร้างหน้าว่างทับของจริง */
+  else if (x.count > 1 || x.t > (x.c || x.t) + 1000) return missing("กำลังรอเนื้อหาจากคลาวด์ ซิงก์แล้วเปิดใหม่อีกครั้ง");
+  else if (x.media === "slides") { me.deck.pages.push(newPage("cover")); me.dirty = true; flush() }
+  const ready = me.deck.pages.length && me.deck.pages.every(p => p.k === "a" && XLesson.playable(p, me.img));
+  if (x.media === "mixed" && ready) me.mode = "show";
+  bind(); render();
+}
+function missing(message) {
+  const me = D;
+  me.host.replaceChildren(el("div", { className: "lbody" }, el("p", { className: "lnote", textContent: message }), el("div", { className: "lacts" }, btn("ลองอีกครั้ง", () => { const x = lib(me.fid); if (x) open(x, me.host) }, "primary"))));
+}
+function close() {
+  if (!D) return;
+  endEdit(); flush(); drop(); XLesson.unembed(); wdropClose(); D = null;
+}
+function reload(force) {
+  if (!D) return;
+  const x = lib(D.fid); if (!x) return;
+  if (D.editing || D.dragging || D.host.contains(document.activeElement) && document.activeElement.matches("input,textarea")) return;
+  if (force || x !== D.x && x.t !== D.stamp || x.t > D.stamp) { const at = D.at, mode = D.mode; D.dirty = false; open(x, D.host).then(() => { if (D && D.fid === x.fid && D.deck.pages.length) { D.at = clamp(at, 0, D.deck.pages.length - 1); D.mode = mode; render() } }) }
+}
+
+/* ---------- หน้าจอหลัก ---------- */
+const btn = (label, onclick, className = "") => el("button", { type: "button", textContent: label, onclick, className });
+const tool = (act, label, onclick, title) => { const b = btn(label, onclick); b.dataset.s = act; if (title) b.title = b.ariaLabel = title; return b };
+function header() {
+  const x = D.x, name = el("button", { type: "button", className: "lname", textContent: x.name, title: "แตะเพื่อแก้ชื่อ" }); name.setAttribute("data-noi18n", "");
+  name.onclick = () => inlineName(name, v => { const y = lib(D.fid); if (!y) return; y.name = v; y.t = D.stamp = Date.now(); D.x = y; navKeep(); for (const list of [trail, ...tabs.filter((q, i) => i !== at).map(q => q.trail)]) for (const e of list || []) if (e.doc === y.fid) e.name = v; drawTabs(); libRender() }, x.name);
+  const seg = (mode, label) => { const b = btn(label, () => { endEdit(); if (mode === "show" && !D.deck.pages.length) return walert("ยังไม่มีหน้าให้นำเสนอ"); D.mode = mode; D.sel = null; render() }); b.dataset.mode = mode; b.setAttribute("aria-pressed", D.mode === mode); return b };
+  const more = btn("＋ สร้างต่อ", () => XLesson.create()); more.dataset.act = "more";
+  const print = btn("พิมพ์ / PDF", printDeck); print.dataset.act = "print";
+  const full = btn("⛶", () => { D.host.classList.toggle("lfull"); render() }); full.title = full.ariaLabel = "เต็มจอ"; full.dataset.act = "full";
+  return el("div", { className: "lhead" }, el("span", { textContent: DECKS[x.media].icon }), name, el("div", { className: "lseg" }, seg("edit", "สร้าง"), seg("show", "นำเสนอ")), more, print, full);
+}
+function render() {
+  if (!D) return;
+  XLesson.unembed(); D.fit = D.stage = D.bar = D.strip = null; D.resize?.disconnect();
+  if (D.mode === "show") return show();
+  const p = page();
+  D.bar = el("div", { className: "sbar", role: "toolbar" }); D.stage = el("div", { className: "sstage" }); D.strip = el("div", { className: "sstrip" });
+  D.host.replaceChildren(header(), D.bar, D.stage, D.strip);
+  toolbar(); strip();
+  if (!p) return chooser();
+  if (p.k === "a") {
+    D.stage.className = "sactbox";
+    XLesson.embed(D.stage, p, D.img, D.try ? "play" : "edit", () => { D.undo = D.undo.slice(-60); save(); thumb(D.at) });
+    return;
+  }
+  D.resize = new ResizeObserver(() => fitStage()); D.resize.observe(D.stage);
+  fitStage();
+}
+function fitStage() {
+  if (!D || !D.stage || D.mode !== "edit" || page()?.k !== "d") return;
+  const w = D.stage.clientWidth - 24, h = D.stage.clientHeight - 24;
+  if (w <= 0 || h <= 0) return;
+  const width = Math.floor(Math.min(w, h * W / H));
+  if (D.fit && Math.abs(D.fit.clientWidth - width) < 2) return;
+  if (D.editing) { const k = width / W; D.k = k; D.fit.style.width = width + "px"; D.fit.style.height = H * k + "px"; D.page.style.transform = `scale(${k})`; return overlay() }
+  paint(width);
+}
+function paint(width) {
+  if (!D || !D.stage || page()?.k !== "d") return;
+  width = width || D.fit?.clientWidth; if (!width) return;
+  D.k = width / W; D.page = pageNode(page(), D.img, true); D.fit = fitted(D.page, width);
+  D.over = el("div", { className: "sover" }); D.fit.append(D.over);
+  D.fit.onpointerdown = down; D.fit.ondblclick = e => { const n = e.target.closest("[data-el]"); const q = n && page().els.find(v => v.id === n.dataset.el); if (q?.t === "text") startEdit(q) };
+  const panel = D.stage.querySelector(".spanel");
+  D.stage.replaceChildren(D.fit, ...(panel ? [panel] : []));
+  measure(); overlay();
+}
+/* ความสูงของข้อความขึ้นกับจำนวนบรรทัด */
+function measure() {
+  for (const e of page().els) if (e.t === "text") { const n = D.page.querySelector(`[data-el="${e.id}"]`); if (n && n.offsetHeight) e.h = n.offsetHeight }
+}
+function overlay(guides = []) {
+  if (!D.over) return;
+  const e = selected(), k = D.k, out = guides.map(g => { const n = el("div", { className: "sguide" }); Object.assign(n.style, g.x !== undefined ? { left: g.x * k + "px", top: 0, width: "1px", height: "100%" } : { top: g.y * k + "px", left: 0, height: "1px", width: "100%" }); return n });
+  if (e) {
+    const box = el("div", { className: "sbox" });
+    Object.assign(box.style, { left: e.x * k + "px", top: e.y * k + "px", width: e.w * k + "px", height: e.h * k + "px", transform: e.r ? `rotate(${e.r}deg)` : "" });
+    if (!D.editing) for (const h of e.t === "text" ? ["nw", "ne", "sw", "se", "w", "e", "rot"] : ["nw", "ne", "sw", "se", ...(e.t === "shape" ? ["w", "e"] : []), "rot"]) {
+      const i = el("i", { textContent: "" }); i.dataset.h = h;
+      if (h !== "rot") Object.assign(i.style, { left: h.includes("w") ? "0" : h.includes("e") ? "100%" : "50%", top: h.includes("n") ? "0" : h.includes("s") ? "100%" : "50%" });
+      box.append(i);
+    }
+    out.push(box);
+  }
+  D.over.replaceChildren(...out);
+}
+function select(id) {
+  if (D.sel === id) return;
+  endEdit(); D.sel = id; toolbar(); overlay(); closePanel();
+}
+
+/* ---------- ลาก ย่อขยาย หมุน ---------- */
+const rot = (x, y, deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c] };
+function down(ev) {
+  if (ev.button > 0) return;
+  if (D.editing && ev.target.closest(".stext") === D.editing.node) return;
+  const handle = ev.target.closest(".sbox i")?.dataset.h;
+  const node = ev.target.closest("[data-el]"), hit = node && page().els.find(v => v.id === node.dataset.el);
+  if (!handle && !hit) { endEdit(); select(null); return }
+  ev.preventDefault(); endEdit();
+  const again = !handle && D.sel === hit.id;
+  if (!handle) select(hit.id);
+  const e = selected(); if (!e) return;
+  const box = D.fit.getBoundingClientRect(), at = p => [(p.clientX - box.left) / D.k, (p.clientY - box.top) / D.k];
+  const from = at(ev), start = { ...e }, before = snap(), cx = start.x + start.w / 2, cy = start.y + start.h / 2;
+  let moved = false;
+  D.dragging = true;
+  const target = D.fit;
+  try { target.setPointerCapture(ev.pointerId) } catch (err) {}
+  const move = p => {
+    if (p.pointerId !== ev.pointerId) return;
+    const now = at(p), dx = now[0] - from[0], dy = now[1] - from[1];
+    if (!moved && Math.hypot(dx, dy) * D.k < 5) return;
+    moved = true;
+    const guides = [];
+    if (!handle) {
+      let x = start.x + dx, y = start.y + dy;
+      for (const [v, g] of [[x + e.w / 2, W / 2], [x, 0], [x + e.w, W]]) if (Math.abs(v - g) < 10) { x += g - v; guides.push({ x: Math.min(g, W - 1) }); break }
+      for (const [v, g] of [[y + e.h / 2, H / 2], [y, 0], [y + e.h, H]]) if (Math.abs(v - g) < 10) { y += g - v; guides.push({ y: Math.min(g, H - 1) }); break }
+      e.x = Math.round(clamp(x, 20 - e.w, W - 20)); e.y = Math.round(clamp(y, 20 - e.h, H - 20));
+    } else if (handle === "rot") {
+      let deg = Math.atan2(now[1] - cy, now[0] - cx) * 180 / Math.PI + 90;
+      if (deg > 180) deg -= 360;
+      const step = Math.round(deg / 45) * 45; if (Math.abs(deg - step) < 5) deg = step;
+      e.r = Math.round(deg);
+    } else {
+      const sx = handle.includes("w") ? -1 : 1, sy = handle.includes("n") ? -1 : handle.includes("s") ? 1 : 0, r = start.r || 0;
+      const off = rot(-sx * start.w / 2, -sy * start.h / 2, r), q = [cx + off[0], cy + off[1]], v = rot(now[0] - q[0], now[1] - q[1], -r);
+      let w = Math.max(30, v[0] * sx), h = sy ? Math.max(e.shape === "line" ? 10 : 30, v[1] * sy) : start.h;
+      if (sy && e.t !== "shape") { const k = Math.max(.08, (w * start.w + h * start.h) / (start.w * start.w + start.h * start.h)); w = start.w * k; h = start.h * k; if (e.t === "text") e.size = Math.round(clamp(start.size * k, 8, 500)) }
+      e.w = Math.round(w); if (e.t !== "text") e.h = Math.round(h);
+      const n = D.page.querySelector(`[data-el="${e.id}"]`);
+      if (e.t === "text") { n.style.width = e.w + "px"; n.style.fontSize = e.size + "px"; e.h = n.offsetHeight }
+      const c = rot(sx * e.w / 2, sy ? sy * e.h / 2 : 0, r), mid = sy ? [q[0] + c[0], q[1] + c[1]] : [cx + rot((e.w - start.w) / 2 * sx, 0, r)[0], cy + rot((e.w - start.w) / 2 * sx, 0, r)[1]];
+      e.x = Math.round(mid[0] - e.w / 2); e.y = Math.round(mid[1] - e.h / 2);
+    }
+    const old = D.page.querySelector(`[data-el="${e.id}"]`);
+    if (e.t === "shape" || e.t === "emoji") old.replaceWith(elNode(e, D.img)); else { place(old, e); if (e.t === "text") old.style.fontSize = e.size + "px" }
+    overlay(guides);
+  };
+  const up = p => {
+    if (p.pointerId !== ev.pointerId) return;
+    target.removeEventListener("pointermove", move); target.removeEventListener("pointerup", up); target.removeEventListener("pointercancel", up);
+    if (!D) return;
+    D.dragging = false;
+    if (moved) { push(before); save(); overlay(); thumb(D.at) }
+    else if (again && e.t === "text") startEdit(e);
+  };
+  target.addEventListener("pointermove", move); target.addEventListener("pointerup", up); target.addEventListener("pointercancel", up);
+}
+function startEdit(e) {
+  if (D.editing?.e === e) return;
+  endEdit(); if (D.sel !== e.id) { D.sel = e.id; toolbar() }
+  const node = D.page.querySelector(`[data-el="${e.id}"]`);
+  D.editing = { e, node, before: snap(), was: e.text };
+  node.contentEditable = "plaintext-only"; if (node.contentEditable !== "plaintext-only") node.contentEditable = "true";
+  node.oninput = () => { e.text = node.innerText.replace(/\n$/, "").slice(0, 4000); if (!e.text) node.textContent = ""; e.h = node.offsetHeight; overlay(); save() };
+  node.onkeydown = k => { k.stopPropagation(); if (k.key === "Escape") { k.preventDefault(); endEdit() } };
+  node.onblur = () => setTimeout(() => { if (D?.editing?.node === node && document.activeElement !== node) endEdit() }, 150);
+  overlay(); node.focus();
+  const range = document.createRange(); range.selectNodeContents(node); range.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(range);
+  toolbar();
+}
+function endEdit() {
+  const ed = D?.editing; if (!ed) return;
+  D.editing = null;
+  ed.node.contentEditable = "false"; ed.node.onblur = ed.node.oninput = null; ed.node.blur();
+  if (ed.e.text !== ed.was) { push(ed.before); save(); thumb(D.at) }
+  overlay(); toolbar();
+}
+
+/* ---------- แถบเครื่องมือ ---------- */
+function toolbar() {
+  const bar = D.bar; if (!bar) return;
+  const p = page(), e = selected(), items = [];
+  if (p?.k === "a") {
+    const t = XLesson.types[p.media];
+    const mode = (v, label) => { const b = tool(v ? "try" : "fill", label, () => { D.try = v; render() }); b.setAttribute("aria-pressed", !!D.try === v); return b };
+    items.push(el("span", { className: "sname", textContent: t.icon + " " }), el("span", { className: "sname", textContent: t.name }), mode(false, "แก้ไข"), mode(true, "ลองเล่น"), el("span", { className: "ssp" }), tool("activity", "＋ กิจกรรม", activityPanel));
+  } else if (!e) {
+    if (p) items.push(tool("text", "＋ ข้อความ", addText), tool("img", "🖼️ รูปภาพ", () => pickImage(addImage)), tool("emoji", "😀 อิโมจิ", () => xEmoji(addEmoji)), tool("shape", "⬛ รูปทรง", shapePanel), tool("bg", "🎨 พื้นหลัง", bgPanel), tool("tpl", "🧱 แม่แบบ", templatePanel));
+    items.push(tool("activity", "🎮 กิจกรรม", activityPanel), el("span", { className: "ssp" }));
+    const u = tool("undo", "↶", () => travel(D.undo, D.redo), "เลิกทำ"), r = tool("redo", "↷", () => travel(D.redo, D.undo), "ทำซ้ำ");
+    items.push(u, r);
+  } else {
+    const dot = c => { const i = el("i", { className: "sdot" }); i.style.background = c === "none" ? "transparent" : c; return i };
+    /* ปุ่มเสร็จอยู่หน้าสุด บนจอแคบจะได้ไม่ต้องเลื่อนแถบหา */
+    items.push(tool("done", "✓ เสร็จ", () => { endEdit(); select(null) }));
+    if (e.t === "text") {
+      const colorB = tool("color", " สี", () => colorPanel("สีตัวหนังสือ", e.color, v => edit(q => q.color = v))); colorB.prepend(dot(e.color));
+      const size = d => edit(q => q.size = Math.round(clamp(q.size * d, 8, 500)));
+      const bold = tool("bold", "B", () => edit(q => q.bold = !q.bold), "ตัวหนา"); bold.style.fontWeight = "800"; bold.setAttribute("aria-pressed", !!e.bold);
+      const ALIGN = { left: ["⇤", "ชิดซ้าย"], center: ["↔", "กึ่งกลาง"], right: ["⇥", "ชิดขวา"] };
+      items.push(tool("edit", "✎ พิมพ์", () => startEdit(e)), colorB, tool("smaller", "A−", () => size(1 / 1.15), "ตัวเล็กลง"), tool("bigger", "A+", () => size(1.15), "ตัวใหญ่ขึ้น"), bold,
+        tool("align", ALIGN[e.align][0], () => edit(q => q.align = { left: "center", center: "right", right: "left" }[q.align]), ALIGN[e.align][1]), tool("font", "แบบอักษร", fontPanel));
+    }
+    if (e.t === "shape") {
+      const fill = tool("fill", " สีพื้น", () => colorPanel("สีพื้น", e.fill, v => edit(q => q.fill = v), true)); fill.prepend(dot(e.fill));
+      items.push(fill);
+      if (e.shape !== "line") { const line = tool("stroke", " สีขอบ", () => colorPanel("สีขอบ", e.stroke, v => edit(q => q.stroke = v), true)); line.prepend(dot(e.stroke)); items.push(line) }
+    }
+    if (e.t === "img") items.push(tool("cover", "เต็มหน้า", () => edit(q => Object.assign(q, { x: 0, y: 0, w: W, h: H, r: 0 }))), tool("asbg", "ตั้งเป็นพื้นหลัง", () => change(() => { page().bg = e.p; page().els = page().els.filter(q => q.id !== e.id); D.sel = null })), tool("swap", "เปลี่ยนรูป", () => pickImage(file => addImage(file, e))));
+    items.push(tool("up", "▲ ขึ้นหน้า", () => order(1)), tool("down", "▼ ลงหลัง", () => order(-1)), tool("dup", "ทำสำเนา", duplicate), tool("del", "🗑 ลบ", remove));
+  }
+  bar.replaceChildren(...items);
+  bar.onpointerdown = ev => { if (D.editing && ev.target.closest("button")) ev.preventDefault() };
+}
+/* แก้คุณสมบัติของชิ้นที่เลือก */
+function edit(fn) {
+  const typing = D.editing?.e; endEdit();
+  const e = selected(); if (!e) return;
+  push(); fn(e); save(); paint(); toolbar(); thumb(D.at);
+  if (typing === e) startEdit(e);
+}
+const spot = (w, h) => { const n = page().els.length % 6; return { x: Math.round((W - w) / 2 + n * 24), y: Math.round((H - h) / 2 + n * 24), w, h } };
+function add(e) { change(() => { page().els.push(e); D.sel = e.id }) }
+function addText(value = "") {
+  const e = { id: uid(), t: "text", ...spot(700, 86), text: typeof value === "string" ? value.slice(0, 4000) : "", ph: "body", size: 64, color: dark(page()) ? "#ffffff" : "#17213a", align: "center" };
+  add(e); if (!e.text) requestAnimationFrame(() => { if (D?.page && page().els.includes(e)) startEdit(e) });
+}
+const dark = p => { const m = /^#([0-9a-f]{6})$/i.exec(p.bg); if (!m) return p.bg === "g:1" || p.bg === "g:5"; const n = parseInt(m[1], 16); return (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 < 120 };
+function addEmoji(ch) { if (D && page()?.k === "d") add({ id: uid(), t: "emoji", ch, ...spot(220, 220) }) }
+const pickImage = go => { const i = el("input", { type: "file", accept: "image/*", hidden: true }); i.onchange = () => { const f = i.files[0]; i.remove(); if (f) go(f) }; document.body.append(i); i.click() };
+/* ย่อรูปไม่เกิน 1280px: PNG เก็บความโปร่งใส ที่เหลือเป็น JPEG */
+async function store(file) {
+  const u = URL.createObjectURL(file);
+  try {
+    const im = new Image(); im.src = u; await im.decode();
+    const k = Math.min(1, 1280 / Math.max(im.naturalWidth, im.naturalHeight)), c = el("canvas", { width: Math.max(1, Math.round(im.naturalWidth * k)), height: Math.max(1, Math.round(im.naturalHeight * k)) }), g = c.getContext("2d");
+    const png = /png|webp|gif|svg/i.test(file.type);
+    if (!png) { g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height) }
+    g.drawImage(im, 0, 0, c.width, c.height);
+    let src = png ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", .85);
+    if (png && src.length > 700000) { g.globalCompositeOperation = "destination-over"; g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); src = c.toDataURL("image/jpeg", .85) }
+    return { src, w: c.width, h: c.height };
+  } finally { URL.revokeObjectURL(u) }
+}
+async function addImage(file, replace) {
+  const me = D, on = page();
+  let pic;
+  try { pic = await store(file) } catch (e) { console.warn(e); return walert("เปิดรูปนี้ไม่ได้") }
+  if (D !== me || on.k !== "d" || !D.deck.pages.includes(on)) return;
+  D.at = D.deck.pages.indexOf(on);
+  const key = uid(); D.img[key] = pic.src;
+  if (replace && on.els.includes(replace)) return change(() => { replace.p = "img:" + key; replace.h = Math.round(replace.w * pic.h / pic.w) });
+  const k = Math.min(700 / pic.w, 500 / pic.h);
+  add({ id: uid(), t: "img", p: "img:" + key, ...spot(Math.round(pic.w * k), Math.round(pic.h * k)) });
+}
+function order(d) {
+  const e = selected(); if (!e) return;
+  const list = page().els, i = list.indexOf(e), j = clamp(i + d, 0, list.length - 1);
+  if (i !== j) change(() => { list.splice(i, 1); list.splice(j, 0, e) });
+}
+function duplicate() { const e = selected(); if (e) add({ ...e, id: uid(), x: e.x + 30, y: e.y + 30 }) }
+function remove() { const e = selected(); if (e) change(() => { page().els = page().els.filter(q => q !== e); D.sel = null }) }
+
+/* ---------- แผงตัวเลือก ---------- */
+function closePanel() { D?.host.querySelector(".spanel")?.remove() }
+function panel(title, ...kids) {
+  closePanel(); wdropClose(); endEdit();
+  const x = btn("✕", closePanel); x.title = x.ariaLabel = "ปิด"; x.dataset.s = "close";
+  const box = el("div", { className: "spanel", role: "dialog" }, el("header", {}, el("b", { textContent: title }), x), el("div", {}, ...kids));
+  box.setAttribute("aria-label", title); box.onpointerdown = e => e.stopPropagation();
+  /* ลอยเหนือแถบหน้าและเวที */
+  D.host.append(box); return box;
+}
+function swatches(current, choose, none) {
+  const row = el("div", { className: "ssw" });
+  for (const c of [...(none ? ["none"] : []), ...COLORS]) {
+    const b = btn(c === "none" ? "∅" : "", () => { closePanel(); choose(c) }); if (c !== "none") b.style.background = c; b.title = b.ariaLabel = c === "none" ? "ไม่มีสี" : c; b.dataset.c = c; b.setAttribute("aria-pressed", c === current); row.append(b);
+  }
+  const own = el("input", { type: "color", value: /^#[0-9a-f]{6}$/i.test(current) ? current : "#4338ca" }); own.setAttribute("aria-label", "เลือกสีเอง"); own.onchange = () => { closePanel(); choose(own.value) };
+  row.append(own); return row;
+}
+function colorPanel(title, current, choose, none) { panel(title, swatches(current, choose, none)) }
+function fontPanel() {
+  const names = ["", "serif", "cursive", "monospace", ...(window.XFonts ? XFonts.names() : [])], label = { "": "ค่าเริ่มต้น", serif: "มีหัว", cursive: "ลายมือ", monospace: "พิมพ์ดีด" };
+  const grid = el("div", { className: "sgrid" }, ...names.map(f => {
+    const b = btn(label[f] || f, () => { closePanel(); edit(q => { if (f) q.font = f; else delete q.font }) }); if (f) b.style.fontFamily = `"${f}",${f}`; if (label[f] === undefined) b.setAttribute("data-noi18n", ""); return b;
+  }));
+  panel("แบบอักษร", grid);
+}
+function shapePanel() {
+  panel("รูปทรง", el("div", { className: "sgrid" }, ...Object.entries(SHAPES).map(([kind, name]) => {
+    const size = kind === "line" ? [500, 30] : kind === "arrow" ? [420, 180] : kind === "bubble" ? [480, 320] : [300, 300];
+    const icon = shapeNode({ shape: kind, w: 40, h: kind === "line" || kind === "arrow" ? 24 : 40, fill: "#6366f1", stroke: "none" }); icon.setAttribute("width", 32); icon.setAttribute("height", 28);
+    const b = btn("", () => { closePanel(); add({ id: uid(), t: "shape", shape: kind, ...spot(...size), fill: kind === "line" ? "#17213a" : "#a5b4fc", stroke: "none" }) });
+    b.append(icon, el("span", { textContent: name })); b.dataset.shape = kind; return b;
+  })));
+}
+function bgPanel() {
+  const set = v => change(() => { page().bg = v });
+  const grads = el("div", { className: "sgrid" }, ...GRADS.map((g, i) => { const b = btn("", () => { closePanel(); set("g:" + i) }, "sthumb"); b.style.background = g; b.title = b.ariaLabel = "ไล่สี " + (i + 1); b.dataset.grad = i; return b }));
+  const photo = btn("🖼️ ใช้รูปจากเครื่อง", () => { closePanel(); const me = D, on = page(); pickImage(async f => { try { const pic = await store(f); if (D !== me || !D.deck.pages.includes(on)) return; const key = uid(); D.img[key] = pic.src; D.at = D.deck.pages.indexOf(on); change(() => { on.bg = "img:" + key }) } catch (e) { walert("เปิดรูปนี้ไม่ได้") } }) });
+  panel("พื้นหลัง", swatches(page().bg, set), grads, el("div", { className: "lacts" }, photo));
+}
+/* หน้าที่ยังมีแต่โครงแม่แบบ (ไม่ได้พิมพ์หรือใส่รูป) ใช้แม่แบบใหม่แทนได้เลย */
+const untouched = p => p && p.k === "d" && p.els.every(e => e.t === "shape" || e.t === "emoji" && e.ch === "🤔" || e.t === "text" && !e.text);
+let theme = 0;
+function templatePanel(asNew) {
+  asNew = asNew === true;
+  const grid = el("div", { className: "sgrid" });
+  const draw = () => {
+    grid.replaceChildren(...Object.keys(TEMPLATES).map(id => {
+      const b = btn("", () => {
+        closePanel();
+        change(() => { const made = newPage(id, THEMES[theme]); if (!asNew && untouched(page())) { made.id = page().id; D.deck.pages[D.at] = made } else { D.deck.pages.splice(D.at + 1, 0, made); D.at = Math.min(D.at + 1, D.deck.pages.length - 1) } D.sel = null });
+      }, "sthumb");
+      b.title = b.ariaLabel = "แม่แบบ " + (Object.keys(TEMPLATES).indexOf(id) + 1); b.dataset.tpl = id; return b;
+    }));
+    requestAnimationFrame(() => { for (const b of grid.children) if (b.clientWidth) b.replaceChildren(fitted(pageNode(newPage(b.dataset.tpl, THEMES[theme]), {}, true), b.clientWidth)) });
+  };
+  const chips = el("div", { className: "ssw" }, ...THEMES.map(([bg, , ac], i) => { const b = btn("", () => { theme = i; for (const c of chips.children) c.setAttribute("aria-pressed", c === b); draw() }); b.style.background = `linear-gradient(135deg,${bg} 50%,${ac} 50%)`; b.title = b.ariaLabel = "โทนสี " + (i + 1); b.dataset.theme = i; b.setAttribute("aria-pressed", i === theme); return b }));
+  panel(asNew ? "เพิ่มหน้าจากแม่แบบ" : "แม่แบบ", chips, grid); draw();
+}
+
+/* ---------- หน้า ---------- */
+function insert(p) {
+  if (D.deck.pages.length >= 80) return walert("เพิ่มได้ไม่เกิน 80 หน้า");
+  change(() => { const i = D.deck.pages.length ? D.at + 1 : 0; D.deck.pages.splice(i, 0, p); D.at = i; D.sel = null; D.try = false });
+}
+const activity = id => ({ id: uid(), k: "a", media: id, items: Array.from({ length: XLesson.types[id].min }, () => ({ a: "" })) });
+function activityList() {
+  return el("div", { className: "sgrid" }, ...Object.entries(XLesson.types).map(([id, t]) => {
+    const b = btn("", () => { closePanel(); insert(activity(id)) }); b.append(el("span", { textContent: t.icon }), el("span", { textContent: t.name })); b.dataset.activity = id; return b;
+  }));
+}
+/* สื่อที่สร้างไว้แล้ว: คัดลอกเข้ามาเป็นหน้า ต้นฉบับไม่เปลี่ยน */
+function madeList() {
+  const made = (N.lib || []).filter(x => x.kind === "cards" && !DECKS[x.media]);
+  if (!made.length) return [];
+  return [el("p", { className: "lnote", textContent: "หรือใช้สื่อที่สร้างไว้แล้ว (คัดลอกเข้ามา ต้นฉบับไม่เปลี่ยน)" }), el("div", { className: "sgrid" }, ...made.slice(0, 60).map(x => {
+    const b = btn(x.name, async () => {
+      closePanel(); const me = D, rec = await docGet(x.fid).catch(() => null); if (D !== me) return;
+      const media = XLesson.typeOf(x);
+      Object.assign(D.img, rec?.pages?.[0]?.lesson?.img);
+      const items = XLesson.itemsOf(x).map(it => {
+        const v = { ...it }, old = x.pics && Object.hasOwn(x.pics, v.a) ? String(x.pics[v.a]) : "";
+        if (v.p === undefined && old) { if (old.startsWith("data:image/")) { const key = uid(); D.img[key] = old; v.p = "img:" + key } else v.p = old }
+        return v;
+      });
+      insert({ id: uid(), k: "a", media, items, ...Object.fromEntries(["sec", "n", "seed", "emo", "fx", "down", "diag"].filter(k => x[k] !== undefined).map(k => [k, x[k]])) });
+    }); b.setAttribute("data-noi18n", ""); b.dataset.made = x.fid; return b;
+  }))];
+}
+function activityPanel() { panel("เพิ่มหน้ากิจกรรม", activityList(), ...madeList()) }
+function chooser() {
+  D.stage.className = "lbody";
+  D.stage.replaceChildren(el("div", { className: "lwrap" }, el("p", { className: "lnote", textContent: "เลือกกิจกรรมแรกของชุด แล้วเพิ่มชนิดอื่นต่อได้ด้วยปุ่ม ＋ ด้านล่าง" }), activityList(), ...madeList(),
+    el("div", { className: "lacts" }, btn("เพิ่มหน้าสไลด์แทน", () => templatePanel(true)))));
+}
+function strip() {
+  const row = D.strip; if (!row) return;
+  const buttons = D.deck.pages.map((p, i) => {
+    const b = btn("", () => { if (D.at === i) return pageMenu(b); endEdit(); closePanel(); D.at = i; D.sel = null; D.try = false; render() });
+    b.setAttribute("aria-pressed", i === D.at); b.setAttribute("aria-label", "หน้า " + (i + 1)); b.dataset.page = i; fill(b, p, i); return b;
+  });
+  const plus = btn("＋", () => addMenu(plus), "sadd"); plus.title = plus.ariaLabel = "เพิ่มหน้า";
+  row.replaceChildren(...buttons, plus);
+  requestAnimationFrame(() => row.children[D?.at]?.scrollIntoView({ block: "nearest", inline: "nearest" }));
+}
+function fill(b, p, i) { b.replaceChildren(fitted(pageNode(p, D.img), 108), el("b", { textContent: i + 1 })) }
+function thumb(i) { const b = D?.strip?.children[i]; if (b && D.deck.pages[i]) fill(b, D.deck.pages[i], i) }
+function addMenu(anchor) {
+  wmenuAt("sadd", [
+    { t: "หน้าว่าง", go: () => { const p = page(); insert(newPage("blank", p?.k === "d" && /^#/.test(p.bg) ? [p.bg] : THEMES[0])) } },
+    { t: "จากแม่แบบ…", go: () => templatePanel(true) },
+    { t: "กิจกรรม…", go: activityPanel },
+  ], anchor);
+}
+function pageMenu(anchor) {
+  const list = D.deck.pages, i = D.at, move = d => change(() => { const [p] = list.splice(i, 1); list.splice(i + d, 0, p); D.at = i + d; D.sel = null });
+  wmenuAt("spage", [
+    { t: "ทำสำเนาหน้า", go: () => { const copy = JSON.parse(JSON.stringify(list[i])); copy.id = uid(); insert(copy) } },
+    i > 0 && { t: "ย้ายไปก่อนหน้า", go: () => move(-1) },
+    i < list.length - 1 && { t: "ย้ายไปถัดไป", go: () => move(1) },
+    { t: "ลบหน้านี้", go: () => change(() => { list.splice(i, 1); if (!list.length && D.x.media === "slides") list.push(newPage("blank")); D.at = clamp(i, 0, Math.max(0, list.length - 1)); D.sel = null }) },
+  ], anchor);
+}
+
+/* ---------- นำเสนอ ---------- */
+function step(d) {
+  const n = clamp(D.at + d, 0, D.deck.pages.length - 1);
+  if (n !== D.at) { D.at = n; render() }
+}
+function show() {
+  D.sel = null; D.editing = null;
+  D.host.classList.add("lfull");
+  const p = page(), stage = el("div", { className: "sshow" });
+  const exit = () => { D.mode = "edit"; D.host.classList.remove("lfull"); render() };
+  const prev = btn("‹", () => step(-1)), next = btn("›", () => step(1)), out = btn("✕ ออก", exit);
+  prev.title = prev.ariaLabel = "หน้าก่อน"; next.title = next.ariaLabel = "หน้าถัดไป"; prev.dataset.s = "prev"; next.dataset.s = "next"; out.dataset.s = "exit";
+  prev.disabled = D.at === 0; next.disabled = D.at === D.deck.pages.length - 1;
+  D.host.replaceChildren(stage, el("div", { className: "snav" }, prev, el("span", { textContent: `${D.at + 1} / ${D.deck.pages.length}` }), next, out));
+  if (!p) return exit();
+  if (p.k === "a") {
+    stage.className = "sshow act";
+    XLesson.embed(stage, p, D.img, "play", () => save());
+    return;
+  }
+  const fitShow = () => {
+    const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
+    const box = fitted(pageNode(p, D.img), Math.floor(Math.min(w, h * W / H))); box.classList.add("sfade"); stage.replaceChildren(box);
+  };
+  D.resize = new ResizeObserver(fitShow); D.resize.observe(stage);
+  let from = null;
+  stage.onpointerdown = e => { from = [e.clientX, e.clientY] };
+  stage.onpointerup = e => {
+    if (!from) return;
+    const dx = e.clientX - from[0], dy = e.clientY - from[1], r = stage.getBoundingClientRect(); from = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
+    else if (Math.hypot(dx, dy) < 12) step(e.clientX - r.left < r.width / 4 ? -1 : 1);
+  };
+}
+
+/* ---------- แป้นพิมพ์ วาง และลากไฟล์ ---------- */
+const typing = t => t?.closest?.("input,textarea,select,[contenteditable]:not([contenteditable=false])");
+const busy = e => !D || !D.host.isConnected || D.host.hidden || !$("#lib").hidden || document.querySelector("dialog[open]") || typing(e.target);
+function bind() {
+  drop();
+  on(window, "keydown", e => {
+    if (busy(e)) return;
+    const done = () => { e.preventDefault(); e.stopImmediatePropagation() }, k = e.key.toLowerCase();
+    if (D.mode === "show") {
+      if (e.key === "Escape") { done(); D.mode = "edit"; D.host.classList.remove("lfull"); return render() }
+      const act = page()?.k === "a";
+      if (e.key === "PageDown" || !act && (e.key === "ArrowRight" || e.key === " " || e.key === "Enter")) { done(); step(1) }
+      else if (e.key === "PageUp" || !act && (e.key === "ArrowLeft" || e.key === "Backspace")) { done(); step(-1) }
+      return;
+    }
+    if (page()?.k !== "d") return;
+    const sel = selected(), cmd = e.ctrlKey || e.metaKey;
+    if (cmd && k === "z") { done(); e.shiftKey ? travel(D.redo, D.undo) : travel(D.undo, D.redo) }
+    else if (cmd && k === "y") { done(); travel(D.redo, D.undo) }
+    else if (cmd && k === "d" && sel) { done(); duplicate() }
+    else if (sel && (e.key === "Delete" || e.key === "Backspace")) { done(); remove() }
+    else if (sel && e.key.startsWith("Arrow")) { done(); const n = e.shiftKey ? 20 : 2; edit(q => { q.x += e.key === "ArrowRight" ? n : e.key === "ArrowLeft" ? -n : 0; q.y += e.key === "ArrowDown" ? n : e.key === "ArrowUp" ? -n : 0 }) }
+    else if (sel && e.key === "Escape") { done(); select(null) }
+  }, true);
+  on(window, "paste", e => {
+    if (busy(e) || D.mode !== "edit" || page()?.k !== "d") return;
+    const file = [...e.clipboardData?.files || []].find(f => f.type.startsWith("image/")), value = e.clipboardData?.getData("text/plain")?.trim();
+    if (!file && !value) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (file) addImage(file); else addText(value);
+  }, true);
+  on(window, "drop", e => {
+    if (!D || D.mode !== "edit" || page()?.k !== "d" || !$("#lib").hidden || !D.host.contains(e.target)) return;
+    const files = [...e.dataTransfer?.files || []].filter(f => f.type.startsWith("image/"));
+    if (!files.length) return;
+    e.preventDefault(); e.stopImmediatePropagation(); $("#drop").hidden = true;
+    addImage(files[0]);
+  }, true);
+}
+
+/* ---------- พิมพ์ / PDF ---------- */
+async function printDeck() {
+  endEdit(); closePanel();
+  const me = D, parts = [];
+  for (const p of me.deck.pages) {
+    if (p.k === "d") { parts.push(el("div", { className: "spw" }, pageNode(p, me.img))); continue }
+    const sheet = await XLesson.sheet(p, me.img, me.x.name);
+    if (sheet) { sheet.style.breakAfter = "page"; parts.push(sheet) }
+    if (D !== me) return;
+  }
+  if (!parts.length) return walert("ยังไม่มีหน้าที่พิมพ์ได้");
+  $("#printbox")?.remove();
+  const land = el("style", { textContent: "@media print{@page{size:A4 landscape;margin:15mm}}" });
+  const box = el("div", { id: "printbox", className: "sprint" }, ...parts);
+  box.append(land); document.body.append(box); document.body.classList.add("printing");
+  const done = () => { box.remove(); document.body.classList.remove("printing") };
+  addEventListener("afterprint", done, { once: true });
+  await Promise.all([...box.querySelectorAll("img")].map(n => n.decode().catch(() => {})));
+  setTimeout(() => window.print(), 50); setTimeout(done, 60000);
+}
+
+/* ---------- ปกในคลังและการรวม ---------- */
+const watch = new ResizeObserver(list => { for (const { target: c } of list) { const node = c.xpage; if (!c.isConnected || !node || !c.clientWidth) continue; /* เห็นทั้งสไลด์บนการ์ดแนวตั้ง */
+  const k = Math.min(c.clientWidth / W, c.clientHeight / H), box = fitted(node, W * k); box.style.left = (c.clientWidth - W * k) / 2 + "px"; box.style.top = (c.clientHeight - H * k) / 2 + "px"; c.querySelector(".sfit")?.remove(); c.prepend(box) } });
+function cover(c, x) {
+  const t = DECKS[x.media];
+  c.className = "cover deck";
+  c.replaceChildren(el("b", { textContent: t.icon }), el("span", { className: "cbadge", textContent: t.name + " " + (x.count || 0) + " หน้า" }));
+  docGet(x.fid).then(rec => {
+    const lesson = rec?.pages?.[0]?.lesson, first = lesson?.deck && fix(lesson.deck).pages[0];
+    if (!first || first.k !== "d" || !first.els.some(e => e.t !== "shape" && (e.t !== "text" || e.text))) return;
+    c.xpage = pageNode(first, lesson.img || {}); c.querySelector(":scope>b")?.remove(); watch.observe(c);
+  }).catch(() => {});
+}
+async function merge(items, add) {
+  const img = {}, pages = [];
+  for (const x of items) {
+    const rec = await docGet(x.fid).catch(() => null), lesson = rec?.pages?.[0]?.lesson;
+    Object.assign(img, lesson?.img);
+    if (lesson?.deck) pages.push(...fix(lesson.deck).pages.map(p => ({ ...p, id: uid() })));
+  }
+  const x = add("cards", { media: items[0].media, items: [], count: Math.min(80, pages.length), words: items.flatMap(q => q.words || []).slice(0, 200), rev: Date.now() });
+  await docPut(x.fid, { s: [], lesson: { img, deck: { pages: pages.slice(0, 80) } }, rev: x.rev });
+  return x;
+}
+
+return { DECKS, is: x => Object.hasOwn(DECKS, x?.media), open, close, reload, fix, cover, merge, get fid() { return D?.fid || null } };
+})();
