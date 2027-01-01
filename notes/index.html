@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<script src="i18n.js?v=3.146.0"></script>
+<script src="i18n.js?v=3.147.0"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Notes">
@@ -21,9 +21,9 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20512%20512%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22nbg%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%230284c7%22/%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%230369a1%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%23082f49%22/%3E%3C/linearGradient%3E%3ClinearGradient%20id=%22nam%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%220%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23ffc93c%22/%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%23ffb020%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%23f5890f%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width=%22512%22%20height=%22512%22%20rx=%22116%22%20fill=%22url%28%23nbg%29%22/%3E%3Cg%20fill=%22%23fff%22%3E%3Crect%20x=%22104%22%20y=%22104%22%20width=%2280%22%20height=%22304%22%20rx=%2240%22/%3E%3Crect%20x=%22328%22%20y=%22104%22%20width=%2280%22%20height=%22304%22%20rx=%2240%22%20opacity=%22.94%22/%3E%3C/g%3E%3Cg%20transform=%22translate%28144%20144%29%20rotate%28-45%29%22%3E%3Cpath%20d=%22M-40%200a40%2040%200%200%201%2080%200V274L0%20344-40%20274Z%22%20fill=%22url%28%23nam%29%22%20stroke=%22%23082f49%22%20stroke-opacity=%22.22%22%20stroke-width=%2210%22%20paint-order=%22stroke%22/%3E%3Cpath%20d=%22M-40%20274H40L0%20344Z%22%20fill=%22%23ffe3b3%22/%3E%3Cpath%20d=%22M-16%20316H16L0%20344Z%22%20fill=%22%23082f49%22/%3E%3Cpath%20d=%22M-40%2034H40v18H-40Z%22%20fill=%22%23fff%22%20opacity=%22.8%22/%3E%3C/g%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="icon-180.png?v=4">
 <link rel="manifest" href="manifest.webmanifest">
-<script src="theme.js?v=3.146.0"></script>
-<script src="save.js?v=3.146.0"></script>
-<script src="icons.js?v=3.146.0"></script>
+<script src="theme.js?v=3.147.0"></script>
+<script src="save.js?v=3.147.0"></script>
+<script src="icons.js?v=3.147.0"></script>
 <style>
 :root{--ink:#17213a;--mute:#56627d;--field:#7a86a3;--bg:#f8fafc;--card:#fff;--line:#e3e8f2;--brand:#0369a1;--brand2:#075985;--soft:#e8f5fd;--gold:#ffb020;--navy:#0c4a6e;--r:12px}
 *{box-sizing:border-box}
@@ -419,6 +419,12 @@ img{-webkit-user-drag:none}
 @media(pointer:coarse){#zout,#zin{display:none}}.touched #zout,.touched #zin{display:none}#zoombar{bottom:calc(18px + env(safe-area-inset-bottom,0px))}
 #lacct{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:999px;font-weight:700;min-height:44px}#lacct svg{width:22px;height:22px;flex:none}#lacct.in{width:44px;min-width:44px;height:44px;padding:0;border:0;background:#8e24aa;color:#fff;font-size:1.2rem}
 #bg{touch-action:none}
+#pboard{width:100%;margin-bottom:6px;font-weight:700}
+#bdlg{width:min(900px,calc(100vw - 16px));max-height:calc(100dvh - 24px);box-sizing:border-box;padding:0 14px 14px;overflow:auto}
+#bdlg header{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;padding:10px 0;background:var(--card)}#bdlg header b{flex:1;font-size:1.05rem}
+#bdlg p{margin:0 0 4px;color:var(--mute);font-size:.85rem}#bdlg h4{margin:12px 2px 6px;color:var(--mute)}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.bgrid button{display:flex;flex-direction:column;gap:4px;align-items:center;height:auto;padding:6px}.bgrid canvas{width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
 #stage:has(#bg:not([hidden])){touch-action:none}@media(min-width:701px){#lnav #mabout{margin-top:auto}}
 #ptoast{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);z-index:8;pointer-events:none;background:#0c4a6ee6;color:#fff;padding:10px 20px;border-radius:999px;font-size:1.15rem;font-weight:700;white-space:nowrap}#ptoast[hidden]{display:none}
 #lacct.in{overflow:hidden}#lacct .face{width:100%;height:100%;object-fit:cover}#gface{display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:700}#gface[hidden]{display:none}#gface .face{width:72px;height:72px;border-radius:50%;object-fit:cover}
@@ -797,10 +803,12 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
 </main>
 <div id="sug" hidden role="listbox" aria-label="คำแนะนำ"></div>
 <div id="pmenu" hidden role="group" aria-label="เลือกกระดาษ">
+  <button type="button" id="pboard">▦ แม่แบบกระดานความคิด</button>
   <h4 class="phead">แบบกระดาษ<button type="button" id="pmore"></button></h4><div id="pats"></div>
   <h4>สีกระดาษ</h4><div id="pcols"></div>
   <h4>ขนาดช่อง</h4><div id="psize" class="mrow"></div>
 </div>
+<dialog id="bdlg" aria-label="แม่แบบกระดานความคิด"><header><b>แม่แบบกระดานความคิด</b><button type="button" id="boff">เอาแม่แบบหน้านี้ออก</button><button type="button" id="bclose" aria-label="ปิด" title="ปิด">✕</button></header><p>หน้าที่มีลายมือแล้ว แม่แบบจะไปอยู่หน้าใหม่ถัดไป</p><div id="bcards"></div></dialog>
 <div id="lib" hidden role="dialog" aria-label="คลังเอกสาร">
   <aside id="lnav"><h2><i class="logo"></i><span class="bn"><small>X-Stage</small><span>Notes<em id="lver"></em></span></span></h2><p class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</p><button data-view="fav"><svg class="xi" data-icon="bookmark" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg> <span>รายการโปรด</span></button><button data-view="docs" class="on"><svg class="xi" data-icon="folder" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h5l2 2.5h7a2 2 0 012 2V17a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg> <span>เอกสาร</span></button><button data-view="present"><svg class="xi" data-icon="present" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18M5 4v11h14V4M12 15v3M8 21l4-3 4 3M10 7.500l4 2.500-4 2.500z"/></svg> <span>สื่อนำเสนอ</span></button><button data-view="image"><svg class="xi" data-icon="image" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01"/></svg> <span>รูปภาพ</span></button><button data-view="audio"><svg class="xi" data-icon="music" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 2.6 0 11-6 0 3 2.6 0 016 0zM20 16a3 2.6 0 11-6 0 3 2.6 0 016 0z"/></svg> <span>เสียง/เพลง</span></button><button data-view="video"><svg class="xi" data-icon="film" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4"/></svg> <span>วิดีโอ</span></button><button data-view="web"><svg class="xi" data-icon="globe" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg> <span>ลิงก์เว็บ</span></button><button id="mdisplay" type="button"><svg class="xi" data-icon="palette" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18c1.700 0 2-1 1.500-2s0-2.500 1.500-2.500h2.500c2 0 3.500-1.500 3.500-4C21 7 17 3 12 3zM7.500 12h.01M9.500 7.500h.01M14.500 7.500h.01"/></svg> <span>การแสดงผล</span></button><button id="mtrash" type="button" data-view="trash"><svg class="xi" data-icon="trash" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg> <span>ถังขยะ</span></button><button id="mabout" type="button"><svg class="xi" data-icon="info" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.500h.01"/></svg> <span>เกี่ยวกับ</span></button><div class="langsw innav" data-noi18n role="group" aria-label="ภาษา / Language"><span aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 3.8 5.5 3.8 9S14.600 18.5 12 21c-2.600-2.5-3.8-5.500-3.8-9S9.400 5.500 12 3"/></svg></span><button type="button" data-lang="th" title="ภาษาไทย">ไทย</button><button type="button" data-lang="en" title="English">EN</button></div></aside>
   <section id="lmain"><button type="button" id="gbar" hidden>☁ แตะเพื่อซิงก์ข้อมูลต่อ</button><header><button id="lside" type="button" aria-label="เปิด/ปิดแถบซ้าย" title="เปิด/ปิดแถบซ้าย" aria-expanded="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14"/></svg></button><button id="lback" type="button" hidden>‹ กลับ</button><h1 id="ltitle">เอกสาร</h1><input type="search" id="lfind" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ"><button id="lnew" type="button" class="primary" aria-haspopup="true">＋ ใหม่</button><button id="lsel" type="button" title="เลือกรายการ" aria-label="เลือกรายการ" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/></svg></button><button id="lmode" type="button" title="เลือกรายการ มุมมอง และการเรียงลำดับ" aria-label="เลือกรายการ มุมมอง และการเรียงลำดับ" aria-haspopup="true">☰</button><button id="lcloud" type="button" title="สถานะข้อมูลและการสำรอง" aria-label="สถานะข้อมูลและการสำรอง"><svg class="xi" data-icon="cloud" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4.500 4.500 0 01-.500-9 6 6 0 0111.500 1.500 3.800 3.800 0 01-.500 7.500z"/></svg></button><button id="lclose" type="button" aria-label="ไปที่สมุดโน้ต" title="ไปที่สมุดโน้ต"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5zM14.5 6l3.5 3.5M13 20h7"/></svg></button><button id="lacct" type="button"></button></header><div id="selact" hidden><span id="selcount"></span><button type="button" data-act="all">เลือกทั้งหมด</button><button type="button" data-act="star">ติดดาว</button><button type="button" data-act="merge">รวม</button><button type="button" data-act="move">ย้าย</button><button type="button" data-act="del">ลบ</button><button type="button" data-act="done" class="primary">เสร็จ</button></div><div id="trashbar" hidden><p><small>รายการอยู่ในเครื่องนี้จนกว่าจะลบถาวร และไม่รวมในไฟล์สำรอง</small></p><button type="button" id="trashall" class="primary">กู้คืนทั้งหมด</button><button type="button" id="trashempty" class="erase">ล้างถังขยะ</button></div><div id="lgrid"></div></section>
@@ -899,7 +907,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
   <fieldset><legend>ฟอนต์ของเมนู</legend><label><input type="radio" name="font" value="app"><span>IBM Plex Sans Thai และ Inter</span></label><label><input type="radio" name="font" value="system"><span>ฟอนต์เดิมของเครื่อง</span></label></fieldset>
   <p><small>มีผลเฉพาะหน้าตาของแอป กระดาษ เอกสาร และสีปากกาไม่เปลี่ยน</small></p></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><small class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</small><p>รุ่น 3.146.0</p><small id="offline" hidden>✓ พร้อมใช้งานแบบออฟไลน์</small>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><small class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</small><p>รุ่น 3.147.0</p><small id="offline" hidden>✓ พร้อมใช้งานแบบออฟไลน์</small>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button type="button" id="fixcache" hidden>ซ่อมไฟล์แอป</button><button class="primary">ปิด</button></div></form></dialog>
@@ -915,7 +923,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
   <div class="row"><button id="pok" class="primary">ตกลง</button><button id="pno0">ปิด</button></div>
 </dialog>
 <script src="web-links.js?v=3.96.0"></script>
-<script src="draw.js?v=3.146.0"></script>
+<script src="draw.js?v=3.147.0"></script>
 <script>
 "use strict";
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -1063,14 +1071,21 @@ const done=document.createElement("canvas"),dx=done.getContext("2d");let doneKey
 let V=1,vKey=[];
 /* เอกสาร: ย่อทั้งแผ่นกระดาษให้พอดีจอ การแบ่งหน้าจึงตรงตามขนาดกระดาษทุกเครื่อง */
 var wFit=1;
-function viewScale(){if(!$("#typing").hidden){V=wFit;vKey=[];return}const W=cv.clientWidth,H=cv.clientHeight,pg=page(),key=[pg,W,H,!pg.s.length,onBoard()&&$("#typing").hidden&&!document.body.classList.contains("insheet")&&!document.body.classList.contains("xwrite")];
-  if(!W||live||!key.some((v,i)=>v!==vKey[i]))return;vKey=key;V=1;if(!key[4]||!pg.s.length)return;
-  let x=0,y=0;for(const k of pg.s){const b=box(k);x=Math.max(x,b[2]);y=Math.max(y,b[3])}
+function viewScale(){if(!$("#typing").hidden){V=wFit;vKey=[];return}const W=cv.clientWidth,H=cv.clientHeight,pg=page(),key=[pg,W,H,!pg.s.length,pg.tpl,onBoard()&&$("#typing").hidden&&!document.body.classList.contains("insheet")&&!document.body.classList.contains("xwrite")];
+  if(!W||live||!key.some((v,i)=>v!==vKey[i]))return;vKey=key;V=1;if(!key[5]||!pg.s.length&&!pg.tpl)return;
+  let x=pg.tpl?.w||0,y=pg.tpl?.h||0;for(const k of pg.s){const b=box(k);x=Math.max(x,b[2]);y=Math.max(y,b[3])}
   if(x>W+2||y>H+2)V=Math.max(.2,Math.min(1,(W-8)/x,(H-8)/y))}
+const wet=document.createElement("canvas");
 function redraw(){viewScale();const[sx,sy]=scrolled(),list=window.xrView&&xrView()||page().s,d=res,key=[page(),list,list.length,list[list.length-1],sx,sy,cv.width,cv.height,d,V];
   if(key.some((v,i)=>v!==doneKey[i])){doneKey=key;done.width=cv.width||1;done.height=cv.height||1;dx.setTransform(d,0,0,d,0,0);dx.translate(-sx,-sy);dx.scale(V,V);list.forEach(k=>paint(k,dx))}
-  cx.save();cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);if(cv.width&&cv.height)cx.drawImage(done,0,0);cx.restore();
-  cx.save();cx.translate(-sx,-sy);cx.scale(V,V);if(live&&live.t!=="drag"&&live.t!=="lasso")paint(live);if(rlive)paint(rlive);/* การลากและบ่วงเลือกไม่ใช่เส้นหมึก */overlay(cx);window.xrOverlay&&xrOverlay(cx);cx.restore();$("#pno").textContent=(pi+1)+"/"+pages.length;window.navReady&&navSync()}
+  const tpl=page().tpl&&window.XBoards&&!$("#bg").hidden&&$("#typing").hidden&&$("#viewer").hidden?page().tpl:null,pens=[live&&live.t!=="drag"&&live.t!=="lasso"?live:null,rlive].filter(Boolean);
+  cx.save();cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);
+  if(cv.width&&cv.height){if(tpl){cx.setTransform(d,0,0,d,0,0);cx.translate(-sx,-sy);cx.scale(V,V);XBoards.paint(cx,tpl,darkPaper(P.col));cx.setTransform(1,0,0,1,0,0)}
+    /* ระหว่างลากยางลบบนแม่แบบ ลบเฉพาะสำเนาชั้นหมึก */
+    let ink=done;if(tpl&&pens.some(k=>k.t==="erase")){wet.width=done.width;wet.height=done.height;const w=wet.getContext("2d");w.drawImage(done,0,0);w.setTransform(d,0,0,d,0,0);w.translate(-sx,-sy);w.scale(V,V);pens.forEach(k=>paint(k,w));ink=wet;pens.length=0}
+    cx.drawImage(ink,0,0)}
+  cx.restore();
+  cx.save();cx.translate(-sx,-sy);cx.scale(V,V);pens.forEach(k=>paint(k));/* การลากและบ่วงเลือกไม่ใช่เส้นหมึก */overlay(cx);window.xrOverlay&&xrOverlay(cx);cx.restore();$("#pno").textContent=(pi+1)+"/"+pages.length;window.navReady&&navSync()}
 /* แตะด้วยปากกา: ไม่โฟกัสช่องพิมพ์ให้เอง แตะช่องด้วยนิ้วเมื่อต้องการคีย์บอร์ด */
 let byPen=false;addEventListener("pointerdown",e=>{byPen=e.pointerType==="pen"},true);
 const penBlur=()=>{const a=document.activeElement;if(byPen&&a&&a.matches("input,textarea"))a.blur()};
@@ -1295,8 +1310,9 @@ $("#imgpick").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(
 /* บันทึกทุกหน้ากระดานเป็น PDF ไฟล์เดียว */
 $("#savepdf").onclick=()=>{$("#more").hidden=true;if(deck||$("#bg").hidden)return alert("บันทึก PDF ใช้กับหน้าสมุดบันทึกเท่านั้น ส่วนหน้าไฟล์หรือเว็บให้ใช้ บันทึกภาพ");
   const W=cv.clientWidth,H=cv.clientHeight,k=Math.min(2,1800/W);
-  download("x-stage-board.pdf",makePdf(pages.filter((p,i)=>p.s.length||!i).map(pg=>{const o=el("canvas",{width:Math.round(W*k),height:Math.round(H*k)}),c=o.getContext("2d"),ink=el("canvas",{width:o.width,height:o.height}),d=ink.getContext("2d");
+  download("x-stage-board.pdf",makePdf(pages.filter((p,i)=>p.s.length||p.tpl||!i).map(pg=>{const o=el("canvas",{width:Math.round(W*k),height:Math.round(H*k)}),c=o.getContext("2d"),ink=el("canvas",{width:o.width,height:o.height}),d=ink.getContext("2d");
     c.fillStyle="#fff";c.fillRect(0,0,o.width,o.height);c.fillStyle=c.createPattern(paperTile(P.pat,P.col,P.size,k).canvas,"repeat");c.fillRect(0,0,o.width,o.height);
+    if(pg.tpl&&window.XBoards){c.save();c.scale(k,k);XBoards.paint(c,pg.tpl,darkPaper(P.col));c.restore()}
     d.scale(k,k);pg.s.forEach(s=>paint(s,d));c.drawImage(ink,0,0);return jpegPage(o,.9)})))};
 /* หนึ่งหน้า PDF = รูป JPEG หนึ่งรูป ด้านยาว 842 และคงสัดส่วนเดิม */
 const jpegPage=(c,q)=>({w:c.width,h:c.height,jpg:Uint8Array.from(atob(c.toDataURL("image/jpeg",q).split(",")[1]),x=>x.charCodeAt(0))});
@@ -1447,6 +1463,17 @@ function drawPmenu(){
 const pmenu=$("#pmenu");
 $("#pmore").onclick=()=>{patsOpen=!patsOpen;drawPmenu();placePaper()};
 function showPaper(){patsOpen=false;drawPmenu();placePaper()}
+/* แม่แบบกระดานความคิด: เก็บไว้กับหน้า (page.tpl) ตามขนาดจอขณะเลือก */
+const bdlg=$("#bdlg");
+function useBoard(id){bdlg.close();const pg=page();
+  if(!id)delete pg.tpl;else{const tpl={id,w:Math.round(cv.clientWidth),h:Math.round(cv.clientHeight)};
+    if(!pg.s.length)pg.tpl=tpl;else{pages.splice(pi+1,0,{s:[],r:[],tpl});pi++;turned(1)}}
+  vKey=[];doneKey=[];saveBoard(null,true);inkSoon();redraw()}
+$("#pboard").onclick=()=>{pmenu.hidden=true;$("#boff").hidden=!page().tpl;
+  $("#bcards").replaceChildren(...XBoards.groups.flatMap(([group,list])=>[el("h4",{textContent:group}),el("div",{className:"bgrid"},...list.map(({id,name})=>{const c=el("canvas",{width:320,height:220}),x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,320,220);x.scale(.4,.4);XBoards.paint(x,{id,w:800,h:550},false);
+    return el("button",{type:"button",title:name,onclick:()=>useBoard(id)},c,el("span",{textContent:name}))}))]));
+  bdlg.showModal();bdlg.scrollTop=0};
+$("#bclose").onclick=()=>bdlg.close();$("#boff").onclick=()=>useBoard(null);
 function placePaper(){pmenu.hidden=false;const r=$("#paper").getBoundingClientRect(),w=pmenu.offsetWidth,left=r.width&&innerWidth>600?r.left-w/2:(innerWidth-w)/2,top=r.height?r.bottom+6:90;
   pmenu.style.left=Math.max(8,Math.min(left,innerWidth-w-8))+"px";pmenu.style.top=Math.max(8,Math.min(top,innerHeight-pmenu.offsetHeight-8))+"px"}
 $("#paper").onclick=()=>{if(!pmenu.hidden)return void(pmenu.hidden=true);showPaper();if(!$("#web").hidden||!$("#viewer").hidden){$("#url").value="";openPage("board")}};
@@ -1590,7 +1617,7 @@ function navSync(){const on=paperMode(),was=center.classList.contains("paged");
   center.classList.add("many");
   if(center.classList.contains("thumbs")&&!paperT)paperT=setTimeout(()=>{paperT=0;if(center.classList.contains("paged"))paperList()},150)}
 function paperThumb(p,c){const W=Math.max(1,cv.clientWidth/V),H=Math.max(1,cv.clientHeight/V),k=216/W;c.width=216;c.height=Math.max(60,Math.min(360,Math.round(H*k)));
-  const x=c.getContext("2d"),bg=x.createPattern(paperTile(P.pat,P.col,P.size,k).canvas,"repeat");x.fillStyle=bg;x.fillRect(0,0,c.width,c.height);
+  const x=c.getContext("2d"),bg=x.createPattern(paperTile(P.pat,P.col,P.size,k).canvas,"repeat");x.fillStyle=bg;x.fillRect(0,0,c.width,c.height);if(p.tpl&&window.XBoards){x.save();x.scale(k,k);XBoards.paint(x,p.tpl,darkPaper(P.col));x.restore()}
   const ink=el("canvas",{width:c.width,height:c.height}),i=ink.getContext("2d");i.scale(k,k);p.s.forEach(t=>paint(t,i));x.drawImage(ink,0,0)}
 function paperList(){if(!center.classList.contains("paged")||!cv.clientWidth)return;
   if(paperSeen.length!==pages.length||paperSeen.some((q,i)=>q.p!==pages[i])){
@@ -1599,7 +1626,7 @@ function paperList(){if(!center.classList.contains("paged")||!cv.clientWidth)ret
     tlist.replaceChildren(...pages.map((p,n)=>{const item=el("div",{className:"titem"}),b=el("button",{type:"button",onclick:()=>{const to=[...tlist.children].indexOf(item);if(to!==pi){const d=Math.sign(to-pi);live=rlive=null;pi=to;redraw();turned(d)}if(narrow())navSet(false)}},el("canvas"),el("small",{textContent:String(n+1)}));
       b.firstChild.setAttribute("data-noi18n","");b.setAttribute("aria-label","หน้า "+(n+1));item.dataset.o=n;item.append(b);if(pages.length>1)item.append(grip(item,paperOrder));return item}),add)}
   const look=P.pat+P.col+P.size+"|"+cv.clientWidth+"x"+cv.clientHeight;
-  paperSeen.forEach((q,n)=>{const b=tlist.children[n]?.firstChild;if(!b)return;b.classList.toggle("on",n===pi);const key=look+"|"+q.p.s.length+"|"+(q.p.s.length?JSON.stringify(q.p.s[q.p.s.length-1].pts?.slice(-1)||""):"");
+  paperSeen.forEach((q,n)=>{const b=tlist.children[n]?.firstChild;if(!b)return;b.classList.toggle("on",n===pi);const key=look+"|"+(q.p.tpl?.id||"")+"|"+q.p.s.length+"|"+(q.p.s.length?JSON.stringify(q.p.s[q.p.s.length-1].pts?.slice(-1)||""):"");
     if(q.key!==key){q.key=key;paperThumb(q.p,b.firstChild)}});
   const on=tlist.children[pi];if(on&&!tlist.querySelector(".drag"))on.scrollIntoView({block:"nearest"})}
 /* ลากย้ายหน้าสมุด: ลายเส้นของแต่ละหน้าตามไปด้วย */
@@ -2172,10 +2199,10 @@ const inkDb=()=>inkDbp||(inkDbp=new Promise((ok,no)=>{const r=indexedDB.open("xs
 const inkStore=async(mode,run)=>{const db=await inkDb();return new Promise((ok,no)=>{const t=db.transaction("p",mode),q=run(t.objectStore("p"));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error)})};
 const gallery=()=>{const f=trail[ti]&&trail[ti].f;return Array.isArray(f)&&f.gallery?f:null};
 function inkSoon(){if(window.xBoard?.on)return;const set=deck&&gallery(),one=set&&set[deck.order[pi]],id=one?fileId(one):curFile?fileId(curFile):$("#viewer").hidden&&trail[ti]&&trail[ti].doc;if(!id)return;if(inkJob&&inkJob.id!==id)inkFlush();inkJob={id,pg:one?[pages[pi]]:pages};draftMark(id,inkBlank(inkJob.pg));clearTimeout(inkT);inkT=setTimeout(inkFlush,500)}
-const inkSig=new Map(),inkMark=v=>JSON.stringify([v.order||null,v.pages.map(p=>({s:p.s,box:p.box||null}))]);
+const inkSig=new Map(),inkMark=v=>JSON.stringify([v.order||null,v.pages.map(p=>({s:p.s,box:p.box||null,tpl:p.tpl||null}))]);
 function inkFlush(){const j=inkJob;inkJob=null;clearTimeout(inkT);if(!j)return;
   const ser=k=>k.t==="img"?{...k,img:k.img.toDataURL()}:k;
-  const data={id:j.id,t:Date.now(),order:j.pg.order||null,pages:j.pg.map(p=>({s:p.s.map(ser),box:p.box||null}))};
+  const data={id:j.id,t:Date.now(),order:j.pg.order||null,pages:j.pg.map(p=>({s:p.s.map(ser),box:p.box||null,...(p.tpl?{tpl:p.tpl}:{})}))};
   /* ไม่เปลี่ยนจากที่บันทึกไว้: ไม่เขียน ไม่ขยับวันที่แก้ไข */
   const sig=inkMark(data);if(inkSig.get(j.id)===sig)return;inkSig.set(j.id,sig);changed();
   const own=(N.lib||[]).find(x=>x.fid===j.id);if(own){own.t=Date.now();navKeep()}
@@ -2189,7 +2216,7 @@ try{for(const k of Object.keys(localStorage))if(k.startsWith(UNSAVED))inkSave(JS
 async function inkLoad(id){try{if(inkJob&&inkJob.id===id)inkFlush();const rec=inkPending.get(id)||await inkStore("readonly",st=>st.get(id));if(!rec)return null;
   inkSig.set(id,inkMark(rec));
   const out=[];for(const p of rec.pages){const list=[];for(const k of p.s){if(k.t!=="img"){list.push(k);continue}if(!String(k.img).startsWith("data:image/"))continue;const im=new Image();im.src=k.img;await im.decode();const c=el("canvas",{width:im.naturalWidth,height:im.naturalHeight});c.getContext("2d").drawImage(im,0,0);list.push({...k,img:c})}
-    out.push({s:list,r:[],...(p.box?{box:p.box}:{})})}
+    out.push({s:list,r:[],...(p.box?{box:p.box}:{}),...(p.tpl?{tpl:p.tpl}:{})})}
   if(rec.order)out.order=rec.order;return out.length?out:null}catch(e){console.warn(e);return null}}
 addEventListener("visibilitychange",()=>{if(document.hidden)inkFlush()});addEventListener("pagehide",inkFlush);
 const libHas=id=>(N.lib||[]).some(x=>x.fid===id);
@@ -2841,7 +2868,7 @@ const cellsBlank=s=>!Object.keys(s.cells||{}).length&&!(s.objs||[]).length&&!(s.
 const sheetBlank=wb=>!wb||!wb.sheets||wb.sheets.length<2&&wb.sheets.every(cellsBlank);
 const itemsBlank=items=>(items||[]).every(i=>["a","b","c","d","e","p"].every(k=>!String(i[k]??"").trim()));
 const docBlank=(text,html)=>!String(text||"").trim()&&!/<(img|table|hr)\b/i.test(html||"");
-const inkBlank=list=>(list||[]).every(p=>!(p.s||[]).length);
+const inkBlank=list=>(list||[]).every(p=>!(p.s||[]).length&&!p.tpl);
 function isDraft(x){return N.draft?.[x.fid]===true}
 function draftNew(x){N.draft={...N.draft,[x.fid]:true};navKeep();return x}
 function draftMark(fid,blank){if(N.draft?.[fid]===undefined||N.draft[fid]===blank)return;N.draft[fid]=blank;navKeep();if(!$("#lib").hidden)libRender()}
@@ -3919,7 +3946,7 @@ function newTab(){if(tabs.length>=8)return alert("เปิดได้สูง
   const web=blankWeb.cloneNode(false);web.hidden=true;web.src="about:blank";$("#web").after(web);bindWeb(web);
   tabs.push({web,trail:[{v:"board",pages:[{s:[],r:[]}],pi:0}],ti:0});showTab(tabs.length-1)}
 /* แท็บมีลายเส้นบนกระดานที่ยังไม่บันทึกหรือไม่ */
-const inked=p=>(p||[]).some(x=>x.s&&x.s.length);
+const inked=p=>(p||[]).some(x=>x.s&&x.s.length||x.tpl);
 function unsaved(i){const cur=i===at,list=cur?trail:tabs[i].trail,n=cur?ti:tabs[i].ti;return(list||[]).some((e,k)=>!entryId(e)&&!(e.f&&e.f.gallery)&&inked(cur&&k===n?pages:e.pages))}
 function closeTab(i){const t=tabs[i];if(!t)return;
   if(!unsaved(i))return dropTab(i);
@@ -4200,11 +4227,12 @@ addEventListener("visibilitychange",()=>{if(!document.hidden&&!tokenOk()&&jget(G
 addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(renew,300)});
 </script>
 <script src="sheet-calc.js"></script>
-<script src="sheet.js?v=3.146.0"></script>
+<script src="sheet.js?v=3.147.0"></script>
+<script src="boards.js?v=3.147.0"></script>
 <script src="sheet-io.js"></script>
 <script src="photo-core.js"></script>
 <script src="photo.js"></script>
-<script src="fonts.js"></script><script src="emoji.js"></script><script src="video-fx.js?v=3.146.0"></script><script src="player.js?v=3.146.0"></script><script src="app-extra.js?v=3.146.0"></script><script src="templates.js?v=3.146.0"></script><script src="slides.js?v=3.146.0"></script><script src="lesson.js?v=3.146.0"></script><script src="replay.js?v=3.146.0"></script><script src="keys.js?v=3.146.0"></script><script src="enhance.js?v=3.146.0" type="text/x-lazy" data-g="audio"></script><script src="audio.js?v=3.146.0" type="text/x-lazy" data-g="audio"></script><script src="video.js?v=3.146.0" type="text/x-lazy" data-g="video"></script>
+<script src="fonts.js"></script><script src="emoji.js"></script><script src="video-fx.js?v=3.147.0"></script><script src="player.js?v=3.147.0"></script><script src="app-extra.js?v=3.147.0"></script><script src="templates.js?v=3.147.0"></script><script src="slides.js?v=3.147.0"></script><script src="lesson.js?v=3.147.0"></script><script src="replay.js?v=3.147.0"></script><script src="keys.js?v=3.147.0"></script><script src="enhance.js?v=3.147.0" type="text/x-lazy" data-g="audio"></script><script src="audio.js?v=3.147.0" type="text/x-lazy" data-g="audio"></script><script src="video.js?v=3.147.0" type="text/x-lazy" data-g="video"></script>
 <script>
 /* สตูดิโอเสียงและตัวตัดต่อวิดีโอโหลดเมื่อเรียกใช้ครั้งแรก (ไฟล์ยังถูกเก็บไว้ใช้ออฟไลน์ตามเดิม) */
 (()=>{

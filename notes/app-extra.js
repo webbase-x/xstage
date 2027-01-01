@@ -113,7 +113,7 @@ document.head.append(css);
 /* ---------- บันทึกอัตโนมัติ: สมุดที่ยังไม่อยู่ในคลัง เก็บเข้าคลังทันทีที่เริ่มเขียน ---------- */
 const inkSoon0 = inkSoon;
 inkSoon = function () {
-  if (!curFile && $("#viewer").hidden) { const e = boardEntry(); if (e && !e.doc && (pages.length > 1 || pages.some(p => p.s.length))) saveBoard(null, true) }
+  if (!curFile && $("#viewer").hidden) { const e = boardEntry(); if (e && !e.doc && (pages.length > 1 || pages.some(p => p.s.length || p.tpl))) saveBoard(null, true) }
   return inkSoon0();
 };
 
@@ -178,8 +178,9 @@ function domShot(node, c) {
 }
 function boardPdf() {
   const W = cv.clientWidth, H = cv.clientHeight, k = Math.min(2, 1800 / W);
-  return makePdf(pages.filter((p, i) => p.s.length || !i).map(pg => { const o = el("canvas", { width: Math.round(W * k), height: Math.round(H * k) }), c = o.getContext("2d"), ink = el("canvas", { width: o.width, height: o.height }), d = ink.getContext("2d");
+  return makePdf(pages.filter((p, i) => p.s.length || p.tpl || !i).map(pg => { const o = el("canvas", { width: Math.round(W * k), height: Math.round(H * k) }), c = o.getContext("2d"), ink = el("canvas", { width: o.width, height: o.height }), d = ink.getContext("2d");
     c.fillStyle = "#fff"; c.fillRect(0, 0, o.width, o.height); c.fillStyle = c.createPattern(paperTile(P.pat, P.col, P.size, k).canvas, "repeat"); c.fillRect(0, 0, o.width, o.height);
+    if (pg.tpl && window.XBoards) { c.save(); c.scale(k, k); XBoards.paint(c, pg.tpl, darkPaper(P.col)); c.restore() }
     d.scale(k, k); pg.s.forEach(s => paint(s, d)); c.drawImage(ink, 0, 0); return jpegPage(o, .9) }));
 }
 function shareItems() {
