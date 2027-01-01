@@ -3104,7 +3104,19 @@
     ["ที่เลือก","Selection"],
     ["หนา","Bold"],
     ["จัดแนว","Align"],
-    ["เป็นพื้นหลัง","As background"]
+    ["เป็นพื้นหลัง","As background"],
+    ["ชิด","Snap"],
+    ["ชิดขอบ","Snap to edges"],
+    ["ตำแหน่งแถบเครื่องมือ","Toolbar position"],
+    ["ยังไม่มีรายการให้ทำซ้ำ","Nothing to redo yet"],
+    ["ยังไม่มีรายการให้เลิกทำ","Nothing to undo yet"],
+    ["ยังไม่ได้เปิดตัวกรอง","The filter is not on"],
+    ["ย้ายเลเยอร์ (ลากไอคอนนี้เพื่อย้ายแถบเครื่องมือ)","Move layer (drag this icon to move the toolbar)"],
+    ["ลอยอิสระ","Floating"],
+    ["เพิ่มหน้าเปล่า","Add blank page"],
+    ["แตะอีกครั้งเพื่อจัดการแผ่นงาน","Tap again to manage the sheet"],
+    ["แทรกรูปภาพ…","Insert picture…"],
+    ["ใช้กับช่องที่เป็นตัวเลข","Works on number cells"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

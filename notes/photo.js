@@ -628,10 +628,10 @@ function develop() {
 }
 
 /* ---------- โหมดแก้ไข (เลเยอร์) ---------- */
-let doc = null, tool = "move", editApi = null, panView = false;
+let doc = null, tool = "move", editApi = null;
 const brush = { color: "#e5484d", size: 24, opacity: 100, font: 64, fill: false };
 const BLENDS = [["source-over", "ปกติ"], ["multiply", "Multiply"], ["screen", "Screen"], ["overlay", "Overlay"], ["soft-light", "Soft light"], ["darken", "Darken"], ["lighten", "Lighten"], ["difference", "Difference"], ["color", "Color"], ["luminosity", "Luminosity"]];
-const TOOLS = [["move", "move", "ย้ายเลเยอร์ / เลื่อนภาพ"], ["brush", "brush", "แปรง"], ["eraser", "eraser", "ยางลบ"], ["clone", "clone", "โคลน (แตะครั้งแรกเลือกต้นทาง)"], ["heal", "heal", "ซ่อมจุด/ลบรอย"], ["redeye", "eye", "แก้ตาแดง"], ["pixel", "blur", "เบลอโมเสก (ปิดบังใบหน้า/ข้อมูล)"], ["text", "text", "ข้อความ"], ["rect", "rect", "สี่เหลี่ยม"], ["oval", "oval", "วงรี"], ["line", "line", "เส้น"], ["arrow", "arrow", "ลูกศร"], ["select", "select", "เลือกพื้นที่"], ["crop", "crop", "ครอบตัด"]];
+const TOOLS = [["move", "move", "ย้ายเลเยอร์ (ลากไอคอนนี้เพื่อย้ายแถบเครื่องมือ)"], ["brush", "brush", "แปรง"], ["eraser", "eraser", "ยางลบ"], ["clone", "clone", "โคลน (แตะครั้งแรกเลือกต้นทาง)"], ["heal", "heal", "ซ่อมจุด/ลบรอย"], ["redeye", "eye", "แก้ตาแดง"], ["pixel", "blur", "เบลอโมเสก (ปิดบังใบหน้า/ข้อมูล)"], ["text", "text", "ข้อความ"], ["rect", "rect", "สี่เหลี่ยม"], ["oval", "oval", "วงรี"], ["line", "line", "เส้น"], ["arrow", "arrow", "ลูกศร"], ["select", "select", "เลือกพื้นที่"], ["crop", "crop", "ครอบตัด"]];
 const newLayer = (name, props) => ({ id: Math.random().toString(36).slice(2, 8), name, x: 0, y: 0, opacity: 100, blend: "source-over", visible: true, ...props });
 function drawShape(g, s) {
   const { x1, y1, x2, y2 } = s; g.lineWidth = s.size; g.strokeStyle = g.fillStyle = s.color; g.lineCap = "round"; g.lineJoin = "round"; g.beginPath();
@@ -713,21 +713,6 @@ function edit() {
     const nodes = [E("b", { textContent: TOOLS.find(t => t[0] === tool)?.[2] || "" })];
     const range = (label, k, min, max) => { const i = E("input", { type: "range", min, max, value: brush[k], "aria-label": label }), o = E("output", { textContent: brush[k] }); i.oninput = () => { brush[k] = +i.value; o.textContent = i.value }; return E("label", {}, E("span", { textContent: label }), i, o) };
     const color = () => { const i = E("input", { type: "color", value: brush.color, "aria-label": "สี" }); i.oninput = () => brush.color = i.value; return E("label", {}, E("span", { textContent: "สี" }), i, ...["#111111", "#ffffff", "#e5484d", "#f5c518", "#30a46c", "#3b82f6"].map(c => { const b = E("button", { type: "button", className: "psw", style: "background:" + c, "aria-label": "สี " + c }); b.onclick = () => { brush.color = i.value = c }; return b })) };
-    if (tool === "move") {
-      const put = (label, text, set) => btn(null, label, () => { if (!doc) return; mark(); set(active()); paint() }, { text, cls: "pnudge" });
-      const step = () => Math.max(1, Math.round(Math.max(doc.w, doc.h) * .02));
-      nodes.push(put("เลื่อนไปทางซ้าย", "← ซ้าย", n => n.x -= step()), put("เลื่อนไปทางขวา", "→ ขวา", n => n.x += step()),
-        put("เลื่อนขึ้นบน", "↑ บน", n => n.y -= step()), put("เลื่อนลงล่าง", "↓ ล่าง", n => n.y += step()),
-        put("จัดกึ่งกลาง", "กึ่งกลาง", n => {
-          let b;
-          if (n.canvas) b = [0, 0, n.canvas.width * (n.scale || 1), n.canvas.height * (n.scale || 1)];
-          else if (n.type === "text") { const g = view_.getContext("2d"); g.save(); const t = textBox(g, n); g.restore(); b = [0, 0, t.w, t.h] }
-          else b = [Math.min(n.x1, n.x2), Math.min(n.y1, n.y2), Math.abs(n.x2 - n.x1), Math.abs(n.y2 - n.y1)];
-          n.x = doc.w / 2 - b[0] - b[2] / 2; n.y = doc.h / 2 - b[1] - b[3] / 2;
-        }));
-      const pan = btn(null, "ลากเพื่อเลื่อนจอ", () => { panView = !panView; options() }, { text: "เลื่อนจอ", cls: "pnudge" + (panView ? " on" : "") });
-      pan.setAttribute("aria-pressed", panView); nodes.push(pan);
-    }
     if (["brush", "rect", "oval", "line", "arrow", "text"].includes(tool)) nodes.push(color());
     if (["brush", "eraser", "clone", "heal", "redeye", "pixel", "rect", "oval", "line", "arrow"].includes(tool)) nodes.push(range("ขนาด", "size", 2, 240));
     if (["brush", "eraser", "clone"].includes(tool)) nodes.push(range("ความทึบ", "opacity", 5, 100));
@@ -739,7 +724,8 @@ function edit() {
       if (doc.sel) nodes.push(...(tool === "crop" ? [btn("check", "ครอบตัดตามกรอบ", () => cropDoc(...doc.sel), { text: "ครอบตัด", cls: "primary" })] : [
         btn("copy", "คัดลอกเป็นเลเยอร์ใหม่", () => selAction("copy"), { text: "ลอกเป็นเลเยอร์" }), btn("trash", "ลบในกรอบ", () => selAction("clear"), { text: "ลบในกรอบ" }), btn("brush", "เติมสี", () => selAction("fill"), { text: "เติมสี" }), btn("crop", "ครอบตัด", () => cropDoc(...doc.sel), { text: "ครอบตัด" })]), btn("x", "ยกเลิกกรอบ", () => { doc.sel = null; refresh() }, { text: "ยกเลิก" }));
     }
-    opts.classList.toggle("pwrap", tool === "move");
+    /* เครื่องมือย้ายไม่มีตัวเลือก ไม่ต้องมีแถบ */
+    opts.hidden = tool === "move";
     opts.replaceChildren(...nodes);
     /* แถบตัวเลือกสูงไม่เท่ากันในแต่ละเครื่องมือ จัดภาพให้พอดีพื้นที่ใหม่ */
     if (z.fitted && z.stage.isConnected) z.fit();
@@ -765,7 +751,6 @@ function edit() {
     if (!doc) return null;
     const p = z.point(e);
     if (tool === "move") {
-      if (panView) return null;
       const hit = hitLayer(p); if (hit >= 0 && hit !== doc.at) { doc.at = hit; layers() }
       const l = active(), double = Date.now() - lastTap < 350; lastTap = Date.now();
       if (double && l.type === "text" && hit >= 0) { textDialog(l); return {} }
@@ -861,7 +846,54 @@ function edit() {
       tb("share", "แชร์", "แชร์ / บันทึกลงเครื่อง", () => { if (!doc) return; const t = typeFor(x); toBlob(composite(), t, .93).then(b => H.send(stem(x.name) + " (แก้ไข)." + EXT[b.type], b)).catch(fail("แชร์")) })),
     zoomButtons(z));
 
-  body.append(rail, E("div", { className: "pcol" }, bar, opts, z.stage), side);
+  const col = E("div", { className: "pcol" }, bar, opts, z.stage);
+  body.append(rail, col, side);
+  /* ไอคอน 4 ทิศ: ลากเพื่อย้ายแถบเครื่องมือไปชิดซ้าย ขวา บน ล่าง หรือลอยตรงไหนก็ได้ แตะซ้ำเพื่อเลือกจากเมนู */
+  const DOCKS = [["left", "ชิดซ้าย"], ["right", "ชิดขวา"], ["top", "ชิดบน"], ["bottom", "ชิดล่าง"], ["float", "ลอยอิสระ"]];
+  const place = () => {
+    const at = view.rail || { dock: "left" };
+    rail.classList.remove("drag"); rail.classList.toggle("h", at.dock === "top" || at.dock === "bottom"); rail.classList.toggle("float", at.dock === "float"); rail.dataset.dock = at.dock; rail.style.left = rail.style.top = "";
+    if (at.dock === "right") body.insertBefore(rail, side);
+    else if (at.dock === "top") col.insertBefore(rail, z.stage);
+    else if (at.dock === "bottom") col.append(rail);
+    else if (at.dock === "float") {
+      body.append(rail);
+      rail.style.left = Math.max(0, Math.min(body.clientWidth - rail.offsetWidth, (at.x || 0) * body.clientWidth)) + "px";
+      rail.style.top = Math.max(0, Math.min(body.clientHeight - rail.offsetHeight, (at.y || 0) * body.clientHeight)) + "px";
+    } else body.prepend(rail);
+    if (z.fitted && z.stage.isConnected) z.fit();
+  };
+  const dockTo = at => { view.rail = at; keepView(); place() };
+  const grab = rail.querySelector('[data-k="move"]'); let dragged = false;
+  grab.classList.add("pgrab");
+  grab.onclick = () => {
+    if (dragged || !doc) return;
+    if (tool !== "move") return setTool("move");
+    menu("erail", ["ตำแหน่งแถบเครื่องมือ", ...DOCKS.map(([k, t]) => ({ t, on: (view.rail?.dock || "left") === k, go: () => dockTo(k === "float" ? { dock: k, x: .12, y: .12 } : { dock: k }) }))], grab);
+  };
+  grab.addEventListener("pointerdown", e => {
+    if (e.button) return;
+    const x0 = e.clientX, y0 = e.clientY; let moving = false;
+    const follow = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      if (!moving) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return; moving = dragged = true; rail.classList.remove("h"); rail.classList.add("float", "drag") }
+      ev.preventDefault();
+      rail.style.left = Math.max(0, Math.min(innerWidth - rail.offsetWidth, ev.clientX - 22)) + "px";
+      rail.style.top = Math.max(0, Math.min(innerHeight - rail.offsetHeight, ev.clientY - 22)) + "px";
+    };
+    const done = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      removeEventListener("pointermove", follow); removeEventListener("pointerup", done); removeEventListener("pointercancel", done);
+      if (!moving) return;
+      setTimeout(() => dragged = false, 60);
+      if (ev.type === "pointercancel") return place();
+      const b = body.getBoundingClientRect(), s = z.stage.getBoundingClientRect(), x = ev.clientX, y = ev.clientY;
+      dockTo(x - b.left < 60 ? { dock: "left" } : s.right - x < 60 ? { dock: "right" } : y - s.top < 60 ? { dock: "top" } : b.bottom - y < 60 ? { dock: "bottom" }
+        : { dock: "float", x: (x - 22 - b.left) / b.width, y: (y - 22 - b.top) / b.height });
+    };
+    addEventListener("pointermove", follow); addEventListener("pointerup", done); addEventListener("pointercancel", done);
+  });
+  place();
   stageCleanup.push(() => { editApi = null; root.classList.remove("showright") });
   if (doc) return refresh();
   const mine = cur;

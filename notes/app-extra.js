@@ -32,6 +32,7 @@ body.insheet #stage #cv{pointer-events:auto}body.insheet #stage #cv.pass{pointer
 body.insheet #thumbs,body.insheet #tthumbs,body.insheet #pmenu,body.insheet #zoombar{display:none!important}
 #xsheet{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:#fff;color:#201f1e;position:relative;font-size:13px}
 #xsheet[hidden],#xsheet [hidden]{display:none!important}
+#xsheet .xgap{position:absolute;background:#dfe4ee;pointer-events:none}#xsheet .xgap.h{box-shadow:inset 0 1px 0 #8b96ad,inset 0 -1px 0 #8b96ad}#xsheet .xgap.v{box-shadow:inset 1px 0 0 #8b96ad,inset -1px 0 0 #8b96ad}
 #xsheet button,#xsheet select,#xsheet input{font:inherit;color:inherit}
 #xsheet button{border:1px solid transparent;background:transparent;box-shadow:none;border-radius:4px;min-height:0;padding:0;cursor:pointer;line-height:1.2}
 #xsheet svg.i{width:18px;height:18px}
@@ -333,6 +334,196 @@ typer = function () {
   if (shown !== x.fid) { if (shown) XSheet.close(), flush(); shown = x.fid; setTool("move"); load(x); if (!APP && !REDIR && !window.google?.accounts?.oauth2) gsi().catch(() => {}) }
 };
 window.newSheet = () => openEntry(draftNew(newEntry("sheet", autoName("ตารางคำนวณ"), { text: "" })));
+/* ---------- บานนำทางของเอกสารและตาราง: หน้าตาเดียวกับบานของรายการอื่น ---------- */
+const docPane = (() => {
+  document.head.append(el("style", { textContent: `
+#center.side #tsort{display:none}
+#center.wdoc #thumbs{bottom:calc(33px + env(safe-area-inset-bottom,0px))}
+#center.side.thumbs #thumbs{display:block!important}
+#center.side #tthumbs{display:inline-flex!important}#center.side.thumbs #tthumbs{display:none!important}
+#center.wsheet #tthumbs{left:4px;width:30px;min-width:30px;height:28px;min-height:28px;border-radius:8px;box-shadow:none}
+#center.wsheet:not(.thumbs) #xsheet .xfbar{padding-left:40px}
+@media(min-width:701px){
+#center.wdoc.thumbs #stage{margin-left:128px}
+#center.wsheet.thumbs #xsheet :is(.xfbar,.xwork,.xbottom,.xstatus){margin-left:128px}
+body.insheet #center.wsheet.thumbs>#stage{left:128px}
+:root[data-hand="left"] #center.wsheet.thumbs #xsheet :is(.xfbar,.xwork,.xbottom,.xstatus){margin-left:0;margin-right:128px}
+:root[data-hand="left"] body.insheet #center.wsheet.thumbs>#stage{left:0;right:128px}
+:root[data-hand="left"] #center.wdoc.thumbs #stage{margin-left:0!important;margin-right:128px}}
+#wseg{display:none;flex:1;min-width:0;gap:2px}#center.wdoc #wseg{display:flex}
+#thead #wseg button{flex:1;width:auto;min-width:0;height:38px;font-size:12px;border-radius:8px;padding:0 2px}#thead #wseg button.on{background:var(--brand);color:#fff}
+#tlist .wmini{position:relative;overflow:hidden;background:#fff;width:100%}#tlist .wclone{position:absolute;left:0;top:0;max-width:none;box-sizing:border-box;transform-origin:0 0;pointer-events:none;text-align:left}
+#tlist button.whead{text-align:left;font-size:12.5px;line-height:1.35;padding:6px;margin:0 0 4px;white-space:normal;word-break:break-word}
+#tlist canvas.xmini{min-height:0}
+#tlist button.xshead{position:relative;font-weight:700;font-size:12.5px;padding:7px 40px 7px 6px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:0;border-bottom:3px solid var(--line);border-radius:6px}
+#tlist button.xshead.cur{background:var(--soft)}
+#thumbs .titem>.xshead~.grip{top:1px;height:30px;width:30px}` }));
+  const seg = el("div", { id: "wseg", role: "group" });
+  $("#thead").append(seg);
+  let kind = "", view_ = "page", timer = 0, last = "", cloned = false, seen = null, pagesOfPane = [], spin = 0;
+  const now_ = () => document.body.classList.contains("insheet") ? "wsheet" : document.body.classList.contains("indoc") && !$("#typing").hidden ? "wdoc" : "";
+  const shut = () => { if (narrow()) navSet(false) };
+  const tile = (title, run) => { const b = el("button", { type: "button", className: "tadd", textContent: "＋", title, onclick: () => run(b) }); b.setAttribute("aria-label", title); return b };
+  /* ---- เอกสาร: ภาพย่อทีละหน้า ---- */
+  function cloneRules() {
+    if (cloned) return; cloned = true; const out = [];
+    for (const sheet of document.styleSheets) { if (sheet.ownerNode?.id === "pgcss") continue; let rules; try { rules = sheet.cssRules } catch (e) { continue }
+      for (const r of rules) if (r.selectorText && /#page(?![\w-])/.test(r.selectorText)) out.push(r.cssText.replace(/#page(?![\w-])/g, ".wclone")) }
+    document.head.append(el("style", { textContent: out.join("\n") }));
+  }
+  /* จอกว้างใช้หน้ากระดาษจริง จอแคบ (ข้อความไหลตามจอ) แบ่งหน้าตามความสูงกระดาษและตัวแบ่งหน้า */
+  function geometry() {
+    const p = wpage(), width = p.offsetWidth || PW, sheet = paged(), height = sheet ? PH : Math.round(width * PH / PW), kids = [...p.children];
+    const own = c => c.offsetParent === p, topOf = c => c.offsetTop - (own(c) ? 0 : p.offsetTop), leftOf = c => c.offsetLeft - (own(c) ? 0 : p.offsetLeft);
+    const tops = [0], pageOf = [];
+    if (sheet) { for (let k = 1; k < wPages; k++) tops.push(k * PITCH); kids.forEach(c => pageOf.push(Math.max(0, Math.min(wPages - 1, Math.floor(topOf(c) / PITCH))))) }
+    else {
+      const pad = parseFloat(getComputedStyle(p).paddingTop) || 0; let cut = false;
+      for (const c of kids) {
+        const top = topOf(c), base = tops[tops.length - 1];
+        if (cut || top + c.offsetHeight > base + height && top > base + pad + 1) tops.push(top - pad);
+        cut = c.matches("hr.pb"); pageOf.push(tops.length - 1);
+      }
+      if (cut) tops.push(topOf(kids.at(-1)) + kids.at(-1).offsetHeight);
+    }
+    return { p, width, height, kids, tops, pageOf, topOf, leftOf, count: tops.length };
+  }
+  const zoomOf = p => p.getBoundingClientRect().height / (p.offsetHeight || 1) || 1;
+  function current() {
+    const g = geometry(), t = $("#typing").getBoundingClientRect(), y = (t.top + t.height * .35 - g.p.getBoundingClientRect().top) / zoomOf(g.p);
+    return Math.max(0, g.tops.findLastIndex(v => v <= y));
+  }
+  function goPage(n) {
+    const g = geometry(), t = $("#typing");
+    t.scrollTop += g.p.getBoundingClientRect().top - t.getBoundingClientRect().top + g.tops[Math.min(n, g.count - 1)] * zoomOf(g.p) - (n ? 8 : 12);
+    mark();
+  }
+  function draw(box, n) {
+    const g = geometry(), k = box.clientWidth / g.width; if (!k) return;
+    const cs = getComputedStyle(g.p), copy = el("div", { className: "wclone" + (g.p.classList.contains("marks") ? " marks" : "") });
+    copy.setAttribute("data-noi18n", "");
+    copy.style.cssText = `width:${g.width}px;height:${g.height}px;min-height:0;margin:0;padding:0;box-shadow:none;border:0;background:transparent;font-family:${cs.fontFamily};font-size:${cs.fontSize};line-height:${cs.lineHeight};color:${cs.color};transform:scale(${k})`;
+    const start = g.tops[n], end = Math.min(g.height, (g.tops[n + 1] ?? Infinity) - start);
+    for (const c of g.kids) {
+      const top = g.topOf(c) - start, h = c.offsetHeight; if (top + h <= 0 || top >= end) continue;
+      const x = c.cloneNode(true); x.removeAttribute("id"); x.querySelectorAll("[id]").forEach(q => q.removeAttribute("id"));
+      Object.assign(x.style, { position: "absolute", margin: "0", left: g.leftOf(c) + "px", top: top + "px", width: c.offsetWidth + "px", boxSizing: "border-box" });
+      copy.append(x);
+    }
+    box.style.background = cs.backgroundColor; box.replaceChildren(copy);
+  }
+  /* แทรกหน้าเปล่าให้เป็นหน้าที่ at (0 = บนสุด) ด้วยตัวแบ่งหน้าของเอกสารเอง */
+  function addPage(at) {
+    const g = geometry(), p = g.p, kids = g.kids, next = kids.find((c, i) => g.pageOf[i] >= at);
+    const blank = el("p", {}, el("br")), br = () => el("hr", { className: "pb" });
+    if (!next) p.append(br(), blank);
+    else if (next === kids[0] || next.previousElementSibling?.matches("hr.pb")) next.before(blank, br());
+    else next.before(br(), blank, br());
+    docChanged(); repaginate(); setTimeout(() => { list(); goPage(Math.min(at, geometry().count - 1)) }, 120);
+  }
+  function pageMenu(anchor) {
+    const n = current(), end = geometry().count;
+    wmenuAt("wpageadd", ["เพิ่มหน้าเปล่า", { t: "หลังหน้านี้", go: () => addPage(n + 1) }, { t: "ก่อนหน้านี้", go: () => addPage(n) }, { t: "บนสุด", go: () => addPage(0) }, { t: "ล่างสุด", go: () => addPage(end) },
+      "-", { t: "แทรกรูปภาพ…", go: () => $("#wimg").click() }], anchor);
+  }
+  function docList() {
+    cloneRules();
+    seg.replaceChildren(...[["page", "หน้า"], ["head", "หัวเรื่อง"]].map(([v, t]) => el("button", { type: "button", textContent: t, className: view_ === v ? "on" : "", onclick: () => { view_ = v; list() } })));
+    seen?.disconnect();
+    if (view_ === "head") {
+      const found = headings(wpage());
+      tlist.replaceChildren(...(found.length ? found.map(h => { const b = el("button", { type: "button", className: "whead", textContent: h.textContent.trim().slice(0, 80), onclick: () => { h.scrollIntoView({ block: "start" }); shut() } }); b.style.paddingLeft = 6 + (+h.tagName[1] - 1) * 10 + "px"; b.setAttribute("data-noi18n", ""); return b })
+        : [el("small", { textContent: "ยังไม่มีหัวเรื่อง" })]));
+      return;
+    }
+    const g = geometry();
+    seen = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; seen.unobserve(e.target); draw(e.target, +e.target.dataset.n) }), { root: thumbs, rootMargin: "300px" });
+    const items = Array.from({ length: g.count }, (_, n) => {
+      const box = el("div", { className: "wmini" }); box.dataset.n = n; box.style.aspectRatio = g.width + "/" + g.height;
+      const b = el("button", { type: "button", onclick: () => { goPage(n); shut() } }, box, el("small", { textContent: String(n + 1) })); b.setAttribute("aria-label", "หน้า " + (n + 1));
+      seen.observe(box); return el("div", { className: "titem" }, b);
+    });
+    tlist.replaceChildren(...items, tile("เพิ่มหน้า", pageMenu));
+    mark();
+  }
+  /* ---- ตาราง: แยกตามแผ่นงาน แล้วภาพย่อทีละหน้ากระดาษตามขนาดที่ตั้งไว้ ---- */
+  function sheetThumb(sh, pg) {
+    const W = 208, k = W / sh.W, c = el("canvas", { className: "xmini", width: W, height: Math.round(sh.H * k) }), x = c.getContext("2d");
+    x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+    const z = k * sh.k, ox = sh.margin * k, oy = sh.margin * k, X = [0], Y = [0];
+    pg.cols.forEach(w => X.push(X.at(-1) + w)); pg.rows.forEach(h => Y.push(Y.at(-1) + h));
+    x.save(); x.beginPath(); x.rect(ox, oy, W - ox * 2, c.height - oy * 2); x.clip();
+    for (const [r, q, text, bg, fc, bold] of pg.cells) {
+      const a = ox + X[q] * z, t = oy + Y[r] * z, w = pg.cols[q] * z, h = pg.rows[r] * z; if (!h) continue;
+      if (bg) x.fillStyle = bg, x.fillRect(a, t, w, h);
+      if (text === "") continue;
+      x.fillStyle = fc || "#17213a"; x.font = (bold ? "700 " : "") + Math.max(5, 13.5 * z) + "px Sarabun,sans-serif"; x.textBaseline = "middle"; x.fillText(String(text).slice(0, 40), a + 2, t + h / 2);
+    }
+    x.strokeStyle = "#d5dbea"; x.lineWidth = .5;
+    for (const v of X) { x.beginPath(); x.moveTo(ox + v * z, oy); x.lineTo(ox + v * z, oy + Y.at(-1) * z); x.stroke() }
+    for (const v of Y) { x.beginPath(); x.moveTo(ox, oy + v * z); x.lineTo(ox + X.at(-1) * z, oy + v * z); x.stroke() }
+    x.restore(); return c;
+  }
+  function sheetList(data) {
+    let n = 0;
+    tlist.replaceChildren(...data.map((sh, i) => {
+      const name = el("span", { textContent: sh.name }); name.setAttribute("data-noi18n", "");
+      const head = el("button", { type: "button", className: "xshead" + (sh.on ? " cur" : ""), title: "แตะอีกครั้งเพื่อจัดการแผ่นงาน", onclick: () => { if (head.classList.contains("cur")) return XSheet.menu(head); XSheet.go(i); last = ""; later(true) } }, name);
+      if (sh.color) head.style.borderBottomColor = sh.color;
+      const item = el("div", { className: "titem" }, head);
+      for (const pg of sh.pages) {
+        const no = ++n, b = el("button", { type: "button", className: "xpg", onclick: () => { XSheet.go(i, pg.r, pg.c); mark(no - 1); shut() } }, sheetThumb(sh, pg), el("small", { textContent: String(no) }));
+        b.setAttribute("aria-label", "หน้า " + no); b.dataset.s = i; item.append(b);
+      }
+      item.dataset.o = i; if (data.length > 1) item.append(grip(item, () => XSheet.reorder([...tlist.children].filter(q => q.dataset.o !== undefined).map(q => +q.dataset.o))));
+      return item;
+    }), tile("แทรกแผ่นงานใหม่", () => XSheet.add()));
+    pagesOfPane = data.flatMap((sh, i) => sh.pages.map(pg => ({ i, ...pg }))); mark();
+    const on = tlist.querySelector(".xpg.on"); if (on && !tlist.querySelector(".drag")) on.scrollIntoView({ block: "nearest" });
+  }
+  function list(force = true) {
+    if (!kind || !center.classList.contains("thumbs") || tlist.querySelector(".drag")) return;
+    if (kind === "wdoc") return docList();
+    if (!XSheet.isOpen || host_().classList.contains("wait")) return later(false);
+    const data = XSheet.list(), key = JSON.stringify(data);
+    if (force || key !== last) { last = key; sheetList(data) }
+  }
+  const host_ = () => $("#xsheet");
+  function later(force) { clearTimeout(timer); timer = setTimeout(() => list(force), kind === "wdoc" ? 500 : 180) }
+  function mark(chosen) {
+    if (kind === "wsheet") {
+      if (!XSheet.isOpen) return;
+      const act = [...tlist.querySelectorAll(".xshead")].findIndex(h => h.classList.contains("cur")), at = XSheet.at();
+      const n = chosen ?? pagesOfPane.findIndex(p => p.i === act && at.r >= p.r && at.r <= p.r1 && at.c >= p.c && at.c <= p.c1);
+      return void [...tlist.querySelectorAll(".xpg")].forEach((b, i) => b.classList.toggle("on", i === n));
+    }
+    if (kind !== "wdoc" || view_ !== "page") return; const n = current(); [...tlist.querySelectorAll(":scope>.titem>button")].forEach((b, i) => b.classList.toggle("on", i === n)) }
+  function sync() {
+    const next = now_();
+    if (next !== kind) {
+      if (kind) { center.classList.remove("side", kind); if (!next && !center.classList.contains("paged") && !center.classList.contains("deck")) { center.classList.remove("thumbs"); tlist.replaceChildren() } seg.replaceChildren(); seen?.disconnect() }
+      kind = next; last = "";
+      if (next) { center.classList.remove("paged", "many", "deck", "multi"); center.classList.add("side", next); center.classList.toggle("thumbs", navWant()); tlist.replaceChildren(); view_ = "page" }
+      requestAnimationFrame(fit);
+    }
+    if (kind) later(true);
+  }
+  let raf = 0;
+  $("#typing").addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; mark() }) }, { passive: true });
+  /* เปิดบาน: สร้างรายการทันที */
+  new MutationObserver(() => { const open = center.classList.contains("thumbs"); if (kind && open) later(false) }).observe(center, { attributes: true, attributeFilter: ["class"] });
+  const paginate_ = paginate;
+  paginate = function () { paginate_(); if (kind === "wdoc" && center.classList.contains("thumbs")) later(true) };
+  const typer1 = typer;
+  typer = function () { typer1(); sync() };
+  return {
+    sync, sheets: () => { if (kind === "wsheet") later(false) },
+    scrolled: () => { if (kind === "wsheet" && !spin && center.classList.contains("thumbs")) spin = requestAnimationFrame(() => { spin = 0; mark() }) },
+    top: () => kind === "wsheet" ? host_().offsetTop + host_().querySelector(".xfbar").offsetTop : null,
+  };
+})();
+window.docPane = docPane;
+
 const current_ = () => (N.lib || []).find(y => y.fid === shown);
 const fileName = ext => safeName(current_()?.name || "ตารางคำนวณ").replace(/\.(xlsx|csv)$/i, "") + ext;
 const makeXlsx = async () => { XSheet.flush(); await lib("exceljs"); return XSheetIO.write(XSheet.data()) };
@@ -451,7 +642,7 @@ addEventListener("load", async () => {
 });
 
 XSheet.mount(host, {
-  changed: record, active: () => $("#lib").hidden && wdrop.hidden,
+  sheets: () => docPane.sheets(), scrolled: () => docPane.scrolled(), changed: record, active: () => $("#lib").hidden && wdrop.hidden,
   alert: walert, confirm: wconfirm, toast, dialog: wform, openLink: url => SiteLinks.fromDocument(url),
   menu: (key, items, anchor) => wmenuAt(key, items, anchor), closeMenu: () => wdropClose(), swatches: (list, go) => wswatches(list, go),
   newFile: () => newSheet(),
@@ -504,8 +695,7 @@ body.inphoto #wdrop{z-index:60}body.inphoto #ptoast{display:none}
 .phist{width:100%;height:90px;background:#12141a;border-radius:8px;flex:none}
 .pstage{flex:1;position:relative;overflow:hidden;background:#dfe3ee;touch-action:none;min-height:0}
 .pstage.pframe .pholder{background:repeating-conic-gradient(#fff 0 25%,#e6e9f0 0 50%) 0 0/48px 48px}
-#xphoto .popts button.pnudge{min-height:34px;padding:0 10px;justify-content:center;border:1px solid #c3cbe0;border-radius:8px;background:#fff;color:inherit;font:inherit;font-weight:600}#xphoto .popts button.pnudge.on{background:#0369a1;border-color:#0369a1;color:#fff}
-.popts.pwrap{flex-wrap:wrap;gap:6px;overflow:visible}@media(max-width:600px){.popts.pwrap>b{display:none}#xphoto .popts.pwrap button.pnudge{flex:1 0 28%}}
+#xphoto .popts[hidden]{display:none}
 .pholder{position:absolute;left:0;top:0;transform-origin:0 0}.pholder>img,.pholder>canvas{display:block;width:100%;height:100%}
 #xphoto .pnav{position:absolute;top:50%;margin-top:-30px;height:60px;width:42px;font-size:30px;background:#0c4a6e99;color:#fff;z-index:3}.pnav.prev{left:6px}.pnav.next{right:6px}
 .pinfo{position:absolute;right:10px;top:10px;width:260px;max-height:calc(100% - 20px);overflow:auto;background:#fffffff2;border:1px solid #d5dbea;box-shadow:0 6px 20px #0c4a6e26;border-radius:10px;padding:10px;z-index:4;touch-action:pan-y}
@@ -523,6 +713,8 @@ body.inphoto #wdrop{z-index:60}body.inphoto #ptoast{display:none}
 .pcrop .nw{left:0;top:0}.pcrop .ne{left:100%;top:0}.pcrop .sw{left:0;top:100%}.pcrop .se{left:100%;top:100%}.pcrop .n{left:50%;top:0}.pcrop .s{left:50%;top:100%}.pcrop .w{left:0;top:50%}.pcrop .e{left:100%;top:50%}
 .psel{position:absolute;box-sizing:border-box;border:calc(var(--u,1px)*2) dashed #fff;box-shadow:0 0 0 var(--u,1px) #000;pointer-events:none}
 .prail{flex:none;width:44px;overflow-y:auto;background:#fff;border-right:1px solid #d5dbea;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;scrollbar-width:none}.prail button{flex:none}
+.prail[data-dock=right]{border-right:0;border-left:1px solid #d5dbea}.prail.h{width:auto;height:44px;flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:0 4px;border-right:0;border-bottom:1px solid #d5dbea}.prail.h[data-dock=bottom]{border-bottom:0;border-top:1px solid #d5dbea}
+.prail.float{position:absolute;z-index:6;max-height:calc(100% - 12px);border:1px solid #c3cbe0;border-radius:12px;box-shadow:0 6px 20px #0003}.prail.drag{position:fixed;z-index:60;width:44px;height:auto;max-height:70%;opacity:.93}#xphoto .prail button.pgrab{touch-action:none;cursor:grab}
 .popts{flex:none;display:flex;align-items:center;gap:12px;overflow-x:auto;padding:4px 10px;background:#fff;border-bottom:1px solid #d5dbea;white-space:nowrap;min-height:40px;font-size:12px}.popts>*{flex:none}.popts label{display:flex;align-items:center;gap:5px}.popts input[type=color]{width:34px;height:28px;padding:1px}#xphoto .popts .psw{min-width:22px;min-height:22px;width:22px;border-radius:50%;border:1px solid #888}
 .pedit label{display:flex;gap:8px;align-items:center}.pedit label span{width:62px;flex:none;font-size:12px}.pedit label input,.pedit label select{flex:1;min-width:0}
 .players{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column;gap:3px}.players li{display:flex;gap:3px;background:#e8f5fd;border-radius:8px}.players li.on{background:#c5e6fb}#xphoto .players .lname{flex:1;justify-content:flex-start;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}

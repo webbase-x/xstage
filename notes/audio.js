@@ -1658,7 +1658,7 @@ async function open(file, options = {}) {
   const envQuick = iconButton("curve", "เส้นระดับเสียง", () => envelope(!s.envelope));
   const loopBtn = iconButton("loop", "เล่นวนซ้ำ (ช่วงเลือกหรือทั้งเพลง)", () => { s.loop = !s.loop; loopBtn.classList.toggle("on", s.loop) });
   const snap = mk("input", { type: "checkbox", checked: s.p.snap, onchange: () => { s.p.snap = snap.checked; keep(); snapBtn.sync() } });
-  const snapBtn = prefToggle("follow", "ดูดติดขอบ", "ลากคลิปแล้วดูดติดขอบคลิปอื่นและหัวอ่าน", "snap", () => snap.checked = s.p.snap);
+  const snapBtn = prefToggle("follow", "ชิดขอบ", "ลากคลิปแล้วดูดติดขอบคลิปอื่นและหัวอ่าน", "snap", () => snap.checked = s.p.snap);
   const volume = mk("input", { type: "range", min: 0, max: 1.5, step: .05, value: 1, ariaLabel: "ความดังรวม", title: "ความดังรวม", oninput: () => { s.fx.volume = +volume.value; s.chain?.set(s.fx) } });
   s.volumeInput = volume;
   s.fxMode = mk("select", { ariaLabel: "โหมดปรับเสียง" }, ...XEnhance.MODES.map(([value, label]) => mk("option", { value, textContent: label })));
@@ -1687,7 +1687,7 @@ async function open(file, options = {}) {
     s.playBtn, iconButton("stop", "หยุด", halt), s.recBtn,
     mk("span", { className: "xatime" }, s.clock, s.time),
     iconButton("undo", "เลิกทำ", undo), iconButton("redo", "ทำซ้ำ", redo), sep(), iconButton("start", "ไปต้นเพลง", () => jump(0)), iconButton("finish", "ไปท้ายเพลง", () => jump(total())), loopBtn, envQuick, iconButton("zin", "ขยายไทม์ไลน์", () => zoom(.5)), iconButton("zout", "ย่อไทม์ไลน์", () => zoom(2)), iconButton("fit", "พอดีจอ", () => { s.view = null; paint() }), sep(),
-    mk("label", {}, snap, mk("span", { textContent: "ดูดติด" })), mk("div", { className: "xamaster" }, volume, mk("div", { className: "xameter" }, s.master), mk("div", { className: "xameter" }, s.masterR)));
+    mk("label", {}, snap, mk("span", { textContent: "ชิด" })), mk("div", { className: "xamaster" }, volume, mk("div", { className: "xameter" }, s.master), mk("div", { className: "xameter" }, s.masterR)));
   const name = mk("b", { textContent: file.name }); name.setAttribute("data-noi18n", "");
   const bar = (...g) => mk("div", { className: "xrpane", hidden: true }, ...g), form = (...g) => mk("div", { className: "xrpane xform", hidden: true }, ...g);
   const panes = [
