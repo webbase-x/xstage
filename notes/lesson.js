@@ -7,7 +7,7 @@ const css = document.createElement("style");
 css.textContent = `
 #lesson{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);position:relative;overflow:hidden}
 #lesson[hidden],#lesson [hidden]{display:none!important}
-body.inlesson #center>#stage,body.inlesson #tools,body.inlesson #opts,body.inlesson #ohold,body.inlesson #stamps,body.inlesson #pop,body.inlesson #thumbs,body.inlesson #tthumbs,body.inlesson #pmenu,body.inlesson #zoombar{display:none!important}
+body.inlesson #center>#stage,body.inlesson #thumbs,body.inlesson #tthumbs,body.inlesson #pmenu,body.inlesson #zoombar,body.inlesson:not(.xwrite) #tools,body.inlesson:not(.xwrite) #opts,body.inlesson:not(.xwrite) #ohold,body.inlesson:not(.xwrite) #stamps,body.inlesson:not(.xwrite) #pop{display:none!important}
 #lesson.lfull{position:fixed;inset:0;z-index:40;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .lhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line)}
 .lhead .lname{flex:1;min-width:120px;margin:0;font-size:1.1rem;text-align:left;background:transparent;border:0;box-shadow:none;font-weight:700;color:var(--ink);justify-content:flex-start;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
