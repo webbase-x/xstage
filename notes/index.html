@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<script src="i18n.js?v=3.145.0"></script>
+<script src="i18n.js?v=3.146.0"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Notes">
@@ -21,9 +21,9 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20512%20512%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22nbg%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%230284c7%22/%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%230369a1%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%23082f49%22/%3E%3C/linearGradient%3E%3ClinearGradient%20id=%22nam%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%220%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23ffc93c%22/%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%23ffb020%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%23f5890f%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width=%22512%22%20height=%22512%22%20rx=%22116%22%20fill=%22url%28%23nbg%29%22/%3E%3Cg%20fill=%22%23fff%22%3E%3Crect%20x=%22104%22%20y=%22104%22%20width=%2280%22%20height=%22304%22%20rx=%2240%22/%3E%3Crect%20x=%22328%22%20y=%22104%22%20width=%2280%22%20height=%22304%22%20rx=%2240%22%20opacity=%22.94%22/%3E%3C/g%3E%3Cg%20transform=%22translate%28144%20144%29%20rotate%28-45%29%22%3E%3Cpath%20d=%22M-40%200a40%2040%200%200%201%2080%200V274L0%20344-40%20274Z%22%20fill=%22url%28%23nam%29%22%20stroke=%22%23082f49%22%20stroke-opacity=%22.22%22%20stroke-width=%2210%22%20paint-order=%22stroke%22/%3E%3Cpath%20d=%22M-40%20274H40L0%20344Z%22%20fill=%22%23ffe3b3%22/%3E%3Cpath%20d=%22M-16%20316H16L0%20344Z%22%20fill=%22%23082f49%22/%3E%3Cpath%20d=%22M-40%2034H40v18H-40Z%22%20fill=%22%23fff%22%20opacity=%22.8%22/%3E%3C/g%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="icon-180.png?v=4">
 <link rel="manifest" href="manifest.webmanifest">
-<script src="theme.js?v=3.145.0"></script>
-<script src="save.js?v=3.145.0"></script>
-<script src="icons.js?v=3.145.0"></script>
+<script src="theme.js?v=3.146.0"></script>
+<script src="save.js?v=3.146.0"></script>
+<script src="icons.js?v=3.146.0"></script>
 <style>
 :root{--ink:#17213a;--mute:#56627d;--field:#7a86a3;--bg:#f8fafc;--card:#fff;--line:#e3e8f2;--brand:#0369a1;--brand2:#075985;--soft:#e8f5fd;--gold:#ffb020;--navy:#0c4a6e;--r:12px}
 *{box-sizing:border-box}
@@ -159,13 +159,14 @@ input[type=color]{width:34px;height:34px;border:0;padding:0;background:none}
 .wtag{position:absolute;left:0;right:0;top:0;height:28px;display:flex;align-items:center;justify-content:center;background:#0369a1;color:#fff;font-size:13px;font-weight:800;letter-spacing:1px}#lgrid.list .wprev{display:none}#lgrid.list .wtag{bottom:0;height:auto;font-size:10px;letter-spacing:0}
 #typing{position:absolute;inset:0;overflow:auto;background:#e9edf5;padding:12px 8px 45vh;box-sizing:border-box;-webkit-overflow-scrolling:touch}
 #printbox{counter-reset:fn}#page,#printbox,#rvbody{font-family:"TH Sarabun New",Sarabun,Thonburi,Tahoma,sans-serif;font-size:16pt;line-height:1.35;white-space:pre-wrap;overflow-wrap:break-word;tab-size:6;color:#000}
-#page{box-sizing:border-box;width:var(--pw,794px);max-width:100%;min-height:var(--ph,1123px);margin:0 auto;padding:var(--mt,94px) var(--mr,76px) var(--mb,76px) var(--ml,113px);background:var(--paper,#fff);box-shadow:0 4px 18px #17213a33;outline:0;cursor:text;-webkit-user-select:text;user-select:text}
+#page{position:relative;box-sizing:border-box;width:var(--pw,794px);max-width:100%;min-height:var(--ph,1123px);margin:0 auto;padding:var(--mt,94px) var(--mr,76px) var(--mb,76px) var(--ml,113px);background:var(--paper,#fff);box-shadow:0 4px 18px #17213a33;outline:0;cursor:text;-webkit-user-select:text;user-select:text}
 @media(max-width:640px){#page{padding:28px 20px}}
 #page:empty::before{content:attr(data-empty);color:#9aa3b5}#page.wait{opacity:.5}
 #page p,#printbox p,#page div,#printbox div{margin:0}#page h1,#printbox h1{font-size:20pt;margin:0}#page h2,#printbox h2{font-size:18pt;margin:0}#page h3,#printbox h3{font-size:16pt;margin:0}
 #page ul,#page ol,#printbox ul,#printbox ol{margin:0;padding-left:36pt}#page ol,#printbox ol{list-style-type:thai}#page img,#printbox img{max-width:100%;height:auto}
 #page table,#printbox table{border-collapse:collapse;width:100%;table-layout:fixed}#page td,#page th,#printbox td,#printbox th{border:1px solid #000;padding:2px 6px;vertical-align:top}
-#page.paged{background:repeating-linear-gradient(var(--paper,#fff) 0 var(--ph,1123px),#e9edf5 var(--ph,1123px) var(--pitch,1139px));box-shadow:none;padding-bottom:0}
+#page.paged{background:repeating-linear-gradient(var(--paper,#fff) 0 var(--ph,1123px),#e9edf5 var(--ph,1123px) var(--pitch,1139px));box-shadow:none;max-width:none;padding:var(--mt,94px) var(--mr,76px) 0 var(--ml,113px)}
+#page.paged:not(.marks) hr.pb{border-top-color:transparent}
 #page h1,#page h2,#page h3,#printbox h1,#printbox h2,#printbox h3{color:var(--hc,inherit)}#page a,#printbox a{color:#0563c1;text-decoration:underline}
 #page.web{width:100%;padding:24px 28px}#page.grid:not(.paged){background-image:linear-gradient(#0001 1px,transparent 1px),linear-gradient(90deg,#0001 1px,transparent 1px);background-size:24px 24px}#page.grid.paged>*{outline:1px dotted #9aa8c8}#page.marks p::after,#page.marks h1::after,#page.marks h2::after,#page.marks h3::after,#page.marks li::after{content:"¶";color:#8a93a8}
 #page.bordered:not(.paged){border:2px var(--bs,solid) #333}#hf>.pborder{left:24px;right:24px;border:2px var(--bs,solid) #333;box-sizing:border-box}#hf>.wmk{left:0;right:0;text-align:center;font-size:90pt;font-weight:700;color:#0000001c;rotate:-35deg;white-space:nowrap}
@@ -898,7 +899,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
   <fieldset><legend>ฟอนต์ของเมนู</legend><label><input type="radio" name="font" value="app"><span>IBM Plex Sans Thai และ Inter</span></label><label><input type="radio" name="font" value="system"><span>ฟอนต์เดิมของเครื่อง</span></label></fieldset>
   <p><small>มีผลเฉพาะหน้าตาของแอป กระดาษ เอกสาร และสีปากกาไม่เปลี่ยน</small></p></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><small class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</small><p>รุ่น 3.145.0</p><small id="offline" hidden>✓ พร้อมใช้งานแบบออฟไลน์</small>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><small class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</small><p>รุ่น 3.146.0</p><small id="offline" hidden>✓ พร้อมใช้งานแบบออฟไลน์</small>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button type="button" id="fixcache" hidden>ซ่อมไฟล์แอป</button><button class="primary">ปิด</button></div></form></dialog>
@@ -914,7 +915,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
   <div class="row"><button id="pok" class="primary">ตกลง</button><button id="pno0">ปิด</button></div>
 </dialog>
 <script src="web-links.js?v=3.96.0"></script>
-<script src="draw.js?v=3.145.0"></script>
+<script src="draw.js?v=3.146.0"></script>
 <script>
 "use strict";
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -1060,7 +1061,9 @@ const scrolled=()=>!$("#typing").hidden?[$("#typing").scrollLeft-$("#page").offs
 const done=document.createElement("canvas"),dx=done.getContext("2d");let doneKey=[];
 /* หน้าที่เขียนบนจอใหญ่กว่า: ย่อการแสดงผลให้เห็นครบ ลายเส้นยังเก็บพิกัดเดิม */
 let V=1,vKey=[];
-function viewScale(){const W=cv.clientWidth,H=cv.clientHeight,pg=page(),key=[pg,W,H,!pg.s.length,onBoard()&&$("#typing").hidden&&!document.body.classList.contains("insheet")&&!document.body.classList.contains("xwrite")];
+/* เอกสาร: ย่อทั้งแผ่นกระดาษให้พอดีจอ การแบ่งหน้าจึงตรงตามขนาดกระดาษทุกเครื่อง */
+var wFit=1;
+function viewScale(){if(!$("#typing").hidden){V=wFit;vKey=[];return}const W=cv.clientWidth,H=cv.clientHeight,pg=page(),key=[pg,W,H,!pg.s.length,onBoard()&&$("#typing").hidden&&!document.body.classList.contains("insheet")&&!document.body.classList.contains("xwrite")];
   if(!W||live||!key.some((v,i)=>v!==vKey[i]))return;vKey=key;V=1;if(!key[4]||!pg.s.length)return;
   let x=0,y=0;for(const k of pg.s){const b=box(k);x=Math.max(x,b[2]);y=Math.max(y,b[3])}
   if(x>W+2||y>H+2)V=Math.max(.2,Math.min(1,(W-8)/x,(H-8)/y))}
@@ -3281,23 +3284,25 @@ function applyLayout(){const m=wMeta,t=$("#typing"),p=wpage();[PW,PH]=PAPERS[m.p
   set("--paper",hx(m.bg));set("--hc",hx(m.theme));set("--bs",m.border==="double"||m.border==="dashed"?m.border:"");if(m.border==="double")set("--bs","double");p.classList.toggle("web",!!m.web);p.classList.toggle("bordered",!!m.border)}
 let wMeta={},pgRaf=0;
 const thaiNum=n=>String(n).replace(/\d/g,d=>"๐๑๒๓๔๕๖๗๘๙"[d]);
-const paged=()=>!wMeta.web&&wpage().offsetWidth>=PW;
+const paged=()=>!wMeta.web;
+function pageFit(){const t=$("#typing"),p=wpage(),room=t.clientWidth-16;wFit=paged()&&room>0?Math.min(1,room/PW):1;const small=wFit<1;
+  Object.assign(p.style,{transform:small?`scale(${wFit})`:"",transformOrigin:small?"0 0":"",marginLeft:small?Math.max(0,(room-PW*wFit)/2)+"px":"",marginRight:small?-(PW*(1-wFit))+"px":""})}
 const pageNo=y=>Math.max(0,Math.floor(y/(paged()?PITCH:PH)));
 const repaginate=()=>{cancelAnimationFrame(pgRaf);pgRaf=requestAnimationFrame(paginate)};
 function fnHeight(text){const m=el("div",{className:"fnline",textContent:"๐๐. "+text});m.style.cssText="position:absolute;visibility:hidden;width:"+(PW-ML-MR)+"px";$("#typing").append(m);const h=m.offsetHeight;m.remove();return h}
 /* หน้าตาแบบ Microsoft Word: ปุ่มมีชื่อ กลุ่มแบบสองแถว แกลเลอรีสไตล์ แถบสถานะ ไม้บรรทัด */
 let wPages=1;
-function paginate(){const t=$("#typing"),p=wpage(),css=$("#pgcss");if(t.hidden||p.hidden)return;css.textContent="";p.style.minHeight="";p.classList.toggle("paged",paged());
+function paginate(){const t=$("#typing"),p=wpage(),css=$("#pgcss");if(t.hidden||p.hidden)return;css.textContent="";p.style.minHeight="";p.style.marginBottom="";p.classList.toggle("paged",paged());pageFit();
   const kids=[...p.children],notes=[...p.querySelectorAll("sup.fn")],rules=[],used=[],fnPage=new Map();let pagesN=1;
   if(paged()){let shift=0,forced=0;
     kids.forEach((c,i)=>{const own=c.matches("sup.fn")?[c]:[...c.querySelectorAll("sup.fn")],fh=own.reduce((n,f)=>n+fnHeight(f.dataset.fn||""),0),h=c.offsetHeight,base=c.offsetTop+shift;
       let top=Math.max(base,forced),k=Math.floor(top/PITCH);if(top<k*PITCH+MT)top=k*PITCH+MT;
       if(top+h>k*PITCH+PH-MB-(used[k]||0)-fh&&top>k*PITCH+MT+1){k++;top=k*PITCH+MT}
-      const push=top-base;if(push>0){rules.push(`#page>:nth-child(${i+1}){margin-top:${(parseFloat(getComputedStyle(c).marginTop)||0)+push}px!important}`);shift+=push}
+      const push=top-base;if(push>0){const before=c.previousElementSibling,gap=Math.max(parseFloat(getComputedStyle(c).marginTop)||0,before&&parseFloat(getComputedStyle(before).marginBottom)||0);rules.push(`#page>:nth-child(${i+1}){margin-top:${gap+push}px!important}`);shift+=push}
       forced=c.matches("hr.pb")?(k+1)*PITCH+MT:0;used[k]=(used[k]||0)+fh;own.forEach(f=>fnPage.set(f,k));pagesN=Math.max(pagesN,Math.floor((top+h)/PITCH)+1,forced?k+2:0)});
-    css.textContent=rules.join("");p.style.minHeight=pagesN*PITCH-16+"px"}
-  tocFill();overlayPages(pagesN,notes,fnPage);wPages=pagesN;wRuler();wStatus()}
-function overlayPages(n,notes,fnPage){const box=$("#hf"),p=wpage(),m=wMeta,pn=m.pn===undefined?"tc":m.pn,out=[];box.style.left=p.offsetLeft+"px";box.style.top=p.offsetTop+"px";box.style.width=p.offsetWidth+"px";
+    css.textContent=rules.join("");p.style.minHeight=pagesN*PITCH-16+"px";if(wFit<1)p.style.marginBottom=-(p.offsetHeight*(1-wFit))+"px"}
+  tocFill();overlayPages(pagesN,notes,fnPage);wPages=pagesN;wRuler();wStatus();redraw()}
+function overlayPages(n,notes,fnPage){const box=$("#hf"),p=wpage(),m=wMeta,pn=m.pn===undefined?"tc":m.pn,out=[];box.style.left=p.offsetLeft+"px";box.style.top=p.offsetTop+"px";box.style.width=p.offsetWidth+"px";box.style.transform=wFit<1?`scale(${wFit})`:"";box.style.transformOrigin="0 0";
   const line=(cls,text,top)=>{const d=el("div",{className:cls,textContent:text});d.style.top=top+"px";out.push(d);return d};
   const note_=(f,i)=>thaiNum(i+1)+". "+(f.dataset.fn||"");
   if(paged()){for(let k=0;k<n;k++){const y=k*PITCH,num=(k||m.first)&&pn?thaiNum(k+1):"";
@@ -3529,11 +3534,11 @@ async function addWord(f){if(!f)return;if(!await libAdd(f,view==="docs"?folder:"
   let on=innerWidth>=700;try{const v=localStorage.getItem("xstage-ruler");if(v!==null)on=v==="1"}catch(e){}document.body.classList.toggle("noruler",!on);rb.classList.toggle("on",on);
   pane("view").querySelector(".wrow").append(rb);
 })();
-function wStatus(){const t=$("#typing"),s=$("#stpage");if(!s||t.hidden)return;const n=wPages,at=paged()?Math.min(n,Math.max(1,Math.floor((t.scrollTop+t.clientHeight/3)/PITCH)+1)):1;s.textContent=`หน้า ${at} จาก ${n}`;
+function wStatus(){const t=$("#typing"),s=$("#stpage");if(!s||t.hidden)return;const n=wPages,at=paged()?Math.min(n,Math.max(1,Math.floor((t.scrollTop+t.clientHeight/3)/(PITCH*wFit))+1)):1;s.textContent=`หน้า ${at} จาก ${n}`;
   $("#stprint").classList.toggle("on",!wMeta.web);$("#stweb").classList.toggle("on",!!wMeta.web)}
-function wRuler(){const c=$("#wruler canvas");if(!c)return;const d=devicePixelRatio||1,W=$("#page").offsetWidth||PW,H=18;c.width=W*d;c.height=H*d;c.style.width=W+"px";const x=c.getContext("2d");x.scale(d,d);
-  x.fillStyle="#c8ccd4";x.fillRect(0,0,W,H);x.fillStyle="#fff";x.fillRect(ML,2,Math.max(0,W-ML-MR),H-4);x.strokeStyle="#667";x.fillStyle="#334";x.font="9px sans-serif";x.textAlign="center";x.textBaseline="middle";
-  const cm=96/2.54;for(let i=-Math.floor(ML/(cm/4));ML+i*cm/4<=W;i++){const at=ML+i*cm/4;if(i%4===0&&i)x.fillText(Math.abs(i/4),at,H/2);else{const h=i%2?3:6;x.beginPath();x.moveTo(at,(H-h)/2);x.lineTo(at,(H+h)/2);x.stroke()}}}
+function wRuler(){const c=$("#wruler canvas");if(!c)return;const d=devicePixelRatio||1,W=($("#page").offsetWidth||PW)*wFit,H=18;c.width=W*d;c.height=H*d;c.style.width=W+"px";const x=c.getContext("2d");x.scale(d,d);
+  x.fillStyle="#c8ccd4";x.fillRect(0,0,W,H);x.fillStyle="#fff";x.fillRect(ML*wFit,2,Math.max(0,W-(ML+MR)*wFit),H-4);x.strokeStyle="#667";x.fillStyle="#334";x.font="9px sans-serif";x.textAlign="center";x.textBaseline="middle";
+  const cm=96/2.54*wFit,L=ML*wFit;for(let i=-Math.floor(L/(cm/4));L+i*cm/4<=W;i++){const at=L+i*cm/4;if(i%4===0&&i)x.fillText(Math.abs(i/4),at,H/2);else{const h=i%2?3:6;x.beginPath();x.moveTo(at,(H-h)/2);x.lineTo(at,(H+h)/2);x.stroke()}}}
 
 $$("#rec [data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
 function showType(list){const t=list.length?mediaType({name:list[0].name}):"";if(t&&view==="docs"&&!folder&&list.every(f=>mediaType({name:f.name})===t))view=t}
@@ -4195,11 +4200,11 @@ addEventListener("visibilitychange",()=>{if(!document.hidden&&!tokenOk()&&jget(G
 addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(renew,300)});
 </script>
 <script src="sheet-calc.js"></script>
-<script src="sheet.js?v=3.145.0"></script>
+<script src="sheet.js?v=3.146.0"></script>
 <script src="sheet-io.js"></script>
 <script src="photo-core.js"></script>
 <script src="photo.js"></script>
-<script src="fonts.js"></script><script src="emoji.js"></script><script src="video-fx.js?v=3.145.0"></script><script src="player.js?v=3.145.0"></script><script src="app-extra.js?v=3.145.0"></script><script src="templates.js?v=3.145.0"></script><script src="slides.js?v=3.145.0"></script><script src="lesson.js?v=3.145.0"></script><script src="replay.js?v=3.145.0"></script><script src="keys.js?v=3.145.0"></script><script src="enhance.js?v=3.145.0" type="text/x-lazy" data-g="audio"></script><script src="audio.js?v=3.145.0" type="text/x-lazy" data-g="audio"></script><script src="video.js?v=3.145.0" type="text/x-lazy" data-g="video"></script>
+<script src="fonts.js"></script><script src="emoji.js"></script><script src="video-fx.js?v=3.146.0"></script><script src="player.js?v=3.146.0"></script><script src="app-extra.js?v=3.146.0"></script><script src="templates.js?v=3.146.0"></script><script src="slides.js?v=3.146.0"></script><script src="lesson.js?v=3.146.0"></script><script src="replay.js?v=3.146.0"></script><script src="keys.js?v=3.146.0"></script><script src="enhance.js?v=3.146.0" type="text/x-lazy" data-g="audio"></script><script src="audio.js?v=3.146.0" type="text/x-lazy" data-g="audio"></script><script src="video.js?v=3.146.0" type="text/x-lazy" data-g="video"></script>
 <script>
 /* สตูดิโอเสียงและตัวตัดต่อวิดีโอโหลดเมื่อเรียกใช้ครั้งแรก (ไฟล์ยังถูกเก็บไว้ใช้ออฟไลน์ตามเดิม) */
 (()=>{
