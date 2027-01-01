@@ -227,6 +227,10 @@ const WORDS = {
 function gameItems(type, key) {
   const set = WORDS[key];
   if (type === "sentence") return set.lines.map(a => ({ a }));
+  if (type === "sort") { const keys = Object.keys(WORDS), other = WORDS[keys[(keys.indexOf(key) + 1) % keys.length]]; return [set, other].flatMap(g => g.list.slice(0, 4).map(([word, ch]) => ({ a: word, b: g.name, p: ch }))) }
+  if (type === "tf") return set.list.map(([word, ch, hint], i) => ({ a: word + " " + (i % 2 ? set.list[(i + 1) % set.list.length][2] : hint), b: i % 2 ? "ผิด" : "ถูก", p: ch }));
+  if (type === "boxes") return set.list.map(([word, ch, hint]) => ({ a: "อะไรเอ่ย " + hint, b: word + " " + ch }));
+  if (type === "mole") return set.list.map(([word, ch, hint]) => ({ a: word, b: hint, p: ch }));
   if (type === "quiz") return set.list.map(([word, ch, hint], i) => ({ a: "ข้อใด" + hint, b: word, c: set.list[(i + 1) % set.list.length][0], d: set.list[(i + 3) % set.list.length][0], p: ch }));
   const clue = type === "spell" || type === "cross" || type === "search";
   return set.list.map(([word, ch, hint]) => ({ a: word, ...(clue ? { b: hint } : {}), p: ch }));

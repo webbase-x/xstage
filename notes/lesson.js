@@ -48,6 +48,27 @@ img.lpv{max-width:100%;max-height:22vh;margin:0 auto;border-radius:10px}
 .lslot{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-content:center;min-height:76px;padding:10px;border:2px dashed var(--field);border-radius:16px}
 .lbank{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .lhint{text-align:center;font-size:1.3rem;margin:0}
+.lwheel{display:block;width:min(100%,44vh,440px);aspect-ratio:1;margin:0 auto;flex:none;overflow:visible}
+.lwheel .ldisc{transition:transform 0s cubic-bezier(.12,.66,.16,1);transform-origin:0 0}
+.lwheel text{fill:#111827;font-weight:700}
+.lwon{min-height:3.4em;display:flex;flex-direction:column;align-items:center;gap:6px}
+.lboxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px}
+.lbox{display:flex;flex-direction:column;align-items:center;gap:2px;margin:0;min-height:104px;border:2px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink)}
+.lbox i{font-style:normal;font-size:2.8rem;line-height:1.2}.lbox b{font-size:1.2rem}.lbox.used{opacity:.45}
+.lbig.lopen{font-size:clamp(1.8rem,6vw,4rem);min-height:38vh}
+.lbigq{font-size:clamp(1.6rem,5vw,2.6rem)}
+.ltf{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ltf .ltile{min-height:84px}
+.lword{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:3em;font-size:clamp(1.8rem,6vw,3rem);line-height:1.4;text-align:center}
+.lbuckets{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.lbucket{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;margin:0;min-height:150px;padding:10px;border:2px solid var(--line);border-top-width:10px;border-radius:16px;background:var(--card);color:var(--ink);font-size:1.2rem;white-space:normal}
+.lbucket span{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}.lbucket i{font-style:normal;font-size:1rem;padding:2px 8px;border-radius:999px;background:var(--soft)}
+.lbucket.no{border-color:#dc2626;animation:lshake .35s}
+.lholes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%;max-width:560px;margin:0 auto}
+.lhole{position:relative;overflow:hidden;margin:0;min-height:88px;padding:4px;border:0;border-bottom:12px solid #78350f;border-radius:14px 14px 50% 50%;background:#a16207;color:#422006;justify-content:center;white-space:normal}
+.lhole span{display:block;padding:6px 10px;border-radius:12px;background:#fde68a;font-size:clamp(1rem,4vw,1.6rem);font-weight:700;line-height:1.5;animation:lpop .25s}
+.lhole.ok span{background:#bbf7d0}.lhole.no span{background:#fecaca}
+@keyframes lpop{from{translate:0 100%}}
+.wsgroups{display:grid;grid-template-columns:repeat(auto-fit,minmax(42mm,1fr));gap:6mm;margin-top:6mm}.wsgroups>div{border:1pt solid #000;padding:3mm}
 .lgrid{display:grid;gap:2px;margin:0 auto;width:100%;max-width:min(560px,64vh);touch-action:none;user-select:none;-webkit-user-select:none}
 .lcell{position:relative;aspect-ratio:1;display:flex;align-items:center;justify-content:center;padding:0;margin:0;min-height:0;min-width:0;border:1px solid var(--field);border-radius:4px;background:var(--card);color:var(--ink);font-size:clamp(.9rem,3.6vw,1.6rem);line-height:1;box-shadow:none;font-weight:600}
 .lcell.sel{background:var(--soft);border-color:var(--brand)}
@@ -111,7 +132,13 @@ const TYPES = {
   jigsaw: { name: "จิกซอว์", icon: "🖼️", tip: "ต่อภาพจากรูปของคุณ", f: ["ชื่อภาพ"], pic: true, min: 1 },
   guess: { name: "ทายภาพ", icon: "❓", tip: "เปิดป้ายทีละแผ่นแล้วทาย", f: ["คำตอบ"], pic: true, min: 1 },
   quiz: { name: "เลือกคำตอบ", icon: "✅", tip: "คำถามแบบตัวเลือก", f: ["คำถาม", "คำตอบที่ถูก", "ตัวลวง 1", "ตัวลวง 2", "ตัวลวง 3"], pic: true, min: 1 },
+  wheel: { name: "วงล้อสุ่ม", icon: "🎡", tip: "หมุนเลือกคำ คำถาม หรือชื่อ", f: ["คำ คำถาม หรือชื่อ"], pic: true, min: 2 },
+  boxes: { name: "เปิดกล่อง", icon: "🎁", tip: "เลือกกล่อง เปิดดูคำถามข้างใน", f: ["คำถามหรือข้อความในกล่อง", "คำตอบ (เว้นว่างได้)"], pic: true, min: 2 },
+  tf: { name: "ถูกหรือผิด", icon: "⚖️", tip: "อ่านแล้วตัดสินว่าถูกหรือผิด", f: ["ข้อความ", "เฉลย"], pic: true, min: 1 },
+  sort: { name: "จัดกลุ่ม", icon: "🧺", tip: "แยกคำลงกลุ่มให้ถูก", f: ["คำ", "ชื่อกลุ่ม"], pic: true, min: 2 },
+  mole: { name: "ตีตัวตุ่น", icon: "🔨", tip: "แตะคำที่ถูกก่อนมุดหนี", f: ["คำ", "คำใบ้ (เว้นว่างได้)"], pic: true, min: 3 },
 };
+const truth = it => !/^\s*(ผิด|ไม่|✗|✘|x|f|false|no)/i.test(it.b || "");
 const KEYS = ["a", "b", "c", "d", "e"];
 const typeOf = x => Object.hasOwn(TYPES, x.media) || window.XSlides?.is(x) ? x.media : "flash";
 /* ชุดบัตรคำเดิมมีแต่ words กับ pics */
@@ -181,8 +208,10 @@ function ready() {
     if (t === "match") return (a && (b || picValue(it))) || (b && picValue(it));
     if (t === "lines") return (a || picValue(it)) && (b || (a && picValue(it)));
     if (t === "quiz") return (a || picValue(it)) && b && (it.c || it.d || it.e || "").trim();
+    if (t === "sort") return a && b;
     return !!a;
   });
+  if (t === "sort" && new Set(list.map(it => it.b.trim())).size < 2) return [];
   return t === "cross" || t === "search" || t === "spell" ? list.filter(it => clusters(it.a).length > 1) : list;
 }
 
@@ -284,6 +313,10 @@ function renderSub() {
 function rowOf(it, i) {
   const t = TYPES[L.type];
   const fields = t.f.map((label, k) => {
+    if (L.type === "tf" && k === 1) {
+      const pickT = el("select", { onchange: () => { it.b = pickT.value; touch() } }, el("option", { value: "ถูก", textContent: "ถูก" }), el("option", { value: "ผิด", textContent: "ผิด" }));
+      pickT.value = truth(it) ? "ถูก" : "ผิด"; pickT.setAttribute("aria-label", label); pickT.dataset.k = "b"; return pickT;
+    }
     const input = el("input", { type: "text", value: it[KEYS[k]] || "", placeholder: label, maxLength: L.type === "sentence" || L.type === "quiz" ? 200 : 80, autocomplete: "off" });
     input.setAttribute("aria-label", label); input.dataset.k = KEYS[k];
     input.oninput = () => { it[KEYS[k]] = input.value; touch(); if (!k && it.p === undefined) face(); if (L.type === "cross") preview() };
@@ -766,9 +799,134 @@ function quizPlay(wrap, list) {
     w.append(...[pic(it), user("p", (it.a || "").trim(), { className: "lmsg" })].filter(Boolean), choices, msg, bar(go));
   });
 }
+/* ---------- วงล้อสุ่ม ---------- */
+const svgNode = (tag, attrs) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n };
+const HUES = ["#f87171", "#fbbf24", "#34d399", "#60a5fa", "#a78bfa", "#f472b6", "#2dd4bf", "#fb923c"];
+const faceOf = it => { const p = picValue(it); return (p && !p.startsWith("data:image/") ? p + " " : "") + (it.a || "").trim() };
+function wheelPlay(wrap, list) {
+  let left = list.slice(0, 40), turn = 0, busy = false;
+  const out = el("div", { className: "lwon" }), svg = svgNode("svg", { viewBox: "-104 -104 208 208", class: "lwheel", "aria-hidden": "true" });
+  let disc = svgNode("g", {});
+  const draw = () => {
+    const n = left.length, step = 360 / n, at = a => [Math.sin(a * Math.PI / 180) * 100, -Math.cos(a * Math.PI / 180) * 100];
+    disc = svgNode("g", { class: "ldisc" }); turn = 0;
+    left.forEach((it, i) => {
+      const [x0, y0] = at(i * step), [x1, y1] = at((i + 1) * step);
+      disc.append(n === 1 ? svgNode("circle", { r: 100, fill: HUES[0] }) : svgNode("path", { d: `M0 0L${x0} ${y0}A100 100 0 ${step > 180 ? 1 : 0} 1 ${x1} ${y1}Z`, fill: HUES[(i === n - 1 && n % HUES.length === 1 ? i + 1 : i) % HUES.length], stroke: "#fff", "stroke-width": 1 }));
+      const label = svgNode("text", { x: 92, y: 0, "text-anchor": "end", "dominant-baseline": "central", transform: `rotate(${(i + .5) * step - 90})`, "font-size": n > 20 ? 6 : n > 10 ? 8 : 11 });
+      const text = faceOf(it) || "🖼️"; label.textContent = text.length > 14 ? text.slice(0, 13) + "…" : text; label.setAttribute("data-noi18n", ""); disc.append(label);
+    });
+    svg.replaceChildren(disc, svgNode("circle", { r: 14, fill: "#fff", stroke: "#17213a", "stroke-width": 2 }), svgNode("path", { d: "M-9 -104L9 -104L0 -86Z", fill: "#17213a", stroke: "#fff", "stroke-width": 1.5 }));
+  };
+  const spin = act("spin", "หมุนวงล้อ", () => {
+    if (busy) return;
+    if (!left.length) { left = list.slice(0, 40); draw(); out.replaceChildren(); return }
+    busy = true; spin.disabled = true; out.replaceChildren();
+    const n = left.length, pick = rnd(n), step = 360 / n, calm = matchMedia("(prefers-reduced-motion: reduce)").matches, time = calm ? 60 : 3600;
+    turn = turn - turn % 360 + 360 * 5 - (pick + .15 + Math.random() * .7) * step + 360;
+    disc.style.transitionDuration = time + "ms"; disc.style.transform = `rotate(${turn}deg)`;
+    for (let i = 0; i < 16 && !calm; i++) later(() => sound([520]), Math.round(time * Math.pow(i / 17, 1.9)));
+    later(() => {
+      const it = left[pick];
+      out.replaceChildren(...[pic(it), user("p", (it.a || "").trim(), { className: "lmsg" })].filter(Boolean)); win(); busy = false; spin.disabled = false;
+      if (L.x.down) { left = left.filter((q, i) => i !== pick); if (!left.length) spin.textContent = "เริ่มรอบใหม่"; else later(() => { draw(); }, 1600) }
+    }, time + 60);
+  }, "primary");
+  draw();
+  wrap.append(svg, out, bar(spin), bar(check("ข้อที่ออกแล้วไม่ออกซ้ำ", "down", false)));
+}
+/* ---------- เปิดกล่อง ---------- */
+function boxesPlay(wrap, list) {
+  const order_ = mix(list).slice(0, 30), opened = new Set();
+  const grid = () => {
+    quit();
+    wrap.replaceChildren(el("div", { className: "lboxes" }, ...order_.map((it, i) => {
+      const b = el("button", { type: "button", className: "lbox" + (opened.has(i) ? " used" : ""), onclick: () => show(i) }, el("i", { textContent: opened.has(i) ? "📭" : "🎁" }), el("b", { textContent: i + 1 }));
+      b.setAttribute("aria-label", "กล่องที่ " + (i + 1)); return b;
+    })), bar(act("redo", "ปิดกล่องทั้งหมด", () => { opened.clear(); grid() })));
+  };
+  const show = i => {
+    const it = order_[i], answer = (it.b || "").trim(), reply = el("p", { className: "lhint" });
+    opened.add(i); sound([523, 659, 784]);
+    const peek = answer ? act("peek", "ดูคำตอบ", () => { reply.setAttribute("data-noi18n", ""); reply.textContent = answer; peek.hidden = true; good() }) : null;
+    wrap.replaceChildren(el("div", { className: "lbig lopen" }, ...[pic(it), user("span", (it.a || "").trim())].filter(Boolean)), reply, bar(...[peek, act("back", "กลับไปเลือกกล่อง", () => { grid(); if (opened.size === order_.length) win() }, "primary")].filter(Boolean)));
+  };
+  grid();
+}
+/* ---------- ถูกหรือผิด ---------- */
+function tfPlay(wrap, list) {
+  rounds(wrap, list, (w, it, scored, next) => {
+    const msg = el("p", { className: "lmsg" }), go = act("next", "ข้อต่อไป ›", next, "primary"); go.hidden = true;
+    let done = false;
+    const pickT = (say, label, name) => { const b = act(name, label, () => {
+      if (done) return; done = true; go.hidden = false;
+      if (say === truth(it)) { b.classList.add("ok"); msg.textContent = "ถูกต้อง"; scored(true); good() } else { b.classList.add("no"); msg.textContent = "ยังไม่ถูก"; bad() }
+    }, "ltile"); return b };
+    w.append(...[pic(it), user("p", (it.a || "").trim(), { className: "lmsg lbigq" })].filter(Boolean), el("div", { className: "ltf" }, pickT(true, "✓ ถูก", "yes"), pickT(false, "✗ ผิด", "no")), msg, bar(go));
+  });
+}
+/* ---------- จัดกลุ่ม ---------- */
+function sortPlay(wrap, list) {
+  const groups = [...new Set(list.map(it => it.b.trim()))].slice(0, 6), pool = list.filter(it => groups.includes(it.b.trim()));
+  let queue = mix(pool), misses = 0;
+  const placed = new Map(groups.map(g => [g, []]));
+  const show = () => {
+    const it = queue[0], msg = el("p", { className: "lmsg" });
+    const buckets = el("div", { className: "lbuckets" }, ...groups.map((g, i) => {
+      const b = el("button", { type: "button", className: "lbucket", onclick: () => {
+        if (!it) return;
+        if (it.b.trim() === g) { placed.get(g).push(it); queue.shift(); good(); show() }
+        else { misses++; bad(); msg.textContent = "ยังไม่ถูก"; b.classList.add("no"); later(() => b.classList.remove("no"), 500) }
+      } }, user("b", g), el("span", {}, ...placed.get(g).map(q => user("i", faceOf(q)))));
+      b.style.borderTopColor = HUES[i % HUES.length]; return b;
+    }));
+    if (!it) { win(); msg.textContent = "ครบแล้ว ตอบพลาด " + misses + " ครั้ง"; wrap.replaceChildren(msg, buckets, bar(act("redo", "เล่นอีกครั้ง", () => { queue = mix(pool); misses = 0; for (const v of placed.values()) v.length = 0; show() }, "primary"))) }
+    else wrap.replaceChildren(el("div", { className: "lword" }, ...[pic(it), user("b", (it.a || "").trim())].filter(Boolean)), msg, buckets);
+  };
+  show();
+}
+/* ---------- ตีตัวตุ่น ---------- */
+function molePlay(wrap, list) {
+  const words = list.filter(it => (it.a || "").trim());
+  const start = () => {
+    quit();
+    let score = 0, time = 45, target = null, last = null;
+    const ask = el("div", { className: "lword" }), info = el("p", { className: "lnote" });
+    const holes = Array.from({ length: 9 }, () => el("button", { type: "button", className: "lhole" }));
+    const tell = () => { info.textContent = "คะแนน " + score + " · เหลือ " + time + " วินาที" };
+    const aim = () => {
+      do target = words[rnd(words.length)]; while (words.length > 1 && target === last);
+      last = target;
+      const hint = (target.b || "").trim(), p = pic(target);
+      ask.replaceChildren(...(p ? [p] : []), ...(hint ? [user("b", hint)] : p ? [] : [user("b", (target.a || "").trim())]));
+    };
+    const pop = () => {
+      const shown_ = mix([target, ...mix(words.filter(w => w !== target)).slice(0, 2)]), spots = mix(holes).slice(0, shown_.length);
+      for (const h of holes) { h.replaceChildren(); h.classList.remove("up", "ok", "no"); h.onclick = null }
+      spots.forEach((h, i) => {
+        const it = shown_[i]; h.append(user("span", (it.a || "").trim())); h.classList.add("up");
+        h.onclick = () => {
+          h.onclick = null;
+          if (it === target) { score++; h.classList.add("ok"); good(); tell(); aim(); clearTimeout(timer); timer = later(cycle, 450) } else { h.classList.add("no"); bad() }
+        };
+      });
+    };
+    let timer = 0;
+    const cycle = () => { pop(); timer = later(cycle, 2600) };
+    const tick = () => {
+      time--; tell();
+      if (time > 0) return void later(tick, 1000);
+      quit(); win();
+      wrap.replaceChildren(el("p", { className: "lmsg", textContent: "หมดเวลา ได้ " + score + " คะแนน" }), bar(act("redo", "เล่นอีกครั้ง", start, "primary")));
+    };
+    wrap.replaceChildren(ask, info, el("div", { className: "lholes" }, ...holes));
+    tell(); aim(); cycle(); later(tick, 1000);
+  };
+  wrap.append(el("p", { className: "lnote", textContent: "ดูคำใบ้ด้านบน แล้วแตะคำที่ถูกก่อนมุดหนี (45 วินาที)" }), bar(act("start", "เริ่มเกม", start, "primary")));
+}
 const hintOf = it => [pic(it), (it.b || "").trim() ? user("p", it.b.trim(), { className: "lhint" }) : null].filter(Boolean);
 const PLAY = {
-  flash: flashPlay, match: matchPlay, lines: linesPlay, search: searchPlay, cross: crossPlay, jigsaw: jigsawPlay, guess: guessPlay, quiz: quizPlay,
+  flash: flashPlay, match: matchPlay, lines: linesPlay, search: searchPlay, cross: crossPlay, jigsaw: jigsawPlay, guess: guessPlay, quiz: quizPlay, wheel: wheelPlay, boxes: boxesPlay, tf: tfPlay, sort: sortPlay, mole: molePlay,
   sentence: order(tokens, it => [pic(it)].filter(Boolean)), spell: order(clusters, hintOf),
 };
 
@@ -812,6 +970,13 @@ async function sheetNodes(list, t) {
     }
   } else if (t === "guess") {
     body = list.map((it, i) => q(i, ...[sheetPic(it), el("span", { textContent: "ภาพนี้คือ ........................................" })].filter(Boolean)));
+  } else if (t === "wheel" || t === "boxes" || t === "mole") {
+    body = list.map((it, i) => q(i, ...[sheetPic(it), text("span", t === "mole" ? (it.b || "").trim() || it.a : it.a || ""), el("div", { className: "wsline" })].filter(Boolean)));
+  } else if (t === "tf") {
+    body = list.map((it, i) => q(i, ...[text("span", it.a || ""), sheetPic(it), el("span", { textContent: "  (   ) ถูก   (   ) ผิด" })].filter(Boolean)));
+  } else if (t === "sort") {
+    const groups = [...new Set(list.map(it => it.b.trim()))];
+    body = [el("div", {}, ...mix(list).map(it => text("span", faceOf(it), "wstok"))), el("div", { className: "wsgroups" }, ...groups.map(g => el("div", {}, text("b", g), ...list.filter(it => it.b.trim() === g).map(() => el("div", { className: "wsline" })))))];
   } else {
     body = list.map((it, i) => q(i, ...[text("span", it.a || ""), sheetPic(it), el("div", {}, ...mix(["b", "c", "d", "e"].map(k => (it[k] || "").trim()).filter(Boolean)).map((c, j) => el("div", {}, el("span", { textContent: "กขคง"[j] + ". " }), text("span", c))))].filter(Boolean)));
   }

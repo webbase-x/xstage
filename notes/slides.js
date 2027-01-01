@@ -41,6 +41,8 @@ css.textContent = `
 .spanel input[type=range]{width:100%}
 .spanel .spics{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}.spanel .spics button{margin:0;padding:0;aspect-ratio:1;overflow:hidden}.spanel .spics img{width:100%;height:100%;object-fit:cover}
 .sbox.locked{border-style:dashed;border-color:#b45309}
+.sactbox:has(+.sunfold) .lbody{padding-top:54px}
+@media(max-width:520px){#xdeck .xrtabs .xrtab[data-tab=insert]~.lname{display:none}#xdeck .xrtabs .xrtab[data-tab=insert]~input.iname{min-width:150px}}
 .sover{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .sbox{position:absolute;border:2px solid #2563eb;box-sizing:border-box}
 .sbox i{position:absolute;width:30px;height:30px;margin:-15px;pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;font-style:normal}
