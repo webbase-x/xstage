@@ -3059,7 +3059,9 @@
     ["↓ ล่าง","↓ Down"],
     ["จัดกึ่งกลาง","Center in frame"],
     ["ลากเพื่อเลื่อนจอ","Drag to pan the view"],
-    ["เลื่อนจอ","Pan view"]
+    ["เลื่อนจอ","Pan view"],
+    ["ซ่อนปุ่ม","Hide buttons"],
+    ["แสดงปุ่ม","Show buttons"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

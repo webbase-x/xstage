@@ -26,7 +26,7 @@ const state = (() => {
   const mine31 = p.mine31 || (p.mine ? [spread(p.mine), spread(p.mine)] : null);
   return { uni: 1, mode: "31", left: old10 ? spread(eq) : list(p.left), right: old10 ? spread(eq) : list(p.right), link: old10 || p.link !== false, mine31,
     eq, preamp: +p.preamp || 0, preset: p.preset ?? "ปกติ", mine: p.mine || null, on: p.on !== false, bass: +p.bass || 0, reverb: +p.reverb || 0, echo: +p.echo || 0,
-    balance: +p.balance || 0, comp: !!p.comp, volume: p.volume ?? 1, rate: p.rate || 1, light: p.light || "bars", theme: p.skin === 2 ? p.theme || "gold" : p.theme && p.theme !== "rainbow" ? p.theme : "gold", skin: 2, tab: p.tab || "eq" };
+    balance: +p.balance || 0, bare: !!p.bare, comp: !!p.comp, volume: p.volume ?? 1, rate: p.rate || 1, light: p.light || "bars", theme: p.skin === 2 ? p.theme || "gold" : p.theme && p.theme !== "rainbow" ? p.theme : "gold", skin: 2, tab: p.tab || "eq" };
 })();
 /* ตัวกรอง 1/3 ออกเทฟข้างกันซ้อนเสริมกัน จึงคำนวณค่าของตัวกรองให้เสียงที่ได้ตรงกับตำแหน่งปุ่ม */
 const Q31 = 4.32;
@@ -205,6 +205,14 @@ document.head.append(mk("style", { textContent: `
 .xpl button,.xpl select{font:inherit;min-height:34px;padding:4px 12px;border:1px solid #0b0c0e;border-radius:9px;background:linear-gradient(180deg,#3a3c43,#232428);color:var(--ink);box-shadow:inset 0 1px 0 #ffffff24,0 2px 4px #0007;width:auto;margin:0;cursor:pointer}
 .xpl button.xpl-fix{flex:none;color:#2a1c06;font-weight:700;background:linear-gradient(180deg,#ffe0a8,#e5a447)}
 .xpl button.xpl-fix[hidden]{display:none}
+.xpl button.xpl-tool{flex:none;width:34px;height:34px;min-width:0;padding:0;display:flex;align-items:center;justify-content:center}
+.xpl button.xpl-tool:hover:not(:disabled){background:linear-gradient(180deg,#3a3c43,#232428);border-color:#0b0c0e}
+.xpl button.xpl-mini{display:none}
+.xpl.xpl-bare button.xpl-mini{display:flex}
+.xpl.xpl-bare .xpl-transport,.xpl.xpl-bare .xpl-foot{display:none!important}
+#viewer>.xpl.xpl-full{position:fixed!important;inset:0!important;width:auto!important;height:auto!important;max-width:none!important;margin:0!important;transform:none!important;z-index:1000;border-radius:0;border:0;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.xpl.xpl-full button.xpl-list{display:none!important}
+@container (max-width:340px){.xpl .xpl-seek{gap:5px}.xpl button.xpl-tool{width:28px;height:30px}}
 .xpl button:active{box-shadow:inset 0 2px 5px #000a;transform:translateY(1px)}
 .xpl button.on,.xpl button.on:hover:not(:disabled),.xpl button[aria-selected=true]{color:var(--amber-hi);border-color:#8a622a;background:linear-gradient(180deg,#2b2418,#1b1710);box-shadow:inset 0 2px 6px #000b,inset 0 -2px 0 var(--amber),0 0 9px #f0b45a33}
 .xpl button svg{width:20px;height:20px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -255,7 +263,7 @@ document.head.append(mk("style", { textContent: `
 @container (max-width:210px){.xpl .xpl-pre{display:none}.xpl .xpl-lr{width:14px}.xpl .xpl-rack{gap:2px;padding:4px 2px}.xpl .xpl-band{font-size:.48rem;letter-spacing:-.05em}.xpl .xpl-transport{gap:2px}.xpl .xpl-transport button{width:26px;height:26px}.xpl .xpl-transport button.xpl-big{width:36px;height:36px}.xpl .xpl-transport select{width:34px}}
 @container (max-width:300px){.xpl .xpl-transport{gap:5px}.xpl .xpl-transport button{width:32px;height:32px}.xpl .xpl-transport button.xpl-big{width:44px;height:44px}.xpl .xpl-big svg{width:22px;height:22px}.xpl .xpl-transport svg{width:17px;height:17px}.xpl .xpl-transport select{width:54px;font-size:.72rem}.xpl .xpl-brand{font-size:.58rem}.xpl [role=tablist]{gap:0}.xpl [role=tablist] button{padding:3px 6px;font-size:.74rem}.xpl .xpl-info span:nth-child(3){display:none}}
 ` }));
-const ICONS = { play: "M8 5l11 7-11 7z", pause: "M8 5v14M16 5v14", back: "M11 6l-6 6 6 6M19 6l-6 6 6 6", ahead: "M13 6l6 6-6 6M5 6l6 6-6 6", repeat: "M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1", full: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" };
+const ICONS = { play: "M8 5l11 7-11 7z", pause: "M8 5v14M16 5v14", back: "M11 6l-6 6 6 6M19 6l-6 6 6 6", ahead: "M13 6l6 6-6 6M5 6l6 6-6 6", repeat: "M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1", full: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", shrink: "M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5", fold: "M6 9l6 6 6-6", unfold: "M6 15l6-6 6 6" };
 function icon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS("http://www.w3.org/2000/svg", "path");
   svg.setAttribute("viewBox", "0 0 24 24"); path.setAttribute("d", ICONS[name]); svg.append(path);
@@ -307,7 +315,11 @@ function create() {
   const face = button("", toggle, "เล่น"); face.className = "xpl-big";
   const skip = (d, name, label) => { const b = button("", () => audio.currentTime = clamp(audio.currentTime + d, 0, audio.duration || 0), label); b.append(icon(name)); return b };
   const loop = button("", () => { audio.loop = !audio.loop; loop.classList.toggle("on", audio.loop) }, "เล่นซ้ำเพลงนี้"); loop.append(icon("repeat")); loop.classList.toggle("on", audio.loop);
-  const wide = button("", () => { if (document.fullscreenElement) document.exitFullscreen(); else (stage.hidden ? rack : stage).requestFullscreen?.().catch(() => {}) }, "ไฟเต็มจอ"); wide.append(icon("full")); wide.hidden = !stage.requestFullscreen;
+  /* ซ่อน/เรียกปุ่มกลับ และขยายเครื่องเล่นเต็มจอ (ใช้ CSS เพราะ iPhone ขอเต็มจอจากหน้าเว็บไม่ได้) */
+  const tool = (kind, run) => { const b = button("", run, ""); b.className = "xpl-tool " + kind; return b };
+  const face2 = tool("xpl-mini", toggle);
+  const fold = tool("xpl-fold", () => { state.bare = !state.bare; keep(); dress() });
+  const wide = tool("xpl-wide", () => { box.classList.toggle("xpl-full"); dress() });
   const speed = mk("select", { onchange: () => { state.rate = +speed.value; apply(); mark() } }, ...[.5, .75, 1, 1.25, 1.5, 2].map(v => mk("option", { value: v, textContent: v + "×" }))); speed.value = state.rate; speed.setAttribute("aria-label", "ความเร็ว");
   /* EQ: ปุ่มที่เห็นปรับตามความกว้างจอ (10, 15, 31) แถบเสียงข้างในเป็น 31 แถบเสมอ ปุ่มใหญ่หนึ่งปุ่มจึงพาแถบรอบข้างไปด้วย */
   let cols = [], shown = 0, side = 0, detail = false;
@@ -387,21 +399,34 @@ function create() {
   const show = id => { state.tab = id; keep(); panes.forEach(([key, , pane], i) => { pane.hidden = key !== id; tabs[i].setAttribute("aria-selected", key === id) }); stage.hidden = id !== "light"; rack.hidden = id === "light"; if (box && !raf) frame() };
   const tabRow = mk("div", { className: "xpl-row" }, ...tabs); tabRow.setAttribute("role", "tablist");
   const controls = mk("div", { className: "xpl-controls" },
-    mk("div", { className: "xpl-row xpl-seek" }, now, seek, length),
-    mk("div", { className: "xpl-row xpl-transport" }, loop, skip(-10, "back", "ถอย 10 วินาที"), face, skip(10, "ahead", "ไปหน้า 10 วินาที"), speed, wide));
+    mk("div", { className: "xpl-row xpl-seek" }, face2, now, seek, length, fold, wide),
+    mk("div", { className: "xpl-row xpl-transport" }, loop, skip(-10, "back", "ถอย 10 วินาที"), face, skip(10, "ahead", "ไปหน้า 10 วินาที"), speed));
   const fix = button("ไม่มีเสียง? แตะเพื่อเปิดเสียงอีกครั้ง", revive); fix.className = "xpl-fix"; fix.hidden = true;
   box = mk("div", { className: "xpl" }, head, strip, fix, rack, stage, controls, mk("div", { className: "xpl-foot" }, tabRow, ...panes.map(p => p[2])), audio);
   /* ลากแถบปรับต้องไม่กลายเป็นการปัดเปลี่ยนเพลง (ปัดบนจอไฟยังเปลี่ยนเพลงได้) */
   for (const e of [head, strip, rack, controls, tabRow, eqPane, soundPane, lightPane]) e.addEventListener("pointerdown", ev => ev.stopPropagation());
-  ui = { fix, canvas, title, now, length, seek, face, stage, format: info[0], rack, inner, leds, meters, cols: () => cols };
-  mark(); show(state.tab); sync();
+  ui = { fix, fold, wide, mini: face2, canvas, title, now, length, seek, face, stage, format: info[0], rack, inner, leds, meters, cols: () => cols };
+  mark(); show(state.tab); dress(); sync();
   return box;
 }
+function label(b, kind, text) {
+  if (b.dataset.icon === kind) return;
+  b.dataset.icon = kind; b.replaceChildren(icon(kind)); b.title = text; b.setAttribute("aria-label", text);
+}
+function dress() {
+  const full = box.classList.contains("xpl-full");
+  box.classList.toggle("xpl-bare", !!state.bare);
+  label(ui.fold, state.bare ? "unfold" : "fold", state.bare ? "แสดงปุ่ม" : "ซ่อนปุ่ม");
+  label(ui.wide, full ? "shrink" : "full", full ? "ออกจากเต็มจอ" : "เต็มจอ");
+  if (!raf) frame();
+}
+addEventListener("keydown", e => { if (e.key === "Escape" && box?.isConnected && box.classList.contains("xpl-full")) { box.classList.remove("xpl-full"); dress() } });
 function sync() {
   if (!ui) return;
   const playing = !audio.paused;
   box.classList.toggle("playing", playing);
   if (ui.face.dataset.playing !== String(playing)) { ui.face.dataset.playing = playing; ui.face.replaceChildren(icon(playing ? "pause" : "play")); ui.face.title = playing ? "หยุดชั่วคราว" : "เล่น"; ui.face.setAttribute("aria-label", ui.face.title) }
+  label(ui.mini, playing ? "pause" : "play", playing ? "หยุดชั่วคราว" : "เล่น");
   ui.now.textContent = clock(audio.currentTime); ui.length.textContent = clock(audio.duration);
   if (document.activeElement !== ui.seek) ui.seek.value = audio.duration ? Math.round(audio.currentTime / audio.duration * 1000) : 0;
   paint(ui.seek);
@@ -410,6 +435,8 @@ for (const name of ["play", "pause", "timeupdate", "loadedmetadata", "emptied"])
 /* หน้าเครื่องเล่นของเพลง name (ใช้กล่องเดิมซ้ำ เพลงถัดไปจึงเล่นต่อได้) */
 function view(name) {
   if (!box) create();
+  /* เปิดใหม่จากหน้าอื่น เริ่มที่ขนาดปกติ */
+  if (!box.isConnected && box.classList.contains("xpl-full")) { box.classList.remove("xpl-full"); dress() }
   ui.title.textContent = name.replace(/\.[^.]+$/, "");
   const kind = /\.([a-z0-9]{2,4})$/i.exec(name); ui.format.textContent = kind ? kind[1].toUpperCase() : "";
   audio.playbackRate = audio.defaultPlaybackRate = state.rate;
