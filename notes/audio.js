@@ -413,7 +413,7 @@ async function mp3(data, rate, kbps, tags) {
 }
 const output = async (data, rate, format, kbps, tags, name) => {
   const blob = format === "wav" ? wav(data, rate) : await mp3(data, rate, kbps, tags);
-  return new File([blob], name.replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) + "." + format, { type: blob.type, lastModified: Date.now() });
+  return new File([blob], name.replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 120) + "." + format, { type: blob.type, lastModified: Date.now() });
 };
 /* ---------- สเปกตรัม ---------- */
 function fft(re, im) {
@@ -1388,7 +1388,7 @@ async function separate(two) {
     if (!stems || S !== s) return;
     const before = snapshot();
     s.tracks.forEach(x => { x.mute = true; x.solo = false });
-    const base = t.name.replace(/\.[^.]+$/, "");
+    const base = stemOrigin(t.part ? t.base : t.name);
     const made = stems.map(x => newTrack(window.T(STEM_NAMES[x.name]) + " · " + base, [newClip(x.data, 44100)], { part: window.T(STEM_NAMES[x.name]), base }));
     s.tracks = [...made, ...s.tracks]; s.sel = 0; s.range = null; s.picked.clear();
     push(before); s.saveParts.hidden = false;
@@ -1397,18 +1397,33 @@ async function separate(two) {
     return false;
   });
 }
+/* ชื่อต้นฉบับของเพลง ถอดประเภทเสียงที่ติดมาจากการแยกครั้งก่อนออก (ทั้งแบบ "กลอง_ชื่อ" และ "ชื่อ - กลอง") */
+function stemOrigin(name) {
+  const words = [...new Set([...Object.values(STEM_NAMES).flatMap(n => [n, window.T(n)]), "Vocals", "Drums", "Bass", "Other", "Music"])].join("|");
+  let base = String(name).replace(/\.[a-z0-9]{2,5}$/i, ""), before;
+  do { before = base; base = base.replace(new RegExp("^(?:" + words + ")(?:_| · )", "i"), "").replace(new RegExp(" - (?:" + words + ")$", "i"), "") } while (base !== before);
+  return base.trim() || String(name);
+}
+/* โฟลเดอร์ชื่อตามงาน อยู่ใต้โฟลเดอร์เดียวกับต้นฉบับ (ถ้าต้นฉบับอยู่ในนั้นแล้วไม่ซ้อนอีกชั้น) */
+function stemFolder(s, base) {
+  const name = base.replace(/\s+/g, " ").trim().slice(0, 80).trim();
+  if (!name) return s.folder;
+  if (typeof makeFolder === "function") makeFolder(name, s.folder === name ? "" : s.folder, "audio");
+  return name;
+}
+const stemTitle = (part, base) => part + "_" + base;
 /* บันทึกไฟล์ที่แยกได้ลงหมวดเสียงทันที และจำไว้ว่าเป็นของเพลงไหน เปิดสตูดิโอครั้งหน้าจึงยังอยู่ (ปิดสตูดิโอระหว่างบันทึกก็ทำต่อจนครบ) */
 async function keepStems(s, parts, key) {
   const made = parts.map(t => ({ part: t.part, base: t.base, name: t.name, data: t.clips[0].data })), saved = [];
   for (const [i, p] of made.entries()) {
     s.status.textContent = "กำลังบันทึกไฟล์ที่แยก " + (i + 1) + "/" + made.length;
-    const title = p.base + " - " + p.part;
+    const title = stemTitle(p.part, p.base);
     const file = await output(p.data, 44100, "mp3", 192, { title, album: p.base }, title);
-    if (await libAdd(file, s.folder)) saved.push({ fid: fileId(file), part: p.part, base: p.base, name: p.name });
+    if (await libAdd(file, stemFolder(s, p.base))) saved.push({ fid: fileId(file), part: p.part, base: p.base, name: p.name });
     s.saved = file.name;
   }
   if (key && saved.length) await stored("readwrite", st => st.put({ id: key, parts: saved }), "stems");
-  s.status.textContent = "บันทึกไฟล์ที่แยกในหมวดเสียงแล้ว " + saved.length + " ไฟล์";
+  s.status.textContent = saved.length ? window.T("บันทึกในโฟลเดอร์ “" + made[0].base.slice(0, 80) + "” แล้ว " + saved.length + " ไฟล์") : "บันทึกไฟล์ที่แยกไม่สำเร็จ";
   toast(s.status.textContent);
 }
 async function restoreStems(s, key) {
@@ -1433,9 +1448,9 @@ async function saveParts(toDevice) {
     for (const [i, t] of parts.entries()) {
       if (S !== s) return;
       s.status.textContent = "กำลังบันทึก " + (i + 1) + "/" + parts.length;
-      const title = t.base + " - " + t.part, rate = +s.rate.value, from = rateOf([t]);
+      const title = stemTitle(t.part, t.base), rate = +s.rate.value, from = rateOf([t]);
       const file = await output(await resample(mixdown([{ ...t, gain: 1 }], from), from, rate), rate, s.format.value, +s.kbps.value, { title, album: t.base }, title);
-      if (toDevice) download(file.name, file); else await libAdd(file, s.folder);
+      if (toDevice) download(file.name, file); else await libAdd(file, stemFolder(s, t.base));
       s.saved = file.name;
     }
     toast((toDevice ? "ดาวน์โหลดแล้ว " : "บันทึกในหมวดเสียงแล้ว ") + parts.length + " ไฟล์");

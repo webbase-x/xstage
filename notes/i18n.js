@@ -3061,7 +3061,10 @@
     ["ลากเพื่อเลื่อนจอ","Drag to pan the view"],
     ["เลื่อนจอ","Pan view"],
     ["ซ่อนปุ่ม","Hide buttons"],
-    ["แสดงปุ่ม","Show buttons"]
+    ["แสดงปุ่ม","Show buttons"],
+    ["บันทึกในโฟลเดอร์ “{}” แล้ว {} ไฟล์","Saved to folder “{}”: {} files"],
+    ["บันทึกไฟล์ที่แยกไม่สำเร็จ","Couldn't save the separated files"],
+    ["บานนำทาง","Navigation pane"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
