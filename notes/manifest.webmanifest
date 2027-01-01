@@ -3,6 +3,7 @@
   "short_name": "Notes",
   "lang": "th",
   "description": "X-Stage Notes — สมุดโน้ตดิจิทัลสำหรับทุกไอเดีย จด เขียน วาด บันทึกเสียง และจัดการเอกสาร รูปภาพ วิดีโอ พร้อมลิงก์เว็บในที่เดียว",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

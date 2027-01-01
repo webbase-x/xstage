@@ -171,9 +171,8 @@ document.head.append(mk("style", { textContent: `
 .xpl .xpl-grow{flex:1;height:1px;background:linear-gradient(90deg,#f0b45a55,transparent)}
 .xpl button.xpl-list{display:none;min-height:30px;padding:2px 12px;font-size:.78rem;white-space:nowrap}
 #center.multi .xpl button.xpl-list{display:inline-block}
-/* เว้นที่ให้ปุ่มเปิดบานนำทางที่มุมบน ไม่ให้บังหัวเครื่องเล่น */
-#center.deck.multi:not(.thumbs) #viewer>.xpl:not(.xpl-full) .xpl-brand{margin-left:40px}
-:root[data-hand="left"] #center.deck.multi:not(.thumbs) #viewer>.xpl:not(.xpl-full) button.xpl-list{margin-right:40px}
+/* หน้าเพลงเปิด/ปิดบานรายการด้วยปุ่ม "รายการเพลง" ปุ่ม « » จึงไม่ต้องมี */
+body:has(#viewer>.xpl) :is(#tthumbs,#tfold){display:none!important}
 /* จอแสดงผลกระจกดำ */
 .xpl .xpl-stage[hidden]{display:none}
 .xpl .xpl-stage{flex:1 0 160px;min-height:160px;position:relative;border-radius:12px;overflow:hidden;background:radial-gradient(90% 70% at 50% 100%,#1c150c,transparent),#08090b;border:1px solid #000;box-shadow:0 0 0 3px #2c2e34,0 0 0 4px #55575e,inset 0 0 22px #000,0 0 var(--glow,0px) var(--glow-color,transparent)}
@@ -205,6 +204,7 @@ document.head.append(mk("style", { textContent: `
 .xpl input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;border:1px solid #6b6d74;background:#d4d6db}
 /* ปุ่มกด */
 .xpl button,.xpl select{font:inherit;min-height:34px;padding:4px 12px;border:1px solid #0b0c0e;border-radius:9px;background:linear-gradient(180deg,#3a3c43,#232428);color:var(--ink);box-shadow:inset 0 1px 0 #ffffff24,0 2px 4px #0007;width:auto;margin:0;cursor:pointer}
+:where(.xpl) button:hover:not(:disabled){background:linear-gradient(180deg,#3a3c43,#232428);border-color:#0b0c0e}
 .xpl button.xpl-fix{flex:none;color:#2a1c06;font-weight:700;background:linear-gradient(180deg,#ffe0a8,#e5a447)}
 .xpl button.xpl-fix[hidden]{display:none}
 .xpl button.xpl-tool{flex:none;width:34px;height:34px;min-width:0;padding:0;display:flex;align-items:center;justify-content:center}

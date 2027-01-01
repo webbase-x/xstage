@@ -715,6 +715,7 @@ body.inphoto #wdrop{z-index:60}body.inphoto #ptoast{display:none}
 .pover{position:absolute;inset:0;z-index:20;background:#0c0d11;color:#fff;display:flex;flex-direction:column}#xphoto .pover button:hover{background:#ffffff24}#xphoto .pover button.primary{background:#0369a1}
 .pobar{display:flex;gap:6px;align-items:center;justify-content:center;padding:8px calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom));flex:none;flex-wrap:wrap}
 .pcompare{flex:1;display:flex;gap:4px;min-height:0;touch-action:none;cursor:grab}.pcompare figure{flex:1;margin:0;display:flex;flex-direction:column;min-width:0}.pcompare figure>div{flex:1;overflow:hidden;min-height:0}.pcompare img{width:100%;height:100%;object-fit:contain;transform-origin:center}.pcompare figcaption{display:flex;flex-direction:column;align-items:center;font-size:12px;padding:4px}
+#xphoto .pover select,.pover select{color:#fff;background:#23252d;border-color:#ffffff66;font-size:16px}#xphoto .pover select option,.pover select option{color:#111;background:#fff}
 .pshow img{flex:1;min-height:0;width:100%;object-fit:contain;opacity:0}.pshow img.in{opacity:1;transition:opacity .5s}.pshow p{margin:6px;text-align:center}
 .ptoast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);z-index:25;background:#0c4a6eee;color:#fff;padding:9px 18px;border-radius:999px;white-space:nowrap;pointer-events:none}
 #xphoto .only-narrow{display:none}
@@ -1598,11 +1599,14 @@ const player = el("video", { controls: true, playsInline: true, preload: "metada
 let wanted = false;
 const playNow = () => player.play().catch(() => {});
 const here = node => deck && node.isConnected && trail[ti]?.f?.media;
-const ended = node => { if (auto && here(node) && pi < deck.count - 1) { wanted = true; goSlide(pi + 1) } };
+const ended = node => {
+  if (!auto || !here(node)) return;
+  if (deck.count > 1) { wanted = true; goSlide((pi + 1) % deck.count) } else { node.currentTime = 0; node.play?.()?.catch(() => {}) }
+};
 player.addEventListener("ended", () => ended(player));
 window.XPlayer?.on("ended", () => ended(XPlayer.audio));
 function bar(kind, toggle, more) {
-  const loop = xsButton("loop", "ต่อเนื่อง", "เล่นต่อเนื่อง", () => { auto = !auto; try { localStorage.setItem(AUTO, auto ? "1" : "0") } catch (e) {} mark(); toast(auto ? "จบแล้วเล่นรายการถัดไป" : "จบแล้วหยุด") });
+  const loop = xsButton("loop", "ต่อเนื่อง", "เล่นต่อเนื่อง", () => { auto = !auto; try { localStorage.setItem(AUTO, auto ? "1" : "0") } catch (e) {} mark(); toast(auto ? "เล่นต่อเนื่อง จบรายการสุดท้ายแล้ววนกลับรายการแรก" : "จบแล้วหยุด") });
   const mark = () => { loop.classList.toggle("on", auto); loop.setAttribute("aria-pressed", auto) };
   mark();
   return el("div", { className: "xsbar xstool", role: "toolbar" }, window.xsTabs(kind), el("div", { className: "xrpane" },

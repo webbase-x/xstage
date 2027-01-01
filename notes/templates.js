@@ -99,7 +99,7 @@ function page(layout, colors, deco, data, font) {
 }
 
 /* ---------- ชุดหลายหน้า ---------- */
-const CATS = { pages: "หน้าเดี่ยว", style: "สไตล์", teach: "การสอน", thai: "ภาษาไทย", game: "เกมและกิจกรรม", age: "ช่วงวัย", career: "อาชีพ", business: "ธุรกิจ", research: "วิจัยและผลงาน", meet: "ประชุมและรายงาน", school: "งานโรงเรียน", notice: "ประกาศและรางวัล", general: "ทั่วไป" };
+const CATS = { pages: "หน้าเดี่ยว", style: "สไตล์", teach: "การสอน", thai: "ภาษาไทย", game: "สไลด์เกม", age: "ช่วงวัย", career: "อาชีพ", business: "ธุรกิจ", research: "วิจัยและผลงาน", meet: "ประชุมและรายงาน", school: "งานโรงเรียน", notice: "ประกาศและรางวัล", general: "ทั่วไป" };
 const cover = (t, s) => ["cover", { t, s }], agenda = (t, items) => ["agenda", { t, items }], body = (t, b) => ["content", { t, b }],
   steps = (t, items) => ["steps", { t, items }], cards = (t, items) => ["cards", { t, items }], grid = (t, items) => ["grid", { t, items }],
   two = (t, h, b, b2) => ["two", { t, h, b, b2 }], list = (t, items) => ["checklist", { t, items }], ask = (t, e) => ["question", { t, e }],

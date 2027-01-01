@@ -230,11 +230,11 @@ function typePicker() {
     grid(TYPES))));
 }
 const WEB = { name: "เว็บไซต์", icon: "🌐", tip: "เว็บสำเร็จรูป เมนู ปุ่ม และบล็อกหน้าเว็บ" };
-/* รอให้ตัวสร้างเปิดเสร็จ แล้วกดเครื่องมือบนแถบ "เพิ่ม" ให้ */
+/* รอให้ตัวสร้างเปิดเสร็จ แล้วเปิดเครื่องมือนั้นให้ */
 async function openWhenReady(fid, tool) {
-  const found = () => window.XSlides?.fid === fid && host.querySelector(".sadbar [data-add=" + tool + "]");
-  for (let i = 0; i < 60 && !found(); i++) await new Promise(r => setTimeout(r, 50));
-  found()?.click();
+  const ready = () => window.XSlides?.fid === fid && host.querySelector("#xdeck .xrpane");
+  for (let i = 0; i < 60 && !ready(); i++) await new Promise(r => setTimeout(r, 50));
+  if (ready()) XSlides.openTool(tool);
 }
 function create(id) {
   if (!picking()) return;
@@ -279,17 +279,10 @@ function render() {
   /* แถบเมนูแบบเดียวกับรูปภาพ */
   const { ribbon, tab, act, besideItem, shelf } = XSlides, fid = L.x.fid;
   const pick = (mode, icon, text, label) => { const b = act(icon, text, label, () => setMode(mode), { mode }); b.setAttribute("aria-pressed", L.mode === mode); b.classList.toggle("on", L.mode === mode); return b };
-  /* แท็บแบบเดียวกับเอกสารและสไลด์ */
-  const onTab = L.tab === "file" ? "file" : "home", tabTo = (id, label) => { const b = tab(label, onTab === id, () => { L.tab = id; render() }); b.dataset.tab = id; return b };
-  const groups = onTab === "file" ? [
-    xsGroup("ชิ้นงาน", act("manage", "จัดการ", "คลังสื่อนำเสนอ", shelf, { act: "manage" }), act("plus", "สร้างต่อ", "สร้างสื่อชิ้นต่อไป", () => window.XLesson.create(), { act: "more" })),
-    xsGroup("ส่งออก", act("print", "พิมพ์", "พิมพ์ใบงาน", worksheet, { act: "print" }), act("web", "หน้าเว็บ", "ส่งออกเป็นหน้าเว็บ (HTML)", () => { const img = { ...L.img }; XSlides.saveWeb(L.x.name, [XSlides.activityFrom({ ...L.x, items: L.items }, img)], img) }, { act: "html" }))
-  ] : [
-    xsGroup("เลื่อนดู", act("prev", "ก่อนหน้า", "สื่อชิ้นก่อนหน้า (ในคลัง)", () => besideItem(fid, -1), { nav: "prev" }), act("next", "ถัดไป", "สื่อชิ้นถัดไป (ในคลัง)", () => besideItem(fid, 1), { nav: "next" })),
-    xsGroup("กิจกรรม", pick("play", "view", "เล่น", "เล่นกิจกรรม"), pick("edit", "edit", "แก้ไข", "แก้ไขคำ รูป และตัวเลือก")),
-    xsGroup("มุมมอง", act("full", "เต็มจอ", "เต็มจอ", () => { host.classList.toggle("lfull"); render() }, { act: "full" }))
-  ];
-  /* แถบ "เพิ่ม" แบบเดียวกับตัวสร้างรวม: กดแล้วสื่อนี้กลายเป็นหน้าแรกของชิ้นงานรวม */
+  /* แท็บชุดเดียวกับตัวสร้างสไลด์ (เฉพาะที่ใช้ได้กับกิจกรรมเดี่ยว) */
+  const TABS = [["file", "ไฟล์"], ["home", "หน้าหลัก"], ["tpl", "แม่แบบ"], ["insert", "แทรก"], ["design", "ออกแบบ"]];
+  const onTab = TABS.some(([id]) => id === L.tab) ? L.tab : "home", tabTo = ([id, label]) => { const b = tab(label, onTab === id, () => { L.tab = id; render() }); b.dataset.tab = id; return b };
+  /* เลือกของจากแม่แบบหรือแทรก: สื่อนี้กลายเป็นหน้าแรกของชิ้นงานรวม */
   const grow = async tool => {
     const x = L.x;
     quit(); await XSave.wait("lesson:" + x.fid);
@@ -297,7 +290,22 @@ function render() {
     shown = ""; L = null; typer();
     openWhenReady(x.fid, tool);
   };
-  host.replaceChildren(ribbon({ tabs: [tabTo("file", "ไฟล์"), tabTo("home", "หน้าหลัก")], name, groups }), body, ...(L.mode === "edit" ? [XSlides.addBar(grow)] : []));
+  const add = (icon, text, tool, s, label = text) => act(icon, text, label, () => grow(tool), { s });
+  const groups = {
+    file: () => [
+      xsGroup("ชิ้นงาน", act("plus", "สร้างใหม่", "สร้างสื่อชิ้นต่อไป", () => window.XLesson.create(), { act: "more" }), act("open", "คลัง", "คลังสื่อนำเสนอ", shelf, { act: "shelf" }), act("edit", "เปลี่ยนชื่อ", "เปลี่ยนชื่อชิ้นงาน", () => name.click(), { act: "rename" })),
+      xsGroup("ส่งออก", act("print", "พิมพ์", "พิมพ์ใบงาน", worksheet, { act: "print" }), act("web", "หน้าเว็บ", "ส่งออกเป็นหน้าเว็บ (HTML)", () => { const img = { ...L.img }; XSlides.saveWeb(L.x.name, [XSlides.activityFrom({ ...L.x, items: L.items }, img)], img) }, { act: "html" }))
+    ],
+    home: () => [
+      xsGroup("เลื่อนดู", act("prev", "ก่อนหน้า", "สื่อชิ้นก่อนหน้า (ในคลัง)", () => besideItem(fid, -1), { nav: "prev" }), act("next", "ถัดไป", "สื่อชิ้นถัดไป (ในคลัง)", () => besideItem(fid, 1), { nav: "next" })),
+      xsGroup("กิจกรรม", pick("play", "view", "เล่น", "เล่นกิจกรรม"), pick("edit", "edit", "แก้ไข", "แก้ไขคำ รูป และตัวเลือก")),
+      xsGroup("มุมมอง", act("full", "เต็มจอ", "เต็มจอ", () => { host.classList.toggle("lfull"); render() }, { act: "full" }))
+    ],
+    tpl: () => [xsGroup("สำเร็จรูป", ...XSlides.TPL_MENU.map(([id, icon, text, label]) => add(icon, text, id, id === "game" ? "activity" : id === "web" ? "web" : id === "pages" ? "tpl" : "sets", label)))],
+    insert: () => [xsGroup("เพิ่มหน้า", ...XSlides.INSERT_MENU.map(([id, icon, text, s]) => add(icon, text, id, s)))],
+    design: () => [xsGroup("หน้าใหม่", add("bg", "พื้นหลัง", "back", "bg"))]
+  }[onTab]();
+  host.replaceChildren(ribbon({ tabs: TABS.map(tabTo), name, groups }), body);
   if (L.mode === "edit") { editor(wrap); body.scrollTop = scroll } else PLAY[L.type](wrap, ready());
 }
 
