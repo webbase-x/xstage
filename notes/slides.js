@@ -22,6 +22,25 @@ css.textContent = `
 .spage svg.sel-el{overflow:visible}
 .spage .sact{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:linear-gradient(135deg,#eef2ff,#fdf2f8);text-align:center;padding:60px}
 .spage .sact i{font-style:normal;font-size:220px;line-height:1.1}.spage .sact b{font-size:88px;line-height:1.3}.spage .sact span{font-size:52px;color:#52607a}
+.spage .sbtn{display:flex;align-items:center;justify-content:center;overflow:visible}.spage .sbtn>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.spage .sbtn>span{position:relative;display:block;width:100%;padding:0 10px;box-sizing:border-box;text-align:center;line-height:1.2;white-space:pre-wrap;overflow-wrap:break-word}
+.sshow [data-link]{cursor:pointer}
+.sshow .swait{visibility:hidden}
+.sin-fade{animation:sfade .5s}.sin-up{animation:sinup .5s}.sin-zoom{animation:sinzoom .45s}.sin-left{animation:sinleft .45s}
+.str-fade{animation:sfade .35s}.str-slide{animation:strslide .35s}.str-zoom{animation:strzoom .35s}
+@keyframes sinup{from{opacity:0;translate:0 60px}}@keyframes sinzoom{from{opacity:0;scale:.5}}@keyframes sinleft{from{opacity:0;translate:-90px 0}}@keyframes strslide{from{transform:translateX(100%)}}@keyframes strzoom{from{opacity:0;transform:scale(.82)}}
+@media(prefers-reduced-motion:reduce){.sshow [class*=sin-],.sshow [class*=str-]{animation:none}}
+.sadbar{flex:none;display:flex;justify-content:safe center;gap:2px;overflow-x:auto;padding:4px 6px calc(4px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line);scrollbar-width:none}
+.sadbar button{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;margin:0;min-width:64px;min-height:48px;padding:3px 6px;border:0;border-radius:10px;background:transparent;box-shadow:none;color:var(--ink);font-size:11px;white-space:nowrap}
+.sadbar button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sadbar button:active{background:var(--soft,#e0f1fc)}@media(hover:hover){.sadbar button:hover{background:var(--soft,#e0f1fc);color:var(--brand)}}
+@media(min-width:900px){.spanel.sdrawer{left:auto;right:0;top:auto;bottom:58px;width:380px;max-height:72%;border-radius:18px 0 0 18px;border:1px solid var(--line)}}
+.spanel h4{margin:10px 2px 6px;font-size:.85rem;color:var(--mute)}
+.spanel .ltypes{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.spanel .ltypes button{padding:10px 6px;min-height:0}.spanel .ltypes i{font-size:2rem}.spanel .ltypes small{font-size:.72rem}
+.sgrid button.sstyle{justify-content:flex-start;text-align:left;min-height:56px}
+.spanel input[type=range]{width:100%}
+.spanel .spics{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}.spanel .spics button{margin:0;padding:0;aspect-ratio:1;overflow:hidden}.spanel .spics img{width:100%;height:100%;object-fit:cover}
+.sbox.locked{border-style:dashed;border-color:#b45309}
 .sover{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .sbox{position:absolute;border:2px solid #2563eb;box-sizing:border-box}
 .sbox i{position:absolute;width:30px;height:30px;margin:-15px;pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;font-style:normal}
@@ -50,7 +69,7 @@ css.textContent = `
 .sstage:not(.flat){touch-action:pinch-zoom}
 .sshow.sview{background:var(--bg);align-items:flex-start;padding-top:12px;box-sizing:border-box}.sview .sfit{box-shadow:0 6px 24px rgba(23,33,58,.22)}
 #xdeck{flex:none;min-width:0}
-#xdeck .xrtabs .xrtab{cursor:pointer}@media (max-width:520px){#xdeck .xrtabs .lname{display:none}#xdeck .xrtabs .xrtab{flex:none;padding-left:10px;padding-right:10px}#xdeck .xrtabs .xrplay{margin-left:auto}}#xdeck .xrbtn.xcolor svg{border-bottom:4px solid var(--c);box-sizing:content-box;height:19px}
+#xdeck .xrtabs .xrtab{cursor:pointer}@media (max-width:520px){#xdeck .xrtabs .lname{display:none}#xdeck .xrtabs .xrtab{flex:none;padding-left:7px;padding-right:7px}#xdeck .xrtabs .xrplay{margin-left:auto;padding:0 10px}#xdeck .xrplay span{display:none}}#xdeck .xrbtn.xcolor svg{border-bottom:4px solid var(--c);box-sizing:content-box;height:19px}
 #xdeck .xrtabs .lname{flex:1;min-width:90px;margin:0 6px 2px;min-height:28px;padding:0 6px;border:0;background:transparent;box-shadow:none;color:#fff;font:inherit;font-size:13px;display:block;text-align:right;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #xdeck .xrtabs input.iname{flex:1;min-width:0;margin:0 6px 2px;min-height:28px}
 #xdeck .xrtabs .xrplay{position:sticky;right:0;flex:none;margin:0 0 3px;min-height:30px;padding:0 12px;border:0;border-radius:6px;background:#fff;color:#17213a;font-size:13px;font-weight:700}
@@ -124,6 +143,9 @@ const newPage = (tpl = "blank", theme = THEMES[0], deco) => ({ id: uid(), k: "d"
 
 /* ข้อมูลจากไฟล์สำรองหรือเครื่องอื่น: รับเฉพาะชนิดและค่าที่รู้จัก */
 const num = (v, d, a, b) => Number.isFinite(v) ? clamp(v, a, b) : d;
+const ANIMS = { fade: "ค่อยๆ ปรากฏ", up: "ลอยขึ้น", zoom: "ขยายเข้า", left: "เลื่อนจากซ้าย" };
+const TRANS = { fade: "จางเข้า", slide: "เลื่อนเข้า", zoom: "ซูมเข้า", none: "ไม่มี" };
+const LINK = /^(next|prev|first|last|page:[\w-]{1,40}|https?:\/\/[^\s"'<>]{1,500})$/;
 const color = (v, d) => v === "none" || /^#[0-9a-f]{3,8}$/i.test(v) ? v : d;
 const bgOf = v => /^#[0-9a-f]{3,8}$/i.test(v) || /^g:\d$/.test(v) || /^img:\w+$/.test(v) ? v : "#ffffff";
 function fix(deck) {
@@ -136,13 +158,19 @@ function fix(deck) {
     const els = (Array.isArray(p.els) ? p.els : []).slice(0, 150).filter(e => e && ["text", "img", "emoji", "shape"].includes(e.t)).map(e => {
       const out = { id: typeof e.id === "string" ? e.id.slice(0, 40) : uid(), t: e.t, x: num(e.x, 0, -W, 2 * W), y: num(e.y, 0, -H, 2 * H), w: num(e.w, 200, 4, 3 * W), h: num(e.h, 100, 4, 3 * H) };
       if (e.r) out.r = num(e.r, 0, -360, 360);
-      if (e.t === "text") Object.assign(out, { text: String(e.text || "").slice(0, 4000), size: num(e.size, 48, 8, 500), color: color(e.color, "#17213a"), align: ["left", "center", "right"].includes(e.align) ? e.align : "left", ...(e.bold ? { bold: true } : {}), ...(typeof e.ph === "string" ? { ph: e.ph.slice(0, 12) } : {}), ...(typeof e.font === "string" ? { font: e.font.replace(/["'\\;<>{}]/g, "").slice(0, 60) } : {}) });
+      if (e.op !== undefined && e.op < 100) out.op = num(e.op, 100, 5, 100);
+      if (e.flip === "h" || e.flip === "v") out.flip = e.flip;
+      if (e.lock) out.lock = true;
+      if (Object.hasOwn(ANIMS, e.anim)) out.anim = e.anim;
+      if (typeof e.link === "string" && LINK.test(e.link)) out.link = e.link;
+      if (e.t === "text") Object.assign(out, { text: String(e.text || "").slice(0, 4000), size: num(e.size, 48, 8, 500), color: color(e.color, "#17213a"), align: ["left", "center", "right"].includes(e.align) ? e.align : "left", ...(e.bold ? { bold: true } : {}), ...(e.italic ? { italic: true } : {}), ...(e.underline ? { underline: true } : {}), ...(Number.isFinite(e.lh) ? { lh: num(e.lh, 1.35, .9, 2.5) } : {}), ...(typeof e.ph === "string" ? { ph: e.ph.slice(0, 12) } : {}), ...(typeof e.font === "string" ? { font: e.font.replace(/["'\\;<>{}]/g, "").slice(0, 60) } : {}) });
       if (e.t === "img") out.p = /^img:\w+$/.test(e.p) ? e.p : "";
       if (e.t === "emoji") out.ch = String(e.ch || "⭐").slice(0, 16);
       if (e.t === "shape") Object.assign(out, { shape: Object.hasOwn(SHAPES, e.shape) ? e.shape : "rect", fill: color(e.fill, "#e0e7ff"), stroke: color(e.stroke, "none") });
+      if (e.t === "shape" && typeof e.text === "string") Object.assign(out, { text: e.text.slice(0, 400), size: num(e.size, 44, 8, 300), color: color(e.color, "#ffffff"), bold: e.bold !== false });
       return out;
     });
-    return { id, k: "d", bg: bgOf(p.bg), els };
+    return { id, k: "d", bg: bgOf(p.bg), els, ...(Object.hasOwn(TRANS, p.tr) ? { tr: p.tr } : {}) };
   });
   return { pages };
 }
@@ -174,16 +202,20 @@ function elNode(e, img) {
   let n;
   if (e.t === "text") {
     n = el("div", { className: "stext", textContent: e.text }); n.dataset.ph = ph(e.ph) || (en() ? "Text" : "ข้อความ");
-    Object.assign(n.style, { fontSize: e.size + "px", color: e.color, fontWeight: e.bold ? "700" : "400", textAlign: e.align });
+    Object.assign(n.style, { fontSize: e.size + "px", color: e.color, fontWeight: e.bold ? "700" : "400", textAlign: e.align, fontStyle: e.italic ? "italic" : "", textDecoration: e.underline ? "underline" : "", lineHeight: e.lh || "" });
     /* ชื่อกลุ่มแบบอักษรมาตรฐานต้องไม่ใส่เครื่องหมายคำพูด ไม่อย่างนั้นเบราว์เซอร์มองเป็นชื่อฟอนต์ */
     if (e.font) n.style.fontFamily = /^(serif|cursive|monospace)$/.test(e.font) ? `${e.font},'TH Sarabun New',Sarabun,sans-serif` : `"${e.font}",'TH Sarabun New',Sarabun,sans-serif`;
   } else if (e.t === "img") n = el("img", { src: picData(e.p, img), alt: "", draggable: false });
   else if (e.t === "emoji") { n = el("div", { className: "semo", textContent: e.ch }); n.style.fontSize = Math.min(e.w, e.h) * .84 + "px" }
-  else n = shapeNode(e);
-  n.classList.add("sel-el"); n.dataset.el = e.id; place(n, e); return n;
+  else if (e.text !== undefined) {
+    /* ปุ่มหรือป้าย: รูปทรงที่มีข้อความอยู่ข้างใน */
+    const label = el("span", { textContent: e.text }); Object.assign(label.style, { fontSize: e.size + "px", color: e.color, fontWeight: e.bold ? "700" : "400" });
+    n = el("div", { className: "sbtn" }, shapeNode(e), label);
+  } else n = shapeNode(e);
+  n.classList.add("sel-el"); n.dataset.el = e.id; if (e.link) n.dataset.link = e.link; if (e.op) n.style.opacity = e.op / 100; place(n, e); return n;
 }
 function place(n, e) {
-  Object.assign(n.style, { left: e.x + "px", top: e.y + "px", width: e.w + "px", height: e.t === "text" ? "auto" : e.h + "px", transform: e.r ? `rotate(${e.r}deg)` : "" });
+  Object.assign(n.style, { left: e.x + "px", top: e.y + "px", width: e.w + "px", height: e.t === "text" ? "auto" : e.h + "px", transform: (e.r ? `rotate(${e.r}deg)` : "") + (e.flip === "h" ? " scaleX(-1)" : e.flip === "v" ? " scaleY(-1)" : "") });
 }
 function pageNode(page, img, edit) {
   const box = el("div", { className: "spage" + (edit ? " edit" : "") }); box.setAttribute("data-noi18n", "");
@@ -341,7 +373,7 @@ function manageMenu(anchor) {
 const dupPage = () => change(() => { const list = D.deck.pages, copy = JSON.parse(JSON.stringify(list[D.at])); copy.id = uid(); list.splice(D.at + 1, 0, copy); D.at++ });
 const delPage = () => change(() => { const list = D.deck.pages; list.splice(D.at, 1); if (!list.length && D.x.media === "slides") list.push(newPage("blank")); D.at = clamp(D.at, 0, Math.max(0, list.length - 1)) });
 function deckBar() {
-  const play = btn("▶ นำเสนอ", () => go("show"), "xrplay"); play.dataset.mode = "show"; play.title = play.ariaLabel = "นำเสนอ";
+  const play = btn("▶", () => go("show"), "xrplay"); play.append(el("span", { textContent: "นำเสนอ", style: "margin-left:.3em" })); play.dataset.mode = "show"; play.title = play.ariaLabel = "นำเสนอ";
   return ribbon({ tabs: [], name: title(), side: [play], groups: [] });
 }
 /* แถบภาพย่อด้านซ้าย พับเก็บได้เหมือนแถบเลือกรูป */
@@ -370,7 +402,7 @@ function render() {
   if (D.fold) { D.strip = null; body.append(D.stage, unfold()) } else body.append(side(), D.stage);
   /* หน้าดู: มีลายเส้นหรือเปิดดินสออยู่ จึงวางกระดานทับ */
   if (edit || !p || !(D.writing || inked(p))) xBoard.off();
-  D.host.replaceChildren(top, body);
+  D.host.replaceChildren(top, body, ...(edit ? [addBar(openTool)] : []));
   toolbar(); strip();
   if (!p) return chooser();
   if (!edit) return viewPage(p);
@@ -403,7 +435,7 @@ function paint(width) {
   width = width || D.fit?.clientWidth; if (!width) return;
   D.k = width / W; D.page = pageNode(page(), D.img, true); D.fit = fitted(D.page, width);
   D.over = el("div", { className: "sover" }); D.fit.append(D.over);
-  D.fit.onpointerdown = down; D.fit.ondblclick = e => { const n = e.target.closest("[data-el]"); const q = n && page().els.find(v => v.id === n.dataset.el); if (q?.t === "text") startEdit(q) };
+  D.fit.onpointerdown = down; D.fit.ondblclick = e => { const n = e.target.closest("[data-el]"); const q = n && page().els.find(v => v.id === n.dataset.el); if (q?.t === "text") startEdit(q); else if (q?.t === "shape" && !q.lock) labelDialog(q) };
   const panel = D.stage.querySelector(".spanel");
   D.stage.replaceChildren(D.fit, ...(panel ? [panel] : []));
   measure(); overlay();
@@ -416,9 +448,9 @@ function overlay(guides = []) {
   if (!D.over) return;
   const e = selected(), k = D.k, out = guides.map(g => { const n = el("div", { className: "sguide" }); Object.assign(n.style, g.x !== undefined ? { left: g.x * k + "px", top: 0, width: "1px", height: "100%" } : { top: g.y * k + "px", left: 0, height: "1px", width: "100%" }); return n });
   if (e) {
-    const box = el("div", { className: "sbox" });
+    const box = el("div", { className: "sbox" + (e.lock ? " locked" : "") });
     Object.assign(box.style, { left: e.x * k + "px", top: e.y * k + "px", width: e.w * k + "px", height: e.h * k + "px", transform: e.r ? `rotate(${e.r}deg)` : "" });
-    if (!D.editing) for (const h of e.t === "text" ? ["nw", "ne", "sw", "se", "w", "e", "rot"] : ["nw", "ne", "sw", "se", ...(e.t === "shape" ? ["w", "e"] : []), "rot"]) {
+    if (!D.editing && !e.lock) for (const h of e.t === "text" ? ["nw", "ne", "sw", "se", "w", "e", "rot"] : ["nw", "ne", "sw", "se", ...(e.t === "shape" ? ["w", "e"] : []), "rot"]) {
       const i = el("i", { textContent: "" }); i.dataset.h = h;
       if (h !== "rot") Object.assign(i.style, { left: h.includes("w") ? "0" : h.includes("e") ? "100%" : "50%", top: h.includes("n") ? "0" : h.includes("s") ? "100%" : "50%" });
       box.append(i);
@@ -444,6 +476,8 @@ function down(ev) {
   const again = !handle && D.sel === hit.id;
   if (!handle) select(hit.id);
   const e = selected(); if (!e) return;
+  /* ล็อกไว้: เลือกได้ แต่ไม่เลื่อนหรือย่อขยาย */
+  if (e.lock) return;
   const box = D.fit.getBoundingClientRect(), at = p => [(p.clientX - box.left) / D.k, (p.clientY - box.top) / D.k];
   const from = at(ev), start = { ...e }, before = snap(), cx = start.x + start.w / 2, cy = start.y + start.h / 2;
   let moved = false;
@@ -488,6 +522,7 @@ function down(ev) {
     D.dragging = false;
     if (moved) { push(before); save(); overlay(); thumb(D.at) }
     else if (again && e.t === "text") startEdit(e);
+    else if (again && e.t === "shape" && e.text !== undefined) labelDialog(e);
   };
   target.addEventListener("pointermove", move); target.addEventListener("pointerup", up); target.addEventListener("pointercancel", up);
 }
@@ -524,6 +559,12 @@ function toolbar() {
   const head = bar.previousElementSibling;
   head.querySelectorAll("[data-tab]").forEach(b => b.remove());
   head.prepend(...(ctx ? [...TABS, ctx] : TABS).map(([id, label]) => { const b = tab(label, D.tab === id, () => { D.tab = id; toolbar() }); b.dataset.tab = id; return b }));
+  requestAnimationFrame(() => {
+    const now = head.querySelector(".xrtab.on"), end = head.querySelector(".xrplay");
+    if (!now || !head.isConnected) return;
+    const over = now.getBoundingClientRect().right - (end ? end.getBoundingClientRect().left : head.getBoundingClientRect().right);
+    if (over > 0) head.scrollLeft += over + 4;
+  });
   const b = (icon, text, s, run, label = text) => act(icon, text, label, run, { s });
   /* กำลังเขียนทับอยู่: คำสั่งแก้หน้าพากลับมาหน้าทำงานก่อน */
   const editing = () => { D.editId = page()?.id; if (D.mode !== "edit") { D.writing = false; D.mode = "edit"; render() } };
@@ -538,11 +579,12 @@ function toolbar() {
       xsGroup("หน้า", add, off(b("copy", "ทำสำเนา", "pagedup", () => { editing(); dupPage() }, "ทำสำเนาหน้านี้"), !p), off(b("trash", "ลบหน้า", "pagedel", () => { editing(); delPage() }, "ลบหน้านี้"), !p)),
       xsGroup("ประวัติ", off(b("undo", "เลิกทำ", "undo", () => { editing(); travel(D.undo, D.redo) }), !D.undo.length), off(b("redo", "ทำซ้ำ", "redo", () => { editing(); travel(D.redo, D.undo) }), !D.redo.length)));
   } else if (D.tab === "insert") {
+    groups.push(xsGroup("สำเร็จรูป", b("web", "เว็บไซต์", "web", () => openTool("web")), b("elements", "องค์ประกอบ", "parts", () => openTool("parts"), "องค์ประกอบและปุ่มกด")));
     groups.push(xsGroup("ข้อความ", page_("text", "ข้อความ", "text", () => addText())),
       xsGroup("ภาพและรูปทรง", page_("image", "รูปภาพ", "img", () => pickImage(addImage)), page_("sticker", "อิโมจิ", "emoji", () => xEmoji(addEmoji)), page_("shape", "รูปทรง", "shape", shapePanel)),
       xsGroup("กิจกรรม", b("game", "กิจกรรม", "activity", () => { editing(); activityPanel() })));
   } else if (D.tab === "design") {
-    groups.push(xsGroup("หน้าตา", page_("template", "แม่แบบ", "tpl", () => templatePanel()), page_("bg", "พื้นหลัง", "bg", bgPanel)));
+    groups.push(xsGroup("หน้าตา", page_("template", "แม่แบบ", "tpl", () => templatePanel()), page_("bg", "พื้นหลัง", "bg", bgPanel)), xsGroup("ขณะนำเสนอ", page_("trans", "เปลี่ยนหน้า", "trans", transPanel)));
   } else if (D.tab === "show") {
     groups.push(xsGroup("เริ่มนำเสนอ", off(b("view", "จากหน้านี้", "showcur", () => go("show")), !p), off(b("play", "ตั้งแต่ต้น", "showfirst", () => { D.at = 0; go("show") }), !p)),
       xsGroup("ขณะสอน", on(act("edit", "เขียนทับ", "เขียนทับสไลด์", () => $("#tLeft").click(), { act: "write" }), D.writing)));
@@ -552,7 +594,7 @@ function toolbar() {
       xsGroup("ส่งออก", act("print", "พิมพ์", "พิมพ์ / PDF", printDeck, { act: "print" })));
   } else if (D.tab === "act" && p?.k === "a") {
     const mode = (v, icon, label) => on(b(icon, label, v ? "try" : "fill", () => { D.try = v; editing(); render() }), !!D.try === v);
-    groups.push(xsGroup(XLesson.types[p.media].name, mode(false, "edit", "แก้ไข"), mode(true, "play", "ลองเล่น")), xsGroup("เพิ่ม", b("game", "กิจกรรม", "activity", activityPanel)));
+    groups.push(xsGroup(XLesson.types[p.media].name, mode(false, "edit", "แก้ไข"), mode(true, "play", "ลองเล่น")), xsGroup("เกม", b("replace", "เปลี่ยนแบบ", "gswap", () => { editing(); swapPanel() }, "เปลี่ยนแบบเกม")), xsGroup("เพิ่ม", b("game", "กิจกรรม", "activity", activityPanel)));
   } else if (D.tab === "format" && e) {
     const color = (text, s, value, run, label = text) => { const node = b(s === "color" ? "style" : s === "stroke" ? "shape" : "bg", text, s, run, label); node.classList.add("xcolor"); node.style.setProperty("--c", value === "none" ? "transparent" : value); return node };
     groups.push(xsGroup("ที่เลือก", b("check", "เสร็จ", "done", () => { endEdit(); select(null) })));
@@ -562,14 +604,19 @@ function toolbar() {
       groups.push(xsGroup("ข้อความ", b("edit", "แก้คำ", "edit", () => startEdit(e), "แก้ข้อความ"), color("สี", "color", e.color, () => colorPanel("สีตัวหนังสือ", e.color, v => edit(q => q.color = v)), "สีตัวหนังสือ")),
         xsGroup("แบบอักษร", b("smaller", "เล็กลง", "smaller", () => size(1 / 1.15), "ตัวเล็กลง"), b("bigger", "ใหญ่ขึ้น", "bigger", () => size(1.15), "ตัวใหญ่ขึ้น"),
           on(b("bold", "หนา", "bold", () => edit(q => q.bold = !q.bold), "ตัวหนา"), e.bold),
-          b(ALIGN[e.align][0], "จัดแนว", "align", () => edit(q => q.align = { left: "center", center: "right", right: "left" }[q.align]), ALIGN[e.align][1]), b("style", "ฟอนต์", "font", fontPanel, "แบบอักษร")));
+          on(b("italic", "เอียง", "italic", () => edit(q => q.italic = !q.italic), "ตัวเอียง"), e.italic),
+          on(b("underline", "ขีดเส้นใต้", "underline", () => edit(q => q.underline = !q.underline)), e.underline),
+          b(ALIGN[e.align][0], "จัดแนว", "align", () => edit(q => q.align = { left: "center", center: "right", right: "left" }[q.align]), ALIGN[e.align][1]),
+          b("lines", "ระยะบรรทัด", "lh", () => edit(q => q.lh = q.lh === 1.7 ? 1.1 : q.lh === 1.1 ? undefined : 1.7)), b("style", "ฟอนต์", "font", fontPanel, "แบบอักษร")));
     }
-    if (e.t === "shape") groups.push(xsGroup("รูปทรง", color("สีพื้น", "fill", e.fill, () => colorPanel("สีพื้น", e.fill, v => edit(q => q.fill = v), true)),
+    if (e.t === "shape") groups.push(xsGroup("รูปทรง", e.shape !== "line" ? b("text", "ใส่ข้อความ", "label", () => labelDialog(e), "ข้อความในรูปทรง") : null, color("สีพื้น", "fill", e.fill, () => colorPanel("สีพื้น", e.fill, v => edit(q => q.fill = v), true)),
       e.shape !== "line" ? color("สีขอบ", "stroke", e.stroke, () => colorPanel("สีขอบ", e.stroke, v => edit(q => q.stroke = v), true)) : null));
     if (e.t === "img") groups.push(xsGroup("รูปภาพ", b("full", "เต็มหน้า", "cover", () => edit(q => Object.assign(q, { x: 0, y: 0, w: W, h: H, r: 0 }))),
       b("bg", "เป็นพื้นหลัง", "asbg", () => change(() => { page().bg = e.p; page().els = page().els.filter(q => q.id !== e.id); D.sel = null }), "ตั้งเป็นพื้นหลัง"),
       b("replace", "เปลี่ยนรูป", "swap", () => pickImage(f => addImage(f, e)))));
-    groups.push(xsGroup("จัดเรียง", b("up", "ขึ้นหน้า", "up", () => order(1)), b("down", "ลงหลัง", "down", () => order(-1)), b("copy", "ทำสำเนา", "dup", duplicate), b("trash", "ลบ", "del", remove)));
+    groups.push(xsGroup("ลูกเล่น", on(b("link", "ลิงก์", "link", linkPanel, "ลิงก์เมื่อกด"), !!e.link), on(b("anim", "แอนิเมชัน", "anim", animPanel), !!e.anim), b("opacity", "โปร่งใส", "opacity", opacityPanel, "ความโปร่งใส"),
+      e.t !== "text" ? b("flip", "พลิก", "flip", () => edit(q => q.flip = q.flip === "h" ? "v" : q.flip === "v" ? undefined : "h"), "พลิกกลับด้าน") : null));
+    groups.push(xsGroup("จัดเรียง", b("place", "ตำแหน่ง", "place", placePanel, "จัดตำแหน่งบนหน้า"), on(b("lock", "ล็อก", "lock", () => edit(q => { if (q.lock) delete q.lock; else q.lock = true }), "ล็อกตำแหน่ง"), e.lock), b("up", "ขึ้นหน้า", "up", () => order(1)), b("down", "ลงหลัง", "down", () => order(-1)), b("copy", "ทำสำเนา", "dup", duplicate), b("trash", "ลบ", "del", remove)));
   }
   bar.replaceChildren(...groups);
   bar.onpointerdown = ev => { if (D.editing && ev.target.closest("button")) ev.preventDefault() };
@@ -621,7 +668,7 @@ function order(d) {
   if (i !== j) change(() => { list.splice(i, 1); list.splice(j, 0, e) });
 }
 function duplicate() { const e = selected(); if (e) add({ ...e, id: uid(), x: e.x + 30, y: e.y + 30 }) }
-function remove() { const e = selected(); if (e) change(() => { page().els = page().els.filter(q => q !== e); D.sel = null }) }
+function remove() { const e = selected(); if (e?.lock) return toast("ปลดล็อกก่อนจึงลบได้"); if (e) change(() => { page().els = page().els.filter(q => q !== e); D.sel = null }) }
 
 /* ---------- แผงตัวเลือก ---------- */
 function closePanel() { D?.host.querySelector(".spanel")?.remove() }
@@ -662,6 +709,165 @@ function bgPanel() {
   const grads = el("div", { className: "sgrid" }, ...GRADS.map((g, i) => { const b = btn("", () => { closePanel(); set("g:" + i) }, "sthumb"); b.style.background = g; b.title = b.ariaLabel = "ไล่สี " + (i + 1); b.dataset.grad = i; return b }));
   const photo = btn("🖼️ ใช้รูปจากเครื่อง", () => { closePanel(); const me = D, on = page(); pickImage(async f => { try { const pic = await store(f); if (D !== me || !D.deck.pages.includes(on)) return; const key = uid(); D.img[key] = pic.src; D.at = D.deck.pages.indexOf(on); change(() => { on.bg = "img:" + key }) } catch (e) { walert("เปิดรูปนี้ไม่ได้") } }) });
   panel("พื้นหลัง", swatches(page().bg, set), grads, el("div", { className: "lacts" }, photo));
+}
+/* ---------- แถบ "เพิ่ม": ทุกเครื่องมือสร้างรวมไว้ที่เดียว ---------- */
+const ADD = [["tpl", "template", "แม่แบบ"], ["words", "text", "ข้อความ"], ["parts", "elements", "องค์ประกอบ"], ["photo", "image", "รูปภาพ"], ["web", "web", "เว็บไซต์"], ["game", "game", "เกม"], ["back", "bg", "พื้นหลัง"]];
+function addBar(run) {
+  const bar = el("div", { className: "sadbar", role: "toolbar" }, ...ADD.map(([id, icon, label]) => { const b = btn("", () => run(id)); b.append(xsIcon(icon), el("span", { textContent: label })); b.dataset.add = id; b.title = b.ariaLabel = "เพิ่ม: " + label; return b }));
+  bar.setAttribute("aria-label", "เพิ่มลงในชิ้นงาน");
+  return bar;
+}
+function openTool(id) {
+  if (!D) return;
+  endEdit();
+  if (D.mode !== "edit") { D.editId = page()?.id; D.writing = false; D.mode = "edit"; render() }
+  const box = ({ tpl: () => templatePanel(), words: wordsPanel, parts: partsPanel, photo: photoPanel, web: webPanel, game: gamePanel, back: () => { onDesign(); bgPanel() } })[id]?.() || D.host.querySelector(".spanel");
+  box?.classList.add("sdrawer");
+}
+/* ใส่ชิ้นลงหน้าออกแบบ ถ้าอยู่หน้ากิจกรรมหรือยังไม่มีหน้า เพิ่มหน้าว่างให้ก่อน */
+function onDesign() {
+  if (page()?.k === "d") return true;
+  insert(newPage("blank"));
+  return page()?.k === "d";
+}
+const put = (...list) => { if (!onDesign()) return; change(() => { page().els.push(...list); D.sel = list[list.length - 1].id }) };
+const ink_ = () => dark(page() || { bg: "#ffffff" }) ? "#ffffff" : "#17213a";
+const label_ = (text, size, y, more) => ({ id: uid(), t: "text", x: 140, y, w: 1000, h: Math.round(size * 1.35), text, ph: "body", size, color: ink_(), align: "center", ...more });
+const button_ = (text, link, fill = "#4338ca", w = 320, h = 96) => ({ id: uid(), t: "shape", shape: "round", ...spot(w, h), fill, stroke: "none", text, size: 40, color: dark({ bg: fill }) ? "#ffffff" : "#17213a", bold: true, ...(link ? { link } : {}) });
+const sheetButton = (name, label, run, size) => { const b = btn(label, () => { closePanel(); run() }, "sstyle"); if (size) b.style.fontSize = size; b.dataset.put = name; return b };
+function wordsPanel() {
+  const words = (name, text, size, bold, y = 300) => () => { if (!onDesign()) return; add(label_(text, size, y, bold ? { bold: true } : {})) };
+  return panel("ข้อความ", el("div", { className: "sgrid" },
+    sheetButton("head", "หัวเรื่อง", words("head", "หัวเรื่อง", 96, true, 120), "1.6rem"),
+    sheetButton("sub", "หัวข้อย่อย", words("sub", "หัวข้อย่อย", 56, true, 280), "1.2rem"),
+    sheetButton("body", "ข้อความเนื้อหา", words("body", "ข้อความเนื้อหา", 40, false, 400), "1rem"),
+    sheetButton("pair", "หัวเรื่องและคำอธิบาย", () => put(label_("หัวเรื่อง", 92, 200, { bold: true }), label_("คำอธิบายสั้น ๆ", 44, 360))),
+    sheetButton("badge", "ป้ายชื่อเรื่อง", () => put({ ...button_("ชื่อเรื่อง", "", "#facc15", 640, 150), x: 320, y: 90, size: 72 })),
+    sheetButton("list", "รายการหัวข้อย่อย", () => put(label_("• ข้อที่หนึ่ง\n• ข้อที่สอง\n• ข้อที่สาม", 48, 220, { align: "left", h: 195 })))));
+}
+const STICKERS = ["⭐", "❤️", "👍", "🎉", "🏆", "✅", "❓", "💡", "📌", "📚", "✏️", "🎯", "🌈", "☀️", "🌻", "🐱", "🐘", "🚀"];
+function partsPanel() {
+  const shapes = el("div", { className: "sgrid" }, ...Object.entries(SHAPES).map(([kind, name]) => {
+    const size = kind === "line" ? [500, 30] : kind === "arrow" ? [420, 180] : kind === "bubble" ? [480, 320] : [300, 300];
+    const icon = shapeNode({ shape: kind, w: 40, h: kind === "line" || kind === "arrow" ? 24 : 40, fill: "#6366f1", stroke: "none" }); icon.setAttribute("width", 32); icon.setAttribute("height", 28);
+    const b = btn("", () => { closePanel(); put({ id: uid(), t: "shape", shape: kind, ...spot(...size), fill: kind === "line" ? "#17213a" : "#a5b4fc", stroke: "none" }) });
+    b.append(icon, el("span", { textContent: name })); b.dataset.shape = kind; return b;
+  }));
+  const press = (name, text, link, fill) => sheetButton(name, text, () => put(button_(text, link, fill)));
+  const buttons = el("div", { className: "sgrid" }, press("b-next", "ถัดไป ›", "next", "#4338ca"), press("b-prev", "‹ ย้อนกลับ", "prev", "#64748b"), press("b-start", "เริ่มเลย", "next", "#16a34a"), press("b-home", "กลับหน้าแรก", "first", "#ea580c"),
+    sheetButton("b-web", "ปุ่มเปิดเว็บไซต์", () => { const b = button_("เปิดเว็บไซต์", "", "#0284c7"); put(b); linkPanel() }));
+  const stickers = el("div", { className: "sgrid semo" }, ...STICKERS.map(ch => sheetButton("e-" + ch, ch, () => put({ id: uid(), t: "emoji", ch, ...spot(220, 220) }), "1.8rem")),
+    sheetButton("emoji", "อิโมจิทั้งหมด", () => { if (onDesign()) xEmoji(addEmoji) }));
+  return panel("องค์ประกอบ", el("h4", { textContent: "รูปทรง" }), shapes, el("h4", { textContent: "ปุ่มกด" }), buttons, el("h4", { textContent: "สติกเกอร์" }), stickers);
+}
+function photoPanel() {
+  const up = btn("⬆️ อัปโหลดรูปจากเครื่อง", () => { closePanel(); if (onDesign()) pickImage(addImage) }, "primary"); up.dataset.put = "upload";
+  const pics = Object.entries(D.img).filter(([, v]) => typeof v === "string" && v.startsWith("data:image/"));
+  const grid = el("div", { className: "spics" }, ...pics.map(([key, src]) => {
+    const b = btn("", async () => {
+      closePanel(); const im = new Image(); im.src = src; try { await im.decode() } catch (e) { return }
+      if (!D || !onDesign()) return;
+      const k = Math.min(700 / im.naturalWidth, 500 / im.naturalHeight);
+      add({ id: uid(), t: "img", p: "img:" + key, ...spot(Math.round(im.naturalWidth * k), Math.round(im.naturalHeight * k)) });
+    });
+    b.title = b.ariaLabel = "ใช้รูปนี้"; b.append(el("img", { src, alt: "" })); return b;
+  }));
+  return panel("รูปภาพ", el("div", { className: "lacts" }, up), ...(pics.length ? [el("h4", { textContent: "รูปในชิ้นงานนี้" }), grid] : [el("p", { className: "lnote", textContent: "รูปที่อัปโหลดจะอยู่ตรงนี้ ใช้ซ้ำได้" })]));
+}
+/* ---------- เว็บไซต์สำเร็จรูป ---------- */
+const colorsNow = () => tplTheme >= 0 ? THEMES[tplTheme] : THEMES[4];
+const titleOf = (p, i) => p.k === "a" ? XLesson.types[p.media].name : p.els.filter(e => e.t === "text" && e.text).sort((a, b) => b.size - a.size)[0]?.text.split("\n")[0].slice(0, 14) || "หน้า " + (i + 1);
+function makeMenu() {
+  if (D.deck.pages.filter(p => p.k === "d").length < 2) return toast("มีหน้าอย่างน้อย 2 หน้าก่อนจึงสร้างเมนูได้");
+  const pages = D.deck.pages;
+  const names = pages.slice(0, 7).map(titleOf);
+  change(() => { XTemplates.menu(pages, names, colorsNow()); D.sel = null });
+  toast("ใส่เมนูด้านบนทุกหน้าแล้ว");
+}
+function useSite(key) {
+  const made = XTemplates.site(key, uid);
+  const fresh = D.deck.pages.length <= 1 && (!page() || untouched(page()));
+  if (D.deck.pages.length + made.length - (fresh ? 1 : 0) > MAX) return walert("เพิ่มได้ไม่เกิน 80 หน้า");
+  change(() => { const at = fresh ? 0 : D.deck.pages.length; D.deck.pages.splice(at, fresh ? 1 : 0, ...made); D.at = at; D.sel = null; D.try = false });
+}
+function webPanel() {
+  const colors = colorsNow();
+  const sites = el("div", { className: "sgrid" }, ...XTemplates.SITES.map(v => sheetButton("site-" + v.key, v.icon + " " + v.name, () => useSite(v.key))));
+  const shots = [], seen = new IntersectionObserver(list => { for (const v of list) if (v.isIntersecting && v.target.clientWidth) { seen.unobserve(v.target); v.target.replaceChildren(fitted(pageNode({ k: "d", ...XTemplates.block(v.target.block, colors) }, {}), v.target.clientWidth)) } }, { rootMargin: "200px" });
+  const blocks = el("div", { className: "sgrid stpls" }, ...Object.entries(XTemplates.BLOCKS).map(([key, v]) => {
+    const shot = el("span", { className: "sshot" }); shot.block = key; shots.push(shot);
+    const b = el("button", { type: "button", className: "stpl", onclick: () => useTemplate([XTemplates.block(key, colors)]) }, shot, el("span", { className: "scap" }, el("b", { textContent: v.name })));
+    b.title = b.ariaLabel = v.name; b.dataset.block = key; return b;
+  }));
+  const nav = btn("🔗 สร้างเมนูเชื่อมทุกหน้า", () => { closePanel(); makeMenu() }); nav.dataset.put = "menu";
+  const box = panel("เว็บไซต์", el("h4", { textContent: "เว็บไซต์สำเร็จรูปทั้งชุด" }), sites, el("h4", { textContent: "บล็อกหน้าเว็บ" }), blocks, el("div", { className: "lacts" }, nav));
+  for (const shot of shots) seen.observe(shot);
+  return box;
+}
+/* ---------- เกมสำเร็จรูป ---------- */
+let wordSet = "";
+const game = (media, key) => ({ id: uid(), k: "a", media, items: key ? XTemplates.gameItems(media, key) : Array.from({ length: XLesson.types[media].min }, () => ({ a: "" })) });
+function gamePanel() {
+  const chips = el("div", { className: "srow" }), grid = el("div", { className: "ltypes" }, ...Object.entries(XLesson.types).map(([id, t]) => {
+    const b = el("button", { type: "button", onclick: () => { closePanel(); const p = game(id, wordSet); insert(p); if (wordSet) { D.try = true; render() } } }, el("i", { textContent: t.icon }), el("b", { textContent: t.name }), el("small", { textContent: t.tip }));
+    b.dataset.activity = id; return b;
+  }));
+  for (const [key, name] of [["", "ใส่คำเอง"], ...Object.entries(XTemplates.WORDS).map(([k, v]) => [k, v.name])]) {
+    const b = btn(name, () => { wordSet = key; for (const c of chips.children) c.setAttribute("aria-pressed", c === b) }); b.dataset.words = key || "own"; b.setAttribute("aria-pressed", wordSet === key); chips.append(b);
+  }
+  return panel("เกมสำเร็จรูป", el("h4", { textContent: "ชุดคำเริ่มต้น" }), chips, el("h4", { textContent: "แบบเกม" }), grid, ...madeList());
+}
+/* เปลี่ยนแบบเกมโดยใช้คำชุดเดิม */
+function swapPanel() {
+  const p = page(); if (p?.k !== "a") return;
+  panel("เปลี่ยนแบบเกม", el("p", { className: "lnote", textContent: "ใช้คำและรูปชุดเดิม ช่องที่แบบใหม่ต้องการเพิ่มเติมกรอกต่อได้" }), el("div", { className: "ltypes" }, ...Object.entries(XLesson.types).filter(([id]) => id !== p.media).map(([id, t]) => {
+    const b = el("button", { type: "button", onclick: () => { closePanel(); change(() => { p.media = id; while (p.items.length < t.min) p.items.push({ a: "" }) }) } }, el("i", { textContent: t.icon }), el("b", { textContent: t.name }));
+    b.dataset.swap = id; return b;
+  })));
+}
+/* ---------- คุณสมบัติของชิ้นที่เลือก ---------- */
+function choices(title, list, now, go) {
+  return panel(title, el("div", { className: "sgrid" }, ...list.map(([value, label, own]) => { const b = btn(label, () => { closePanel(); go(value) }); b.dataset.v = value; b.setAttribute("aria-pressed", value === now); if (own) b.setAttribute("data-noi18n", ""); return b })));
+}
+function linkPanel() {
+  const e = selected(); if (!e) return;
+  const set = v => edit(q => { if (v && LINK.test(v)) q.link = v; else delete q.link });
+  const url = el("input", { type: "url", placeholder: "https://…", value: /^http/.test(e.link || "") ? e.link : "" }); url.setAttribute("aria-label", "ที่อยู่เว็บไซต์");
+  const ok = btn("ใช้ลิงก์นี้", () => { let v = url.value.trim(); if (v && !/^https?:\/\//i.test(v)) v = "https://" + v; if (v && !LINK.test(v)) return toast("ที่อยู่เว็บไซต์ไม่ถูกต้อง"); closePanel(); set(v) }, "primary"); ok.dataset.put = "url";
+  const box = choices("ลิงก์เมื่อกด", [["", "ไม่มีลิงก์"], ["next", "หน้าถัดไป"], ["prev", "หน้าก่อนหน้า"], ["first", "หน้าแรก"], ["last", "หน้าสุดท้าย"]], e.link || "", set);
+  box.lastChild.append(el("h4", { textContent: "ไปยังหน้า" }), el("div", { className: "sgrid" }, ...D.deck.pages.map((p, i) => { const b = btn((i + 1) + ". " + titleOf(p, i), () => { closePanel(); set("page:" + p.id) }); b.setAttribute("data-noi18n", ""); b.dataset.v = "page:" + p.id; b.setAttribute("aria-pressed", e.link === "page:" + p.id); return b })),
+    el("h4", { textContent: "เว็บไซต์ภายนอก" }), el("div", { className: "lacts" }, url, ok));
+}
+function animPanel() {
+  const e = selected(); if (!e) return;
+  choices("แอนิเมชันตอนนำเสนอ", [["", "ไม่มี"], ...Object.entries(ANIMS)], e.anim || "", v => edit(q => { if (v) q.anim = v; else delete q.anim }));
+}
+function transPanel() {
+  const p = page(); if (p?.k !== "d") return;
+  const box = choices("เปลี่ยนหน้าแบบ", Object.entries(TRANS), p.tr || "fade", v => change(() => { page().tr = v }));
+  const all = btn("ใช้แบบของหน้านี้กับทุกหน้า", () => { closePanel(); change(() => { for (const q of D.deck.pages) if (q.k === "d") q.tr = page().tr || "fade" }) }); all.dataset.put = "all";
+  box.lastChild.append(el("div", { className: "lacts" }, all));
+}
+function opacityPanel() {
+  const e = selected(); if (!e) return;
+  const range = el("input", { type: "range", min: 10, max: 100, step: 5, value: e.op || 100 }); range.setAttribute("aria-label", "ความทึบ");
+  const out = el("b", { textContent: (e.op || 100) + "%" });
+  range.oninput = () => { out.textContent = range.value + "%"; const n = D.page?.querySelector(`[data-el="${e.id}"]`); if (n) n.style.opacity = range.value / 100 };
+  range.onchange = () => { const v = +range.value; edit(q => { if (v < 100) q.op = v; else delete q.op }) };
+  panel("ความโปร่งใส", out, range);
+}
+function placePanel() {
+  const e = selected(); if (!e) return;
+  choices("จัดตำแหน่งบนหน้า", [["l", "ชิดซ้าย"], ["c", "กึ่งกลางแนวนอน"], ["r", "ชิดขวา"], ["t", "ชิดบน"], ["m", "กึ่งกลางแนวตั้ง"], ["b", "ชิดล่าง"], ["f", "เต็มความกว้าง"]], "", v => edit(q => {
+    if (q.lock) return;
+    if (v === "l") q.x = 0; else if (v === "c") q.x = Math.round((W - q.w) / 2); else if (v === "r") q.x = W - q.w; else if (v === "t") q.y = 0; else if (v === "m") q.y = Math.round((H - q.h) / 2); else if (v === "b") q.y = H - q.h; else { q.x = 0; q.w = W }
+  }));
+}
+function labelDialog(e) {
+  endEdit();
+  wform("ข้อความในรูปทรง", [["text", "ข้อความ", e.text || ""], ["size", "ขนาดตัวอักษร", String(e.size || 44), [24, 32, 40, 44, 56, 72, 96, 128].map(n => [String(n), String(n)]).concat([24, 32, 40, 44, 56, 72, 96, 128].includes(e.size || 44) ? [] : [[String(e.size), String(e.size)]])],
+    ["color", "สีตัวอักษร", e.color || "#ffffff", [["#ffffff", "ขาว"], ["#17213a", "ดำน้ำเงิน"], ["#facc15", "เหลือง"], ["#dc2626", "แดง"], ["#4338ca", "คราม"]].concat(["#ffffff", "#17213a", "#facc15", "#dc2626", "#4338ca", undefined].includes(e.color) ? [] : [[e.color, "สีเดิม"]])]],
+  [["ยกเลิก"], ["ตกลง", v => { if (!D) return; D.sel = e.id; edit(q => { if (v.text) Object.assign(q, { text: v.text.slice(0, 400), size: +v.size, color: v.color, bold: true }); else { delete q.text; delete q.size; delete q.color; delete q.bold } }) }, true]]);
 }
 /* หน้าที่ยังมีแต่โครงแม่แบบ (ไม่ได้พิมพ์หรือใส่รูป) ใช้แม่แบบใหม่แทนได้เลย */
 const untouched = p => p && p.k === "d" && p.els.every(e => e.t === "shape" || e.t === "emoji" && e.ch === "🤔" || e.t === "text" && !e.text);
@@ -747,14 +953,8 @@ function madeList() {
   return [el("p", { className: "lnote", textContent: "หรือใช้สื่อที่สร้างไว้แล้ว (คัดลอกเข้ามา ต้นฉบับไม่เปลี่ยน)" }), el("div", { className: "sgrid" }, ...made.slice(0, 60).map(x => {
     const b = btn(x.name, async () => {
       closePanel(); const me = D, rec = await docGet(x.fid).catch(() => null); if (D !== me) return;
-      const media = XLesson.typeOf(x);
       Object.assign(D.img, rec?.pages?.[0]?.lesson?.img);
-      const items = XLesson.itemsOf(x).map(it => {
-        const v = { ...it }, old = x.pics && Object.hasOwn(x.pics, v.a) ? String(x.pics[v.a]) : "";
-        if (v.p === undefined && old) { if (old.startsWith("data:image/")) { const key = uid(); D.img[key] = old; v.p = "img:" + key } else v.p = old }
-        return v;
-      });
-      insert({ id: uid(), k: "a", media, items, ...Object.fromEntries(["sec", "n", "seed", "emo", "fx", "down", "diag"].filter(k => x[k] !== undefined).map(k => [k, x[k]])) });
+      insert(activityFrom(x, D.img));
     }); b.setAttribute("data-noi18n", ""); b.dataset.made = x.fid; return b;
   }))];
 }
@@ -824,9 +1024,25 @@ function pageMenu(anchor) {
 }
 
 /* ---------- นำเสนอ ---------- */
+const animated = p => p?.k === "d" ? p.els.filter(e => e.anim) : [];
 function step(d) {
+  /* กำลังนำเสนอและยังมีชิ้นที่รอปรากฏ: แสดงชิ้นถัดไปก่อนเปลี่ยนหน้า */
+  if (D.mode === "show" && d > 0) {
+    const list = animated(page());
+    if (D.build < list.length) {
+      const e = list[D.build++], n = D.host.querySelector(`.sshow [data-el="${e.id}"]`); if (n) n.classList.remove("swait"), n.classList.add("sin-" + e.anim);
+      const next = D.host.querySelector('.snav [data-s=next]'); if (next) next.disabled = D.at === D.deck.pages.length - 1 && D.build >= list.length;
+      return;
+    }
+  }
   const n = clamp(D.at + d, 0, D.deck.pages.length - 1);
-  if (n !== D.at) { D.at = n; render() }
+  if (n !== D.at) { D.back = d < 0; D.at = n; render() }
+}
+/* กดปุ่มหรือชิ้นที่ใส่ลิงก์ไว้ตอนนำเสนอ */
+function follow(link) {
+  const list = D.deck.pages, to = link === "next" ? D.at + 1 : link === "prev" ? D.at - 1 : link === "first" ? 0 : link === "last" ? list.length - 1 : link.startsWith("page:") ? list.findIndex(p => p.id === link.slice(5)) : null;
+  if (to === null) return void window.open(link, "_blank", "noopener");
+  if (to >= 0 && to < list.length && to !== D.at) { D.back = false; D.at = to; render() }
 }
 /* ---------- หน้าดูและนำเสนอ ----------
    เปิดดินสอ (หน้าดู) หรือกด "✎ เขียน" (นำเสนอ) แล้วใช้แถบเครื่องมือหลักและกระดานของสมุดบันทึก (xBoard) ลายเส้นเก็บแยกตามสไลด์ระหว่างที่เปิดชิ้นงานนี้ */
@@ -853,7 +1069,12 @@ function screen(p, wrap, stage, tapTurns) {
   }
   const fitShow = () => {
     const pad = tapTurns ? 0 : 24, w = stage.clientWidth - pad, h = stage.clientHeight - pad; if (w <= 0 || h <= 0) return;
-    const box = fitted(pageNode(p, D.img), Math.floor(Math.min(w, h * W / H))); if (tapTurns) box.classList.add("sfade"); stage.replaceChildren(box); sync();
+    const node = pageNode(p, D.img), box = fitted(node, Math.floor(Math.min(w, h * W / H)));
+    if (tapTurns) {
+      animated(p).forEach((e, i) => { if (i >= D.build) node.querySelector(`[data-el="${e.id}"]`)?.classList.add("swait") });
+      if (D.turned !== p.id) { D.turned = p.id; box.classList.add("str-" + (p.tr || "fade")) }
+    }
+    stage.replaceChildren(box); sync();
   };
   D.resize = new ResizeObserver(fitShow); D.resize.observe(stage);
   let from = null;
@@ -861,6 +1082,8 @@ function screen(p, wrap, stage, tapTurns) {
   stage.onpointerup = e => {
     if (!from) return;
     const dx = e.clientX - from[0], dy = e.clientY - from[1], r = stage.getBoundingClientRect(); from = null;
+    const linked = Math.hypot(dx, dy) < 12 && e.target.closest?.("[data-link]");
+    if (linked) return follow(linked.dataset.link);
     if (swiped(dx, dy)) step(dx < 0 ? 1 : -1);
     /* หน้าดู: ปัดขึ้นลงได้เหมือนดูรูป */
     else if (!tapTurns && Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx) * 1.5) step(dy < 0 ? 1 : -1);
@@ -877,12 +1100,14 @@ function show() {
   D.host.classList.toggle("lfull", !D.writing);
   document.body.classList.add("xshow");
   const p = page(), stage = el("div", { className: "sshow" }), wrap = el("div", { className: "swrap" }, stage);
-  const exit = () => { D.mode = D.from || "view"; D.writing = false; render() };
+  const exit = () => { D.mode = D.from || "view"; D.writing = false; D.built = D.turned = null; render() };
   const prev = btn("‹", () => step(-1)), next = btn("›", () => step(1)), out = btn("✕ ออก", exit);
   const write = btn("✎ เขียน", () => { D.writing = !D.writing; render() });
   prev.title = prev.ariaLabel = "หน้าก่อน"; next.title = next.ariaLabel = "หน้าถัดไป"; prev.dataset.s = "prev"; next.dataset.s = "next"; out.dataset.s = "exit";
   write.dataset.s = "write"; write.setAttribute("aria-pressed", !!D.writing);
-  prev.disabled = D.at === 0; next.disabled = D.at === D.deck.pages.length - 1;
+  /* เข้าหน้าใหม่: ชิ้นที่มีแอนิเมชันเริ่มซ่อนใหม่ ย้อนกลับมาให้เห็นครบ */
+  if (D.built !== p?.id) { D.built = p?.id; D.build = D.back ? animated(p).length : 0; D.back = false }
+  prev.disabled = D.at === 0; next.disabled = D.at === D.deck.pages.length - 1 && D.build >= animated(p).length;
   D.host.replaceChildren(wrap, el("div", { className: "snav" }, prev, el("span", { textContent: `${D.at + 1} / ${D.deck.pages.length}` }), next, write, out));
   if (!p) return exit();
   screen(p, wrap, stage, true);
@@ -918,7 +1143,7 @@ function bind() {
     else if (cmd && k === "y") { done(); travel(D.redo, D.undo) }
     else if (cmd && k === "d" && sel) { done(); duplicate() }
     else if (sel && (e.key === "Delete" || e.key === "Backspace")) { done(); remove() }
-    else if (sel && e.key.startsWith("Arrow")) { done(); const n = e.shiftKey ? 20 : 2; edit(q => { q.x += e.key === "ArrowRight" ? n : e.key === "ArrowLeft" ? -n : 0; q.y += e.key === "ArrowDown" ? n : e.key === "ArrowUp" ? -n : 0 }) }
+    else if (sel && !sel.lock && e.key.startsWith("Arrow")) { done(); const n = e.shiftKey ? 20 : 2; edit(q => { q.x += e.key === "ArrowRight" ? n : e.key === "ArrowLeft" ? -n : 0; q.y += e.key === "ArrowDown" ? n : e.key === "ArrowUp" ? -n : 0 }) }
     else if (sel && e.key === "Escape") { done(); select(null) }
   }, true);
   on(window, "paste", e => {
@@ -971,17 +1196,42 @@ function cover(c, x) {
     c.xpage = pageNode(first, lesson.img || {}); c.querySelector(":scope>b")?.remove(); watch.observe(c);
   }).catch(() => {});
 }
+/* หน้ากิจกรรมจากสื่อเดี่ยว: อิโมจิแบบเดิม (x.pics) ย้ายมาอยู่กับข้อ */
+function activityFrom(x, img) {
+  const items = XLesson.itemsOf(x).map(it => {
+    const v = { ...it }, old = x.pics && Object.hasOwn(x.pics, v.a) ? String(x.pics[v.a]) : "";
+    if (v.p === undefined && old) { if (old.startsWith("data:image/")) { const key = uid(); img[key] = old; v.p = "img:" + key } else v.p = old }
+    return v;
+  });
+  const media = XLesson.typeOf(x);
+  while (items.length < XLesson.types[media].min) items.push({ a: "" });
+  return { id: uid(), k: "a", media, items, ...Object.fromEntries(["sec", "n", "seed", "emo", "fx", "down", "diag"].filter(k => x[k] !== undefined).map(k => [k, x[k]])) };
+}
+async function upgrade(x, tool) {
+  const rec = await docGet(x.fid);
+  const img = { ...rec?.pages?.[0]?.lesson?.img }, first = activityFrom(x, img);
+  const y = lib(x.fid); if (!y) return false;
+  Object.assign(y, { media: "mixed", items: [], count: 1, t: Date.now(), rev: Date.now() });
+  delete y.pics;
+  await docPut(y.fid, { s: [], lesson: { img, deck: { pages: [first] } }, rev: y.rev });
+  navKeep(); changed();
+  return true;
+}
 async function merge(items, add) {
   const img = {}, pages = [];
   for (const x of items) {
     const rec = await docGet(x.fid).catch(() => null), lesson = rec?.pages?.[0]?.lesson;
     Object.assign(img, lesson?.img);
-    if (lesson?.deck) pages.push(...fix(lesson.deck).pages.map(p => ({ ...p, id: uid() })));
+    if (lesson?.deck) {
+      const ids = new Map(), made = fix(lesson.deck).pages.map(p => { const id = uid(); ids.set(p.id, id); return { ...p, id } });
+      for (const p of made) for (const e of p.els || []) if (e.link?.startsWith("page:")) e.link = "page:" + ids.get(e.link.slice(5));
+      pages.push(...made);
+    }
   }
   const x = add("cards", { media: items[0].media, items: [], count: Math.min(80, pages.length), words: items.flatMap(q => q.words || []).slice(0, 200), rev: Date.now() });
   await docPut(x.fid, { s: [], lesson: { img, deck: { pages: pages.slice(0, 80) } }, rev: x.rev });
   return x;
 }
 
-return { DECKS, is: x => Object.hasOwn(DECKS, x?.media), open, close, reload, step, blankPage, ribbon, tab, act, besideItem, shelf, fix, cover, merge, get fid() { return D?.fid || null } };
+return { DECKS, addBar, upgrade, is: x => Object.hasOwn(DECKS, x?.media), open, close, reload, step, blankPage, ribbon, tab, act, besideItem, shelf, fix, cover, merge, get fid() { return D?.fid || null } };
 })();

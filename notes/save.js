@@ -74,7 +74,7 @@ async function run(key, write, { announce = false } = {}) {
 }
 function retryAll() { for (const [key, write] of [...failed]) run(key, write, { announce: true }) }
 addEventListener("beforeunload", e => { if (failed.size) { e.preventDefault(); e.returnValue = "" } });
-window.XSave = { attempt, run, retryAll, show, get failed() { return failed.size } };
+window.XSave = { attempt, run, retryAll, show, wait: key => queue.get(key) || Promise.resolve(), get failed() { return failed.size } };
 
 /* ---------- สมุดรายวันเสียงอัด ---------- */
 let dbp = null;

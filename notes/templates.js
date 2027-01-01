@@ -177,5 +177,60 @@ const SETS = [
 ];
 const pagesOf = (set, colors, deco) => set.pages.map(([layout, data]) => page(layout, colors || THEMES[set.theme].colors, deco || set.deco, data, set.font));
 
-window.XTemplates = { THEMES, LAYOUTS, DECOS, CATS, SETS, page, pagesOf };
+/* ---------- บล็อกหน้าเว็บสำเร็จรูป: หนึ่งบล็อกคือหนึ่งส่วนของเว็บ ---------- */
+const Btn = (label, x, y, w, h, fill, color, link, more) => ({ id: id(), t: "shape", shape: "round", x, y, w, h, fill, stroke: "none", text: label, size: Math.min(40, Math.round(h * .46)), color, bold: true, ...(link ? { link } : {}), ...more });
+const BLOCKS = {
+  hero: { name: "ส่วนหัวหน้าแรก", make: c => [S("ellipse", 880, 60, 520, 520, c.soft), T("title", 90, 210, 780, 104, c.ink, "ชื่อเว็บไซต์ของฉัน", strong), T("sub", 90, 370, 760, 46, c.ink, "คำอธิบายสั้น ๆ ว่าเว็บนี้มีอะไร"), Btn("เริ่มเลย", 90, 490, 300, 96, c.ac, c.bg, "next"), E("🌟", 990, 180, 260)] },
+  about: { name: "เกี่ยวกับเรา", make: c => [S("round", 70, 110, 520, 500, c.soft), E("🏫", 180, 210, 300), T("title", 650, 150, 560, 72, c.ink, "เกี่ยวกับเรา", strong), S("round", 654, 262, 120, 12, c.ac), T("body", 650, 310, 560, 38, c.ink, "เล่าความเป็นมา เป้าหมาย\nและสิ่งที่ทำอยู่ในย่อหน้านี้\nแตะเพื่อแก้ข้อความได้เลย")] },
+  features: { name: "จุดเด่นสามช่อง", make: c => [T("title", 90, 70, 1100, 72, c.ink, "จุดเด่นของเรา", head), ...[["📚", "เรียนรู้"], ["🎮", "เล่นเกม"], ["🏆", "สะสมคะแนน"]].flatMap(([ch, name], i) => { const x = 70 + i * 390; return [S("round", x, 200, 360, 420, c.soft), E(ch, x + 110, 235, 140), T("sub", x + 16, 405, 328, 46, c.ink, name, head), T("body", x + 16, 475, 328, 32, c.ink, "รายละเอียดสั้น ๆ", mid), Btn("ดูต่อ", x + 100, 535, 160, 62, c.ac, c.bg, "next")] })] },
+  gallery: { name: "แกลเลอรีภาพ", make: c => [T("title", 90, 40, 1100, 68, c.ink, "ภาพกิจกรรม", head), ...[["🌳", 0, 0], ["🎨", 1, 0], ["⚽", 2, 0], ["🎵", 0, 1], ["🔬", 1, 1], ["🍱", 2, 1]].flatMap(([ch, i, j]) => { const x = 70 + i * 390, y = 160 + j * 265; return [S("round", x, y, 360, 240, c.soft), E(ch, x + 110, y + 50, 140)] })] },
+  faq: { name: "คำถามที่พบบ่อย", make: c => [T("title", 90, 50, 1100, 72, c.ink, "คำถามที่พบบ่อย", head), ...[["เรียนเมื่อไร", "ทุกวันจันทร์ถึงศุกร์"], ["ต้องเตรียมอะไร", "สมุด ดินสอ และความตั้งใจ"], ["ติดต่อครูได้ทางไหน", "ดูที่หน้าติดต่อเรา"]].flatMap(([q, a], i) => { const y = 170 + i * 175; return [S("round", 90, y, 1100, 150, c.soft), T("sub", 130, y + 18, 1020, 40, c.ac, q, strong), T("body", 130, y + 84, 1020, 34, c.ink, a)] })] },
+  prices: { name: "ตารางแพ็กเกจหรือระดับ", make: c => [T("title", 90, 50, 1100, 68, c.ink, "เลือกระดับของคุณ", head), ...["เริ่มต้น", "ปานกลาง", "ท้าทาย"].flatMap((name, i) => { const x = 70 + i * 390; return [S("round", x, 180, 360, 470, i === 1 ? c.ac : c.soft), T("sub", x + 16, 210, 328, 48, i === 1 ? c.bg : c.ink, name, head), T("word", x + 16, 300, 328, 110, i === 1 ? c.bg : c.ac, "★".repeat(i + 1), head), T("body", x + 16, 450, 328, 32, i === 1 ? c.bg : c.ink, "สิ่งที่ได้เรียนรู้", mid), Btn("เลือก", x + 80, 540, 200, 70, i === 1 ? c.bg : c.ac, i === 1 ? c.ac : c.bg, "next")] })] },
+  contact: { name: "ติดต่อเรา", make: c => [S("rect", 0, 0, 1280, 250, c.ac), T("title", 90, 75, 1100, 88, c.bg, "ติดต่อเรา", head), ...[["📍", "ที่อยู่ของโรงเรียนหรือหน่วยงาน"], ["📞", "หมายเลขโทรศัพท์"], ["✉️", "อีเมลหรือช่องทางติดต่อ"]].flatMap(([ch, text], i) => { const y = 300 + i * 100; return [E(ch, 240, y, 70), T("body", 340, y + 8, 780, 40, c.ink, text)] }), Btn("กลับหน้าแรก", 490, 610, 300, 78, c.ac, c.bg, "first")] },
+  footer: { name: "ส่วนท้าย", make: c => [S("rect", 0, 460, 1280, 260, c.ink), T("title", 90, 180, 1100, 80, c.ink, "ขอบคุณที่แวะมา", head), Btn("กลับหน้าแรก", 490, 300, 300, 84, c.ac, c.bg, "first"), T("body", 90, 550, 1100, 34, c.bg, "© ชื่อเว็บไซต์ของฉัน", mid)] },
+};
+const block = (key, colors) => { const c = { bg: colors[0], ink: colors[1], ac: colors[2], soft: colors[3] }; return { bg: c.bg, els: BLOCKS[key].make(c) } };
+/* เว็บไซต์ทั้งชุด: หลายบล็อกพร้อมเมนูเชื่อมถึงกัน */
+const SITES = [
+  { key: "class", name: "เว็บห้องเรียน", icon: "🏫", theme: 4, pages: [["hero", "หน้าแรก"], ["features", "กิจกรรม"], ["gallery", "ภาพ"], ["faq", "ถามตอบ"], ["contact", "ติดต่อ"]] },
+  { key: "work", name: "แฟ้มผลงาน", icon: "🗂️", theme: 6, pages: [["hero", "หน้าแรก"], ["about", "ประวัติ"], ["gallery", "ผลงาน"], ["contact", "ติดต่อ"]] },
+  { key: "course", name: "บทเรียนออนไลน์", icon: "📚", theme: 2, pages: [["hero", "หน้าแรก"], ["prices", "เลือกบท"], ["features", "บทเรียน"], ["faq", "ถามตอบ"], ["footer", "จบ"]] },
+  { key: "event", name: "ประชาสัมพันธ์งาน", icon: "📣", theme: 1, pages: [["hero", "หน้าแรก"], ["about", "รายละเอียด"], ["gallery", "บรรยากาศ"], ["contact", "ติดต่อ"]] },
+];
+/* เมนูบนสุดของทุกหน้า: รหัสขึ้นต้น nv จึงสร้างใหม่ทับของเดิมได้ */
+function menu(pages, names, colors) {
+  const [bg, ink, ac] = colors, list = pages.slice(0, 7), w = Math.min(180, Math.floor(1240 / list.length) - 10);
+  pages.forEach((p, at) => {
+    if (p.k !== "d") return;
+    const kept = p.els.filter(e => !e.id.startsWith("nv"));
+    const items = list.map((q, i) => ({ ...Btn(names[i], 1260 - (list.length - i) * (w + 10), 14, w, 56, q === p ? ac : bg, q === p ? bg : ink, "page:" + q.id), id: "nv" + at + "-" + i }));
+    p.els = [...kept, ...items];
+  });
+}
+function site(key, newId) {
+  const set = SITES.find(v => v.key === key), colors = THEMES[set.theme].colors;
+  const pages = set.pages.map(([name]) => ({ id: newId(), k: "d", ...block(name, colors) }));
+  /* เว้นที่ด้านบนให้เมนู */
+  for (const p of pages) p.els = p.els.map(e => e.y >= 30 && e.y < 90 && e.h < 200 ? { ...e, y: e.y + 50 } : e);
+  menu(pages, set.pages.map(p => p[1]), colors);
+  return pages;
+}
+
+/* ---------- คำตัวอย่างของเกมสำเร็จรูป: [คำ, ภาพ, คำใบ้] ---------- */
+const WORDS = {
+  animals: { name: "สัตว์", list: [["แมว", "🐱", "ร้องเหมียว"], ["หมา", "🐶", "เฝ้าบ้าน"], ["ช้าง", "🐘", "มีงวง"], ["ปลา", "🐟", "อยู่ในน้ำ"], ["นก", "🐦", "บินได้"], ["ลิง", "🐵", "ชอบกล้วย"]], lines: ["แมว กิน ปลา", "นก บิน บน ฟ้า", "ช้าง มี งวง ยาว"] },
+  fruits: { name: "ผลไม้", list: [["กล้วย", "🍌", "สีเหลือง"], ["ส้ม", "🍊", "เปรี้ยวอมหวาน"], ["แตงโม", "🍉", "เนื้อสีแดง"], ["องุ่น", "🍇", "เป็นพวง"], ["มะม่วง", "🥭", "กินกับข้าวเหนียว"], ["สับปะรด", "🍍", "มีตารอบผล"]], lines: ["ฉัน ชอบ กิน กล้วย", "แม่ ซื้อ ส้ม ที่ ตลาด", "มะม่วง สุก หอม หวาน"] },
+  school: { name: "ของในห้องเรียน", list: [["หนังสือ", "📘", "ใช้อ่าน"], ["ดินสอ", "✏️", "ใช้เขียน"], ["กระเป๋า", "🎒", "ใส่ของ"], ["นาฬิกา", "⏰", "บอกเวลา"], ["กรรไกร", "✂️", "ใช้ตัด"], ["ไม้บรรทัด", "📏", "ใช้วัด"]], lines: ["ฉัน อ่าน หนังสือ ทุก วัน", "น้อง ใช้ ดินสอ เขียน", "ครู อยู่ ใน ห้องเรียน"] },
+  family: { name: "คนและอาชีพ", list: [["คุณครู", "👩‍🏫", "สอนหนังสือ"], ["หมอ", "🧑‍⚕️", "รักษาคนป่วย"], ["ตำรวจ", "👮", "ดูแลความปลอดภัย"], ["ชาวนา", "🧑‍🌾", "ปลูกข้าว"], ["พ่อครัว", "🧑‍🍳", "ทำอาหาร"], ["นักบิน", "🧑‍✈️", "ขับเครื่องบิน"]], lines: ["คุณครู สอน นักเรียน", "ชาวนา ปลูก ข้าว", "หมอ ตรวจ คน ป่วย"] },
+};
+/* ข้อของเกมแต่ละแบบจากชุดคำเดียวกัน */
+function gameItems(type, key) {
+  const set = WORDS[key];
+  if (type === "sentence") return set.lines.map(a => ({ a }));
+  if (type === "quiz") return set.list.map(([word, ch, hint], i) => ({ a: "ข้อใด" + hint, b: word, c: set.list[(i + 1) % set.list.length][0], d: set.list[(i + 3) % set.list.length][0], p: ch }));
+  const clue = type === "spell" || type === "cross" || type === "search";
+  return set.list.map(([word, ch, hint]) => ({ a: word, ...(clue ? { b: hint } : {}), p: ch }));
+}
+
+window.XTemplates = { THEMES, LAYOUTS, DECOS, CATS, SETS, page, pagesOf, BLOCKS, block, SITES, site, menu, WORDS, gameItems };
 })();

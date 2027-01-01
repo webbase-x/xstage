@@ -193,17 +193,27 @@ function typePicker() {
     const b = el("button", { type: "button", onclick: () => create(id) }, el("i", { textContent: t.icon }), el("b", { textContent: t.name }), el("small", { textContent: t.tip }));
     b.dataset.type = id; return b;
   }));
+  /* ตัวสร้างเดียว: สไลด์ เว็บไซต์ และเกมอยู่ในชิ้นเดียวกันได้ */
+  const starts = window.XSlides && grid({ slides: XSlides.DECKS.slides, web: WEB, mixed: XSlides.DECKS.mixed });
   host.replaceChildren(el("div", { className: "lbody" }, el("div", { className: "lwrap" },
-    el("h2", { textContent: "สร้างสื่อการสอน" }), el("p", { className: "lnote", textContent: "เลือกชนิดสื่อที่ต้องการสร้าง" }),
-    ...(window.XSlides ? [el("h3", { textContent: "นำเสนอและชุดคละ" }), grid(XSlides.DECKS), el("h3", { textContent: "กิจกรรมเดี่ยว" })] : []),
+    el("h2", { textContent: "สร้างสื่อการสอน" }), el("p", { className: "lnote", textContent: "ทุกชิ้นอยู่ในตัวสร้างเดียว ใส่สไลด์ บล็อกเว็บ และเกมรวมกันได้" }),
+    ...(starts ? [el("h3", { textContent: "เริ่มจาก" }), starts, el("h3", { textContent: "เกมและกิจกรรมสำเร็จรูป" })] : []),
     grid(TYPES))));
+}
+const WEB = { name: "เว็บไซต์", icon: "🌐", tip: "เว็บสำเร็จรูป เมนู ปุ่ม และบล็อกหน้าเว็บ" };
+/* รอให้ตัวสร้างเปิดเสร็จ แล้วกดเครื่องมือบนแถบ "เพิ่ม" ให้ */
+async function openWhenReady(fid, tool) {
+  const found = () => window.XSlides?.fid === fid && host.querySelector(".sadbar [data-add=" + tool + "]");
+  for (let i = 0; i < 60 && !found(); i++) await new Promise(r => setTimeout(r, 50));
+  found()?.click();
 }
 function create(id) {
   if (!picking()) return;
-  const deck = window.XSlides?.DECKS[id];
-  const x = draftNew(newEntry("cards", autoName((deck || TYPES[id]).name), { media: id, items: [], words: [], ...(deck ? { count: 0 } : {}) }));
+  const web = id === "web", media = web ? "mixed" : id, deck = window.XSlides?.DECKS[media];
+  const x = draftNew(newEntry("cards", autoName((web ? WEB : deck || TYPES[id]).name), { media, items: [], words: [], ...(deck ? { count: 0 } : {}) }));
   const e = trail[ti]; delete e.lesson; Object.assign(e, { doc: x.fid, name: x.name });
   libRender(); drawTabs();
+  if (web) openWhenReady(x.fid, "web");
 }
 
 /* ---------- หน้าสร้างและเล่น ---------- */
@@ -250,7 +260,15 @@ function render() {
     xsGroup("กิจกรรม", pick("play", "view", "เล่น", "เล่นกิจกรรม"), pick("edit", "edit", "แก้ไข", "แก้ไขคำ รูป และตัวเลือก")),
     xsGroup("มุมมอง", act("full", "เต็มจอ", "เต็มจอ", () => { host.classList.toggle("lfull"); render() }, { act: "full" }))
   ];
-  host.replaceChildren(ribbon({ tabs: [tabTo("file", "ไฟล์"), tabTo("home", "หน้าหลัก")], name, groups }), body);
+  /* แถบ "เพิ่ม" แบบเดียวกับตัวสร้างรวม: กดแล้วสื่อนี้กลายเป็นหน้าแรกของชิ้นงานรวม */
+  const grow = async tool => {
+    const x = L.x;
+    quit(); await XSave.wait("lesson:" + x.fid);
+    if (!await XSlides.upgrade(x, tool) || !L || L.x.fid !== x.fid) return;
+    shown = ""; L = null; typer();
+    openWhenReady(x.fid, tool);
+  };
+  host.replaceChildren(ribbon({ tabs: [tabTo("file", "ไฟล์"), tabTo("home", "หน้าหลัก")], name, groups }), body, ...(L.mode === "edit" ? [XSlides.addBar(grow)] : []));
   if (L.mode === "edit") { editor(wrap); body.scrollTop = scroll } else PLAY[L.type](wrap, ready());
 }
 

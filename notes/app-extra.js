@@ -790,6 +790,11 @@ window.xpSrc = async (f, url) => {
 const openImage = () => curFile && !viewer.hidden && mediaType({ name: curFile.name }) === "image" ? entryOf(curFile) : null;
 /* แถบเครื่องมือแบบเดียวกับหน้าเอกสาร (แท็บกรมท่า พื้นสว่าง แบ่งกลุ่มมีชื่อกลุ่ม) ใช้กับรูป เสียง วิดีโอ และลิงก์ */
 const XPATHS = {
+  link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5",
+  lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3", italic: "M11 5h7M6 19h7M14.5 5l-5 14", underline: "M7 4v7a5 5 0 0 0 10 0V4M5 20h14",
+  lines: "M10 6h10M10 12h10M10 18h10M4.5 8.5L6 6.5l1.5 2M4.5 15.5L6 17.5l1.5-2M6 7v10", place: "M4 4v16M20 4v16M8 9h8v6H8z",
+  opacity: "M12 3s6 6.4 6 11a6 6 0 0 1-12 0c0-4.6 6-11 6-11zM12 9v11", web: "M4 5h16v14H4zM4 9h16M7 7h.01M10 7h.01M8 13h8M8 16h5",
+  elements: "M8 4l4 7H4zM14 13h7v7h-7zM7.5 13.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM17.5 4a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z",
   split: "M12 3v18M7 8l-4 4 4 4M17 8l4 4-4 4",
   prev: "M15 5l-7 7 7 7", next: "M9 5l7 7-7 7", first: "M6 5v14M19 5l-9 7 9 7z", last: "M18 5v14M5 5l9 7-9 7z", play: "M4 5l9 7-9 7zM16 6v12M20 6v12",
   loop: "M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1", cut: "M8.5 8L20 17M8.5 16L20 7M6 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
