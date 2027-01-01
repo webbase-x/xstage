@@ -163,11 +163,14 @@ function saveImages() {
   L.saved = names; x.rev = Date.now();
   XSave.run("lesson:" + x.fid, () => docPut(x.fid, { s: [], lesson: { img: keep }, rev: x.rev })).then(ok => { if (ok) changed() });
 }
+const signature = x => JSON.stringify([x.items, x.sec, x.n, x.seed, x.emo, x.fx, x.down, x.diag, x.pics]);
 function touch() {
   if (L.sub) { L.x.items = L.items; L.sub.commit(); return }
   /* ซิงก์อาจแทนที่ออบเจกต์ในคลังระหว่างที่กำลังพิมพ์ ต้องเขียนลงตัวปัจจุบัน */
   const x = L.x = (N.lib || []).find(y => y.fid === L.x.fid) || L.x;
-  x.items = L.items; x.words = L.items.map(i => (i.a || "").trim()).filter(Boolean).slice(0, 200); x.t = Date.now();
+  x.items = L.items; x.words = L.items.map(i => (i.a || "").trim()).filter(Boolean).slice(0, 200);
+  const sig = signature(x); if (sig === L.sig) return; L.sig = sig;
+  x.t = Date.now(); draftMark(x.fid, itemsBlank(x.items));
   navKeep();
 }
 /* รายการที่กรอกครบพอใช้เล่น */
@@ -198,7 +201,7 @@ function typePicker() {
 function create(id) {
   if (!picking()) return;
   const deck = window.XSlides?.DECKS[id];
-  const x = newEntry("cards", autoName((deck || TYPES[id]).name), { media: id, items: [], words: [], ...(deck ? { count: 0 } : {}) });
+  const x = draftNew(newEntry("cards", autoName((deck || TYPES[id]).name), { media: id, items: [], words: [], ...(deck ? { count: 0 } : {}) }));
   const e = trail[ti]; delete e.lesson; Object.assign(e, { doc: x.fid, name: x.name });
   libRender(); drawTabs();
 }
@@ -216,6 +219,7 @@ async function open(x) {
   me.items = itemsOf(x).map(i => ({ ...i }));
   me.stamp = x.t;
   while (me.items.length < TYPES[me.type].min) me.items.push({ a: "" });
+  me.sig = signature({ ...x, items: me.items });
   if (ready().length >= TYPES[me.type].min) me.mode = "play";
   render();
 }

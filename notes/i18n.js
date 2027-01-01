@@ -3034,7 +3034,8 @@
     ["เล่นกิจกรรม","Play the activity"],
     ["แก้ไขคำ รูป และตัวเลือก","Edit words, pictures and options"],
     ["สื่อชิ้นก่อนหน้า (ในคลัง)","Previous item (in library)"],
-    ["สื่อชิ้นถัดไป (ในคลัง)","Next item (in library)"]
+    ["สื่อชิ้นถัดไป (ในคลัง)","Next item (in library)"],
+    ["หน้าว่าง ยังไม่บันทึก","Blank page – not saved yet"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

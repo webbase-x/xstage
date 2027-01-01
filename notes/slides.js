@@ -226,12 +226,21 @@ function flush(d = D) {
   clearTimeout(d.timer); d.dirty = false;
   const x = lib(d.fid); if (!x) return;
   const keep = D; D = d; const rec = record(); D = keep;
+  /* เนื้อหาเท่าที่บันทึกไว้แล้ว: ไม่เขียนซ้ำ */
+  const sig = JSON.stringify(rec.lesson); if (sig === d.sig) return; d.sig = sig;
   const words = d.deck.pages.flatMap(p => p.k === "a" ? p.items.map(i => (i.a || "").trim()) : p.els.filter(e => e.t === "text").map(e => e.text.trim())).filter(Boolean);
   Object.assign(x, { rev: rec.rev, t: Date.now(), count: d.deck.pages.length, words: words.slice(0, 200).map(w => w.slice(0, 200)), items: [] });
   d.stamp = x.t; d.x = x; navKeep();
   XSave.run("lesson:" + d.fid, () => docPut(d.fid, rec)).then(ok => { if (ok) changed() });
 }
-function save() { if (!D) return; D.dirty = true; clearTimeout(D.timer); const d = D; D.timer = setTimeout(() => flush(d), 500) }
+/* หน้าที่ยังเป็นโครงเปล่าของแอป: ไม่มีข้อความ รูป หรือชิ้นงานที่ผู้ใช้เพิ่มเอง */
+const stockKey = e => [e.t, e.shape || e.ch || "", Math.round(e.x), Math.round(e.y), Math.round(e.w)].join();
+function blankPage(p) {
+  if (p.k === "a") return itemsBlank(p.items);
+  const stock = new Set([...newPage("cover").els, ...newPage("blank").els].map(stockKey));
+  return p.els.every(e => e.t === "text" ? !e.text : e.t !== "img" && stock.has(stockKey(e)));
+}
+function save() { if (!D) return; draftMark(D.fid, D.deck.pages.every(blankPage)); D.dirty = true; clearTimeout(D.timer); const d = D; D.timer = setTimeout(() => flush(d), 500) }
 addEventListener("pagehide", () => flush());
 document.addEventListener("visibilitychange", () => { if (document.hidden) flush() });
 
@@ -260,7 +269,7 @@ async function open(x, host) {
   if (D !== me) return;
   const lesson = rec?.pages?.[0]?.lesson;
   me.img = { ...lesson?.img };
-  if (lesson?.deck) me.deck = fix(lesson.deck);
+  if (lesson?.deck) { me.deck = fix(lesson.deck); me.sig = JSON.stringify(record().lesson) }
   /* รายการมาถึงก่อนเนื้อหา (ซิงก์ยังไม่ครบ): ไม่สร้างหน้าว่างทับของจริง */
   else if (x.count > 1 || x.t > (x.c || x.t) + 1000) return missing("กำลังรอเนื้อหาจากคลาวด์ ซิงก์แล้วเปิดใหม่อีกครั้ง");
   else if (x.media === "slides") { me.deck.pages.push(newPage("cover")); me.dirty = me.fresh = true; flush() }
@@ -301,7 +310,7 @@ const shelf = () => { $("#mlib").onclick(); $('#lnav [data-view="present"]').cli
 /* ชิ้นก่อนหน้า/ถัดไปในคลังหมวดสื่อนำเสนอ เปิดแทนที่ในแท็บเดิม */
 function besideItem(fid, by) {
   /* เลื่อนเฉพาะกิจกรรมเดี่ยวด้วยกัน จะได้เลื่อนกลับได้ */
-  const list = libSort((N.lib || []).filter(x => x.kind === "cards" && !DECKS[x.media])), i = list.findIndex(x => x.fid === fid), y = list[(i + by + list.length) % list.length];
+  const list = libSort((N.lib || []).filter(x => x.kind === "cards" && !DECKS[x.media] && (!isDraft(x) || x.fid === fid))), i = list.findIndex(x => x.fid === fid), y = list[(i + by + list.length) % list.length];
   if (!y || y.fid === fid) return toast("ในคลังมีสื่อนี้ชิ้นเดียว");
   const other = tabs.findIndex((t, n) => { const e = n === at ? trail[ti] : t.trail[t.ti]; return e && e.doc === y.fid });
   if (other >= 0) return switchTab(other);
@@ -711,7 +720,7 @@ function activityList() {
 }
 /* สื่อที่สร้างไว้แล้ว: คัดลอกเข้ามาเป็นหน้า ต้นฉบับไม่เปลี่ยน */
 function madeList() {
-  const made = (N.lib || []).filter(x => x.kind === "cards" && !DECKS[x.media]);
+  const made = (N.lib || []).filter(x => x.kind === "cards" && !DECKS[x.media] && !isDraft(x));
   if (!made.length) return [];
   return [el("p", { className: "lnote", textContent: "หรือใช้สื่อที่สร้างไว้แล้ว (คัดลอกเข้ามา ต้นฉบับไม่เปลี่ยน)" }), el("div", { className: "sgrid" }, ...made.slice(0, 60).map(x => {
     const b = btn(x.name, async () => {
@@ -945,5 +954,5 @@ async function merge(items, add) {
   return x;
 }
 
-return { DECKS, is: x => Object.hasOwn(DECKS, x?.media), open, close, reload, step, ribbon, tab, act, besideItem, shelf, fix, cover, merge, get fid() { return D?.fid || null } };
+return { DECKS, is: x => Object.hasOwn(DECKS, x?.media), open, close, reload, step, blankPage, ribbon, tab, act, besideItem, shelf, fix, cover, merge, get fid() { return D?.fid || null } };
 })();

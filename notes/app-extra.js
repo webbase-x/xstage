@@ -311,7 +311,7 @@ function sheetWrite(id) {
 window.sheetFlush = () => { if (XSheet.isOpen) XSheet.flush(); return flush() };
 function record(data, text) {
   const x = (N.lib || []).find(y => y.fid === shown); if (!x) return;
-  x.text = text; x.t = x.rev = Date.now(); navKeep();
+  x.text = text; x.t = x.rev = Date.now(); draftMark(x.fid, sheetBlank(data)); navKeep();
   if (job && job.id !== x.fid) flush();
   job = { id: x.fid, v: { s: [], sheet: data, text, rev: x.rev } }; clearTimeout(timer); timer = setTimeout(flush, 500);
 }
@@ -332,7 +332,7 @@ typer = function () {
   document.body.classList.add("insheet"); host.hidden = false;
   if (shown !== x.fid) { if (shown) XSheet.close(), flush(); shown = x.fid; setTool("move"); load(x); if (!APP && !REDIR && !window.google?.accounts?.oauth2) gsi().catch(() => {}) }
 };
-window.newSheet = () => openEntry(newEntry("sheet", autoName("ตารางคำนวณ"), { text: "" }));
+window.newSheet = () => openEntry(draftNew(newEntry("sheet", autoName("ตารางคำนวณ"), { text: "" })));
 const current_ = () => (N.lib || []).find(y => y.fid === shown);
 const fileName = ext => safeName(current_()?.name || "ตารางคำนวณ").replace(/\.(xlsx|csv)$/i, "") + ext;
 const makeXlsx = async () => { XSheet.flush(); await lib("exceljs"); return XSheetIO.write(XSheet.data()) };
