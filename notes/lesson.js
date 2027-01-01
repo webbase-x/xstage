@@ -9,13 +9,6 @@ css.textContent = `
 #lesson[hidden],#lesson [hidden]{display:none!important}
 body.inlesson #center>#stage,body.inlesson #thumbs,body.inlesson #tthumbs,body.inlesson #pmenu,body.inlesson #zoombar,body.inlesson:not(.xwrite) #tools,body.inlesson:not(.xwrite) #opts,body.inlesson:not(.xwrite) #ohold,body.inlesson:not(.xwrite) #stamps,body.inlesson:not(.xwrite) #pop{display:none!important}
 #lesson.lfull{position:fixed;inset:0;z-index:40;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-.lhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line)}
-.lhead .lname{flex:1;min-width:120px;margin:0;font-size:1.1rem;text-align:left;background:transparent;border:0;box-shadow:none;font-weight:700;color:var(--ink);justify-content:flex-start;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.lhead input.iname{flex:1;min-width:120px}
-.lhead button{min-height:40px;margin:0}
-.lseg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.lseg button{border:0;border-radius:0;box-shadow:none}
-.lseg button[aria-pressed=true]{background:var(--brand);color:#fff}
 .lbody{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:14px}
 .lwrap{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
 .ltypes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
@@ -79,7 +72,6 @@ img.lpv{max-width:100%;max-height:22vh;margin:0 auto;border-radius:10px}
 .lcover .ltiles{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr)}
 .lcover .ltiles button{min-height:0;min-width:0;margin:0;padding:0;border:1px solid #fff;border-radius:0;background:var(--brand);color:#fff;font-size:1.4rem;justify-content:center;box-shadow:none}
 .lcover .ltiles button.gone{visibility:hidden}
-@media(max-width:600px){.lhead{gap:4px;padding:6px}.lhead>span{display:none}.lhead button{padding:0 8px;font-size:.9rem}.lhead .lname{min-width:40px;font-size:1rem;flex-basis:100%;min-height:32px}}
 .lchoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
 .card .cover.deck b{font-size:3rem;font-weight:400}
 #printbox .ws{white-space:normal}
@@ -239,13 +231,17 @@ function render() {
   if (L.sub) return renderSub();
   const t = TYPES[L.type], name = user("button", L.x.name, { type: "button", className: "lname", title: "แตะเพื่อแก้ชื่อ" });
   name.onclick = () => inlineName(name, v => { L.x.name = v; touch(); for (const list of [trail, ...tabs.filter((q, i) => i !== at).map(q => q.trail)]) for (const e of list || []) if (e.doc === L.x.fid) e.name = v; drawTabs(); libRender() }, L.x.name);
-  const seg = (mode, text) => { const b = btn(text, () => setMode(mode)); b.dataset.mode = mode; b.setAttribute("aria-pressed", L.mode === mode); return b };
-  const full = btn("⛶", () => { host.classList.toggle("lfull"); render() }); full.title = full.ariaLabel = "เต็มจอ"; full.dataset.act = "full";
-  const print = btn("พิมพ์ใบงาน", worksheet); print.dataset.act = "print";
   const body = el("div", { className: "lbody" }), wrap = el("div", { className: "lwrap" }); body.append(wrap);
   const scroll = $(".lbody", host)?.scrollTop || 0;
-  const more = btn("＋ สร้างต่อ", () => window.XLesson.create()); more.dataset.act = "more";
-  host.replaceChildren(el("div", { className: "lhead" }, el("span", { textContent: t.icon }), name, el("div", { className: "lseg" }, seg("edit", "สร้าง"), seg("play", "เล่น")), more, print, full), body);
+  /* แถบเมนูแบบเดียวกับรูปภาพ */
+  const { ribbon, tab, act, besideItem, shelf } = XSlides, fid = L.x.fid;
+  const pick = (mode, icon, text, label) => { const b = act(icon, text, label, () => setMode(mode), { mode }); b.setAttribute("aria-pressed", L.mode === mode); b.classList.toggle("on", L.mode === mode); return b };
+  host.replaceChildren(ribbon({ tabs: [tab("สื่อนำเสนอ", true, () => {})], name, groups: [
+    xsGroup("เลื่อนดู", act("prev", "ก่อนหน้า", "สื่อชิ้นก่อนหน้า (ในคลัง)", () => besideItem(fid, -1), { nav: "prev" }), act("next", "ถัดไป", "สื่อชิ้นถัดไป (ในคลัง)", () => besideItem(fid, 1), { nav: "next" })),
+    xsGroup("จัดการ", act("manage", "จัดการ", "คลังสื่อนำเสนอ", shelf, { act: "manage" }), pick("play", "view", "เล่น", "เล่นกิจกรรม")),
+    xsGroup("ปรับแต่ง", pick("edit", "edit", "แก้ไข", "แก้ไขคำ รูป และตัวเลือก")),
+    xsGroup("ส่งออก", act("plus", "สร้างต่อ", "สร้างสื่อชิ้นต่อไป", () => window.XLesson.create(), { act: "more" }), act("print", "พิมพ์", "พิมพ์ใบงาน", worksheet, { act: "print" }), act("full", "เต็มจอ", "เต็มจอ", () => { host.classList.toggle("lfull"); render() }, { act: "full" })),
+  ] }), body);
   if (L.mode === "edit") { editor(wrap); body.scrollTop = scroll } else PLAY[L.type](wrap, ready());
 }
 

@@ -605,6 +605,7 @@ const XPATHS = {
   trans: "M4 5h6v14H4zM14 5h6v14h-6zM8 12h8M13 9l3 3-3 3", freeze: "M12 3v18M4 7.5l16 9M20 7.5l-16 9", chroma: "M4 4h16v16H4zM4 20L20 4M4 12l8-8M12 20l8-8",
   left: "M11 5l-7 7 7 7M4 12h16", right: "M13 5l7 7-7 7M20 12H4", undo: "M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6", keep: "M7 2v15h15M2 7h15v15", remove: "M4 6h5v12H4zM15 6h5v12h-5zM10.5 10l3 4M13.5 10l-3 4",
   silence: "M3 12h3M8 8v8M11 11v2M13 11v2M16 8v8M18 12h3", fadein: "M4 19L20 5v14zM4 19h16", fadeout: "M4 5v14h16zM4 19h16", level: "M5 20V10M10 20V4M15 20v-7M20 20V7", plus: "M12 5v14M5 12h14",
+  print: "M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7z",
   save: "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6", download: "M12 3v12M7 10l5 5 5-5M5 21h14", image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9h.01", batch: "M8 4h12v12M4 8h12v12H4z",
   full: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", search: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20", caption: "M3 5h18v14H3zM7 15h4M13 15h4M7 11h10", fx: "M13 3L5 14h6l-1 7 8-11h-6z",
   bg: "M4 4h16v16H4zM8 8h8v8H8z", cover: "M6 3h12v18H6zM9 8h6M9 16l2-3 2 2 2-2", ai: "M12 3l1.8 5.2L19 10l-5.200 1.8L12 17l-1.800-5.200L5 10l5.2-1.8zM18.5 15l.8 2.200 2.2.800-2.200.8-.800 2.2-.800-2.200-2.200-.800 2.2-.800z", mute: "M4 9h4l5-4v14l-5-4H4zM16 9l5 6M21 9l-5 6",
@@ -626,7 +627,7 @@ function xsGroup(caption, ...items) {
 }
 const xsTabs = name => el("div", { className: "xrtabs" }, el("span", { className: "xrtab on", textContent: name }));
 Object.assign(window, { xsIcon, xsButton, xsGroup, xsTabs });
-const XR = ":is(#imgbar,#mediabar,#xv,#xaudio,#xphoto)";
+const XR = ":is(#imgbar,#mediabar,#xv,#xaudio,#xphoto,#xdeck)";
 document.head.append(el("style", { textContent: `
 ${XR} .xrtabs{flex:none;display:flex;align-items:flex-end;gap:0;margin:0;padding:4px 8px 0;background:var(--navy2,#155e85);overflow-x:auto;scrollbar-width:none}
 ${XR} .xrtabs .xrtab{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:30px;min-width:0;margin:0;padding:0 14px;border:0;border-radius:6px 6px 0 0;background:transparent;color:#fff;font:inherit;font-size:13px;font-weight:600;box-shadow:none}

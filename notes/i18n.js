@@ -3021,7 +3021,20 @@
     ["แผนการตลาดออนไลน์","Online marketing plan"],
     ["รายงานยอดขาย","Sales report"],
     ["ร้านอาหารและคาเฟ่","Restaurant and café"],
-    ["แนะนำบริษัท องค์กร","Company profile"]
+    ["แนะนำบริษัท องค์กร","Company profile"],
+    ["เครื่องมือสื่อนำเสนอ","Presentation tools"],
+    ["จัดการหน้าและชิ้นงาน","Manage pages and this item"],
+    ["จัดหน้า ข้อความ รูป รูปทรง","Layout, text, pictures and shapes"],
+    ["สร้างสื่อชิ้นต่อไป","Create the next item"],
+    ["ในคลังมีสื่อนี้ชิ้นเดียว","This is the only item of this kind in the library"],
+    ["▶ นำเสนอ","▶ Present"],
+    ["สร้างต่อ","Create more"],
+    ["นำเสนอเต็มจอ","Present full screen"],
+    ["คลังสื่อนำเสนอ","Presentation library"],
+    ["เล่นกิจกรรม","Play the activity"],
+    ["แก้ไขคำ รูป และตัวเลือก","Edit words, pictures and options"],
+    ["สื่อชิ้นก่อนหน้า (ในคลัง)","Previous item (in library)"],
+    ["สื่อชิ้นถัดไป (ในคลัง)","Next item (in library)"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
