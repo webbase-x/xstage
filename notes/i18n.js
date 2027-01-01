@@ -3233,7 +3233,11 @@
     ["หน้าเว็บ","Web page"],
     ["ส่งออกเป็นหน้าเว็บ (HTML)","Export as a web page (HTML)"],
     ["ยังไม่มีหน้าที่ส่งออกได้ กรอกเกมให้ครบหรือเพิ่มหน้าก่อน","Nothing to export yet: complete a game or add a page first"],
-    ["ส่งออกเป็นหน้าเว็บแล้ว","Exported as a web page"]
+    ["ส่งออกเป็นหน้าเว็บแล้ว","Exported as a web page"],
+    ["ตัวช่วย","Helpers"],
+    ["หน้าจอ","Screen"],
+    ["ใช้นิ้วเขียน","Finger draw"],
+    ["ล้าง/ลบหน้า","Clear / delete"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

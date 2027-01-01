@@ -2,18 +2,10 @@
 (() => {
 const css = document.createElement("style");
 css.textContent = `
-#tools .tside{display:flex;gap:2px;flex:none;position:sticky;z-index:2;background:var(--navy2,#155e85)}
-#tools .tside.tl{left:-8px;margin-right:auto;padding-left:4px}#tools .tside.tr{right:-8px;margin-left:auto;padding-right:4px}
-/* พอดีทุกขนาดจอ: เครื่องมือขึ้นแถวใหม่แทนการล้นออกนอกจอ */
-#tools{flex-wrap:wrap;overflow:visible;row-gap:2px}
-@media(max-width:1299px){#tools{gap:2px;padding:4px}#tools button{min-width:38px}#tools hr,#tools .tg{display:none}#tools .tside{position:static;padding:0}}
-@media(max-width:999px){#tools .tside.tl{margin-right:0}#tools .tside.tr{margin-left:0}}
-@media(max-width:600px){#tools{gap:1px;padding:3px 2px}#tools button{min-width:36px;min-height:38px;padding:0}#tools #pno{padding:0 2px}}
 #ohold{overflow:visible}#pop{flex:0 1 auto;flex-wrap:wrap;justify-content:center;max-width:100%;row-gap:2px;box-sizing:border-box}
 #pop:not(.nocolor) #colors{flex-wrap:wrap;justify-content:center;flex:0 1 auto;max-width:100%}
 @media(max-width:600px){#pop{gap:6px;padding:3px 6px}#colors{gap:6px}}
 @media(max-width:900px){#sprev{display:none}}
-@media(max-height:500px) and (min-width:700px){#tools{gap:1px;padding:2px}#tools button{min-width:34px;min-height:36px}#tools hr,#tools .tg{display:none}#tools #pno{padding:0}}
 #tools button:disabled{opacity:.4}
 /* แถบตัวเลือกเส้นลอยทับหน้ากระดาษ ไม่กันที่ว่างไว้ใต้แถบเครื่องมือ */
 #opts{position:relative;z-index:9;height:0;min-height:0;padding:0;border:0;overflow:visible;background:transparent}
@@ -342,7 +334,8 @@ const docPane = (() => {
 #center.side.thumbs #thumbs{display:block!important}
 #center.side #tthumbs{display:inline-flex!important}#center.side.thumbs #tthumbs{display:none!important}
 #center.wsheet #tthumbs{left:4px;width:30px;min-width:30px;height:28px;min-height:28px;border-radius:8px;box-shadow:none}
-#center.wsheet:not(.thumbs) #xsheet .xfbar{padding-left:40px}
+/* เอกสารและตารางเปิดปิดบานนำทางจากแท็บ “มุมมอง” จึงไม่มีปุ่ม « » ซ้อนอีก */
+:is(#center.wdoc,#center.wsheet) #tthumbs#tthumbs,:is(#center.wdoc,#center.wsheet) #tfold{display:none!important}
 @media(min-width:701px){
 #center.wdoc.thumbs #stage{margin-left:128px}
 #center.wsheet.thumbs #xsheet :is(.xfbar,.xwork,.xbottom,.xstatus){margin-left:128px}
@@ -981,7 +974,10 @@ $("#save").onclick = async () => {
   $("#more").hidden = true; download("x-stage-sheet.png", dataBlob((await pageCanvas()).toDataURL("image/png")));
 };
 /* “เปิดในแท็บใหม่” ใช้ได้เฉพาะตอนเปิดหน้าเว็บ */
-$("#mmore").addEventListener("click", () => { $("#newtab").hidden = !current }, true);
+const newtabSync = () => { const hide = !current; if ($("#newtab").hidden !== hide) $("#newtab").hidden = hide };
+const navRender_ = navRender;
+navRender = function () { navRender_(); setTimeout(newtabSync, 0) };
+newtabSync();
 /* ---------- ตาราง: ชั้นลายเขียนคลุมเฉพาะพื้นที่ช่อง ไม่บังริบบิ้น แถบสูตร และแท็บแผ่นงาน ---------- */
 const clipInk = () => {
   const stage = $("#stage"), work = document.body.classList.contains("insheet") && $("#xsheet .xwork");
@@ -1179,7 +1175,7 @@ new MutationObserver(() => {
 }).observe(clockNode, { childList: true, characterData: true, subtree: true });
 new MutationObserver(() => { if ($("#tgo").textContent === T("เริ่ม")) clockNode.classList.remove("fxhot") }).observe($("#tgo"), { childList: true, characterData: true, subtree: true });
 /* ปุ่มเครื่องมือใน “…” มีเสียงคลิกเบา ๆ */
-$("#more").addEventListener("click", e => { if (e.target.closest("button[data-tab]")) beep(520, .05) });
+for (const box of [$("#more"), $("#tools")]) box.addEventListener("click", e => { if (e.target.closest("button[data-tab]")) beep(520, .05) });
 const fxBtn = el("button", { id: "fxtoggle", type: "button", title: "เปิด/ปิดแสงสีเอฟเฟกต์", ariaLabel: "เปิด/ปิดแสงสีเอฟเฟกต์", className: fxOn ? "on" : "" });
 fxBtn.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.500 2.500M15.500 15.500L18 18M18 6l-2.500 2.500M8.500 15.500L6 18"/></svg><span>เอฟเฟกต์</span>';
 fxBtn.onclick = () => {
@@ -1570,7 +1566,8 @@ window.XYoutube = { open: show };
 /* แท็บอื่นสลับบัญชี ออกจากระบบ หรืออ่านชื่อได้แล้ว: วาดใหม่ทั้งหมด รายการเดิมจะถูกล้าง */
 addEventListener("storage", e => { if (e.key !== YKEY && e.key !== YTOK && e.key !== null) return; sync(); note = ""; if (dlg.open) draw() });
 draw();
-const open_ = btn("YouTube / เลือกบัญชี", () => { $("#more").hidden = true; show() }); open_.id = "ytmenu";
+const open_ = btn("", () => { $("#more").hidden = true; show() }); open_.id = "ytmenu"; open_.title = "YouTube / เลือกบัญชี"; open_.setAttribute("aria-label", "YouTube / เลือกบัญชี");
+open_.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10 9l5 3-5 3z"/></svg><span>YouTube</span>';
 $("#more").insertBefore(open_, $("#save"));
 if ($("#siteYoutube")) $("#siteYoutube").onclick = show;
 /* กลับจากหน้าล็อกอิน (iPad/iPhone) */
@@ -1762,4 +1759,87 @@ linkCard = x => {
   cover.onclick = e => { if (!openLinks(x)) plain.call(cover, e) };
   return box;
 };
+})();
+
+/* ---------- แถบเครื่องมือหลัก: จัดเป็นหมวด หมวดละ 2 แถว ส่วนที่ล้นจอเท่านั้นไปอยู่ใน “…” ---------- */
+(() => {
+  const CATS = [["hist", "ประวัติ", ["#undo", "#redo"]], ["sel", "เลือก", ["move", "lasso"]], ["write", "เขียน", ["pen", "hi", "erase", "laser"]],
+    ["shape", "รูปทรง", ["line", "rect", "oval", "text"]], ["add", "แทรก", ["tape", "stamp", "#addimg", "#paper"]], ["aid", "ตัวช่วย", ["#truler", "#treplay", "#tFinger", "#clear"]],
+    ["class", "ห้องเรียน", ["tab:spin", "tab:score", "tab:time", "tab:fav", "tab:setup"]],
+    ["screen", "หน้าจอ", ["#full", "#save", "#savepdf", "#newtab", "#tTop", "#rscreen", "#sound", "#fxtoggle", "#kbmode", "#ytmenu", "#mremote"]]];
+  const css = document.createElement("style");
+  css.textContent = `
+nav#tools{flex-wrap:nowrap;align-items:stretch;justify-content:flex-start;gap:0;overflow:visible;padding:3px 4px 1px}
+nav#tools[hidden]{display:none}
+#tools .tcats{flex:1;min-width:0;display:flex;align-items:stretch;overflow:hidden}
+#tools .tcat{flex:none;display:flex;flex-direction:column;align-items:center;padding:0 3px}
+#tools .tcat[hidden]{display:none}
+#tools .tcat+.tcat{border-left:1px solid #ffffff3d}
+#tools .tgrid{display:grid;grid-template-columns:repeat(var(--n,1),40px);grid-auto-rows:38px;gap:2px}
+#tools .tgrid>button{width:40px;min-width:0;height:38px;min-height:38px;margin:0;padding:0}
+#tools button[hidden]{display:none}
+#tools .tcat>small{max-width:calc(var(--n,1)*42px - 2px);overflow:hidden;white-space:nowrap;font-size:10px;line-height:14px;color:#d3e7f4}
+#tools>#mmore{flex:none;align-self:center;width:40px;min-width:40px;height:78px;background:#ffffff1f}
+#tools .tnav{flex:none;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:2px;padding-left:4px;border-left:1px solid #ffffff3d}
+#tools .tnav>div,#tools .tnav>.tside{display:flex;align-items:center;gap:2px}
+#tools .tnav button{min-width:36px;width:36px;height:38px;min-height:38px;padding:0}
+#tools .tnav #pno{min-width:34px;text-align:center;padding:0}
+:root #tools .tcat[data-cat=screen] button.on,:root #tools .tcat[data-cat=screen] button.on:hover:not(:disabled){background:#ffffff33;color:#fff;box-shadow:none}
+body:has(#side[hidden]) :is(#tools,#more) button[data-tab].on{background:transparent;color:inherit;box-shadow:none}
+body:has(#side[hidden]) #tools button[data-tab].on{color:#fff}
+body.xwrite #tools .tcats{overflow-x:auto;scrollbar-width:none}
+body.xwrite #tools .tcat:is([data-cat=class],[data-cat=screen]),body.xwrite #tools #mmore{display:none}
+:root[data-hand="left"] nav#tools,:root[data-hand="left"] #tools .tcats{flex-direction:row-reverse}
+#more .msec{grid-column:1/-1}#more .msec[hidden]{display:none}#more .msec h5{margin:6px 6px 2px;font-size:12px;font-weight:600;color:var(--muted,#667)}
+#more .msec>div{display:grid;grid-template-columns:repeat(3,92px);gap:4px}
+@media(max-width:600px){nav#tools{padding:2px 2px 0}#tools .tcat{padding:0 1px}#tools .tgrid{grid-template-columns:repeat(var(--n,1),36px);grid-auto-rows:36px;gap:1px}
+#tools .tgrid>button{width:36px;height:36px;min-height:36px}#tools .tcat>small{max-width:calc(var(--n,1)*37px - 1px)}#tools>#mmore{width:32px;min-width:32px;height:72px}
+#tools .tnav{padding-left:2px;gap:1px}#tools .tnav button{min-width:32px;width:32px;height:36px;min-height:36px}#tools .tnav #pno{min-width:28px;font-size:.75rem}}
+@media(max-height:500px) and (min-width:700px){#tools .tgrid{grid-auto-rows:32px}#tools .tgrid>button{height:32px;min-height:32px}#tools .tcat>small{display:none}#tools .tnav button{height:32px;min-height:32px}#tools>#mmore{height:64px}}`;
+  function build() {
+    document.head.append(css);
+    const bar = $("#tools"), more = $("#more"), mm = $("#mmore"), find = k => k[0] === "#" ? $(k) : k.startsWith("tab:") ? $(`[data-tab="${k.slice(4)}"]`, more) || more.querySelector(`[data-tab="${k.slice(4)}"]`) : bar.querySelector(`[data-tool="${k}"]`);
+    const wrap = el("div", { className: "tcats" }), used = new Set(), cats = CATS.map(([id, label, keys]) => {
+      const items = keys.map(find).filter(Boolean); items.forEach(n => used.add(n));
+      const grid = el("div", { className: "tgrid" }), box = el("div", { className: "tcat" }, grid, el("small", { textContent: label }));
+      box.dataset.cat = id; wrap.append(box); return { id, label, items, grid, box };
+    });
+    /* ปุ่มที่ส่วนอื่นของแอปเพิ่มเข้ามาและยังไม่มีหมวด ต้องไม่หายไป */
+    const rest = [...bar.querySelectorAll("button"), ...more.querySelectorAll("button")].filter(b => !used.has(b) && !["mmore", "prev", "next", "tnew", "tshare"].includes(b.id));
+    cats[cats.length - 1].items.push(...rest);
+    const pages_ = el("div", { className: "tpages" }, $("#prev"), $("#pno"), $("#next")), nav = el("div", { className: "tnav" }, pages_, $("#tshare").parentNode);
+    /* บนแถบแสดงเฉพาะไอคอน ชื่อปุ่มยังเห็นใน “…” */
+    for (const c of cats) for (const b of c.items) {
+      for (const t of [...b.childNodes]) if (t.nodeType === 3 && t.textContent.trim()) { const s = el("span"); t.replaceWith(s); s.append(t) }
+      const short = { addimg: "รูปภาพ", truler: "ไม้บรรทัด", treplay: "บันทึกเสียง", tFinger: "ใช้นิ้วเขียน", clear: "ล้าง/ลบหน้า" }[b.id]; if (short && !b.querySelector("span")) b.append(el("span", { textContent: short }));
+      const name = b.textContent.trim(); if (!b.title && name) b.title = name; if (!b.getAttribute("aria-label") && (b.title || name)) b.setAttribute("aria-label", b.title || name);
+    }
+    bar.replaceChildren(wrap, mm, nav); more.replaceChildren();
+    const shown = n => getComputedStyle(n).display !== "none";
+    const size = c => { const n = c.items.filter(x => x.parentNode === c.grid && shown(x)).length; c.box.hidden = !n; c.box.style.setProperty("--n", Math.max(1, Math.ceil(n / 2))) };
+    function lay() {
+      for (const c of cats) c.grid.append(...c.items);
+      more.replaceChildren(); mm.hidden = true; cats.forEach(size);
+      if (!wrap.clientWidth || document.body.classList.contains("xwrite")) return;
+      const over = () => wrap.scrollWidth > wrap.clientWidth + 1;
+      if (!over()) return;
+      mm.hidden = false;
+      for (let i = cats.length - 1; i >= 0 && over(); i--) {
+        const c = cats[i]; let sec = null;
+        while (over()) {
+          const v = c.items.filter(x => x.parentNode === c.grid && shown(x)); if (!v.length) break;
+          if (!sec) { sec = el("div", { className: "msec" }, el("h5", { textContent: c.label }), el("div")); more.prepend(sec) }
+          sec.lastChild.prepend(...v.slice(v.length % 2 ? -1 : -2)); size(c);
+        }
+      }
+    }
+    let width = -1, mode = "";
+    new ResizeObserver(() => { if (bar.clientWidth !== width) { width = bar.clientWidth; lay() } }).observe(bar);
+    const state = () => ["xwrite", "indoc", "insheet", "clean"].filter(k => document.body.classList.contains(k)).join();
+    new MutationObserver(() => { const now = state(); if (now !== mode) { mode = now; lay() } }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    const watch = new MutationObserver(lay);
+    for (const c of cats) for (const n of c.items) watch.observe(n, { attributes: true, attributeFilter: ["hidden"] });
+    lay();
+  }
+  document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", build) : build();
 })();
