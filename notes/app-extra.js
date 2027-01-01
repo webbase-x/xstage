@@ -503,6 +503,9 @@ body.inphoto #wdrop{z-index:60}body.inphoto #ptoast{display:none}
 .pdl{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;margin:0 0 8px;font-size:12px;-webkit-user-select:text;user-select:text}.pdl dt{color:#66728c}.pdl dd{margin:0;overflow-wrap:anywhere}
 .phist{width:100%;height:90px;background:#12141a;border-radius:8px;flex:none}
 .pstage{flex:1;position:relative;overflow:hidden;background:#dfe3ee;touch-action:none;min-height:0}
+.pstage.pframe .pholder{background:repeating-conic-gradient(#fff 0 25%,#e6e9f0 0 50%) 0 0/48px 48px}
+#xphoto .popts button.pnudge{min-height:34px;padding:0 10px;justify-content:center;border:1px solid #c3cbe0;border-radius:8px;background:#fff;color:inherit;font:inherit;font-weight:600}#xphoto .popts button.pnudge.on{background:#0369a1;border-color:#0369a1;color:#fff}
+.popts.pwrap{flex-wrap:wrap;gap:6px;overflow:visible}@media(max-width:600px){.popts.pwrap>b{display:none}#xphoto .popts.pwrap button.pnudge{flex:1 0 28%}}
 .pholder{position:absolute;left:0;top:0;transform-origin:0 0}.pholder>img,.pholder>canvas{display:block;width:100%;height:100%}
 #xphoto .pnav{position:absolute;top:50%;margin-top:-30px;height:60px;width:42px;font-size:30px;background:#0c4a6e99;color:#fff;z-index:3}.pnav.prev{left:6px}.pnav.next{right:6px}
 .pinfo{position:absolute;right:10px;top:10px;width:260px;max-height:calc(100% - 20px);overflow:auto;background:#fffffff2;border:1px solid #d5dbea;box-shadow:0 6px 20px #0c4a6e26;border-radius:10px;padding:10px;z-index:4;touch-action:pan-y}
@@ -1277,7 +1280,7 @@ const playNow = () => player.play().catch(() => {});
 const here = node => deck && node.isConnected && trail[ti]?.f?.media;
 const ended = node => { if (auto && here(node) && pi < deck.count - 1) { wanted = true; goSlide(pi + 1) } };
 player.addEventListener("ended", () => ended(player));
-window.XPlayer?.audio.addEventListener("ended", () => ended(XPlayer.audio));
+window.XPlayer?.on("ended", () => ended(XPlayer.audio));
 function bar(kind, toggle, more) {
   const loop = xsButton("loop", "ต่อเนื่อง", "เล่นต่อเนื่อง", () => { auto = !auto; try { localStorage.setItem(AUTO, auto ? "1" : "0") } catch (e) {} mark(); toast(auto ? "จบแล้วเล่นรายการถัดไป" : "จบแล้วหยุด") });
   const mark = () => { loop.classList.toggle("on", auto); loop.setAttribute("aria-pressed", auto) };
@@ -1302,20 +1305,23 @@ async function ratioOf(url) {
 /* โหลดไฟล์ทีละรายการตอนจะเล่น วิดีโอใหญ่จึงไม่กินหน่วยความจำพร้อมกัน */
 async function media(items, first) {
   const urls = [];
+  let turn = 0;
   wanted = first;
   await startDeck(items.length, async n => {
-    const file = await fileOf(items[n].fid);
+    const mine = ++turn, file = await fileOf(items[n].fid);
+    /* เปลี่ยนรายการไปแล้วระหว่างอ่านไฟล์ อย่าให้ไฟล์เก่าทับของใหม่ */
+    if (mine !== turn) return { node: note(""), ratio: 4 / 3 };
     if (!file) return { node: note("ไม่มีสำเนาไฟล์นี้ในเครื่อง: " + items[n].name), ratio: 4 / 3 };
     player.pause(); window.XPlayer?.audio.pause(); urls.splice(0).forEach(u => URL.revokeObjectURL(u));
     const url = URL.createObjectURL(file); urls.push(url); if (deck) deck.urls.splice(0, deck.urls.length, url);
     const type = mediaType(items[n]), own = type === "audio" && window.XPlayer;
     /* เพลงมีหน้าเครื่องเล่นของตัวเอง (EQ และไฟ) เต็มพื้นที่ */
     if (own) XPlayer.audio.src = url;
-    const ratio = own ? 0 : await ratioOf(url), play = wanted; wanted = false;
+    const ratio = own ? 0 : await ratioOf(url);
     const edit = type === "video" && window.XVideo ? xsButton("cut", "ตัดต่อ", "ตัดต่อวิดีโอ", () => XVideo.open(file)) : null;
     const studio = type === "audio" && window.XAudio ? xsButton("mixer", "สตูดิโอ", "สตูดิโอเสียง", () => XAudio.open(file, { folder: (N.lib || []).find(y => y.fid === items[n].fid)?.g || "", all: items.map(x => () => fileOf(x.fid)) })) : null;
     mount(bar(type === "audio" ? "เสียง" : "วิดีโอ", own ? XPlayer.toggle : togglePlayer, edit || studio));
-    return { node: own ? XPlayer.view(items[n].name) : player, ratio, file, bar: true, paint: async () => { if (play) own ? XPlayer.play() : playNow() } };
+    return { node: own ? XPlayer.view(items[n].name) : player, ratio, file, bar: true, paint: async () => { if (!wanted) return; wanted = false; own ? XPlayer.play() : playNow() } };
   }, async (n, b) => {
     const x = (N.lib || []).find(y => y.fid === items[n].fid), th = x && x.th;
     b.firstChild.replaceWith(th ? el("img", { src: th, alt: "", draggable: false }) : icon(XIcons.icon("music")));

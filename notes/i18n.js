@@ -3046,7 +3046,20 @@
     ["ใช้รูปหน้าเว็บ","Use website picture"],
     ["สร้างและย้าย","Create and move"],
     ["บุ๊กมาร์ก","Bookmarks"],
-    ["ย้ายรายการว่างไปถังขยะแล้ว กู้คืนได้ · {} รายการ","Moved {} blank items to trash (you can restore them)"]
+    ["ย้ายรายการว่างไปถังขยะแล้ว กู้คืนได้ · {} รายการ","Moved {} blank items to trash (you can restore them)"],
+    ["แตะปุ่มเล่นอีกครั้ง","Tap play again"],
+    ["ไม่มีเสียง? แตะเพื่อเปิดเสียงอีกครั้ง","No sound? Tap to turn it back on"],
+    ["เลื่อนไปทางซ้าย","Move left"],
+    ["← ซ้าย","← Left"],
+    ["เลื่อนไปทางขวา","Move right"],
+    ["→ ขวา","→ Right"],
+    ["เลื่อนขึ้นบน","Move up"],
+    ["↑ บน","↑ Up"],
+    ["เลื่อนลงล่าง","Move down"],
+    ["↓ ล่าง","↓ Down"],
+    ["จัดกึ่งกลาง","Center in frame"],
+    ["ลากเพื่อเลื่อนจอ","Drag to pan the view"],
+    ["เลื่อนจอ","Pan view"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

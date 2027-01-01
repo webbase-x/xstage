@@ -47,8 +47,10 @@ function solve(values, rate) {
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(state)) } catch (e) {} };
 
 /* ---------- ตัวเล่นและสายเสียง ---------- */
-const audio = mk("audio", { preload: "metadata" });
-audio.setAttribute("playsinline", "");
+const makeAudio = () => { const a = mk("audio", { preload: "metadata" }); a.setAttribute("playsinline", ""); return a };
+/* ตัวเล่นเปลี่ยนตัวใหม่ได้เมื่อระบบเสียงค้าง ตัวรับเหตุการณ์จึงจดไว้ผูกซ้ำ */
+let audio = makeAudio();
+const wired = [], on = (type, run) => { wired.push([type, run]); audio.addEventListener(type, run) };
 let ac = null, graph = null;
 const context = () => ac || (ac = new (window.AudioContext || window.webkitAudioContext)());
 function build(c) {
@@ -114,9 +116,47 @@ function hook() {
   const ready = () => { if (!graph && c.state === "running") { try { graph = build(c) } catch (e) { console.warn(e) } apply() } };
   if (c.state === "running") ready(); else c.resume().then(ready).catch(() => {});
 }
-function play() { hook(); return audio.play().catch(() => {}) }
-const toggle = () => audio.paused ? play() : audio.pause();
-audio.addEventListener("play", () => { if (graph) context().resume().catch(() => {}) });
+function play() {
+  hook();
+  return audio.play().catch(e => {
+    if (e?.name === "NotAllowedError") toast("แตะปุ่มเล่นอีกครั้ง");
+    else if (e?.name === "NotSupportedError") toast("เล่นไฟล์นี้ไม่ได้ ลองแปลงเป็น MP4 หรือ MP3");
+  });
+}
+const toggle = () => stuck ? revive() : audio.paused ? play() : audio.pause();
+on("play", () => { if (graph) context().resume().catch(() => {}) });
+/* iPhone/iPad: หลังสลับแอป ล็อกจอ หรือใช้ไมค์ ระบบเสียงอาจหลับหรือค้าง เพลงเดินแต่ไม่มีเสียง
+   ขั้นแรกปลุกใหม่เอง ถ้ายังเงียบให้ผู้ใช้แตะเพื่อสร้างระบบเสียงใหม่ (ต้องมาจากการแตะ) */
+let quiet = 0, stuck = false, lastAt = -1;
+const heard = new Float32Array(2048);
+const shake = () => { const c = ac; if (c) c.suspend().then(() => c.resume()).catch(() => c.resume().catch(() => {})) };
+function silent(value) { stuck = value; if (ui?.fix) ui.fix.hidden = !value }
+function watch() {
+  const moved = audio.currentTime !== lastAt; lastAt = audio.currentTime;
+  if (!graph || audio.paused || audio.seeking || document.hidden || !(state.volume > 0)) { quiet = 0; if (stuck && audio.paused) silent(false); return }
+  const asleep = ac.state !== "running";
+  if (!asleep && !moved) return;
+  graph.analyser.getFloatTimeDomainData(heard);
+  if (!asleep && heard.some(v => Math.abs(v) > 1e-5)) { quiet = 0; if (stuck) silent(false); return }
+  if (++quiet === 2) shake();
+  else if (quiet === 5) silent(true);
+}
+setInterval(watch, 600);
+function revive() {
+  const src = audio.src, at = audio.currentTime, loop = audio.loop, old = audio;
+  silent(false); quiet = 0; old.pause();
+  if (ac) ac.close().catch(() => {});
+  ac = null; graph = null;
+  audio = makeAudio(); wired.forEach(([type, run]) => audio.addEventListener(type, run));
+  audio.loop = loop; old.replaceWith(audio); old.removeAttribute("src"); old.load();
+  audio.addEventListener("loadedmetadata", () => { audio.currentTime = at }, { once: true });
+  audio.src = src; apply(); return play();
+}
+addEventListener("visibilitychange", () => { if (!document.hidden && graph && !audio.paused) shake() });
+/* การแตะครั้งแรกเปิดสิทธิ์ให้ตัวเล่น เพลงที่โหลดจากเครื่องเสร็จทีหลังจึงเริ่มได้ */
+let primed = false;
+const prime = () => { if (primed) return; primed = true; if (!audio.getAttribute("src")) audio.load() };
+addEventListener("pointerup", prime, true); addEventListener("click", prime, true);
 /* การแตะครั้งแรกปลุกระบบเสียง (iPhone/iPad ยอมให้ปลุกเฉพาะตอนผู้ใช้แตะ) */
 addEventListener("pointerup", () => { if (ac && ac.state !== "running") ac.resume().catch(() => {}); if (audio.isConnected && !audio.paused) hook() }, true);
 
@@ -163,6 +203,8 @@ document.head.append(mk("style", { textContent: `
 .xpl input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;border:1px solid #6b6d74;background:#d4d6db}
 /* ปุ่มกด */
 .xpl button,.xpl select{font:inherit;min-height:34px;padding:4px 12px;border:1px solid #0b0c0e;border-radius:9px;background:linear-gradient(180deg,#3a3c43,#232428);color:var(--ink);box-shadow:inset 0 1px 0 #ffffff24,0 2px 4px #0007;width:auto;margin:0;cursor:pointer}
+.xpl button.xpl-fix{flex:none;color:#2a1c06;font-weight:700;background:linear-gradient(180deg,#ffe0a8,#e5a447)}
+.xpl button.xpl-fix[hidden]{display:none}
 .xpl button:active{box-shadow:inset 0 2px 5px #000a;transform:translateY(1px)}
 .xpl button.on,.xpl button.on:hover:not(:disabled),.xpl button[aria-selected=true]{color:var(--amber-hi);border-color:#8a622a;background:linear-gradient(180deg,#2b2418,#1b1710);box-shadow:inset 0 2px 6px #000b,inset 0 -2px 0 var(--amber),0 0 9px #f0b45a33}
 .xpl button svg{width:20px;height:20px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -347,10 +389,11 @@ function create() {
   const controls = mk("div", { className: "xpl-controls" },
     mk("div", { className: "xpl-row xpl-seek" }, now, seek, length),
     mk("div", { className: "xpl-row xpl-transport" }, loop, skip(-10, "back", "ถอย 10 วินาที"), face, skip(10, "ahead", "ไปหน้า 10 วินาที"), speed, wide));
-  box = mk("div", { className: "xpl" }, head, strip, rack, stage, controls, mk("div", { className: "xpl-foot" }, tabRow, ...panes.map(p => p[2])), audio);
+  const fix = button("ไม่มีเสียง? แตะเพื่อเปิดเสียงอีกครั้ง", revive); fix.className = "xpl-fix"; fix.hidden = true;
+  box = mk("div", { className: "xpl" }, head, strip, fix, rack, stage, controls, mk("div", { className: "xpl-foot" }, tabRow, ...panes.map(p => p[2])), audio);
   /* ลากแถบปรับต้องไม่กลายเป็นการปัดเปลี่ยนเพลง (ปัดบนจอไฟยังเปลี่ยนเพลงได้) */
   for (const e of [head, strip, rack, controls, tabRow, eqPane, soundPane, lightPane]) e.addEventListener("pointerdown", ev => ev.stopPropagation());
-  ui = { canvas, title, now, length, seek, face, stage, format: info[0], rack, inner, leds, meters, cols: () => cols };
+  ui = { fix, canvas, title, now, length, seek, face, stage, format: info[0], rack, inner, leds, meters, cols: () => cols };
   mark(); show(state.tab); sync();
   return box;
 }
@@ -363,7 +406,7 @@ function sync() {
   if (document.activeElement !== ui.seek) ui.seek.value = audio.duration ? Math.round(audio.currentTime / audio.duration * 1000) : 0;
   paint(ui.seek);
 }
-for (const name of ["play", "pause", "timeupdate", "loadedmetadata", "emptied"]) audio.addEventListener(name, () => { sync(); if (!raf) frame() });
+for (const name of ["play", "pause", "timeupdate", "loadedmetadata", "emptied"]) on(name, () => { sync(); if (!raf) frame() });
 /* หน้าเครื่องเล่นของเพลง name (ใช้กล่องเดิมซ้ำ เพลงถัดไปจึงเล่นต่อได้) */
 function view(name) {
   if (!box) create();
@@ -518,5 +561,5 @@ const draw = {
     x.fillStyle = hue(.2, 70, .25 + bass * .6); x.beginPath(); x.arc(W / 2, H / 2, 10 + bass * 34, 0, 7); x.fill();
   },
 };
-return { audio, view, play, toggle, state, apply, connected: () => !!graph, analyser: () => graph?.analyser };
+return { get audio() { return audio }, on, view, play, toggle, state, apply, connected: () => !!graph, analyser: () => graph?.analyser };
 })();
