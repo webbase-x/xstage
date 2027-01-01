@@ -39,18 +39,19 @@ css.textContent = `
 .sbody>.sstage,.sbody>.sactbox,.sbody>.lbody{flex:1;min-width:0}
 .sside{flex:none;width:128px;height:auto;min-height:0;align-self:stretch;display:flex;flex-direction:column;background:var(--card);border-right:1px solid var(--line)}
 @media(max-width:480px){#xdeck .xrpane .xrgrp{padding:0 2px}#xdeck .xrpane .xrrow{gap:0}#xdeck .xrpane .xrbtn{min-width:43px;padding:2px 1px;font-size:11px}}
-.shd{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:6px 8px 0;font-size:.8rem;color:var(--mute)}
-.shd button{margin:0;min-width:40px;min-height:36px;padding:0;justify-content:center}
+.shd{display:flex;align-items:center;gap:8px;padding:8px 8px 0;font-size:.8rem;color:var(--mute)}
+.shd button,.sunfold{flex:none;width:38px;min-width:38px;height:38px;min-height:38px;margin:0;padding:0;justify-content:center;border-radius:12px;font-size:1.1rem;line-height:1}
 .sstrip{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:8px;overflow-y:auto;overscroll-behavior:contain;padding:8px;-webkit-overflow-scrolling:touch}
 .sitem{position:relative;flex:none}
-.sitem.drag{opacity:.55}
+.sitem.drag{opacity:.75;outline:2px dashed var(--brand);outline-offset:1px}
+.sitem>button{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .sgrip{position:absolute;top:2px;right:2px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#0c4a6ecc;color:#fff;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .sstrip button{flex:none;position:relative;width:112px;height:65px;min-height:0;padding:0;margin:0;overflow:hidden;border:2px solid var(--line);border-radius:8px;background:#fff;box-shadow:none;display:block}
 .sstrip button[aria-pressed=true]{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand)}
 .sstrip button>b{position:absolute;left:3px;bottom:3px;min-width:18px;border-radius:6px;background:rgba(23,33,58,.75);color:#fff;font-size:.7rem;line-height:18px;text-align:center}
 .sstrip button.sadd{display:flex;align-items:center;justify-content:center;font-size:1.6rem;color:var(--ink);background:var(--bg);border-style:dashed}
-.sunfold{position:absolute;left:10px;bottom:14px;z-index:4;margin:0;border-radius:999px;box-shadow:0 6px 20px #17213a33}
-:root[data-hand="left"] .sbody{flex-direction:row-reverse}:root[data-hand="left"] .sside{border-right:0;border-left:1px solid var(--line)}:root[data-hand="left"] .sunfold{left:auto;right:10px}
+.sunfold{position:absolute;left:8px;top:8px;z-index:4;box-shadow:0 4px 14px #17213a33}
+:root[data-hand="left"] .sbody{flex-direction:row-reverse}:root[data-hand="left"] .sside{border-right:0;border-left:1px solid var(--line)}:root[data-hand="left"] .sunfold{left:auto;right:8px}:root[data-hand="left"] .shd{flex-direction:row-reverse}:root[data-hand="left"] .shd button,:root[data-hand="left"] .sunfold{transform:scaleX(-1)}
 .sstage.flat{display:flex;align-items:stretch;flex-direction:column}
 .sshow.sview{background:var(--bg)}.sview .sfit{box-shadow:0 6px 24px rgba(23,33,58,.22)}
 #xdeck{flex:none;min-width:0}
@@ -361,10 +362,10 @@ function deckBar() {
 function side() {
   const fold = btn("«", () => { D.fold = true; render() }); fold.title = fold.ariaLabel = "ยุบแถบ"; fold.dataset.act = "fold";
   D.strip = el("div", { className: "sstrip" });
-  return el("aside", { className: "sside" }, el("div", { className: "shd" }, el("span", { textContent: `${D.deck.pages.length} หน้า` }), fold), D.strip);
+  return el("aside", { className: "sside" }, el("div", { className: "shd" }, fold, el("span", { textContent: `${D.deck.pages.length} หน้า` })), D.strip);
 }
 function unfold() {
-  const b = btn("☰ หน้า", () => { D.fold = false; render() }, "sunfold"); b.dataset.act = "unfold"; return b;
+  const b = btn("»", () => { D.fold = false; render() }, "sunfold"); b.title = b.ariaLabel = "แสดงแถบ"; b.dataset.act = "unfold"; return b;
 }
 function render() {
   if (!D) return;
@@ -758,26 +759,28 @@ function strip() {
   row.replaceChildren(...items, plus);
   requestAnimationFrame(() => row.children[D?.at]?.scrollIntoView({ block: "nearest", inline: "nearest" }));
 }
-/* ลากจุดจับเพื่อย้ายลำดับหน้า */
+/* ลากจุดจับได้ทันที หรือแตะค้างที่ภาพย่อแล้วลาก */
 function gripOf(item, row) {
   const g = el("span", { className: "sgrip", textContent: "⠿", title: "ลากเพื่อย้ายหน้า" });
-  g.onpointerdown = e => {
-    e.preventDefault(); e.stopPropagation(); item.classList.add("drag");
-    const move = ev => {
-      const r = row.getBoundingClientRect(); if (ev.clientY < r.top + 50) row.scrollTop -= 12; else if (ev.clientY > r.bottom - 50) row.scrollTop += 12;
-      const next = [...row.querySelectorAll(".sitem")].filter(x => x !== item).find(x => { const b = x.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2 });
-      const before = next || row.querySelector(".sadd"); if (item.nextSibling !== before) row.insertBefore(item, before);
+  const begin = () => {
+    item.classList.add("drag");
+    return {
+      move(ev) {
+        const r = row.getBoundingClientRect(); if (ev.clientY < r.top + 50) row.scrollTop -= 12; else if (ev.clientY > r.bottom - 50) row.scrollTop += 12;
+        const next = [...row.querySelectorAll(".sitem")].filter(x => x !== item).find(x => { const b = x.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2 });
+        const before = next || row.querySelector(".sadd"); if (item.nextSibling !== before) row.insertBefore(item, before);
+      },
+      end() {
+        item.classList.remove("drag");
+        if (!D || !item.isConnected) return;
+        const ids = [...row.querySelectorAll(".sitem")].map(x => x.dataset.id);
+        if (ids.join() === D.deck.pages.map(p => p.id).join()) return;
+        const current = page().id;
+        change(() => { D.deck.pages.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)); D.at = D.deck.pages.findIndex(p => p.id === current) });
+      },
     };
-    const end = () => {
-      removeEventListener("pointermove", move); removeEventListener("pointerup", end); removeEventListener("pointercancel", end); item.classList.remove("drag");
-      if (!D || !item.isConnected) return;
-      const ids = [...row.querySelectorAll(".sitem")].map(x => x.dataset.id);
-      if (ids.join() === D.deck.pages.map(p => p.id).join()) return;
-      const current = page().id;
-      change(() => { D.deck.pages.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)); D.at = D.deck.pages.findIndex(p => p.id === current) });
-    };
-    addEventListener("pointermove", move); addEventListener("pointerup", end); addEventListener("pointercancel", end);
   };
+  holdDrag(g, begin, 0); const b = item.querySelector("button"); if (b) holdDrag(b, begin, 320);
   return g;
 }
 function fill(b, p, i) { b.replaceChildren(fitted(pageNode(p, D.img), 108), el("b", { textContent: i + 1 })) }

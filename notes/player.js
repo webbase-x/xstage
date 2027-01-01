@@ -171,7 +171,9 @@ document.head.append(mk("style", { textContent: `
 .xpl .xpl-grow{flex:1;height:1px;background:linear-gradient(90deg,#f0b45a55,transparent)}
 .xpl button.xpl-list{display:none;min-height:30px;padding:2px 12px;font-size:.78rem;white-space:nowrap}
 #center.multi .xpl button.xpl-list{display:inline-block}
-#center.deck.multi:has(#viewer>.xpl) #tthumbs{display:none}
+/* เว้นที่ให้ปุ่มเปิดบานนำทางที่มุมบน ไม่ให้บังหัวเครื่องเล่น */
+#center.deck.multi:not(.thumbs) #viewer>.xpl:not(.xpl-full) .xpl-brand{margin-left:40px}
+:root[data-hand="left"] #center.deck.multi:not(.thumbs) #viewer>.xpl:not(.xpl-full) button.xpl-list{margin-right:40px}
 /* จอแสดงผลกระจกดำ */
 .xpl .xpl-stage[hidden]{display:none}
 .xpl .xpl-stage{flex:1 0 160px;min-height:160px;position:relative;border-radius:12px;overflow:hidden;background:radial-gradient(90% 70% at 50% 100%,#1c150c,transparent),#08090b;border:1px solid #000;box-shadow:0 0 0 3px #2c2e34,0 0 0 4px #55575e,inset 0 0 22px #000,0 0 var(--glow,0px) var(--glow-color,transparent)}
