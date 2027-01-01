@@ -1387,6 +1387,12 @@ function reuseTab(key, id) {
   if (open_ === at) goSlide(page); else { e.pi = page; switchTab(open_) }
   return true;
 }
+/* ชุดเล่นจำลำดับที่ลากไว้ แยกตามชนิดและโฟลเดอร์ (ที่เก็บเดียวกับการเรียงเองในคลัง จึงซิงก์และสำรองไปด้วย) */
+const itemKey = f => "d:" + (f.fid || fileId(f));
+function setOrdered(items, name) {
+  const rank = new Map((N.orders?.[name] || []).map((k, i) => [k, i])), at = f => rank.get(itemKey(f)) ?? Infinity;
+  return rank.size ? [...items].sort((a, b) => at(a) - at(b) || 0) : items;
+}
 async function openSet(id, kind) {
   const list = $$("#lgrid .card[data-fid]").map(c => (N.lib || []).find(y => y.fid === c.dataset.fid)).filter(x => x && mediaType(x) === kind);
   const title = folder || VIEWS[kind], key = list.map(x => x.fid).sort().join("\n");
@@ -1398,9 +1404,11 @@ async function openSet(id, kind) {
   } else {
     items = list.map(x => { const p = x.fid.split("|"), lastModified = +p.pop(), size = +p.pop(); return { fid: x.fid, name: p.join("|"), size, lastModified } });
   }
+  const orderName = kind + ":" + folder;
+  items = setOrdered(items, orderName);
   const first = items.findIndex(f => fileId(f) === id);
   if (first < 0) return walert("ไม่มีสำเนาไฟล์นี้ในเครื่อง");
-  Object.assign(items, { gallery: true, start: first, title, key, ...(kind === "image" ? {} : { media }) });
+  Object.assign(items, { gallery: true, start: first, title, key, orderName, ...(kind === "image" ? {} : { media }) });
   intoTab(() => openFile(items));
 }
 const openPlain = libOpen;
@@ -1415,11 +1423,12 @@ const hash = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 function openLinks(x) {
   const list = $$("#lgrid .card[data-link]").map(c => N.fav.find(y => y.url === c.dataset.link)).filter(y => y && canShow(y));
   if (list.length < 2 || !list.includes(x)) return false;
-  const items = list.map(link => ({ link, fid: "link:" + link.url, name: link.text, size: 0, lastModified: hash(link.url) }));
-  const first = list.indexOf(x), key = list.map(y => y.url).sort().join("\n");
+  const orderName = "web:" + folder;
+  const items = setOrdered(list.map(link => ({ link, fid: "link:" + link.url, name: link.text, size: 0, lastModified: hash(link.url) })), orderName);
+  const first = items.findIndex(f => f.link === x), key = list.map(y => y.url).sort().join("\n");
   inkFlush();
   if (reuseTab(key, fileId(items[first]))) return true;
-  Object.assign(items, { gallery: true, start: first, title: folder || "ลิงก์เว็บ", key, media: links });
+  Object.assign(items, { gallery: true, start: first, title: folder || "ลิงก์เว็บ", key, orderName, media: links });
   intoTab(() => openFile(items));
   return true;
 }
