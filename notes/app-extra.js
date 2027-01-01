@@ -1010,6 +1010,7 @@ hereInput.onchange = () => { const files = [...hereInput.files]; hereInput.value
 const isPic = f => f.type.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|heic)$/i.test(f.name);
 const ext = f => (f.name.match(/\.([a-z0-9]+)$/i) || [, ""])[1].toLowerCase();
 function askPlace(files) {
+  if (["note", "pdf"].includes(insKind()) && files.every(f => isPic(f) || ext(f) === "pdf")) return openInsert(files);
   const kind = workKind(), all = test => files.every(test), buttons = [], add = (label, go) => buttons.push([label, () => Promise.resolve(go()).catch(err => { console.warn(err); walert("นำเข้าไม่สำเร็จ: " + (err.message || err.name)) })]);
   if (kind === "board" && all(f => isPic(f) || ext(f) === "pdf")) {
     add("หลังหน้านี้", () => toBoard(files, pi + 1)); add("ก่อนหน้านี้", () => toBoard(files, pi)); add("หน้าแรกสุด", () => toBoard(files, 0)); add("ท้ายเล่ม", () => toBoard(files, pages.length)); add("วางบนหน้านี้", () => toBoard(files, null));
@@ -1026,6 +1027,128 @@ function askPlace(files) {
   } else if (kind === "sheet" && all(isPic)) add("วางบนแผ่นงานนี้", () => files.forEach(f => XSheet.addImage(f)));
   add("เอกสารใหม่ในแท็บใหม่", () => toTab(files));
   wform("นำเข้าไว้ที่ไหน", [[null, (files.length > 1 ? files.length + " ไฟล์" : files[0].name) + (buttons.length === 1 ? " · ไฟล์ชนิดนี้แทรกรวมกับงานที่เปิดอยู่ไม่ได้" : "")]], [...buttons, ["ยกเลิก", null]]);
+}
+/* ---------- เพิ่ม/แทรก: หน้าต่างเดียวใช้ทุกประเภท เลือกตำแหน่ง แล้วเลือกสิ่งที่จะเพิ่ม ---------- */
+const INS_ICON = {
+  top: "M5 4h14M12 20V9M7.5 13.5L12 9l4.5 4.5", before: "M6 12h12v8H6zM12 3v6M9 6h6", here: "M6 3h12v18H6zM12 9v6M9 12h6", after: "M6 4h12v8H6zM12 15v6M9 18h6", bottom: "M5 20h14M12 4v11M7.5 10.5L12 15l4.5-4.5",
+  blank: "M7 3h7l5 5v13H7zM14 3v5h5", file: "M3 7a2 2 0 012-2h5l2 2.5h7a2 2 0 012 2V17a2 2 0 01-2 2H5a2 2 0 01-2-2zM12 10v6M9 13h6", camera: "M4 8h4l1.5-2.5h5L16 8h4v11H4zM12 10a3.5 3.5 0 100 7 3.5 3.5 0 000-7z",
+  link: "M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"
+};
+const INS_POS = [["top", "บนสุด"], ["before", "ก่อนหน้า"], ["here", "ในหน้านี้"], ["after", "หลังหน้า"], ["bottom", "ล่างสุด"]];
+const INS = {
+  note: { title: "เพิ่ม/แทรกหน้า", here: true, what: [["blank", "หน้าเปล่า"], ["file", "ไฟล์ / รูป"], ["camera", "ถ่ายภาพ"]], accept: "image/*,.pdf,application/pdf" },
+  pdf: { title: "เพิ่ม/แทรกหน้า", here: true, what: [["blank", "หน้าเปล่า"], ["file", "ไฟล์ / รูป"], ["camera", "ถ่ายภาพ"]], accept: "image/*,.pdf,application/pdf" },
+  image: { title: "เพิ่ม/แทรกรูป", here: true, what: [["blank", "ภาพเปล่า"], ["file", "รูปภาพ"], ["camera", "ถ่ายภาพ"]], accept: "image/*" },
+  audio: { title: "เพิ่ม/แทรกเสียง", what: [["file", "ไฟล์เสียง"]], accept: "audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.opus" },
+  video: { title: "เพิ่ม/แทรกวิดีโอ", what: [["file", "ไฟล์วิดีโอ"], ["camera", "ถ่ายวิดีโอ"]], accept: "video/*,.mp4,.mov,.webm,.mkv" },
+  web: { title: "เพิ่ม/แทรกลิงก์", what: [["link", "ลิงก์เว็บ"]] }
+};
+function insKind() {
+  const set = gallery();
+  if (set) return deck && set.orderName ? set.orderName.slice(0, set.orderName.indexOf(":")) : "";
+  if (deck) return canInsert() ? "pdf" : "";
+  return paperMode() ? "note" : "";
+}
+const insIcon = name => { const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS(svg.namespaceURI, "path"); svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); p.setAttribute("d", INS_ICON[name]); svg.append(p); return svg };
+const insInput = el("input", { type: "file", hidden: true, id: "inspick" });
+document.body.append(insInput);
+let insPos = "after";
+/* files: ส่งมาเมื่อนำเข้าจากเมนูใหม่ เหลือเพียงเลือกตำแหน่ง */
+function openInsert(files) {
+  const kind = insKind(), set = INS[kind], d = $("#insdlg"); if (!set) return;
+  insPos = "after";
+  const index = pos => ({ top: 0, before: pi, here: null, after: pi + 1, bottom: deck ? deck.count : pages.length })[pos];
+  const list = INS_POS.filter(([k]) => k !== "here" || set.here);
+  const pos = $("#insdlg .inspos"), what = $("#insdlg .inswhat");
+  const mark = () => { [...pos.children].forEach(b => b.setAttribute("aria-checked", String(b.dataset.at === insPos))); const blank = what.querySelector('[data-add="blank"]'); if (blank) blank.disabled = insPos === "here" };
+  pos.style.setProperty("--n", list.length);
+  pos.replaceChildren(...list.map(([k, label]) => { const b = el("button", { type: "button", onclick: () => { insPos = k; mark() } }, insIcon(k), el("span", { textContent: label })); b.dataset.at = k; b.setAttribute("role", "radio"); return b }));
+  const pick = k => {
+    const at = index(insPos); d.close();
+    if (k === "blank") return void insRun(kind, null, at);
+    if (k === "link") return insLink(at);
+    insInput.accept = k === "camera" && kind !== "video" ? "image/*" : set.accept; insInput.multiple = k !== "camera";
+    if (k === "camera") insInput.setAttribute("capture", "environment"); else insInput.removeAttribute("capture");
+    insInput.onchange = () => { const got = [...insInput.files]; insInput.value = ""; if (got.length) insRun(kind, got, at) };
+    insInput.click();
+  };
+  what.style.setProperty("--n", set.what.length);
+  what.replaceChildren(...(files ? [] : set.what).map(([k, label]) => { const b = el("button", { type: "button", onclick: () => pick(k) }, insIcon(k), el("span", { textContent: label })); b.dataset.add = k; return b }));
+  $("#insh").textContent = files ? "นำเข้าไว้ที่ไหน" : set.title;
+  $("#insfiles").textContent = files ? (files.length > 1 ? files.length + " ไฟล์" : files[0].name) : ""; $("#insfiles").hidden = !files;
+  $("#inswhatlab").hidden = what.hidden = !!files;
+  $("#insgo").hidden = $("#instab").hidden = !files;
+  $("#insgo").onclick = () => { const at = index(insPos); d.close(); insRun(kind, files, at) };
+  $("#instab").onclick = () => { d.close(); toTab(files).catch(e => walert("นำเข้าไม่สำเร็จ: " + (e.message || e.name))) };
+  $("#insdel").hidden = !!files || !insertedPage();
+  $("#insdel").onclick = () => { d.close(); deckRemove() };
+  mark(); d.showModal();
+}
+window.openInsert = openInsert;
+async function insRun(kind, files, at) {
+  try {
+    if (at === null) await toBoard(files, null);
+    else if (kind === "note") files ? await toBoard(files, at) : noteBlank(at);
+    else if (kind === "pdf") await deckInsert(files, at);
+    else await setInsert(kind, files || [await blankPicture()], at);
+    if (narrow()) navSet(false);
+  } catch (e) { console.warn(e); walert("เพิ่มไม่สำเร็จ: " + (e.message || e.name)) }
+}
+function noteBlank(at) {
+  const way = at > pi ? 1 : -1;
+  unpick(); live = rlive = null; pages.splice(at, 0, { s: [], r: [] }); pi = at; inkSoon(); redraw(); turned(way);
+}
+/* PDF: หน้าใหม่เป็นกระดาษเปล่าที่จำไว้คู่กับลายเส้น รูปและหน้าจากไฟล์อื่นวางเต็มหน้านั้น ต้นฉบับไม่เปลี่ยน */
+async function deckInsert(files, at) {
+  const d = deck, pics = files ? await picCanvases(files) : [null]; if (d !== deck || !pics.length) return;
+  const ratio = await d.blankRatio(), W = 1000, H = W / ratio;
+  let id = Math.min(0, ...d.order);
+  const fresh = pics.map(o => {
+    if (!o) return { s: [], r: [] };
+    const z = Math.min(W / o.width, H / o.height), w = o.width * z, h = o.height * z, x = (W - w) / 2, y = (H - h) / 2;
+    return { s: [{ t: "img", img: o, c: "#000000", w: 1, pts: [[x, y], [x + w, y + h]] }], r: [], box: [0, 0, W, H] };
+  });
+  unpick(); live = rlive = null;
+  pages.splice(at, 0, ...fresh); d.order.splice(at, 0, ...fresh.map(() => --id)); d.count = d.order.length; pi = at;
+  deckList(); redraw(); await showSlide(); inkSoon();
+  toast(`เพิ่ม ${fresh.length} หน้า ที่หน้า ${at + 1}`);
+}
+async function blankPicture() {
+  const n = deck.node, w = n?.naturalWidth || 1600, h = n?.naturalHeight || 1200, k = Math.min(1, 2000 / Math.max(w, h));
+  const c = blankSheet(w / h, Math.round(w * k)), blob = await new Promise(ok => c.toBlob(ok, "image/png"));
+  return new File([blob], autoName("ภาพเปล่า") + ".png", { type: "image/png", lastModified: Date.now() });
+}
+/* ชุดรูป เพลง วิดีโอ: เก็บเข้าคลังในโฟลเดอร์เดียวกัน แล้วเปิดชุดใหม่ที่ตำแหน่งนั้น */
+async function setInsert(kind, files, at) {
+  const set = gallery(), group = set.orderName.slice(kind.length + 1), added = []; let failed = 0;
+  for (const raw of files) {
+    const f = window.XVFx ? XVFx.typed(raw) : raw;
+    if (mediaType({ name: f.name }) !== kind || !await libAdd(f, group)) { failed++; continue }
+    added.push(kind === "image" ? f : { fid: fileId(f), name: f.name, size: f.size, lastModified: f.lastModified });
+  }
+  if (failed) walert("นำเข้าไม่ได้ " + failed + " ไฟล์ (ไฟล์ใหญ่เกินไปหรือพื้นที่เครื่องไม่พอ)");
+  if (added.length && gallery() === set) reopenSet(added, at);
+}
+function reopenSet(added, at) {
+  const set = gallery(), { orderName, title, media } = set, now = deck.order.map(i => set[i]);
+  const key_ = f => "d:" + (f.fid || fileId(f)), fresh = new Set(added.map(key_)), list = now.filter(f => !fresh.has(key_(f))), start = now.slice(0, at).filter(f => !fresh.has(key_(f))).length;
+  list.splice(start, 0, ...added);
+  saveSetOrder(orderName, list.map(key_));
+  inkFlush();
+  const key = list.map(f => f.link ? f.link.url : f.fid || fileId(f)).sort().join("\n");
+  Object.assign(list, { gallery: true, start, title, key, orderName, ...(media ? { media } : {}) });
+  openFile(list);
+}
+function insLink(at) {
+  const set = gallery(), group = set.orderName.slice(4);
+  wform("เพิ่มลิงก์เว็บ", [["url", "ที่อยู่เว็บ", ""], ["name", "ชื่อ", ""]], [["เพิ่ม", v => {
+    const u = v.url && toUrl(v.url); if (!u || !SiteLinks.recordable(u)) return walert("ใช้ได้เฉพาะลิงก์เว็บ http หรือ https");
+    let x = N.fav.find(y => y.url === u);
+    if (!x) { x = { text: (v.name || pageTitle(u).replace(/\/$/, "")).slice(0, 80), url: u, t: Date.now(), c: Date.now(), ...(group ? { g: group } : {}) }; N.fav.unshift(x); touchFolder(group); navKeep(); navRender() }
+    const item = linkItem(x);
+    if (!item) return toast("เว็บนี้เปิดในแอปไม่ได้ เก็บไว้ในลิงก์เว็บแล้ว");
+    if (gallery() === set) reopenSet([item], at);
+  }, true], ["ยกเลิก", null]]);
 }
 /* รูปและหน้า PDF กลายเป็นวัตถุรูปบนหน้าสมุดบันทึก ย่อขยาย ครอป และเขียนทับได้ */
 const shrink = (source, w, h, max) => { const k = Math.min(1, max / Math.max(w, h)), c = el("canvas", { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) }); c.getContext("2d").drawImage(source, 0, 0, c.width, c.height); return c };
@@ -1420,11 +1543,13 @@ function canShow(x) {
   return APP || !!framed(x.url);
 }
 const hash = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+const linkEntry = link => ({ link, fid: "link:" + link.url, name: link.text, size: 0, lastModified: hash(link.url) });
+window.linkItem = link => canShow(link) ? linkEntry(link) : null;
 function openLinks(x) {
   const list = $$("#lgrid .card[data-link]").map(c => N.fav.find(y => y.url === c.dataset.link)).filter(y => y && canShow(y));
   if (list.length < 2 || !list.includes(x)) return false;
   const orderName = "web:" + folder;
-  const items = setOrdered(list.map(link => ({ link, fid: "link:" + link.url, name: link.text, size: 0, lastModified: hash(link.url) })), orderName);
+  const items = setOrdered(list.map(linkEntry), orderName);
   const first = items.findIndex(f => f.link === x), key = list.map(y => y.url).sort().join("\n");
   inkFlush();
   if (reuseTab(key, fileId(items[first]))) return true;

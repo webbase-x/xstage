@@ -3065,7 +3065,31 @@
     ["บันทึกในโฟลเดอร์ “{}” แล้ว {} ไฟล์","Saved to folder “{}”: {} files"],
     ["บันทึกไฟล์ที่แยกไม่สำเร็จ","Couldn't save the separated files"],
     ["บานนำทาง","Navigation pane"],
-    ["แสดงแถบ","Show the pane"]
+    ["แสดงแถบ","Show the pane"],
+    ["เพิ่ม/แทรก","Add / insert"],
+    ["หน้าที่แทรก","Inserted page"],
+    ["ตำแหน่ง","Position"],
+    ["สิ่งที่จะเพิ่ม","What to add"],
+    ["ลบหน้าที่แทรกนี้","Delete this inserted page"],
+    ["บนสุด","At the top"],
+    ["ในหน้านี้","On this page"],
+    ["หลังหน้า","After"],
+    ["ล่างสุด","At the bottom"],
+    ["หน้าเปล่า","Blank page"],
+    ["ไฟล์ / รูป","File / image"],
+    ["ถ่ายภาพ","Take photo"],
+    ["เพิ่ม/แทรกหน้า","Add / insert page"],
+    ["เพิ่ม/แทรกรูป","Add / insert picture"],
+    ["ภาพเปล่า","Blank picture"],
+    ["เพิ่ม/แทรกเสียง","Add / insert audio"],
+    ["ไฟล์เสียง","Audio file"],
+    ["เพิ่ม/แทรกวิดีโอ","Add / insert video"],
+    ["ไฟล์วิดีโอ","Video file"],
+    ["ถ่ายวิดีโอ","Record video"],
+    ["เพิ่ม/แทรกลิงก์","Add / insert link"],
+    ["เพิ่มลิงก์เว็บ","Add web link"],
+    ["เพิ่มไม่สำเร็จ: {}","Could not add: {}"],
+    ["เว็บนี้เปิดในแอปไม่ได้ เก็บไว้ในลิงก์เว็บแล้ว","This site cannot open inside the app. It was saved to Web links."]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

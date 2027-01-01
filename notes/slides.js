@@ -59,6 +59,7 @@ css.textContent = `
 #xdeck .xrtabs input.iname{flex:1;min-width:0;margin:0 6px 2px;min-height:28px}
 #xdeck .xrtabs .xrplay{flex:none;margin:0 0 3px;min-height:30px;padding:0 12px;border:0;border-radius:6px;background:#fff;color:#17213a;font-size:13px;font-weight:700}
 .sstrip .spage{pointer-events:none}
+.sstrip button.sadd{position:sticky;bottom:0;right:0;z-index:3}
 .spanel{position:absolute;left:0;right:0;bottom:0;max-height:min(70%,480px);display:flex;flex-direction:column;background:var(--card);border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgba(23,33,58,.25);z-index:5}
 .spanel>header{display:flex;align-items:center;gap:8px;padding:8px 12px;flex:none}
 .spanel>header b{flex:1}.spanel>header button{margin:0;width:44px;height:44px;min-height:44px;padding:0;justify-content:center}
