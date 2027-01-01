@@ -283,7 +283,7 @@ function render() {
   const onTab = L.tab === "file" ? "file" : "home", tabTo = (id, label) => { const b = tab(label, onTab === id, () => { L.tab = id; render() }); b.dataset.tab = id; return b };
   const groups = onTab === "file" ? [
     xsGroup("ชิ้นงาน", act("manage", "จัดการ", "คลังสื่อนำเสนอ", shelf, { act: "manage" }), act("plus", "สร้างต่อ", "สร้างสื่อชิ้นต่อไป", () => window.XLesson.create(), { act: "more" })),
-    xsGroup("ส่งออก", act("print", "พิมพ์", "พิมพ์ใบงาน", worksheet, { act: "print" }))
+    xsGroup("ส่งออก", act("print", "พิมพ์", "พิมพ์ใบงาน", worksheet, { act: "print" }), act("web", "หน้าเว็บ", "ส่งออกเป็นหน้าเว็บ (HTML)", () => { const img = { ...L.img }; XSlides.saveWeb(L.x.name, [XSlides.activityFrom({ ...L.x, items: L.items }, img)], img) }, { act: "html" }))
   ] : [
     xsGroup("เลื่อนดู", act("prev", "ก่อนหน้า", "สื่อชิ้นก่อนหน้า (ในคลัง)", () => besideItem(fid, -1), { nav: "prev" }), act("next", "ถัดไป", "สื่อชิ้นถัดไป (ในคลัง)", () => besideItem(fid, 1), { nav: "next" })),
     xsGroup("กิจกรรม", pick("play", "view", "เล่น", "เล่นกิจกรรม"), pick("edit", "edit", "แก้ไข", "แก้ไขคำ รูป และตัวเลือก")),
@@ -1031,6 +1031,20 @@ window.XLesson = {
   },
   unembed() { if (L && L.sub) { quit(); L = null } },
   playable(page, img) { const keep = L; L = { x: page, type: page.media, items: page.items, img }; const n = ready().length; L = keep; return n >= TYPES[page.media].min },
+  /* ข้อมูลของหน้าเกมสำหรับส่งออกเป็นหน้าเว็บ: เฉพาะข้อที่ครบ พร้อมรูป */
+  webData(page, img) {
+    const keep = L; L = { x: page, type: page.media, items: page.items, img };
+    try {
+      const type = page.media, list = ready();
+      return { type, name: TYPES[type].name, ok: list.length >= TYPES[type].min, down: !!page.down, items: list.map(it => {
+        const v = { a: (it.a || "").trim(), b: (it.b || "").trim(), pic: picValue(it) };
+        if (type === "quiz") v.wrong = ["c", "d", "e"].map(k => (it[k] || "").trim()).filter(Boolean);
+        if (type === "sentence") v.parts = tokens(it.a); else if (type === "spell") v.parts = clusters(it.a);
+        if (type === "tf") v.truth = truth(it);
+        return v;
+      }) };
+    } finally { L = keep }
+  },
   async sheet(page, img, name) {
     const keep = L, me = L = { x: { ...page, name }, type: page.media, items: page.items, img };
     try { const list = ready(); return list.length < TYPES[me.type].min ? null : await sheetNodes(list, me.type) } finally { L = keep }

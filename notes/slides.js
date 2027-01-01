@@ -369,6 +369,7 @@ function manageMenu(anchor) {
     i < list.length - 1 && { t: "ย้ายไปถัดไป", go: () => change(() => { const [p] = list.splice(i, 1); list.splice(i + 1, 0, p); D.at = i + 1 }) },
     list.length && { t: "ลบหน้านี้", go: () => change(() => { list.splice(i, 1); if (!list.length && D.x.media === "slides") list.push(newPage("blank")); D.at = clamp(i, 0, Math.max(0, list.length - 1)); if (!list.length) D.mode = "edit" }) },
     "-",
+    { t: "ส่งออกเป็นหน้าเว็บ (HTML)", go: exportWeb },
     { t: "คลังสื่อนำเสนอ", go: shelf },
   ], anchor);
 }
@@ -593,7 +594,7 @@ function toolbar() {
   } else if (D.tab === "file") {
     const manage = act("manage", "จัดการ", "จัดการหน้าและชิ้นงาน", () => manageMenu(manage), { act: "manage" });
     groups.push(xsGroup("ชิ้นงาน", manage, act("plus", "สร้างต่อ", "สร้างสื่อชิ้นต่อไป", () => XLesson.create(), { act: "more" })),
-      xsGroup("ส่งออก", act("print", "พิมพ์", "พิมพ์ / PDF", printDeck, { act: "print" })));
+      xsGroup("ส่งออก", act("print", "พิมพ์", "พิมพ์ / PDF", printDeck, { act: "print" }), act("web", "หน้าเว็บ", "ส่งออกเป็นหน้าเว็บ (HTML)", exportWeb, { act: "html" })));
   } else if (D.tab === "act" && p?.k === "a") {
     const mode = (v, icon, label) => on(b(icon, label, v ? "try" : "fill", () => { D.try = v; editing(); render() }), !!D.try === v);
     groups.push(xsGroup(XLesson.types[p.media].name, mode(false, "edit", "แก้ไข"), mode(true, "play", "ลองเล่น")), xsGroup("เกม", b("replace", "เปลี่ยนแบบ", "gswap", () => { editing(); swapPanel() }, "เปลี่ยนแบบเกม")), xsGroup("เพิ่ม", b("game", "กิจกรรม", "activity", activityPanel)));
@@ -1185,6 +1186,176 @@ async function printDeck() {
   setTimeout(() => window.print(), 50); setTimeout(done, 60000);
 }
 
+/* ---------- ส่งออกเป็นหน้าเว็บ: ไฟล์ HTML ไฟล์เดียว เปิดในเบราว์เซอร์หรือนำไปวางบนเว็บโฮสต์ได้ ---------- */
+/* ทำงานในไฟล์ที่ส่งออก จึงห้ามอ้างอะไรนอกตัวฟังก์ชัน และใส่ข้อความด้วย textContent เท่านั้น */
+function webPlayer() {
+  "use strict";
+  const doc = document, secs = [...doc.querySelectorAll("section")];
+  const fit = () => doc.querySelectorAll(".fit").forEach(f => { const k = f.clientWidth / 1280; f.firstElementChild.style.transform = "scale(" + k + ")"; f.style.height = 720 * k + "px" });
+  addEventListener("resize", fit); fit();
+  const to = n => n && n.scrollIntoView({ behavior: "smooth" }), at = i => to(secs[Math.max(0, Math.min(secs.length - 1, i))]);
+  doc.addEventListener("click", e => {
+    const n = e.target.closest("[data-link]"); if (!n) return;
+    const l = n.dataset.link, i = secs.indexOf(n.closest("section"));
+    if (l === "next") at(i + 1); else if (l === "prev") at(i - 1); else if (l === "first") at(0); else if (l === "last") at(secs.length - 1);
+    else if (l.startsWith("page:")) to(doc.getElementById("p-" + l.slice(5)));
+    else if (/^https?:\/\//.test(l)) open(l, "_blank", "noopener");
+  });
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(list => list.forEach(v => {
+      if (!v.isIntersecting) return; io.unobserve(v.target);
+      v.target.querySelectorAll("[data-anim]").forEach((n, i) => setTimeout(() => { n.classList.remove("swait"); n.classList.add("sin-" + n.dataset.anim) }, i * 300));
+    }), { threshold: .3 });
+    secs.forEach(s => { const list = s.querySelectorAll("[data-anim]"); if (list.length) { list.forEach(n => n.classList.add("swait")); io.observe(s) } });
+  }
+  const h = (tag, cls, text, ...kids) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; n.append(...kids.filter(Boolean)); if (tag === "button") n.type = "button"; return n };
+  const press = (cls, text, fn) => { const b = h("button", cls, text); b.onclick = fn; return b };
+  const mix = list => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t } return a };
+  const pic = it => { if (!it.pic) return null; if (it.pic.startsWith("data:image/")) { const n = h("img", "pic"); n.src = it.pic; n.alt = ""; return n } return h("span", "pic", it.pic) };
+  const face = it => [pic(it), it.a ? h("span", "", it.a) : null];
+  const show = (box, ...kids) => box.replaceChildren(...kids.filter(Boolean));
+  /* ทีละข้อ นับคะแนน */
+  function rounds(box, items, draw) {
+    let order = mix(items), i = 0, score = 0;
+    const step = () => {
+      if (i >= order.length) return show(box, h("p", "msg", "จบแล้ว ตอบถูก " + score + " จาก " + order.length + " ข้อ"), press("main", "เล่นอีกครั้ง", () => { order = mix(items); i = score = 0; step() }));
+      const msg = h("p", "msg"), next = press("main", "ข้อต่อไป ›", () => { i++; step() }); next.hidden = true;
+      let done = false;
+      const answer = ok => { if (done) return false; done = true; if (ok) score++; msg.textContent = ok ? "ถูกต้อง" : "ยังไม่ถูก"; next.hidden = false; return true };
+      show(box, h("p", "count", (i + 1) + " / " + order.length), ...draw(order[i], answer), msg, next);
+    };
+    step();
+  }
+  const choose = (question, head, right, wrong, answer) => {
+    const row = h("div", "choices");
+    for (const c of mix([right, ...wrong])) { const b = press("tile", c, () => { if (!answer(c === right)) return; b.classList.add(c === right ? "ok" : "no"); [...row.children].forEach(q => { if (q.textContent === right) q.classList.add("ok") }) }); row.append(b) }
+    return [head, question ? h("p", "q", question) : null, row];
+  };
+  const games = {
+    quiz: (box, d) => rounds(box, d.items, (it, answer) => choose(it.a, pic(it), it.b, it.wrong, answer)),
+    mole: (box, d) => rounds(box, d.items, (it, answer) => choose(it.b || (it.pic ? "" : "แตะคำว่า " + it.a), pic(it), it.a, mix([...new Set(d.items.map(q => q.a).filter(a => a !== it.a))]).slice(0, 2), answer)),
+    tf: (box, d) => rounds(box, d.items, (it, answer) => {
+      const row = h("div", "choices");
+      [[true, "✓ ถูก"], [false, "✗ ผิด"]].forEach(([say, label]) => { const b = press("tile", label, () => { if (answer(say === it.truth)) b.classList.add(say === it.truth ? "ok" : "no") }); row.append(b) });
+      return [pic(it), h("p", "q", it.a), row];
+    }),
+    order: (box, d) => rounds(box, d.items, (it, answer) => {
+      const slot = h("div", "slot"), bank = h("div", "bank"), used = [], join = d.type === "spell" ? "" : " ";
+      for (const t of mix(it.parts)) {
+        const b = press("tile", t, () => {
+          b.hidden = true; used.push([t, b]); const chip = press("tile", t, () => { if (chip.dataset.done) return; used.splice(used.findIndex(u => u[1] === b), 1); chip.remove(); b.hidden = false }); slot.append(chip);
+          if (used.length === it.parts.length) { const ok = used.map(u => u[0]).join(join) === it.parts.join(join); if (answer(ok)) { slot.classList.add(ok ? "ok" : "no"); slot.querySelectorAll("button").forEach(c => c.dataset.done = 1); if (!ok) slot.after(h("p", "q", it.parts.join(join))) } }
+        });
+        bank.append(b);
+      }
+      return [pic(it), d.type === "spell" && it.b ? h("p", "q", it.b) : null, slot, bank];
+    }),
+    pairs: (box, d) => {
+      const items = mix(d.items).slice(0, 10);
+      let first = null, left = items.length;
+      const msg = h("p", "msg"), cols = [h("div", "col"), h("div", "col")];
+      const card = (k, right, kids) => {
+        const b = press("tile", null, () => {
+          if (b.classList.contains("ok")) return;
+          if (!first || first.right === right) { if (first) first.b.classList.remove("on"); first = { k, right, b }; b.classList.add("on"); return }
+          const ok = first.k === k, other = first.b; first = null; other.classList.remove("on");
+          if (ok) { b.classList.add("ok"); other.classList.add("ok"); msg.textContent = --left ? "ถูกต้อง" : "ครบทุกคู่แล้ว" }
+          else { msg.textContent = "ยังไม่ถูก"; [b, other].forEach(n => { n.classList.add("no"); setTimeout(() => n.classList.remove("no"), 500) }) }
+        });
+        b.append(...kids.filter(Boolean)); return b;
+      };
+      cols[0].append(...items.map((it, k) => card(k, false, it.b ? [pic(it), it.a ? h("span", "", it.a) : null] : [it.a ? h("span", "", it.a) : pic(it)])));
+      cols[1].append(...mix(items.map((it, k) => card(k, true, it.b ? [h("span", "", it.b)] : [pic(it) || h("span", "", it.a)]))));
+      show(box, h("div", "pairs", null, ...cols), msg, press("main", "เล่นใหม่", () => games.pairs(box, d)));
+    },
+    sort: (box, d) => {
+      const groups = [...new Set(d.items.map(i => i.b))], placed = groups.map(() => []);
+      let queue = mix(d.items);
+      const step = note => {
+        const it = queue[0], row = h("div", "choices");
+        groups.forEach((g, i) => { const b = press("tile bucket", null, () => { if (!it) return; if (it.b === g) { placed[i].push(it.a); queue.shift(); step() } else step("ยังไม่ถูก") }); b.append(h("b", "", g), h("small", "", placed[i].join(", "))); row.append(b) });
+        show(box, h("p", "q", null, ...(it ? face(it) : [h("span", "", "ครบแล้ว")])), h("p", "msg", note || ""), row, it ? null : press("main", "เล่นอีกครั้ง", () => games.sort(box, d)));
+      };
+      step();
+    },
+    wheel: (box, d) => {
+      let left = [...d.items], busy = false;
+      const out = h("div", "big"), spin = press("main", "สุ่ม", () => {
+        if (busy) return; if (!left.length) left = [...d.items];
+        busy = true; let i = 0, pick = 0;
+        const roll = () => {
+          pick = Math.floor(Math.random() * left.length); show(out, ...face(left[pick]));
+          if (++i < 18) return void setTimeout(roll, 40 + i * i);
+          busy = false; if (d.down) left.splice(pick, 1);
+        };
+        roll();
+      });
+      out.textContent = "🎡"; show(box, out, spin);
+    },
+    boxes: (box, d) => {
+      const order = mix(d.items), used = new Set();
+      const grid = () => show(box, h("div", "boxes", null, ...order.map((it, i) => press("tile" + (used.has(i) ? " used" : ""), "🎁 " + (i + 1), () => {
+        used.add(i);
+        const reply = h("p", "q"), peek = it.b ? press("", "ดูคำตอบ", () => { reply.textContent = it.b; peek.hidden = true }) : null;
+        show(box, h("div", "big", null, ...face(it)), reply, peek, press("main", "กลับไปเลือกกล่อง", grid));
+      }))));
+      grid();
+    },
+    cards: (box, d) => show(box, h("p", "count", "แตะการ์ดเพื่อเปิด"), h("div", "cards", null, ...d.items.map(it => {
+      const front = [pic(it), it.b ? h("span", "", it.b) : null].filter(Boolean), back = face(it);
+      let open = !front.length;
+      const b = press("tile card", null, () => { open = !open; if (front.length) show(b, ...(open ? back : front)) });
+      show(b, ...(front.length ? front : back)); return b;
+    }))),
+  };
+  const KIND = { sentence: "order", spell: "order", match: "pairs", lines: "pairs", quiz: "quiz", mole: "mole", tf: "tf", sort: "sort", wheel: "wheel", boxes: "boxes" };
+  doc.querySelectorAll("section.game").forEach(sec => {
+    const d = JSON.parse(sec.querySelector("script").textContent);
+    games[KIND[d.type] || "cards"](sec.querySelector(".play"), d);
+  });
+}
+const WEB_CSS = `html{scroll-behavior:smooth}body{margin:0;background:#e9ecf3;font-family:'TH Sarabun New',Sarabun,Thonburi,sans-serif;color:#17213a}
+main{max-width:1280px;margin:0 auto}section{display:block;background:#fff}section+section{margin-top:8px}.fit{position:relative;overflow:hidden}
+.swait{visibility:hidden}[data-link]{cursor:pointer}
+.game{padding:24px 16px 32px;text-align:center;font-size:22px}.game h2{margin:0 0 14px;font-size:34px}.play{max-width:760px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:14px}
+button{font:inherit;cursor:pointer;min-height:48px;padding:8px 18px;border:2px solid #d5dbe8;border-radius:14px;background:#fff;color:#17213a}[hidden]{display:none!important}
+button.main{background:#4338ca;border-color:#4338ca;color:#fff;font-weight:700}
+.tile{font-size:28px}.tile.on{border-color:#4338ca;background:#e0e7ff}.tile.ok{border-color:#16a34a;background:#dcfce7}.tile.no{border-color:#dc2626;background:#fee2e2}.tile.used{opacity:.45}
+.choices,.bank,.slot{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;width:100%}.slot{min-height:68px;padding:10px;box-sizing:border-box;border:2px dashed #9aa5bd;border-radius:14px}.slot.ok{border-color:#16a34a}.slot.no{border-color:#dc2626}
+.q,.msg{margin:0;font-size:30px;font-weight:700}.msg{min-height:1.5em}.count{margin:0;color:#64748b}.pic{display:block;font-size:72px;line-height:1.2}img.pic{max-width:100%;max-height:220px;margin:0 auto}
+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:10px 40px;width:100%}.col{display:flex;flex-direction:column;gap:10px}
+.boxes,.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;width:100%}.card{min-height:130px}.big{min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:48px;font-weight:700}
+.bucket{display:flex;flex-direction:column;min-width:160px;min-height:110px}`;
+const webEsc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+function webHTML(name, pages, img) {
+  const pageCss = css.textContent.split("\n").filter(l => l.startsWith(".spage") || l.startsWith(".sin-") || l.startsWith(".sfade{") || l.startsWith("@keyframes s")).join("\n");
+  let used = 0;
+  const body = pages.map(p => {
+    if (p.k === "d") {
+      const node = pageNode(p, img);
+      for (const e of p.els) if (e.anim) node.querySelector(`[data-el="${e.id}"]`)?.setAttribute("data-anim", e.anim);
+      used++;
+      return `<section id="p-${webEsc(p.id)}"><div class="fit">${node.outerHTML}</div></section>`;
+    }
+    const data = XLesson.webData(p, img);
+    if (!data.ok) return "";
+    used++;
+    /* "<" ในข้อมูลเขียนเป็นรหัส จึงปิดแท็กสคริปต์ก่อนเวลาไม่ได้ */
+    return `<section class="game" id="p-${webEsc(p.id)}"><h2>${webEsc(data.name)}</h2><div class="play"></div><script type="application/json">${JSON.stringify(data).replace(/</g, "\\u003c")}</scr` + `ipt></section>`;
+  }).join("\n");
+  if (!used) return "";
+  return `<!doctype html>\n<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${webEsc(name)}</title><style>${pageCss}\n${WEB_CSS}</style></head><body><main>\n${body}\n</main><script>(${webPlayer})()</scr` + `ipt></body></html>`;
+}
+function saveWeb(name, pages, img) {
+  const html = webHTML(name, pages, img);
+  if (!html) return walert("ยังไม่มีหน้าที่ส่งออกได้ กรอกเกมให้ครบหรือเพิ่มหน้าก่อน");
+  const file = (name.replace(/[\\\/:*?"<>|]+/g, " ").trim() || "เว็บไซต์") + ".html", blob = new Blob([html], { type: "text/html" });
+  /* iPad/iPhone: ใช้แผ่นแชร์ เลือก "บันทึกไปยังไฟล์" ได้ โดยไม่หลุดออกจากแอป */
+  if (!APP && navigator.maxTouchPoints > 1 && navigator.canShare) { const f = new File([blob], file, { type: blob.type }); if (navigator.canShare({ files: [f] })) return void navigator.share({ files: [f] }).catch(e => { if (e.name !== "AbortError") download(file, blob) }) }
+  download(file, blob); toast("ส่งออกเป็นหน้าเว็บแล้ว");
+}
+function exportWeb() { endEdit(); closePanel(); saveWeb(D.x.name, D.deck.pages, D.img) }
+
 /* ---------- ปกในคลังและการรวม ---------- */
 const watch = new ResizeObserver(list => { for (const { target: c } of list) { const node = c.xpage; if (!c.isConnected || !node || !c.clientWidth) continue; /* เห็นทั้งสไลด์บนการ์ดแนวตั้ง */
   const k = Math.min(c.clientWidth / W, c.clientHeight / H), box = fitted(node, W * k); box.style.left = (c.clientWidth - W * k) / 2 + "px"; box.style.top = (c.clientHeight - H * k) / 2 + "px"; c.querySelector(".sfit")?.remove(); c.prepend(box) } });
@@ -1235,5 +1406,5 @@ async function merge(items, add) {
   return x;
 }
 
-return { DECKS, addBar, upgrade, is: x => Object.hasOwn(DECKS, x?.media), open, close, reload, step, blankPage, ribbon, tab, act, besideItem, shelf, fix, cover, merge, get fid() { return D?.fid || null } };
+return { DECKS, addBar, upgrade, saveWeb, activityFrom, is: x => Object.hasOwn(DECKS, x?.media), open, close, reload, step, blankPage, ribbon, tab, act, besideItem, shelf, fix, cover, merge, get fid() { return D?.fid || null } };
 })();
