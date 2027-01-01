@@ -3089,7 +3089,22 @@
     ["เพิ่ม/แทรกลิงก์","Add / insert link"],
     ["เพิ่มลิงก์เว็บ","Add web link"],
     ["เพิ่มไม่สำเร็จ: {}","Could not add: {}"],
-    ["เว็บนี้เปิดในแอปไม่ได้ เก็บไว้ในลิงก์เว็บแล้ว","This site cannot open inside the app. It was saved to Web links."]
+    ["เว็บนี้เปิดในแอปไม่ได้ เก็บไว้ในลิงก์เว็บแล้ว","This site cannot open inside the app. It was saved to Web links."],
+    ["ทำสำเนาหน้านี้","Duplicate this page"],
+    ["ลบหน้า","Delete page"],
+    ["ภาพและรูปทรง","Pictures & shapes"],
+    ["หน้าตา","Look"],
+    ["เริ่มนำเสนอ","Start show"],
+    ["จากหน้านี้","From here"],
+    ["ตั้งแต่ต้น","From start"],
+    ["ขณะสอน","While teaching"],
+    ["เขียนทับ","Write on"],
+    ["เขียนทับสไลด์","Write on the slide"],
+    ["ชิ้นงาน","Item"],
+    ["ที่เลือก","Selection"],
+    ["หนา","Bold"],
+    ["จัดแนว","Align"],
+    ["เป็นพื้นหลัง","As background"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

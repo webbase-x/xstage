@@ -619,7 +619,9 @@ const XPATHS = {
   bg: "M4 4h16v16H4zM8 8h8v8H8z", cover: "M6 3h12v18H6zM9 8h6M9 16l2-3 2 2 2-2", ai: "M12 3l1.8 5.2L19 10l-5.200 1.8L12 17l-1.800-5.200L5 10l5.2-1.8zM18.5 15l.8 2.200 2.2.800-2.200.8-.800 2.2-.800-2.200-2.200-.800 2.2-.800z", mute: "M4 9h4l5-4v14l-5-4H4zM16 9l5 6M21 9l-5 6",
   key: "M12 4l7 8-7 8-7-8z", follow: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v4M12 18v4M2 12h4M18 12h4", style: "M4 20l6-16h2l6 16M7 13h8M19 4v6M16 7h6", beat: "M4 14v-4M8 18V6M12 15V9M16 20V4M20 14v-4",
   voice: "M12 4a3 3 0 0 1 3 3v4a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M9 21h6M19 3l2 2M19 7l2-2", curve: "M3 19c5 0 4-14 9-14s4 14 9 14", replace: "M4 8h13l-3-3M20 16H7l3 3", extract: "M9 17V5l8-2v8M9 17a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0zM15 18h7M19 15l3 3-3 3",
-  mask: "M4 4h16v16H4zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z", steady: "M7 8h10v8H7zM3 6v12M21 6v12M10 12h4", template: "M4 4h16v5H4zM4 12h7v8H4zM14 12h6v8h-6z", camera: "M3 7h11v10H3zM14 11l7-4v10l-7-4z" };
+  shape: "M4 4h9v9H4zM16 11a5 5 0 1 0 0 10 5 5 0 0 0 0-10z", game: "M7 8h10a5 5 0 0 1 0 10c-2 0-2.500-2-4-2h-2c-1.500 0-2 2-4 2A5 5 0 0 1 7 8zM8 11v4M6 13h4M16 12h.01M18 14h.01", redo: "M15 7l5 5-5 5M20 12H10a6 6 0 0 0-6 6", check: "M4 12l5 5L20 6",
+  bold: "M7 5h6a3.500 3.500 0 0 1 0 7H7zM7 12h7a3.500 3.500 0 0 1 0 7H7z", smaller: "M3 19l6-14 6 14M5 14h8M16 8h6", bigger: "M3 19l6-14 6 14M5 14h8M16 8h6M19 5v6", aleft: "M4 6h16M4 10h10M4 14h16M4 18h10", acenter: "M4 6h16M7 10h10M4 14h16M7 18h10", aright: "M4 6h16M10 10h10M4 14h16M10 18h10",
+  up: "M12 20V5M6 11l6-6 6 6", down: "M12 4v15M6 13l6 6 6-6", mask: "M4 4h16v16H4zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z", steady: "M7 8h10v8H7zM3 6v12M21 6v12M10 12h4", template: "M4 4h16v5H4zM4 12h7v8H4zM14 12h6v8h-6z", camera: "M3 7h11v10H3zM14 11l7-4v10l-7-4z" };
 const xsIcon = name => { const s = el("span", { className: "xrico" }); s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${XPATHS[name]}"/></svg>`; return s.firstChild };
 function xsButton(icon, text, label, run) {
   const b = el("button", { type: "button", className: "xrbtn", title: label, onclick: run });

@@ -240,12 +240,17 @@ function render() {
   /* แถบเมนูแบบเดียวกับรูปภาพ */
   const { ribbon, tab, act, besideItem, shelf } = XSlides, fid = L.x.fid;
   const pick = (mode, icon, text, label) => { const b = act(icon, text, label, () => setMode(mode), { mode }); b.setAttribute("aria-pressed", L.mode === mode); b.classList.toggle("on", L.mode === mode); return b };
-  host.replaceChildren(ribbon({ tabs: [tab("สื่อนำเสนอ", true, () => {})], name, groups: [
+  /* แท็บแบบเดียวกับเอกสารและสไลด์ */
+  const onTab = L.tab === "file" ? "file" : "home", tabTo = (id, label) => { const b = tab(label, onTab === id, () => { L.tab = id; render() }); b.dataset.tab = id; return b };
+  const groups = onTab === "file" ? [
+    xsGroup("ชิ้นงาน", act("manage", "จัดการ", "คลังสื่อนำเสนอ", shelf, { act: "manage" }), act("plus", "สร้างต่อ", "สร้างสื่อชิ้นต่อไป", () => window.XLesson.create(), { act: "more" })),
+    xsGroup("ส่งออก", act("print", "พิมพ์", "พิมพ์ใบงาน", worksheet, { act: "print" }))
+  ] : [
     xsGroup("เลื่อนดู", act("prev", "ก่อนหน้า", "สื่อชิ้นก่อนหน้า (ในคลัง)", () => besideItem(fid, -1), { nav: "prev" }), act("next", "ถัดไป", "สื่อชิ้นถัดไป (ในคลัง)", () => besideItem(fid, 1), { nav: "next" })),
-    xsGroup("จัดการ", act("manage", "จัดการ", "คลังสื่อนำเสนอ", shelf, { act: "manage" }), pick("play", "view", "เล่น", "เล่นกิจกรรม")),
-    xsGroup("ปรับแต่ง", pick("edit", "edit", "แก้ไข", "แก้ไขคำ รูป และตัวเลือก")),
-    xsGroup("ส่งออก", act("plus", "สร้างต่อ", "สร้างสื่อชิ้นต่อไป", () => window.XLesson.create(), { act: "more" }), act("print", "พิมพ์", "พิมพ์ใบงาน", worksheet, { act: "print" }), act("full", "เต็มจอ", "เต็มจอ", () => { host.classList.toggle("lfull"); render() }, { act: "full" })),
-  ] }), body);
+    xsGroup("กิจกรรม", pick("play", "view", "เล่น", "เล่นกิจกรรม"), pick("edit", "edit", "แก้ไข", "แก้ไขคำ รูป และตัวเลือก")),
+    xsGroup("มุมมอง", act("full", "เต็มจอ", "เต็มจอ", () => { host.classList.toggle("lfull"); render() }, { act: "full" }))
+  ];
+  host.replaceChildren(ribbon({ tabs: [tabTo("file", "ไฟล์"), tabTo("home", "หน้าหลัก")], name, groups }), body);
   if (L.mode === "edit") { editor(wrap); body.scrollTop = scroll } else PLAY[L.type](wrap, ready());
 }
 
