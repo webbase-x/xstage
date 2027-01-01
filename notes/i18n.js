@@ -3035,7 +3035,18 @@
     ["แก้ไขคำ รูป และตัวเลือก","Edit words, pictures and options"],
     ["สื่อชิ้นก่อนหน้า (ในคลัง)","Previous item (in library)"],
     ["สื่อชิ้นถัดไป (ในคลัง)","Next item (in library)"],
-    ["หน้าว่าง ยังไม่บันทึก","Blank page – not saved yet"]
+    ["หน้าว่าง ยังไม่บันทึก","Blank page – not saved yet"],
+    ["＋ โฟลเดอร์ใหม่","＋ New folder"],
+    ["＋ กลุ่มใหม่","＋ New group"],
+    ["กลุ่มใหม่","New group"],
+    ["ชื่อกลุ่มใหม่","New group name"],
+    ["ย้ายไปถังขยะ","Move to trash"],
+    ["เลือกรูปเอง","Choose picture"],
+    ["ใช้หน้าที่เปิดเป็นปก","Use open page as cover"],
+    ["ใช้รูปหน้าเว็บ","Use website picture"],
+    ["สร้างและย้าย","Create and move"],
+    ["บุ๊กมาร์ก","Bookmarks"],
+    ["ย้ายรายการว่างไปถังขยะแล้ว กู้คืนได้ · {} รายการ","Moved {} blank items to trash (you can restore them)"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

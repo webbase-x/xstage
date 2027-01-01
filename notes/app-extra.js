@@ -556,11 +556,16 @@ async function photoAdd(f, group) {
 const filePick = (opts, go) => { const i = el("input", { type: "file", accept: "image/*", hidden: true, ...opts }); if (opts.capture) i.setAttribute("capture", opts.capture); i.onchange = () => { const list = [...i.files]; i.remove(); if (list.length) go(list) }; i.oncancel = () => i.remove(); document.body.append(i); i.click() };
 XPhoto.mount({
   list: photoList,
-  folders: () => folderNames().filter(f => !(N.fmeta?.[f]?.web)),
+  folders: () => { const set = typeFolders("image", folderParents()); return folderNames().filter(f => set.has(f)) },
   file: photoFile, add: photoAdd, keep: navKeep,
   remove: async ids => { await removeDocs(ids); if (!$("#lib").hidden) libRender() },
   starred, star: (items, on) => setStar("", items, on),
-  move: (ids, done) => wform("ย้ายไปโฟลเดอร์", [["g", "โฟลเดอร์", "", [["", "(ไม่อยู่ในโฟลเดอร์)"], ...folderNames().map(f => [f, f])]], ["n", "หรือสร้างใหม่", ""]], [["ยกเลิก", null], ["ย้าย", v => { const g = (v.n || v.g).slice(0, 40); if (g && !folderNames().includes(g)) (N.folders || (N.folders = [])).push(g); for (const x of photoList()) if (ids.includes(x.fid)) { touchFolder(x.g); if (g) x.g = g; else delete x.g; x.t = Date.now() } touchFolder(g); navKeep(); done() }, true]]),
+  move: (ids, done) => {
+    const parents = folderParents(), set = typeFolders("image", parents), mine = photoList().filter(x => ids.includes(x.fid)), places = new Set(mine.map(x => x.g || "")), current = places.size === 1 ? [...places][0] : null;
+    for (let p = current; p && !set.has(p); p = parents.get(p)) set.add(p);
+    const put = g => { for (const x of photoList()) if (ids.includes(x.fid)) { touchFolder(x.g); if (g) x.g = g; else delete x.g; x.t = Date.now() } touchFolder(g); navKeep(); done() };
+    moveSheet({ kind: "image", name: mine.length === 1 ? mine[0].name : mine.length + " รายการ", current, rows: moveRows("image", set, parents), onPick: put, onNew: g => { makeFolder(g, "", "image"); put(g) } });
+  },
   pick: (camera, done) => filePick(camera ? { capture: "environment" } : { multiple: true }, async list => {
     const ids = []; for (const [i, f] of list.entries()) { XPhoto.toast(`กำลังนำเข้า ${i + 1}/${list.length}`); const fid = await photoAdd(f); if (fid) ids.push(fid) }
     if (ids.length < list.length) walert("นำเข้าไม่ได้ " + (list.length - ids.length) + " ไฟล์ (ไฟล์ใหญ่เกินไปหรือพื้นที่เครื่องไม่พอ)");

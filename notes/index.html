@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<script src="i18n.js?v=3.132.0"></script>
+<script src="i18n.js?v=3.133.0"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Notes">
@@ -21,9 +21,9 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20512%20512%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22nbg%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%230284c7%22/%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%230369a1%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%23082f49%22/%3E%3C/linearGradient%3E%3ClinearGradient%20id=%22nam%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%220%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23ffc93c%22/%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%23ffb020%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%23f5890f%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width=%22512%22%20height=%22512%22%20rx=%22116%22%20fill=%22url%28%23nbg%29%22/%3E%3Cg%20fill=%22%23fff%22%3E%3Crect%20x=%22104%22%20y=%22104%22%20width=%2280%22%20height=%22304%22%20rx=%2240%22/%3E%3Crect%20x=%22328%22%20y=%22104%22%20width=%2280%22%20height=%22304%22%20rx=%2240%22%20opacity=%22.94%22/%3E%3C/g%3E%3Cg%20transform=%22translate%28144%20144%29%20rotate%28-45%29%22%3E%3Cpath%20d=%22M-40%200a40%2040%200%200%201%2080%200V274L0%20344-40%20274Z%22%20fill=%22url%28%23nam%29%22%20stroke=%22%23082f49%22%20stroke-opacity=%22.22%22%20stroke-width=%2210%22%20paint-order=%22stroke%22/%3E%3Cpath%20d=%22M-40%20274H40L0%20344Z%22%20fill=%22%23ffe3b3%22/%3E%3Cpath%20d=%22M-16%20316H16L0%20344Z%22%20fill=%22%23082f49%22/%3E%3Cpath%20d=%22M-40%2034H40v18H-40Z%22%20fill=%22%23fff%22%20opacity=%22.8%22/%3E%3C/g%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="icon-180.png?v=4">
 <link rel="manifest" href="manifest.webmanifest">
-<script src="theme.js?v=3.132.0"></script>
-<script src="save.js?v=3.132.0"></script>
-<script src="icons.js?v=3.132.0"></script>
+<script src="theme.js?v=3.133.0"></script>
+<script src="save.js?v=3.133.0"></script>
+<script src="icons.js?v=3.133.0"></script>
 <style>
 :root{--ink:#17213a;--mute:#56627d;--field:#7a86a3;--bg:#f8fafc;--card:#fff;--line:#e3e8f2;--brand:#0369a1;--brand2:#075985;--soft:#e8f5fd;--gold:#ffb020;--navy:#0c4a6e;--r:12px}
 *{box-sizing:border-box}
@@ -274,7 +274,7 @@ dialog{border:0;border-radius:22px;padding:24px 28px;text-align:center;box-shado
 dialog::backdrop{background:#0c4a6e99}
 dialog h2{font-size:3.2rem;margin:4px 0 14px}
 dialog .row{justify-content:center}
-#cliptext{max-width:min(70vw,420px);word-break:break-all}#clip h3,#mv h3{margin-top:0;text-align:center}#mvlist button.on{outline:2px solid var(--brand)}
+#cliptext{max-width:min(70vw,420px);word-break:break-all}#clip h3{margin-top:0;text-align:center}
 #favs details{margin-bottom:8px}#favs summary{display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;padding:6px 2px;list-style:none}#favs summary::-webkit-details-marker{display:none}#favs summary b{flex:1}#favs summary b::before{content:"▸ "}#favs details[open] summary b::before{content:"▾ "}
 .step{display:flex;gap:14px;justify-content:center;align-items:center;margin-bottom:16px}
 .step button{width:76px;height:76px;border-radius:50%;justify-content:center;font-size:2.4rem;font-weight:800}
@@ -449,14 +449,36 @@ img{-webkit-user-drag:none}
 #lgrid.list .insert-before::before{top:0}#lgrid.list .insert-after::before{bottom:0}
 .dghost.folder{height:88px;background:none;box-shadow:none;overflow:visible}
 .dragHint{pointer-events:none;position:fixed;z-index:61;bottom:calc(18px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);border-radius:18px;color:white;background:#0c4a6ef2;padding:8px 16px;font-size:.9rem;text-align:center;width:max-content;max-width:94vw;overflow-wrap:anywhere;box-shadow:0 4px 15px #0c4a6e25}
-#libMove,#mv{width:min(420px,94vw);min-width:0}
-#libMove form{display:flex;flex-direction:column;gap:12px}
-#libMove h3{margin:0;overflow-wrap:anywhere}
-#libMove label{text-align:left;font-weight:600}
-#libMove select,#libMove input{width:100%;min-height:44px}
-#libMove button{min-height:42px}
-#libMove #moveStar{background:var(--bg);color:var(--ink)}
-#mvlist button{max-width:100%;overflow-wrap:anywhere}
+/* หน้าต่างจัดการ/ย้ายโฟลเดอร์ สีตามหมวดเดียวกับแถบเมนูคลัง */
+#mv{--cat:#0369a1;--catk:color-mix(in srgb,var(--cat) 84%,#000);--catsoft:color-mix(in srgb,var(--cat) 13%,var(--card));width:min(420px,calc(100vw - 20px));min-width:0;max-height:min(720px,88dvh);padding:0;overflow:hidden;border-radius:24px;background:var(--card);color:var(--ink);text-align:left}
+#mv[data-kind="present"]{--cat:#7c3aed}#mv[data-kind="image"]{--cat:#059669}#mv[data-kind="audio"]{--cat:#f97316}#mv[data-kind="video"]{--cat:#e0452c}#mv[data-kind="web"]{--cat:#0ea5e9}#mv[data-kind="fav"]{--cat:#d98e04}
+#mv .cicon{position:static;inset:auto;flex:none}
+#mv[open],#mv form{display:flex;flex-direction:column}#mv form{min-height:0;flex:1}
+#mv .mvhead{flex:none;display:flex;align-items:center;gap:12px;padding:16px 58px 13px 16px;background:var(--catsoft);border-bottom:3px solid var(--cat)}
+#mv .mvhead>div{min-width:0}
+#mvicon{flex:none;width:46px;height:46px;border-radius:14px;background:var(--catk);color:#fff;display:flex;align-items:center;justify-content:center}
+#mvicon svg{width:26px;height:26px}
+#mvtitle{outline:0;margin:0;font-size:1.08rem;line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+#mvsub{margin:0;font-size:.82rem;color:var(--mute)}
+#mvbody{display:flex;flex-direction:column;gap:10px;min-height:0;padding:12px 14px 14px;overflow:auto}
+#mvacts{flex:none;display:flex;flex-wrap:wrap;gap:8px}#mvacts:empty{display:none}
+#mvacts button{flex:1 1 94px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:62px;padding:8px 6px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:.8rem;line-height:1.35;text-align:center;white-space:normal}
+#mvacts button svg{width:22px;height:22px;color:color-mix(in srgb,var(--cat) 75%,var(--ink))}
+#mvacts button.danger,#mvacts button.danger svg{color:color-mix(in srgb,#e53935 78%,var(--ink))}
+#mv .mvlabel{flex:none;margin:2px 4px -4px;font-size:.8rem;font-weight:700;color:var(--mute)}
+#mvlist{flex:1 1 auto;min-height:104px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:16px}
+#mvlist button{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;min-height:50px;padding:7px 14px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;color:var(--ink);box-shadow:none;text-align:left}
+#mvlist button:last-child{border-bottom:0}
+#mvlist button.on{background:var(--catsoft);font-weight:700}
+#mvlist .cicon{flex:none;display:flex;width:22px;height:22px}#mvlist svg{width:22px;height:22px}#mvlist .mvfolder svg{fill:currentColor}
+#mvlist .mvhome{color:color-mix(in srgb,var(--cat) 75%,var(--ink))}
+#mvlist .mvn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mvlist small{flex:none;color:var(--mute);font-weight:400}
+#mvlist .mvtick{flex:none;width:22px;color:color-mix(in srgb,var(--cat) 80%,var(--ink))}
+#mvadd{flex:none;display:flex;justify-content:center;min-height:46px;border:1.5px dashed var(--cat);border-radius:14px;background:none;color:color-mix(in srgb,var(--cat) 65%,var(--ink));font-weight:700}
+#mvform{flex:none;display:flex;gap:8px}#mvform[hidden],#mvadd[hidden]{display:none}
+#mvnew{flex:1;min-width:0;width:100%;min-height:46px}
+#mvform button{flex:none;min-height:46px;border-color:var(--catk);background:var(--catk);color:#fff;font-weight:700}
 #fdlg{width:min(390px,94vw);min-width:0;padding:20px;max-height:92dvh;overflow:auto}
 #folderTitle{outline:0;margin:0;font-size:1.2rem}
 #fprev{width:104px;height:92px;margin:10px auto 16px}
@@ -803,20 +825,17 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
   </section>
   <p id="siteEmpty" hidden>ขณะนี้ลิงก์จะเปิดใน Notes ก่อน หากต้องการเปลี่ยน ให้แตะ “บัญชีเว็บ” ใต้ช่องที่อยู่</p>
 </dialog>
-<dialog id="mv"><form method="dialog"><h3>จัดการ / ย้ายไปโฟลเดอร์</h3><div class="row" id="mvlist"></div><div class="row"><input type="text" id="mvnew" aria-label="ชื่อโฟลเดอร์ใหม่" placeholder="ชื่อโฟลเดอร์ใหม่" autocomplete="off" maxlength="40"></div><div class="row"><button class="primary" value="new">สร้างโฟลเดอร์และย้าย</button><button value="no">ยกเลิก</button></div></form></dialog>
+<dialog id="mv" aria-labelledby="mvtitle"><form method="dialog">
+  <div class="mvhead"><span id="mvicon"></span><div><h3 id="mvtitle" tabindex="-1" autofocus data-noi18n></h3><p id="mvsub"></p></div></div>
+  <div id="mvbody"><div id="mvacts"></div><p class="mvlabel" id="mvlabel"></p><div id="mvlist" role="group" aria-labelledby="mvlabel"></div>
+  <button type="button" id="mvadd"></button>
+  <div id="mvform" hidden><input type="text" id="mvnew" autocomplete="off" maxlength="40"><button value="new">สร้างและย้าย</button></div></div>
+</form></dialog>
 <dialog id="qclose"><form method="dialog"><h3>ยังไม่ได้บันทึกสมุดบันทึก</h3><p>ปิดแท็บนี้แล้วลายเส้นที่ยังไม่บันทึกจะหาย</p>
   <div class="row"><button class="primary" value="save">บันทึก</button><button value="drop">ปิดโดยไม่บันทึก</button><button value="no">ยกเลิก</button></div></form></dialog>
 <dialog id="cloud"><div class="chead"><h3>ซิงก์คลาวด์และสำรองข้อมูล</h3><button type="button" data-close aria-label="ปิด" title="ปิด">✕</button></div><div class="cbox"><div id="gface" hidden></div><p id="gstat" aria-live="polite"></p><div id="gquota" hidden><progress max="100" aria-label="พื้นที่ Google Drive ที่ใช้"></progress><small></small></div><button type="button" class="primary" id="gin">เข้าสู่ระบบด้วย Google</button><button type="button" id="gnow" hidden>ซิงก์เดี๋ยวนี้</button><button type="button" id="gout" hidden>ออกจากระบบ</button></div><div class="cbox"><p id="cstat"></p><div id="lquota" hidden><progress max="100" aria-label="พื้นที่ในเครื่องที่ใช้"></progress><small></small><small id="lnote">ที่ว่างจริงของเครื่องดูในการตั้งค่า</small></div></div>
   <div class="cbox"><button type="button" class="primary" id="bmake">เตรียมไฟล์สำรองทั้งหมด</button><button type="button" class="primary" id="bsave" hidden>บันทึกไฟล์สำรอง…</button><button type="button" id="bload">กู้คืนจากไฟล์สำรอง</button><input type="file" id="bfile" accept=".xsb" hidden>
   <p>ไฟล์สำรองมีรายชื่อนักเรียน เก็บไว้เป็นส่วนตัว</p></div></dialog>
-<dialog id="libMove" aria-labelledby="moveTitle"><form>
-  <h3 id="moveTitle"></h3>
-  <label for="moveTo">เลือกปลายทาง</label>
-  <select id="moveTo"></select>
-  <input id="moveNew" type="text" maxlength="40" placeholder="ชื่อโฟลเดอร์ใหม่" aria-label="ชื่อโฟลเดอร์ใหม่" autocomplete="off" hidden>
-  <button type="button" id="moveStar"></button>
-  <div class="row"><button value="cancel" type="button" id="moveCancel">ยกเลิก</button><button class="primary" id="moveOK" type="submit">ย้าย</button></div>
-</form></dialog>
 <dialog id="fdlg" aria-labelledby="folderTitle"><form method="dialog">
   <h3 id="folderTitle" tabindex="-1" autofocus>โฟลเดอร์</h3>
   <div id="fprev"></div>
@@ -854,7 +873,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
   <fieldset><legend>ฟอนต์ของเมนู</legend><label><input type="radio" name="font" value="app"><span>IBM Plex Sans Thai และ Inter</span></label><label><input type="radio" name="font" value="system"><span>ฟอนต์เดิมของเครื่อง</span></label></fieldset>
   <p><small>มีผลเฉพาะหน้าตาของแอป กระดาษ เอกสาร และสีปากกาไม่เปลี่ยน</small></p></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><small class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</small><p>รุ่น 3.132.0</p><small id="offline" hidden>✓ พร้อมใช้งานแบบออฟไลน์</small>
+  <div id="alogo"></div><h3>X-Stage Notes</h3><small class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</small><p>รุ่น 3.133.0</p><small id="offline" hidden>✓ พร้อมใช้งานแบบออฟไลน์</small>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button type="button" id="fixcache" hidden>ซ่อมไฟล์แอป</button><button class="primary">ปิด</button></div></form></dialog>
@@ -870,7 +889,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
   <div class="row"><button id="pok" class="primary">ตกลง</button><button id="pno0">ปิด</button></div>
 </dialog>
 <script src="web-links.js?v=3.96.0"></script>
-<script src="draw.js?v=3.132.0"></script>
+<script src="draw.js?v=3.133.0"></script>
 <script>
 "use strict";
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -1790,10 +1809,8 @@ function visit(u){goTab(u,()=>$("#web").hidden?intoTab(()=>go(u)):go(u))}
 N.log=N.log.filter((x,i,a)=>!(x.url&&a.slice(0,i).some(y=>y.url&&(y.url===x.url||y.text===x.text)&&y.t-x.t<3e5)));
 function go(u){u=u.replace(/^https?:/i,x=>x.toLowerCase());$("#url").value=u;openPage(u)}
 const shut=new Set(),favGroups=()=>[...new Set(N.fav.map(x=>x.g).filter(g=>typeof g==="string"&&g))].sort((a,b)=>a.localeCompare(b,"th"));
-function moveFav(x){const d=$("#mv"),to=g=>{if(g){x.g=g;shut.delete(g)}else delete x.g;navKeep();navRender()};
-  $("#mvnew").value="";d.returnValue="";
-  $("#mvlist").replaceChildren(...["",...favGroups()].map(g=>el("button",{type:"button",className:(x.g||"")===g?"on":"",textContent:g||"ไม่จัดกลุ่ม",onclick:()=>{d.close();to(g)}})));
-  d.onclose=()=>{const n=$("#mvnew").value.trim();if(d.returnValue==="new"&&n)to(n.slice(0,40))};d.showModal()}
+function moveFav(x){const to=g=>{if(g){x.g=g;shut.delete(g)}else delete x.g;navKeep();navRender()};
+  moveSheet({kind:"fav",name:x.text,current:x.g||"",rows:favGroups().map(g=>({g,depth:0,count:N.fav.filter(y=>y.g===g).length})),home:"ไม่จัดกลุ่ม",label:"ย้ายไปกลุ่ม",add:"กลุ่มใหม่",ask:"ชื่อกลุ่มใหม่",onPick:to,onNew:to})}
 function navRender(){
   const row=(x,extra)=>{const name=el("button",{className:"nm",textContent:x.text,title:x.url||x.text});if(safeUrl(x.url))name.onclick=()=>visit(x.url);else if(typeof x.fid==="string")name.onclick=()=>openStored(x.fid);else if(x.text.startsWith("เปิดไฟล์ "))name.onclick=()=>$("#pick").click();else name.disabled=true;return el("div",{className:"item"},name,...extra)};
   const fav=x=>row(x,[el("button",{textContent:"📁",title:"ย้ายไปกลุ่ม",ariaLabel:"ย้าย "+x.text+" ไปกลุ่ม",onclick:()=>moveFav(x)}),el("button",{textContent:"✎",title:"แก้ไขชื่อ",ariaLabel:"แก้ไขชื่อ "+x.text,onclick:()=>askText(t=>{x.text=t.slice(0,80);navKeep();navRender()},x.text)}),el("button",{textContent:"✕",ariaLabel:"ลบ "+x.text,onclick:()=>{N.fav.splice(N.fav.indexOf(x),1);navKeep();navRender()}})]);
@@ -2154,13 +2171,49 @@ function renameFolder(g,n){const parents=folderParents();if(!parents.has(g)||n==
   (N.lib||[]).forEach(x=>{if(x.g===g)x.g=n});relinkFolder(g,n);for(const [child,p] of parents)if(p===g)patchFolder(child,{parent:n});
   N.folders=(N.folders||[]).filter(x=>x!==g);if(N.fcol)delete N.fcol[g];if(N.fmeta)delete N.fmeta[g];changeFolderOrder(g,n);if(folder===g)folder=n;
   patchFolder(n,{...meta,parent,modified:Date.now()});N.fcol={...N.fcol,[n]:col};navKeep();libRender()}
-function libManage(x){const d=$("#mv");$("#mvnew").value="";d.returnValue="";
-  const to=g=>moveItems("",[x.fid],g),parents=folderParents();
-  $("#mvlist").replaceChildren(...["",...parents.keys()].map(g=>el("button",{type:"button",className:(x.g||"")===g?"on":"",textContent:folderLabel(g,parents),onclick:()=>{d.close();to(g)}})),
-    el("button",{type:"button",textContent:"✎ เปลี่ยนชื่อ",onclick:()=>{d.close();renameDoc(x,$(`#lgrid .card[data-fid="${CSS.escape(x.fid)}"] .cname`))}}),
-    el("button",{type:"button",textContent:"🗑 ย้ายไปถังขยะ",onclick:()=>{d.close();if(!confirm("ย้าย \""+x.name+"\" ไปถังขยะ? กู้คืนได้ภายหลัง"))return;
-      removeDocs([x.fid]);libRender()}}));
-  d.onclose=()=>{const n=$("#mvnew").value.trim();if(d.returnValue==="new"&&n)to(n.slice(0,40))};d.showModal()}
+const MVKIND={docs:["เอกสาร","M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"],present:["สื่อนำเสนอ","M3 4h18M5 4v11h14V4M12 15v3M8 21l4-3 4 3M10 7l5 2.5-5 2.5z"],
+  image:["รูปภาพ","M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01"],audio:["เสียง/เพลง","M9 18V5l11-2v13M9 18a3 2.6 0 11-6 0 3 2.6 0 016 0zM20 16a3 2.6 0 11-6 0 3 2.6 0 016 0z"],
+  video:["วิดีโอ","M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4"],web:["ลิงก์เว็บ","M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"],fav:["บุ๊กมาร์ก","M6 3h12v18l-6-4-6 4z"]};
+const MVI={edit:"M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",trash:"M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",star:"M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z",
+  folder:"M3 7a2 2 0 012-2h5l2 2.5h7a2 2 0 012 2V17a2 2 0 01-2 2H5a2 2 0 01-2-2z",check:"M5 12.5l4.5 4.5L19 7.5",image:"M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4",user:"M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-4 4-6 8-6s7 2 8 6",reset:"M4 12a8 8 0 103-6.200M4 4v5h5",page:"M4 5h16v14H4zM4 9h16"};
+/* โฟลเดอร์ของแต่ละหมวด: สื่อและเว็บตามที่สร้างไว้หรือมีของอยู่ ส่วนเอกสารคือมีเอกสารอยู่ หรือแฟ้มว่างที่ไม่ใช่ของหมวดอื่น */
+function typeFolders(kind,parents){
+  if(kind==="web")return new Set(webChoices(parents));
+  const items=(N.lib||[]).filter(x=>!isDraft(x)&&!hiddenSrc(x));
+  if(VIEWS[kind])return mediaFolders(kind,items.filter(x=>catOf(x)===kind),parents);
+  const set=new Set(),up=new Set(parents.values());
+  for(const g of parents.keys()){
+    const mine=items.filter(x=>x.g===g),m=folderMeta(g);
+    if(mine.some(x=>!catOf(x))||!mine.length&&!up.has(g)&&!m.media&&!webFolder(g))for(let p=g;p&&!set.has(p);p=parents.get(p))set.add(p)
+  }
+  return set}
+/* เรียงเป็นต้นไม้: โฟลเดอร์ย่อยอยู่ใต้โฟลเดอร์แม่ */
+function moveRows(kind,set,parents){
+  const names=[...parents.keys()].filter(g=>set.has(g)),out=[];
+  const count=g=>kind==="web"?links().filter(x=>x.g===g).length:(N.lib||[]).filter(x=>x.g===g&&!isDraft(x)&&!hiddenSrc(x)&&(VIEWS[kind]?catOf(x)===kind:!catOf(x))).length;
+  const walk=(top,depth)=>{for(const g of names)if((set.has(parents.get(g))?parents.get(g):"")===top){out.push({g,depth,count:count(g)});walk(g,depth+1)}};
+  walk("",0);return out}
+function makeFolder(n,parent,kind){if(folderNames().includes(n))return;if(!newFolder(n,parent))return;if(kind==="web")patchFolder(n,{web:true});else if(VIEWS[kind])patchFolder(n,{media:kind})}
+function moveSheet({kind,name,rows,current,acts=[],onPick,onNew,home="หน้าแรก",label="ย้ายไปโฟลเดอร์",add="โฟลเดอร์ใหม่",ask="ชื่อโฟลเดอร์ใหม่"}){
+  const d=$("#mv"),input=$("#mvnew"),form=$("#mvform"),more=$("#mvadd"),[title,icon]=MVKIND[kind]||MVKIND.docs;
+  d.dataset.kind=kind;d.returnValue="";input.value="";input.placeholder=ask;input.setAttribute("aria-label",ask);form.hidden=true;more.hidden=false;
+  $("#mvicon").replaceChildren(svgIcon(icon));$("#mvtitle").textContent=name;$("#mvsub").textContent=title;$("#mvlabel").textContent=label;more.textContent="＋ "+add;
+  $("#mvacts").replaceChildren(...acts.map(a=>el("button",{type:"button",className:a.danger?"danger":"",onclick:()=>{d.close();a.run()}},svgIcon(a.icon),el("span",{textContent:a.text}))));
+  const row=(g,text,ic,depth=0,count)=>{const on=current===g,mark=el("span",{className:"mvtick"},...(on?[svgIcon(MVI.check)]:[]));
+    const b=el("button",{type:"button",className:on?"on":"",onclick:()=>{d.close();if(!on)onPick(g)}},ic,el("span",{className:"mvn",textContent:text}),...(count?[el("small",{textContent:String(count)})]:[]),mark);
+    if(g){b.children[1].setAttribute("data-noi18n","");b.dataset.g=g}if(on)b.setAttribute("aria-current","true");b.style.paddingLeft=14+depth*22+"px";return b};
+  const homeIcon=svgIcon(icon);homeIcon.classList.add("mvhome");
+  $("#mvlist").replaceChildren(row("",home,homeIcon),...rows.map(r=>{const ic=svgIcon(MVI.folder);ic.classList.add("mvfolder");ic.style.color=folderColor(r.g);return row(r.g,r.g,ic,r.depth,r.count)}));
+  more.onclick=()=>{more.hidden=true;form.hidden=false;input.focus()};
+  d.firstElementChild.onsubmit=e=>{if(!input.value.trim())e.preventDefault()};
+  d.onclose=()=>{const n=input.value.trim();if(d.returnValue==="new"&&n)onNew(n.slice(0,40))};
+  d.showModal();$("#mvlist .on")?.scrollIntoView({block:"nearest"})}
+function libManage(x){const kind=catOf(x)||"docs",parents=folderParents(),set=typeFolders(kind,parents);
+  for(let p=x.g;p&&!set.has(p);p=parents.get(p))set.add(p);
+  moveSheet({kind,name:x.name,current:x.g||"",rows:moveRows(kind,set,parents),
+    acts:[{text:"แก้ไขชื่อ",icon:MVI.edit,run:()=>renameDoc(x,$(`#lgrid .card[data-fid="${CSS.escape(x.fid)}"] .cname`))},
+      {text:"ย้ายไปถังขยะ",icon:MVI.trash,danger:true,run:()=>{if(!confirm("ย้าย \""+x.name+"\" ไปถังขยะ? กู้คืนได้ภายหลัง"))return;removeDocs([x.fid]);libRender()}}],
+    onPick:g=>moveItems("",[x.fid],g),onNew:n=>{makeFolder(n,"",kind);moveItems("",[x.fid],n)}})}
 
 /* ชื่อโฟลเดอร์เป็นกุญแจเดิมของคลัง แยกข้อมูลเพิ่มออกจากสีและรายชื่อ เพื่อเปิดข้อมูลเก่าได้ */
 function folderNames(){return[...new Set([...(N.folders||[]),...(N.lib||[]).map(x=>x.g)].filter(g=>typeof g==="string"&&g))].sort((a,b)=>a.localeCompare(b,"th",{numeric:true}))}
@@ -2259,32 +2312,17 @@ function moveItems(g,ids,to){
   chosen=null;navKeep();libRender()
 }
 function movePicker(g,ids){
-  const d=$("#libMove"),sel=$("#moveTo"),input=$("#moveNew"),star=$("#moveStar"),ok=$("#moveOK");
   const parents=folderParents(),items=(N.lib||[]).filter(x=>ids.includes(x.fid));
   if(g ? !parents.has(g) : !items.length)return;
-  $("#moveTitle").textContent="ย้าย "+(g|| (items.length===1?items[0].name:items.length+" รายการ"));
+  const here=VIEWS[view]||view==="web"?view:"docs",cats=new Set(items.map(x=>catOf(x)||"docs"));
+  const kind=g?(view==="fav"?(webOnly(g)?"web":folderMeta(g).media||"docs"):here):view==="web"?"web":cats.size===1?[...cats][0]:here;
+  const places=new Set(items.map(x=>x.g||"")),current=g?parents.get(g):places.size===1?[...places][0]:null;
+  const set=typeFolders(kind,parents);for(let p=current;p&&!set.has(p);p=parents.get(p))set.add(p);
+  if(g)for(const p of [...set])if(folderPath(p,parents).includes(g))set.delete(p);
   const on=g?folderMeta(g).star:items.every(starred);
-  star.textContent=on?"★ นำออกจากรายการโปรด":"☆ เพิ่มในรายการโปรด";
-  star.onclick=()=>{d.close();setStar(g,items,!on)};
-  const web=view==="web",choices=["",...(web?webChoices(parents):VIEWS[view]?mediaChoices(parents):parents.keys())].filter(p=>!g||!folderPath(p,parents).includes(g));
-  sel.replaceChildren(...choices.map(p=>el("option",{value:"f:"+p,textContent:web&&!p?"ลิงก์เว็บ (หน้าแรก)":VIEWS[view]&&!p?VIEWS[view]+" (หน้าแรก)":folderLabel(p,parents)})),el("option",{value:"new",textContent:"＋ โฟลเดอร์ใหม่…"}));
-  const current=g?parents.get(g):items[0].g||"";
-  sel.value="f:"+current;input.value="";
-  const check=()=>{input.hidden=sel.value!=="new";ok.disabled=input.hidden?(g?sel.value==="f:"+current:items.every(x=>sel.value==="f:"+(x.g||""))):!input.value.trim()};
-  sel.onchange=()=>{check();if(!input.hidden)input.focus()};
-  input.oninput=check;check();
-  $("#moveCancel").onclick=()=>d.close();
-  d.onsubmit=e=>{
-    e.preventDefault();
-    if(ok.disabled)return;
-    const to=input.hidden?sel.value.slice(2):input.value.trim().slice(0,40);
-    if(input.hidden&&to&&!folderNames().includes(to)){d.close();return movePicker(g,ids)}
-    if(!input.hidden&&!newFolder(to,""))return;
-    if(!input.hidden&&web)patchFolder(to,{web:true});
-    if(!input.hidden&&VIEWS[view])patchFolder(to,{media:view});
-    d.close();moveItems(g,ids,to)
-  };
-  d.showModal()
+  moveSheet({kind,name:g||(items.length===1?items[0].name:items.length+" รายการ"),current,rows:moveRows(kind,set,parents),
+    acts:[{text:on?"นำออกจากรายการโปรด":"เพิ่มในรายการโปรด",icon:MVI.star,run:()=>setStar(g,items,!on)}],
+    onPick:to=>moveItems(g,ids,to),onNew:to=>{if(g&&to===g)return;makeFolder(to,"",kind);moveItems(g,ids,to)}})
 }
 const FCOL=["#79aef0","#3fbfb4","#6cc58a","#f2c230","#f6a35c","#f28b82",
             "#4263df","#087e8a","#24814c","#a68a7d","#db651d","#c83249",
@@ -2619,16 +2657,16 @@ function linkCard(x){const c=el("button",{type:"button",className:"cover link",a
     cardInfo(x.text,x.t,x.c,n=>renameLink(x,n)));
   box.dataset.link=x.url;return box}
 function renameLink(x,n){const set=t=>{x.text=t.slice(0,80);x.t=Date.now();navKeep();navRender();libRender()};n?inlineName(n,set,x.text,80):askText(set,x.text)}
-function linkManage(x){const d=$("#mv");$("#mvnew").value="";d.returnValue="";
-  const done=()=>{x.t=Date.now();navKeep();navRender();libRender()},to=g=>moveLinks([x.url],g),btn=(t,run)=>el("button",{type:"button",textContent:t,onclick:()=>{d.close();run()}});
-  const parents=folderParents();
-  $("#mvlist").replaceChildren(btn("บัญชีและวิธีเปิดเว็บ",()=>SiteLinks.settings(x.url)),...["",...webChoices(parents)].map(g=>btn(g?folderLabel(g,parents):"ไม่อยู่ในโฟลเดอร์",()=>to(g))),
-    btn("✎ เปลี่ยนชื่อ",()=>renameLink(x)),
-    btn("🖼 เลือกรูปเอง",()=>{const i=el("input",{type:"file",accept:"image/*"});i.onchange=async()=>{const f=i.files[0];if(!f)return;const th=await cover(f);if(!th)return alert("เปิดรูปนี้ไม่ได้");x.th=th;done()};i.click()}),
-    ...(APP&&SiteLinks.recordable(x.url)&&sameUrl(current)===sameUrl(x.url)?[btn("ใช้หน้าที่เปิดเป็นปก",()=>webCover(x))]:[]),
-    ...(x.th?[btn("↺ ใช้รูปหน้าเว็บ",()=>{delete x.th;done()})]:[]),
-    btn("🗑 ลบลิงก์",()=>{if(!confirm("ลบลิงก์ \""+x.text+"\"?"))return;N.fav.splice(N.fav.indexOf(x),1);done()}));
-  d.onclose=()=>{const n=$("#mvnew").value.trim();if(d.returnValue==="new"&&n){const g=n.slice(0,40);if(!folderNames().includes(g)){newFolder(g,folder);patchFolder(g,{web:true})}to(g)}};d.showModal()}
+function linkManage(x){
+  const done=()=>{x.t=Date.now();navKeep();navRender();libRender()},to=g=>moveLinks([x.url],g),act=(text,icon,run,danger)=>({text,icon,run,danger}),parents=folderParents();
+  moveSheet({kind:"web",name:x.text,current:x.g||"",rows:moveRows("web",new Set(webChoices(parents)),parents),
+    acts:[act("แก้ไขชื่อ",MVI.edit,()=>renameLink(x)),
+      act("บัญชีและวิธีเปิดเว็บ",MVI.user,()=>SiteLinks.settings(x.url)),
+      act("เลือกรูปเอง",MVI.image,()=>{const i=el("input",{type:"file",accept:"image/*"});i.onchange=async()=>{const f=i.files[0];if(!f)return;const th=await cover(f);if(!th)return alert("เปิดรูปนี้ไม่ได้");x.th=th;done()};i.click()}),
+      ...(APP&&SiteLinks.recordable(x.url)&&sameUrl(current)===sameUrl(x.url)?[act("ใช้หน้าที่เปิดเป็นปก",MVI.page,()=>webCover(x))]:[]),
+      ...(x.th?[act("ใช้รูปหน้าเว็บ",MVI.reset,()=>{delete x.th;done()})]:[]),
+      act("ลบลิงก์",MVI.trash,()=>{if(!confirm("ลบลิงก์ \""+x.text+"\"?"))return;N.fav.splice(N.fav.indexOf(x),1);done()},true)],
+    onPick:to,onNew:g=>{makeFolder(g,folder,"web");to(g)}})}
 /* เปิดเว็บจากคลังแล้วเก็บเป็นการ์ดให้เลย (ไม่เก็บหน้าค้นหา) */
 function openSite(u){if(SiteLinks.recordable(u)&&!N.fav.some(x=>x.url===u)&&!u.startsWith("https://www.google.com/search?")){const g=view==="web"&&!$("#lib").hidden?folder:"";N.fav.unshift({text:pageTitle(u).replace(/\/$/,"").slice(0,80),url:u,t:Date.now(),c:Date.now(),...(g?{g}:{})});touchFolder(g);navKeep();navRender()}goTab(u,()=>intoTab(()=>go(u)))}
 /* โฟลเดอร์ที่แสดงในหมวดสื่อ: สร้างไว้สำหรับหมวดนั้น หรือมีสื่อชนิดนั้นอยู่ (รวมโฟลเดอร์แม่) */
@@ -2663,7 +2701,8 @@ function libRender(){
     const groups=folderEntries(mine,parents).filter(f=>shown.has(f.name)&&match(f.name)&&(q||(shown.has(f.parent)?f.parent:"")===folder));
     cards=[...libSort(groups).map(folderCard),...mine.filter(x=>match(x.name)&&(q||(x.g||"")===folder)).map(card)];
   }else{
-    const groups=folderEntries(all,parents).filter(f=>match(f.name)&&(fav?folderMeta(f.name).star:!(folderMeta(f.name).web&&!f.files.length)&&!mediaOnly(f)&&(q||f.parent===folder)));
+    const typed=!fav&&!q&&!folder?typeFolders("docs",parents):null;
+    const groups=folderEntries(all,parents).filter(f=>match(f.name)&&(fav?folderMeta(f.name).star:!(folderMeta(f.name).web&&!f.files.length)&&!mediaOnly(f)&&(q||f.parent===folder)&&(!typed||typed.has(f.name))));
     /* หน้าแรกของเอกสารไม่ปนรูป เสียง วิดีโอ ส่วนในโฟลเดอร์แสดงครบทุกชนิด */
     const docs=all.filter(x=>match(x.name)&&(fav?starred(x):q?!catOf(x)||!!x.g:(x.g||"")===folder&&(!!folder||!catOf(x))));
     cards=[...libSort(groups).map(folderCard),...docs.map(card),...(fav?links().filter(x=>x.star&&match(x.text)).map(linkCard):[])];
@@ -2714,6 +2753,25 @@ async function sweepDrafts(){
     await inkStore("readwrite",st=>st.delete(fid)).catch(()=>{});await inkStore("readwrite",st=>st.delete("doc:"+fid)).catch(()=>{});
   }
   navKeep();if(gone&&!$("#lib").hidden)libRender()}
+/* รายการว่างที่ค้างจากรุ่นก่อน: กวาดครั้งเดียว ย้ายไปถังขยะ (กู้คืนได้)
+   ทำหลังซิงก์ครบ เพื่อไม่ให้ของที่ยังโหลดมาไม่ถึงเครื่องถูกมองว่าว่าง */
+var tidying=false;
+async function leftoverBlank(x){
+  if(!["note","white","text","sheet","cards"].includes(x.kind)||N.draft?.[x.fid]!==undefined||starred(x)||x.conv||openDocs().has(x.fid))return false;
+  if(x.kind==="cards"&&x.media!=="slides"&&x.media!=="mixed")return Array.isArray(x.items)&&!(x.words||[]).length&&await draftEmpty(x);
+  const ink=await inkStore("readonly",st=>st.get(x.fid)),doc=await docGet(x.fid);
+  /* ไม่มีข้อมูลเก็บไว้เลย: นับว่าว่างเฉพาะที่ไม่เคยถูกแก้ตั้งแต่สร้าง */
+  if(!ink&&!doc&&(x.count||!x.c||Math.abs(x.t-x.c)>2000))return false;
+  return draftEmpty(x)}
+async function tidyBlanks(){
+  if(tidying||pref("xstage-tidy-blank","")||!window.XSlides)return;tidying=true;
+  try{
+    const found=[];for(const x of [...(N.lib||[])])if(await leftoverBlank(x))found.push(x.fid);
+    const open=openDocs(),ids=found.filter(id=>!open.has(id));
+    if(ids.length){await removeDocs(ids);if(!$("#lib").hidden)libRender();toast("ย้ายรายการว่างไปถังขยะแล้ว กู้คืนได้ · "+ids.length+" รายการ");clearTimeout(toastT);toastT=setTimeout(()=>$("#ptoast").hidden=true,5000)}
+    setPref("xstage-tidy-blank","1")
+  }catch(e){console.warn(e)}finally{tidying=false}}
+addEventListener("load",()=>setTimeout(()=>{if(!SY.on)tidyBlanks()},2500));
 function newEntry(kind,name,extra){const x={fid:"own:"+Date.now()+Math.random().toString(36).slice(2,6),kind,name:name.slice(0,100),t:Date.now(),c:Date.now(),...((view==="docs"||view==="present")&&folder?{g:folder}:{}),...extra};touchFolder(x.g);N.lib=N.lib||[];N.lib.unshift(x);navKeep();return x}
 async function openEntry(x){
   const found=tabs.findIndex((t,i)=>{const e=i===at?trail[ti]:t.trail[t.ti];return e&&e.doc===x.fid});
@@ -3679,8 +3737,8 @@ $("#bfile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f
 $("#cloud [data-close]").onclick=()=>$("#cloud").close();
 /* ปุ่มปิด/ยกเลิกเดิมยังทำงานอยู่ แต่ซ่อนไว้ ให้กากบาทกดแทน */
 for(const d of $$("dialog")){let x=d.querySelector(".chead [data-close]");
-  if(!x){const old=d.querySelector({about:"form .row button.primary",rdlg:"form .row button.primary",edlg:"form .row button",rec:"[data-close]",win:"#pno0",libMove:"#moveCancel"}[d.id]||"button[value=no]");
-    x=el("button",{type:"button",textContent:"✕",ariaLabel:"ปิด",title:"ปิด",onclick:()=>old&&d.id!=="libMove"?old.click():d.close()});old?.classList.add("dxhide");d.append(x);d.addEventListener("scroll",()=>{x.style.translate="0 "+d.scrollTop+"px"});d.classList.add("hasx")}
+  if(!x){const old=d.querySelector({about:"form .row button.primary",rdlg:"form .row button.primary",edlg:"form .row button",rec:"[data-close]",win:"#pno0"}[d.id]||"button[value=no]");
+    x=el("button",{type:"button",textContent:"✕",ariaLabel:"ปิด",title:"ปิด",onclick:()=>old?old.click():d.close()});old?.classList.add("dxhide");d.append(x);d.addEventListener("scroll",()=>{x.style.translate="0 "+d.scrollTop+"px"});d.classList.add("hasx")}
   x.classList.add("dx")};
 $("#mlib").onclick=()=>{inkFlush();
   /* ไฟล์โปรดที่เคยเก็บไว้ก่อนมีคลัง */
@@ -3954,7 +4012,7 @@ function syncNow(){
   syncNote="กำลังซิงก์…";
   /* บัญชีที่ล็อกอินไว้ก่อนมีรูป ให้ดึงรูปในรอบซิงก์ถัดไป */
   if(SY.photo===undefined)gfetch(DRIVE+"about?fields=user(photoLink)").then(r=>r.json()).then(j=>{SY.photo=j.user?.photoLink||"";syKeep();syncUI()}).catch(()=>{});
-  syncing=syncRun().then(s=>{syncNote=s.failed?"ซิงก์ไม่ครบ "+s.failed+" รายการ: "+s.why:""}).catch(e=>{console.warn(e);syncNote=e.message||"ซิงก์ไม่สำเร็จ";syKeep()}).finally(()=>{syncing=null;ring(false);if(dirty){dirty=false;soon()}syncUI();if($("#cloud").open||!SY.quota)quotaLoad()});
+  syncing=syncRun().then(s=>{syncNote=s.failed?"ซิงก์ไม่ครบ "+s.failed+" รายการ: "+s.why:"";if(!s.failed)setTimeout(tidyBlanks,300)}).catch(e=>{console.warn(e);syncNote=e.message||"ซิงก์ไม่สำเร็จ";syKeep()}).finally(()=>{syncing=null;ring(false);if(dirty){dirty=false;soon()}syncUI();if($("#cloud").open||!SY.quota)quotaLoad()});
   syncUI();return syncing}
 /* ความจุ Google Drive ของบัญชี (รวม Gmail และ Photos) จำค่าล่าสุดไว้แสดงตอนยังไม่ได้เชื่อมต่อ */
 const size=n=>n>=1024**3?(n/1024**3).toFixed(1)+" GB":(n/1024**2).toFixed(n<1024**2*10?1:0)+" MB";
@@ -4019,11 +4077,11 @@ addEventListener("visibilitychange",()=>{if(!document.hidden&&!tokenOk()&&jget(G
 addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(renew,300)});
 </script>
 <script src="sheet-calc.js"></script>
-<script src="sheet.js?v=3.132.0"></script>
+<script src="sheet.js?v=3.133.0"></script>
 <script src="sheet-io.js"></script>
 <script src="photo-core.js"></script>
 <script src="photo.js"></script>
-<script src="fonts.js"></script><script src="emoji.js"></script><script src="video-fx.js?v=3.132.0"></script><script src="player.js?v=3.132.0"></script><script src="app-extra.js?v=3.132.0"></script><script src="templates.js?v=3.132.0"></script><script src="slides.js?v=3.132.0"></script><script src="lesson.js?v=3.132.0"></script><script src="replay.js?v=3.132.0"></script><script src="keys.js?v=3.132.0"></script><script src="enhance.js?v=3.132.0" type="text/x-lazy" data-g="audio"></script><script src="audio.js?v=3.132.0" type="text/x-lazy" data-g="audio"></script><script src="video.js?v=3.132.0" type="text/x-lazy" data-g="video"></script>
+<script src="fonts.js"></script><script src="emoji.js"></script><script src="video-fx.js?v=3.133.0"></script><script src="player.js?v=3.133.0"></script><script src="app-extra.js?v=3.133.0"></script><script src="templates.js?v=3.133.0"></script><script src="slides.js?v=3.133.0"></script><script src="lesson.js?v=3.133.0"></script><script src="replay.js?v=3.133.0"></script><script src="keys.js?v=3.133.0"></script><script src="enhance.js?v=3.133.0" type="text/x-lazy" data-g="audio"></script><script src="audio.js?v=3.133.0" type="text/x-lazy" data-g="audio"></script><script src="video.js?v=3.133.0" type="text/x-lazy" data-g="video"></script>
 <script>
 /* สตูดิโอเสียงและตัวตัดต่อวิดีโอโหลดเมื่อเรียกใช้ครั้งแรก (ไฟล์ยังถูกเก็บไว้ใช้ออฟไลน์ตามเดิม) */
 (()=>{
