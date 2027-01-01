@@ -2843,7 +2843,11 @@
     ["ค้นหาคำ {} ข้อ","Word search: {} items"],
     ["จิกซอว์ {} ข้อ","Jigsaw: {} items"],
     ["ทายภาพ {} ข้อ","Picture guess: {} items"],
-    ["เลือกคำตอบ {} ข้อ","Multiple choice: {} items"]
+    ["เลือกคำตอบ {} ข้อ","Multiple choice: {} items"],
+    ["สื่อนำเสนอ","Presentation media"],
+    ["ชุดสื่อ","Media set"],
+    ["สื่อนำเสนอ (หน้าแรก)","Presentation media (top)"],
+    ["ยังไม่มีสื่อนำเสนอ กด ＋ ใหม่ แล้วเลือกสื่อการสอน","No presentation media yet. Tap ＋ New, then Teaching media."]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
