@@ -14,7 +14,8 @@ css.textContent = `
 .sbar .ssp{flex:1}.sbar .sname{flex:none;font-weight:700;white-space:nowrap;padding:0 4px}
 .sbar .sdot{width:18px;height:18px;border-radius:50%;border:1px solid var(--field);flex:none}
 .sstage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--bg)}
-.sfit{position:relative;flex:none;touch-action:none;box-shadow:0 6px 24px rgba(23,33,58,.22);user-select:none;-webkit-user-select:none}
+.sfit{position:relative;flex:none;box-shadow:0 6px 24px rgba(23,33,58,.22);user-select:none;-webkit-user-select:none}
+.sstage>.sfit{touch-action:none}
 .sfit.clip>.sclip{overflow:hidden}
 .sclip{position:absolute;inset:0;overflow:hidden}
 .spage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden;background:#fff;color:#17213a;font-family:'TH Sarabun New',Sarabun,Thonburi,sans-serif;text-align:left;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -40,7 +41,7 @@ css.textContent = `
 @media(max-width:480px){#xdeck .xrpane .xrgrp{padding:0 2px}#xdeck .xrpane .xrrow{gap:0}#xdeck .xrpane .xrbtn{min-width:43px;padding:2px 1px;font-size:11px}}
 .shd{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:6px 8px 0;font-size:.8rem;color:var(--mute)}
 .shd button{margin:0;min-width:40px;min-height:36px;padding:0;justify-content:center}
-.sstrip{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:8px;overflow-y:auto;padding:8px;-webkit-overflow-scrolling:touch}
+.sstrip{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:8px;overflow-y:auto;overscroll-behavior:contain;padding:8px;-webkit-overflow-scrolling:touch}
 .sitem{position:relative;flex:none}
 .sitem.drag{opacity:.55}
 .sgrip{position:absolute;top:2px;right:2px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#0c4a6ecc;color:#fff;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -60,14 +61,14 @@ css.textContent = `
 .spanel{position:absolute;left:0;right:0;bottom:0;max-height:min(70%,480px);display:flex;flex-direction:column;background:var(--card);border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgba(23,33,58,.25);z-index:5}
 .spanel>header{display:flex;align-items:center;gap:8px;padding:8px 12px;flex:none}
 .spanel>header b{flex:1}.spanel>header button{margin:0;width:44px;height:44px;min-height:44px;padding:0;justify-content:center}
-.spanel>div{overflow:auto;-webkit-overflow-scrolling:touch;padding:0 12px 14px}
+.spanel>div{overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 12px 14px}
 .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .sgrid button{margin:0;min-height:52px;padding:8px;justify-content:center;gap:8px;white-space:normal}
 .sgrid button.sthumb{position:relative;min-height:0;aspect-ratio:16/9;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:#fff}
 .sgrid button.sthumb .spage{pointer-events:none}
 .ssw{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 .spanel.stall{max-height:92%;height:92%}
-.srow{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;padding:4px;margin-bottom:6px;scrollbar-width:none;flex:none}
+.srow{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;overflow-y:hidden;padding:4px;margin-bottom:6px;scrollbar-width:none;flex:none}
 .srow::-webkit-scrollbar{display:none}
 .srow button{flex:none;margin:0;min-height:40px;padding:0 14px;white-space:nowrap}
 .ssw.srow button{padding:0;min-height:44px}
