@@ -2158,7 +2158,7 @@ linkCard = x => {
 /* ---------- แถบเครื่องมือหลัก: จัดเป็นหมวด หมวดละ 2 แถว ส่วนที่ล้นจอเท่านั้นไปอยู่ใน “…” ---------- */
 (() => {
   const CATS = [["hist", "ประวัติ", ["#undo", "#redo"]], ["sel", "เลือก", ["move", "lasso"]], ["write", "เขียน", ["pen", "hi", "erase", "laser"]],
-    ["shape", "รูปทรง", ["line", "rect", "oval", "text"]], ["add", "แทรก", ["tape", "stamp", "#addimg", "#paper"]], ["aid", "ตัวช่วย", ["#truler", "#treplay", "#tFinger", "#clear"]],
+    ["shape", "รูปทรง", ["line", "rect", "oval", "text"]], ["add", "แทรก", ["tape", "stamp", "#addimg", "#addmap", "#paper"]], ["aid", "ตัวช่วย", ["#truler", "#treplay", "#tFinger", "#clear"]],
     ["class", "ห้องเรียน", ["tab:spin", "tab:score", "tab:time", "tab:fav", "tab:setup"]],
     ["screen", "หน้าจอ", ["#full", "#save", "#savepdf", "#newtab", "#tTop", "#rscreen", "#sound", "#fxtoggle", "#kbmode", "#ytmenu", "#mremote"]]];
   const css = document.createElement("style");
@@ -2263,7 +2263,7 @@ body:has(#top:not([hidden]) #tools:not([hidden])) #tthumbs{display:none!importan
     /* บนแถบแสดงเฉพาะไอคอน ชื่อปุ่มยังเห็นใน “…” */
     for (const c of cats) for (const b of c.items) {
       for (const t of [...b.childNodes]) if (t.nodeType === 3 && t.textContent.trim()) { const s = el("span"); t.replaceWith(s); s.append(t) }
-      const short = { addimg: "รูปภาพ", truler: "ไม้บรรทัด", treplay: "บันทึกเสียง", tFinger: "ใช้นิ้วเขียน", clear: "ล้าง/ลบหน้า" }[b.id]; if (short && !b.querySelector("span")) b.append(el("span", { textContent: short }));
+      const short = { addimg: "รูปภาพ", addmap: "ผังความคิด", truler: "ไม้บรรทัด", treplay: "บันทึกเสียง", tFinger: "ใช้นิ้วเขียน", clear: "ล้าง/ลบหน้า" }[b.id]; if (short && !b.querySelector("span")) b.append(el("span", { textContent: short }));
       const name = b.textContent.trim(); if (!b.title && name) b.title = name; if (!b.getAttribute("aria-label") && (b.title || name)) b.setAttribute("aria-label", b.title || name);
     }
     bar.replaceChildren(wrap, mm, nav); more.replaceChildren();
@@ -2305,119 +2305,4 @@ body:has(#top:not([hidden]) #tools:not([hidden])) #tthumbs{display:none!importan
     apply(); lay();
   }
   document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", build) : build();
-})();
-
-/* ---------- ร้านค้า: ของเสริมที่รับแล้วใช้ได้ทันที ตอนนี้ฟรีทั้งหมด (ช่อง price เตรียมไว้ให้ระบบขายในอนาคต) ---------- */
-(() => {
-const CATS = [["all", "ทั้งหมด"], ["sticker", "สติกเกอร์"], ["paper", "กระดาษ"], ["template", "แม่แบบ"], ["mine", "ของฉัน"]];
-const words = (color, list) => list.map(t => [t, color]);
-const PACKS = [
-  { id: "s-praise", cat: "sticker", icon: "🏅", name: "คำชมในห้องเรียน", note: "เก่งมาก ดีเยี่ยม ส่งแล้ว มีสีสัน", items: [["เก่งมาก 👍", "#1d4ed8"], ["ดีเยี่ยม 🌟", "#b45309"], ["ยอดเยี่ยม 🏆", "#be123c"], ["ตั้งใจดี ❤️", "#be185d"], ["สู้ๆ นะ ✌️", "#0f766e"], ["ลองอีกครั้ง 💪", "#7c3aed"], ["ส่งแล้ว ✅", "#15803d"], ["แก้ไข ✏️", "#c2410c"], ["อ่านคล่อง 📖", "#0369a1"], ["ลายมือสวย ✍️", "#6d28d9"]] },
-  { id: "s-mark", cat: "sticker", icon: "✔️", name: "เครื่องหมายตรวจงาน", note: "ถูก ผิด วงกลม และคะแนนเต็ม", items: words("#dc2626", ["✔️", "❌", "⭕", "❓", "❗", "💯", "🔟", "👀", "📌", "🖍️", "➕", "➖", "✖️", "➗"]) },
-  { id: "s-thai", cat: "sticker", icon: "๑", name: "เลขไทย", note: "๐ ถึง ๑๐ วางบนใบงานได้เลย", items: words("#1d4ed8", ["๐", "๑", "๒", "๓", "๔", "๕", "๖", "๗", "๘", "๙", "๑๐"]) },
-  { id: "s-animal", cat: "sticker", icon: "🐰", name: "สัตว์น่ารัก", note: "สำหรับให้รางวัลและตกแต่ง", items: words("", ["🐶", "🐱", "🐰", "🐻", "🐼", "🐨", "🐯", "🦁", "🐸", "🐵", "🐔", "🐧", "🐘", "🦒", "🐢", "🐬", "🦋", "🐝"]) },
-  { id: "s-party", cat: "sticker", icon: "🎉", name: "เทศกาลและวันสำคัญ", note: "วันเกิด ปีใหม่ ไหว้ครู", items: words("", ["🎉", "🎊", "🎂", "🎁", "🎈", "🎄", "🎆", "🙏", "🪷", "🕯️", "💐", "🇹🇭", "🧧", "🌕"]) },
-  { id: "p-story", cat: "paper", icon: "🖼️", name: "วาดภาพเล่าเรื่อง", note: "ช่องวาดด้านบน เส้นเขียนด้านล่าง", pat: "story" },
-  { id: "p-vocab", cat: "paper", icon: "🔤", name: "ตารางคำศัพท์", note: "ช่องเรียงกันพร้อมเส้นประนำ", pat: "vocab" },
-  { id: "p-wide", cat: "paper", icon: "✍️", name: "คัดลายมือเส้นใหญ่", note: "เหมาะกับผู้เริ่มหัดคัด", pat: "thaiwide" },
-  { id: "t-reading", cat: "template", icon: "📚", name: "บันทึกรักการอ่าน", note: "ชื่อหนังสือ เรื่องย่อ ข้อคิด และดาว" },
-  { id: "t-kwl", cat: "template", icon: "💡", name: "ตาราง KWL", note: "รู้แล้ว อยากรู้ ได้เรียนรู้" },
-  { id: "t-map", cat: "template", icon: "🕸️", name: "ผังความคิด", note: "หัวข้อกลาง แตกสี่กิ่ง" },
-  { id: "t-words", cat: "template", icon: "🔎", name: "คำใหม่วันนี้", note: "ตารางคำ คำอ่าน และแต่งประโยค" },
-].map(p => ({ price: 0, ...p }));
-const colors = new Map(PACKS.filter(p => p.cat === "sticker").flatMap(p => p.items.filter(x => x[1])));
-const put = (id, on) => {
-  const s = storeState(); s[id] = { on: on ? 1 : 0, at: Date.now() };
-  try { localStorage.setItem(STOREKEY, JSON.stringify(s)) } catch (e) { toast("พื้นที่เก็บข้อมูลของเครื่องเต็ม"); return false }
-  userSet("store"); dispatchEvent(new Event("xstore")); return true;
-};
-/* เนื้อหาแม่แบบวางตามขนาดกระดานของเครื่องที่สร้าง */
-function layout(id, W, H) {
-  const out = [], u = Math.min(1.5, Math.max(1, W / 620)), ink = "#17213a", line = "#5b7fc0";
-  const text = (t, x, y, size = 20, c = ink) => out.push({ t: "text", c, w: (Math.max(20, size) - 20) / 4, text: t, pts: [[x, y]] });
-  const shape = (t, a, b, c = line, w = 2) => out.push({ t, c, w, pts: [a, b] });
-  const m = Math.round(W * .06), R = W - m, f = Math.round(20 * u), top = Math.round(40 * u);
-  if (id === "t-reading") {
-    text("บันทึกรักการอ่าน", m, top, 28 * u, "#1d4ed8");
-    let y = top + 46 * u;
-    for (const label of ["ชื่อหนังสือ", "ผู้แต่ง", "วันที่อ่าน"]) { text(label, m, y, f); shape("line", [m + 130 * u, y + 4], [R, y + 4]); y += 42 * u }
-    const rest = H - y - 70 * u, each = rest / 2;
-    for (const label of ["เรื่องนี้เกี่ยวกับอะไร", "ข้อคิดที่ได้"]) { text(label, m, y + 12 * u, f); shape("rect", [m, y + 22 * u], [R, y + each - 22 * u]); y += each }
-    text("ให้คะแนน  ☆ ☆ ☆ ☆ ☆", m, y + 30 * u, f, "#b45309");
-  } else if (id === "t-kwl") {
-    text("ตาราง KWL  เรื่อง ....................", m, top, 24 * u, "#1d4ed8");
-    const y = top + 24 * u, col = (R - m) / 3, end = H - 30;
-    ["รู้แล้ว (K)", "อยากรู้ (W)", "ได้รู้ (L)"].forEach((t, i) => { shape("rect", [m + col * i, y], [m + col * (i + 1), end]); text(t, m + col * i + 8, y + 30 * u, f) });
-    shape("line", [m, y + 44 * u], [R, y + 44 * u]);
-  } else if (id === "t-map") {
-    const cx = W / 2, cy = H / 2, bw = Math.min(W * .36, 260), bh = bw * .55;
-    text("ผังความคิด", m, top, 24 * u, "#1d4ed8");
-    for (const [x, y] of [[m + bw / 2, H * .22], [R - bw / 2, H * .22], [m + bw / 2, H * .8], [R - bw / 2, H * .8]]) {
-      shape("line", [cx, cy], [x, y + (y < cy ? bh / 2 : -bh / 2)]); shape("oval", [x - bw / 2, y - bh / 2], [x + bw / 2, y + bh / 2]);
-    }
-    shape("oval", [cx - bw / 2, cy - bh / 2], [cx + bw / 2, cy + bh / 2], "#c2410c", 3); out[out.length - 1].fill = "#ffffff"; text("หัวข้อ", cx - 28 * u, cy + 7, f, "#c2410c");
-  } else {
-    text("คำใหม่วันนี้", m, top, 26 * u, "#1d4ed8");
-    const y = top + 22 * u, rows = 7, each = (H - y - 30) / rows, cols = [m, m + (R - m) * .26, m + (R - m) * .52, R];
-    for (let i = 0; i <= rows; i++) shape("line", [m, y + each * i], [R, y + each * i]);
-    for (const x of cols) shape("line", [x, y], [x, y + each * rows]);
-    ["คำ", "อ่านว่า", "แต่งประโยค"].forEach((t, i) => text(t, cols[i] + 8, y + each / 2 + 7, f));
-  }
-  return out;
-}
-const blankPaper = pat => ({ pat, col: "#ffffff", size: 1 });
-async function use(p) {
-  if (p.cat === "sticker") return void walert("เปิดสมุดบันทึกหรือไฟล์ แล้วเลือกเครื่องมือ “สติกเกอร์” จะเห็นชุดนี้เป็นแท็บใหม่");
-  view = "docs";
-  const x = newEntry("note", autoName(window.T(p.name)), { paper: blankPaper(p.pat || "plain") });
-  /* กระดาษเปล่าที่ยังไม่เขียนถือเป็นร่าง ปิดแล้วไม่ค้างในคลัง */
-  if (p.cat === "paper") draftNew(x);
-  await openEntry(x);
-  if (p.cat === "template") setTimeout(() => {
-    if (trail[ti]?.doc !== x.fid) return;
-    commit([...page().s, ...layout(p.id, cv.clientWidth, cv.clientHeight)]); redraw();
-  }, 300);
-}
-let cat = "all";
-function preview(p) {
-  const box = el("div", { className: "shop-pic " + p.cat });
-  if (p.cat === "paper") tileBg(box, paperTile(p.pat, "#ffffff", p.pat === "story" ? .2 : .5, 2));
-  else if (p.cat === "sticker") { box.setAttribute("data-noi18n", ""); box.append(...p.items.slice(0, p.items[0][0].includes(" ") ? 4 : 6).map(([t, c]) => el("span", { textContent: t, style: c ? "color:" + c : "" }))) }
-  else box.append(el("span", { textContent: p.icon }));
-  return box;
-}
-function draw(grid, q) {
-  const tabs = el("div", { className: "shop-tabs", role: "tablist" }, ...CATS.map(([k, t]) => el("button", { type: "button", role: "tab", textContent: t, className: k === cat ? "on" : "", ariaSelected: String(k === cat), onclick: () => { cat = k; libRender() } })));
-  const list = PACKS.filter(p => (cat === "all" || (cat === "mine" ? owned(p.id) : p.cat === cat)) && (!q || (p.name + " " + window.T(p.name)).toLowerCase().includes(q)));
-  const cards = list.map(p => {
-    const mine = owned(p.id), card = el("div", { className: "shop-card" }, preview(p), el("b", { textContent: p.name }), el("small", { textContent: p.note }));
-    card.dataset.pack = p.id;
-    card.append(mine
-      ? el("div", { className: "shop-act" }, el("button", { type: "button", className: "primary", textContent: "ใช้เลย", onclick: () => use(p).catch(e => { console.warn(e); walert("เปิดไม่สำเร็จ") }) }),
-        cat === "mine" ? el("button", { type: "button", textContent: "เอาออก", onclick: () => { if (put(p.id, false)) libRender() } }) : el("span", { className: "shop-got", textContent: "✓ รับแล้ว" }))
-      : el("div", { className: "shop-act" }, el("button", { type: "button", className: "primary", textContent: "รับฟรี", onclick: () => { if (put(p.id, true)) { toast("รับแล้ว ใช้ได้ทันที"); libRender() } } }), el("span", { className: "shop-got", textContent: "ฟรี" })));
-    return card;
-  });
-  const y = grid.scrollTop;
-  grid.replaceChildren(tabs, ...(cards.length ? cards : [el("p", { className: "shop-none", textContent: cat === "mine" ? "ยังไม่มีของที่รับไว้ เลือกจากหมวดอื่นแล้วแตะ “รับฟรี”" : "ไม่พบรายการ" })]));
-  grid.scrollTop = y;
-}
-document.head.append(el("style", { textContent: `
-#lgrid.shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));grid-auto-rows:max-content;gap:14px;align-content:start;align-items:stretch}
-#lgrid.shop>.shop-tabs,#lgrid.shop>.shop-none{grid-column:1/-1}
-.shop-tabs{display:flex;flex-wrap:wrap;gap:5px}.shop-tabs button{flex:none;margin:0;min-height:38px;padding:0 11px;border-radius:999px}#lgrid .shop-tabs button.on{background:var(--cat,var(--brand));border-color:var(--cat,var(--brand));color:#fff}
-.shop-card{display:flex;flex-direction:column;gap:6px;padding:10px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;text-align:left;min-width:0}
-.shop-card small{color:var(--mute);flex:1}
-.shop-pic{height:104px;border-radius:10px;border:1px solid var(--line);overflow:hidden;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:4px 8px;padding:6px;background:#fff;color:#17213a}
-.shop-pic.sticker span{line-height:1.25;font-size:.95rem;font-weight:700;white-space:nowrap}.shop-pic.template span{font-size:2.8rem}
-.shop-act{display:flex;align-items:center;gap:8px}.shop-act button{margin:0;min-height:38px;flex:none}.shop-got{margin-left:auto;font-size:.8rem;font-weight:700;color:#15803d}
-.shop-none{color:var(--mute);text-align:center;padding:30px 0}
-#stamps .g.words{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}#stamps .g.words button{font-family:inherit;font-size:1rem;font-weight:700;color:var(--ink)}
-` }));
-window.XStore = {
-  draw, color: t => colors.get(t), packs: PACKS,
-  stickers: () => PACKS.filter(p => p.cat === "sticker" && owned(p.id)).map(p => [p.icon, p.name, p.items.map(x => x[0])]),
-};
-dispatchEvent(new Event("xstore"));
-addEventListener("xstore", () => { if (!$("#lib").hidden && view === "store") libRender() });
 })();

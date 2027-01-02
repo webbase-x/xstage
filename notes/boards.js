@@ -152,6 +152,8 @@ const ALL = new Map(GROUPS.flatMap(([, list]) => list).map(([id, name, tip, draw
 
 /* วาดแม่แบบลงพื้นที่กว้าง w สูง h ในพิกัดของลายมือ */
 function paint(c, tpl, dark) {
+  /* ใบงานจากร้านค้าวาดด้วยตัววาดของร้าน */
+  if (tpl && String(tpl.id).startsWith("x-")) return void window.XStore?.sheet(c, tpl);
   const t = tpl && ALL.get(tpl.id); if (!t || !(tpl.w > 40) || !(tpl.h > 40)) return;
   const w = tpl.w, h = tpl.h, tall = h > w, u = Math.min(w, h * 1.25) / 100 * (tall ? 1.25 : 1), m = Math.max(12, u * 3);
   c.save(); c.lineCap = c.lineJoin = "round";

@@ -53,11 +53,19 @@ window.xEmoji = pick => {
     title.textContent = groups[i][1];
     const g = groups[i][2], list = (i === 1 ? recent() : Array.isArray(g) ? g : g.split(" ")).filter(Boolean);
     grid.classList.toggle("words", list.some(c => c.includes(" ")));
-    grid.replaceChildren(...list.map(c => mk("button", { type: "button", textContent: c, ariaLabel: "สติกเกอร์ " + c, className: c === stamp ? "on" : "", onclick: e => {
-      stamp = c; remember(c);
-      for (const b of grid.children) b.classList.toggle("on", b === e.currentTarget);
-      toast("แตะบนหน้าเพื่อวาง " + c);
-    } })));
+    grid.classList.toggle("art", list.some(c => c.startsWith("x:")));
+    grid.replaceChildren(...list.map(c => {
+      /* สติกเกอร์ออกแบบจากร้านค้าแสดงเป็นรูป */
+      const art = c.startsWith("x:"), label = art ? window.XStore?.label(c) : c;
+      if (art && !label) return null;
+      const b = mk("button", { type: "button", textContent: art ? "" : c, ariaLabel: "สติกเกอร์ " + label, className: c === stamp ? "on" : "", onclick: e => {
+        stamp = c; remember(c);
+        for (const x of grid.children) x.classList.toggle("on", x === e.currentTarget);
+        toast("แตะบนหน้าเพื่อวาง " + label);
+      } });
+      b.dataset.s = c; if (art) b.append(window.XStore.thumb(c));
+      return b;
+    }).filter(Boolean));
     grid.scrollTop = 0;
   };
   const build = () => {
