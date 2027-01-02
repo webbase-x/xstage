@@ -116,5 +116,5 @@ const ready = (async () => {
   } catch (e) { console.warn(e) }
   changed();
 })();
-return { names, add: async f => { const n = await add(f); changed(); return n }, remove, refresh, manage, ready, test: { nameOf } };
+return { names, list: () => fonts, add: async f => { const n = await add(f); changed(); return n }, remove, refresh, manage, ready, test: { nameOf } };
 })();

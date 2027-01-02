@@ -3644,7 +3644,7 @@
     ["ตัวเลือกมุมมองของงานนี้","View options for this work"],
     ["ไม้บรรทัด เส้นตาราง การย่อขยาย และอื่นๆ","Ruler, gridlines, zoom and more"],
     ["ธีมและการแสดงผล","Theme and display"],
-    ["รุ่น 3.163.0","Version 3.163.0"],
+    ["รุ่น 3.164.0","Version 3.164.0"],
     ["อยู่บน Google Drive แล้ว","Saved to Google Drive"],
     ["รอส่งขึ้น Google Drive แตะเพื่อซิงก์","Waiting to upload to Google Drive. Tap to sync"],
     ["อยู่บน Google Drive แตะเพื่อโหลดลงเครื่อง","On Google Drive. Tap to download"],
@@ -3816,7 +3816,10 @@
     ["วางลงสมุด","Place in note"],
     ["✨ โครงสำเร็จรูป","✨ Ready structures"],
     ["≣ พิมพ์เป็นผัง","≣ Outline"],
-    ["▶ สอนทีละกิ่ง","▶ Teach step by step"]
+    ["▶ สอนทีละกิ่ง","▶ Teach step by step"],
+    ["กำลังเตรียมหน้าพิมพ์…","Preparing pages to print…"],
+    ["เตรียมหน้าพิมพ์ไม่สำเร็จ ให้เปิดแอปใน Safari แล้วกดพิมพ์อีกครั้ง","Could not prepare the pages. Open the app in Safari and print again"],
+    ["เปิดเมนูพิมพ์","Open print menu"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
