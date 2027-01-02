@@ -91,6 +91,10 @@ css.textContent = `
 .sgrid button.sthumb{position:relative;min-height:0;aspect-ratio:16/9;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:#fff}
 .sgrid button.sthumb .spage{pointer-events:none}
 .ssw{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.sbody>.spanel.sview{position:absolute;inset:0;width:auto;height:auto;max-height:none;border:0;border-radius:0;box-shadow:none;z-index:8}
+.sbody>.spanel.sview>header{border-bottom:1px solid var(--line);padding:4px 6px 4px 14px}.sbody>.spanel.sview>header b{color:var(--brand)}
+.sbody>.spanel.sview>div{flex:1;min-height:0;padding:10px 12px 20px}
+.sview .sgrid.stpls{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.sview .sgrid button.stpl{display:flex;flex-direction:column;align-items:stretch;gap:6px}.sview .stpl .sshot{width:100%}
 .sbody>.spanel.sdock{position:static;flex:none;width:300px;height:auto;min-height:0;max-height:none;border:0;border-left:1px solid var(--line);border-radius:0;box-shadow:none;z-index:2}
 .sbody>.spanel.sdock>header{border-bottom:1px solid var(--line);padding:4px 6px 4px 12px}.sbody>.spanel.sdock>header b{color:var(--brand)}
 .sbody>.spanel.sdock>div{flex:1;min-height:0;padding:0 10px 14px}
@@ -1614,21 +1618,31 @@ function speakPage() {
   D.speaking = u; s.speak(u); toolbar();
 }
 function sorterPanel() {
+  /* กดปุ่มเดิมซ้ำ กลับไปหน้าทำงาน */
+  if (D.host.querySelector(".spanel.stall.sview")) return closePanel();
   const grid = el("div", { className: "sgrid stpls" }, ...D.deck.pages.map((p, i) => {
     const shot = el("span", { className: "sshot" }), b = el("button", { type: "button", className: "stpl", onclick: () => jump(i) }, shot, el("span", { className: "scap" }, el("b", { textContent: "หน้า " + (i + 1) }), ...(p.hide ? [el("i", { textContent: "ซ่อน" })] : [])));
     b.dataset.jump = i; b.setAttribute("aria-pressed", i === D.at);
     requestAnimationFrame(() => { if (shot.clientWidth) shot.replaceChildren(fitted(pageNode(p, D.img), shot.clientWidth)) });
     return b;
   }));
-  const box = panel("เรียงหน้า", grid); box.classList.add("stall"); box.classList.remove("sdock"); box.parentNode.classList.remove("docked"); D.host.append(box);
+  const box = panel("เรียงหน้า", grid); box.classList.add("stall"); inPage(box);
+}
+/* มุมมองทั้งชิ้นงาน: เต็มพื้นที่ทำงานเดิม แถบเครื่องมือยังอยู่ ไม่ใช่หน้าต่างเด้งทับ */
+function inPage(box) {
+  const body = D.host.querySelector(".sbody");
+  box.classList.remove("sdock", "sdrawer"); box.parentNode.classList.remove("docked");
+  if (body) { box.classList.add("sview"); body.append(box) } else D.host.append(box);
+  return box;
 }
 function outlinePanel() {
-  panel("โครงร่าง", el("div", { className: "slist" }, ...D.deck.pages.map((p, i) => {
+  if (D.host.querySelector(".spanel.soutline.sview")) return closePanel();
+  const box = panel("โครงร่าง", el("div", { className: "slist" }, ...D.deck.pages.map((p, i) => {
     const line = jumpLine(i, i + 1 + ". " + titleOf(p, i), "");
     const rest = p.k === "d" ? pageWords(p).slice(1).join(" · ").slice(0, 140) : "";
     const span = line.querySelector("span"); span.textContent = rest ? " — " + rest : ""; line.querySelector("button").setAttribute("data-noi18n", "");
     return line;
-  }))).classList.add("sdrawer");
+  }))); box.classList.add("soutline"); inPage(box);
 }
 const ZOOMS = [1, 1.25, 1.6, 2, 3];
 function setZoom(by) {
