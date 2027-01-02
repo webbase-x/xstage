@@ -42,14 +42,17 @@ window.xEmoji = pick => {
 (() => {
   const host = document.getElementById("stamps"); if (!host) return;
   const FAVS = "⭐ 🏆 👍 👏 🎉 ✅ ❌ ❓ ❗ 💡 😊 🤔 ❤️ 🌟 ➡️";
-  const groups = [["⭐", "ใช้บ่อยในห้องเรียน", FAVS], ["🕘", "ใช้ล่าสุด", ""], ...DATA];
+  const base = [["⭐", "ใช้บ่อยในห้องเรียน", FAVS], ["🕘", "ใช้ล่าสุด", ""], ...DATA];
+  /* ชุดที่รับจากร้านค้าอยู่หน้าสุดต่อจากใช้บ่อย */
+  let groups = base;
   const title = mk("small"), tabs = mk("div", { className: "t" }), grid = mk("div", { className: "g" });
   let tab = 0;
   const show = i => {
     tab = i;
     [...tabs.children].forEach((b, k) => b.classList.toggle("on", k === i));
     title.textContent = groups[i][1];
-    const list = (i === 1 ? recent() : groups[i][2].split(" ")).filter(Boolean);
+    const g = groups[i][2], list = (i === 1 ? recent() : Array.isArray(g) ? g : g.split(" ")).filter(Boolean);
+    grid.classList.toggle("words", list.some(c => c.includes(" ")));
     grid.replaceChildren(...list.map(c => mk("button", { type: "button", textContent: c, ariaLabel: "สติกเกอร์ " + c, className: c === stamp ? "on" : "", onclick: e => {
       stamp = c; remember(c);
       for (const b of grid.children) b.classList.toggle("on", b === e.currentTarget);
@@ -57,8 +60,15 @@ window.xEmoji = pick => {
     } })));
     grid.scrollTop = 0;
   };
-  tabs.append(...groups.map((g, i) => mk("button", { type: "button", textContent: g[0], title: g[1], ariaLabel: g[1], onclick: () => show(i) })));
+  const build = () => {
+    const name = groups[tab]?.[1];
+    groups = [...base.slice(0, 2), ...(window.XStore?.stickers() || []), ...base.slice(2)];
+    tabs.replaceChildren(...groups.map((g, i) => mk("button", { type: "button", textContent: g[0], title: g[1], ariaLabel: g[1], onclick: () => show(i) })));
+    show(Math.max(0, groups.findIndex(g => g[1] === name)));
+  };
+  grid.setAttribute("data-noi18n", "");
   host.replaceChildren(title, tabs, grid);
-  show(tab);
+  addEventListener("xstore", build);
+  build();
 })();
 })();
