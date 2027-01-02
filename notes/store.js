@@ -269,15 +269,16 @@ function dialog(title, ...content) {
   document.body.append(d); d.showModal(); return close;
 }
 const size = () => { const W = innerWidth, H = innerHeight; return { w: Math.round(Math.min(W, 1400)), h: Math.round(Math.max(420, H - (W < 700 ? 130 : 140))) } };
-function customise(p) {
+function customise(p, into) {
   let th = "ocean";
   const page_ = size(), cvs = el("canvas", { className: "shop-sheet" }), topic = el("input", { type: "text", maxLength: 60, placeholder: "หัวเรื่อง (เว้นว่างได้)" });
   topic.setAttribute("aria-label", "หัวเรื่องของใบงาน");
   const drawIt = () => { const k = Math.min(2, 560 / page_.w); cvs.width = Math.round(page_.w * k); cvs.height = Math.round(page_.h * k); const c = cvs.getContext("2d"); c.scale(k, k); sheet(c, { id: p.tpl, ...page_, th, topic: topic.value.trim() }) };
   const chips = el("div", { className: "shop-themes" }, ...Object.entries(THEMES).map(([k, t]) => { const b = el("button", { type: "button", title: t.name, ariaLabel: "ธีม " + t.name, className: k === th ? "on" : "", onclick: () => { th = k; [...chips.children].forEach(x => x.classList.toggle("on", x === b)); drawIt() } }); b.style.background = `linear-gradient(135deg,${t.a},${t.b})`; b.dataset.th = k; return b }));
   topic.oninput = drawIt;
-  const go = el("button", { type: "button", className: "primary", textContent: "สร้างใบงาน", onclick: async () => {
+  const go = el("button", { type: "button", className: "primary", textContent: into ? into.label : "สร้างใบงาน", onclick: async () => {
     const value = topic.value.trim(); close();
+    if (into) return void into.use(th, value);
     const x = await newNote(value || p.name);
     setTimeout(() => {
       if (trail[ti]?.doc !== x.fid) return;
@@ -340,6 +341,27 @@ function draw(grid, q) {
 }
 document.head.append(el("style", { textContent: `
 #addmap[hidden]{display:none!important}
+#xpick{width:min(640px,100vw - 16px);height:min(640px,100dvh - 24px);max-height:none;max-width:none;border:1px solid var(--line);border-radius:20px;padding:12px;background:var(--card);color:var(--ink);display:flex;flex-direction:column;gap:8px;box-sizing:border-box}
+#xpick:not([open]){display:none}#xpick::backdrop{background:#0f172a88}
+#xpick button{margin:0;box-shadow:none}
+#xpick .shop-head{display:flex;align-items:center;gap:8px}#xpick .shop-head b{flex:1;font-size:1.05rem}
+#xpick .pick-tabs{display:flex;gap:4px;overflow-x:auto;padding:4px;background:var(--soft,#eef1f7);border-radius:999px;scrollbar-width:none;flex:none}
+#xpick .pick-tabs button{flex:1 0 auto;min-height:36px;padding:0 10px;border:0;border-radius:999px;background:transparent;color:var(--ink);font-size:.9rem}
+#xpick .pick-tabs button.on{background:#c2410c;color:#fff}
+@media(max-width:480px){#xpick .pick-tabs button{flex:1 1 auto;padding:0 4px;font-size:.82rem}}
+#xpick .pick-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px}
+#xpick h4{margin:6px 0 0;font-size:.9rem;color:var(--mute)}
+#xpick .pick-grid{display:grid;gap:8px;grid-auto-rows:max-content;flex:none}
+#xpick .pick-grid.small{grid-template-columns:repeat(auto-fill,minmax(74px,1fr))}
+#xpick .pick-grid.emoji{grid-template-columns:repeat(auto-fill,minmax(46px,1fr))}
+#xpick .pick-grid.wide{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+#xpick .pick-sticker{height:74px;padding:4px;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:14px}#xpick .pick-sticker canvas{width:100%;height:100%;object-fit:contain;pointer-events:none}
+#xpick .pick-emoji{height:46px;min-width:0;padding:0;font-size:1.6rem;background:var(--card);border:1px solid var(--line);border-radius:12px}
+#xpick .pick-card{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:6px;height:auto;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:14px;color:var(--ink);white-space:normal}
+#xpick .pick-card .shop-pic{height:96px;border-radius:10px;pointer-events:none}#xpick .pick-card .shop-pic.smart{padding:4px}
+#xpick .pick-card span{font-size:.82rem;line-height:1.35}
+#xpick .pick-card i{position:absolute;right:8px;top:8px;font:700 .68rem/1 inherit;font-style:normal;background:#15803d;color:#fff;padding:3px 7px;border-radius:99px}
+#xpick .pick-more{min-height:42px;flex:none;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
 #lgrid.shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));grid-auto-rows:max-content;gap:12px;align-content:start;align-items:stretch}
 #lgrid.shop>.shop-tabs,#lgrid.shop>.shop-none,#lgrid.shop>.shop-card.hero{grid-column:1/-1}
 .shop-tabs{display:flex;gap:4px;overflow-x:auto;padding:4px;background:var(--soft,#eef1f7);border-radius:999px;scrollbar-width:none;justify-self:start;max-width:100%;box-sizing:border-box}.shop-tabs::-webkit-scrollbar{display:none}
@@ -370,8 +392,107 @@ document.getElementById("addmap").onclick = async () => {
   if ($("#bg").hidden || $("#typing").hidden === false) return void toast("เปิดสมุดบันทึกก่อนแทรกผัง");
   XMind.open(null, putMap);
 };
+/* ================= เมนูร้านค้าในทุกงาน: เลือกของแล้ววางในงานที่เปิดอยู่ ================= */
+const TABS = { tpl: "แม่แบบ", sticker: "สติกเกอร์", emoji: "อีโมจิ", map: "ผังความคิด", paper: "กระดาษ" };
+const PLACES = { note: ["tpl", "sticker", "emoji", "map", "paper"], doc: ["tpl", "sticker", "emoji", "map"], sheet: ["sticker", "emoji", "map"], slides: ["tpl", "sticker", "emoji", "map"], ink: ["sticker", "emoji", "map"] };
+const QUICK = "⭐ 🌟 ✨ 🏆 🥇 🎖️ 👏 👍 💯 ✅ ❌ ❓ ❗ 💡 📌 📝 📚 📖 ✏️ 🖍️ 📏 🔍 ⏰ 📅 😀 😊 😍 🤔 😮 😢 🙋 🙌 💪 ❤️ 🌈 ☀️ 🌧️ 🌳 🌸 🍎 🐶 🐱 🐘 🐟 🚌 🏫 🎵 🎉".split(" ");
+const TPL_THEME = { "x-reading": "ocean", "x-kwl": "forest", "x-words": "berry", "x-story": "sunset" };
+const shown = node => !!node && !node.closest("[hidden]") && node.getClientRects().length > 0;
+function where() {
+  const c = document.body.classList;
+  if (c.contains("insheet") && window.XSheet?.isOpen) return "sheet";
+  if (window.XSlides?.fid && shown(document.getElementById("xdeck"))) return "slides";
+  if (c.contains("inlesson")) return null;
+  if (!$("#typing").hidden) return c.contains("indoc") ? "doc" : null;
+  if (!$("#viewer").hidden) return "ink";
+  return !$("#web").hidden || $("#bg").hidden ? null : "note";
+}
+const middle = () => { const b = board(); return [b.sx + b.w / 2, b.sy + b.h / 2] };
+function inkImage(canvas, w, h, extra) {
+  showDraw(true); setTool("lasso");
+  const [cx, cy] = middle(), item = { t: "img", img: canvas, c: "#000000", w: 1, ...extra, pts: [[cx - w / 2, cy - h / 2], [cx + w / 2, cy + h / 2]] };
+  push(item); choose([item]);
+}
+/* วางรูปตามชนิดของงาน size = ความกว้างที่ต้องการในแต่ละงาน */
+function picture(place_, canvas, kind, extra) {
+  const ratio = canvas.height / canvas.width;
+  if (place_ === "note" || place_ === "ink") {
+    const b = board(), max = kind === "sticker" ? 150 : Math.min(b.w - 24, (b.h - 90) / ratio, kind === "tpl" ? 520 : 760);
+    return inkImage(kind === "sticker" ? copy(canvas) : canvas, max, max * ratio, extra);
+  }
+  const src = canvas.toDataURL("image/png");
+  if (place_ === "doc") return void whtml('<img src="' + src + '" style="width:' + (kind === "sticker" ? "35mm" : "100%") + '">');
+  if (place_ === "sheet") { const w = kind === "sticker" ? 120 : Math.min(kind === "tpl" ? 420 : 560, canvas.width); return XSheet.addPicture(src, w, Math.round(w * ratio)) }
+  const w = kind === "sticker" ? 260 : Math.round(Math.min(1100, 640 / ratio));
+  XSlides.addPicture(src, w, Math.round(w * ratio));
+}
+function emoji(place_, ch) {
+  if (place_ === "note" || place_ === "ink") {
+    showDraw(true); setTool("lasso");
+    const [x, y] = middle(), w = 12, f = w * 4 + 20, item = { t: "text", c: "#111111", w, text: ch, pts: [[x - f / 2, y + f * .35]] };
+    push(item); choose([item]);
+  } else if (place_ === "doc") wcmd("insertText", ch);
+  else if (place_ === "sheet") XSheet.addText(ch);
+  else XSlides.addEmoji(ch);
+}
+const got = p => {
+  const right = p.own || p.id;
+  if (owned(right)) return true;
+  if (!put(right, true)) return false;
+  toast("รับฟรีแล้ว เก็บไว้ใน “ของฉัน”"); return true;
+};
+const sheetPicture = (p, th, topic) => {
+  const w = 794, h = 1123, o = el("canvas", { width: w * 2, height: h * 2 }), c = o.getContext("2d");
+  c.scale(2, 2); c.fillStyle = "#ffffff"; c.fillRect(0, 0, w, h); sheet(c, { id: p.tpl, w, h, th, topic }); return o;
+};
+let lastTab = null;
+function menu(want) {
+  const place_ = where();
+  if (!place_) return void walert("เปิดสมุดบันทึก เอกสาร ตาราง สไลด์ รูปภาพ หรือ PDF ก่อน แล้วค่อยเลือกของจากร้านค้า");
+  document.getElementById("xpick")?.remove();
+  const tabs = PLACES[place_];
+  let tab = tabs.includes(want) ? want : tabs.includes(lastTab) ? lastTab : tabs.includes("sticker") ? "sticker" : tabs[0];
+  const bar = el("div", { className: "pick-tabs", role: "tablist" }), body = el("div", { className: "pick-body" });
+  const d = el("dialog", { id: "xpick" }), close = () => { d.close(); d.remove() };
+  const run = fn => async () => { close(); try { await fontsReady(); fn() } catch (e) { console.warn(e); walert("วางไม่สำเร็จ") } };
+  const cardOf = (p, pic, name, use_) => {
+    const b = el("button", { type: "button", className: "pick-card", onclick: () => { if (got(p)) use_() } }, pic, el("span", { textContent: name }), ...(owned(p.own || p.id) ? [] : [el("i", { textContent: "ฟรี" })]));
+    b.dataset.pack = p.id; return b;
+  };
+  const grid = (cls, ...kids) => el("div", { className: "pick-grid " + cls }, ...kids);
+  const more = (text, run_) => el("button", { type: "button", className: "pick-more", textContent: text, onclick: run_ });
+  const pages = {
+    sticker: () => PACKS.filter(p => p.cat === "sticker").flatMap(p => [el("h4", { textContent: p.name }), grid("small", ...codes(p).map(code => {
+      const b = el("button", { type: "button", className: "pick-sticker", title: find(code).label, ariaLabel: find(code).label, onclick: () => { if (got(p)) run(() => picture(place_, art(code), "sticker", { sticker: code }))() } }, thumb(code));
+      b.dataset.code = code; return b;
+    }))]),
+    emoji: () => [grid("emoji", ...QUICK.map(ch => { const b = el("button", { type: "button", className: "pick-emoji", textContent: ch, ariaLabel: "อีโมจิ " + ch, onclick: run(() => emoji(place_, ch)) }); b.setAttribute("data-noi18n", ""); return b })),
+      more("ดูอีโมจิทั้งหมด", () => { close(); xEmoji(ch => emoji(place_, ch)) })],
+    map: () => [grid("wide", ...PACKS.filter(p => p.cat === "smart").map(p => cardOf(p, preview(p), p.name, () => { close(); fontsReady().then(() => XMind.open(null, r => {
+      if (place_ === "note") return putMap(r);
+      picture(place_, r.canvas, "map", { map: r.map });
+    }, p.kind)) })))],
+    tpl: () => [
+      ...(place_ === "slides" ? [more("แม่แบบและชุดสไลด์ของสื่อนำเสนอ", () => { close(); XSlides.openTool("sets") })] : []),
+      grid("wide", ...PACKS.filter(p => p.cat === "sheet").map(p => cardOf(p, preview(p), p.name, () => { close(); customise(p, place_ === "note"
+        ? { label: "ใส่ในหน้านี้", use: (th, topic) => { page().tpl = { id: p.tpl, w: Math.round(cv.clientWidth), h: Math.round(cv.clientHeight), th, ...(topic ? { topic } : {}) }; vKey = []; doneKey = []; const x = openNote(); if (x) draftMark(x.fid, false); inkSoon(); redraw() } }
+        : { label: "แทรกใบงาน", use: (th, topic) => picture(place_, sheetPicture(p, th, topic), "tpl") }) }))),
+    ],
+    paper: () => [grid("wide", ...PACKS.filter(p => p.cat === "paper").map(p => cardOf(p, preview(p), p.name, () => { close(); setPaper({ pat: p.pat }) }))),
+      more("กระดาษทั้งหมด", () => { close(); document.getElementById("paper")?.click() })],
+  };
+  const fill = () => {
+    lastTab = tab;
+    bar.replaceChildren(...tabs.map(k => { const b = el("button", { type: "button", role: "tab", textContent: TABS[k], className: k === tab ? "on" : "", ariaSelected: String(k === tab), onclick: () => { tab = k; fill() } }); b.dataset.tab = k; return b }));
+    body.replaceChildren(...pages[tab]()); body.scrollTop = 0;
+  };
+  d.append(el("div", { className: "shop-head" }, el("b", { textContent: "ร้านค้า" }), el("button", { type: "button", textContent: "✕", ariaLabel: "ปิด", onclick: close })), bar, body);
+  d.addEventListener("cancel", e => { e.preventDefault(); close() });
+  document.body.append(d); d.showModal(); fill(); fontsReady().then(() => { if (d.isConnected && tab === "map") fill() });
+}
+document.addEventListener("click", e => { if (e.target.closest?.("#addshop,#wshop")) menu() });
 window.XStore = {
-  draw, sheet, art, thumb, place, editMap, packs: PACKS, themes: THEMES, label: code => find(code)?.label,
+  menu, where, draw, sheet, art, thumb, place, editMap, packs: PACKS, themes: THEMES, label: code => find(code)?.label,
   stickers: () => PACKS.filter(p => p.cat === "sticker" && owned(p.id)).map(p => [{ "s-praise": "🏅", "s-mark": "✅", "s-cheer": "💬", "s-thai": "🪙" }[p.id], p.name, codes(p)]),
 };
 mapButton();

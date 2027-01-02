@@ -689,7 +689,7 @@ function toolbar() {
   } else if (D.tab === "insert") {
     const add_ = ([id, icon, text, s]) => any(icon, text, s, () => openTool(id), id === "buttons" ? "ปุ่มกดและลิงก์ระหว่างหน้า" : text);
     groups.push(xsGroup("ข้อความ", add_(INSERT_MENU[0]), page_("sliders", "ท้ายกระดาษ", "footer", footerDialog, "ท้ายกระดาษ เลขหน้า และวันที่"), page_("keep", "สัญลักษณ์", "symbol", symbolPanel)),
-      xsGroup("ภาพและรูปทรง", add_(INSERT_MENU[1]), page_("sticker", "อิโมจิ", "emoji", () => xEmoji(addEmoji)), add_(INSERT_MENU[2]), add_(INSERT_MENU[3])),
+      xsGroup("ภาพและรูปทรง", add_(INSERT_MENU[1]), page_("sticker", "อิโมจิ", "emoji", () => xEmoji(addEmoji)), page_("store", "ร้านค้า", "shop", () => XStore.menu()), add_(INSERT_MENU[2]), add_(INSERT_MENU[3])),
       xsGroup("ข้อมูล", any("split", "ตาราง", "table", () => tableDialog()), any("level", "แผนภูมิ", "chart", () => chartDialog())));
   } else if (D.tab === "draw") {
     const pen = (icon, text, s, name) => on(b(icon, text, s, () => draw(name)), D.writing && tool === name);
@@ -1911,5 +1911,8 @@ async function merge(items, add) {
   return x;
 }
 
-return { DECKS, TPL_MENU, INSERT_MENU, present: () => go("show"), at: () => D?.at || 0, goto: i => { if (D) jump(i) }, shots: () => D ? D.deck.pages.map(p => w => fitted(pageNode(p, D.img), w)) : [], openTool, upgrade, saveWeb, activityFrom, is: x => Object.hasOwn(DECKS, x?.media), open, close, reload, step, blankPage, ribbon, tab, act, besideItem, shelf, fix, cover, merge, get fid() { return D?.fid || null } };
+/* ของจากร้านค้า: รูปโปร่งใสและอีโมจิลงในหน้าปัจจุบัน */
+const ready = () => { if (!D) return false; if (page()?.k !== "d") { toast("เลือกหน้าสไลด์ก่อน"); return false } D.editId = page().id; if (D.mode !== "edit") { D.writing = false; D.mode = "edit"; render() } return true };
+function addPicture(src, w, h) { if (!ready()) return; const key = uid(); D.img[key] = src; add({ id: uid(), t: "img", p: "img:" + key, ...spot(w, h) }) }
+return { addPicture, addEmoji: ch => { if (ready()) addEmoji(ch) }, DECKS, TPL_MENU, INSERT_MENU, present: () => go("show"), at: () => D?.at || 0, goto: i => { if (D) jump(i) }, shots: () => D ? D.deck.pages.map(p => w => fitted(pageNode(p, D.img), w)) : [], openTool, upgrade, saveWeb, activityFrom, is: x => Object.hasOwn(DECKS, x?.media), open, close, reload, step, blankPage, ribbon, tab, act, besideItem, shelf, fix, cover, merge, get fid() { return D?.fid || null } };
 })();

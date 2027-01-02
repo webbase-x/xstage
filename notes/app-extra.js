@@ -88,6 +88,7 @@ body.insheet #thumbs,body.insheet #tthumbs,body.insheet #pmenu,body.insheet #zoo
 .xfz.row{border-bottom:2px solid #9aa4bd}.xfz.col{border-right:2px solid #9aa4bd}.xfz.both{border:solid #9aa4bd;border-width:0 2px 2px 0;z-index:2}
 .xfin{position:relative}
 .xobj{position:absolute;z-index:4;background:#fff;border:1px solid #c8c6c4;box-shadow:0 2px 8px #0002;touch-action:none;cursor:move}
+.xobj.clear{background:transparent;border-color:transparent;box-shadow:none}
 .xobj.on{border:2px solid #0369a1}.xobj img,.xobj svg{width:100%;height:100%;display:block;pointer-events:none}
 .xgrip{position:absolute;right:-9px;bottom:-9px;width:18px;height:18px;border-radius:50%;background:#0369a1;border:2px solid #fff;cursor:nwse-resize}
 .xbottom{flex:none;display:flex;background:#f3f5fa;border-top:1px solid #c8c6c4}
@@ -107,6 +108,8 @@ body.insheet #thumbs,body.insheet #tthumbs,body.insheet #pmenu,body.insheet #zoo
 .xcov table{border-collapse:collapse;font-size:9px;width:100%;table-layout:fixed}.xcov td{border:1px solid #d6d6d6;height:14px;overflow:hidden;white-space:nowrap;padding:0 2px}.xcov tr:first-child td{background:#e2efda;font-weight:700}.xcov .wtag{background:#0369a1;color:#fff}
 @media(max-width:600px){#xsheet .xname{width:66px}.xr{min-height:64px}.xstatus .xstat{font-size:11px}}
 @media(max-height:500px){#xsheet .xribbon,#wbar .wpane{max-height:72px;overflow-y:auto}#xsheet .xstatus{padding-top:0;padding-bottom:0}#xsheet .xstatus button{min-height:22px}#xsheet .xsheets button{padding:3px 14px}}
+#tabs #tcast{flex:none;align-self:center;min-width:38px;min-height:32px;padding:0 7px;margin-left:4px;justify-content:center;background:#ffffff1f;border-color:transparent;color:#fff}
+#tabs #tcast[hidden]{display:none}#tabs #tcast.on{background:#f2a104;color:#1c1917}body.xcast #tcast{display:none}
 #tabs #tview{flex:none;align-self:center;margin-left:auto;gap:5px;min-width:38px;min-height:32px;padding:0 9px;justify-content:center;background:#ffffff1f;border-color:transparent;color:#fff}
 #tview~#tshare2{margin-left:4px}@media(max-width:700px){#tabs #tview span{display:none}}
 body.xcast #tview{display:none}
@@ -237,7 +240,7 @@ function castStop() {
   casting = null; clearInterval(c.timer); removeEventListener("pagehide", castStop);
   c.stream.getTracks().forEach(t => t.stop());
   try { c.win.close() } catch (e) { }
-  $("#caststop")?.remove();
+  $("#caststop")?.remove(); $("#tcast")?.classList.remove("on");
 }
 function castOpen(stream, mode) {
   const win = window.open("", "xstage-screen", "popup,width=1024,height=720");
@@ -267,7 +270,8 @@ function castOpen(stream, mode) {
   video.addEventListener("loadedmetadata", draw);
   stream.getVideoTracks()[0].addEventListener("ended", castStop);
   addEventListener("pagehide", castStop);
-  $("#tabs").append(el("button", { type: "button", id: "caststop", textContent: "■ หยุดฉาย", onclick: castStop }));
+  $("#tabs").insertBefore(el("button", { type: "button", id: "caststop", textContent: "■ หยุดฉาย", onclick: castStop }), $("#tcast"));
+  $("#tcast")?.classList.add("on");
   return true;
 }
 async function castStart(mode) {
@@ -310,13 +314,38 @@ function castWhole() {
   if (canProject()) return castStart("window");
   walert("เปิด “สะท้อนหน้าจอ” จากศูนย์ควบคุมของเครื่อง แล้วเลือกจอหรือโปรเจกเตอร์ ภาพที่เห็นทั้งหน้าจะขึ้นจอ");
 }
-const castItems = () => ["ฉายขึ้นจอ",
+/* วิดีโอหรือเสียงที่เปิดอยู่ ส่งเฉพาะสื่อไปจอไร้สายได้ (AirPlay บน Safari, Cast บน Chrome) */
+function castMedia() {
+  const all = [...document.querySelectorAll("video,audio")].filter(m => m.currentSrc && (m.webkitShowPlaybackTargetPicker || m.remote?.prompt));
+  return all.find(m => !m.paused) || all.find(m => m.getClientRects().length) || null;
+}
+function castToMedia(m) {
+  const failed = () => walert("ส่งสื่อนี้ไปจอโดยตรงไม่ได้ ให้ใช้การสะท้อนหน้าจอแทน (ดู “วิธีต่อกับจอ”)");
+  try {
+    if (m.webkitShowPlaybackTargetPicker) return m.webkitShowPlaybackTargetPicker();
+    m.remote.prompt().catch(e => { if (e.name !== "NotAllowedError" && e.name !== "AbortError") failed() });
+  } catch (e) { failed() }
+}
+function castHelp() {
+  const ua = navigator.userAgent, apple = /iPad|iPhone|iPod/.test(ua) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+  const lines = apple ? ["ไร้สาย: ปัดลงจากมุมขวาบนเปิดศูนย์ควบคุม แตะ “สะท้อนหน้าจอ” แล้วเลือก Apple TV หรือจอที่รองรับ AirPlay", "ใช้สาย: ต่อหัวแปลงเป็น HDMI เข้าโทรทัศน์หรือโปรเจกเตอร์"]
+    : /Android/.test(ua) ? ["ไร้สาย: ปัดลงจากขอบบน แตะ “แคส” หรือ “Smart View” แล้วเลือกจอ", "ใช้สาย: ต่อหัวแปลงเป็น HDMI"]
+    : /Mac/.test(ua) ? ["ไร้สาย: ศูนย์ควบคุม > สะท้อนหน้าจอ แล้วเลือกจอ จากนั้นเลือก “ฉายเฉพาะแผ่นงาน” ในเมนูแคส", "ใช้สาย: ต่อ HDMI"]
+    : ["ใช้สาย: ต่อ HDMI แล้วกด Windows+P เลือก “ขยาย” จากนั้นลากหน้าต่างจอฉายไปที่จอนั้น", "ไร้สาย: กด Windows+K แล้วเลือกจอ", "Chromecast (ใน Chrome): เมนู ⋮ แล้วเลือก “แคส”"];
+  wform("วิธีต่อกับจอ", lines.map(t => [null, t]), [["ตกลง", null, true]]);
+}
+const castItems = () => ["แคสขึ้นจอ",
   { t: "ฉายเฉพาะแผ่นงาน", s: canProject() ? "เปิดหน้าต่างจอฉาย เครื่องมือยังอยู่ที่เครื่องครู" : "ซ่อนแถบทั้งหมด เหลือแต่แผ่นงาน", on: casting?.mode === "sheet", go: castSheet },
   { t: "ฉายทั้งหน้าต่าง", s: "เห็นเหมือนหน้าจอครู", on: casting?.mode === "window", go: castWhole },
-  ...(casting ? [{ t: "หยุดฉาย", go: castStop }] : []), "-"];
+  ...(casting ? [{ t: "หยุดฉาย", go: castStop }] : [])];
+function castMenu(anchor) {
+  const media = castMedia();
+  wmenuAt("cast", castItems().concat(media ? [{ t: "ส่งเฉพาะวิดีโอ/เสียงไปจอไร้สาย", s: "AirPlay หรือ Cast", go: () => castToMedia(media) }] : [], ["-", { t: "วิธีต่อกับจอ", s: "ไร้สายและใช้สาย", go: castHelp }]), anchor);
+}
 function shareMenu(anchor) {
   /* หน้าสไลด์มีปุ่มส่งออกของตัวเองอยู่ในแท็บ “ไฟล์” */
-  const list = castItems().concat(document.body.classList.contains("inlesson") ? [] : shareItems());
+  const list = document.body.classList.contains("inlesson") ? [] : shareItems();
+  if (!list.length) return void toast("ส่งออกงานนี้ได้จากแท็บ “ไฟล์”");
   if (list[list.length - 1] === "-") list.pop();
   wmenuAt("share", list, anchor);
 }
@@ -344,8 +373,8 @@ function shareItems() {
 }
 $("#tshare").onclick = () => shareMenu($("#tshare"));
 /* หน้าที่ซ่อนแถบเครื่องมือหลัก (เอกสาร ตาราง สไลด์ รูป สื่อ) ใช้ปุ่มแชร์บนแถบแท็บแทน */
-const tshare2 = el("button", { type: "button", id: "tshare2", title: "แชร์และฉายขึ้นจอ", innerHTML: $("#tshare").innerHTML, onclick: () => shareMenu(tshare2) });
-tshare2.setAttribute("aria-label", "แชร์และฉายขึ้นจอ"); tshare2.hidden = true;
+const tshare2 = el("button", { type: "button", id: "tshare2", title: "แชร์", innerHTML: $("#tshare").innerHTML, onclick: () => shareMenu(tshare2) });
+tshare2.setAttribute("aria-label", "แชร์"); tshare2.hidden = true;
 $("#tabs").append(tshare2);
 new ResizeObserver(() => { tshare2.hidden = !!$("#tshare").getClientRects().length }).observe($("#tshare"));
 
@@ -575,6 +604,11 @@ function viewItems() {
 const tview = el("button", { type: "button", id: "tview", title: "มุมมอง", innerHTML: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M10 10v9"/></svg><span>มุมมอง</span>', onclick: () => wmenuAt("view", viewItems(), tview) });
 tview.setAttribute("aria-label", "มุมมอง");
 $("#tabs").insertBefore(tview, tshare2);
+/* ปุ่มแคส มุมขวาบนของเครื่องมือหลัก แสดงเฉพาะเครื่องที่ต่อจอได้ */
+const tcast = el("button", { type: "button", id: "tcast", title: "แคสขึ้นจอ", innerHTML: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5h18v14h-7M3 12a7 7 0 0 1 7 7M3 15.5a3.5 3.5 0 0 1 3.5 3.5M3 19h.01"/></svg>', onclick: () => castMenu(tcast) });
+tcast.setAttribute("aria-label", "แคสขึ้นจอ");
+tcast.hidden = !(canProject() || CAST_TOUCH || "remote" in HTMLMediaElement.prototype || "webkitShowPlaybackTargetPicker" in HTMLMediaElement.prototype);
+$("#tabs").append(tcast);
 
 /* ---------- ไม้บรรทัด ---------- */
 const HALF = 36, CM = 96 / 2.54;
@@ -1167,7 +1201,7 @@ const XPATHS = {
   light: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19", edit: "M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4",
   back: "M20 12H4M10 6l-6 6 6 6", addclip: "M4 6h16v12H4zM12 9v6M9 12h6", music: "M9 17V5l10-2v12M9 17a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0zM19 15a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0z",
   layers: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5", mic: "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3", text: "M5 6V4h14v2M12 4v16M9 20h6",
-  sticker: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 14a5 5 0 0 0 8 0M9 9h.01M15 9h.01", filter: "M9 3a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 9a6 6 0 1 0 0 12 6 6 0 0 0 0-12z",
+  store: "M4 9l1.5-5h13L20 9M4 9v11h16V9M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M9.5 20v-6h5v6", sticker: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 14a5 5 0 0 0 8 0M9 9h.01M15 9h.01", filter: "M9 3a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 9a6 6 0 1 0 0 12 6 6 0 0 0 0-12z",
   ratio: "M3 6h18v12H3zM7 10V9h2M17 14v1h-2", sliders: "M4 7h10M18 7h2M14 5v4M4 17h4M12 17h8M8 15v4", copy: "M9 9h11v11H9zM5 15H4V4h11v1", trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
   anim: "M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 16v5M16.5 18.5h5", volume: "M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12", speed: "M4 19a9 9 0 1 1 16 0M12 15l4-5M12 15h.01",
   rotate: "M20 5v5h-5M19.5 10A8 8 0 1 0 20 14", flip: "M12 3v18M8 7l-5 10h5zM16 7l5 10h-5z", fade: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18M12 8h7M12 12h9M12 16h7",
@@ -2186,7 +2220,7 @@ linkCard = x => {
 /* ---------- แถบเครื่องมือหลัก: จัดเป็นหมวด หมวดละ 2 แถว ส่วนที่ล้นจอเท่านั้นไปอยู่ใน “…” ---------- */
 (() => {
   const CATS = [["hist", "ประวัติ", ["#undo", "#redo"]], ["sel", "เลือก", ["move", "lasso"]], ["write", "เขียน", ["pen", "hi", "erase", "laser"]],
-    ["shape", "รูปทรง", ["line", "rect", "oval", "text"]], ["add", "แทรก", ["tape", "stamp", "#addimg", "#addmap", "#paper"]], ["aid", "ตัวช่วย", ["#truler", "#treplay", "#tFinger", "#clear"]],
+    ["shape", "รูปทรง", ["line", "rect", "oval", "text"]], ["add", "แทรก", ["#addshop", "tape", "stamp", "#addimg", "#addmap", "#paper"]], ["aid", "ตัวช่วย", ["#truler", "#treplay", "#tFinger", "#clear"]],
     ["class", "ห้องเรียน", ["tab:spin", "tab:score", "tab:time", "tab:fav", "tab:setup"]],
     ["screen", "หน้าจอ", ["#full", "#save", "#savepdf", "#newtab", "#tTop", "#rscreen", "#sound", "#fxtoggle", "#kbmode", "#ytmenu", "#mremote"]]];
   const css = document.createElement("style");
@@ -2291,7 +2325,7 @@ body:has(#top:not([hidden]) #tools:not([hidden])) #tthumbs{display:none!importan
     /* บนแถบแสดงเฉพาะไอคอน ชื่อปุ่มยังเห็นใน “…” */
     for (const c of cats) for (const b of c.items) {
       for (const t of [...b.childNodes]) if (t.nodeType === 3 && t.textContent.trim()) { const s = el("span"); t.replaceWith(s); s.append(t) }
-      const short = { addimg: "รูปภาพ", addmap: "ผังความคิด", truler: "ไม้บรรทัด", treplay: "บันทึกเสียง", tFinger: "ใช้นิ้วเขียน", clear: "ล้าง/ลบหน้า" }[b.id]; if (short && !b.querySelector("span")) b.append(el("span", { textContent: short }));
+      const short = { addshop: "ร้านค้า", addimg: "รูปภาพ", addmap: "ผังความคิด", truler: "ไม้บรรทัด", treplay: "บันทึกเสียง", tFinger: "ใช้นิ้วเขียน", clear: "ล้าง/ลบหน้า" }[b.id]; if (short && !b.querySelector("span")) b.append(el("span", { textContent: short }));
       const name = b.textContent.trim(); if (!b.title && name) b.title = name; if (!b.getAttribute("aria-label") && (b.title || name)) b.setAttribute("aria-label", b.title || name);
     }
     bar.replaceChildren(wrap, mm, nav); more.replaceChildren();
