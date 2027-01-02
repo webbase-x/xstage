@@ -453,8 +453,8 @@ function go(mode) {
 const dupPage = () => change(() => { const list = D.deck.pages, copy = JSON.parse(JSON.stringify(list[D.at])); copy.id = uid(); list.splice(D.at + 1, 0, copy); D.at++ });
 const delPage = () => change(() => { const list = D.deck.pages; list.splice(D.at, 1); if (!list.length && D.x.media === "slides") list.push(newPage("blank")); D.at = clamp(D.at, 0, Math.max(0, list.length - 1)) });
 function deckBar() {
-  const play = btn("▶", () => go("show"), "xrplay"); play.append(el("span", { textContent: "นำเสนอ", style: "margin-left:.3em" })); play.dataset.mode = "show"; play.title = play.ariaLabel = "นำเสนอ";
-  return ribbon({ tabs: [], name: title(), side: [play], groups: [] });
+  /* ไม่มีปุ่ม ▶ ลอยข้างแถบแท็บ เริ่มนำเสนอจากแท็บ “นำเสนอ” */
+  return ribbon({ tabs: [], name: title(), side: [], groups: [] });
 }
 /* แถบภาพย่อด้านซ้าย เปิดปิดจาก มุมมอง ▸ ภาพย่อ */
 function side() {
@@ -1897,5 +1897,5 @@ async function merge(items, add) {
   return x;
 }
 
-return { DECKS, TPL_MENU, INSERT_MENU, openTool, upgrade, saveWeb, activityFrom, is: x => Object.hasOwn(DECKS, x?.media), open, close, reload, step, blankPage, ribbon, tab, act, besideItem, shelf, fix, cover, merge, get fid() { return D?.fid || null } };
+return { DECKS, TPL_MENU, INSERT_MENU, present: () => go("show"), openTool, upgrade, saveWeb, activityFrom, is: x => Object.hasOwn(DECKS, x?.media), open, close, reload, step, blankPage, ribbon, tab, act, besideItem, shelf, fix, cover, merge, get fid() { return D?.fid || null } };
 })();

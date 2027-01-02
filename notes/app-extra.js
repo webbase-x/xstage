@@ -106,6 +106,21 @@ body.insheet #thumbs,body.insheet #tthumbs,body.insheet #pmenu,body.insheet #zoo
 .cover.xcov{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;background:#fff;color:#222;overflow:hidden;padding:0}
 .xcov table{border-collapse:collapse;font-size:9px;width:100%;table-layout:fixed}.xcov td{border:1px solid #d6d6d6;height:14px;overflow:hidden;white-space:nowrap;padding:0 2px}.xcov tr:first-child td{background:#e2efda;font-weight:700}.xcov .wtag{background:#0369a1;color:#fff}
 @media(max-width:600px){#xsheet .xname{width:66px}.xr{min-height:64px}.xstatus .xstat{font-size:11px}}
+@media(max-height:500px){#xsheet .xribbon,#wbar .wpane{max-height:72px;overflow-y:auto}#xsheet .xstatus{padding-top:0;padding-bottom:0}#xsheet .xstatus button{min-height:22px}#xsheet .xsheets button{padding:3px 14px}}
+#tabs #tview{flex:none;align-self:center;margin-left:auto;gap:5px;min-width:38px;min-height:32px;padding:0 9px;justify-content:center;background:#ffffff1f;border-color:transparent;color:#fff}
+#tview~#tshare2{margin-left:4px}@media(max-width:700px){#tabs #tview span{display:none}}
+body.xcast #tview{display:none}
+/* ไม่มีปุ่ม « » บนหน้างาน เปิดปิดบานนำทางจากเมนูมุมมองหรือปุ่มรายการหน้า */
+#center #tthumbs#tthumbs,#center #tfold#tfold,body #tthumbs#tthumbs{display:none!important}
+body.xover #center #thumbs#thumbs{display:block!important;position:fixed!important;left:0!important;right:0!important;top:var(--overtop)!important;bottom:0!important;width:auto!important;max-width:none;z-index:45;background:var(--bg);padding:14px 14px 70px;box-shadow:none;border:0}
+body.xover #tlist{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;align-content:start}
+body.xover #lesson .sside{display:flex!important;position:fixed!important;left:0!important;right:0!important;top:var(--overtop)!important;bottom:0!important;width:auto!important;max-width:none!important;max-height:none!important;z-index:45;background:var(--bg);overflow:auto;padding:14px 14px 70px}
+body.xover #lesson .sstrip{display:grid!important;grid-template-columns:repeat(auto-fill,158px);justify-content:center;gap:14px;align-content:start;overflow:visible;flex:none}
+body.xover #lesson .sstrip button{zoom:1.4}
+@media(min-width:700px){body.xover #lesson .sstrip{grid-template-columns:repeat(auto-fill,224px)}body.xover #lesson .sstrip button{zoom:2}}
+body.xover #tlist>.titem:has(>.xshead){grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;align-items:start}
+body.xover #tlist .xshead{grid-column:1/-1}
+#overclose{position:fixed;z-index:46;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));border-radius:999px;background:var(--navy);color:#fff;border-color:transparent;padding:8px 20px;box-shadow:0 6px 20px #0005}
 @media print{#xsheet{display:none!important}}
 `;
 document.head.append(css);
@@ -280,8 +295,7 @@ function castClean(on) {
 function castSheet() {
   if (canProject()) return castStart("sheet");
   /* สไลด์มีโหมดนำเสนอที่เหลือแต่สไลด์อยู่แล้ว */
-  const play = document.body.classList.contains("inlesson") && castShown('#lesson [data-mode="show"]');
-  if (play) play.click(); else if (!document.body.classList.contains("inlesson")) castClean(true);
+  if (slidesPage()) XSlides.present(); else if (!document.body.classList.contains("inlesson")) castClean(true);
   toast("เปิด “สะท้อนหน้าจอ” จากศูนย์ควบคุม เพื่อขึ้นจอ");
 }
 function castWhole() {
@@ -326,6 +340,56 @@ const tshare2 = el("button", { type: "button", id: "tshare2", title: "แชร�
 tshare2.setAttribute("aria-label", "แชร์และฉายขึ้นจอ"); tshare2.hidden = true;
 $("#tabs").append(tshare2);
 new ResizeObserver(() => { tshare2.hidden = !!$("#tshare").getClientRects().length }).observe($("#tshare"));
+
+/* ---------- เมนู “มุมมอง” ปุ่มเดียวบนแถบแท็บ ใช้ได้ทุกงานทุกหน้า ---------- */
+const slideSide = () => document.querySelector("#lesson:not([hidden]) .sside");
+/* หน้าสไลด์ยังเป็นสไลด์แม้ซ่อนบานนำทางอยู่ (บานถูกถอดออกจากหน้า) */
+const slidesPage = () => document.querySelector("#lesson:not([hidden]) .sbody");
+const gamePage = () => document.body.classList.contains("inlesson") && !slidesPage();
+/* หน้าที่มีบานนำทาง: สไลด์ หน้ากระดาน ไฟล์หลายหน้า เอกสาร และตาราง */
+const hasPane = () => { const c = $("#center").classList;
+  /* สมุดที่กระดานถูกซ่อนไว้ (เช่นเปิดไฟล์เว็บ) ไม่มีภาพย่อให้แสดง */
+  return !!slidesPage() || (!gamePage() && (c.contains("deck") || c.contains("side") || (c.contains("paged") && cv.clientWidth > 0))) };
+const navShown = () => slidesPage() ? !!slideSide()?.getClientRects().length : $("#center").classList.contains("thumbs");
+let overWas = null;
+/* ภาพรวม: ขยายบานนำทางเป็นตารางภาพย่อเต็มจอ แตะหน้าไหนก็ไปหน้านั้น */
+function overview(on) {
+  const b = document.body;
+  if (on === b.classList.contains("xover")) return;
+  if (on) { overWas = navShown(); b.style.setProperty("--overtop", $("#tabs").getBoundingClientRect().bottom + "px"); b.classList.add("xover"); if (!overWas) $("#tpane").click();
+    b.append(el("button", { type: "button", id: "overclose", textContent: "✕ ปิดภาพรวม", onclick: () => overview(false) })) }
+  else { b.classList.remove("xover"); $("#overclose")?.remove(); if (navShown() !== overWas) $("#tpane").click() }
+}
+document.addEventListener("click", e => {
+  if (!document.body.classList.contains("xover")) return;
+  if (e.target.closest("#tabs, #lib, #tlist .titem > button:not(.grip):not(.xshead), .sstrip button:not(.grip)")) setTimeout(() => overview(false));
+}, true);
+addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("xover")) overview(false) });
+function focusMode() {
+  /* สไลด์และกิจกรรมมีโหมดเต็มจอของตัวเอง หน้าอื่นซ่อนแถบทั้งหมด */
+  if (slidesPage()) return XSlides.present();
+  const own = castShown('#lesson [data-act="full"]');
+  if (own) own.click(); else castClean(true);
+}
+function viewItems() {
+  const b = document.body.classList, tools = !$("#tools").hidden;
+  const ribbon = b.contains("indoc") ? '#wbar [data-wtab="view"]' : b.contains("insheet") ? '#xsheet .xtabs [data-tab="view"]' : slidesPage() ? '#lesson [data-tab="view"]' : "";
+  const canZoom = !b.contains("indoc") && !b.contains("insheet") && !b.contains("inlesson") && !!$("#zoombar")?.getClientRects().length;
+  return ["บานหน้าต่าง",
+    ...(!hasPane() ? [] : [{ t: "บานนำทาง", s: "ภาพย่อหน้า ชีต หัวข้อ หรือรายการ", on: navShown(), go: () => $("#tpane").click() },
+      { t: "ภาพรวมทุกหน้า", s: "ดูทั้งหมดเป็นตาราง แตะเพื่อเปิด", go: () => overview(true) }]),
+    { t: "แถบเครื่องมือเขียน", on: tools, go: () => $("#tLeft").click() },
+    "-", "หน้าจอ",
+    { t: "โหมดโฟกัส", s: "ซ่อนแถบ เหลือแต่งาน", go: focusMode },
+    ...(document.fullscreenEnabled ? [{ t: "เต็มจอ", on: !!document.fullscreenElement, go: () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}) }] : []),
+    ...(canZoom ? [{ t: "ขยาย", go: () => setZoom(zoom + .25) }, { t: "ย่อ", go: () => setZoom(zoom - .25) }, { t: "พอดีหน้าจอ (100%)", go: () => setZoom(1) }] : []),
+    "-",
+    ...(ribbon && castShown(ribbon) ? [{ t: "ตัวเลือกมุมมองของงานนี้", s: "ไม้บรรทัด เส้นตาราง การย่อขยาย และอื่นๆ", go: () => { const t = castShown(ribbon); if (t.getAttribute("aria-selected") !== "true") t.click() } }] : []),
+    { t: "ธีมและการแสดงผล", go: () => $("#mdisplay").click() }];
+}
+const tview = el("button", { type: "button", id: "tview", title: "มุมมอง", innerHTML: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M10 10v9"/></svg><span>มุมมอง</span>', onclick: () => wmenuAt("view", viewItems(), tview) });
+tview.setAttribute("aria-label", "มุมมอง");
+$("#tabs").insertBefore(tview, tshare2);
 
 /* ---------- ไม้บรรทัด ---------- */
 const HALF = 36, CM = 96 / 2.54;
@@ -1003,6 +1067,10 @@ async function photoBack() {
 /* ---------- หน้าที่มีเครื่องมือของตัวเอง (เอกสาร ตาราง รูปภาพ): พับแถบขีดเขียนหลักไว้ กดปุ่มปากกามุมซ้ายเพื่อเรียกกลับ ---------- */
 let toolsWas = null;
 let ownKey = "";
+/* จอเล็กหรือเตี้ย (มือถือแนวนอน): ซ่อนแถบหลักไว้ก่อน ให้ปุ่มเล่นและพื้นที่พิมพ์ไม่หาย กดดินสอเรียกได้ */
+const shortScreen = matchMedia("(max-height:500px)");
+const toolsTight = key => key.startsWith("media:") ? matchMedia("(max-width:600px), (max-height:500px)").matches : /^(doc|sheet):/.test(key) && shortScreen.matches;
+shortScreen.addEventListener("change", () => { ownKey = ""; ownTools() });
 function ownTools() {
   const b = document.body.classList;
   const key = b.contains("indoc") ? "doc:" + (textDoc()?.fid || "") : b.contains("insheet") ? "sheet:" + shown : !imgbar.hidden ? "img:" + openImage()?.fid : !mediabar.hidden ? "media:" + at : "";
@@ -1011,7 +1079,7 @@ function ownTools() {
   /* แถบเครื่องมือหลักเปิดหรือปิดตามที่ผู้ใช้เลือกไว้ เหมือนกันทุกหน้า เปลี่ยนงานแค่กลับมาที่ลูกศร
      ยกเว้นตัวเล่นสื่อบนจอเล็ก ซ่อนไว้ก่อนให้ปุ่มเล่นไม่ตกจอ (กดดินสอเรียกได้) */
   if (key) setTool("move");
-  if (key.startsWith("media:") && matchMedia("(max-width:600px), (max-height:500px)").matches) { if (toolsWas === null) toolsWas = !$("#tools").hidden; toolsShow(false) }
+  if (toolsTight(key)) { if (toolsWas === null) toolsWas = !$("#tools").hidden; toolsShow(false) }
   else if (toolsWas !== null) { toolsShow(toolsWas); toolsWas = null }
   fit();
 }

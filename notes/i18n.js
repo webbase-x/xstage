@@ -3631,7 +3631,20 @@
     ["เปิดเมนู “ไฟล์” ของ Safari","Open Safari’s “File” menu"],
     ["กด “เพิ่ม” จะได้ไอคอนนี้ใน Dock","Click “Add” and this icon appears in the Dock"],
     ["กด “ติดตั้ง” จะได้ไอคอนนี้บนเครื่อง","Click “Install” and this icon appears on your device"],
-    ["ออก","Exit"]
+    ["ออก","Exit"],
+    ["✕ ปิดภาพรวม","✕ Close overview"],
+    ["บานหน้าต่าง","Panes"],
+    ["ภาพย่อหน้า ชีต หัวข้อ หรือรายการ","Thumbnails of pages, sheets, headings or items"],
+    ["ภาพรวมทุกหน้า","All pages overview"],
+    ["ดูทั้งหมดเป็นตาราง แตะเพื่อเปิด","See everything as a grid; tap to open"],
+    ["แถบเครื่องมือเขียน","Drawing toolbar"],
+    ["โหมดโฟกัส","Focus mode"],
+    ["ซ่อนแถบ เหลือแต่งาน","Hide the bars and show only your work"],
+    ["พอดีหน้าจอ (100%)","Fit to screen (100%)"],
+    ["ตัวเลือกมุมมองของงานนี้","View options for this work"],
+    ["ไม้บรรทัด เส้นตาราง การย่อขยาย และอื่นๆ","Ruler, gridlines, zoom and more"],
+    ["ธีมและการแสดงผล","Theme and display"],
+    ["รุ่น 3.154.0","Version 3.154.0"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
