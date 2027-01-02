@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<script src="i18n.js?v=3.152.0"></script>
+<script src="i18n.js?v=3.153.0"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Notes">
@@ -21,9 +21,9 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20512%20512%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22nbg%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%230284c7%22/%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%230369a1%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%23082f49%22/%3E%3C/linearGradient%3E%3ClinearGradient%20id=%22nam%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%220%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23ffc93c%22/%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%23ffb020%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%23f5890f%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width=%22512%22%20height=%22512%22%20rx=%22116%22%20fill=%22url%28%23nbg%29%22/%3E%3Cg%20fill=%22%23fff%22%3E%3Crect%20x=%22104%22%20y=%22104%22%20width=%2280%22%20height=%22304%22%20rx=%2240%22/%3E%3Crect%20x=%22328%22%20y=%22104%22%20width=%2280%22%20height=%22304%22%20rx=%2240%22%20opacity=%22.94%22/%3E%3C/g%3E%3Cg%20transform=%22translate%28144%20144%29%20rotate%28-45%29%22%3E%3Cpath%20d=%22M-40%200a40%2040%200%200%201%2080%200V274L0%20344-40%20274Z%22%20fill=%22url%28%23nam%29%22%20stroke=%22%23082f49%22%20stroke-opacity=%22.22%22%20stroke-width=%2210%22%20paint-order=%22stroke%22/%3E%3Cpath%20d=%22M-40%20274H40L0%20344Z%22%20fill=%22%23ffe3b3%22/%3E%3Cpath%20d=%22M-16%20316H16L0%20344Z%22%20fill=%22%23082f49%22/%3E%3Cpath%20d=%22M-40%2034H40v18H-40Z%22%20fill=%22%23fff%22%20opacity=%22.8%22/%3E%3C/g%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="icon-180.png?v=4">
 <link rel="manifest" href="manifest.webmanifest">
-<script src="theme.js?v=3.152.0"></script>
-<script src="save.js?v=3.152.0"></script>
-<script src="icons.js?v=3.152.0"></script>
+<script src="theme.js?v=3.153.0"></script>
+<script src="save.js?v=3.153.0"></script>
+<script src="icons.js?v=3.153.0"></script>
 <style>
 :root{--ink:#17213a;--mute:#56627d;--field:#7a86a3;--bg:#f8fafc;--card:#fff;--line:#e3e8f2;--brand:#0369a1;--brand2:#075985;--soft:#e8f5fd;--gold:#ffb020;--navy:#0c4a6e;--r:12px}
 *{box-sizing:border-box}
@@ -181,7 +181,14 @@ span.cm{background:#fff1a8;border-bottom:2px solid #f0b400;cursor:pointer}
 #fnend{max-width:794px;margin:8px auto;padding:0 20px}
 #review{max-width:794px;margin:0 auto;background:#fff;box-shadow:0 4px 18px #17213a33;padding:0 24px 40px}.rvbar{position:sticky;top:0;display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;background:#fff;padding:8px 0;border-bottom:1px solid var(--line)}.rvbar b{margin-right:auto;color:var(--ink)}.rvbar button{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
 #rvbody{padding-top:16px}#rvbody p,#rvbody div,#rvbody h1,#rvbody h2,#rvbody h3{margin:0}#rvbody ul,#rvbody ol{margin:0;padding-left:36pt}#rvbody td,#rvbody th{border:1px solid #000;padding:2px 6px}#rvbody table{border-collapse:collapse;width:100%}#rvbody img{max-width:100%}#rvbody ins{color:#0a7d33;text-decoration:underline;background:#e6f7ea;cursor:pointer}#rvbody del{color:#c0262d;text-decoration:line-through;background:#fde8e8;cursor:pointer}
-#wdlg{width:min(460px,94vw)}#wform label{display:flex;gap:10px;align-items:center;margin:8px 0}#wform label span{min-width:96px}#wform input[type=text],#wform select{flex:1;min-width:0;min-height:36px;font-size:16px}#instdlg{width:min(420px,94vw)}#instdlg ol{text-align:left;padding-left:22px;line-height:1.9;margin:8px 0}#wform label textarea{flex:1;min-width:0;font:inherit;font-size:16px;resize:vertical}
+#wdlg{width:min(460px,94vw)}#wform label{display:flex;gap:10px;align-items:center;margin:8px 0}#wform label span{min-width:96px}#wform input[type=text],#wform select{flex:1;min-width:0;min-height:36px;font-size:16px}#lib .ltop #minstall{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:4px 14px 4px 5px;border-radius:999px;white-space:nowrap;font-weight:600}
+#lib .ltop #minstall[hidden],#lib .ltop.finding #minstall{display:none}#minstall img{border-radius:8px}
+.ipic{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;margin:3px 0 8px;padding:6px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
+.ipic svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.ipic i{font-style:normal;color:var(--mute,#64748b);padding:0 6px;white-space:nowrap}.ipic em{font-style:normal;font-weight:700;color:#0a6cff;padding:0 6px}
+.ik{display:inline-grid;place-items:center;min-width:42px;min-height:42px;border-radius:12px;border:2.5px solid var(--gold);background:var(--card);color:#0a6cff;font-weight:400}
+.ibar,.irow{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;background:var(--card);box-shadow:0 2px 8px #17213a1f;max-width:100%}.irow{min-width:min(280px,100%);justify-content:space-between}
+.iapp{display:flex;flex-direction:column;align-items:center;gap:3px}.iapp img{width:48px;height:48px;border-radius:12px;box-shadow:0 3px 10px #0004}#inststeps li p{margin:0}
+#instdlg{width:min(420px,94vw)}#instdlg ol{text-align:left;padding-left:22px;line-height:1.9;margin:8px 0}#wform label textarea{flex:1;min-width:0;font:inherit;font-size:16px;resize:vertical}
 #page hr.pb{border:0;border-top:2px dashed #8a93a8;margin:18px 0}#printbox hr.pb{border:0;break-after:page;margin:0}
 #printbox{display:none}@media print{#printbox .toc p{display:flex;justify-content:space-between}@page{size:A4;margin:25mm 20mm 20mm 30mm}body.printing{height:auto!important;overflow:visible!important;display:block!important;background:#fff!important}body.printing>*:not(#printbox){display:none!important}body.printing>#printbox{display:block!important}}
 #viewer.deck{overflow:hidden;padding:0;touch-action:none}
@@ -319,6 +326,17 @@ dialog .row{justify-content:center}
 #tadd{border:0;background:none;color:#fff;font-size:1.4rem;min-height:34px;padding:0 12px;flex:none}
 #show{position:fixed;left:10px;bottom:10px;z-index:30;opacity:.9}
 body.clean #tools,body.clean #opts{display:none}
+/* จอเตี้ย: บานเครื่องมือด้านข้างเลื่อนได้ทั้งบาน หัวบานค้างไว้ */
+@media(max-height:560px){#center~#side,main #side{overflow-y:auto;overscroll-behavior:contain;min-height:min(58%,320px)}#side>*{flex:none!important}#side .pane{overflow:visible}#side #sidehead{position:sticky;top:0;z-index:3}}
+sup.plus{font-size:.62em;vertical-align:baseline;position:relative;top:-.55em;line-height:0;margin-left:.06em;font-weight:800}
+/* แถบซ้ายยาวเกินจอ เลื่อนดูได้ */
+@media(min-width:701px){#lnav{overflow-y:auto;overflow-x:hidden;min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(18px + env(safe-area-inset-bottom))}#lnav>*{flex:none}}
+#tabs #tshare2,#tabs #caststop{flex:none;align-self:center;min-width:38px;min-height:32px;padding:0 8px;justify-content:center;background:#ffffff1f;border-color:transparent;color:#fff}
+#tabs #tshare2[hidden]{display:none}#tabs #caststop{background:#dc2626;white-space:nowrap;margin-left:4px}
+body.xcast #tabs,body.xcast #top,body.xcast #tools,body.xcast #opts,body.xcast #ohold,body.xcast #stamps,body.xcast #pop,body.xcast #sitebar,body.xcast #wbar,body.xcast #thumbs,body.xcast #zoombar,body.xcast #tthumbs,body.xcast #tfold,body.xcast #show,body.xcast .xtabs,body.xcast .xribbon,body.xcast .xfbar,body.xcast .xsheets,body.xcast .xbottom,body.xcast .xstatus{display:none!important}
+#castbar{position:fixed;left:50%;bottom:calc(8px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:80;display:flex;gap:4px;padding:4px;border-radius:999px;background:#0f172acc;max-width:96vw;overflow-x:auto;opacity:.55}
+#castbar:hover,#castbar:active,#castbar:focus-within{opacity:1}
+#castbar button{flex:none;min-height:36px;min-width:36px;padding:0 10px;border:0;border-radius:999px;background:transparent;color:#fff;box-shadow:none;white-space:nowrap}
 .conf{position:fixed;top:-30px;z-index:40;font-size:26px;pointer-events:none;animation:fall 2.6s linear forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
 .brand{display:flex;flex:none}
@@ -348,7 +366,7 @@ body.clean #tools,body.clean #opts{display:none}
 @media(max-width:700px){#lib{flex-direction:column}#lnav{width:auto;flex-direction:row;padding:6px;overflow-x:auto}#lnav h2{display:none}#lnav button{flex:none;font-size:.9rem;min-height:38px;padding:0 12px}#lmain header{padding:10px 12px 4px}#lmain h1{font-size:1.3rem}#lgrid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));padding:12px}
   #opts{gap:6px;padding:4px 6px}#tabs #mlib span{display:none}}
 #lfind{width:190px;min-width:0;border:1px solid var(--line);border-radius:999px;padding:5px 14px;min-height:38px;background:var(--bg)}
-#lnew{border-radius:50%;padding:0;flex:none;width:44px;min-width:44px;height:44px;min-height:44px;font-size:1.5rem;line-height:1;display:grid;place-items:center}#lnew[hidden]{display:none}#lmode{min-width:40px}
+#lnew{padding:0;flex:none;width:44px;min-width:44px;height:44px;min-height:44px;font-size:1.5rem;line-height:1;display:grid;place-items:center}#lnew[hidden]{display:none}#lmode{min-width:40px}
 #newmenu{position:fixed;z-index:50;width:min(380px,94vw);max-height:calc(100vh - 90px);overflow:auto;background:#f1f2f6;border-radius:22px;box-shadow:0 18px 60px #17213a55;padding:14px;display:flex;flex-direction:column;gap:12px}
 #newmenu button{border:0;background:#fff;border-radius:16px;box-shadow:none}#newmenu button:hover{background:var(--soft)}
 #newmenu .n3,#newmenu .n2{display:grid;gap:10px;grid-template-columns:repeat(3,1fr)}#newmenu .n2{grid-template-columns:1fr 1fr}
@@ -448,7 +466,6 @@ img{-webkit-user-drag:none}
   #lmain header:has(#lback:not([hidden])) #ltitle{flex-basis:48px;font-size:1rem}
 }
 #undobar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:70;display:flex;gap:12px;align-items:center;background:#17213a;color:#fff;border-radius:999px;padding:6px 8px 6px 16px;box-shadow:0 8px 24px #0006;max-width:calc(100% - 24px);box-sizing:border-box}#undobar[hidden]{display:none}#undobar button{border:0;border-radius:999px;background:#ffd54a;color:#17213a;font-weight:700;min-height:36px;flex:none}
-#lnew,#lnew:hover:not(:disabled){background:var(--gold);color:#0f172a;border-color:#e59e00;box-shadow:0 3px 10px #ffb02055}
 .slogan{margin:-8px 10px 8px;font-size:.78rem;line-height:1.5;color:var(--mute)}#about .slogan{display:block;margin:-4px 0 6px}@media(max-width:700px){#lnav .slogan{display:none}}
 #lnav [data-view="fav"]{--cat:#ffb020}#lnav [data-view="docs"]{--cat:#0369a1}#lnav [data-view="present"]{--cat:#7c3aed}#lnav [data-view="image"]{--cat:#059669}#lnav [data-view="audio"]{--cat:#f97316}#lnav [data-view="video"]{--cat:#e0452c}#lnav [data-view="web"]{--cat:#38bdf8}
 .cover.link>.xi{width:56px;height:56px;color:#0c4a6e;margin:auto}.xsth>.xi{width:55%;height:55%}#lnav button>.xi{width:21px;height:21px;margin-right:2px}#lnav [data-view]>.xi{color:color-mix(in srgb,var(--cat) 78%,var(--ink,#17213a))}
@@ -716,7 +733,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
 #lib #lfname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #lib #lfilter{min-width:0;margin:0;gap:10px;padding:0 8px 0 2px;border:0;background:transparent;box-shadow:none;font-weight:600;color:var(--ink)}
 #lib #lfilter[hidden]{display:none}
-#lib #lclose,#lib #lmode{flex:none;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;margin:0;justify-content:center}
+#lib #lclose,#lib #lmode,#lib #lnew{flex:none;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;margin:0;justify-content:center}
 #filtermenu{position:fixed;z-index:50;width:220px;max-height:calc(100dvh - 120px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 60px #17213a55;padding:8px;display:flex;flex-direction:column}
 #filtermenu[hidden]{display:none}#filtermenu button{justify-content:flex-start;border:0;min-height:42px}#filtermenu button::before{content:"";width:1.1em}#filtermenu button[aria-checked="true"]::before{content:"✓"}
 @media(max-width:700px){#lib #lmain header{padding:6px 14px 0;gap:0}#lib #lsearch{display:inline-flex}#lib .ltop #lfind{display:none}
@@ -849,8 +866,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
 </div>
 <dialog id="bdlg" aria-label="แม่แบบกระดานความคิด"><header><b>แม่แบบกระดานความคิด</b><button type="button" id="boff">เอาแม่แบบหน้านี้ออก</button><button type="button" id="bclose" aria-label="ปิด" title="ปิด">✕</button></header><p>หน้าที่มีลายมือแล้ว แม่แบบจะไปอยู่หน้าใหม่ถัดไป</p><div id="bcards"></div></dialog>
 <div id="lib" hidden role="dialog" aria-label="คลังเอกสาร">
-  <aside id="lnav"><h2><i class="logo"></i><span class="bn"><small>X-Stage</small><span>Notes+<em id="lver"></em></span></span></h2><p class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</p><button data-view="fav"><svg class="xi" data-icon="bookmark" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg> <span>รายการโปรด</span></button><button data-view="docs" class="on"><svg class="xi" data-icon="folder" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h5l2 2.5h7a2 2 0 012 2V17a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg> <span>เอกสาร</span></button><button data-view="present"><svg class="xi" data-icon="present" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18M5 4v11h14V4M12 15v3M8 21l4-3 4 3M10 7.500l4 2.500-4 2.500z"/></svg> <span>สื่อนำเสนอ</span></button><button data-view="image"><svg class="xi" data-icon="image" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01"/></svg> <span>รูปภาพ</span></button><button data-view="audio"><svg class="xi" data-icon="music" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 2.6 0 11-6 0 3 2.6 0 016 0zM20 16a3 2.6 0 11-6 0 3 2.6 0 016 0z"/></svg> <span>เสียง/เพลง</span></button><button data-view="video"><svg class="xi" data-icon="film" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4"/></svg> <span>วิดีโอ</span></button><button data-view="web"><svg class="xi" data-icon="globe" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg> <span>ลิงก์เว็บ</span></button><button id="mdisplay" type="button"><svg class="xi" data-icon="palette" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18c1.700 0 2-1 1.500-2s0-2.500 1.500-2.500h2.500c2 0 3.500-1.500 3.500-4C21 7 17 3 12 3zM7.500 12h.01M9.500 7.500h.01M14.500 7.500h.01"/></svg> <span>การแสดงผล</span></button><button id="mtrash" type="button" data-view="trash"><svg class="xi" data-icon="trash" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg> <span>ถังขยะ</span></button><button id="minstall" type="button" hidden><svg class="xi" data-icon="download" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 11l5 5 5-5M5 21h14"/></svg> <span>ติดตั้งแอป</span></button><button id="mabout" type="button"><svg class="xi" data-icon="info" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.500h.01"/></svg> <span>เกี่ยวกับ</span></button><div class="langsw innav" data-noi18n role="group" aria-label="ภาษา / Language"><span aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 3.8 5.5 3.8 9S14.600 18.5 12 21c-2.600-2.5-3.8-5.500-3.8-9S9.400 5.500 12 3"/></svg></span><button type="button" data-lang="th" title="ภาษาไทย">ไทย</button><button type="button" data-lang="en" title="English">EN</button></div></aside>
-  <section id="lmain"><button type="button" id="gbar" hidden>☁ แตะเพื่อซิงก์ข้อมูลต่อ</button><header><div class="ltop"><button id="lside" type="button" aria-label="เปิด/ปิดแถบซ้าย" title="เปิด/ปิดแถบซ้าย" aria-expanded="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14"/></svg></button><button id="lback" type="button" hidden>‹ กลับ</button><div class="lpill"><input type="search" id="lfind" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ"><button id="lsearch" type="button" title="ค้นหาชื่อ" aria-label="ค้นหาชื่อ" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg></button><button id="lacct" type="button"></button></div></div><h1 id="ltitle">เอกสาร</h1><div class="lbar"><button id="lfilter" type="button" title="กรองตามประเภท" aria-haspopup="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span id="lfname">ทั้งหมด</span></button><button id="lclose" type="button" aria-label="ไปที่สมุดโน้ต" title="ไปที่สมุดโน้ต"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5zM14.5 6l3.5 3.5M13 20h7"/></svg></button><button id="lnew" type="button" class="primary" aria-haspopup="true" title="สร้างใหม่หรือนำเข้า" aria-label="สร้างใหม่หรือนำเข้า">＋</button><button id="lsel" type="button" title="เลือกรายการ" aria-label="เลือกรายการ" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/></svg></button><button id="lmode" type="button" title="เลือกรายการ มุมมอง และการเรียงลำดับ" aria-label="เลือกรายการ มุมมอง และการเรียงลำดับ" aria-haspopup="true">☰</button><button id="lcloud" type="button" title="สถานะข้อมูลและการสำรอง" aria-label="สถานะข้อมูลและการสำรอง"><svg class="xi" data-icon="cloud" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4.500 4.500 0 01-.500-9 6 6 0 0111.500 1.500 3.800 3.800 0 01-.500 7.500z"/></svg></button></div></header><div id="selact" hidden><span id="selcount"></span><button type="button" data-act="all">เลือกทั้งหมด</button><button type="button" data-act="star">ติดดาว</button><button type="button" data-act="merge">รวม</button><button type="button" data-act="move">ย้าย</button><button type="button" data-act="del">ลบ</button><button type="button" data-act="done" class="primary">เสร็จ</button></div><div id="trashbar" hidden><p><small>รายการอยู่ในเครื่องนี้จนกว่าจะลบถาวร และไม่รวมในไฟล์สำรอง</small></p><button type="button" id="trashall" class="primary">กู้คืนทั้งหมด</button><button type="button" id="trashempty" class="erase">ล้างถังขยะ</button></div><div id="lgrid"></div></section>
+  <aside id="lnav"><h2><i class="logo"></i><span class="bn"><small>X-Stage</small><span>Notes<sup class="plus">+</sup><em id="lver"></em></span></span></h2><p class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</p><button data-view="fav"><svg class="xi" data-icon="bookmark" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg> <span>รายการโปรด</span></button><button data-view="docs" class="on"><svg class="xi" data-icon="folder" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h5l2 2.5h7a2 2 0 012 2V17a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg> <span>เอกสาร</span></button><button data-view="present"><svg class="xi" data-icon="present" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18M5 4v11h14V4M12 15v3M8 21l4-3 4 3M10 7.500l4 2.500-4 2.500z"/></svg> <span>สื่อนำเสนอ</span></button><button data-view="image"><svg class="xi" data-icon="image" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01"/></svg> <span>รูปภาพ</span></button><button data-view="audio"><svg class="xi" data-icon="music" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 2.6 0 11-6 0 3 2.6 0 016 0zM20 16a3 2.6 0 11-6 0 3 2.6 0 016 0z"/></svg> <span>เสียง/เพลง</span></button><button data-view="video"><svg class="xi" data-icon="film" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4"/></svg> <span>วิดีโอ</span></button><button data-view="web"><svg class="xi" data-icon="globe" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg> <span>ลิงก์เว็บ</span></button><button id="mdisplay" type="button"><svg class="xi" data-icon="palette" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18c1.700 0 2-1 1.500-2s0-2.500 1.500-2.500h2.500c2 0 3.500-1.500 3.500-4C21 7 17 3 12 3zM7.500 12h.01M9.500 7.500h.01M14.500 7.500h.01"/></svg> <span>การแสดงผล</span></button><button id="mtrash" type="button" data-view="trash"><svg class="xi" data-icon="trash" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg> <span>ถังขยะ</span></button><button id="mabout" type="button"><svg class="xi" data-icon="info" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.500h.01"/></svg> <span>เกี่ยวกับ</span></button><div class="langsw innav" data-noi18n role="group" aria-label="ภาษา / Language"><span aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 3.8 5.5 3.8 9S14.600 18.5 12 21c-2.600-2.5-3.8-5.500-3.8-9S9.400 5.500 12 3"/></svg></span><button type="button" data-lang="th" title="ภาษาไทย">ไทย</button><button type="button" data-lang="en" title="English">EN</button></div></aside>
+  <section id="lmain"><button type="button" id="gbar" hidden>☁ แตะเพื่อซิงก์ข้อมูลต่อ</button><header><div class="ltop"><button id="lside" type="button" aria-label="เปิด/ปิดแถบซ้าย" title="เปิด/ปิดแถบซ้าย" aria-expanded="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14"/></svg></button><button id="lback" type="button" hidden>‹ กลับ</button><button id="minstall" type="button" hidden><img src="icon-180.png" alt="" width="28" height="28"><span>ติดตั้งแอป</span></button><div class="lpill"><input type="search" id="lfind" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ"><button id="lsearch" type="button" title="ค้นหาชื่อ" aria-label="ค้นหาชื่อ" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg></button><button id="lacct" type="button"></button></div></div><h1 id="ltitle">เอกสาร</h1><div class="lbar"><button id="lfilter" type="button" title="กรองตามประเภท" aria-haspopup="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span id="lfname">ทั้งหมด</span></button><button id="lclose" type="button" aria-label="ไปที่สมุดโน้ต" title="ไปที่สมุดโน้ต"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5zM14.5 6l3.5 3.5M13 20h7"/></svg></button><button id="lnew" type="button" aria-haspopup="true" title="สร้างใหม่หรือนำเข้า" aria-label="สร้างใหม่หรือนำเข้า">＋</button><button id="lsel" type="button" title="เลือกรายการ" aria-label="เลือกรายการ" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/></svg></button><button id="lmode" type="button" title="เลือกรายการ มุมมอง และการเรียงลำดับ" aria-label="เลือกรายการ มุมมอง และการเรียงลำดับ" aria-haspopup="true">☰</button><button id="lcloud" type="button" title="สถานะข้อมูลและการสำรอง" aria-label="สถานะข้อมูลและการสำรอง"><svg class="xi" data-icon="cloud" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4.500 4.500 0 01-.500-9 6 6 0 0111.500 1.500 3.800 3.800 0 01-.500 7.500z"/></svg></button></div></header><div id="selact" hidden><span id="selcount"></span><button type="button" data-act="all">เลือกทั้งหมด</button><button type="button" data-act="star">ติดดาว</button><button type="button" data-act="merge">รวม</button><button type="button" data-act="move">ย้าย</button><button type="button" data-act="del">ลบ</button><button type="button" data-act="done" class="primary">เสร็จ</button></div><div id="trashbar" hidden><p><small>รายการอยู่ในเครื่องนี้จนกว่าจะลบถาวร และไม่รวมในไฟล์สำรอง</small></p><button type="button" id="trashall" class="primary">กู้คืนทั้งหมด</button><button type="button" id="trashempty" class="erase">ล้างถังขยะ</button></div><div id="lgrid"></div></section>
   <input type="file" id="lcam" hidden accept="image/*" capture="environment"><input type="file" id="limg" hidden multiple accept="image/*">
   <div id="filtermenu" hidden role="menu"></div>
   <div id="viewmenu" hidden role="menu"><button type="button" data-v="pick">◉ เลือกรายการ</button><hr><button type="button" data-v="grid">▦ แบบตาราง</button><button type="button" data-v="list">☰ รายการ</button><hr><button type="button" data-s="manual">จัดเรียงเอง</button><button type="button" data-s="c">วันที่สร้าง</button><button type="button" data-s="t">แก้ไขล่าสุด</button><button type="button" data-s="name">ชื่อ</button><button type="button" data-s="kind">ประเภท</button><hr id="siteManageLine"><button id="siteManage" type="button" aria-haspopup="dialog">บัญชีและวิธีเปิดเว็บ</button></div>
@@ -947,11 +964,11 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
   <fieldset><legend>ฟอนต์ของเมนู</legend><label><input type="radio" name="font" value="app"><span>IBM Plex Sans Thai และ Inter</span></label><label><input type="radio" name="font" value="system"><span>ฟอนต์เดิมของเครื่อง</span></label></fieldset>
   <p><small>มีผลเฉพาะหน้าตาของแอป กระดาษ เอกสาร และสีปากกาไม่เปลี่ยน</small></p></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes+</h3><small class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</small><p>รุ่น 3.152.0</p><small id="offline" hidden>✓ พร้อมใช้งานแบบออฟไลน์</small>
+  <div id="alogo"></div><h3>X-Stage Notes<sup class="plus">+</sup></h3><small class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</small><p>รุ่น 3.153.0</p><small id="offline" hidden>✓ พร้อมใช้งานแบบออฟไลน์</small>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
-  <div class="row"><button type="button" id="ainstall" hidden>ติดตั้งเป็นแอป</button><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button type="button" id="fixcache" hidden>ซ่อมไฟล์แอป</button><button class="primary">ปิด</button></div></form></dialog>
-<dialog id="instdlg" aria-labelledby="insth"><form method="dialog"><h3 id="insth">ติดตั้ง X-Stage Notes+ เป็นแอป</h3>
+  <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button type="button" id="fixcache" hidden>ซ่อมไฟล์แอป</button><button class="primary">ปิด</button></div></form></dialog>
+<dialog id="instdlg" aria-labelledby="insth"><form method="dialog"><h3 id="insth"><span>ติดตั้ง</span> X-Stage Notes<sup class="plus">+</sup> <span>เป็นแอป</span></h3>
   <p id="instintro" class="mute"></p><ol id="inststeps"></ol>
   <p class="mute">แอปที่ติดตั้งจะมีไอคอน Notes บนเครื่อง เปิดเต็มจอ และใช้งานแบบออฟไลน์ได้</p>
   <div class="row"><button class="primary">ปิด</button></div></form></dialog>
@@ -967,7 +984,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
   <div class="row"><button id="pok" class="primary">ตกลง</button><button id="pno0">ปิด</button></div>
 </dialog>
 <script src="web-links.js?v=3.96.0"></script>
-<script src="draw.js?v=3.152.0"></script>
+<script src="draw.js?v=3.153.0"></script>
 <script>
 "use strict";
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -3873,7 +3890,7 @@ $("#lsel").onclick=()=>{chosen=chosen?null:new Set();libRender()};
 $("#lmode").onclick=()=>{const m=$("#viewmenu");m.hidden=!m.hidden;$("#newmenu").hidden=true;if(m.hidden)return;
   $("#siteManage").hidden=$("#siteManageLine").hidden=view!=="web";
   const list=pref("xstage-lib-list","0")==="1",key=pref("xstage-lib-sort","t");m.querySelectorAll("[data-v],[data-s]").forEach(b=>b.setAttribute("aria-checked",String(b.dataset.s?b.dataset.s===key:b.dataset.v===(list?"list":"grid"))));
-  const r=$("#lmode").getBoundingClientRect();m.style.top=(r.bottom+8)+"px";m.style.left=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,r.right-m.offsetWidth))+"px"};
+  const r=$("#lmode").getBoundingClientRect();m.style.top=(r.bottom+8)+"px";m.style.left=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,r.right-m.offsetWidth))+"px";m.style.maxHeight=Math.max(160,innerHeight-m.getBoundingClientRect().top-8)+"px"};
 $("#viewmenu").onclick=e=>{const b=e.target.closest("button");if(!b)return;$("#viewmenu").hidden=true;
   if(b.id==="siteManage")return SiteLinks.settings();
   if(b.dataset.s){const same=b.dataset.s!=="manual"&&pref("xstage-lib-sort","t")===b.dataset.s;setPref("xstage-lib-dir",same?String(-(+pref("xstage-lib-dir","1")||1)):"1");setPref("xstage-lib-sort",b.dataset.s)}
@@ -3912,17 +3929,33 @@ if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))addEventLis
 /* ติดตั้งเป็นแอป: Chrome/Edge/Android ใช้หน้าต่างติดตั้งของเบราว์เซอร์ ส่วน iPad/iPhone/Safari บอกขั้นตอนเอง */
 let installAsk=null;
 const installed=()=>navigator.standalone===true||matchMedia("(display-mode: standalone)").matches||matchMedia("(display-mode: window-controls-overlay)").matches;
-const installShow=()=>{const can=!APP&&/^https?:$/.test(location.protocol)&&!installed();$("#minstall").hidden=$("#ainstall").hidden=!can};
+const installShow=()=>{const can=!APP&&/^https?:$/.test(location.protocol)&&!installed();$("#minstall").hidden=!can};
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();installAsk=e;installShow()});
-addEventListener("appinstalled",()=>{installAsk=null;$("#minstall").hidden=$("#ainstall").hidden=true;toast("ติดตั้งแอปแล้ว")});
+addEventListener("appinstalled",()=>{installAsk=null;$("#minstall").hidden=true;toast("ติดตั้งแอปแล้ว")});
 async function installApp(){
   if(installAsk){const ask=installAsk;installAsk=null;try{await ask.prompt();await ask.userChoice}catch(e){console.warn(e)}return}
   const ua=navigator.userAgent,ios=/iP(ad|hone|od)/.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),mac=!ios&&/Macintosh/.test(ua)&&/Safari/.test(ua)&&!/Chrome|Edg/.test(ua);
-  const [intro,steps]=ios?["บน iPad และ iPhone",["เปิดหน้านี้ใน Safari","แตะปุ่มแชร์ (สี่เหลี่ยมมีลูกศรชี้ขึ้น)","เลือก “เพิ่มไปยังหน้าจอโฮม” แล้วแตะ “เพิ่ม”"]]
-    :mac?["บน Mac (Safari)",["เมนู “ไฟล์” ของ Safari","เลือก “เพิ่มไปยัง Dock” แล้วกด “เพิ่ม”"]]
-    :["บน Chrome, Edge และ Android",["เปิดเมนูของเบราว์เซอร์ (จุด 3 จุด)","เลือก “ติดตั้งแอป” หรือ “เพิ่มลงในหน้าจอหลัก”"]];
-  $("#instintro").textContent=intro;$("#inststeps").replaceChildren(...steps.map(t=>el("li",{textContent:t})));$("#instdlg").showModal()}
-$("#minstall").onclick=installApp;$("#ainstall").onclick=()=>{$("#about").close();installApp()};
+  /* ภาพประกอบแต่ละขั้น: ไอคอนแบบเดียวกับที่เห็นบนเครื่อง ส่วนที่ต้องกดมีกรอบสีทอง */
+  const g=d=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>';
+  const share=g('<path d="M12 15V3.5M8 7l4-4 4 4M8.5 10H6v11h12V10h-2.5"/>'),addHome=g('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/>'),compass=g('<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>'),
+    dots=g('<path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="3.4"/>'),install=g('<path d="M4 5h16v11H4zM9 20h6M12 16v4M12 7.5v5.5M9.5 10.5L12 13l2.5-2.5"/>');
+  const key=x=>'<b class="ik">'+x+'</b>',bar=(...x)=>'<span class="ibar">'+x.join("")+'</span>',row=(t,x)=>'<span class="irow"><span>'+t+'</span>'+key(x)+'</span>',
+    app='<span class="iapp"><img src="icon-180.png" alt=""><small>Notes</small></span>';
+  const [intro,steps]=ios?["บน iPad และ iPhone",[
+      ["เปิดหน้านี้ใน Safari",'<span class="iapp">'+key(compass)+'<small>Safari</small></span>'],
+      ["แตะปุ่มแชร์ (ถ้าไม่เห็นให้แตะ ••• ก่อน)",bar("<i>‹</i><i>›</i>",key(share),"<i>•••</i>")],
+      ["เลือก “เพิ่มไปยังหน้าจอโฮม”",row("เพิ่มไปยังหน้าจอโฮม",addHome)],
+      ["แตะ “เพิ่ม” จะได้ไอคอนนี้บนหน้าจอ",app+key("<em>เพิ่ม</em>")]]]
+    :mac?["บน Mac (Safari)",[
+      ["เปิดเมนู “ไฟล์” ของ Safari",bar("<i>Safari</i>",key("<em>ไฟล์</em>"),"<i>แก้ไข</i>")],
+      ["เลือก “เพิ่มไปยัง Dock”",row("เพิ่มไปยัง Dock",addHome)],
+      ["กด “เพิ่ม” จะได้ไอคอนนี้ใน Dock",app+key("<em>เพิ่ม</em>")]]]
+    :["บน Chrome, Edge และ Android",[
+      ["เปิดเมนูของเบราว์เซอร์ (จุด 3 จุด)",bar("<i>webbase-x.github.io</i>",key(dots))],
+      ["เลือก “ติดตั้งแอป” หรือ “เพิ่มลงในหน้าจอหลัก”",row("ติดตั้งแอป",install)],
+      ["กด “ติดตั้ง” จะได้ไอคอนนี้บนเครื่อง",app+key("<em>ติดตั้ง</em>")]]];
+  $("#instintro").textContent=intro;$("#inststeps").replaceChildren(...steps.map(([t,art])=>{const li=el("li"),pic=el("div",{className:"ipic"});pic.innerHTML=art;li.append(el("p",{textContent:t}),pic);return li}));$("#instdlg").showModal();$("#instdlg").scrollTop=0}
+$("#minstall").onclick=installApp;
 addEventListener("load",installShow);
 $("#trashall").onclick=()=>{for(const t of [...(N.trash||[])].reverse())trashRestore(t);libRender()};
 $("#trashempty").onclick=async()=>{const list=[...(N.trash||[])];if(!list.length||!confirm("ลบ "+list.length+" รายการในถังขยะถาวร? กู้คืนไม่ได้อีก"))return;await trashErase(list);libRender()};
@@ -4365,12 +4398,12 @@ addEventListener("visibilitychange",()=>{if(!document.hidden&&!tokenOk()&&jget(G
 addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(renew,300)});
 </script>
 <script src="sheet-calc.js"></script>
-<script src="sheet.js?v=3.152.0"></script>
-<script src="boards.js?v=3.152.0"></script>
+<script src="sheet.js?v=3.153.0"></script>
+<script src="boards.js?v=3.153.0"></script>
 <script src="sheet-io.js"></script>
 <script src="photo-core.js"></script>
 <script src="photo.js"></script>
-<script src="fonts.js"></script><script src="emoji.js"></script><script src="video-fx.js?v=3.152.0"></script><script src="player.js?v=3.152.0"></script><script src="app-extra.js?v=3.152.0"></script><script src="templates.js?v=3.152.0"></script><script src="slides.js?v=3.152.0"></script><script src="lesson.js?v=3.152.0"></script><script src="replay.js?v=3.152.0"></script><script src="keys.js?v=3.152.0"></script><script src="enhance.js?v=3.152.0" type="text/x-lazy" data-g="audio"></script><script src="audio.js?v=3.152.0" type="text/x-lazy" data-g="audio"></script><script src="video.js?v=3.152.0" type="text/x-lazy" data-g="video"></script>
+<script src="fonts.js"></script><script src="emoji.js"></script><script src="video-fx.js?v=3.153.0"></script><script src="player.js?v=3.153.0"></script><script src="app-extra.js?v=3.153.0"></script><script src="templates.js?v=3.153.0"></script><script src="slides.js?v=3.153.0"></script><script src="lesson.js?v=3.153.0"></script><script src="replay.js?v=3.153.0"></script><script src="keys.js?v=3.153.0"></script><script src="enhance.js?v=3.153.0" type="text/x-lazy" data-g="audio"></script><script src="audio.js?v=3.153.0" type="text/x-lazy" data-g="audio"></script><script src="video.js?v=3.153.0" type="text/x-lazy" data-g="video"></script>
 <script>
 /* สตูดิโอเสียงและตัวตัดต่อวิดีโอโหลดเมื่อเรียกใช้ครั้งแรก (ไฟล์ยังถูกเก็บไว้ใช้ออฟไลน์ตามเดิม) */
 (()=>{

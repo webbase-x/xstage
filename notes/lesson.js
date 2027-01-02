@@ -7,7 +7,7 @@ const css = document.createElement("style");
 css.textContent = `
 #lesson{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);position:relative;overflow:hidden}
 #lesson[hidden],#lesson [hidden]{display:none!important}
-body.inlesson #center>#stage,body.inlesson #thumbs,body.inlesson #tthumbs,body.inlesson #pmenu,body.inlesson #zoombar,body.inlesson:not(.xwrite) #tools,body.inlesson:not(.xwrite) #opts,body.inlesson:not(.xwrite) #ohold,body.inlesson:not(.xwrite) #stamps,body.inlesson:not(.xwrite) #pop{display:none!important}
+body.inlesson #center>#stage,body.inlesson #thumbs,body.inlesson #tthumbs,body.inlesson #pmenu,body.inlesson #zoombar,body.inlesson:not(.xwrite) #opts,body.inlesson:not(.xwrite) #ohold,body.inlesson:not(.xwrite) #stamps,body.inlesson:not(.xwrite) #pop{display:none!important}
 #lesson.lfull{position:fixed;inset:0;z-index:40;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .lbody{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:14px}
 .lwrap{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
@@ -70,6 +70,7 @@ img.lpv{max-width:100%;max-height:22vh;margin:0 auto;border-radius:10px}
 @keyframes lpop{from{translate:0 100%}}
 .wsgroups{display:grid;grid-template-columns:repeat(auto-fit,minmax(42mm,1fr));gap:6mm;margin-top:6mm}.wsgroups>div{border:1pt solid #000;padding:3mm}
 .lgrid{display:grid;gap:2px;margin:0 auto;width:100%;max-width:min(560px,64vh);touch-action:none;user-select:none;-webkit-user-select:none}
+body.inlesson:not(.xshow):has(#tools:not([hidden])) .lgrid{max-width:min(560px,calc(64vh - 96px))}
 .lcell{position:relative;aspect-ratio:1;display:flex;align-items:center;justify-content:center;padding:0;margin:0;min-height:0;min-width:0;border:1px solid var(--field);border-radius:4px;background:var(--card);color:var(--ink);font-size:clamp(.9rem,3.6vw,1.6rem);line-height:1;box-shadow:none;font-weight:600}
 .lcell.sel{background:var(--soft);border-color:var(--brand)}
 .lcell.cur{outline:3px solid var(--brand);z-index:1}

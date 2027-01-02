@@ -183,6 +183,121 @@ function boardPdf() {
     if (pg.tpl && window.XBoards) { c.save(); c.scale(k, k); XBoards.paint(c, pg.tpl, darkPaper(P.col)); c.restore() }
     d.scale(k, k); pg.s.forEach(s => paint(s, d)); c.drawImage(ink, 0, 0); return jpegPage(o, .9) }));
 }
+/* ---------- ฉายขึ้นจอ: ทั้งหน้าต่าง หรือเฉพาะแผ่นงาน ----------
+   คอมพิวเตอร์: เปิดหน้าต่างจอฉายแยก แล้วส่งภาพของแท็บนี้ไปแสดง (ครูยังเห็นเครื่องมือครบ)
+   iPad/iPhone/Android: ระบบสะท้อนได้ทั้งจอเท่านั้น “เฉพาะแผ่นงาน” จึงซ่อนแถบทั้งหมดแทน */
+const CAST_TOUCH = /iPad|iPhone|iPod|Android/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+const canProject = () => !CAST_TOUCH && !!navigator.mediaDevices?.getDisplayMedia;
+let casting = null, castPane = false;
+const castShown = s => { const e = document.querySelector(s); return e && e.getClientRects().length ? e : null };
+/* กรอบของแผ่นงานที่มองเห็นอยู่ตอนนี้ (พิกัดของหน้าต่างหลัก) */
+function sheetRect() {
+  const b = document.body.classList, box = e => e.getBoundingClientRect();
+  const cut = (a, c) => { const x = Math.max(a.left, c.left), y = Math.max(a.top, c.top); return { left: x, top: y, right: Math.max(x + 1, Math.min(a.right, c.right)), bottom: Math.max(y + 1, Math.min(a.bottom, c.bottom)) } };
+  let r;
+  if (b.contains("inlesson")) r = box(castShown("#lesson .sshow") || castShown("#lesson .sstage .sfit") || castShown("#lesson .sstage") || $("#lesson"));
+  else if (b.contains("insheet")) r = box(castShown("#xsheet .xwork") || $("#xsheet"));
+  else {
+    r = box($("#stage"));
+    const paper = b.contains("indoc") ? castShown("#page") : castShown("#web") || castShown("#viewer") ? null : castShown("#bg");
+    if (paper) r = cut(r, box(paper));
+    /* ไม้บรรทัดและแถบย่อขยายที่ทับอยู่บนหน้าเอกสาร ไม่นับเป็นแผ่นงาน */
+    const ruler = b.contains("indoc") && $("#wruler"), zoom = castShown("#zoombar"), low = box($("#stage"));
+    if (ruler && ruler.firstElementChild?.getClientRects().length) r = cut(r, { left: 0, top: box(ruler.firstElementChild).bottom, right: innerWidth, bottom: innerHeight });
+    if (zoom && box(zoom).top > low.top) r = cut(r, { left: 0, top: 0, right: innerWidth, bottom: box(zoom).top });
+  }
+  r = cut(r, { left: 0, top: 0, right: innerWidth, bottom: innerHeight });
+  return { x: r.left, y: r.top, w: r.right - r.left, h: r.bottom - r.top };
+}
+function castStop() {
+  const c = casting; if (!c) return;
+  casting = null; clearInterval(c.timer); removeEventListener("pagehide", castStop);
+  c.stream.getTracks().forEach(t => t.stop());
+  try { c.win.close() } catch (e) { }
+  $("#caststop")?.remove();
+}
+function castOpen(stream, mode) {
+  const win = window.open("", "xstage-screen", "popup,width=1024,height=720");
+  if (!win) return false;
+  const d = win.document, css = d.createElement("style"), frame = d.createElement("div"), video = d.createElement("video"), tip = d.createElement("p");
+  const say = t => window.T ? window.T(t) : t;
+  d.title = say("ฉายขึ้นจอ") + " · X-Stage Notes+";
+  css.textContent = "html,body{margin:0;height:100%;background:#000;overflow:hidden}div{position:fixed;overflow:hidden}video{position:absolute;max-width:none;object-fit:fill}p{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);margin:0;padding:8px 14px;border-radius:999px;background:#000b;color:#fff;font:15px sans-serif;white-space:nowrap;transition:opacity .6s}";
+  tip.textContent = say("ลากหน้าต่างนี้ไปจอฉาย แล้วดับเบิลคลิกเพื่อเต็มจอ");
+  video.muted = video.autoplay = video.playsInline = true; video.srcObject = stream;
+  frame.append(video); d.head.replaceChildren(css); d.body.replaceChildren(frame, tip);
+  video.play()?.catch(() => { });
+  setTimeout(() => { tip.style.opacity = 0 }, 7000);
+  win.addEventListener("dblclick", () => d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen?.().catch(() => { }));
+  let last = "";
+  const draw = () => {
+    if (win.closed) return castStop();
+    const vw = video.videoWidth, vh = video.videoHeight; if (!vw || !vh) return;
+    const r = casting?.mode === "sheet" ? sheetRect() : { x: 0, y: 0, w: innerWidth, h: innerHeight };
+    const kx = vw / innerWidth, ky = vh / innerHeight, sw = r.w * kx, sh = r.h * ky;
+    const z = Math.min(win.innerWidth / sw, win.innerHeight / sh), key = [r.x, r.y, r.w, r.h, vw, vh, win.innerWidth, win.innerHeight].join();
+    if (key === last) return; last = key;
+    Object.assign(frame.style, { width: sw * z + "px", height: sh * z + "px", left: (win.innerWidth - sw * z) / 2 + "px", top: (win.innerHeight - sh * z) / 2 + "px" });
+    Object.assign(video.style, { width: vw * z + "px", height: vh * z + "px", left: -r.x * kx * z + "px", top: -r.y * ky * z + "px" });
+  };
+  casting = { win, stream, mode, draw, timer: setInterval(draw, 150) };
+  video.addEventListener("loadedmetadata", draw);
+  stream.getVideoTracks()[0].addEventListener("ended", castStop);
+  addEventListener("pagehide", castStop);
+  $("#tabs").append(el("button", { type: "button", id: "caststop", textContent: "■ หยุดฉาย", onclick: castStop }));
+  return true;
+}
+async function castStart(mode) {
+  if (casting) { casting.mode = mode; casting.draw(); casting.win.focus(); return }
+  let stream;
+  try { stream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: "browser", frameRate: 30 }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include" }) }
+  catch (e) { return toast("ยังไม่ได้เริ่มฉาย กดอนุญาตให้จับภาพแท็บนี้") }
+  /* ตัดเฉพาะแผ่นงานได้ต่อเมื่อภาพที่ได้คือแท็บนี้ ถ้าเลือกทั้งจอหรือหน้าต่างอื่นจะตัดผิดที่ */
+  const surface = stream.getVideoTracks()[0].getSettings().displaySurface;
+  if (mode === "sheet" && surface && surface !== "browser") { mode = "window"; toast("เลือก “แท็บนี้” จึงจะฉายเฉพาะแผ่นงานได้") }
+  if (castOpen(stream, mode)) return;
+  /* เบราว์เซอร์กันป๊อปอัป: ให้กดอีกครั้ง ถ้าปิดกล่องไปก็เลิกจับภาพ */
+  let opened = false;
+  wform("ฉายขึ้นจอ", [[null, "กด “เปิดจอฉาย” เพื่อเปิดหน้าต่างสำหรับจอโปรเจกเตอร์"]], [["เปิดจอฉาย", () => { opened = castOpen(stream, mode) }, true]]);
+  $("#wdlg").addEventListener("close", () => setTimeout(() => { if (!opened) stream.getTracks().forEach(t => t.stop()) }), { once: true });
+}
+/* โหมดเหลือแต่แผ่นงาน สำหรับเครื่องที่สะท้อนได้ทั้งจอ */
+function castClean(on) {
+  $("#castbar")?.remove();
+  document.body.classList.toggle("xcast", on);
+  /* บานนำทางปิดชั่วคราว ออกจากโหมดแล้วเปิดคืน */
+  if (on) { castPane = $("#center").classList.contains("thumbs"); navSet(false) } else if (castPane) navSet(true);
+  if (on) {
+    const tool = (label, name) => el("button", { type: "button", textContent: label, onclick: () => setTool(name) });
+    const page = (label, id) => el("button", { type: "button", textContent: label, onclick: () => $(id).click() });
+    const b = document.body.classList, paged = !b.contains("indoc") && !b.contains("insheet");
+    document.body.append(el("div", { id: "castbar" }, ...(paged ? [page("‹", "#prev"), page("›", "#next")] : []),
+      tool("ลูกศร", "move"), tool("ปากกา", "pen"), tool("เลเซอร์", "laser"), tool("ยางลบ", "erase"),
+      el("button", { type: "button", textContent: "✕ ออก", onclick: () => castClean(false) })));
+  }
+  dispatchEvent(new Event("resize")); fit();
+}
+function castSheet() {
+  if (canProject()) return castStart("sheet");
+  /* สไลด์มีโหมดนำเสนอที่เหลือแต่สไลด์อยู่แล้ว */
+  const play = document.body.classList.contains("inlesson") && castShown('#lesson [data-mode="show"]');
+  if (play) play.click(); else if (!document.body.classList.contains("inlesson")) castClean(true);
+  toast("เปิด “สะท้อนหน้าจอ” จากศูนย์ควบคุม เพื่อขึ้นจอ");
+}
+function castWhole() {
+  if (canProject()) return castStart("window");
+  walert("เปิด “สะท้อนหน้าจอ” จากศูนย์ควบคุมของเครื่อง แล้วเลือกจอหรือโปรเจกเตอร์ ภาพที่เห็นทั้งหน้าจะขึ้นจอ");
+}
+const castItems = () => ["ฉายขึ้นจอ",
+  { t: "ฉายเฉพาะแผ่นงาน", s: canProject() ? "เปิดหน้าต่างจอฉาย เครื่องมือยังอยู่ที่เครื่องครู" : "ซ่อนแถบทั้งหมด เหลือแต่แผ่นงาน", on: casting?.mode === "sheet", go: castSheet },
+  { t: "ฉายทั้งหน้าต่าง", s: "เห็นเหมือนหน้าจอครู", on: casting?.mode === "window", go: castWhole },
+  ...(casting ? [{ t: "หยุดฉาย", go: castStop }] : []), "-"];
+function shareMenu(anchor) {
+  /* หน้าสไลด์มีปุ่มส่งออกของตัวเองอยู่ในแท็บ “ไฟล์” */
+  const list = castItems().concat(document.body.classList.contains("inlesson") ? [] : shareItems());
+  if (list[list.length - 1] === "-") list.pop();
+  wmenuAt("share", list, anchor);
+}
 function shareItems() {
   const both = (label, name, type, make, hint) => [
     ...(canSend(name, type) ? [{ t: "แชร์" + label, s: hint, go: async () => sendFile(name, await make()) }] : []),
@@ -205,7 +320,12 @@ function shareItems() {
   return [title, ...both(" PDF ทุกหน้า", title + ".pdf", "application/pdf", boardPdf, pages.length + " หน้าที่มีลายเขียน"), "-",
     ...both("รูปภาพหน้านี้", title + "-" + (pi + 1) + ".png", "image/png", png, "หน้า " + (pi + 1))];
 }
-$("#tshare").onclick = () => wmenuAt("share", shareItems(), $("#tshare"));
+$("#tshare").onclick = () => shareMenu($("#tshare"));
+/* หน้าที่ซ่อนแถบเครื่องมือหลัก (เอกสาร ตาราง สไลด์ รูป สื่อ) ใช้ปุ่มแชร์บนแถบแท็บแทน */
+const tshare2 = el("button", { type: "button", id: "tshare2", title: "แชร์และฉายขึ้นจอ", innerHTML: $("#tshare").innerHTML, onclick: () => shareMenu(tshare2) });
+tshare2.setAttribute("aria-label", "แชร์และฉายขึ้นจอ"); tshare2.hidden = true;
+$("#tabs").append(tshare2);
+new ResizeObserver(() => { tshare2.hidden = !!$("#tshare").getClientRects().length }).observe($("#tshare"));
 
 /* ---------- ไม้บรรทัด ---------- */
 const HALF = 36, CM = 96 / 2.54;
@@ -881,13 +1001,17 @@ async function photoBack() {
 }
 
 /* ---------- หน้าที่มีเครื่องมือของตัวเอง (เอกสาร ตาราง รูปภาพ): พับแถบขีดเขียนหลักไว้ กดปุ่มปากกามุมซ้ายเพื่อเรียกกลับ ---------- */
+let toolsWas = null;
 let ownKey = "";
 function ownTools() {
   const b = document.body.classList;
   const key = b.contains("indoc") ? "doc:" + (textDoc()?.fid || "") : b.contains("insheet") ? "sheet:" + shown : !imgbar.hidden ? "img:" + openImage()?.fid : !mediabar.hidden ? "media:" + at : "";
   if (key === ownKey) return;
   ownKey = key;
-  if (key) { if (toolsWas === null) toolsWas = !$("#tools").hidden; toolsShow(false); setTool("move") }
+  /* แถบเครื่องมือหลักเปิดหรือปิดตามที่ผู้ใช้เลือกไว้ เหมือนกันทุกหน้า เปลี่ยนงานแค่กลับมาที่ลูกศร
+     ยกเว้นตัวเล่นสื่อบนจอเล็ก ซ่อนไว้ก่อนให้ปุ่มเล่นไม่ตกจอ (กดดินสอเรียกได้) */
+  if (key) setTool("move");
+  if (key.startsWith("media:") && matchMedia("(max-width:600px), (max-height:500px)").matches) { if (toolsWas === null) toolsWas = !$("#tools").hidden; toolsShow(false) }
   else if (toolsWas !== null) { toolsShow(toolsWas); toolsWas = null }
   fit();
 }
@@ -1800,8 +1924,9 @@ nav#tools.one>#mmore{height:38px}nav#tools.one .tnav{flex-direction:row;align-it
 :root #tools .tcat[data-cat=screen] button.on,:root #tools .tcat[data-cat=screen] button.on:hover:not(:disabled){background:#ffffff33;color:#fff;box-shadow:none}
 body:has(#side[hidden]) :is(#tools,#more) button[data-tab].on{background:transparent;color:inherit;box-shadow:none}
 body:has(#side[hidden]) #tools button[data-tab].on{color:#fff}
-body.xwrite #tools .tcats{overflow-x:auto;scrollbar-width:none}
-body.xwrite #tools .tcat[data-cat=class],body.xwrite #tools .tcat[data-cat=screen] .tgrid>:not(#tcustom),body.xwrite #tools #mmore{display:none}
+#tools button:disabled{opacity:.35}
+/* มีปุ่มรายการหน้าในแถบแล้ว ปุ่ม » ที่ลอยอยู่ใช้เฉพาะตอนซ่อนแถบ */
+body:has(#top:not([hidden]) #tools:not([hidden])) #tthumbs{display:none!important}
 :root[data-hand="left"] nav#tools,:root[data-hand="left"] #tools .tcats{flex-direction:row-reverse}
 #more .msec{grid-column:1/-1}#more .msec[hidden]{display:none}#more .msec h5{margin:6px 6px 2px;font-size:12px;font-weight:600;color:var(--muted,#667)}
 #more .msec>div{display:grid;grid-template-columns:repeat(3,92px);gap:4px}
@@ -1864,7 +1989,10 @@ body.xwrite #tools .tcat[data-cat=class],body.xwrite #tools .tcat[data-cat=scree
     dlg.append(el("button", { type: "button", className: "dx", textContent: "✕", title: "ปิด", onclick: () => dlg.close() }), el("h3", { textContent: "ปรับแถบเครื่องมือ" }), body, reset);
     document.body.append(dlg);
     custom.onclick = () => { more.hidden = true; draw(); dlg.showModal() };
-    const pages_ = el("div", { className: "tpages" }, $("#prev"), $("#pno"), $("#next")), nav = el("div", { className: "tnav" }, pages_, $("#tshare").parentNode);
+    const list = el("button", { type: "button", id: "tpane", title: "รายการหน้า", onclick: () => $("#tthumbs")?.click() });
+    list.setAttribute("aria-label", "รายการหน้า");
+    list.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14M11.5 9h6M11.5 12h6M11.5 15h4"/></svg>';
+    const pages_ = el("div", { className: "tpages" }, list, $("#prev"), $("#pno"), $("#next")), nav = el("div", { className: "tnav" }, pages_, $("#tshare").parentNode);
     /* บนแถบแสดงเฉพาะไอคอน ชื่อปุ่มยังเห็นใน “…” */
     for (const c of cats) for (const b of c.items) {
       for (const t of [...b.childNodes]) if (t.nodeType === 3 && t.textContent.trim()) { const s = el("span"); t.replaceWith(s); s.append(t) }
@@ -1895,14 +2023,10 @@ body.xwrite #tools .tcat[data-cat=class],body.xwrite #tools .tcat[data-cat=scree
     function lay() {
       arrange(true);
       if (!wrap.clientWidth || !over()) return;
-      /* ขณะเขียนทับเอกสาร แถบเลื่อนแนวนอนได้ จึงไม่ใช้ “…” */
-      const writing = document.body.classList.contains("xwrite");
-      if (!writing) {
-        mm.hidden = false;
-        if (wrap.scrollWidth - wrap.clientWidth <= SPILL * 41) return spill(true);
-      }
+      mm.hidden = false;
+      if (wrap.scrollWidth - wrap.clientWidth <= SPILL * 41) return spill(true);
       arrange(false);
-      if (writing || !over()) return;
+      if (!over()) return;
       mm.hidden = false; spill(false);
     }
     let width = -1, mode = "";

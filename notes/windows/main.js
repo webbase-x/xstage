@@ -55,7 +55,9 @@ app.whenReady().then(() => {
   ipcMain.on("xstage-check-update", (event) => { if (event.sender === win.webContents) checkUpdate(true); });
   win.webContents.once("did-finish-load", () => setTimeout(() => checkUpdate(false), 5000));
   // ตั้งหลังสร้างหน้าต่างแล้ว ถ้าตั้งใน web-contents-created ค่าจะไม่ถูกใช้
-  win.webContents.setWindowOpenHandler(({ url }) => {
+  win.webContents.setWindowOpenHandler(({ url, frameName }) => {
+    // หน้าต่างจอฉายของแอปเอง (หน้าเปล่า หน้าหลักเป็นผู้วาดภาพลงไป)
+    if (frameName === "xstage-screen" && url === "about:blank") return { action: "allow", overrideBrowserWindowOptions: { title: "X-Stage Notes+", autoHideMenuBar: true, backgroundColor: "#000000", width: 1024, height: 720 } };
     if (isWeb(url)) shell.openExternal(url);
     return { action: "deny" };
   });

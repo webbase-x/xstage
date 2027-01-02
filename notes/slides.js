@@ -138,8 +138,8 @@ css.textContent = `
 .swrap{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;position:relative}
 .swrap>#cv{z-index:2}
 .swrap>#ecur{z-index:4}
-body.xshow #top,body.xshow #tabs,body.xwrite #side,body.xwrite #truler,body.xwrite #paper,body.xwrite #mmore,body.xwrite #more,body.xwrite #treplay{display:none!important}
-body.xwrite #tools{display:flex!important}body.xwrite #opts{display:flex!important}body.xwrite #tools .tside.tr{display:none!important}
+body.xshow #top,body.xshow #tabs,body.xshow:not(.xwrite) #tools,body.xshow:not(.xwrite) #opts,body.inlesson.xnopage #tools,body.inlesson.xnopage #opts,body:has(#lesson:not([hidden]) .ltypes) #tools,body:has(#lesson:not([hidden]) .ltypes) #opts{display:none!important}
+body.xwrite #tools{display:flex!important}body.xwrite #opts{display:flex!important}
 .sfade{animation:sfade .3s}@keyframes sfade{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){.sfade{animation:none}}
 .sactbox{flex:1;min-height:0;display:flex;flex-direction:column}
@@ -407,7 +407,7 @@ function missing(message) {
 function close() {
   if (!D) return;
   clearTimeout(D.auto); clearInterval(D.tick); if (D.speaking) speechSynthesis.cancel();
-  document.body.classList.remove("xshow"); xBoard.off(); endEdit(); flush(); drop(); XLesson.unembed(); wdropClose(); D = null;
+  document.body.classList.remove("xshow"); xBoard.off(); endEdit(); flush(); drop(); XLesson.unembed(); wdropClose(); D = null; mainRestore(); document.body.classList.remove("xnopage");
   $("#tLeft").classList.toggle("on", !$("#tools").hidden);
 }
 function reload(force) {
@@ -466,8 +466,11 @@ function render() {
   clearTimeout(D.auto); clearInterval(D.tick);
   XLesson.unembed(); D.fit = D.stage = D.bar = D.strip = D.page = null; D.resize?.disconnect();
   document.body.classList.remove("xshow");
-  $("#tLeft").classList.toggle("on", !!D.writing);
+  $("#tLeft").classList.toggle("on", !$("#tools").hidden);
+  mainState();
   if (D.mode === "show") return show();
+  /* หน้าเลือกแบบยังไม่มีอะไรให้ใช้เครื่องมือ */
+  document.body.classList.toggle("xnopage", !page());
   D.host.classList.toggle("lfull", !!D.full);
   let p = page();
   /* หน้าดูใช้เฉพาะตอนเขียนทับหรือมีลายเส้นให้เห็น */
@@ -1302,7 +1305,9 @@ const busy = e => !D || !D.host.isConnected || D.host.hidden || !$("#lib").hidde
 function bind() {
   drop();
   /* ปุ่มดินสอมุมซ้าย: เปิดปิดแถบเครื่องมือเขียนทับสไลด์ เหมือนตอนเปิดรูปภาพ */
-  on($("#tLeft"), "click", e => { if (!D || D.host.hidden) return; e.stopImmediatePropagation(); endEdit(); closePanel(); D.writing = !D.writing; D.editId = null; if (D.writing) D.tab = "show"; D.sel = null; D.try = false; render() }, true);
+  /* ปุ่มดินสอเปิดปิดแถบเครื่องมือเหมือนทุกหน้า ถ้ากำลังเขียนทับอยู่ให้กลับมาแก้ไขก่อน */
+  on($("#tLeft"), "click", () => { if (D && !D.host.hidden && D.writing && D.mode !== "show") { D.writing = false; D.editId = null; render() } }, true);
+  on(document, "click", mainTool, true);
   on(window, "keydown", e => {
     if (busy(e)) return;
     const done = () => { e.preventDefault(); e.stopImmediatePropagation() }, k = e.key.toLowerCase();
@@ -1470,8 +1475,35 @@ function chartDialog(e) {
 }
 
 /* ---------- เขียนทับ ---------- */
+const startWriting = () => { endEdit(); closePanel(); toolsShow(true); D.writing = true; D.editId = null; D.sel = null; D.try = false; render() };
+const stopWriting = () => { D.editId = page()?.id; D.writing = false; D.mode = "edit"; render() };
+/* แถบเครื่องมือหลักชุดเดียวกับสมุดบันทึก: เลือกเครื่องมือเขียน = เขียนทับสไลด์ เลือกลูกศร = กลับไปแก้ไขชิ้นบนสไลด์ */
+function mainTool(e) {
+  if (!D || D.host.hidden || D.mode === "show" || !$("#lib").hidden) return;
+  const b = e.target.closest?.("#tools button, #more button"); if (!b) return;
+  const own = () => { e.preventDefault(); e.stopImmediatePropagation() };
+  if (b.id === "savepdf") { own(); return printDeck() }
+  if (b.id === "tpane") { own(); D.fold = !D.fold; return render() }
+  if (b.id === "prev" || b.id === "next") { if (!D.writing) { own(); step(b.id === "next" ? 1 : -1) } return }
+  if (b.id === "undo" || b.id === "redo") { if (!D.writing) { own(); b.id === "undo" ? travel(D.undo, D.redo) : travel(D.redo, D.undo) } return }
+  const tool_ = b.dataset.tool;
+  if (tool_ === "move") { if (D.mode !== "edit") stopWriting(); return }
+  if (!D.writing && (tool_ || ["addimg", "truler", "clear"].includes(b.id))) startWriting();
+}
+/* เลขหน้าและปุ่มที่ใช้กับสไลด์ไม่ได้ */
+function mainState() {
+  const me = D;
+  queueMicrotask(() => {
+    if (D !== me || !D?.deck.pages.length) return;
+    for (const id of ["#paper", "#save", "#treplay"]) $(id) && ($(id).disabled = true);
+    if (D.mode === "show") { $("#prev").disabled = $("#next").disabled = false; return }
+    $("#pno").textContent = `${D.at + 1}/${D.deck.pages.length}`;
+    $("#prev").disabled = D.at <= 0; $("#next").disabled = D.at >= D.deck.pages.length - 1;
+  });
+}
+const mainRestore = () => { for (const id of ["#paper", "#save", "#treplay", "#prev", "#next"]) $(id) && ($(id).disabled = false) };
 function draw(name) {
-  if (!D.writing) { endEdit(); closePanel(); D.writing = true; D.editId = null; D.sel = null; D.try = false; D.tab = "draw"; render() }
+  if (!D.writing) { endEdit(); closePanel(); toolsShow(true); D.writing = true; D.editId = null; D.sel = null; D.try = false; D.tab = "draw"; render() }
   setTool(name); showDraw(true); toolbar();
 }
 

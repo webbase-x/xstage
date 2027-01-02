@@ -3606,7 +3606,32 @@
     ["กรองตามประเภท","Filter by type"],
     ["ไม่มีรายการประเภทนี้","No items of this type"],
     ["ไฟล์อื่น","Other files"],
-    ["X-Stage Notes+ — จดทุกไอเดีย สร้างทุกความเป็นไปได้","X-Stage Notes+ — capture every idea, create every possibility"]
+    ["X-Stage Notes+ — จดทุกไอเดีย สร้างทุกความเป็นไปได้","X-Stage Notes+ — capture every idea, create every possibility"],
+    ["ติดตั้ง","Install"],
+    ["เป็นแอป","as an app"],
+    ["ฉายขึ้นจอ","Project to screen"],
+    ["ลากหน้าต่างนี้ไปจอฉาย แล้วดับเบิลคลิกเพื่อเต็มจอ","Drag this window to the projector, then double-click for full screen"],
+    ["■ หยุดฉาย","■ Stop projecting"],
+    ["ยังไม่ได้เริ่มฉาย กดอนุญาตให้จับภาพแท็บนี้","Not projecting yet — allow this tab to be captured"],
+    ["เลือก “แท็บนี้” จึงจะฉายเฉพาะแผ่นงานได้","Choose “This tab” to project the worksheet only"],
+    ["กด “เปิดจอฉาย” เพื่อเปิดหน้าต่างสำหรับจอโปรเจกเตอร์","Press “Open screen window” to open the projector window"],
+    ["เปิดจอฉาย","Open screen window"],
+    ["เปิด “สะท้อนหน้าจอ” จากศูนย์ควบคุม เพื่อขึ้นจอ","Turn on Screen Mirroring in Control Center"],
+    ["เปิด “สะท้อนหน้าจอ” จากศูนย์ควบคุมของเครื่อง แล้วเลือกจอหรือโปรเจกเตอร์ ภาพที่เห็นทั้งหน้าจะขึ้นจอ","Turn on Screen Mirroring in your device’s Control Center and choose the display. The whole screen is shown."],
+    ["ฉายเฉพาะแผ่นงาน","Worksheet only"],
+    ["เปิดหน้าต่างจอฉาย เครื่องมือยังอยู่ที่เครื่องครู","Opens a screen window; tools stay on your computer"],
+    ["ซ่อนแถบทั้งหมด เหลือแต่แผ่นงาน","Hides all bars, leaving the worksheet"],
+    ["ฉายทั้งหน้าต่าง","Whole window"],
+    ["เห็นเหมือนหน้าจอครู","Same as the teacher’s screen"],
+    ["หยุดฉาย","Stop projecting"],
+    ["แชร์และฉายขึ้นจอ","Share and project"],
+    ["รายการหน้า","Page list"],
+    ["แตะปุ่มแชร์ (ถ้าไม่เห็นให้แตะ ••• ก่อน)","Tap the Share button (if you don’t see it, tap ••• first)"],
+    ["แตะ “เพิ่ม” จะได้ไอคอนนี้บนหน้าจอ","Tap “Add” and this icon appears on your Home Screen"],
+    ["เปิดเมนู “ไฟล์” ของ Safari","Open Safari’s “File” menu"],
+    ["กด “เพิ่ม” จะได้ไอคอนนี้ใน Dock","Click “Add” and this icon appears in the Dock"],
+    ["กด “ติดตั้ง” จะได้ไอคอนนี้บนเครื่อง","Click “Install” and this icon appears on your device"],
+    ["ออก","Exit"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
