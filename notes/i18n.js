@@ -3644,7 +3644,22 @@
     ["ตัวเลือกมุมมองของงานนี้","View options for this work"],
     ["ไม้บรรทัด เส้นตาราง การย่อขยาย และอื่นๆ","Ruler, gridlines, zoom and more"],
     ["ธีมและการแสดงผล","Theme and display"],
-    ["รุ่น 3.154.0","Version 3.154.0"]
+    ["รุ่น 3.155.0","Version 3.155.0"],
+    ["อยู่บน Google Drive แล้ว","Saved to Google Drive"],
+    ["รอส่งขึ้น Google Drive แตะเพื่อซิงก์","Waiting to upload to Google Drive. Tap to sync"],
+    ["อยู่บน Google Drive แตะเพื่อโหลดลงเครื่อง","On Google Drive. Tap to download"],
+    ["กำลังซิงก์กับ Google Drive","Syncing with Google Drive"],
+    ["รอเครื่องที่มีข้อมูลนี้ส่งขึ้นคลาวด์","Waiting for the device that has this to upload it"],
+    ["ซิงก์ไม่สำเร็จ แตะเพื่อลองใหม่","Sync failed. Tap to retry"],
+    ["ไฟล์ใหญ่เกิน 200 MB ไม่ซิงก์ขึ้นคลาวด์","Files over 200 MB are not synced"],
+    ["ไฟล์นี้ยังไม่มีในเครื่อง","This file is not on this device yet"],
+    ["กำลังดาวน์โหลดจาก Google Drive…","Downloading from Google Drive…"],
+    ["ดาวน์โหลดไม่สำเร็จ ลองอีกครั้ง","Download failed. Try again"],
+    ["เข้าสู่ระบบด้วย Google บัญชีเดียวกันก่อน","Sign in with the same Google account first"],
+    ["แตะรูปโปรไฟล์เพื่อซิงก์ต่อ แล้วลองเปิดอีกครั้ง","Tap your profile picture to resume syncing, then open it again"],
+    ["ต่ออินเทอร์เน็ตแล้วลองอีกครั้ง","Connect to the internet and try again"],
+    ["ยังไม่ขึ้น Google Drive ให้เปิดแอปตัวที่มีข้อมูลนี้ แตะรูปโปรไฟล์ แล้วเปิดค้างไว้จนวงแหวนหยุดหมุน","Not on Google Drive yet. Open the app that has it, tap the profile picture, and keep it open until the ring stops"],
+    ["ไฟล์ใหญ่เกิน 200 MB ไม่ได้ซิงก์ ให้กดปุ่มโฟลเดอร์แล้วเลือกไฟล์อีกครั้ง","Files over 200 MB are not synced. Use the folder button and pick the file again"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

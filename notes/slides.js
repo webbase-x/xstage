@@ -394,7 +394,7 @@ async function open(x, host) {
   me.img = { ...lesson?.img };
   if (lesson?.deck) { me.deck = fix(lesson.deck); me.sig = JSON.stringify(record().lesson) }
   /* รายการมาถึงก่อนเนื้อหา (ซิงก์ยังไม่ครบ): ไม่สร้างหน้าว่างทับของจริง */
-  else if (x.count > 1 || x.t > (x.c || x.t) + 1000) return missing("กำลังรอเนื้อหาจากคลาวด์ ซิงก์แล้วเปิดใหม่อีกครั้ง");
+  else if (x.count > 1 || x.t > (x.c || x.t) + 1000) return missing(window.XCloud?.why("doc:" + x.fid) || "กำลังรอเนื้อหาจากคลาวด์ ซิงก์แล้วเปิดใหม่อีกครั้ง");
   else if (x.media === "slides") { me.deck.pages.push(newPage("cover")); me.dirty = me.fresh = true; flush() }
   /* เปิดแบบเดียวกับเอกสาร: อยู่ในหน้าทำงานทันที แก้ได้เลย */
   if (me.mode !== "show") me.mode = "edit";

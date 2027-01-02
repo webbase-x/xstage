@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<script src="i18n.js?v=3.154.0"></script>
+<script src="i18n.js?v=3.155.0"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Notes">
@@ -21,9 +21,9 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20512%20512%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22nbg%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%230369a1%22/%3E%3Cstop%20offset=%22.55%22%20stop-color=%22%23082f49%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%23082f49%22/%3E%3C/linearGradient%3E%3ClinearGradient%20id=%22nam%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%220%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23ffe29a%22/%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%23ffd166%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%23f5a623%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width=%22512%22%20height=%22512%22%20rx=%22116%22%20fill=%22url%28%23nbg%29%22/%3E%3Cg%20transform=%22translate%28240%20272%29%20scale%28.8%29%20translate%28-256%20-256%29%22%3E%3Cg%20fill=%22%23fff%22%3E%3Crect%20x=%22104%22%20y=%22104%22%20width=%2280%22%20height=%22304%22%20rx=%2240%22/%3E%3Crect%20x=%22328%22%20y=%22104%22%20width=%2280%22%20height=%22304%22%20rx=%2240%22%20opacity=%22.94%22/%3E%3C/g%3E%3Cg%20transform=%22translate%28144%20144%29%20rotate%28-45%29%22%3E%3Cpath%20d=%22M-40%200a40%2040%200%200%201%2080%200V274L0%20344-40%20274Z%22%20fill=%22url%28%23nam%29%22%20stroke=%22%23082f49%22%20stroke-opacity=%22.22%22%20stroke-width=%2210%22%20paint-order=%22stroke%22/%3E%3Cpath%20d=%22M-40%20274H40L0%20344Z%22%20fill=%22%23fff0cc%22/%3E%3Cpath%20d=%22M-16%20316H16L0%20344Z%22%20fill=%22%23082f49%22/%3E%3Cpath%20d=%22M-40%2034H40v18H-40Z%22%20fill=%22%23fff%22%20opacity=%22.8%22/%3E%3C/g%3E%3C/g%3E%3Cpath%20d=%22M384%20100v60M354%20130h60%22%20stroke=%22%23ffc107%22%20stroke-width=%2222%22%20stroke-linecap=%22round%22%20fill=%22none%22/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="icon-180.png?v=5">
 <link rel="manifest" href="manifest.webmanifest">
-<script src="theme.js?v=3.154.0"></script>
-<script src="save.js?v=3.154.0"></script>
-<script src="icons.js?v=3.154.0"></script>
+<script src="theme.js?v=3.155.0"></script>
+<script src="save.js?v=3.155.0"></script>
+<script src="icons.js?v=3.155.0"></script>
 <style>
 :root{--ink:#0f172a;--mute:#56627d;--field:#7a86a3;--bg:#f8fafc;--card:#fff;--line:#e3e8f2;--brand:#0369a1;--brand2:#075985;--soft:#e8f5fd;--gold:#ffb020;--navy:#0c4a6e;--navy2:#0c4a6e;--r:12px}
 *{box-sizing:border-box}
@@ -756,16 +756,30 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
 #lib #lgrid:not(.list) .card:is([data-fid],[data-folder],.lcard)>.cover{grid-area:1/1;margin-bottom:6px}
 #lib #lgrid:not(.list) .card[data-folder]>.cover.folder{height:calc(var(--cw)*.86);margin:calc(var(--cw)*.24) 0 calc(var(--cw)*.23)}
 #lib #lgrid:not(.list) .card:is([data-fid],[data-folder],.lcard)>.cinfo{grid-area:2/1;justify-self:stretch}
-#lib #lgrid:not(.list) .card>.cstar{grid-area:1/1;position:static;align-self:start;justify-self:end;margin:4px 4px 0 0;translate:none;z-index:2}
-#lib #lgrid:not(.list) .card[data-folder]>.cstar{margin-top:calc(var(--cw)*.42)}
 #lib #lgrid:not(.list) .card.picked::after{right:auto;left:6px}
 #lib #lgrid .card>.cover.xcov{position:relative}
-#lib #lgrid:not(.list) .card:has(>.cover:is(.word,.xcov))>.cstar{margin-top:28px}
+#lib #lgrid:not(.list) .card:has(>.cover:is(.word,.xcov))>.ccloud{margin-top:34px}
 #lib #lgrid .cline{display:flex;align-items:center;justify-content:center;gap:2px;min-width:0;max-width:100%}
 #lib #lgrid.list .cline{justify-content:flex-start}
+/* ปก: มุมขวาบนคลาวด์ มุมล่างซ้าย ⋯ มุมล่างขวาดาว */
+#lib #lgrid .card>.cmore,#lib #lgrid .card>.cstar,#lib #lgrid .card>.ccloud{display:flex;align-items:center;justify-content:center;flex:none;width:32px;min-width:32px;height:32px;min-height:32px;padding:0;border:0;border-radius:50%;background:#ffffffe0;box-shadow:0 1px 4px #0000002e;text-shadow:none;line-height:1;translate:none;z-index:2}
+#lib #lgrid .card>.cmore{color:#17213a;font-size:1.15rem;font-weight:800}
+#lib #lgrid .card>.cstar{color:#b45309;font-size:1.15rem}#lib #lgrid .card>.cstar[aria-pressed=true]{background:#fff3dc;color:#f0a000}
+#lib #lgrid .card>.ccloud[hidden]{display:none}
+.ccloud svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ccloud{color:#15803d}.ccloud[data-state=up]{color:#b45309}.ccloud[data-state=down],.ccloud[data-state=busy]{color:#0369a1}.ccloud[data-state=wait],.ccloud[data-state=big]{color:#64748b}.ccloud[data-state=warn]{color:#b91c1c}
+.ccloud[data-state=busy] .cm{transform-origin:12px 14px;animation:ccspin .9s linear infinite}@keyframes ccspin{to{transform:rotate(360deg)}}
+#lib #lgrid:not(.list) .card>.ccloud{grid-area:1/1;position:static;align-self:start;justify-self:end;margin:5px 5px 0 0}
+#lib #lgrid:not(.list) .card>.cmore{grid-area:1/1;position:static;align-self:end;justify-self:start;margin:0 0 11px 5px}
+#lib #lgrid:not(.list) .card>.cstar{grid-area:1/1;position:static;align-self:end;justify-self:end;margin:0 5px 11px 0}
+#lib #lgrid:not(.list) .card.book>.cmore,#lib #lgrid:not(.list) .card:has(>.cover.book)>.cmore{margin-left:calc(var(--cw)*.11 + 5px)}
+#lib #lgrid:not(.list) .card[data-folder]>.ccloud{margin-top:calc(var(--cw)*.24 + 22px)}
+#lib #lgrid:not(.list) .card[data-folder]>.cmore,#lib #lgrid:not(.list) .card[data-folder]>.cstar{margin-bottom:calc(var(--cw)*.23 + 11px)}
+#lib #lgrid.list .card>.ccloud{position:static;order:4;align-self:center}#lib #lgrid.list .card>.cmore{order:6;align-self:center}#lib #lgrid.list .card>.cstar{order:5;align-self:center}
+#lib #lgrid.picking .card>.cmore,#lib #lgrid.picking .card>.cstar,#lib #lgrid.picking .card>.ccloud{display:none}
+#lib #lgrid.list .card>.cmore,#lib #lgrid.list .card>.cstar,#lib #lgrid.list .card>.ccloud{background:transparent;box-shadow:none}#lib #lgrid.list .card>.cmore{color:var(--mute)}
 #lib #lgrid .card .cline .cname{flex:0 1 auto;width:auto;min-width:0}
 #lib #lgrid .card .cline .iname{flex:1;min-width:0}
-#lib #lgrid .card .cline .cmore{position:static;flex:none;width:30px;min-width:30px;height:30px;min-height:30px;padding:0;margin:0;border:0;background:transparent;box-shadow:none;text-shadow:none;color:var(--mute);font-size:1.05rem;font-weight:800;line-height:1;justify-content:center;translate:none}
 </style>
 </head>
 <body>
@@ -975,7 +989,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
   <fieldset><legend>ฟอนต์ของเมนู</legend><label><input type="radio" name="font" value="app"><span>IBM Plex Sans Thai และ Inter</span></label><label><input type="radio" name="font" value="system"><span>ฟอนต์เดิมของเครื่อง</span></label></fieldset>
   <p><small>มีผลเฉพาะหน้าตาของแอป กระดาษ เอกสาร และสีปากกาไม่เปลี่ยน</small></p></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes<sup class="plus">+</sup></h3><small class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</small><p>รุ่น 3.154.0</p><small id="offline" hidden>✓ พร้อมใช้งานแบบออฟไลน์</small>
+  <div id="alogo"></div><h3>X-Stage Notes<sup class="plus">+</sup></h3><small class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</small><p>รุ่น 3.155.0</p><small id="offline" hidden>✓ พร้อมใช้งานแบบออฟไลน์</small>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button type="button" id="fixcache" hidden>ซ่อมไฟล์แอป</button><button class="primary">ปิด</button></div></form></dialog>
@@ -995,7 +1009,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
   <div class="row"><button id="pok" class="primary">ตกลง</button><button id="pno0">ปิด</button></div>
 </dialog>
 <script src="web-links.js?v=3.96.0"></script>
-<script src="draw.js?v=3.154.0"></script>
+<script src="draw.js?v=3.155.0"></script>
 <script>
 "use strict";
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -2025,8 +2039,10 @@ async function storeFile(f){const buf=await f.arrayBuffer();await fstore("readwr
   all.sort((a,b)=>b.t-a.t);let sum=0;
   const old=all.filter((x,i)=>{sum+=x.size;return i>=FNUM||sum>FALL});if(old.length)await fstore("readwrite",st=>{old.forEach(x=>st.delete(x.id))})}catch(e){console.warn(e)}}
 const saveFile=f=>XSave.run("file:"+fileId(f),()=>storeFile(f));
-async function openStored(id){const own=(N.lib||[]).find(y=>y.fid===id&&y.kind);if(own)return openEntry(own);let rec;try{rec=await fstore("readonly",st=>st.get(id))}catch(e){}
-  if(!rec){alert("ไม่มีสำเนาไฟล์นี้ในเครื่องแล้ว กรุณากดปุ่มโฟลเดอร์แล้วเลือกไฟล์อีกครั้ง");return}
+/* สำเนาไฟล์ในเครื่อง ถ้ายังไม่มีให้ดึงจาก Google Drive */
+async function fileRec(id){const get=()=>fstore("readonly",st=>st.get(id));return await get()||(await window.XCloud?.pull("file:"+id)?get():undefined)}
+async function openStored(id){const own=(N.lib||[]).find(y=>y.fid===id&&y.kind);if(own)return openEntry(own);let rec;try{rec=await fileRec(id)}catch(e){}
+  if(!rec){const why=window.XCloud?.why(id);alert(why?T("ไฟล์นี้ยังไม่มีในเครื่อง")+"\n"+T(why):"ไม่มีสำเนาไฟล์นี้ในเครื่องแล้ว กรุณากดปุ่มโฟลเดอร์แล้วเลือกไฟล์อีกครั้ง");return}
   let f;try{const buf=rec.buf||await rec.file.arrayBuffer();if(!buf.byteLength)throw new Error("empty");
     f=new File([buf],rec.name||rec.file.name,{type:rec.buf?rec.type:rec.file.type,lastModified:rec.buf?rec.mod:rec.file.lastModified})}
   catch(e){console.warn(e);try{await fstore("readwrite",st=>st.delete(id))}catch(x){}
@@ -2294,7 +2310,8 @@ function inkSave(data){inkPending.set(data.id,data);
   return XSave.run("ink:"+data.id,async()=>{try{await inkStore("readwrite",st=>st.put(data))}catch(e){try{localStorage.setItem(UNSAVED+data.id,JSON.stringify(data))}catch(x){}inkSig.delete(data.id);throw e}
     if(inkPending.get(data.id)===data){inkPending.delete(data.id);localStorage.removeItem(UNSAVED+data.id)}})}
 try{for(const k of Object.keys(localStorage))if(k.startsWith(UNSAVED))inkSave(JSON.parse(localStorage.getItem(k)))}catch(e){console.warn(e)}
-async function inkLoad(id){try{if(inkJob&&inkJob.id===id)inkFlush();const rec=inkPending.get(id)||await inkStore("readonly",st=>st.get(id));if(!rec)return null;
+async function inkLoad(id){try{if(inkJob&&inkJob.id===id)inkFlush();const get=()=>inkStore("readonly",st=>st.get(id));
+  const rec=inkPending.get(id)||await get()||(await window.XCloud?.pull("ink:"+id)?await get():null);if(!rec)return null;
   inkSig.set(id,inkMark(rec));
   const out=[];for(const p of rec.pages){const list=[];for(const k of p.s){if(k.t!=="img"){list.push(k);continue}if(!String(k.img).startsWith("data:image/"))continue;const im=new Image();im.src=k.img;await im.decode();const c=el("canvas",{width:im.naturalWidth,height:im.naturalHeight});c.getContext("2d").drawImage(im,0,0);list.push({...k,img:c})}
     out.push({s:list,r:[],...(p.box?{box:p.box}:{}),...(p.tpl?{tpl:p.tpl}:{})})}
@@ -2360,10 +2377,19 @@ function libOpen(x){if(x.kind)return openEntry(x);if(isWord(x))return wordOpen(x
 const starred=x=>N.fav.some(y=>y.fid===x.fid);
 const libraryDate=new Intl.DateTimeFormat("th-TH-u-ca-buddhist",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
 const validTime=t=>Number.isFinite(t)&&t>0&&t<=8640000000000000?t:0;
-function cardInfo(name,t,c,rename,more){
+/* สถานะคลาวด์บนปก (มุมขวาบน): ขึ้นแล้ว รอส่ง อยู่บนคลาวด์ยังไม่โหลด รอเครื่องอื่นส่ง กำลังโหลด หรือผิดพลาด */
+const cloudLast=new Map(),CLOUD="M7 18.500a4.500 4.500 0 01-.600-8.960A5.500 5.500 0 0117 9.600a4.500 4.500 0 01.300 8.900z";
+const CSTATE={ok:["M9 13.500l2.200 2.200L15.500 11.500","อยู่บน Google Drive แล้ว"],up:["M12 16v-5M9.800 13l2.200-2.200 2.200 2.200","รอส่งขึ้น Google Drive แตะเพื่อซิงก์"],
+  down:["M12 11v5M9.800 14l2.200 2.200 2.200-2.200","อยู่บน Google Drive แตะเพื่อโหลดลงเครื่อง"],busy:["","กำลังซิงก์กับ Google Drive"],
+  wait:["M12 11v2.800l1.900 1.100","รอเครื่องที่มีข้อมูลนี้ส่งขึ้นคลาวด์"],warn:["M12 11v3M12 16.300v.100","ซิงก์ไม่สำเร็จ แตะเพื่อลองใหม่"],big:["M4 4l16 16","ไฟล์ใหญ่เกิน 200 MB ไม่ซิงก์ขึ้นคลาวด์"]};
+function cloudShow(b,state){if((b.dataset.state||"")===(state||""))return;b.dataset.state=state||"";b.hidden=!state;if(!state)return;const [mark,title]=CSTATE[state];
+  b.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${CLOUD}"/><path class="cm" d="${mark||"M12 11a3 3 0 103 3"}"/></svg>`;b.title=title;b.setAttribute("aria-label",title)}
+function cloudBadge(key){const b=el("button",{type:"button",className:"ccloud",hidden:true,onclick:e=>{e.stopPropagation();cloudTap(key,b.dataset.state)}});b.dataset.key=key;cloudShow(b,cloudLast.get(key));cloudPaintSoon();return b}
+let cloudT=0;function cloudPaintSoon(){if(!cloudT)cloudT=setTimeout(()=>{cloudT=0;cloudPaint().catch(e=>console.warn(e))},80)}
+function cardInfo(name,t,c,rename){
   const stamp=validTime(t)||validTime(c),date=stamp?libraryDate.format(stamp):"—";
   const label=stamp?"แก้ไขล่าสุด "+date:"ไม่มีข้อมูลวันที่";
-  return el("span",{className:"cinfo"},el("span",{className:"cline"},el("span",{className:"cname",textContent:name,...(rename&&!chosen?{title:"แตะเพื่อแก้ชื่อ",onclick:e=>{e.stopPropagation();rename(e.currentTarget)}}:{})}),more||""),
+  return el("span",{className:"cinfo"},el("span",{className:"cline"},el("span",{className:"cname",textContent:name,...(rename&&!chosen?{title:"แตะเพื่อแก้ชื่อ",onclick:e=>{e.stopPropagation();rename(e.currentTarget)}}:{})})),
     el("small",{textContent:date,ariaLabel:label,title:label+(validTime(c)?"\nสร้างเมื่อ "+libraryDate.format(c):"")}))
 }
 function starButton(name,on,onclick){
@@ -2390,9 +2416,10 @@ function card(x){lateCover(x);const star=starred(x);
   if(chosen){c.onclick=()=>{chosen.has(x.fid)?chosen.delete(x.fid):chosen.add(x.fid);libRender()};c.ariaPressed=String(chosen.has(x.fid))}
   if(x.kind==="text"||isWord(x)){c.className="cover word";c.replaceChildren(el("span",{className:"wprev",textContent:(x.text||x.name).slice(0,260)}),el("span",{className:"wtag",textContent:"DOCX"}))}
   const box=el("div",{className:chosen&&chosen.has(x.fid)?"card picked":"card"},c,
-    starButton(x.name,star,()=>setStar("",[x],!star)),
-    cardInfo(x.name,x.t,x.c,n=>renameDoc(x,n),
-      el("button",{type:"button",className:"cmore",textContent:"⋯",title:"จัดการ",ariaLabel:"จัดการ "+x.name,onclick:e=>{e.stopPropagation();libManage(x)}})));
+    cloudBadge("lib:"+x.fid),
+    cardInfo(x.name,x.t,x.c,n=>renameDoc(x,n)),
+    el("button",{type:"button",className:"cmore",textContent:"⋯",title:"จัดการ",ariaLabel:"จัดการ "+x.name,onclick:e=>{e.stopPropagation();libManage(x)}}),
+    starButton(x.name,star,()=>setStar("",[x],!star)));
   box.dataset.fid=x.fid;return box}
 function renameDoc(x,n){const set=t=>{x.name=t;x.t=Date.now();navKeep();libRender()};n?inlineName(n,set,x.name):askText(t=>set(t.slice(0,100)),x.name)}
 function renameFolder(g,n){const parents=folderParents();if(!parents.has(g)||n===g)return;if(parents.has(n)){alert("มีโฟลเดอร์ชื่อนี้แล้ว กรุณาใช้ชื่ออื่น");return libRender()}
@@ -2633,9 +2660,10 @@ function folderCard({name:g,files,children,t,c}){
     if(view==="fav"){favOrigin=g;view=webOnly(g)?"web":folderMeta(g).media||"docs"}
     folder=g;$("#lfind").value="";libRender();$("#lgrid").scrollTop=0
   }},folderArt(folderColor(g),files,count));
-  const box=el("div",{className:"card"},open,starButton("โฟลเดอร์ "+g,on,()=>setStar(g,[],!on)),
-    cardInfo(g,t,c,n=>inlineName(n,v=>renameFolder(g,v),g,40),
-      el("button",{type:"button",className:"cmore",textContent:"⋯",title:"จัดการโฟลเดอร์",ariaLabel:"จัดการโฟลเดอร์ "+g,onclick:e=>{e.stopPropagation();editFolder(g)}})));
+  const box=el("div",{className:"card"},open,cloudBadge("folder:"+g),
+    cardInfo(g,t,c,n=>inlineName(n,v=>renameFolder(g,v),g,40)),
+    el("button",{type:"button",className:"cmore",textContent:"⋯",title:"จัดการโฟลเดอร์",ariaLabel:"จัดการโฟลเดอร์ "+g,onclick:e=>{e.stopPropagation();editFolder(g)}}),
+    starButton("โฟลเดอร์ "+g,on,()=>setStar(g,[],!on)));
   box.dataset.folder=g;return box
 }
 /* จำลำดับแยกตามหน้า ไม่แก้เวลาของเอกสารเมื่อจัดตำแหน่ง */
@@ -2788,7 +2816,7 @@ function dragTrack(x,y){
 }
 $("#lgrid").addEventListener("pointerdown",e=>{
   const source=e.target.closest(".card[data-fid],.card[data-folder],.card[data-link]");
-  if(!source||!e.isPrimary||e.button||e.target.closest(".cstar,.cmore,.iname"))return;
+  if(!source||!e.isPrimary||e.button||e.target.closest(".cstar,.cmore,.ccloud,.iname"))return;
   const g=source.dataset.folder||"",link=source.dataset.link,ids=g?[]:link!==undefined?["link:"+link]:dragIds(source.dataset.fid);
   if(g&&chosen)return;
   ldrag={source,g,ids,parents:folderParents(),link:link!==undefined,keys:new Set(g?["f:"+g]:ids.map(id=>"d:"+id)),id:e.pointerId,x:e.clientX,y:e.clientY,touch:e.pointerType==="touch"};
@@ -2831,7 +2859,7 @@ function mergeAsk(ids){const items=ids.map(id=>(N.lib||[]).find(x=>x.fid===id)).
     catch(e){console.warn(e);alert("รวมไม่สำเร็จ: "+((e&&e.message)||"ไม่ทราบสาเหตุ")+" (ต้นฉบับยังอยู่ครบ)")}
     t.textContent=was;libRender()};
   d.showModal()}
-async function mediaPages(x){const rec=await fstore("readonly",st=>st.get(x.fid));if(!rec)throw new Error("ไม่มีสำเนาของ "+x.name+" ในเครื่อง");
+async function mediaPages(x){const rec=await fileRec(x.fid);if(!rec)throw new Error("ไม่มีสำเนาของ "+x.name+" ในเครื่อง");
   const buf=rec.buf||await rec.file.arrayBuffer(),draw=(w,h,max)=>{const k=Math.min(1,max/Math.max(w,h)),c=el("canvas",{width:Math.round(w*k),height:Math.round(h*k)}),g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);return c};
   if(/\.pdf$/i.test(x.name)){await lib("pdf.worker");await lib("pdf");const doc=await pdfjsLib.getDocument({data:buf,isEvalSupported:false}).promise;
     return{count:doc.numPages,done:()=>doc.destroy(),blank:async()=>{const v=(await doc.getPage(1)).getViewport({scale:1}),w=1600*v.width/Math.max(v.width,v.height);return jpegPage(blankSheet(v.width/v.height,Math.round(w)),.86)},page:async n=>{const pg=await doc.getPage(n+1),base=pg.getViewport({scale:1}),vp=pg.getViewport({scale:1600/Math.max(base.width,base.height)}),c=draw(vp.width,vp.height,1600);
@@ -2884,9 +2912,10 @@ function shotImg(x){const own=String(x.th||"").startsWith("data:image/"),shot=ow
     im.classList.toggle("wide",src.endsWith("&embed=image.url")&&im.naturalWidth>im.naturalHeight*1.2);im.classList.add("ready")};
   im.onerror=()=>{noShot.add(list[at]);if(++at<list.length)im.src=list[at];else im.remove()};im.src=list[0];return im}
 function linkCard(x){const c=el("button",{type:"button",className:"cover link",ariaLabel:"เปิด "+x.text,onclick:()=>goTab(x.url,()=>intoTab(()=>go(x.url)))},XIcons.icon("globe")),im=shotImg(x);if(im)c.append(im);
-  const box=el("div",{className:"card lcard"},c,starButton("ลิงก์ "+x.text,!!x.star,()=>starLink(x,!x.star)),
-    cardInfo(x.text,x.t,x.c,n=>renameLink(x,n),
-      el("button",{type:"button",className:"cmore",textContent:"⋯",title:"จัดการลิงก์",ariaLabel:"จัดการ "+x.text,onclick:e=>{e.stopPropagation();linkManage(x)}})));
+  const box=el("div",{className:"card lcard"},c,cloudBadge("fav:"+x.url),
+    cardInfo(x.text,x.t,x.c,n=>renameLink(x,n)),
+    el("button",{type:"button",className:"cmore",textContent:"⋯",title:"จัดการลิงก์",ariaLabel:"จัดการ "+x.text,onclick:e=>{e.stopPropagation();linkManage(x)}}),
+    starButton("ลิงก์ "+x.text,!!x.star,()=>starLink(x,!x.star)));
   box.dataset.link=x.url;return box}
 function renameLink(x,n){const set=t=>{x.text=t.slice(0,80);x.t=Date.now();navKeep();navRender();libRender()};n?inlineName(n,set,x.text,80):askText(set,x.text)}
 function linkManage(x){
@@ -3036,7 +3065,7 @@ function wclean(html){const d=new DOMParser().parseFromString(String(html||""),"
     if(style)c.setAttribute("style",style);if(c.tagName==="IMG"&&!c.getAttribute("src"))c.remove()}};
   walk(d.body);return d.body.innerHTML}
 const textHtml=t=>String(t||"").split("\n").map(l=>{const p=document.createElement("p");if(l)p.textContent=l;else p.append(document.createElement("br"));return p.outerHTML}).join("");
-const docGet=id=>inkStore("readonly",st=>st.get("doc:"+id));
+const docGet=async id=>{const get=()=>inkStore("readonly",st=>st.get("doc:"+id));return await get()||(await window.XCloud?.pull("ink:doc:"+id)?get():undefined)};
 const docPut=(id,v)=>inkStore("readwrite",st=>st.put({id:"doc:"+id,t:Date.now(),order:null,pages:[v]}));
 let wSig="",wJob=null,wTimer=0,wShown="",wLoad=0,wRange=null,wSize=null;
 const wpage=()=>$("#page");
@@ -4202,19 +4231,45 @@ async function gfetch(url,opt={}){const r=await fetch(url,{...opt,cache:"no-stor
   if(r.status===401){dropToken();throw new Error("หมดเวลาเชื่อมต่อ แตะเพื่อซิงก์ต่อ")}
   if(!r.ok){let why="";try{why=(await r.json()).error.message}catch(e){}throw new Error("Google Drive ตอบ "+r.status+(why?" "+why.slice(0,160):""))}
   return r}
+let cloudSeen=null,cloudAt=0;
 async function driveList(){const out=new Map(),extra=[];let page="";
   do{const j=await(await gfetch(DRIVE+"files?spaces=appDataFolder&pageSize=1000&fields=nextPageToken,files(id,name,modifiedTime,appProperties)"+(page?"&pageToken="+encodeURIComponent(page):""))).json();
-    for(const f of j.files||[]){const item={id:f.id,h:f.appProperties?.d==="1"?null:f.appProperties?.h||"",at:f.modifiedTime||""},old=out.get(f.name);
+    for(const f of j.files||[]){const item={id:f.id,name:f.name,h:f.appProperties?.d==="1"?null:f.appProperties?.h||"",at:f.modifiedTime||""},old=out.get(f.name);
       if(!old)out.set(f.name,item);else{const newer=item.at>old.at;out.set(f.name,newer?item:old);extra.push(newer?old.id:item.id)}}
     page=j.nextPageToken}while(page);
   for(const id of extra)await gfetch(DRIVE+"files/"+id,{method:"DELETE"}).catch(()=>{});
-  return out}
+  cloudSeen=out;cloudAt=Date.now();return out}
 let ringT=0,ringAt=0;
 function ring(on){const b=$("#lacct");clearTimeout(ringT);if(on){if(!b.classList.contains("busy")){ringAt=Date.now();b.classList.add("busy")}}else ringT=setTimeout(()=>b.classList.remove("busy"),Math.max(0,900-(Date.now()-ringAt)))}
-async function drivePut(key,remote,body,h){ring(true);const del=h===null,meta={appProperties:{h:del?"":h,d:del?"1":"0"},...(remote?{}:{name:key,parents:["appDataFolder"]})};
+async function drivePut(key,remote,body,h){ring(true);cloudMark(key);const del=h===null,meta={appProperties:{h:del?"":h,d:del?"1":"0"},...(remote?{}:{name:key,parents:["appDataFolder"]})};
   const start=await gfetch(UPLOAD+(remote?"/"+remote.id:"")+"?uploadType=resumable",{method:remote?"PATCH":"POST",headers:{"Content-Type":"application/json; charset=UTF-8"},body:JSON.stringify(meta)});
   const to=start.headers.get("Location");if(!to)throw new Error("อัปโหลดไม่ได้");await gfetch(to,{method:"PUT",body})}
-const driveGet=remote=>(ring(true),gfetch(DRIVE+"files/"+remote.id+"?alt=media"));
+const driveGet=remote=>(ring(true),cloudMark(remote.name),gfetch(DRIVE+"files/"+remote.id+"?alt=media"));
+/* ชิ้นที่กำลังส่ง/รับ และชิ้นที่พลาดในรอบล่าสุด ใช้วาดไอคอนคลาวด์บนปก */
+const moving=new Set(),failedKeys=new Set();
+const cloudMark=name=>{if(name){moving.add(name);cloudPaintSoon()}};
+async function pullFile(id,r){const blob=await(await driveGet(r)).blob(),head=await blob.slice(0,4000).text(),end=head.indexOf("\n");if(end<0)throw lost();
+  const m=JSON.parse(head.slice(0,end)),buf=await blob.slice(new TextEncoder().encode(head.slice(0,end+1)).length).arrayBuffer();
+  await fstore("readwrite",st=>st.put({id,buf,name:String(m.name),type:String(m.type||""),mod:+m.mod||Date.now(),t:Date.now()}))}
+/* เปิดของที่ชื่อมาถึงแล้วแต่เนื้อหายังมาไม่ถึง (คิวซิงก์ยังไม่ถึง หรือติดตั้งแอปใหม่): ดึงชิ้นนั้นจาก Drive ทันที */
+const cloudKnown=id=>{const f=String(id).replace(/^doc:/,"");return !!SY.base?.["lib:"+f]||N.fav.some(x=>x.fid===f)};
+async function cloudOne(name){
+  if(cloudSeen&&Date.now()-cloudAt<30000)return cloudSeen.get(name);
+  const q="name='"+name.replace(/\\/g,"\\\\").replace(/'/g,"\\'")+"'";
+  const j=await(await gfetch(DRIVE+"files?spaces=appDataFolder&pageSize=10&fields=files(id,modifiedTime,appProperties)&q="+encodeURIComponent(q))).json();
+  const f=(j.files||[]).sort((a,b)=>String(b.modifiedTime).localeCompare(String(a.modifiedTime)))[0];
+  return f&&{id:f.id,name,h:f.appProperties?.d==="1"?null:f.appProperties?.h||""}}
+const pulling=new Map();
+function cloudPull(k){const id=k.slice(k.indexOf(":")+1);if(!SY.on||!tokenOk()||!navigator.onLine||!cloudKnown(id))return Promise.resolve(false);
+  if(!pulling.has(k))pulling.set(k,(async()=>{try{const r=await cloudOne(k);if(!r||r.h===null)return false;
+    if(k.startsWith("file:")){window.toast?.("กำลังดาวน์โหลดจาก Google Drive…");await pullFile(id,r);SY.base[k]="1"}else{await pullInk(id,r);SY.base[k]=r.h}
+    syKeep();return true}catch(e){console.warn(k,e);return false}finally{pulling.delete(k);moving.delete(k);if(!syncing)ring(false);cloudPaintSoon()}})());
+  cloudPaintSoon();return pulling.get(k)}
+/* บอกผู้ใช้ว่าต้องทำอะไรต่อ เมื่อยังดึงไม่ได้ */
+const cloudWhy=id=>!cloudKnown(id)?"":(+String(id).split("|").at(-2)||0)>FMAX?"ไฟล์ใหญ่เกิน 200 MB ไม่ได้ซิงก์ ให้กดปุ่มโฟลเดอร์แล้วเลือกไฟล์อีกครั้ง":!SY.on?"เข้าสู่ระบบด้วย Google บัญชีเดียวกันก่อน":!tokenOk()?"แตะรูปโปรไฟล์เพื่อซิงก์ต่อ แล้วลองเปิดอีกครั้ง":!navigator.onLine?"ต่ออินเทอร์เน็ตแล้วลองอีกครั้ง":"ยังไม่ขึ้น Google Drive ให้เปิดแอปตัวที่มีข้อมูลนี้ แตะรูปโปรไฟล์ แล้วเปิดค้างไว้จนวงแหวนหยุดหมุน";
+window.XCloud={pull:cloudPull,why:cloudWhy};
+async function pullInk(id,r){const nv=await(await driveGet(r)).json();if(!Array.isArray(nv.pages))throw lost();
+  await inkStore("readwrite",st=>st.put({id,t:Date.now(),order:nv.order||null,pages:nv.pages}));inkHash.delete(id)}
 
 /* ของในเครื่องที่ซิงก์: ห้องเรียน เอกสาร โฟลเดอร์ รายการโปรด (แยกเป็นชิ้น ของใครแก้ชิ้นไหนก็ไม่ทับชิ้นอื่น) */
 const roomKeys=()=>{const n={};return R.list.map(x=>{n[x.name]=(n[x.name]||0)+1;return"room:"+x.name+(n[x.name]>1?"\u0001"+n[x.name]:"")})};
@@ -4292,7 +4347,7 @@ async function syncRun(){
   const set=(k,h)=>{if(h==null)delete SY.base[k];else SY.base[k]=h};
   /* แสดงรายการที่ได้มาทันทีระหว่างซิงก์ โดยคงตำแหน่งที่เลื่อนดูอยู่ */
   let shownAt=0;const show=()=>{if($("#lib").hidden||ldrag||$("#lib input.iname")||Date.now()-shownAt<300)return;shownAt=Date.now();const grid=$("#lgrid"),y=grid.scrollTop;libRender();grid.scrollTop=y};
-  const each=async(k,run)=>{try{await run()}catch(e){console.warn(k,e);failed++;why=e.message;if(!tokenOk())throw e}};
+  const each=async(k,run)=>{try{await run();failedKeys.delete(k)}catch(e){console.warn(k,e);failedKeys.add(k);failed++;why=e.message;if(!tokenOk())throw e}finally{if(moving.delete(k))cloudPaintSoon()}};
   /* รอบแรก: รายการต่างๆ */
   const local=metaLocal(),keys=new Set([...local.keys(),...[...remote.keys(),...Object.keys(SY.base)].filter(k=>/^(room|lib|folder|fmeta|order|fav|set):/.test(k))]);
   /* โฟลเดอร์มาก่อนเอกสาร เอกสารจะได้ลงถูกที่ตั้งแต่แรก */
@@ -4315,17 +4370,11 @@ async function syncRun(){
     const all=r&&r.h?mergeHistory(mine,await(await driveGet(r)).json()):mine,M=await sha(all);
     if(M!==L){N.log=all.log;N.wipes=all.wipes;hush(navKeep);changed=true;got++}
     if(!r||r.h!==M){await drivePut(k,r,JSON.stringify(all),M);sent++}});
-  /* รอบสอง: ไฟล์ต้นฉบับและลายเส้นของเอกสารที่ยังอยู่ */
+  /* รอบสอง: ลายเส้นและไฟล์ต้นฉบับของเอกสารที่ยังอยู่ */
   const owners=new Set([...(N.lib||[]).filter(x=>!x.kind).map(x=>x.fid),...N.fav.filter(x=>x.fid).map(x=>x.fid)]);
   /* สมุดโน้ต สมุดบันทึก และเอกสารข้อความ ไม่มีไฟล์ต้นฉบับ แต่มีลายเส้นที่ต้องซิงก์ */
   const inkOwners=new Set([...owners,...(N.lib||[]).filter(x=>["note","white","text","sheet"].includes(x.kind)&&(!isDraft(x)||SY.base["lib:"+x.fid])).map(x=>x.fid),...(N.lib||[]).filter(x=>x.kind==="text"||x.kind==="sheet"||x.kind==="cards").map(x=>"doc:"+x.fid)]);
-  const stored=new Set(await fstore("readonly",st=>st.getAllKeys()));
-  for(const id of owners)await each("file:"+id,async()=>{const k="file:"+id,r=remote.get(k),here=stored.has(id);
-    if(here){if(r&&r.h!==null){set(k,"1");return}const rec=await fstore("readonly",st=>st.get(id));if(stSize(rec)>FMAX)return;
-      await drivePut(k,r,new Blob([JSON.stringify({name:rec.name||rec.file.name,type:rec.buf?rec.type:rec.file.type,mod:rec.buf?rec.mod:rec.file.lastModified})+"\n",rec.buf||rec.file]),"1");set(k,"1");sent++}
-    else if(r&&r.h!==null){const blob=await(await driveGet(r)).blob(),head=await blob.slice(0,4000).text(),end=head.indexOf("\n");if(end<0)throw lost();
-      const m=JSON.parse(head.slice(0,end)),buf=await blob.slice(new TextEncoder().encode(head.slice(0,end+1)).length).arrayBuffer();
-      await fstore("readwrite",st=>st.put({id,buf,name:String(m.name),type:String(m.type||""),mod:+m.mod||Date.now(),t:Date.now()}));set(k,"1");got++;changed=true}});
+  /* ลายเส้นและเนื้อหาเอกสาร/สไลด์มีขนาดเล็ก ซิงก์ก่อนไฟล์ต้นฉบับ จะได้ไม่ค้างรอไฟล์ใหญ่ */
   for(const id of inkOwners)await each("ink:"+id,async()=>{const k="ink:"+id,l=await inkLocal(id),L=l?l.h:null,r=remote.get(k),Rh=r?r.h:null,B=SY.base[k]??null;
     if(L===Rh){set(k,L);return}
     const push=async()=>{await drivePut(k,r,JSON.stringify({order:l.rec.order||null,pages:l.rec.pages}),L);set(k,L);sent++};
@@ -4339,6 +4388,13 @@ async function syncRun(){
       /* สไลด์/ชุดคละแก้ทั้งสองเครื่อง: เก็บของเครื่องนี้เป็นอีกชุด ไม่ทับหาย */
       if(mine.deck&&L!==null&&L!==B&&JSON.stringify(mine.deck)!==JSON.stringify(theirs.deck))await copyDoc(id,l.rec)}else if(L!==null&&L!==B)await copyDoc(id,l.rec);
     await inkStore("readwrite",st=>st.put({id,t:Date.now(),order:nv.order||null,pages:nv.pages}));inkHash.delete(id);set(k,Rh);got++;changed=true;await refreshOpen(id)});
+  const stored=new Set(await fstore("readonly",st=>st.getAllKeys()));
+  /* ขนาดอยู่ในรหัสไฟล์ (ชื่อ|ขนาด|เวลา): เล็กไปใหญ่ ไฟล์ใหญ่ไม่ขวางไฟล์อื่น */
+  const bytes=id=>+String(id).split("|").at(-2)||0;
+  for(const id of [...owners].sort((x,y)=>bytes(x)-bytes(y)))await each("file:"+id,async()=>{const k="file:"+id,r=remote.get(k),here=stored.has(id);
+    if(here){if(r&&r.h!==null){set(k,"1");return}const rec=await fstore("readonly",st=>st.get(id));if(stSize(rec)>FMAX)return;
+      await drivePut(k,r,new Blob([JSON.stringify({name:rec.name||rec.file.name,type:rec.buf?rec.type:rec.file.type,mod:rec.buf?rec.mod:rec.file.lastModified})+"\n",rec.buf||rec.file]),"1");set(k,"1");sent++}
+    else if(r&&r.h!==null){await pullFile(id,r);set(k,"1");got++;changed=true}});
   if(window.XReplay)await XReplay.sync({remote,each,set,sent:()=>sent++,got:()=>got++});
   /* ของที่ลบจากเอกสารแล้ว ลบสำเนาบนคลาวด์ด้วย */
   for(const k of Object.keys(SY.base).filter(k=>/^(file|ink):/.test(k)))if(!(k.startsWith("ink:")?inkOwners:owners).has(k.slice(k.indexOf(":")+1)))await each(k,async()=>{const r=remote.get(k);if(r&&r.h!==null){await drivePut(k,r,"",null);sent++}set(k,null)});
@@ -4350,7 +4406,7 @@ function syncNow(){
   syncNote="กำลังซิงก์…";
   /* บัญชีที่ล็อกอินไว้ก่อนมีรูป ให้ดึงรูปในรอบซิงก์ถัดไป */
   if(SY.photo===undefined)gfetch(DRIVE+"about?fields=user(photoLink)").then(r=>r.json()).then(j=>{SY.photo=j.user?.photoLink||"";syKeep();syncUI()}).catch(()=>{});
-  syncing=syncRun().then(s=>{syncNote=s.failed?"ซิงก์ไม่ครบ "+s.failed+" รายการ: "+s.why:"";if(!s.failed)setTimeout(tidyBlanks,300)}).catch(e=>{console.warn(e);syncNote=e.message||"ซิงก์ไม่สำเร็จ";syKeep()}).finally(()=>{syncing=null;ring(false);if(dirty){dirty=false;soon()}syncUI();if($("#cloud").open||!SY.quota)quotaLoad()});
+  syncing=syncRun().then(s=>{syncNote=s.failed?"ซิงก์ไม่ครบ "+s.failed+" รายการ: "+s.why:"";if(!s.failed)setTimeout(tidyBlanks,300)}).catch(e=>{console.warn(e);syncNote=e.message||"ซิงก์ไม่สำเร็จ";syKeep()}).finally(()=>{syncing=null;ring(false);moving.clear();cloudPaintSoon();if(dirty){dirty=false;soon()}syncUI();if($("#cloud").open||!SY.quota)quotaLoad()});
   syncUI();return syncing}
 /* ความจุ Google Drive ของบัญชี (รวม Gmail และ Photos) จำค่าล่าสุดไว้แสดงตอนยังไม่ได้เชื่อมต่อ */
 const size=n=>n>=1024**3?(n/1024**3).toFixed(1)+" GB":(n/1024**2).toFixed(n<1024**2*10?1:0)+" MB";
@@ -4359,7 +4415,42 @@ function quotaUI(){const q=SY.on&&SY.quota,box=$("#gquota");box.hidden=!q;if(!q)
   box.querySelector("small").textContent=q.limit?`Drive ${size(q.usage)} / ${size(q.limit)}`:`Drive ${size(q.usage)}`}
 function quotaLoad(){if(!SY.on||!tokenOk())return;
   gfetch(DRIVE+"about?fields=storageQuota(limit,usage)").then(r=>r.json()).then(j=>{const q=j.storageQuota;if(!q)return;SY.quota={limit:+q.limit||0,usage:+q.usage||0};syKeep();quotaUI()}).catch(()=>{})}
-function syncUI(){const on=!!SY.on,need=on&&!tokenOk();quotaUI();
+/* สถานะของเอกสารหนึ่งชิ้น: ดูของในเครื่องเทียบกับที่บันทึกว่าขึ้นคลาวด์แล้ว */
+function cloudState(x,files,inks){const id=x.fid,base=SY.base||{},on=k=>moving.has(k)||pulling.has(k),there=k=>base[k]!=null||cloudSeen?.get(k)?.h!=null;
+  const keys=["lib:"+id,"file:"+id,"ink:"+id,"ink:doc:"+id];
+  if(keys.some(on))return"busy";if(keys.some(k=>failedKeys.has(k)))return"warn";
+  if(!x.kind){if(!files.has(id))return there("file:"+id)?"down":"wait";
+    if((+String(id).split("|").at(-2)||0)>FMAX)return"big";
+    return base["lib:"+id]!=null&&base["file:"+id]!=null&&(!inks.has(id)||base["ink:"+id]!=null)?"ok":"up"}
+  const here=[id,"doc:"+id].filter(k=>inks.has(k));
+  if(here.length)return base["lib:"+id]!=null&&here.every(k=>base["ink:"+k]!=null)?"ok":"up";
+  if(base["lib:"+id]==null)return isDraft(x)?"":"up";
+  if(there("ink:"+id)||there("ink:doc:"+id))return"down";
+  /* สื่อการสอนที่มีเนื้อหาแล้ว แต่เนื้อหายังไม่ขึ้นคลาวด์ */
+  return x.kind==="cards"&&cloudSeen&&(x.count>1||x.t>(x.c||x.t)+1000)?"wait":"ok"}
+function folderItems(g){const parents=folderParents(),inside=n=>{for(let i=0;n&&i<50;i++,n=parents.get(n))if(n===g)return true;return false};return(N.lib||[]).filter(x=>x.g&&inside(x.g))}
+const CRANK=["busy","warn","down","wait","up","ok"];
+async function cloudPaint(){
+  const badges=$$("#lgrid .ccloud");if(!badges.length)return;
+  if(!SY.on){cloudLast.clear();badges.forEach(b=>cloudShow(b,""));return}
+  const files=new Set(await fstore("readonly",st=>st.getAllKeys())),inks=new Set(await inkStore("readonly",st=>st.getAllKeys()));
+  for(const b of badges){const key=b.dataset.key,cut=key.indexOf(":"),kind=key.slice(0,cut),id=key.slice(cut+1);let s="";
+    if(kind==="lib"){const x=(N.lib||[]).find(y=>y.fid===id);if(x)s=cloudState(x,files,inks)}
+    else if(kind==="folder"){const all=folderItems(id).map(x=>cloudState(x,files,inks)).filter(Boolean);s=CRANK.find(v=>all.includes(v))||(all.length?"big":(SY.base||{})[key]!=null?"ok":"up")}
+    else s=moving.has(key)?"busy":(SY.base||{})[key]!=null||!N.fav.some(y=>y.url===id)?"ok":"up";
+    cloudLast.set(key,s);cloudShow(b,s)}}
+async function cloudLoad(x){const id=x.fid;
+  if(!x.kind){const got=await fstore("readonly",st=>st.getKey(id));if(got==null&&!await cloudPull("file:"+id))return false}
+  const inks=new Set(await inkStore("readonly",st=>st.getAllKeys()));
+  for(const k of x.kind?["doc:"+id,id]:[id])if(!inks.has(k)&&(SY.base?.["ink:"+k]!=null||cloudSeen?.get("ink:"+k)?.h!=null))await cloudPull("ink:"+k);
+  return true}
+async function cloudTap(key,state){const cut=key.indexOf(":"),kind=key.slice(0,cut),id=key.slice(cut+1);
+  if(state!=="ok"&&state!=="big"&&!tokenOk())return signIn();
+  if(state==="up"||state==="warn")return syncNow();
+  if(state==="down"){const list=kind==="folder"?folderItems(id):(N.lib||[]).filter(y=>y.fid===id);let bad=0;for(const x of list)if(!await cloudLoad(x))bad++;
+    cloudPaintSoon();if(!$("#lib").hidden)libRender();if(bad)alert(cloudWhy(list[0].fid)||"ดาวน์โหลดไม่สำเร็จ ลองอีกครั้ง");return}
+  if(state)alert(state==="wait"?cloudWhy(id)||CSTATE.wait[1]:CSTATE[state][1])}
+function syncUI(){const on=!!SY.on,need=on&&!tokenOk();quotaUI();cloudPaintSoon();
   $("#gin").hidden=on&&!need;$("#gin").textContent=need?"แตะเพื่อซิงก์ต่อ":"เข้าสู่ระบบด้วย Google";$("#gnow").hidden=!on||need;$("#gout").hidden=!on;$("#gnow").disabled=!!syncing;
   $("#gstat").textContent=on?[SY.email||"",syncNote||(need?"รอเชื่อมต่ออีกครั้ง (Google ให้สิทธิ์ครั้งละ 1 ชั่วโมง)":""),SY.last?"ซิงก์ล่าสุด: "+when(SY.last):""].filter(Boolean).join("\n"):syncNote||"ล็อกอินบัญชีเดียวกันทุกเครื่องเพื่อซิงก์";
   $("#lacct").dataset.sync=$("#lcloud").dataset.sync=!on?"":need||syncNote&&!syncing?"warn":"ok";$("#gbar").hidden=!need;
@@ -4415,12 +4506,12 @@ addEventListener("visibilitychange",()=>{if(!document.hidden&&!tokenOk()&&jget(G
 addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(renew,300)});
 </script>
 <script src="sheet-calc.js"></script>
-<script src="sheet.js?v=3.154.0"></script>
-<script src="boards.js?v=3.154.0"></script>
+<script src="sheet.js?v=3.155.0"></script>
+<script src="boards.js?v=3.155.0"></script>
 <script src="sheet-io.js"></script>
 <script src="photo-core.js"></script>
 <script src="photo.js"></script>
-<script src="fonts.js"></script><script src="emoji.js"></script><script src="video-fx.js?v=3.154.0"></script><script src="player.js?v=3.154.0"></script><script src="app-extra.js?v=3.154.0"></script><script src="templates.js?v=3.154.0"></script><script src="slides.js?v=3.154.0"></script><script src="lesson.js?v=3.154.0"></script><script src="replay.js?v=3.154.0"></script><script src="keys.js?v=3.154.0"></script><script src="enhance.js?v=3.154.0" type="text/x-lazy" data-g="audio"></script><script src="audio.js?v=3.154.0" type="text/x-lazy" data-g="audio"></script><script src="video.js?v=3.154.0" type="text/x-lazy" data-g="video"></script>
+<script src="fonts.js"></script><script src="emoji.js"></script><script src="video-fx.js?v=3.155.0"></script><script src="player.js?v=3.155.0"></script><script src="app-extra.js?v=3.155.0"></script><script src="templates.js?v=3.155.0"></script><script src="slides.js?v=3.155.0"></script><script src="lesson.js?v=3.155.0"></script><script src="replay.js?v=3.155.0"></script><script src="keys.js?v=3.155.0"></script><script src="enhance.js?v=3.155.0" type="text/x-lazy" data-g="audio"></script><script src="audio.js?v=3.155.0" type="text/x-lazy" data-g="audio"></script><script src="video.js?v=3.155.0" type="text/x-lazy" data-g="video"></script>
 <script>
 /* สตูดิโอเสียงและตัวตัดต่อวิดีโอโหลดเมื่อเรียกใช้ครั้งแรก (ไฟล์ยังถูกเก็บไว้ใช้ออฟไลน์ตามเดิม) */
 (()=>{

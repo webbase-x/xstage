@@ -1806,8 +1806,8 @@ function bar(kind, toggle, more) {
 }
 const mount = b => $("#mediabar").replaceChildren(b);
 const edges = () => ["l", "r"].map(side => el("div", { className: "xsedge " + side, title: "ปัดเพื่อเปลี่ยนรายการ" }));
-async function fileOf(id) {
-  try { const rec = await fstore("readonly", st => st.get(id)); if (!rec) return null;
+async function fileOf(id, local) {
+  try { const rec = local ? await fstore("readonly", st => st.get(id)) : await fileRec(id); if (!rec) return null;
     return new File([rec.buf || await rec.file.arrayBuffer()], rec.name || rec.file.name, { type: rec.buf ? rec.type : rec.file.type, lastModified: rec.buf ? rec.mod : rec.file.lastModified }) } catch (e) { console.warn(e); return null }
 }
 const icon = node => el("span", { style: "display:grid;place-items:center;padding:14px 0;font-size:2.4rem" }, node);
@@ -1914,7 +1914,8 @@ async function openSet(id, kind) {
   if (reuseTab(key, id)) return;
   let items;
   if (kind === "image") {
-    items = (await Promise.all(list.map(x => fileOf(x.fid)))).filter(Boolean);
+    /* ดึงจากคลาวด์เฉพาะรูปที่แตะ รูปอื่นในชุดรอคิวซิงก์ จะได้เปิดได้ทันที */
+    items = (await Promise.all(list.map(x => fileOf(x.fid, x.fid !== id)))).filter(Boolean);
   } else {
     items = list.map(x => { const p = x.fid.split("|"), lastModified = +p.pop(), size = +p.pop(); return { fid: x.fid, name: p.join("|"), size, lastModified } });
   }
