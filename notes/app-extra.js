@@ -120,6 +120,14 @@ body.xover #lesson .sstrip button{zoom:1.4}
 @media(min-width:700px){body.xover #lesson .sstrip{grid-template-columns:repeat(auto-fill,224px)}body.xover #lesson .sstrip button{zoom:2}}
 body.xover #tlist>.titem:has(>.xshead){grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;align-items:start}
 body.xover #tlist .xshead{grid-column:1/-1}
+body.xover #tlist .titem{display:flex;min-width:0}
+body.xover #tlist .titem>button:not(.grip){display:flex;flex-direction:column;width:100%;min-width:0;height:100%;margin:0}
+body.xover #tlist .titem>button:not(.grip)>:is(canvas,img){flex:none;width:100%;height:auto;aspect-ratio:3/4;object-fit:contain;background:var(--card);border-radius:4px}
+body.xover #tlist .titem>button>small{width:100%;padding-top:4px}
+body.xover #tlist>.tadd,body.xover #tlist>.tadd:hover:not(:disabled){position:static;align-self:start;width:100%;height:auto;min-height:0;aspect-ratio:3/4;margin:0;border-radius:8px;box-shadow:none;font-size:2rem}
+body.xover #thead{justify-content:flex-end;top:-14px;margin:-14px 0 10px;padding:10px 0 6px;background:var(--bg)}
+body.xover #thead select{flex:0 0 auto;width:auto;min-width:130px;min-height:36px;padding:4px 10px;border-radius:999px}
+body.xcast #imgbar,body.xcast #mediabar{display:none!important}
 #overclose{position:fixed;z-index:46;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));border-radius:999px;background:var(--navy);color:#fff;border-color:transparent;padding:8px 20px;box-shadow:0 6px 20px #0005}
 @media print{#xsheet{display:none!important}}
 `;
@@ -399,7 +407,7 @@ function pageSet() {
     /* เฉพาะหน้าที่เป็นภาพ (รูป PDF) ไม่ใช่ตัวเล่นเสียง วิดีโอ หรือเว็บ */
     if (viewer.classList.contains("hasbar") || !/^(IMG|CANVAS)$/.test(deck.node?.tagName)) return null;
     const d = deck;
-    return { host, at: pi, go: i => goSlide(i), list: d.order.map((o, i) => ({ ratio: d.ratio || .75, draw: async w => {
+    return { host, at: pi, go: i => goSlide(i), gal: !!gallery(), list: d.order.map((o, i) => ({ name: d.names?.[o], ratio: d.ratio || .75, draw: async w => {
       const made = await d.make(o); if (made.paint) await made.paint(Math.round(w * dpr()));
       return { ratio: made.ratio, nodes: [made.node, inkLayer(i, w, made.ratio)].filter(Boolean) };
     } })) };
@@ -408,9 +416,9 @@ function pageSet() {
   return null;
 }
 const READS = [["scroll", "เลื่อนต่อเนื่อง", "ทุกหน้าต่อกัน เลื่อนอ่านขึ้นลง"], ["two", "สองหน้าคู่", "ดูทีละสองหน้าแบบหนังสือ"]];
-let readBox = null;
+let readBox = null, readChanged = () => {};
 const readMode = () => readBox?.isConnected ? readBox.dataset.mode : "";
-function closeRead() { readBox?.io?.disconnect(); readBox?.remove(); readBox = null }
+function closeRead() { readBox?.io?.disconnect(); readBox?.remove(); readBox = null; readChanged() }
 function readView(mode) {
   closeRead(); if (!mode) return;
   const set = pageSet(); if (!set || set.list.length < 2) return void toast("งานนี้มีหน้าเดียว");
@@ -418,6 +426,8 @@ function readView(mode) {
   const head = el("div", { className: "xrd-head" }, ...[["", "ทีละหน้า"], ...READS].map(([k, t]) => el("button", { type: "button", className: k === mode ? "on" : "", textContent: t, onclick: () => readView(k) })),
     el("button", { type: "button", className: "xrd-x", textContent: "✕", title: "ปิด", ariaLabel: "ปิด", onclick: closeRead }));
   const box = readBox = el("div", { id: "xread" }, head, body); box.dataset.mode = mode;
+  /* ชุดรูป: สลับมุมมองจากแถบรูปภาพอยู่แล้ว ไม่ต้องมีแถวปุ่มซ้ำ */
+  if (set.gal) { body.classList.add("gal"); head.hidden = !imgbar.hidden }
   /* การปัดในมุมมองนี้คือการเลื่อนอ่าน ไม่ใช่พลิกหน้าหรือเขียนบนกระดานข้างหลัง */
   for (const t of ["pointerdown", "pointerup", "pointermove", "touchstart", "touchmove", "touchend", "wheel"]) box.addEventListener(t, e => e.stopPropagation(), { passive: true });
   set.host.append(box);
@@ -426,14 +436,21 @@ function readView(mode) {
     /* พ้นจอแล้วคืนหน่วยความจำ PDF หลายสิบหน้าจะได้ไม่ทำให้เครื่องค้าง */
     if (!v.isIntersecting) { delete shot.dataset.on; shot.replaceChildren(); return }
     if (shot.dataset.on) return; shot.dataset.on = "1";
-    set.list[+shot.dataset.i].draw(shot.clientWidth || 300).then(r => { if (!shot.dataset.on || readBox !== box) return; shot.style.aspectRatio = r.ratio; shot.replaceChildren(...r.nodes) }).catch(e => console.warn(e));
+    set.list[+shot.dataset.i].draw(shot.clientWidth || 300).then(r => { if (!shot.dataset.on || readBox !== box) return; shot.style.aspectRatio = r.ratio; fitShot(shot, r.ratio); shot.replaceChildren(...r.nodes) }).catch(e => console.warn(e));
   }), { root: body, rootMargin: "500px 0px" });
+  /* รูปแต่ละใบสัดส่วนไม่เท่ากัน: สองรูปคู่อยู่ในกรอบ 3:4 เท่ากัน เลื่อนต่อเนื่องแต่ละรูปพอดีจอ */
+  function fitShot(shot, ratio) {
+    if (!set.gal) return;
+    if (mode === "two") shot.style.width = Math.min(100, ratio / .75 * 100) + "%";
+    else shot.style.maxWidth = Math.max(240, (body.clientHeight - 44) * ratio) + "px";
+  }
   set.list.forEach((pg, i) => {
-    const shot = el("span", { className: "xrd-shot" }); shot.dataset.i = i; shot.style.aspectRatio = pg.ratio;
-    const cell = el("button", { type: "button", className: "xrd-page", onclick: () => { closeRead(); set.go(i) } }, shot, el("small", { textContent: "หน้า " + (i + 1) }));
+    const shot = el("span", { className: "xrd-shot" }); shot.dataset.i = i; shot.style.aspectRatio = pg.ratio; fitShot(shot, pg.ratio);
+    const cell = el("button", { type: "button", className: "xrd-page", onclick: () => { closeRead(); set.go(i) } }, shot, el("small", { textContent: pg.name ? (i + 1) + ". " + pg.name : "หน้า " + (i + 1) }));
     cell.setAttribute("aria-current", i === set.at); body.append(cell); io.observe(shot);
   });
   const now = body.children[set.at]; if (now) body.scrollTop = now.offsetTop - body.offsetTop - 8;
+  readChanged();
 }
 function slideshow() {
   const set = pageSet(); if (!set || set.list.length < 2) return void toast("งานนี้มีหน้าเดียว");
@@ -461,7 +478,7 @@ function slideshow() {
   document.body.append(box); addEventListener("keydown", key, true); show(at);
 }
 document.addEventListener("click", e => { if (readBox && e.target.closest("#tabs button:not(#tview), #lib")) closeRead() }, true);
-const dim = () => { document.body.classList.toggle("xdim"); mediaApply() };
+const dim = () => { document.body.classList.toggle("xdim"); mediaApply(); readChanged() };
 /* มุมมองของวิดีโอ เสียง และลิงก์ */
 const mv = { fill: false, top: false, turn: 0, flip: false };
 const mediaNode = () => !viewer.hidden && viewer.classList.contains("hasbar") ? viewer.firstElementChild : null;
@@ -509,6 +526,11 @@ css.textContent += `
 .xrd-head button{flex:none;margin:0;min-height:36px;padding:0 12px;border-radius:999px;font-size:.85rem}.xrd-head button.on{background:var(--brand);border-color:var(--brand);color:#fff}.xrd-head .xrd-x{margin-left:auto;width:36px;padding:0;justify-content:center}
 .xrd-body{grid-auto-rows:max-content;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;padding:12px;display:grid;gap:14px;align-content:start;justify-content:center;grid-template-columns:minmax(0,900px)}
 .xrd-body.two{grid-template-columns:repeat(2,minmax(0,640px));gap:12px 6px}
+.xrd-body.two.gal{grid-template-columns:repeat(2,minmax(0,min(640px,48vh)))}
+.xrd-body.gal .xrd-shot{margin:0 auto}.xrd-body.two.gal .xrd-page{display:flex;flex-direction:column;align-self:stretch;height:100%}
+.xrd-body.two.gal .xrd-shot{flex:none;margin:auto}
+#xread .xrd-body.two.gal .xrd-page{height:100%}.xrd-body.two.gal .xrd-page small{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xrd-head[hidden]{display:none}
 #xread .xrd-page{display:block;width:100%;height:auto;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--mute)}
 .xrd-shot{display:block;position:relative;width:100%;overflow:hidden;background:#fff;box-shadow:0 2px 10px #17213a26}
 .xrd-page[aria-current=true] .xrd-shot{outline:3px solid var(--brand)}
@@ -1190,7 +1212,7 @@ ${XR} .xrrow{flex:1;display:flex;align-items:center;justify-content:center;gap:2
 ${XR} .xrcap{font-size:10.5px;line-height:1.5;color:var(--mute);white-space:nowrap}
 ${XR} .xrpane .xrbtn{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:50px;height:52px;min-height:52px;margin:0;padding:2px 5px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--ink);box-shadow:none;font:inherit;font-size:11.5px;font-weight:400;line-height:1.2;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
 ${XR} .xrpane .xrbtn svg{width:23px;height:23px;flex:none;fill:none;stroke:var(--brand);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-${XR} .xrpane .xrbtn:hover:not(:disabled){background:#e0f1fc;color:var(--ink)}
+@media(hover:hover){${XR} .xrpane .xrbtn:hover:not(:disabled){background:#e0f1fc;color:var(--ink)}}
 ${XR} .xrpane .xrbtn:active:not(:disabled){transform:scale(.95)}
 ${XR} .xrpane .xrbtn.on{background:#d9eefb;border-color:var(--brand);color:var(--ink)}
 ${XR} .xrpane .xrbtn.primary{background:var(--brand);color:#fff;font-weight:700}
@@ -1218,6 +1240,12 @@ const imgView = el("div", { className: "xrpane" },
     xsButton("manage", "ตาราง", "ภาพรวมเป็นตาราง", () => { if (!XView.grid()) manage("manage") }), xsButton("play", "สไลด์โชว์", "สไลด์โชว์อัตโนมัติ", () => XView.show())),
   xsGroup("จอ", xsButton("moon", "พื้นมืด", "พื้นหลังมืด", () => XView.dim()), xsButton("full", "โฟกัส", "ซ่อนแถบ เหลือแต่รูป", () => XView.focus())));
 imgbar.append(...XView.tabs("img", "รูปภาพ", imgMain, imgView));
+/* ปุ่มมุมมองที่กำลังใช้อยู่ติดสีค้างไว้ */
+readChanged = () => {
+  const mode = readMode(), on = [!mode, mode === "scroll", mode === "two", false, false, document.body.classList.contains("xdim"), false];
+  imgView.querySelectorAll(".xrbtn").forEach((b, i) => { b.classList.toggle("on", on[i]); b.setAttribute("aria-pressed", on[i]) });
+};
+readChanged();
 async function photoBack() {
   if (!$("#lib").hidden) libRender();
   if (openImage() && deck) showSlide();
