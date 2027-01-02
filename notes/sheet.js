@@ -1162,7 +1162,8 @@ window.XSheet = {
   /* บานนำทาง: รายชื่อแผ่นงานพร้อมค่ามุมบนซ้ายไว้ทำภาพย่อ */
   list: () => wb.sheets.map((s, i) => {
     const m = split(i), keys = Object.keys(s.cells).map(k => k.split(",").map(Number));
-    return { name: s.name, color: s.color || "", on: i === wb.active, W: m.W, H: m.H, margin: m.margin, k: m.k, pages: pagesOf(i).slice(0, 60).map(([r0, c0, r1, c1]) => ({
+    /* วาดภาพย่อเฉพาะแผ่นที่เลือก */
+    return { name: s.name, color: s.color || "", on: i === wb.active, W: m.W, H: m.H, margin: m.margin, k: m.k, pages: (i === wb.active ? pagesOf(i) : []).slice(0, 60).map(([r0, c0, r1, c1]) => ({
       r: r0, c: c0, r1, c1, cols: Array.from({ length: c1 - c0 + 1 }, (_, n) => m.cw(c0 + n)), rows: Array.from({ length: r1 - r0 + 1 }, (_, n) => m.rh(r0 + n)),
       cells: keys.filter(([r, c]) => r >= r0 && r <= r1 && c >= c0 && c <= c1).slice(0, 400).map(([r, c]) => { const st = s.cells[r + "," + c].s || {}; return [r - r0, c - c0, show(r, c, i), st.bg || "", st.fc || "", st.b ? 1 : 0] })
     })) };

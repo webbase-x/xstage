@@ -3592,7 +3592,21 @@
     ["ชุดคำศัพท์","Word set"],
     ["ลายประกอบ","Decoration"],
     ["ชุดสี","Colour set"],
-    ["หมวดชุดสไลด์","Slide set category"]
+    ["หมวดชุดสไลด์","Slide set category"],
+    ["เปิด X-Stage Notes+ จาก https://webbase-x.github.io/xstage/notes/","Open X-Stage Notes+ from https://webbase-x.github.io/xstage/notes/"],
+    ["ตารางคำนวณ · X-Stage Notes+","Spreadsheet · X-Stage Notes+"],
+    ["เชื่อมต่อแล้ว กลับไปที่แอป X-Stage Notes+ ได้เลย","Connected. You can return to the X-Stage Notes+ app"],
+    ["X-Stage Notes+ · รีโมต","X-Stage Notes+ · Remote"],
+    ["ติดตั้ง X-Stage Notes+ เป็นแอป","Install X-Stage Notes+ as an app"],
+    ["ปรับแถบเครื่องมือ","Customise toolbar"],
+    ["เลื่อนหมวดขึ้น","Move group up"],
+    ["เลื่อนหมวดลง","Move group down"],
+    ["คืนค่าเริ่มต้น","Reset to default"],
+    ["แตะเพื่อจัดการแผ่นงาน","Tap to manage the sheet"],
+    ["กรองตามประเภท","Filter by type"],
+    ["ไม่มีรายการประเภทนี้","No items of this type"],
+    ["ไฟล์อื่น","Other files"],
+    ["X-Stage Notes+ — จดทุกไอเดีย สร้างทุกความเป็นไปได้","X-Stage Notes+ — capture every idea, create every possibility"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

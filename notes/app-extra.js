@@ -349,9 +349,8 @@ body.insheet #center.wsheet.thumbs>#stage{left:128px}
 #tlist .wmini{position:relative;overflow:hidden;background:#fff;width:100%}#tlist .wclone{position:absolute;left:0;top:0;max-width:none;box-sizing:border-box;transform-origin:0 0;pointer-events:none;text-align:left}
 #tlist button.whead{text-align:left;font-size:12.5px;line-height:1.35;padding:6px;margin:0 0 4px;white-space:normal;word-break:break-word}
 #tlist canvas.xmini{min-height:0}
-#tlist button.xshead{position:relative;font-weight:700;font-size:12.5px;padding:7px 40px 7px 6px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:0;border-bottom:3px solid var(--line);border-radius:6px}
-#tlist button.xshead.cur{background:var(--soft)}
-#thumbs .titem>.xshead~.grip{top:1px;height:30px;width:30px}` }));
+#tlist button.xshead{position:relative;font-weight:700;font-size:12.5px;padding:7px 6px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:0;border-bottom:3px solid var(--line);border-radius:6px}
+#tlist button.xshead.cur{background:var(--soft)}` }));
   const seg = el("div", { id: "wseg", role: "group" });
   $("#thead").append(seg);
   let kind = "", view_ = "page", timer = 0, last = "", cloned = false, seen = null, pagesOfPane = [], spin = 0;
@@ -458,22 +457,21 @@ body.insheet #center.wsheet.thumbs>#stage{left:128px}
     for (const v of Y) { x.beginPath(); x.moveTo(ox, oy + v * z); x.lineTo(ox + X.at(-1) * z, oy + v * z); x.stroke() }
     x.restore(); return c;
   }
+  /* บานนำทางแสดงเฉพาะแผ่นงานที่เลือก (สลับแผ่นและย้ายลำดับที่แท็บด้านล่าง) */
   function sheetList(data) {
-    let n = 0;
-    tlist.replaceChildren(...data.map((sh, i) => {
-      const name = el("span", { textContent: sh.name }); name.setAttribute("data-noi18n", "");
-      const head = el("button", { type: "button", className: "xshead" + (sh.on ? " cur" : ""), title: "แตะอีกครั้งเพื่อจัดการแผ่นงาน", onclick: () => { if (head.classList.contains("cur")) return XSheet.menu(head); XSheet.go(i); last = ""; later(true) } }, name);
-      if (sh.color) head.style.borderBottomColor = sh.color;
-      const item = el("div", { className: "titem" }, head);
-      for (const pg of sh.pages) {
-        const no = ++n, b = el("button", { type: "button", className: "xpg", onclick: () => { XSheet.go(i, pg.r, pg.c); mark(no - 1); shut() } }, sheetThumb(sh, pg), el("small", { textContent: String(no) }));
-        b.setAttribute("aria-label", "หน้า " + no); b.dataset.s = i; item.append(b);
-      }
-      item.dataset.o = i; if (data.length > 1) item.append(grip(item, () => XSheet.reorder([...tlist.children].filter(q => q.dataset.o !== undefined).map(q => +q.dataset.o))));
-      return item;
-    }), tile("แทรกแผ่นงานใหม่", () => XSheet.add()));
-    pagesOfPane = data.flatMap((sh, i) => sh.pages.map(pg => ({ i, ...pg }))); mark();
-    const on = tlist.querySelector(".xpg.on"); if (on && !tlist.querySelector(".drag")) on.scrollIntoView({ block: "nearest" });
+    const i = Math.max(0, data.findIndex(sh => sh.on)), sh = data[i];
+    if (!sh) return;
+    const name = el("span", { textContent: sh.name }); name.setAttribute("data-noi18n", "");
+    const head = el("button", { type: "button", className: "xshead cur", title: "แตะเพื่อจัดการแผ่นงาน", onclick: () => XSheet.menu(head) }, name);
+    if (sh.color) head.style.borderBottomColor = sh.color;
+    const item = el("div", { className: "titem" }, head);
+    sh.pages.forEach((pg, n) => {
+      const b = el("button", { type: "button", className: "xpg", onclick: () => { XSheet.go(i, pg.r, pg.c); mark(n); shut() } }, sheetThumb(sh, pg), el("small", { textContent: String(n + 1) }));
+      b.setAttribute("aria-label", "หน้า " + (n + 1)); b.dataset.s = i; item.append(b);
+    });
+    tlist.replaceChildren(item, tile("แทรกแผ่นงานใหม่", () => XSheet.add()));
+    pagesOfPane = sh.pages; mark();
+    const on = tlist.querySelector(".xpg.on"); if (on) on.scrollIntoView({ block: "nearest" });
   }
   function list(force = true) {
     if (!kind || !center.classList.contains("thumbs") || tlist.querySelector(".drag")) return;
@@ -487,8 +485,8 @@ body.insheet #center.wsheet.thumbs>#stage{left:128px}
   function mark(chosen) {
     if (kind === "wsheet") {
       if (!XSheet.isOpen) return;
-      const act = [...tlist.querySelectorAll(".xshead")].findIndex(h => h.classList.contains("cur")), at = XSheet.at();
-      const n = chosen ?? pagesOfPane.findIndex(p => p.i === act && at.r >= p.r && at.r <= p.r1 && at.c >= p.c && at.c <= p.c1);
+      const at = XSheet.at();
+      const n = chosen ?? pagesOfPane.findIndex(p => at.r >= p.r && at.r <= p.r1 && at.c >= p.c && at.c <= p.c1);
       return void [...tlist.querySelectorAll(".xpg")].forEach((b, i) => b.classList.toggle("on", i === n));
     }
     if (kind !== "wdoc" || view_ !== "page") return; const n = current(); [...tlist.querySelectorAll(":scope>.titem>button")].forEach((b, i) => b.classList.toggle("on", i === n)) }
@@ -647,7 +645,7 @@ XSheet.mount(host, {
   exportCsv: () => sendFile(fileName(".csv"), csvBlob()),
   google,
   pickImage: go => picker("image/*", go),
-  about: () => walert("ตารางคำนวณ · X-Stage Notes"),
+  about: () => walert("ตารางคำนวณ · X-Stage Notes+"),
 });
 if (!$("#lib").hidden) libRender();
 
@@ -1783,8 +1781,18 @@ nav#tools[hidden]{display:none}
 #tools .tgrid{display:grid;grid-template-columns:repeat(var(--n,1),40px);grid-auto-rows:38px;gap:2px}
 #tools .tgrid>button{width:40px;min-width:0;height:38px;min-height:38px;margin:0;padding:0}
 #tools button[hidden]{display:none}
+#tools button[data-off],#more button[data-off]{display:none!important}
+#tbdlg{width:min(440px,94vw);max-height:86dvh;padding:18px 16px;text-align:left;background:var(--card);color:var(--ink)}
+#tbdlg[open]{display:flex;flex-direction:column;gap:10px}#tbdlg h3{margin:0 44px 0 0}
+#tbdlg .tbbody{overflow:auto;overscroll-behavior:contain;min-height:0}
+#tbdlg .tbrow{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);min-height:44px}
+#tbdlg .tbrow>:first-child{flex:1;min-width:0;display:flex;align-items:center;gap:10px}#tbdlg .tbrow input{width:20px;height:20px;flex:none}#tbdlg .tbrow svg.i{flex:none;width:20px;height:20px}
+#tbdlg .tbhead{background:var(--soft);padding-left:8px;border-radius:8px}
+#tbdlg .tbmove{flex:none;margin:0;width:38px;min-width:38px;height:36px;min-height:36px;padding:0;justify-content:center}
+#tbdlg .tbreset{margin:0;justify-content:center}
 #tools .tcat>small{max-width:calc(var(--n,1)*42px - 2px);overflow:hidden;white-space:nowrap;font-size:10px;line-height:14px;color:#d3e7f4}
 #tools>#mmore{flex:none;align-self:center;width:40px;min-width:40px;height:78px;background:#ffffff1f}
+nav#tools.one>#mmore{height:38px}nav#tools.one .tnav{flex-direction:row;align-items:center;gap:4px}
 #tools .tnav{flex:none;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:2px;padding-left:4px;border-left:1px solid #ffffff3d}
 #tools .tnav>div,#tools .tnav>.tside{display:flex;align-items:center;gap:2px}
 #tools .tnav button{min-width:36px;width:36px;height:38px;min-height:38px;padding:0}
@@ -1793,14 +1801,14 @@ nav#tools[hidden]{display:none}
 body:has(#side[hidden]) :is(#tools,#more) button[data-tab].on{background:transparent;color:inherit;box-shadow:none}
 body:has(#side[hidden]) #tools button[data-tab].on{color:#fff}
 body.xwrite #tools .tcats{overflow-x:auto;scrollbar-width:none}
-body.xwrite #tools .tcat:is([data-cat=class],[data-cat=screen]),body.xwrite #tools #mmore{display:none}
+body.xwrite #tools .tcat[data-cat=class],body.xwrite #tools .tcat[data-cat=screen] .tgrid>:not(#tcustom),body.xwrite #tools #mmore{display:none}
 :root[data-hand="left"] nav#tools,:root[data-hand="left"] #tools .tcats{flex-direction:row-reverse}
 #more .msec{grid-column:1/-1}#more .msec[hidden]{display:none}#more .msec h5{margin:6px 6px 2px;font-size:12px;font-weight:600;color:var(--muted,#667)}
 #more .msec>div{display:grid;grid-template-columns:repeat(3,92px);gap:4px}
 @media(max-width:600px){nav#tools{padding:2px 2px 0}#tools .tcat{padding:0 1px}#tools .tgrid{grid-template-columns:repeat(var(--n,1),36px);grid-auto-rows:36px;gap:1px}
 #tools .tgrid>button{width:36px;height:36px;min-height:36px}#tools .tcat>small{max-width:calc(var(--n,1)*37px - 1px)}#tools>#mmore{width:32px;min-width:32px;height:72px}
 #tools .tnav{padding-left:2px;gap:1px}#tools .tnav button{min-width:32px;width:32px;height:36px;min-height:36px}#tools .tnav #pno{min-width:28px;font-size:.75rem}}
-@media(max-height:500px) and (min-width:700px){#tools .tgrid{grid-auto-rows:32px}#tools .tgrid>button{height:32px;min-height:32px}#tools .tcat>small{display:none}#tools .tnav button{height:32px;min-height:32px}#tools>#mmore{height:64px}}`;
+@media(max-height:500px) and (min-width:700px){nav#tools.one>#mmore{height:32px}#tools .tgrid{grid-auto-rows:32px}#tools .tgrid>button{height:32px;min-height:32px}#tools .tcat>small{display:none}#tools .tnav button{height:32px;min-height:32px}#tools>#mmore{height:64px}}`;
   function build() {
     document.head.append(css);
     const bar = $("#tools"), more = $("#more"), mm = $("#mmore"), find = k => k[0] === "#" ? $(k) : k.startsWith("tab:") ? $(`[data-tab="${k.slice(4)}"]`, more) || more.querySelector(`[data-tab="${k.slice(4)}"]`) : bar.querySelector(`[data-tool="${k}"]`);
@@ -1812,6 +1820,50 @@ body.xwrite #tools .tcat:is([data-cat=class],[data-cat=screen]),body.xwrite #too
     /* ปุ่มที่ส่วนอื่นของแอปเพิ่มเข้ามาและยังไม่มีหมวด ต้องไม่หายไป */
     const rest = [...bar.querySelectorAll("button"), ...more.querySelectorAll("button")].filter(b => !used.has(b) && !["mmore", "prev", "next", "tnew", "tshare"].includes(b.id));
     cats[cats.length - 1].items.push(...rest);
+    /* ---- ปรับแถบเครื่องมือ: ซ่อน/แสดง เรียงลำดับปุ่มและหมวด คืนค่าเริ่มต้น (จำไว้ในเครื่อง) ---- */
+    const custom = el("button", { id: "tcustom", type: "button", title: "ปรับแถบเครื่องมือ" });
+    custom.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>ปรับแถบเครื่องมือ</span>';
+    custom.setAttribute("aria-label", "ปรับแถบเครื่องมือ"); cats[cats.length - 1].items.push(custom);
+    const FIXED = ["move", "#tcustom"], keyOf = b => b.dataset.tool || (b.id ? "#" + b.id : "tab:" + b.dataset.tab);
+    const defaults = cats.map(c => ({ c, items: [...c.items] }));
+    const read = () => { try { const v = JSON.parse(localStorage.getItem("xstage-toolbar")) || {}; return { hide: v.hide || [], cat: v.cat || [], order: v.order || {} } } catch (e) { return { hide: [], cat: [], order: {} } } };
+    let prefs = read();
+    /* ของที่ยังไม่อยู่ในลำดับที่จำไว้ (ปุ่มใหม่ในรุ่นหลัง) ต่อท้ายตามลำดับเดิม */
+    const ranked = (list, order, key) => [...list].sort((a, b) => (order.indexOf(key(a)) + 1 || 999) - (order.indexOf(key(b)) + 1 || 999));
+    const apply = () => {
+      cats.splice(0, cats.length, ...ranked(defaults, prefs.cat, d => d.c.id).map(d => d.c));
+      for (const d of defaults) {
+        d.c.items = ranked(d.items, prefs.order[d.c.id] || [], keyOf);
+        for (const b of d.items) b.toggleAttribute("data-off", prefs.hide.includes(keyOf(b)) && !FIXED.includes(keyOf(b)));
+      }
+      wrap.append(...cats.map(c => c.box));
+    };
+    const keep = () => { try { localStorage.setItem("xstage-toolbar", JSON.stringify(prefs)) } catch (e) { } apply(); lay() };
+    const dlg = el("dialog", { id: "tbdlg", className: "hasx" }), body = el("div", { className: "tbbody" });
+    const swap = (list, i, d) => { const out = [...list];[out[i], out[i + d]] = [out[i + d], out[i]]; return out };
+    const arrow = (glyph, label, off, run) => { const b = el("button", { type: "button", className: "tbmove", textContent: glyph, disabled: off, onclick: run }); b.setAttribute("aria-label", label); return b };
+    const draw = () => {
+      const top = body.scrollTop;
+      body.replaceChildren(...cats.map((c, ci) => el("section", {},
+        el("div", { className: "tbrow tbhead" }, el("b", { textContent: c.label }),
+          arrow("▲", "เลื่อนหมวดขึ้น", !ci, () => { prefs.cat = swap(cats.map(x => x.id), ci, -1); keep(); draw() }),
+          arrow("▼", "เลื่อนหมวดลง", ci === cats.length - 1, () => { prefs.cat = swap(cats.map(x => x.id), ci, 1); keep(); draw() })),
+        ...c.items.map((b, i) => {
+          if (b.hidden) return "";
+          const key = keyOf(b), box = el("input", { type: "checkbox", checked: !b.hasAttribute("data-off"), disabled: FIXED.includes(key) });
+          box.onchange = () => { prefs.hide = prefs.hide.filter(k => k !== key); if (!box.checked) prefs.hide.push(key); keep() };
+          const icon = b.querySelector("svg")?.cloneNode(true) || "";
+          const row = el("div", { className: "tbrow" }, el("label", {}, box, icon, el("span", { textContent: b.title || b.textContent.trim() })),
+            arrow("▲", "เลื่อนขึ้น", !i, () => { prefs.order[c.id] = swap(c.items.map(keyOf), i, -1); keep(); draw() }),
+            arrow("▼", "เลื่อนลง", i === c.items.length - 1, () => { prefs.order[c.id] = swap(c.items.map(keyOf), i, 1); keep(); draw() }));
+          row.dataset.key = key; return row;
+        }))));
+      body.scrollTop = top;
+    };
+    const reset = el("button", { type: "button", className: "tbreset", textContent: "คืนค่าเริ่มต้น", onclick: () => { prefs = { hide: [], cat: [], order: {} }; keep(); draw() } });
+    dlg.append(el("button", { type: "button", className: "dx", textContent: "✕", title: "ปิด", onclick: () => dlg.close() }), el("h3", { textContent: "ปรับแถบเครื่องมือ" }), body, reset);
+    document.body.append(dlg);
+    custom.onclick = () => { more.hidden = true; draw(); dlg.showModal() };
     const pages_ = el("div", { className: "tpages" }, $("#prev"), $("#pno"), $("#next")), nav = el("div", { className: "tnav" }, pages_, $("#tshare").parentNode);
     /* บนแถบแสดงเฉพาะไอคอน ชื่อปุ่มยังเห็นใน “…” */
     for (const c of cats) for (const b of c.items) {
@@ -1821,22 +1873,37 @@ body.xwrite #tools .tcat:is([data-cat=class],[data-cat=screen]),body.xwrite #too
     }
     bar.replaceChildren(wrap, mm, nav); more.replaceChildren();
     const shown = n => getComputedStyle(n).display !== "none";
-    const size = c => { const n = c.items.filter(x => x.parentNode === c.grid && shown(x)).length; c.box.hidden = !n; c.box.style.setProperty("--n", Math.max(1, Math.ceil(n / 2))) };
-    function lay() {
+    const size = c => { const n = c.items.filter(x => x.parentNode === c.grid && shown(x)).length; c.box.hidden = !n; c.box.style.setProperty("--n", Math.max(1, bar.classList.contains("one") ? n : Math.ceil(n / 2))) };
+    /* พอดีจอ: แถวเดียว / ล้นไม่เกิน SPILL ปุ่ม: แถวเดียวแล้วเก็บท้ายไว้ใน “…” / ล้นมาก: หมวดละ 2 แถว */
+    const SPILL = 6;
+    const over = () => wrap.scrollWidth > wrap.clientWidth + 1;
+    const arrange = single => {
+      bar.classList.toggle("one", single);
       for (const c of cats) c.grid.append(...c.items);
       more.replaceChildren(); mm.hidden = true; cats.forEach(size);
-      if (!wrap.clientWidth || document.body.classList.contains("xwrite")) return;
-      const over = () => wrap.scrollWidth > wrap.clientWidth + 1;
-      if (!over()) return;
-      mm.hidden = false;
+    };
+    const spill = single => {
       for (let i = cats.length - 1; i >= 0 && over(); i--) {
         const c = cats[i]; let sec = null;
         while (over()) {
           const v = c.items.filter(x => x.parentNode === c.grid && shown(x)); if (!v.length) break;
           if (!sec) { sec = el("div", { className: "msec" }, el("h5", { textContent: c.label }), el("div")); more.prepend(sec) }
-          sec.lastChild.prepend(...v.slice(v.length % 2 ? -1 : -2)); size(c);
+          sec.lastChild.prepend(...v.slice(single || v.length % 2 ? -1 : -2)); size(c);
         }
       }
+    };
+    function lay() {
+      arrange(true);
+      if (!wrap.clientWidth || !over()) return;
+      /* ขณะเขียนทับเอกสาร แถบเลื่อนแนวนอนได้ จึงไม่ใช้ “…” */
+      const writing = document.body.classList.contains("xwrite");
+      if (!writing) {
+        mm.hidden = false;
+        if (wrap.scrollWidth - wrap.clientWidth <= SPILL * 41) return spill(true);
+      }
+      arrange(false);
+      if (writing || !over()) return;
+      mm.hidden = false; spill(false);
     }
     let width = -1, mode = "";
     new ResizeObserver(() => { if (bar.clientWidth !== width) { width = bar.clientWidth; lay() } }).observe(bar);
@@ -1844,7 +1911,7 @@ body.xwrite #tools .tcat:is([data-cat=class],[data-cat=screen]),body.xwrite #too
     new MutationObserver(() => { const now = state(); if (now !== mode) { mode = now; lay() } }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
     const watch = new MutationObserver(lay);
     for (const c of cats) for (const n of c.items) watch.observe(n, { attributes: true, attributeFilter: ["hidden"] });
-    lay();
+    apply(); lay();
   }
   document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", build) : build();
 })();

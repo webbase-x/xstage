@@ -2,17 +2,17 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<script src="i18n.js?v=3.150.0"></script>
+<script src="i18n.js?v=3.151.0"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Notes">
-<title>X-Stage Notes</title>
-<meta name="description" content="X-Stage Notes — สมุดโน้ตดิจิทัลสำหรับทุกไอเดีย จด เขียน วาด บันทึกเสียง และจัดการเอกสาร รูปภาพ วิดีโอ พร้อมลิงก์เว็บในที่เดียว">
+<title>X-Stage Notes+</title>
+<meta name="description" content="X-Stage Notes+ — สมุดโน้ตดิจิทัลสำหรับทุกไอเดีย จด เขียน วาด บันทึกเสียง และจัดการเอกสาร รูปภาพ วิดีโอ พร้อมลิงก์เว็บในที่เดียว">
 <meta name="theme-color" content="#0c4a6e">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="th_TH">
-<meta property="og:title" content="X-Stage Notes — จดทุกไอเดีย สร้างทุกความเป็นไปได้">
-<meta property="og:description" content="X-Stage Notes — สมุดโน้ตดิจิทัลสำหรับทุกไอเดีย จด เขียน วาด บันทึกเสียง และจัดการเอกสาร รูปภาพ วิดีโอ พร้อมลิงก์เว็บในที่เดียว">
+<meta property="og:title" content="X-Stage Notes+ — จดทุกไอเดีย สร้างทุกความเป็นไปได้">
+<meta property="og:description" content="X-Stage Notes+ — สมุดโน้ตดิจิทัลสำหรับทุกไอเดีย จด เขียน วาด บันทึกเสียง และจัดการเอกสาร รูปภาพ วิดีโอ พร้อมลิงก์เว็บในที่เดียว">
 <meta property="og:url" content="https://webbase-x.github.io/xstage/notes/">
 <meta property="og:image" content="https://webbase-x.github.io/xstage/notes/share.jpg?v=2">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20512%20512%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22nbg%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%230284c7%22/%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%230369a1%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%23082f49%22/%3E%3C/linearGradient%3E%3ClinearGradient%20id=%22nam%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%220%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23ffc93c%22/%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%23ffb020%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%23f5890f%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width=%22512%22%20height=%22512%22%20rx=%22116%22%20fill=%22url%28%23nbg%29%22/%3E%3Cg%20fill=%22%23fff%22%3E%3Crect%20x=%22104%22%20y=%22104%22%20width=%2280%22%20height=%22304%22%20rx=%2240%22/%3E%3Crect%20x=%22328%22%20y=%22104%22%20width=%2280%22%20height=%22304%22%20rx=%2240%22%20opacity=%22.94%22/%3E%3C/g%3E%3Cg%20transform=%22translate%28144%20144%29%20rotate%28-45%29%22%3E%3Cpath%20d=%22M-40%200a40%2040%200%200%201%2080%200V274L0%20344-40%20274Z%22%20fill=%22url%28%23nam%29%22%20stroke=%22%23082f49%22%20stroke-opacity=%22.22%22%20stroke-width=%2210%22%20paint-order=%22stroke%22/%3E%3Cpath%20d=%22M-40%20274H40L0%20344Z%22%20fill=%22%23ffe3b3%22/%3E%3Cpath%20d=%22M-16%20316H16L0%20344Z%22%20fill=%22%23082f49%22/%3E%3Cpath%20d=%22M-40%2034H40v18H-40Z%22%20fill=%22%23fff%22%20opacity=%22.8%22/%3E%3C/g%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="icon-180.png?v=4">
 <link rel="manifest" href="manifest.webmanifest">
-<script src="theme.js?v=3.150.0"></script>
-<script src="save.js?v=3.150.0"></script>
-<script src="icons.js?v=3.150.0"></script>
+<script src="theme.js?v=3.151.0"></script>
+<script src="save.js?v=3.151.0"></script>
+<script src="icons.js?v=3.151.0"></script>
 <style>
 :root{--ink:#17213a;--mute:#56627d;--field:#7a86a3;--bg:#f8fafc;--card:#fff;--line:#e3e8f2;--brand:#0369a1;--brand2:#075985;--soft:#e8f5fd;--gold:#ffb020;--navy:#0c4a6e;--r:12px}
 *{box-sizing:border-box}
@@ -701,11 +701,46 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
 #insdlg .inspos svg,#insdlg .inswhat svg{width:28px;height:28px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #insdlg .inswhat svg{width:34px;height:34px;color:var(--brand)}
 #insdlg .row{justify-content:flex-end;flex-wrap:wrap;margin-top:14px}#insdlg [hidden]{display:none}
+
+/* ---------- หน้าหลัก: แถบค้นหา/บัญชีมุมขวาบน ชื่อหมวดตัวใหญ่ แถวกรอง + สร้าง + มุมมอง ---------- */
+#lib #lmain header{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:4px;padding:12px 26px 2px}
+#lib .ltop{display:flex;align-items:center;gap:10px;min-height:52px}
+#lib .lpill{margin-left:auto;min-width:0;display:flex;align-items:center;gap:6px;padding:4px 6px;border:1px solid var(--line);border-radius:999px;background:var(--card);box-shadow:0 4px 16px #17213a14}
+#lib #lsearch,#lib #lclose{background:transparent;box-shadow:none;width:42px;min-width:42px;height:40px;min-height:40px;padding:0;margin:0;justify-content:center;flex:none}
+#lib #lacct{margin:0;flex:none}
+#lib #lsearch{display:none;border:0}
+#lib #lfind{order:0;width:220px;min-height:38px;margin:0;border:0;border-radius:999px;background:var(--bg)}
+#lib #lmain header h1{flex:none;margin:0;font-size:2.1rem;line-height:1.35}
+#lib .lbar{display:flex;align-items:center;gap:8px;min-height:50px}
+#lib #lfilter{margin:0 auto 0 0;gap:10px;padding:0 8px 0 2px;border:0;background:transparent;box-shadow:none;font-weight:600;color:var(--ink)}
+#lib #lfilter[hidden]{display:none}
+#lib #lmode{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;margin:0;justify-content:center}
+#filtermenu{position:fixed;z-index:50;width:220px;max-height:calc(100dvh - 120px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 60px #17213a55;padding:8px;display:flex;flex-direction:column}
+#filtermenu[hidden]{display:none}#filtermenu button{justify-content:flex-start;border:0;min-height:42px}#filtermenu button::before{content:"";width:1.1em}#filtermenu button[aria-checked="true"]::before{content:"✓"}
+@media(max-width:700px){#lib #lmain header{padding:6px 14px 0;gap:0}#lib #lsearch{display:inline-flex}#lib .ltop #lfind{display:none}
+#lib .ltop.finding .lpill{flex:1}#lib .ltop.finding #lfind{display:block;flex:1;width:auto;min-width:0}
+#lib #lmain header h1{font-size:1.9rem}}
+@media(max-width:600px){#lib #lgrid{--cw:min(146px,calc((100vw - 40px)/2))}}
+#lib #lgrid:not(.list){gap:30px 10px;padding:14px 12px 40px}
+#lib #lgrid:not(.list) .card:is([data-fid],[data-folder],.lcard){display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:start}
+#lib #lgrid:not(.list) .card:is([data-fid],[data-folder],.lcard)>.cover{grid-area:1/1;margin-bottom:6px}
+#lib #lgrid:not(.list) .card[data-folder]>.cover.folder{height:calc(var(--cw)*.86);margin:calc(var(--cw)*.24) 0 calc(var(--cw)*.23)}
+#lib #lgrid:not(.list) .card:is([data-fid],[data-folder],.lcard)>.cinfo{grid-area:2/1;justify-self:stretch}
+#lib #lgrid:not(.list) .card>.cstar{grid-area:1/1;position:static;align-self:start;justify-self:end;margin:4px 4px 0 0;translate:none;z-index:2}
+#lib #lgrid:not(.list) .card[data-folder]>.cstar{margin-top:calc(var(--cw)*.42)}
+#lib #lgrid:not(.list) .card.picked::after{right:auto;left:6px}
+#lib #lgrid .card>.cover.xcov{position:relative}
+#lib #lgrid:not(.list) .card:has(>.cover:is(.word,.xcov))>.cstar{margin-top:28px}
+#lib #lgrid .cline{display:flex;align-items:center;justify-content:center;gap:2px;min-width:0;max-width:100%}
+#lib #lgrid.list .cline{justify-content:flex-start}
+#lib #lgrid .card .cline .cname{flex:0 1 auto;width:auto;min-width:0}
+#lib #lgrid .card .cline .iname{flex:1;min-width:0}
+#lib #lgrid .card .cline .cmore{position:static;flex:none;width:30px;min-width:30px;height:30px;min-height:30px;padding:0;margin:0;border:0;background:transparent;box-shadow:none;text-shadow:none;color:var(--mute);font-size:1.05rem;font-weight:800;line-height:1;justify-content:center;translate:none}
 </style>
 </head>
 <body>
 <header id="top">
-  <span class="brand" role="img" aria-label="X-Stage Notes" title="X-Stage Notes"><i class="logo"></i></span>
+  <span class="brand" role="img" aria-label="X-Stage Notes+" title="X-Stage Notes+"><i class="logo"></i></span>
   <span id="nav"><button id="back" aria-label="ย้อนกลับ" title="ย้อนกลับ" disabled>←</button><button id="fwd" aria-label="ไปข้างหน้า" title="ไปข้างหน้า" disabled>→</button><button id="reload" aria-label="โหลดใหม่" title="โหลดใหม่" disabled>⟳</button></span><span class="address"><svg class="i uglobe" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><input type="text" id="url" placeholder="พิมพ์ชื่อเว็บ เช่น google หรือ www.youtube.com" aria-label="ลิงก์"><button id="pasteplay" type="button" title="วางจากคลิปบอร์ด (เป็นลิงก์จะเปิดทันที)" aria-label="วางจากคลิปบอร์ด"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6v3H9zM9 5H6v15h12V5h-3M9 12h6M9 16h6"/></svg></button><button id="star" title="เก็บเป็นรายการโปรด" aria-label="เก็บเป็นรายการโปรด">☆</button><button id="go" title="เปิดลิงก์" aria-label="เปิดลิงก์"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></span>
   <button id="openfile" class="primary" title="เปิดไฟล์" aria-label="เปิดไฟล์"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></button>
   <input type="file" id="pick" multiple hidden accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.html,.htm,image/*,video/*,audio/*,.mp3,.m4a,.wav,.aac,.ogg,.oga,.flac,.opus,.wma">
@@ -812,9 +847,10 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
 </div>
 <dialog id="bdlg" aria-label="แม่แบบกระดานความคิด"><header><b>แม่แบบกระดานความคิด</b><button type="button" id="boff">เอาแม่แบบหน้านี้ออก</button><button type="button" id="bclose" aria-label="ปิด" title="ปิด">✕</button></header><p>หน้าที่มีลายมือแล้ว แม่แบบจะไปอยู่หน้าใหม่ถัดไป</p><div id="bcards"></div></dialog>
 <div id="lib" hidden role="dialog" aria-label="คลังเอกสาร">
-  <aside id="lnav"><h2><i class="logo"></i><span class="bn"><small>X-Stage</small><span>Notes<em id="lver"></em></span></span></h2><p class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</p><button data-view="fav"><svg class="xi" data-icon="bookmark" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg> <span>รายการโปรด</span></button><button data-view="docs" class="on"><svg class="xi" data-icon="folder" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h5l2 2.5h7a2 2 0 012 2V17a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg> <span>เอกสาร</span></button><button data-view="present"><svg class="xi" data-icon="present" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18M5 4v11h14V4M12 15v3M8 21l4-3 4 3M10 7.500l4 2.500-4 2.500z"/></svg> <span>สื่อนำเสนอ</span></button><button data-view="image"><svg class="xi" data-icon="image" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01"/></svg> <span>รูปภาพ</span></button><button data-view="audio"><svg class="xi" data-icon="music" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 2.6 0 11-6 0 3 2.6 0 016 0zM20 16a3 2.6 0 11-6 0 3 2.6 0 016 0z"/></svg> <span>เสียง/เพลง</span></button><button data-view="video"><svg class="xi" data-icon="film" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4"/></svg> <span>วิดีโอ</span></button><button data-view="web"><svg class="xi" data-icon="globe" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg> <span>ลิงก์เว็บ</span></button><button id="mdisplay" type="button"><svg class="xi" data-icon="palette" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18c1.700 0 2-1 1.500-2s0-2.500 1.500-2.500h2.500c2 0 3.500-1.500 3.500-4C21 7 17 3 12 3zM7.500 12h.01M9.500 7.500h.01M14.500 7.500h.01"/></svg> <span>การแสดงผล</span></button><button id="mtrash" type="button" data-view="trash"><svg class="xi" data-icon="trash" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg> <span>ถังขยะ</span></button><button id="minstall" type="button" hidden><svg class="xi" data-icon="download" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 11l5 5 5-5M5 21h14"/></svg> <span>ติดตั้งแอป</span></button><button id="mabout" type="button"><svg class="xi" data-icon="info" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.500h.01"/></svg> <span>เกี่ยวกับ</span></button><div class="langsw innav" data-noi18n role="group" aria-label="ภาษา / Language"><span aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 3.8 5.5 3.8 9S14.600 18.5 12 21c-2.600-2.5-3.8-5.500-3.8-9S9.400 5.500 12 3"/></svg></span><button type="button" data-lang="th" title="ภาษาไทย">ไทย</button><button type="button" data-lang="en" title="English">EN</button></div></aside>
-  <section id="lmain"><button type="button" id="gbar" hidden>☁ แตะเพื่อซิงก์ข้อมูลต่อ</button><header><button id="lside" type="button" aria-label="เปิด/ปิดแถบซ้าย" title="เปิด/ปิดแถบซ้าย" aria-expanded="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14"/></svg></button><button id="lback" type="button" hidden>‹ กลับ</button><h1 id="ltitle">เอกสาร</h1><input type="search" id="lfind" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ"><button id="lnew" type="button" class="primary" aria-haspopup="true" title="สร้างใหม่หรือนำเข้า" aria-label="สร้างใหม่หรือนำเข้า">＋</button><button id="lsel" type="button" title="เลือกรายการ" aria-label="เลือกรายการ" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/></svg></button><button id="lmode" type="button" title="เลือกรายการ มุมมอง และการเรียงลำดับ" aria-label="เลือกรายการ มุมมอง และการเรียงลำดับ" aria-haspopup="true">☰</button><button id="lcloud" type="button" title="สถานะข้อมูลและการสำรอง" aria-label="สถานะข้อมูลและการสำรอง"><svg class="xi" data-icon="cloud" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4.500 4.500 0 01-.500-9 6 6 0 0111.500 1.500 3.800 3.800 0 01-.500 7.500z"/></svg></button><button id="lclose" type="button" aria-label="ไปที่สมุดโน้ต" title="ไปที่สมุดโน้ต"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5zM14.5 6l3.5 3.5M13 20h7"/></svg></button><button id="lacct" type="button"></button></header><div id="selact" hidden><span id="selcount"></span><button type="button" data-act="all">เลือกทั้งหมด</button><button type="button" data-act="star">ติดดาว</button><button type="button" data-act="merge">รวม</button><button type="button" data-act="move">ย้าย</button><button type="button" data-act="del">ลบ</button><button type="button" data-act="done" class="primary">เสร็จ</button></div><div id="trashbar" hidden><p><small>รายการอยู่ในเครื่องนี้จนกว่าจะลบถาวร และไม่รวมในไฟล์สำรอง</small></p><button type="button" id="trashall" class="primary">กู้คืนทั้งหมด</button><button type="button" id="trashempty" class="erase">ล้างถังขยะ</button></div><div id="lgrid"></div></section>
+  <aside id="lnav"><h2><i class="logo"></i><span class="bn"><small>X-Stage</small><span>Notes+<em id="lver"></em></span></span></h2><p class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</p><button data-view="fav"><svg class="xi" data-icon="bookmark" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg> <span>รายการโปรด</span></button><button data-view="docs" class="on"><svg class="xi" data-icon="folder" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h5l2 2.5h7a2 2 0 012 2V17a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg> <span>เอกสาร</span></button><button data-view="present"><svg class="xi" data-icon="present" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18M5 4v11h14V4M12 15v3M8 21l4-3 4 3M10 7.500l4 2.500-4 2.500z"/></svg> <span>สื่อนำเสนอ</span></button><button data-view="image"><svg class="xi" data-icon="image" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01"/></svg> <span>รูปภาพ</span></button><button data-view="audio"><svg class="xi" data-icon="music" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 2.6 0 11-6 0 3 2.6 0 016 0zM20 16a3 2.6 0 11-6 0 3 2.6 0 016 0z"/></svg> <span>เสียง/เพลง</span></button><button data-view="video"><svg class="xi" data-icon="film" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4"/></svg> <span>วิดีโอ</span></button><button data-view="web"><svg class="xi" data-icon="globe" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg> <span>ลิงก์เว็บ</span></button><button id="mdisplay" type="button"><svg class="xi" data-icon="palette" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18c1.700 0 2-1 1.500-2s0-2.500 1.500-2.500h2.500c2 0 3.500-1.500 3.500-4C21 7 17 3 12 3zM7.500 12h.01M9.500 7.500h.01M14.500 7.500h.01"/></svg> <span>การแสดงผล</span></button><button id="mtrash" type="button" data-view="trash"><svg class="xi" data-icon="trash" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg> <span>ถังขยะ</span></button><button id="minstall" type="button" hidden><svg class="xi" data-icon="download" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 11l5 5 5-5M5 21h14"/></svg> <span>ติดตั้งแอป</span></button><button id="mabout" type="button"><svg class="xi" data-icon="info" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.500h.01"/></svg> <span>เกี่ยวกับ</span></button><div class="langsw innav" data-noi18n role="group" aria-label="ภาษา / Language"><span aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 3.8 5.5 3.8 9S14.600 18.5 12 21c-2.600-2.5-3.8-5.500-3.8-9S9.400 5.500 12 3"/></svg></span><button type="button" data-lang="th" title="ภาษาไทย">ไทย</button><button type="button" data-lang="en" title="English">EN</button></div></aside>
+  <section id="lmain"><button type="button" id="gbar" hidden>☁ แตะเพื่อซิงก์ข้อมูลต่อ</button><header><div class="ltop"><button id="lside" type="button" aria-label="เปิด/ปิดแถบซ้าย" title="เปิด/ปิดแถบซ้าย" aria-expanded="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14"/></svg></button><button id="lback" type="button" hidden>‹ กลับ</button><div class="lpill"><input type="search" id="lfind" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ"><button id="lsearch" type="button" title="ค้นหาชื่อ" aria-label="ค้นหาชื่อ" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg></button><button id="lclose" type="button" aria-label="ไปที่สมุดโน้ต" title="ไปที่สมุดโน้ต"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5zM14.5 6l3.5 3.5M13 20h7"/></svg></button><button id="lacct" type="button"></button></div></div><h1 id="ltitle">เอกสาร</h1><div class="lbar"><button id="lfilter" type="button" title="กรองตามประเภท" aria-haspopup="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span id="lfname">ทั้งหมด</span></button><button id="lnew" type="button" class="primary" aria-haspopup="true" title="สร้างใหม่หรือนำเข้า" aria-label="สร้างใหม่หรือนำเข้า">＋</button><button id="lsel" type="button" title="เลือกรายการ" aria-label="เลือกรายการ" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/></svg></button><button id="lmode" type="button" title="เลือกรายการ มุมมอง และการเรียงลำดับ" aria-label="เลือกรายการ มุมมอง และการเรียงลำดับ" aria-haspopup="true">☰</button><button id="lcloud" type="button" title="สถานะข้อมูลและการสำรอง" aria-label="สถานะข้อมูลและการสำรอง"><svg class="xi" data-icon="cloud" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4.500 4.500 0 01-.500-9 6 6 0 0111.500 1.500 3.800 3.800 0 01-.500 7.500z"/></svg></button></div></header><div id="selact" hidden><span id="selcount"></span><button type="button" data-act="all">เลือกทั้งหมด</button><button type="button" data-act="star">ติดดาว</button><button type="button" data-act="merge">รวม</button><button type="button" data-act="move">ย้าย</button><button type="button" data-act="del">ลบ</button><button type="button" data-act="done" class="primary">เสร็จ</button></div><div id="trashbar" hidden><p><small>รายการอยู่ในเครื่องนี้จนกว่าจะลบถาวร และไม่รวมในไฟล์สำรอง</small></p><button type="button" id="trashall" class="primary">กู้คืนทั้งหมด</button><button type="button" id="trashempty" class="erase">ล้างถังขยะ</button></div><div id="lgrid"></div></section>
   <input type="file" id="lcam" hidden accept="image/*" capture="environment"><input type="file" id="limg" hidden multiple accept="image/*">
+  <div id="filtermenu" hidden role="menu"></div>
   <div id="viewmenu" hidden role="menu"><button type="button" data-v="pick">◉ เลือกรายการ</button><hr><button type="button" data-v="grid">▦ แบบตาราง</button><button type="button" data-v="list">☰ รายการ</button><hr><button type="button" data-s="manual">จัดเรียงเอง</button><button type="button" data-s="c">วันที่สร้าง</button><button type="button" data-s="t">แก้ไขล่าสุด</button><button type="button" data-s="name">ชื่อ</button><button type="button" data-s="kind">ประเภท</button><hr id="siteManageLine"><button id="siteManage" type="button" aria-haspopup="dialog">บัญชีและวิธีเปิดเว็บ</button></div>
   <div id="newmenu" hidden role="menu"><div class="n3"><button type="button" data-new="note"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 3v18"/></svg><span>สมุด<br>บันทึก</span></button><button type="button" data-new="text"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 7h3"/></svg><span>เอกสาร<br>ข้อความ</span></button><button type="button" data-new="sheet"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 9h16M4 14h16M10 4v16"/></svg><span>ตาราง<br>คำนวณ</span></button></div><div class="n2"><button type="button" data-new="import"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>นำเข้า</span></button><button type="button" data-new="audio"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span>บันทึกเสียง</span></button></div><div class="nl"><button type="button" data-new="link"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span>ลิงก์เว็บ</span></button><button type="button" data-new="quick"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L16 5l3 3L9 18zM12 20h8"/></svg><span>จดด่วน</span></button><button type="button" data-new="camera"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>ถ่ายรูป / สแกนใบงาน</span></button><button type="button" data-new="image"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5L5 20"/></svg><span>รูปภาพ</span></button><button type="button" data-new="cards"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M4 16V5a1 1 0 011-1h11"/></svg><span>สื่อการสอน</span></button><button type="button" data-new="folder"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z"/></svg><span>โฟลเดอร์</span></button></div></div>
   <input type="file" id="lpick" multiple hidden accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.html,.htm,image/*,video/*,audio/*,.mp3,.m4a,.wav,.aac,.ogg,.oga,.flac,.opus,.wma">
@@ -909,11 +945,11 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
   <fieldset><legend>ฟอนต์ของเมนู</legend><label><input type="radio" name="font" value="app"><span>IBM Plex Sans Thai และ Inter</span></label><label><input type="radio" name="font" value="system"><span>ฟอนต์เดิมของเครื่อง</span></label></fieldset>
   <p><small>มีผลเฉพาะหน้าตาของแอป กระดาษ เอกสาร และสีปากกาไม่เปลี่ยน</small></p></dialog>
 <dialog id="about"><form method="dialog">
-  <div id="alogo"></div><h3>X-Stage Notes</h3><small class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</small><p>รุ่น 3.150.0</p><small id="offline" hidden>✓ พร้อมใช้งานแบบออฟไลน์</small>
+  <div id="alogo"></div><h3>X-Stage Notes+</h3><small class="slogan">จดทุกไอเดีย สร้างทุกความเป็นไปได้</small><p>รุ่น 3.151.0</p><small id="offline" hidden>✓ พร้อมใช้งานแบบออฟไลน์</small>
   <p><b>พัฒนาโดย นายไพรัช อินควรชุม</b><br>โรงเรียนเทศบาล 1 ถนนนครนอก สงขลา</p>
   <p id="updmsg" class="mute" role="status" hidden></p>
   <div class="row"><button type="button" id="ainstall" hidden>ติดตั้งเป็นแอป</button><button type="button" id="upd" hidden>ตรวจหาอัปเดต</button><button type="button" id="fixcache" hidden>ซ่อมไฟล์แอป</button><button class="primary">ปิด</button></div></form></dialog>
-<dialog id="instdlg" aria-labelledby="insth"><form method="dialog"><h3 id="insth">ติดตั้ง X-Stage Notes เป็นแอป</h3>
+<dialog id="instdlg" aria-labelledby="insth"><form method="dialog"><h3 id="insth">ติดตั้ง X-Stage Notes+ เป็นแอป</h3>
   <p id="instintro" class="mute"></p><ol id="inststeps"></ol>
   <p class="mute">แอปที่ติดตั้งจะมีไอคอน Notes บนเครื่อง เปิดเต็มจอ และใช้งานแบบออฟไลน์ได้</p>
   <div class="row"><button class="primary">ปิด</button></div></form></dialog>
@@ -929,7 +965,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="
   <div class="row"><button id="pok" class="primary">ตกลง</button><button id="pno0">ปิด</button></div>
 </dialog>
 <script src="web-links.js?v=3.96.0"></script>
-<script src="draw.js?v=3.150.0"></script>
+<script src="draw.js?v=3.151.0"></script>
 <script>
 "use strict";
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -2294,10 +2330,10 @@ function libOpen(x){if(x.kind)return openEntry(x);if(isWord(x))return wordOpen(x
 const starred=x=>N.fav.some(y=>y.fid===x.fid);
 const libraryDate=new Intl.DateTimeFormat("th-TH-u-ca-buddhist",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
 const validTime=t=>Number.isFinite(t)&&t>0&&t<=8640000000000000?t:0;
-function cardInfo(name,t,c,rename){
+function cardInfo(name,t,c,rename,more){
   const stamp=validTime(t)||validTime(c),date=stamp?libraryDate.format(stamp):"—";
   const label=stamp?"แก้ไขล่าสุด "+date:"ไม่มีข้อมูลวันที่";
-  return el("span",{className:"cinfo"},el("span",{className:"cname",textContent:name,...(rename&&!chosen?{title:"แตะเพื่อแก้ชื่อ",onclick:e=>{e.stopPropagation();rename(e.currentTarget)}}:{})}),
+  return el("span",{className:"cinfo"},el("span",{className:"cline"},el("span",{className:"cname",textContent:name,...(rename&&!chosen?{title:"แตะเพื่อแก้ชื่อ",onclick:e=>{e.stopPropagation();rename(e.currentTarget)}}:{})}),more||""),
     el("small",{textContent:date,ariaLabel:label,title:label+(validTime(c)?"\nสร้างเมื่อ "+libraryDate.format(c):"")}))
 }
 function starButton(name,on,onclick){
@@ -2325,8 +2361,8 @@ function card(x){lateCover(x);const star=starred(x);
   if(x.kind==="text"||isWord(x)){c.className="cover word";c.replaceChildren(el("span",{className:"wprev",textContent:(x.text||x.name).slice(0,260)}),el("span",{className:"wtag",textContent:"DOCX"}))}
   const box=el("div",{className:chosen&&chosen.has(x.fid)?"card picked":"card"},c,
     starButton(x.name,star,()=>setStar("",[x],!star)),
-    el("button",{type:"button",className:"cmore",textContent:"⋯",title:"จัดการ",ariaLabel:"จัดการ "+x.name,onclick:()=>libManage(x)}),
-    cardInfo(x.name,x.t,x.c,n=>renameDoc(x,n)));
+    cardInfo(x.name,x.t,x.c,n=>renameDoc(x,n),
+      el("button",{type:"button",className:"cmore",textContent:"⋯",title:"จัดการ",ariaLabel:"จัดการ "+x.name,onclick:e=>{e.stopPropagation();libManage(x)}})));
   box.dataset.fid=x.fid;return box}
 function renameDoc(x,n){const set=t=>{x.name=t;x.t=Date.now();navKeep();libRender()};n?inlineName(n,set,x.name):askText(t=>set(t.slice(0,100)),x.name)}
 function renameFolder(g,n){const parents=folderParents();if(!parents.has(g)||n===g)return;if(parents.has(n)){alert("มีโฟลเดอร์ชื่อนี้แล้ว กรุณาใช้ชื่ออื่น");return libRender()}
@@ -2565,8 +2601,8 @@ function folderCard({name:g,files,children,t,c}){
     folder=g;$("#lfind").value="";libRender();$("#lgrid").scrollTop=0
   }},folderArt(folderColor(g),files,count));
   const box=el("div",{className:"card"},open,starButton("โฟลเดอร์ "+g,on,()=>setStar(g,[],!on)),
-    el("button",{type:"button",className:"cmore",textContent:"⋯",title:"จัดการโฟลเดอร์",ariaLabel:"จัดการโฟลเดอร์ "+g,onclick:()=>editFolder(g)}),
-    cardInfo(g,t,c,n=>inlineName(n,v=>renameFolder(g,v),g,40)));
+    cardInfo(g,t,c,n=>inlineName(n,v=>renameFolder(g,v),g,40),
+      el("button",{type:"button",className:"cmore",textContent:"⋯",title:"จัดการโฟลเดอร์",ariaLabel:"จัดการโฟลเดอร์ "+g,onclick:e=>{e.stopPropagation();editFolder(g)}})));
   box.dataset.folder=g;return box
 }
 /* จำลำดับแยกตามหน้า ไม่แก้เวลาของเอกสารเมื่อจัดตำแหน่ง */
@@ -2602,7 +2638,7 @@ function dragStart(){
   d.hint=el("div",{className:"dragHint",role:"status"});
   document.body.append(d.ghost,d.hint);
   for(const card of $$("#lgrid .card"))if(d.keys.has(cardKey(card)))card.classList.add("dragging");
-  d.sortable=!$("#lfind").value.trim()&&d.keys.size===$$("#lgrid .dragging").length;
+  d.sortable=!$("#lfind").value.trim()&&lfilter==="all"&&d.keys.size===$$("#lgrid .dragging").length;
   dragMove(d.x,d.y)
 }
 function dragTarget(d,x,y){
@@ -2816,8 +2852,8 @@ function shotImg(x){const own=String(x.th||"").startsWith("data:image/"),shot=ow
   im.onerror=()=>{noShot.add(list[at]);if(++at<list.length)im.src=list[at];else im.remove()};im.src=list[0];return im}
 function linkCard(x){const c=el("button",{type:"button",className:"cover link",ariaLabel:"เปิด "+x.text,onclick:()=>goTab(x.url,()=>intoTab(()=>go(x.url)))},XIcons.icon("globe")),im=shotImg(x);if(im)c.append(im);
   const box=el("div",{className:"card lcard"},c,starButton("ลิงก์ "+x.text,!!x.star,()=>starLink(x,!x.star)),
-    el("button",{type:"button",className:"cmore",textContent:"⋯",title:"จัดการลิงก์",ariaLabel:"จัดการ "+x.text,onclick:()=>linkManage(x)}),
-    cardInfo(x.text,x.t,x.c,n=>renameLink(x,n)));
+    cardInfo(x.text,x.t,x.c,n=>renameLink(x,n),
+      el("button",{type:"button",className:"cmore",textContent:"⋯",title:"จัดการลิงก์",ariaLabel:"จัดการ "+x.text,onclick:e=>{e.stopPropagation();linkManage(x)}})));
   box.dataset.link=x.url;return box}
 function renameLink(x,n){const set=t=>{x.text=t.slice(0,80);x.t=Date.now();navKeep();navRender();libRender()};n?inlineName(n,set,x.text,80):askText(set,x.text)}
 function linkManage(x){
@@ -2838,13 +2874,23 @@ function mediaFolders(type,mine,parents){const set=new Set(),add=g=>{for(let p=g
   for(const x of mine)if(x.g)add(x.g);return set}
 const mediaOnly=f=>{const m=folderMeta(f.name).media;return!!m&&!f.children&&f.files.every(x=>catOf(x)===m)};
 const mediaChoices=parents=>[...mediaFolders(view,(N.lib||[]).filter(x=>catOf(x)===view&&!isDraft(x)),parents)];
+/* ตัวกรอง "ทั้งหมด": ใช้ชั่วคราว เปลี่ยนหมวดแล้วกลับเป็นทั้งหมด จะได้ไม่เข้าใจว่าไฟล์หาย */
+let lfilter="all",lfview="";
+const FILTERS={all:"ทั้งหมด",folder:"โฟลเดอร์",note:"สมุดบันทึก",text:"เอกสารข้อความ",sheet:"ตารางคำนวณ",link:"ลิงก์เว็บ",file:"ไฟล์",other:"ไฟล์อื่น"};
+const filterKeys=()=>view==="web"?["all","folder","link"]:VIEWS[view]?["all","folder","file"]:["all","folder","note","text","sheet","other"];
+const typeOf=x=>x.kind==="note"||x.kind==="white"?"note":x.kind==="text"||isWord(x)?"text":x.kind==="sheet"||!x.kind&&/\.(xlsx|csv)$/i.test(x.name)?"sheet":"other";
 function libRender(){
   dragEnd();
   adoptGroups();const all=libSort((N.lib||[]).filter(x=>!hiddenSrc(x)&&!isDraft(x))),parents=folderParents(),grid=$("#lgrid"),q=$("#lfind").value.trim().toLowerCase(),match=t=>t.toLowerCase().includes(q);
   if(folder&&!folderNames().includes(folder)){folder="";favOrigin=""}
   const trash=view==="trash";if(trash){folder="";chosen=null}
   $$("#lnav [data-view]").forEach(b=>b.classList.toggle("on",b.dataset.view===view));$("#lback").hidden=!(view!=="fav"&&folder);
-  $("#trashbar").hidden=!trash;$("#lnew").hidden=$("#lmode").hidden=trash;
+  $("#trashbar").hidden=!trash;$("#lnew").hidden=$("#lmode").hidden=$("#lfilter").hidden=trash;
+  if(view!==lfview){lfview=view;lfilter="all";$("#filtermenu").hidden=true}
+  $("#lfname").textContent=FILTERS[lfilter];
+  if(!$("#lib").hidden)pmenu.hidden=true;
+  const typed_=lfilter!=="all"&&lfilter!=="folder",within=g=>{if(!folder)return true;for(let p=g||"",n=0;p&&n<30;p=parents.get(p),n++)if(p===folder)return true;return false},
+    here=x=>typed_?within(x.g):(x.g||"")===folder,noFiles=lfilter==="folder";
   if(trash){$("#newmenu").hidden=$("#viewmenu").hidden=$("#selact").hidden=$("#lsel").hidden=true;$("#ltitle").textContent="ถังขยะ";grid.classList.remove("picking");grid.classList.toggle("list",pref("xstage-lib-list","0")==="1");return trashDraw(q)}
   $("#lsel").hidden=view==="web"||!!chosen;$("#lsel").setAttribute("aria-pressed",String(!!chosen&&view!=="web"));$("#ltitle").textContent=view==="fav"?"รายการโปรด":view==="web"?folder||"ลิงก์เว็บ":VIEWS[view]?folder||VIEWS[view]:folder||"เอกสาร";let cards=[];
   const web=view==="web",fav=view==="fav",ordered=()=>{
@@ -2857,23 +2903,23 @@ function libRender(){
   if(web){
     const shown=new Set(webChoices(parents));
     const groups=folderEntries(links(),parents).filter(f=>shown.has(f.name)&&match(f.name)&&(q||(shown.has(f.parent)?f.parent:"")===folder));
-    cards=[...libSort(groups).map(folderCard),...links().filter(x=>match(x.text)&&(q||(x.g||"")===folder)).map(linkCard)];
+    cards=[...(typed_?[]:libSort(groups).map(folderCard)),...(noFiles?[]:links().filter(x=>match(x.text)&&(q||here(x))).map(linkCard))];
   }else if(VIEWS[view]){
     /* หมวดสื่อ: โฟลเดอร์ของสื่อชนิดนั้น (สำหรับเล่นต่อเนื่อง) ตามด้วยไฟล์ที่อยู่ชั้นนี้ */
     const mine=all.filter(x=>catOf(x)===view),shown=mediaFolders(view,mine,parents);
     const groups=folderEntries(mine,parents).filter(f=>shown.has(f.name)&&match(f.name)&&(q||(shown.has(f.parent)?f.parent:"")===folder));
-    cards=[...libSort(groups).map(folderCard),...mine.filter(x=>match(x.name)&&(q||(x.g||"")===folder)).map(card)];
+    cards=[...(typed_?[]:libSort(groups).map(folderCard)),...(noFiles?[]:mine.filter(x=>match(x.name)&&(q||here(x))).map(card))];
   }else{
     const typed=!fav&&!q&&!folder?typeFolders("docs",parents):null;
     const groups=folderEntries(all,parents).filter(f=>match(f.name)&&(fav?folderMeta(f.name).star:!(folderMeta(f.name).web&&!f.files.length)&&!mediaOnly(f)&&(q||f.parent===folder)&&(!typed||typed.has(f.name))));
     /* หน้าแรกของเอกสารไม่ปนรูป เสียง วิดีโอ ส่วนในโฟลเดอร์แสดงครบทุกชนิด */
-    const docs=all.filter(x=>match(x.name)&&(fav?starred(x):q?!catOf(x)||!!x.g:(x.g||"")===folder&&(!!folder||!catOf(x))));
-    cards=[...libSort(groups).map(folderCard),...docs.map(card),...(fav?links().filter(x=>x.star&&match(x.text)).map(linkCard):[])];
+    const docs=all.filter(x=>match(x.name)&&(fav?starred(x):q?!catOf(x)||!!x.g:typed_?within(x.g)&&(!!folder||!catOf(x)||!!x.g):(x.g||"")===folder&&(!!folder||!catOf(x))));
+    cards=[...(typed_?[]:libSort(groups).map(folderCard)),...(noFiles?[]:docs.filter(x=>!typed_||typeOf(x)===lfilter).map(card)),...(fav&&(lfilter==="all"||lfilter==="other")?links().filter(x=>x.star&&match(x.text)).map(linkCard):[])];
   }
   ordered();
   grid.classList.toggle("list",pref("xstage-lib-list","0")==="1");if(view==="web")chosen=null;grid.classList.toggle("picking",!!chosen);
   $("#selact").hidden=!chosen;if(chosen)$("#selcount").textContent="เลือก "+chosen.size+" รายการ";
-  grid.replaceChildren(...(cards.length?cards:[el("p",{textContent:q?"ไม่พบชื่อที่ค้นหา":view==="present"?"ยังไม่มีสื่อนำเสนอ กด ＋ แล้วเลือกสื่อการสอน":VIEWS[view]?"ยังไม่มี"+VIEWS[view]+" กด ＋ เพื่อนำเข้า":view==="docs"?"ยังไม่มีเอกสาร กด ＋ เพื่อสร้างหรือนำเข้า":view==="fav"?"ยังไม่มีรายการโปรด แตะ ☆ บนโฟลเดอร์หรือเอกสาร":"ยังไม่มีลิงก์ กด ＋ แล้ววางหรือพิมพ์ที่อยู่เว็บ ระบบจะเก็บเป็นการ์ดให้"})]))}
+  grid.replaceChildren(...(cards.length?cards:[el("p",{textContent:q?"ไม่พบชื่อที่ค้นหา":lfilter!=="all"?"ไม่มีรายการประเภทนี้":view==="present"?"ยังไม่มีสื่อนำเสนอ กด ＋ แล้วเลือกสื่อการสอน":VIEWS[view]?"ยังไม่มี"+VIEWS[view]+" กด ＋ เพื่อนำเข้า":view==="docs"?"ยังไม่มีเอกสาร กด ＋ เพื่อสร้างหรือนำเข้า":view==="fav"?"ยังไม่มีรายการโปรด แตะ ☆ บนโฟลเดอร์หรือเอกสาร":"ยังไม่มีลิงก์ กด ＋ แล้ววางหรือพิมพ์ที่อยู่เว็บ ระบบจะเก็บเป็นการ์ดให้"})]))}
 /* สร้างใหม่: สมุด กระดาน ข้อความ บัตรคำ เสียง รูป โฟลเดอร์ */
 const stampName=t=>t+" "+new Date().toLocaleString("th-TH",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
 /* ---------- หน้าว่างไม่บันทึก ----------
@@ -3257,8 +3303,8 @@ function wcase(mode){wfocus();const s=getSelection(),r=!s.isCollapsed&&s.getRang
 const caseMenu=()=>wmenuAt("case",[["sent","ตัวพิมพ์ใหญ่ต้นประโยค (Sentence case.)"],["low","ตัวพิมพ์เล็กทั้งหมด (lowercase)"],["up","ตัวพิมพ์ใหญ่ทั้งหมด (UPPERCASE)"],["cap","ตัวใหญ่ต้นคำ (Capitalize Each Word)"],["swap","สลับตัวพิมพ์ (tOGGLE cASE)"]].map(([m,t])=>({t,go:()=>wcase(m)})));
 const pasteMenu=()=>wmenuAt("pastemenu",["ตัวเลือกการวาง",{t:"วางโดยรักษารูปแบบ",go:wpaste},{t:"วางเฉพาะข้อความ",go:async()=>{wfocus();try{const t=await navigator.clipboard.readText();if(t)wcmd("insertText",t)}catch(e){walert("เบราว์เซอร์ไม่ให้วางจากปุ่ม ให้แตะค้างในหน้ากระดาษแล้วเลือก วาง")}}}]);
 /* กล่องข้อความแบบในแอป แทนกล่องของเบราว์เซอร์ */
-const walert=text=>wform("X-Stage Notes",[[null,text]],[["ตกลง",null,true]]);
-const wconfirm=(text,go)=>wform("X-Stage Notes",[[null,text]],[["ยกเลิก",null],["ตกลง",go,true]]);
+const walert=text=>wform("X-Stage Notes+",[[null,text]],[["ตกลง",null,true]]);
+const wconfirm=(text,go)=>wform("X-Stage Notes+",[[null,text]],[["ยกเลิก",null],["ตกลง",go,true]]);
 /* ขีดเส้นใต้หลายแบบ: ห่อเฉพาะข้อความที่เลือก จึงไม่กระทบแบบอักษรหรือสีเดิม */
 function wUnderline(style){wfocus();const g=getSelection();if(!g.rangeCount||g.isCollapsed)return toast("เลือกข้อความก่อน");
   if(document.queryCommandState("underline"))wcmd("underline");
@@ -3669,7 +3715,7 @@ const openRecorder=(()=>{
     }
   }
   function supported(){
-    if(window.isSecureContext===false){status("unavailable","ต้องเปิดเว็บผ่าน HTTPS","เปิด X-Stage Notes จาก https://webbase-x.github.io/xstage/notes/");return false}
+    if(window.isSecureContext===false){status("unavailable","ต้องเปิดเว็บผ่าน HTTPS","เปิด X-Stage Notes+ จาก https://webbase-x.github.io/xstage/notes/");return false}
     if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder!=="function"){
       status("unavailable","เบราว์เซอร์นี้ไม่รองรับการบันทึกเสียง","ลองเปิดใน Safari หรือ Chrome รุ่นล่าสุด หรือใช้เมนู ใหม่ → นำเข้า เพื่อเพิ่มไฟล์เสียง");return false
     }
@@ -3791,7 +3837,12 @@ const openRecorder=(()=>{
   }
 })();
 $("#lnew").onclick=()=>{const m=$("#newmenu");m.hidden=!m.hidden;if(m.hidden)return;const r=$("#lnew").getBoundingClientRect();m.style.top=Math.min(r.bottom+8,innerHeight-m.offsetHeight-8)+"px";m.style.left=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,r.right-m.offsetWidth))+"px"};
-$("#lib").addEventListener("pointerdown",e=>{if(!e.target.closest("#newmenu,#lnew"))$("#newmenu").hidden=true;if(!e.target.closest("#viewmenu,#lmode"))$("#viewmenu").hidden=true});
+$("#lib").addEventListener("pointerdown",e=>{if(!e.target.closest("#newmenu,#lnew"))$("#newmenu").hidden=true;if(!e.target.closest("#viewmenu,#lmode"))$("#viewmenu").hidden=true;if(!e.target.closest("#filtermenu,#lfilter"))$("#filtermenu").hidden=true});
+$("#lfilter").onclick=()=>{const m=$("#filtermenu");m.hidden=!m.hidden;$("#newmenu").hidden=$("#viewmenu").hidden=true;if(m.hidden)return;
+  m.replaceChildren(...filterKeys().map(k=>{const b=el("button",{type:"button",textContent:FILTERS[k],onclick:()=>{lfilter=k;m.hidden=true;libRender();$("#lgrid").scrollTop=0}});b.setAttribute("role","menuitemradio");b.setAttribute("aria-checked",String(k===lfilter));return b}));
+  const r=$("#lfilter").getBoundingClientRect();m.style.top=Math.min(r.bottom+6,innerHeight-m.offsetHeight-8)+"px";m.style.left=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,r.left))+"px"};
+$("#lsearch").onclick=()=>{const t=$("#lmain .ltop"),on=!t.classList.contains("finding");t.classList.toggle("finding",on);$("#lsearch").setAttribute("aria-expanded",String(on));
+  if(on)$("#lfind").focus();else if($("#lfind").value){$("#lfind").value="";libRender()}};
 $("#newmenu").onclick=e=>{const b=e.target.closest("[data-new]");if(!b)return;const k=b.dataset.new;$("#newmenu").hidden=true;
   if(k==="link")return addLink();
   /* สร้างสื่อการสอนแล้วกลับมาเจอในหมวดสื่อนำเสนอ ยกเว้นสร้างในโฟลเดอร์ของเอกสาร */
@@ -4312,12 +4363,12 @@ addEventListener("visibilitychange",()=>{if(!document.hidden&&!tokenOk()&&jget(G
 addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(renew,300)});
 </script>
 <script src="sheet-calc.js"></script>
-<script src="sheet.js?v=3.150.0"></script>
-<script src="boards.js?v=3.150.0"></script>
+<script src="sheet.js?v=3.151.0"></script>
+<script src="boards.js?v=3.151.0"></script>
 <script src="sheet-io.js"></script>
 <script src="photo-core.js"></script>
 <script src="photo.js"></script>
-<script src="fonts.js"></script><script src="emoji.js"></script><script src="video-fx.js?v=3.150.0"></script><script src="player.js?v=3.150.0"></script><script src="app-extra.js?v=3.150.0"></script><script src="templates.js?v=3.150.0"></script><script src="slides.js?v=3.150.0"></script><script src="lesson.js?v=3.150.0"></script><script src="replay.js?v=3.150.0"></script><script src="keys.js?v=3.150.0"></script><script src="enhance.js?v=3.150.0" type="text/x-lazy" data-g="audio"></script><script src="audio.js?v=3.150.0" type="text/x-lazy" data-g="audio"></script><script src="video.js?v=3.150.0" type="text/x-lazy" data-g="video"></script>
+<script src="fonts.js"></script><script src="emoji.js"></script><script src="video-fx.js?v=3.151.0"></script><script src="player.js?v=3.151.0"></script><script src="app-extra.js?v=3.151.0"></script><script src="templates.js?v=3.151.0"></script><script src="slides.js?v=3.151.0"></script><script src="lesson.js?v=3.151.0"></script><script src="replay.js?v=3.151.0"></script><script src="keys.js?v=3.151.0"></script><script src="enhance.js?v=3.151.0" type="text/x-lazy" data-g="audio"></script><script src="audio.js?v=3.151.0" type="text/x-lazy" data-g="audio"></script><script src="video.js?v=3.151.0" type="text/x-lazy" data-g="video"></script>
 <script>
 /* สตูดิโอเสียงและตัวตัดต่อวิดีโอโหลดเมื่อเรียกใช้ครั้งแรก (ไฟล์ยังถูกเก็บไว้ใช้ออฟไลน์ตามเดิม) */
 (()=>{
