@@ -4,7 +4,7 @@ const X = XCalc;
 const argb = c => "FF" + c.replace("#", "").toUpperCase();
 const hex = c => c && c.argb ? "#" + c.argb.slice(-6).toLowerCase() : undefined;
 const PAPERS = { "": 9, a3: 8, letter: 1, legal: 5 };
-const NFX = { number0: "0", number2: "#,##0.00", comma: "#,##0", baht: '"฿"#,##0.00', percent: "0%", percent2: "0.00%", date: "d/m/yyyy", datelong: "[$-D07041E]d mmmm yyyy", time: "h:mm", text: "@", thai: "[$-D00041E]0", thai2: "[$-D00041E]#,##0.00" };
+const NFX = { number0: "0", number2: "#,##0.00", comma: "#,##0", baht: '"฿"#,##0.00', percent: "0%", percent2: "0.00%", sci: "0.00E+00", frac: "# ??/??", date: "d/m/yyyy", datelong: "[$-D07041E]d mmmm yyyy", time: "h:mm", text: "@", thai: "[$-D00041E]0", thai2: "[$-D00041E]#,##0.00" };
 function fmtOut(st) {
   let f = NFX[st.nf];
   if (st.dec !== undefined) {
@@ -18,6 +18,8 @@ function fmtIn(f, out) {
   const found = Object.keys(NFX).find(k => NFX[k] === f); if (found) { out.nf = found; return }
   const d = (/\.(0+)/.exec(f) || [])[1];
   if (f === "@") out.nf = "text";
+  else if (/E\+/.test(f)) out.nf = "sci";
+  else if (/\?\/\?/.test(f)) out.nf = "frac";
   else if (f.includes("%")) out.nf = "percent", d && (out.dec = d.length);
   else if (/D00041E/i.test(f)) out.nf = "thai", d && (out.dec = d.length);
   else if (/[฿]/.test(f)) out.nf = "baht", out.dec = d ? d.length : 0;
@@ -58,11 +60,12 @@ async function write(d) {
       if (v !== null && v !== undefined) cell.value = v;
       const style = {};
       const font = { name: st.ff || "Sarabun", size: st.sz || 11 };
-      if (st.b) font.bold = true; if (st.i) font.italic = true; if (st.u || x.link) font.underline = true; if (st.st) font.strike = true;
+      if (st.b) font.bold = true; if (st.i) font.italic = true; if (st.u || x.link) font.underline = st.u === "double" ? "double" : true; if (st.st) font.strike = true;
       if (st.fc) font.color = { argb: argb(st.fc) };
       style.font = font;
       if (st.bg) style.fill = { type: "pattern", pattern: "solid", fgColor: { argb: argb(st.bg) } };
       const al = {}; if (st.al) al.horizontal = st.al; if (st.va) al.vertical = st.va; if (st.wrap) al.wrapText = true;
+      if (st.ind) al.indent = st.ind; if (st.rot) al.textRotation = st.rot === "v" ? "vertical" : st.rot; if (st.shrink) al.shrinkToFit = true;
       style.alignment = al;
       if (st.bd) { const thin = { style: "thin" }; style.border = {}; if (st.bd & 1) style.border.top = thin; if (st.bd & 2) style.border.right = thin; if (st.bd & 4) style.border.bottom = st.bd & 16 ? { style: "double" } : thin; if (st.bd & 8) style.border.left = thin }
       const nf = fmtOut(st); if (nf) style.numFmt = nf;
@@ -71,7 +74,8 @@ async function write(d) {
     }
     for (const m of s.merges) ws.mergeCells(m[0] + 1, m[1] + 1, m[2] + 1, m[3] + 1);
     if (s.filter) ws.autoFilter = ref([s.filter.r1, s.filter.c1, s.filter.r2, s.filter.c2]);
-    for (const v of s.dv) for (let r = v.rg[0]; r <= Math.min(v.rg[2], v.rg[0] + 2000); r++) for (let c = v.rg[1]; c <= v.rg[3]; c++) ws.getCell(r + 1, c + 1).dataValidation = { type: "list", allowBlank: true, formulae: ['"' + v.list.join(",") + '"'] };
+    for (const v of s.dv.filter(v => !v.list)) for (let r = v.rg[0]; r <= Math.min(v.rg[2], v.rg[0] + 2000); r++) for (let c = v.rg[1]; c <= v.rg[3]; c++) ws.getCell(r + 1, c + 1).dataValidation = { type: v.type === "length" ? "textLength" : v.type, operator: "between", formulae: [+v.a, +v.b], allowBlank: true, showErrorMessage: true, error: v.msg || "ค่าไม่อยู่ในช่วงที่กำหนด" };
+    for (const v of s.dv.filter(v => v.list)) for (let r = v.rg[0]; r <= Math.min(v.rg[2], v.rg[0] + 2000); r++) for (let c = v.rg[1]; c <= v.rg[3]; c++) ws.getCell(r + 1, c + 1).dataValidation = { type: "list", allowBlank: true, formulae: ['"' + v.list.join(",") + '"'] };
     let pri = 1;
     for (const f of s.cf) {
       const style = { fill: { type: "pattern", pattern: "solid", bgColor: { argb: argb(f.bg || "#FFC7CE") } }, font: { color: { argb: argb(f.fc || "#9C0006") } } }, tl = X.addr(f.rg[0], f.rg[1]);
@@ -79,6 +83,8 @@ async function write(d) {
       let rule;
       if (f.type === "gt" || f.type === "lt" || f.type === "eq") rule = { type: "cellIs", operator: { gt: "greaterThan", lt: "lessThan", eq: "equal" }[f.type], formulae: [val(f.a)], style };
       else if (f.type === "between") rule = { type: "cellIs", operator: "between", formulae: [val(f.a), val(f.b)], style };
+      else if (f.type === "top" || f.type === "bottom") rule = { type: "top10", rank: Math.max(1, +f.a || 10), percent: false, bottom: f.type === "bottom", style };
+      else if (f.type === "above" || f.type === "below") rule = { type: "aboveAverage", aboveAverage: f.type === "above", style };
       else if (f.type === "text") rule = { type: "containsText", operator: "containsText", text: String(f.a), style };
       else if (f.type === "dup") rule = { type: "expression", formulae: [`COUNTIF($${X.colName(f.rg[1])}$${f.rg[0] + 1}:$${X.colName(f.rg[3])}$${f.rg[2] + 1},${tl})>1`], style };
       else if (f.type === "scale") rule = { type: "colorScale", cfvo: [{ type: "min" }, { type: "percentile", value: 50 }, { type: "max" }], color: [{ argb: "FFF8696B" }, { argb: "FFFFEB84" }, { argb: "FF63BE7B" }] };
@@ -93,6 +99,13 @@ async function write(d) {
       ws.addImage(id, { tl: { col: unit(o.x, s.cw, 88), row: unit(o.y, s.rh, 24) }, ext: { width: o.w, height: o.h } });
     }
     const p = d.page || {};
+    if (s.hidden && si !== d.active) ws.state = "hidden";
+    if (s.lock) await ws.protect("", {});
+    for (const r of s.brk || []) if (r > 0) ws.getRow(r).addPageBreak();
+    const hf = t => "&C" + String(t).replace(/&/g, "&&").replace(/\{หน้า\}/g, "&P").replace(/\{ทั้งหมด\}/g, "&N");
+    if (p.header) ws.headerFooter.oddHeader = hf(p.header); if (p.footer) ws.headerFooter.oddFooter = hf(p.footer);
+    if (p.titles) ws.pageSetup.printTitlesRow = "1:" + p.titles;
+    if (p.scale && !p.fit) ws.pageSetup.scale = p.scale; if (p.bw) ws.pageSetup.blackAndWhite = true;
     Object.assign(ws.pageSetup, { paperSize: PAPERS[p.paper || ""], orientation: p.land ? "landscape" : "portrait", fitToPage: !!p.fit, fitToWidth: 1, fitToHeight: 0, showGridLines: !!p.gridlines, showRowColHeaders: !!p.headings });
     if (p.area && si === d.active) ws.pageSetup.printArea = ref(p.area);
   }
@@ -128,13 +141,14 @@ async function read(buffer) {
         else if (typeof val === "string") { x.v = val; const isF = val.length > 1 && val[0] === "=" && !!cell.formula; if (!isF && (val[0] === "=" || typeof X.parseInput(val).v !== "string")) x.t = 1 }
         else x.v = val ?? null;
         const f = cell.font || {};
-        if (f.bold) st.b = true; if (f.italic) st.i = true; if (f.underline && !x.link) st.u = true; if (f.strike) st.st = true;
+        if (f.bold) st.b = true; if (f.italic) st.i = true; if (f.underline && !x.link) st.u = f.underline === "double" ? "double" : true; if (f.strike) st.st = true;
         if (f.size && f.size !== 11) st.sz = f.size; if (f.name && !["Calibri", "Sarabun", "Aptos Narrow"].includes(f.name)) st.ff = f.name;
         const fc = hex(f.color); if (fc && fc !== "#000000") st.fc = fc;
         if (cell.fill?.pattern === "solid") { const bg = hex(cell.fill.fgColor); if (bg) st.bg = bg }
         const al = cell.alignment || {};
         if (["left", "center", "right"].includes(al.horizontal)) st.al = al.horizontal;
         if (al.vertical) st.va = al.vertical === "center" ? "middle" : al.vertical; if (al.wrapText) st.wrap = true;
+        if (al.indent) st.ind = Math.min(15, al.indent); if (al.textRotation === "vertical") st.rot = "v"; else if (al.textRotation) st.rot = Math.max(-90, Math.min(90, +al.textRotation || 0)); if (al.shrinkToFit) st.shrink = true;
         const b = cell.border || {}; const bd = (b.top ? 1 : 0) | (b.right ? 2 : 0) | (b.bottom ? b.bottom.style === "double" ? 20 : 4 : 0) | (b.left ? 8 : 0); if (bd) st.bd = bd;
         const dec = st.nf; fmtIn(cell.numFmt, st); if (dec === "date" && st.nf !== "datelong" && st.nf !== "time") st.nf = "date";
         if (cell.note) x.n = typeof cell.note === "string" ? cell.note : (cell.note.texts || []).map(t => t.text).join("");
@@ -151,6 +165,8 @@ async function read(buffer) {
       for (const r of cf.rules || []) {
         const bg = hex(r.style?.fill?.bgColor), fc = hex(r.style?.font?.color), strip = t => String(t ?? "").replace(/^"|"$/g, "");
         if (r.type === "cellIs") { const type = { greaterThan: "gt", lessThan: "lt", equal: "eq", between: "between" }[r.operator]; if (type) s.cf.push({ rg, type, a: strip(r.formulae?.[0]), b: strip(r.formulae?.[1]), bg, fc }) }
+        else if (r.type === "top10") s.cf.push({ rg, type: r.bottom ? "bottom" : "top", a: String(r.rank || 10), bg, fc });
+        else if (r.type === "aboveAverage") s.cf.push({ rg, type: r.aboveAverage === false ? "below" : "above", bg, fc });
         else if (r.type === "containsText" && r.text) s.cf.push({ rg, type: "text", a: r.text, bg, fc });
         else if (r.type === "colorScale") s.cf.push({ rg, type: "scale" });
         else if (r.type === "dataBar") s.cf.push({ rg, type: "bar" });
@@ -170,7 +186,16 @@ async function read(buffer) {
       }
     } catch (e) { console.warn(e) }
     const p = ws.pageSetup || {};
-    if (d.sheets.length === 1) d.page = { land: p.orientation === "landscape" ? "1" : "", paper: Object.keys(PAPERS).find(k => PAPERS[k] === p.paperSize) || "" };
+    if (ws.state === "hidden") s.hidden = true;
+    if (ws.sheetProtection?.sheet) s.lock = true;
+    if (d.sheets.length === 1) {
+      d.page = { land: p.orientation === "landscape" ? "1" : "", paper: Object.keys(PAPERS).find(k => PAPERS[k] === p.paperSize) || "" };
+      const hf = t => String(t || "").replace(/&P/g, "{หน้า}").replace(/&N/g, "{ทั้งหมด}").replace(/&[LCR]|&"[^"]*"|&\d+|&[BIUSXY]/g, "").replace(/&&/g, "&").trim();
+      const head = hf(ws.headerFooter?.oddHeader), foot = hf(ws.headerFooter?.oddFooter);
+      if (head) d.page.header = head; if (foot) d.page.footer = foot;
+      const rows = /(\d+)\D*$/.exec(p.printTitlesRow || ""); if (rows) d.page.titles = Math.min(10, +rows[1]);
+      if (p.scale && p.scale !== 100) d.page.scale = p.scale; if (p.blackAndWhite) d.page.bw = true;
+    }
   });
   if (!d.sheets.length) d.sheets = XSheet.blank().sheets;
   d.active = Math.min(d.sheets.length - 1, Math.max(0, wb.views?.[0]?.activeTab || 0));

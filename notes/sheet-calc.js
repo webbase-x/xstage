@@ -125,7 +125,7 @@ function bahtText(n) {
 /* ---------- รูปแบบตัวเลข ---------- */
 const NF = {
   general: null, number0: "0", number2: "#,##0.00", comma: "#,##0", baht: '"฿"#,##0.00', percent: "0%", percent2: "0.00%",
-  date: "d/m/yyyy", datelong: "[$-D07041E]d mmmm yyyy", time: "h:mm", text: "@", thai: "[$-D00041E]0", thai2: "[$-D00041E]#,##0.00",
+  date: "d/m/yyyy", datelong: "[$-D07041E]d mmmm yyyy", time: "h:mm", text: "@", thai: "[$-D00041E]0", thai2: "[$-D00041E]#,##0.00", sci: "0.00E+00", frac: "# ??/??",
 };
 const grouped = (n, d) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 function format(v, nf, dec) {
@@ -137,6 +137,13 @@ function format(v, nf, dec) {
   const d = def => dec === undefined ? def : dec;
   switch (nf) {
     case "number0": return v.toFixed(d(0));
+    case "sci": return v.toExponential(d(2)).replace(/e([+-])(\d+)$/, (m, sign, n) => "E" + sign + n.padStart(2, "0"));
+    case "frac": {
+      const a = Math.abs(v); let whole = Math.floor(a), best = [0, 1], err_ = a - whole;
+      for (let q = 1; q <= 99; q++) { const p = Math.round((a - whole) * q), e = Math.abs(a - whole - p / q); if (e < err_ - 1e-12) best = [p, q], err_ = e }
+      if (best[0] === best[1]) whole++, best = [0, 1];
+      return (v < 0 && (whole || best[0]) ? "-" : "") + (best[0] ? (whole ? whole + " " : "") + best[0] + "/" + best[1] : String(whole));
+    }
     case "number2": return grouped(v, d(2));
     case "comma": return grouped(v, d(0));
     case "baht": return (v < 0 ? "-฿" : "฿") + grouped(Math.abs(v), d(2));
@@ -242,6 +249,10 @@ const FN = {
   DATE: a => serial(num(one(a[0])), num(one(a[1])), num(one(a[2]))),
   YEAR: a => fromSerial(num(one(a[0]))).getUTCFullYear(), MONTH: a => fromSerial(num(one(a[0]))).getUTCMonth() + 1, DAY: a => fromSerial(num(one(a[0]))).getUTCDate(),
   WEEKDAY: a => fromSerial(num(one(a[0]))).getUTCDay() + 1,
+  PMT: a => { const r = num(one(a[0])), n = num(one(a[1])), pv = num(one(a[2])), fv = a[3] === undefined ? 0 : num(one(a[3])), t = a[4] !== undefined && truth(one(a[4])) ? 1 : 0; if (!n) throw err("#NUM!"); if (!r) return -(pv + fv) / n; const k = (1 + r) ** n; return -(r * (pv * k + fv)) / ((1 + r * t) * (k - 1)) },
+  FV: a => { const r = num(one(a[0])), n = num(one(a[1])), p = num(one(a[2])), pv = a[3] === undefined ? 0 : num(one(a[3])), t = a[4] !== undefined && truth(one(a[4])) ? 1 : 0; if (!r) return -(pv + p * n); const k = (1 + r) ** n; return -(pv * k + p * (1 + r * t) * (k - 1) / r) },
+  PV: a => { const r = num(one(a[0])), n = num(one(a[1])), p = num(one(a[2])), fv = a[3] === undefined ? 0 : num(one(a[3])), t = a[4] !== undefined && truth(one(a[4])) ? 1 : 0; if (!r) return -(fv + p * n); const k = (1 + r) ** n; return -(fv + p * (1 + r * t) * (k - 1) / r) / k },
+  NPV: a => { const r = num(one(a[0])); return nums(a.slice(1)).reduce((s, v, i) => s + v / (1 + r) ** (i + 1), 0) },
   ISBLANK: a => one(a[0]) === null, ISNUMBER: a => typeof one(a[0]) === "number", ISTEXT: a => typeof one(a[0]) === "string",
 };
 /* ฟังก์ชันที่ต้องคิดอาร์กิวเมนต์ทีละตัว */
