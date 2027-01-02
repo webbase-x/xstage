@@ -3644,7 +3644,7 @@
     ["ตัวเลือกมุมมองของงานนี้","View options for this work"],
     ["ไม้บรรทัด เส้นตาราง การย่อขยาย และอื่นๆ","Ruler, gridlines, zoom and more"],
     ["ธีมและการแสดงผล","Theme and display"],
-    ["รุ่น 3.157.0","Version 3.157.0"],
+    ["รุ่น 3.158.0","Version 3.158.0"],
     ["อยู่บน Google Drive แล้ว","Saved to Google Drive"],
     ["รอส่งขึ้น Google Drive แตะเพื่อซิงก์","Waiting to upload to Google Drive. Tap to sync"],
     ["อยู่บน Google Drive แตะเพื่อโหลดลงเครื่อง","On Google Drive. Tap to download"],
