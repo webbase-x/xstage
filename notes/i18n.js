@@ -3644,7 +3644,7 @@
     ["ตัวเลือกมุมมองของงานนี้","View options for this work"],
     ["ไม้บรรทัด เส้นตาราง การย่อขยาย และอื่นๆ","Ruler, gridlines, zoom and more"],
     ["ธีมและการแสดงผล","Theme and display"],
-    ["รุ่น 3.166.0","Version 3.166.0"],
+    ["รุ่น 3.167.0","Version 3.167.0"],
     ["อยู่บน Google Drive แล้ว","Saved to Google Drive"],
     ["รอส่งขึ้น Google Drive แตะเพื่อซิงก์","Waiting to upload to Google Drive. Tap to sync"],
     ["อยู่บน Google Drive แตะเพื่อโหลดลงเครื่อง","On Google Drive. Tap to download"],
@@ -3880,7 +3880,20 @@
     ["แม่แบบและชุดสไลด์ของสื่อนำเสนอ","Slide templates and slide sets"],
     ["ใส่ในหน้านี้","Put on this page"],
     ["แทรกใบงาน","Insert worksheet"],
-    ["กระดาษทั้งหมด","All paper styles"]
+    ["กระดาษทั้งหมด","All paper styles"],
+    ["กำลังเปิดแอป","Starting the app"],
+    ["โหลดไฟล์แอปไม่สำเร็จ: ","Could not load an app file: "],
+    ["คัดลอกรายงานแล้ว นำไปวางส่งได้เลย","Report copied — paste it to send"],
+    ["กดค้างที่ข้อความเพื่อคัดลอก","Press and hold the text to copy it"],
+    ["เล่าว่ากำลังทำอะไรอยู่ แล้วเกิดอะไรขึ้น (ไม่บังคับ)","What were you doing, and what happened? (optional)"],
+    ["อาการที่พบ","What happened"],
+    ["รายงานข้อผิดพลาด","Error report"],
+    ["ข้อผิดพลาดเก็บไว้ในเครื่องนี้เท่านั้น จะส่งออกเมื่อคุณกดส่ง คัดลอก หรือบันทึก ตรวจข้อความด้านล่างก่อนส่งได้","Errors are kept on this device only and leave it when you press Send, Copy or Save. Check the text below before sending"],
+    ["ส่งรายงาน","Send report"],
+    ["บันทึกเป็นไฟล์","Save as file"],
+    ["ล้างรายการ","Clear list"],
+    ["พบข้อผิดพลาด","An error occurred"],
+    ["ดูรายงาน","View report"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
