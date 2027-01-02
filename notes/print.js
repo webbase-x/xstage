@@ -1,11 +1,21 @@
-/* แอปที่เปิดจากหน้าจอโฮมของ iPhone/iPad สั่ง window.print() ไม่ได้ (เงียบเฉย ไม่มีข้อความ)
-   จึงวาดหน้าที่จะพิมพ์เป็น PDF ด้วยตัวจัดหน้าของเบราว์เซอร์เอง แล้วเปิดเมนูแชร์ซึ่งมี “พิมพ์”
-   ปุ่มพิมพ์ทุกที่สร้าง #printbox แล้วเรียก window.print() อยู่แล้ว จึงดักที่จุดเดียว */
+/* บน iPhone/iPad แอปที่เปิดจากหน้าจอโฮมสั่ง window.print() ไม่ได้ (เงียบเฉย ไม่มีข้อความ)
+   จึงวาดหน้าที่จะพิมพ์เป็น PDF เอง แล้วเปิดเมนูแชร์ซึ่งมี “พิมพ์”
+   ปุ่มพิมพ์ทุกที่สร้าง #printbox แล้วเรียก window.print() อยู่แล้ว จึงดักที่จุดเดียว
+   ตัววาดหน้าคือ html2canvas-pro เพราะ Safari วาด foreignObject ใน SVG ผิด (ข้อความหาย) */
 (() => {
   "use strict";
-  if (navigator.standalone !== true) return;
+  /* navigator.standalone มีเฉพาะ Safari บน iPhone/iPad */
+  if (!("standalone" in navigator)) return;
   const system = window.print.bind(window);
-  const MM = 96 / 25.4, XHTML = "http://www.w3.org/1999/xhtml";
+  const MM = 96 / 25.4, LIB = "vendor/html2canvas-pro.min.js";
+  let lib = null;
+  const load = () => lib ||= new Promise((ok, no) => {
+    const s = document.createElement("script"); s.src = LIB;
+    s.onload = () => ok(window.html2canvas); s.onerror = () => { lib = null; s.remove(); no(new Error("โหลดตัววาดหน้าไม่ได้ ต้องต่ออินเทอร์เน็ตครั้งแรก")) };
+    document.head.append(s);
+  });
+  /* โหลดรอไว้ จะได้พิมพ์ได้แม้ออฟไลน์ */
+  setTimeout(() => load().catch(() => {}), 5000);
   const px = v => { const n = parseFloat(v) || 0; return /mm/.test(v) ? n * MM : /cm/.test(v) ? n * 10 * MM : /pt/.test(v) ? n * 4 / 3 : n };
 
   /* ขนาดกระดาษและระยะขอบตาม @page ของงานนั้น ถ้าไม่ระบุใช้ค่าเดียวกับการพิมพ์ปกติ */
@@ -35,11 +45,7 @@
       }
     };
     for (const sheet of document.styleSheets) { try { walk(sheet.cssRules, sheet.href || document.baseURI) } catch (e) { console.warn(e) } }
-    for (const [text, base] of faces) {
-      const url = /url\(\s*["']?([^"')]+)["']?\s*\)/.exec(text)?.[1];
-      if (!url) continue;
-      try { const data = url.startsWith("data:") ? url : await inline(new URL(url, base).href); out.push(text.replace(/src\s*:[^;}]+/, () => `src:url(${data})`)) } catch (e) { console.warn(e) }
-    }
+    for (const [text, base] of faces) out.push(text.replace(/url\(\s*["']?([^"')]+)["']?\s*\)/g, (all, url) => url.startsWith("data:") ? all : `url("${new URL(url, base).href}")`));
     /* ฟอนต์ที่ผู้ใช้เพิ่มเอง ฝังเฉพาะตัวที่งานนี้ใช้ */
     for (const f of window.XFonts?.list?.() || []) if (html.includes(f.family))
       out.push(`@font-face{font-family:"${f.family}";font-weight:${f.weight};font-style:${f.style};src:url(${await dataUrl(new Blob([f.buf], { type: "font/ttf" }))})}`);
@@ -78,16 +84,20 @@
       let end = y + height;
       const stop = forced.find(f => f > y + 2 && f <= end + 1);
       if (stop !== undefined) end = stop;
-      else if (end < total) for (let moved = true; moved;) { moved = false; for (const [t, b] of blocks) if (t < end && b > end && t > y + height * .35) { end = t; moved = true } }
-      else end = total;
+      else if (end < total) {
+        const full = end;
+        for (let moved = true; moved;) { moved = false; for (const [t, b] of blocks) if (t < end && b > end && t > y + height * .35) { end = t; moved = true } }
+        if (end < full) end -= 2; /* วรรณยุกต์ของบรรทัดถัดไปสูงเกินกรอบบรรทัด จึงตัดเผื่อขึ้นเล็กน้อย */
+      } else end = total;
       pages.push([Math.floor(y), Math.floor(end)]); y = Math.floor(end);
     }
     return pages.length ? pages : [[0, height]];
   }
 
-  async function render(box, clone) {
+  const within = (promise, ms) => Promise.race([promise, new Promise(ok => setTimeout(ok, ms))]);
+  async function render(box, clone, progress) {
     const { W, H, m } = pageOf(box), cw = W - m[1] - m[3], ch = H - m[0] - m[2];
-    const css = await cssFor(clone.innerHTML);
+    const html2canvas = await load(), css = await cssFor(clone.innerHTML);
     const frame = document.createElement("iframe");
     frame.setAttribute("aria-hidden", "true"); frame.tabIndex = -1;
     frame.style.cssText = `position:fixed;left:-20000px;top:0;border:0;width:${cw}px;height:${ch}px`;
@@ -95,39 +105,33 @@
     try {
       const doc = frame.contentDocument;
       doc.open(); doc.write('<!doctype html><html><head><meta charset="utf-8"><style></style></head><body class="printing"></body></html>'); doc.close();
-      const fixed = `${css}\nhtml,body.printing{margin:0!important;padding:0!important;width:${cw}px!important;min-width:0!important;height:auto!important;min-height:0!important;overflow:visible!important;background:#fff!important}
+      doc.querySelector("style").textContent = `${css}\nhtml,body.printing{margin:0!important;padding:0!important;width:${cw}px!important;min-width:0!important;height:auto!important;min-height:0!important;overflow:visible!important;background:#fff!important}
 body.printing{display:flow-root!important;color:#17213a}body.printing>#printbox{display:block!important}`;
-      doc.querySelector("style").textContent = fixed;
       doc.body.append(doc.importNode(clone, true));
-      for (const img of doc.images) {
-        const src = img.getAttribute("src") || "";
-        if (src && !src.startsWith("data:")) { try { img.src = await inline(new URL(src, document.baseURI).href) } catch (e) { img.removeAttribute("src") } }
-      }
-      await Promise.all([...doc.images].map(i => i.decode().catch(() => {})));
-      await doc.fonts?.ready;
-      const pages = cuts(doc, doc.querySelector("#printbox"), ch), body = new XMLSerializer().serializeToString(doc.body), k = 2, out = [];
-      for (const [top, bottom] of pages) {
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W * k}" height="${H * k}" viewBox="0 0 ${W} ${H}"><foreignObject x="${m[3]}" y="${m[0]}" width="${cw}" height="${Math.min(ch, bottom - top)}"><div xmlns="${XHTML}" style="width:${cw}px;height:${Math.min(ch, bottom - top)}px;overflow:hidden"><style><![CDATA[${fixed.replace(/]]>/g, "")}]]></style><div style="margin-top:${-top}px">${body}</div></div></foreignObject></svg>`;
-        const image = new Image();
-        /* ต้องเป็น data URL: ถ้าใช้ blob: ผืนผ้าใบจะถูกกันไม่ให้อ่านกลับ */
-        await new Promise((ok, no) => { image.onload = ok; image.onerror = () => no(new Error("svg")); image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg) });
-        const canvas = document.createElement("canvas"); canvas.width = W * k; canvas.height = H * k;
+      /* รูปหรือฟอนต์ที่โหลดไม่เสร็จต้องไม่ทำให้ค้าง */
+      await within(Promise.all([...doc.images].map(i => i.decode().catch(() => {}))), 8000);
+      await within(Promise.resolve(doc.fonts?.ready), 6000);
+      const root = doc.querySelector("#printbox"), pages = cuts(doc, root, ch), top0 = root.getBoundingClientRect().top, out = [];
+      for (const [i, [top, bottom]] of pages.entries()) {
+        progress(i + 1, pages.length);
+        const part = await html2canvas(root, { scale: 2, backgroundColor: "#ffffff", logging: false, useCORS: true, x: 0, y: top - top0, width: cw, height: Math.max(1, Math.min(ch, bottom - top)), windowWidth: cw, windowHeight: Math.max(ch, Math.ceil(root.scrollHeight)) });
+        const canvas = document.createElement("canvas"); canvas.width = W * 2; canvas.height = H * 2;
         const g = canvas.getContext("2d");
-        const draw = () => { g.fillStyle = "#fff"; g.fillRect(0, 0, canvas.width, canvas.height); g.drawImage(image, 0, 0, canvas.width, canvas.height) };
-        /* Safari วาดรูปและฟอนต์ที่ฝังอยู่ครบหลังรอบแรกเล็กน้อย */
-        draw(); await new Promise(ok => setTimeout(ok, 250)); draw();
+        g.fillStyle = "#fff"; g.fillRect(0, 0, canvas.width, canvas.height); g.drawImage(part, m[3] * 2, m[0] * 2);
         out.push(jpegPage(canvas, .92));
-        canvas.width = canvas.height = 1;
+        canvas.width = canvas.height = part.width = part.height = 1;
       }
       return { blob: makePdf(out), count: out.length };
     } finally { frame.remove() }
   }
 
+  /* กล่องเดียวใช้ทั้งบอกความคืบหน้าและปุ่มพิมพ์ */
+  function say(text) { const dialog = $("#wdlg"); if (dialog.open) dialog.close(); wform("พิมพ์", [[null, text]], []) }
+
   function offer(blob, count) {
     const label = (document.querySelector("#tabs .tab.on .tname")?.textContent || "x-stage").replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|]+/g, " ").trim() || "x-stage";
     const file = new File([blob], label + ".pdf", { type: "application/pdf" });
-    const dialog = $("#wdlg"); if (dialog.open) dialog.close();
-    wform("พิมพ์", [[null, "เตรียมหน้าพิมพ์แล้ว " + count + " หน้า แตะปุ่มด้านล่าง แล้วเลือก “พิมพ์” ในเมนูแชร์"]], []);
+    const dialog = $("#wdlg"); say("เตรียมหน้าพิมพ์แล้ว " + count + " หน้า แตะปุ่มด้านล่าง แล้วเลือก “พิมพ์” ในเมนูแชร์");
     /* ต้องแชร์จากการแตะโดยตรง จึงผูกปุ่มเอง */
     const button = (text, cls, run) => el("button", { type: "button", textContent: text, className: cls, onclick: run });
     const save = () => { dialog.close(); download(file.name, file) };
@@ -137,15 +141,21 @@ body.printing{display:flow-root!important;color:#17213a}body.printing>#printbox{
     }), button("บันทึก PDF", "", save));
   }
 
-  let busy = false;
+  let job = 0;
   window.print = () => {
     const box = document.getElementById("printbox");
     if (!box) return system();
-    if (busy) return;
-    busy = true;
-    const clone = copy(box), real = box.cloneNode(true);
+    const clone = copy(box), real = box.cloneNode(true), mine = ++job;
     dispatchEvent(new Event("afterprint"));
-    toast("กำลังเตรียมหน้าพิมพ์…");
-    render(real, clone).then(({ blob, count }) => offer(blob, count), e => { console.warn(e); walert("เตรียมหน้าพิมพ์ไม่สำเร็จ ให้เปิดแอปใน Safari แล้วกดพิมพ์อีกครั้ง") }).finally(() => busy = false);
+    say("กำลังเตรียมหน้าพิมพ์…");
+    /* ผู้ใช้ปิดกล่องไปแล้ว หรือสั่งพิมพ์ใหม่ = เลิกงานเก่า */
+    const dialog = $("#wdlg"), dropped = () => mine !== job || !dialog.open;
+    const progress = (i, n) => { if (dropped()) throw new Error("dropped"); const line = $("#wform").querySelector("p"); if (line) line.textContent = "กำลังเตรียมหน้าพิมพ์ " + i + " / " + n };
+    let timer;
+    Promise.race([render(real, clone, progress), new Promise((_, no) => timer = setTimeout(no, 120000, new Error("ใช้เวลานานเกินไป")))])
+      .then(({ blob, count }) => { if (!dropped()) offer(blob, count) }, e => {
+        if (dropped()) return;
+        console.warn(e); dialog.close(); walert("เตรียมหน้าพิมพ์ไม่สำเร็จ: " + String(e?.message || e).slice(0, 120));
+      }).finally(() => clearTimeout(timer));
   };
 })();

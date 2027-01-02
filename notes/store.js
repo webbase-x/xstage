@@ -191,7 +191,10 @@ const set = (kind, list) => list.map(([label, hue]) => ({ kind, label, hue: HUES
 
 /* ================= สินค้า ================= */
 const PACKS = [
-  { id: "t-map", cat: "smart", name: "ผังความคิดอัจฉริยะ", note: "แตะเพิ่มกิ่ง จัดผังให้เอง พิมพ์โครงเป็นผัง สอนทีละกิ่ง" },
+  /* ผังความคิดทุกรูปแบบเป็นชุดเดียวกัน (สิทธิ์ t-map) รับครั้งเดียวใช้ได้ครบ */
+  ...XMind.kinds.map(([kind, name, tip]) => kind === "mind"
+    ? { id: "t-map", cat: "smart", kind, name, note: "แตะเพิ่มกิ่ง จัดผังให้เอง สอนทีละกิ่ง · รับครั้งเดียวได้ครบ 12 รูปแบบ" }
+    : { id: "t-map-" + kind, own: "t-map", cat: "smart", kind, name, note: tip }),
   { id: "t-reading", cat: "sheet", tpl: "x-reading", name: "บันทึกรักการอ่าน", note: "ใบงานสี เลือกธีมและหัวเรื่องได้" },
   { id: "t-kwl", cat: "sheet", tpl: "x-kwl", name: "ตาราง KWL", note: "สามคอลัมน์พร้อมช่องค้นคว้าต่อ" },
   { id: "t-words", cat: "sheet", tpl: "x-words", name: "คลังคำของฉัน", note: "บัตรคำ คำอ่าน ความหมาย ประโยค และภาพ" },
@@ -204,7 +207,7 @@ const PACKS = [
   { id: "p-vocab", cat: "paper", name: "ตารางคำศัพท์", note: "ช่องคำเน้นสี พร้อมเส้นประนำ", pat: "vocab" },
   { id: "p-wide", cat: "paper", name: "คัดลายมือเส้นใหญ่", note: "แถบสีบอกตัวอักษรและสระบน", pat: "thaiwide" },
 ].map(p => ({ price: 0, ...p }));
-const CATS = [["all", "ทั้งหมด"], ["sheet", "ใบงาน"], ["sticker", "สติกเกอร์"], ["paper", "กระดาษ"], ["mine", "ของฉัน"]];
+const CATS = [["all", "ทั้งหมด"], ["smart", "ผังความคิด"], ["sheet", "ใบงาน"], ["sticker", "สติกเกอร์"], ["paper", "กระดาษ"], ["mine", "ของฉัน"]];
 const byId = new Map(PACKS.map(p => [p.id, p]));
 
 /* รหัสสติกเกอร์: x:ชุด:ลำดับ */
@@ -290,7 +293,7 @@ async function use(p) {
   if (p.cat === "paper") return void await newNote(p.name, p.pat);
   if (p.cat === "sheet") return customise(p);
   await fontsReady();
-  XMind.open(null, async result => { await newNote(p.name); setTimeout(() => putMap(result), 250) });
+  XMind.open(null, async result => { await newNote(p.name); setTimeout(() => putMap(result), 250) }, p.kind);
 }
 
 /* ---------- หน้าร้าน ---------- */
@@ -299,7 +302,7 @@ const put = (id, on) => {
   try { localStorage.setItem(STOREKEY, JSON.stringify(s)) } catch (e) { toast("พื้นที่เก็บข้อมูลของเครื่องเต็ม"); return false }
   userSet("store"); dispatchEvent(new Event("xstore")); return true;
 };
-let cat = "all", sample = null;
+let cat = "all";
 const pics = new Map();
 function preview(p) {
   const box = el("div", { className: "shop-pic " + p.cat });
@@ -309,7 +312,7 @@ function preview(p) {
     let o = pics.get(p.id);
     if (!o) {
       if (p.cat === "sheet") { o = el("canvas", { width: 786, height: 520 }); const c = o.getContext("2d"); c.scale(2, 2); sheet(c, { id: p.tpl, w: 393, h: 690, th: { "x-reading": "ocean", "x-kwl": "forest", "x-words": "berry", "x-story": "sunset" }[p.tpl] }) }
-      else { sample ||= { v: 1, layout: "both", theme: "fresh", root: XMind.fromOutline("มาตราตัวสะกด\n  แม่กก\n    นก\n  แม่กด\n    มด\n  แม่กบ\n    กบ\n  แม่กง\n    ลิง\n  แม่กน\n    ฟัน\n  แม่กม\n    ลม") }; o = XMind.render(sample, 2).canvas }
+      else o = XMind.render({ v: 1, layout: "both", kind: p.kind, theme: "fresh", root: XMind.kinds.find(k => k[0] === p.kind)[3]() }, .8).canvas;
       pics.set(p.id, o);
     }
     box.append(copy(o));
@@ -317,20 +320,20 @@ function preview(p) {
   return box;
 }
 function card(p, hero) {
-  const mine = owned(p.id), box = el("div", { className: "shop-card" + (hero ? " hero" : "") }, preview(p));
+  const right = p.own || p.id, mine = owned(right), box = el("div", { className: "shop-card" + (hero ? " hero" : "") }, preview(p));
   box.dataset.pack = p.id;
   const act = mine
     ? el("div", { className: "shop-act" }, el("button", { type: "button", className: "primary", textContent: "ใช้เลย", onclick: () => use(p).catch(e => { console.warn(e); walert("เปิดไม่สำเร็จ") }) }),
-      cat === "mine" ? el("button", { type: "button", textContent: "เอาออก", onclick: () => { if (put(p.id, false)) libRender() } }) : el("span", { className: "shop-got", textContent: "✓ รับแล้ว" }))
-    : el("div", { className: "shop-act" }, el("button", { type: "button", className: "primary", textContent: "รับฟรี", onclick: () => { if (put(p.id, true)) { toast("รับแล้ว ใช้ได้ทันที"); libRender() } } }), el("span", { className: "shop-got", textContent: "ฟรี" }));
+      cat === "mine" ? el("button", { type: "button", textContent: "เอาออก", onclick: () => { if (put(right, false)) libRender() } }) : el("span", { className: "shop-got", textContent: "✓ รับแล้ว" }))
+    : el("div", { className: "shop-act" }, el("button", { type: "button", className: "primary", textContent: "รับฟรี", onclick: () => { if (put(right, true)) { toast("รับแล้ว ใช้ได้ทันที"); libRender() } } }), el("span", { className: "shop-got", textContent: "ฟรี" }));
   box.append(el("div", { className: "shop-info" }, ...(hero ? [el("i", { textContent: "เด่น" })] : []), el("b", { textContent: p.name }), el("small", { textContent: p.note }), act));
   return box;
 }
 function draw(grid, q) {
   const tabs = el("div", { className: "shop-tabs", role: "tablist" }, ...CATS.map(([k, t]) => el("button", { type: "button", role: "tab", textContent: t, className: k === cat ? "on" : "", ariaSelected: String(k === cat), onclick: () => { cat = k; libRender() } })));
-  const list = PACKS.filter(p => (cat === "all" || (cat === "mine" ? owned(p.id) : p.cat === cat)) && (!q || (p.name + " " + (window.T ? window.T(p.name) : "")).toLowerCase().includes(q)));
+  const list = PACKS.filter(p => (cat === "all" || (cat === "mine" ? owned(p.own || p.id) : p.cat === cat)) && (!q || (p.name + " " + (window.T ? window.T(p.name) : "")).toLowerCase().includes(q)));
   const hero = cat === "all" && !q;
-  const cards = list.map(p => card(p, hero && p.cat === "smart"));
+  const cards = list.map(p => card(p, hero && p.id === "t-map"));
   const y = grid.scrollTop;
   grid.replaceChildren(tabs, ...(cards.length ? cards : [el("p", { className: "shop-none", textContent: cat === "mine" ? "ยังไม่มีของที่รับไว้ เลือกจากหมวดอื่นแล้วแตะ “รับฟรี”" : "ไม่พบรายการ" })]));
   grid.scrollTop = y;
@@ -344,6 +347,7 @@ document.head.append(el("style", { textContent: `
 #lgrid .shop-tabs button.on{background:var(--cat,var(--brand));color:#fff}
 .shop-card{display:flex;flex-direction:column;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;text-align:left;min-width:0;overflow:hidden;box-shadow:0 6px 18px #0f172a14}
 .shop-info{display:flex;flex-direction:column;gap:4px;padding:10px 12px 12px;flex:1}
+@media(max-width:500px){.shop-card:not(.hero) .shop-info b{font-size:.84rem;line-height:1.35}}
 .shop-info small{color:var(--mute);flex:1;line-height:1.4}.shop-info i{align-self:start;font:700 .7rem/1 inherit;font-style:normal;background:#f2a104;color:#1c1917;padding:4px 9px;border-radius:99px}
 .shop-pic{height:132px;overflow:hidden;display:flex;align-content:center;align-items:center;justify-content:center;gap:2px;background:#fff}
 .shop-pic.sheet{align-items:flex-start;background:#e9edf5;padding:10px 12px 0}.shop-pic.sheet canvas{width:100%;border-radius:8px 8px 0 0;box-shadow:0 4px 14px #0f172a30}
