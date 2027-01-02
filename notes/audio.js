@@ -146,7 +146,7 @@ function stretch(data, factor, rate) {
 const newClip = (data, rate, at = 0) => ({ id: "c" + ++seq, data, rate, a: 0, z: data[0].length, at, env: [], envR: [], color: "", group: "", speed: 1, orig: null, dry: null, human: 0, ab: 1, rev: 0 });
 const copyEnv = c => ({ env: c.env.map(x => x.slice()), envR: (c.envR || []).map(x => x.slice()) });
 const again = (c, p = {}) => ({ ...c, ...copyEnv(c), id: "c" + ++seq, ...p });
-const newTrack = (name, clips = [], p = {}) => ({ id: "t" + ++seq, name, clips, gain: 1, gl: 1, gr: 1, ml: false, mr: false, link: true, mute: false, solo: false, level: 0, color: "", fx: noFx(), ...p });
+const newTrack = (name, clips = [], p = {}) => ({ id: "t" + ++seq, name, clips, gain: 1, gl: 1, gr: 1, ml: false, mr: false, link: false, mute: false, solo: false, level: 0, color: "", fx: noFx(), ...p });
 const noFx = () => ({ low: 0, mid: 0, high: 0, cut: false, echo: 0 });
 const hasFx = f => !!f && !!(f.low || f.mid || f.high || f.cut || f.echo);
 /* เอฟเฟกต์ต่อแทร็ก (ตัดเสียงหึ่ง EQ สะท้อน) คำนวณเองทีละช่วง ใช้ชุดเดียวกันตอนเล่นและตอนส่งออก */
@@ -465,6 +465,9 @@ const keep = () => { try { localStorage.setItem(VIEWKEY, JSON.stringify(S.p)) } 
 const exact = s => Math.floor(s / 60) + ":" + (s % 60).toFixed(3).padStart(6, "0");
 const clock = s => Math.floor(s / 60) + ":" + (s % 60).toFixed(1).padStart(4, "0");
 const cur = () => S.tracks[S.sel];
+/* ข้างที่ช่วงเลือกครอบอยู่: 0 = ซ้าย, 1 = ขวา, null = ทั้งสองข้าง (แทร็กที่ตั้ง "รวม" เป็นทั้งสองข้างเสมอ) */
+const chan = () => S.range && S.rangeCh != null && cur() && !cur().link ? S.rangeCh : null;
+const SIDE = ["ข้างซ้าย", "ข้างขวา"];
 const total = () => Math.max(.05, lengthOf(S.tracks));
 const view = () => S.view || { from: 0, span: total() };
 const picked = () => S.tracks.flatMap(t => t.clips.filter(c => S.picked.has(c.id)));
@@ -534,7 +537,7 @@ function paintTrack(t, i, v) {
   const grid = gridStep(v.span, W);
   x.fillStyle = "#ffffff14"; for (let n = Math.ceil(v.from / grid); n * grid <= v.from + v.span; n++) x.fillRect(px(n * grid), 0, 1, H);
   x.drawImage(layer(t, W, H, v), 0, 0);
-  if (i === S.sel && S.range) { x.fillStyle = "#0369a166"; x.fillRect(px(S.range[0]), HEAD, px(S.range[1]) - px(S.range[0]), body) }
+  if (i === S.sel && S.range) { const one = chan(); x.fillStyle = "#0369a166"; x.fillRect(px(S.range[0]), one === null ? HEAD : HEAD + body / 2 * one, px(S.range[1]) - px(S.range[0]), one === null ? body : body / 2) }
   for (const c of t.clips) {
     const x0 = px(c.at), x1 = px(end(c)); if (x1 < 0 || x0 > W) continue;
     if (S.picked.has(c.id)) { x.strokeStyle = "#fff"; x.lineWidth = 3; x.strokeRect(x0 + 1.5, 1.5, Math.max(1, x1 - x0 - 3), H - 3) }
@@ -649,7 +652,7 @@ function wire(cv, t) {
       drag = { kind: "draw", clip, before, last: null, ch: laneOf(p.y, p.H), restore: () => {} };
       sketch(p); return;
     }
-    drag = { kind: "select", time: p.time, x: p.x, y: e.clientY, moved: false };
+    drag = { kind: "select", time: p.time, x: p.x, y: e.clientY, moved: false, ch: p.y > HEAD ? laneOf(p.y, p.H) : null };
   };
   function sketch(p) {
     const c = drag.clip, half = (p.H - HEAD) / 2, v = clamp((HEAD + half * (drag.ch + .5) - p.y) / (half / 2), -1, 1), k = Math.round(c.a + (p.time - c.at) * c.rate);
@@ -670,7 +673,10 @@ function wire(cv, t) {
     const p = pos(e), v = drag.view || p.v;
     if (drag.kind === "select") {
       if (!drag.moved && Math.abs(p.x - drag.x) < 5) return;
-      drag.moved = true; S.range = [Math.min(drag.time, p.time), Math.max(drag.time, p.time)]; paint(); return;
+      drag.moved = true; S.range = [Math.min(drag.time, p.time), Math.max(drag.time, p.time)];
+      /* ลากในแถบเดียวเลือกข้างนั้น ลากข้ามทั้งสองแถบเลือกทั้งคู่ */
+      if (drag.ch !== null && (p.y < HEAD || laneOf(p.y, p.H) !== drag.ch)) drag.ch = null;
+      S.rangeCh = drag.ch; paint(); return;
     }
     if (drag.kind === "draw") return sketch(p);
     if (drag.kind === "env") {
@@ -722,7 +728,7 @@ function wire(cv, t) {
       /* ปัดขึ้นลง = เลื่อนรายการ ไม่ใช่การแตะ */
       if (e.type === "pointercancel") return;
       if (!d.moved) { S.range = null; S.cursor = d.time; if (!e.shiftKey && !S.multi) S.picked.clear(); if (S.run) S.run.seek(d.time) }
-      else S.cursor = S.range[0];
+      else { S.cursor = S.range[0]; const one = chan(); if (one !== null) S.status.textContent = window.T("เลือกเฉพาะ" + SIDE[one]) }
     } else {
       if (d.kind === "env" && d.out) { const line = lineOf(d.clip, d.ch); line.splice(line.indexOf(d.point), 1); mirror(t, d.clip, d.ch) }
       if (d.kind === "draw" || d.changed || d.moved) push(d.before);
@@ -1064,7 +1070,7 @@ function setLink(t, on) {
 }
 /* คืนค่าการปรับเสียง (ไม่ย้อนการตัดต่อคลิป ใช้ปุ่มเลิกทำ) */
 function resetTrack(t) {
-  Object.assign(t, { gain: 1, pan: 0, gl: 1, gr: 1, ml: false, mr: false, link: true, mute: false, solo: false, fx: noFx() });
+  Object.assign(t, { gain: 1, pan: 0, gl: 1, gr: 1, ml: false, mr: false, link: false, mute: false, solo: false, fx: noFx() });
   for (const c of t.clips) { c.env = []; c.envR = []; if (c.dry) Object.assign(c, { data: c.dry, dry: null, human: 0, rev: c.rev + 1 }) }
 }
 function resetSound(all) {
@@ -1110,18 +1116,41 @@ function target() {
 const ownerOf = c => S.tracks.find(t => t.clips.includes(c));
 /* แก้ตัวอย่างเสียงในช่วง: คัดลอกข้อมูลก่อน ต้นฉบับและคลิปอื่นจึงไม่เปลี่ยน */
 function rewrite(clips, from, to, run) {
+  const one = chan();
   for (const c of clips) {
     const i0 = clamp(from === null ? c.a : c.a + Math.round((from - c.at) * c.rate), c.a, c.z), i1 = clamp(to === null ? c.z : c.a + Math.round((to - c.at) * c.rate), c.a, c.z);
     if (i1 <= i0) continue;
     c.data = c.data.map(d => d.slice()); c.orig = null; c.dry = null; c.speed = 1; c.rev++;
-    run(c, i0, i1);
+    /* คลิปเสียงโมโนต้องแตกเป็นสองข้างก่อน จึงแก้ข้างเดียวได้ */
+    if (one !== null && c.data.length < 2) c.data = [c.data[0], c.data[0].slice()];
+    run(one === null ? c : { ...c, data: [c.data[one]] }, i0, i1);
   }
+}
+/* วางลงข้างเดียว: เขียนทับเสียงข้างนั้นของคลิปที่อยู่ตรงตำแหน่ง อีกข้างไม่เปลี่ยน */
+function pasteSide(t, at, ch) {
+  let done = 0;
+  for (const d of t.clips) {
+    if (end(d) <= at || d.at >= at + board.length) continue;
+    d.data = d.data.map(x => x.slice()); if (d.data.length < 2) d.data = [d.data[0], d.data[0].slice()];
+    d.orig = null; d.dry = null; d.speed = 1; d.rev++; done++;
+    const out = d.data[ch], first = clamp(d.a + Math.round((at - d.at) * d.rate), d.a, d.z), last = clamp(d.a + Math.round((at + board.length - d.at) * d.rate), d.a, d.z);
+    out.fill(0, first, last);
+    for (const b of board.clips) {
+      const src = b.data[ch] || b.data[0], from = at + b.at, k0 = clamp(d.a + Math.round((from - d.at) * d.rate), first, last), k1 = clamp(d.a + Math.round((from + dur(b) - d.at) * d.rate), first, last);
+      for (let k = k0; k < k1; k++) {
+        const q = b.a + (d.at + (k - d.a) / d.rate - from) * b.rate, i = Math.floor(q);
+        if (i >= b.a && i < b.z) out[k] = src[i] + ((src[i + 1] ?? src[i]) - src[i]) * (q - i);
+      }
+    }
+  }
+  if (!done) return say("วางข้างเดียวได้เฉพาะช่วงที่มีเสียงอยู่");
 }
 const needRange = () => S.range ? true : say("ลากบนรูปคลื่นเพื่อเลือกช่วงก่อน");
 const ops = {
   keep: () => edit(() => {
     if (!needRange()) return false;
     const { t } = target(), [from, to] = S.range;
+    if (chan() !== null) return rewrite(t.clips, null, null, c => { const at = s => clamp(c.a + Math.round((s - c.at) * c.rate), c.a, c.z); c.data[0].fill(0, c.a, at(from)); c.data[0].fill(0, at(to), c.z) });
     splitAt(t, from); splitAt(t, to);
     t.clips = t.clips.filter(c => c.at + dur(c) / 2 > from && c.at + dur(c) / 2 < to);
     if (!t.clips.length) return say("ช่วงที่เลือกไม่มีเสียง");
@@ -1129,6 +1158,8 @@ const ops = {
     S.range = null;
   }),
   remove: () => edit(() => {
+    /* ลบข้างเดียวคือทำให้ข้างนั้นเงียบ ความยาวเท่าเดิม อีกข้างจะได้ไม่เหลื่อม */
+    if (chan() !== null) { const { clips } = target(); return rewrite(clips, S.range[0], S.range[1], (c, i0, i1) => c.data[0].fill(0, i0, i1)) }
     if (S.range) { cutRange(cur(), S.range[0], S.range[1], S.p.ripple); S.cursor = S.range[0]; S.range = null; return }
     if (!S.picked.size) return needRange();
     for (const t of S.tracks) {
@@ -1138,14 +1169,19 @@ const ops = {
     S.picked.clear();
   }),
   copy() {
-    if (S.range) { const t = { clips: cur().clips.slice() }; board = { clips: cutRange(t, S.range[0], S.range[1], false), length: S.range[1] - S.range[0] } }
+    if (S.range) {
+      const one = chan(), t = { clips: cur().clips.slice() }; let clips = cutRange(t, S.range[0], S.range[1], false);
+      if (one !== null) clips = clips.map(c => ({ ...c, data: [c.data[one] || c.data[0]], env: (one ? c.envR : c.env) || [], envR: [], orig: null, dry: null }));
+      board = { clips, length: S.range[1] - S.range[0] };
+    }
     else { const own = picked(); if (!own.length) return needRange(); const first = Math.min(...own.map(c => c.at)); board = { clips: own.map(c => again(c, { at: c.at - first })), length: Math.max(...own.map(end)) - first } }
     S.status.textContent = "คัดลอกแล้ว"; return true;
   },
   cut: () => { if (ops.copy()) ops.remove() },
   paste: () => change(() => {
     if (!board?.clips.length) return say("ยังไม่มีเสียงที่คัดลอกไว้");
-    const t = cur(), at = S.range ? S.range[0] : S.cursor;
+    const t = cur(), at = S.range ? S.range[0] : S.cursor, one = chan();
+    if (one !== null) return pasteSide(t, at, one);
     if (S.range) cutRange(t, S.range[0], S.range[1], S.p.ripple);
     if (S.p.ripple) { splitAt(t, at); for (const c of t.clips) if (c.at >= at - .001) c.at += board.length }
     const made = board.clips.map(c => again(c, { at: at + c.at, group: "" }));
@@ -1165,6 +1201,7 @@ const ops = {
     S.range = null; S.picked.clear();
   }),
   trim: () => edit(() => {
+    if (chan() !== null) return say("ตัดเงียบเปลี่ยนความยาว ต้องเลือกทั้งสองข้าง (ลากข้ามสองแถบ)");
     const { clips } = target();
     for (const c of clips.sort((a, b) => b.at - a.at)) {
       const tr = ownerOf(c), was = dur(c), after = end(c), data = trimSilence(slice(c.data, c.a, c.z), c.rate);
@@ -1188,7 +1225,8 @@ const ops = {
     const { from, to, clips } = target();
     let sum = 0, peak = 0, n = 0;
     const span = c => [clamp(from === null ? c.a : c.a + Math.round((from - c.at) * c.rate), c.a, c.z), clamp(to === null ? c.z : c.a + Math.round((to - c.at) * c.rate), c.a, c.z)];
-    for (const c of clips) { const [i0, i1] = span(c); for (const d of c.data) for (let k = i0; k < i1; k++) { sum += d[k] * d[k]; peak = Math.max(peak, Math.abs(d[k])); n++ } }
+    const one = chan();
+    for (const c of clips) { const [i0, i1] = span(c); for (const d of one === null ? c.data : [c.data[one] || c.data[0]]) for (let k = i0; k < i1; k++) { sum += d[k] * d[k]; peak = Math.max(peak, Math.abs(d[k])); n++ } }
     if (!peak) return say("ช่วงนี้ไม่มีเสียง");
     const gain = Math.min(Math.pow(10, -16 / 20) / Math.sqrt(sum / n), Math.pow(10, -1 / 20) / peak);
     rewrite(clips, from, to, (c, i0, i1) => { for (const d of c.data) for (let k = i0; k < i1; k++) d[k] *= gain });
@@ -1791,7 +1829,7 @@ addEventListener("keydown", e => {
 }, true);
 addEventListener("keyup", e => { if (S && (e.key.toLowerCase() === "s" || e.code === "KeyS")) S.keyS = false });
 return { open, close,
-  state: () => S && { tracks: S.tracks.map(t => ({ name: t.name, gl: t.gl, gr: t.gr, ml: t.ml, mr: t.mr, link: t.link, seconds: trackEnd(t), clips: t.clips.map(c => ({ at: c.at, seconds: dur(c), env: c.env.length, envR: (c.envR || []).length, human: c.human, group: c.group, speed: c.speed, color: c.color })) })),
+  state: () => S && { tracks: S.tracks.map(t => ({ name: t.name, gl: t.gl, gr: t.gr, ml: t.ml, mr: t.mr, link: t.link, seconds: trackEnd(t), clips: t.clips.map(c => ({ at: c.at, seconds: dur(c), loud: c.data.map(d => { let sum = 0, n = 0; for (let i = c.a; i < c.z; i += 7, n++) sum += Math.abs(d[i]); return +(sum / (n || 1)).toFixed(3) }), env: c.env.length, envR: (c.envR || []).length, human: c.human, group: c.group, speed: c.speed, color: c.color })) })),
     range: S.range && cur() ? S.range.map(v => v / (trackEnd(cur()) || 1)) : null, cursor: S.cursor, view: S.view, picked: S.picked.size, busy: S.busy, playing: !!S.node, recording: !!S.rec, at: S.at, status: S.status.textContent, saved: S.saved },
   test: { stretch, trimSilence, normalize, wav, mp3, id3, engine, mixdown, splitAt, cutRange, splitSilence, pack, unpack, newClip, newTrack, average } };
 })();

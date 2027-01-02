@@ -371,16 +371,179 @@ function focusMode() {
   const own = castShown('#lesson [data-act="full"]');
   if (own) own.click(); else castClean(true);
 }
+/* ---------- มุมมองหลายแบบของงานหลายหน้า: เลื่อนต่อเนื่อง สองหน้าคู่ สไลด์โชว์ และพื้นหลังมืด ---------- */
+const dpr = () => Math.min(2, devicePixelRatio || 1);
+/* ลายเขียนของหน้าที่ i วางทับภาพหน้า ตามกรอบที่หน้าเคยวางบนจอตอนเขียน */
+function inkLayer(i, w, ratio) {
+  const p = pages[i]; if (!p?.s?.length || !p.box) return null;
+  const c = el("canvas", { width: Math.round(w * dpr()), height: Math.round(w / ratio * dpr()), className: "xrd-ink" }), g = c.getContext("2d"), k = c.width / p.box[2];
+  g.scale(k, k); g.translate(-p.box[0], -p.box[1]); p.s.forEach(t => paint(t, g)); return c;
+}
+/* หน้าสมุดบันทึกไม่มีไฟล์ต้นฉบับ วาดกระดาษแล้ววางลายเขียนทับ */
+function paperShot(i, w) {
+  const W = cv.clientWidth, H = cv.clientHeight, k = w / W * dpr(), out = el("canvas", { width: Math.round(W * k), height: Math.round(H * k) }), g = out.getContext("2d");
+  g.fillStyle = "#fff"; if (!$("#bg").hidden) g.fillStyle = g.createPattern(paperTile(P.pat, P.col, P.size, k).canvas, "repeat");
+  g.fillRect(0, 0, out.width, out.height);
+  const ink = el("canvas", { width: out.width, height: out.height }), c = ink.getContext("2d");
+  c.scale(k, k); (pages[i]?.s || []).forEach(t => paint(t, c)); g.drawImage(ink, 0, 0); return out;
+}
+function turnTo(i) { if (i === pi) return; const dir = i > pi ? 1 : -1; pi = i; redraw(); turned(dir) }
+/* หน้าทั้งหมดของงานที่เปิดอยู่ (null = งานนี้ไม่ได้แบ่งเป็นหน้า) */
+function pageSet() {
+  if (!$("#lib").hidden) return null;
+  const slides = slidesPage();
+  if (slides) { const list = XSlides.shots(); return list.length ? { host: slides, at: XSlides.at(), go: XSlides.goto, list: list.map(shot => ({ ratio: 16 / 9, draw: async w => ({ ratio: 16 / 9, nodes: [shot(w)] }) })) } : null }
+  const b = document.body.classList, host = $("#stage");
+  if (b.contains("indoc") || b.contains("insheet") || b.contains("inlesson")) return null;
+  if (deck && !viewer.hidden) {
+    /* เฉพาะหน้าที่เป็นภาพ (รูป PDF) ไม่ใช่ตัวเล่นเสียง วิดีโอ หรือเว็บ */
+    if (viewer.classList.contains("hasbar") || !/^(IMG|CANVAS)$/.test(deck.node?.tagName)) return null;
+    const d = deck;
+    return { host, at: pi, go: i => goSlide(i), list: d.order.map((o, i) => ({ ratio: d.ratio || .75, draw: async w => {
+      const made = await d.make(o); if (made.paint) await made.paint(Math.round(w * dpr()));
+      return { ratio: made.ratio, nodes: [made.node, inkLayer(i, w, made.ratio)].filter(Boolean) };
+    } })) };
+  }
+  if (paperMode() && cv.clientWidth) return { host, at: pi, go: turnTo, list: pages.map((p, i) => ({ ratio: cv.clientWidth / cv.clientHeight, draw: async w => ({ ratio: cv.clientWidth / cv.clientHeight, nodes: [paperShot(i, w)] }) })) };
+  return null;
+}
+const READS = [["scroll", "เลื่อนต่อเนื่อง", "ทุกหน้าต่อกัน เลื่อนอ่านขึ้นลง"], ["two", "สองหน้าคู่", "ดูทีละสองหน้าแบบหนังสือ"]];
+let readBox = null;
+const readMode = () => readBox?.isConnected ? readBox.dataset.mode : "";
+function closeRead() { readBox?.io?.disconnect(); readBox?.remove(); readBox = null }
+function readView(mode) {
+  closeRead(); if (!mode) return;
+  const set = pageSet(); if (!set || set.list.length < 2) return void toast("งานนี้มีหน้าเดียว");
+  const body = el("div", { className: "xrd-body " + mode });
+  const head = el("div", { className: "xrd-head" }, ...[["", "ทีละหน้า"], ...READS].map(([k, t]) => el("button", { type: "button", className: k === mode ? "on" : "", textContent: t, onclick: () => readView(k) })),
+    el("button", { type: "button", className: "xrd-x", textContent: "✕", title: "ปิด", ariaLabel: "ปิด", onclick: closeRead }));
+  const box = readBox = el("div", { id: "xread" }, head, body); box.dataset.mode = mode;
+  /* การปัดในมุมมองนี้คือการเลื่อนอ่าน ไม่ใช่พลิกหน้าหรือเขียนบนกระดานข้างหลัง */
+  for (const t of ["pointerdown", "pointerup", "pointermove", "touchstart", "touchmove", "touchend", "wheel"]) box.addEventListener(t, e => e.stopPropagation(), { passive: true });
+  set.host.append(box);
+  const io = box.io = new IntersectionObserver(list => list.forEach(v => {
+    const shot = v.target;
+    /* พ้นจอแล้วคืนหน่วยความจำ PDF หลายสิบหน้าจะได้ไม่ทำให้เครื่องค้าง */
+    if (!v.isIntersecting) { delete shot.dataset.on; shot.replaceChildren(); return }
+    if (shot.dataset.on) return; shot.dataset.on = "1";
+    set.list[+shot.dataset.i].draw(shot.clientWidth || 300).then(r => { if (!shot.dataset.on || readBox !== box) return; shot.style.aspectRatio = r.ratio; shot.replaceChildren(...r.nodes) }).catch(e => console.warn(e));
+  }), { root: body, rootMargin: "500px 0px" });
+  set.list.forEach((pg, i) => {
+    const shot = el("span", { className: "xrd-shot" }); shot.dataset.i = i; shot.style.aspectRatio = pg.ratio;
+    const cell = el("button", { type: "button", className: "xrd-page", onclick: () => { closeRead(); set.go(i) } }, shot, el("small", { textContent: "หน้า " + (i + 1) }));
+    cell.setAttribute("aria-current", i === set.at); body.append(cell); io.observe(shot);
+  });
+  const now = body.children[set.at]; if (now) body.scrollTop = now.offsetTop - body.offsetTop - 8;
+}
+function slideshow() {
+  const set = pageSet(); if (!set || set.list.length < 2) return void toast("งานนี้มีหน้าเดียว");
+  closeRead(); $("#xshow")?.remove();
+  const frame = el("div", { className: "xshow-shot" }), count = el("span", {});
+  let at = set.at, timer = 0, playing = true, secs = 5, turn = 0;
+  const plan = () => { clearTimeout(timer); if (playing && box.isConnected) timer = setTimeout(() => show(at + 1), secs * 1000) };
+  async function show(n) {
+    at = (n + set.list.length) % set.list.length; const mine = ++turn; clearTimeout(timer);
+    const pg = set.list[at], W = innerWidth, H = innerHeight - 64;
+    try {
+      const r = await pg.draw(Math.min(W, H * pg.ratio)); if (mine !== turn || !box.isConnected) return;
+      frame.style.width = Math.min(W, H * r.ratio) + "px"; frame.style.aspectRatio = r.ratio; frame.replaceChildren(...r.nodes);
+    } catch (e) { console.warn(e) }
+    count.textContent = (at + 1) + " / " + set.list.length; plan();
+  }
+  const key = e => { if (e.key === "Escape") stop(); else if (e.key === "ArrowRight" || e.key === " ") show(at + 1); else if (e.key === "ArrowLeft") show(at - 1); else return; e.preventDefault(); e.stopPropagation() };
+  function stop() { clearTimeout(timer); box.remove(); removeEventListener("keydown", key, true); if (document.fullscreenElement === box) document.exitFullscreen().catch(() => {}) }
+  const btn = (text, label, run) => el("button", { type: "button", textContent: text, title: label, ariaLabel: label, onclick: e => { e.stopPropagation(); run(e.currentTarget) } });
+  const box = el("div", { id: "xshow", role: "dialog" }, el("div", { className: "xshow-page", onclick: () => show(at + 1) }, frame),
+    el("div", { className: "xshow-bar" }, btn("‹", "ก่อนหน้า", () => show(at - 1)), btn("❚❚", "หยุด/เล่นต่อ", b => { playing = !playing; b.textContent = playing ? "❚❚" : "▶"; plan() }), btn("›", "ถัดไป", () => show(at + 1)),
+      btn("5 วิ", "ความเร็ว", b => { secs = secs === 5 ? 10 : secs === 10 ? 3 : 5; b.textContent = secs + " วิ"; plan() }), count, btn("✕", "ปิด", stop)));
+  box.setAttribute("aria-label", "สไลด์โชว์");
+  for (const t of ["pointerdown", "pointerup", "pointermove", "touchstart", "touchmove"]) box.addEventListener(t, e => e.stopPropagation(), { passive: true });
+  document.body.append(box); addEventListener("keydown", key, true); show(at);
+}
+document.addEventListener("click", e => { if (readBox && e.target.closest("#tabs button:not(#tview), #lib")) closeRead() }, true);
+const dim = () => { document.body.classList.toggle("xdim"); mediaApply() };
+/* มุมมองของวิดีโอ เสียง และลิงก์ */
+const mv = { fill: false, top: false, turn: 0, flip: false };
+const mediaNode = () => !viewer.hidden && viewer.classList.contains("hasbar") ? viewer.firstElementChild : null;
+const videoNode = () => mediaNode()?.tagName === "VIDEO" && mediaNode().videoWidth ? mediaNode() : null;
+function mediaApply() {
+  viewer.classList.toggle("xvfill", mv.fill); viewer.classList.toggle("xvtop", mv.top); viewer.classList.toggle("xvturn", !!(mv.turn || mv.flip));
+  const s = viewer.style, side = mv.turn % 180 !== 0, v = viewer.querySelector(":scope>video");
+  const size = mv.fill ? "fill" : mv.top ? "top" : "fit";
+  s.setProperty("--xvw", (side ? viewer.clientHeight : viewer.clientWidth) + "px"); s.setProperty("--xvh", (side ? viewer.clientWidth : viewer.clientHeight) + "px");
+  s.setProperty("--xvr", mv.turn + "deg"); s.setProperty("--xvf", mv.flip ? -1 : 1);
+  /* ภาพที่หมุนหรือกลับด้านอยู่ ปุ่มควบคุมในตัวจะกลับตาม จึงซ่อนแล้วแตะที่ภาพเพื่อเล่นหรือหยุดแทน */
+  if (v) { v.controls = !(mv.turn || mv.flip); v.onclick = v.controls ? null : () => v.paused ? v.play() : v.pause() }
+  const state = { fit: size === "fit", top: mv.top, fill: mv.fill, turn: !!mv.turn, flip: mv.flip, dim: document.body.classList.contains("xdim") };
+  $$("#mediabar [data-mv]").forEach(b => { b.classList.toggle("on", state[b.dataset.mv]); b.setAttribute("aria-pressed", state[b.dataset.mv]) });
+}
+new ResizeObserver(() => { if (mv.turn) mediaApply() }).observe(viewer);
+const media = {
+  fit: () => { mv.fill = mv.top = false; mediaApply() },
+  top: () => { mv.top = true; mv.fill = false; mediaApply() },
+  fill: () => { mv.fill = true; mv.top = false; mediaApply() },
+  /* ลิงก์เว็บและยูทูบหมุนเป็นแนวนอนหรือกลับตรง ใช้ได้แม้ล็อกการหมุนหน้าจอไว้ */
+  land: () => { mv.turn = mv.turn ? 0 : 90; mediaApply() },
+  turn: () => { if (!videoNode()) return void toast("หมุนได้เฉพาะวิดีโอ"); mv.turn = (mv.turn + 90) % 360; mediaApply() },
+  flip: () => { if (!videoNode()) return void toast("กลับด้านได้เฉพาะวิดีโอ"); mv.flip = !mv.flip; mediaApply() },
+  full: () => { const n = mediaNode(); if (!n) return; if (n.webkitEnterFullscreen && videoNode()) n.webkitEnterFullscreen(); else if (viewer.requestFullscreen) viewer.requestFullscreen().catch(() => focusMode()); else focusMode() },
+  canPip: () => !!videoNode() || !!(mediaNode()?.tagName === "VIDEO" && (document.pictureInPictureEnabled || mediaNode().webkitSupportsPresentationMode)),
+  pip: () => { const v = videoNode(), no = () => toast("เปิดภาพในภาพไม่ได้"); if (!v) return void no(); if (v.requestPictureInPicture) v.requestPictureInPicture().catch(no); else if (v.webkitSetPresentationMode) v.webkitSetPresentationMode("picture-in-picture"); else no() },
+};
+/* แถบที่มีสองแท็บ: เครื่องมือของงาน และมุมมอง จำแท็บที่เลือกไว้แม้แถบจะสร้างใหม่ */
+const tabAt = {};
+function viewTabs(key, name, main, view) {
+  const strip = el("div", { className: "xrtabs", role: "tablist" }), panes = [main, view];
+  const show = i => { tabAt[key] = i; [...strip.children].forEach((b, k) => { b.classList.toggle("on", k === i); b.setAttribute("aria-selected", k === i) }); panes.forEach((p, k) => p.hidden = k !== i) };
+  strip.append(...[name, "มุมมอง"].map((t, i) => el("button", { type: "button", className: "xrtab", role: "tab", textContent: t, onclick: () => show(i) })));
+  show(tabAt[key] || 0);
+  return [strip, main, view];
+}
+window.XView = { tabs: viewTabs, read: mode => readView(mode), close: () => closeRead(), show: () => slideshow(), dim: () => dim(), focus: () => focusMode(), media,
+  grid: () => { closeRead(); if (!hasPane()) return false; overview(true); return true }, pane: () => $("#tpane").click(),
+  apply: () => mediaApply(), fresh: () => { mv.turn = 0; mv.flip = false; queueMicrotask(mediaApply) }, reset: () => { mv.fill = mv.top = mv.flip = false; mv.turn = 0; mediaApply() } };
+const canDim = () => !!slidesPage() || (!!deck && !viewer.hidden);
+css.textContent += `
+#xread{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;background:var(--bg,#e9edf5);text-align:center}
+.xrd-head{flex:none;display:flex;gap:6px;align-items:center;padding:6px 8px;background:var(--card);border-bottom:1px solid var(--line);overflow-x:auto}
+.xrd-head button{flex:none;margin:0;min-height:36px;padding:0 12px;border-radius:999px;font-size:.85rem}.xrd-head button.on{background:var(--brand);border-color:var(--brand);color:#fff}.xrd-head .xrd-x{margin-left:auto;width:36px;padding:0;justify-content:center}
+.xrd-body{grid-auto-rows:max-content;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;padding:12px;display:grid;gap:14px;align-content:start;justify-content:center;grid-template-columns:minmax(0,900px)}
+.xrd-body.two{grid-template-columns:repeat(2,minmax(0,640px));gap:12px 6px}
+#xread .xrd-page{display:block;width:100%;height:auto;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--mute)}
+.xrd-shot{display:block;position:relative;width:100%;overflow:hidden;background:#fff;box-shadow:0 2px 10px #17213a26}
+.xrd-page[aria-current=true] .xrd-shot{outline:3px solid var(--brand)}
+.xrd-shot>img,.xrd-shot>canvas{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain}.xrd-shot>*{pointer-events:none}.xrd-shot>.sfit{text-align:left}
+.xrd-page small{display:block;padding:3px 0;font-size:.75rem}
+#xshow{position:fixed;inset:0;z-index:2000;display:flex;flex-direction:column;background:#000}
+.xshow-page{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.xshow-shot{position:relative;max-width:100%;max-height:100%;overflow:hidden;background:#fff}.xshow-shot>img,.xshow-shot>canvas{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain}.xshow-shot>*{pointer-events:none}
+.xshow-bar{flex:none;display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));color:#fff}
+.xshow-bar button{margin:0;min-width:48px;min-height:44px;border:0;border-radius:999px;background:#ffffff26;color:#fff;font-size:1rem;justify-content:center}
+body.xdim #stage,body.xdim #viewer,body.xdim .sstage,body.xdim .xrd-body{background:#0b1220}
+#viewer.xvfill:not(.xvturn)>:not(.xsedge){left:0!important;top:0!important;width:100%!important;height:100%!important;max-height:none!important;object-fit:cover;border-radius:0!important}
+#viewer.xvtop:not(.xvturn)>:not(.xsedge){top:8px!important}
+#viewer.xvfill.xvturn>video{object-fit:cover}
+#viewer.xvturn>:is(video,iframe,webview){left:50%!important;top:50%!important;width:var(--xvw)!important;height:var(--xvh)!important;max-width:none!important;max-height:none!important;transform:translate(-50%,-50%) rotate(var(--xvr)) scaleX(var(--xvf))}
+`;
 function viewItems() {
   const b = document.body.classList, tools = !$("#tools").hidden;
   const ribbon = b.contains("indoc") ? '#wbar [data-wtab="view"]' : b.contains("insheet") ? '#xsheet .xtabs [data-tab="view"]' : slidesPage() ? '#lesson [data-tab="view"]' : "";
   const canZoom = !b.contains("indoc") && !b.contains("insheet") && !b.contains("inlesson") && !!$("#zoombar")?.getClientRects().length;
-  return ["บานหน้าต่าง",
-    ...(!hasPane() ? [] : [{ t: "บานนำทาง", s: "ภาพย่อหน้า ชีต หัวข้อ หรือรายการ", on: navShown(), go: () => $("#tpane").click() },
-      { t: "ภาพรวมทุกหน้า", s: "ดูทั้งหมดเป็นตาราง แตะเพื่อเปิด", go: () => overview(true) }]),
+  const many = (pageSet()?.list.length || 0) > 1, grid = { t: "ภาพรวมทุกหน้า", s: "ดูทั้งหมดเป็นตาราง แตะเพื่อเปิด", go: () => { closeRead(); overview(true) } };
+  const layouts = b.contains("indoc") ? [{ t: "เค้าโครงหน้าพิมพ์", s: "แบ่งหน้าตามขนาดกระดาษ", on: !wMeta.web, go: () => wview(false) }, { t: "เค้าโครงเว็บ", s: "ข้อความไหลเต็มความกว้างจอ", on: !!wMeta.web, go: () => wview(true) }]
+    : many ? [{ t: "ทีละหน้า", s: "หน้าทำงานปกติ", on: !readMode(), go: closeRead }, ...READS.map(([k, t, s]) => ({ t, s, on: readMode() === k, go: () => readView(k) })),
+      ...(hasPane() ? [grid] : []), { t: "สไลด์โชว์อัตโนมัติ", s: "เล่นเต็มจอ เปลี่ยนหน้าเอง", go: slideshow }] : [];
+  const linked = /^(IFRAME|WEBVIEW)$/.test(mediaNode()?.tagName);
+  if (mediaNode()) layouts.push({ t: "พอดีจอ", s: "เห็นภาพครบทั้งหมด", on: !mv.fill && !mv.top, go: media.fit }, { t: "ชิดบน", s: "เหลือที่ด้านล่างไว้เขียน", on: mv.top, go: media.top }, { t: "เต็มกรอบ", s: "ขยายจนเต็มพื้นที่", on: mv.fill, go: media.fill },
+    ...(linked ? [{ t: "แนวนอน", s: "หมุนดูเต็มจอ แม้ล็อกการหมุนไว้", on: !!mv.turn, go: media.land }] : []),
+    ...(videoNode() ? [{ t: "หมุนภาพ 90°", s: "แตะซ้ำเพื่อหมุนต่อ", on: !!mv.turn, go: media.turn }, { t: "กลับซ้ายขวา", s: "ภาพสะท้อนแบบกระจก", on: mv.flip, go: media.flip }, { t: "ภาพในภาพ", s: "วิดีโอลอยเหนือหน้าอื่น", go: media.pip }] : []),
+    { t: "ดูเต็มจอ", go: media.full });
+  return [...(layouts.length ? ["รูปแบบการแสดง", ...layouts, "-"] : []), "บานหน้าต่าง",
+    ...(!hasPane() ? [] : [{ t: "บานนำทาง", s: "ภาพย่อหน้า ชีต หัวข้อ หรือรายการ", on: navShown(), go: () => $("#tpane").click() }, ...(many ? [] : [grid])]),
     { t: "แถบเครื่องมือเขียน", on: tools, go: () => $("#tLeft").click() },
     "-", "หน้าจอ",
     { t: "โหมดโฟกัส", s: "ซ่อนแถบ เหลือแต่งาน", go: focusMode },
+    ...(canDim() ? [{ t: "พื้นหลังมืด", s: "ลดแสงรอบงาน", on: b.contains("xdim"), go: dim }] : []),
     ...(document.fullscreenEnabled ? [{ t: "เต็มจอ", on: !!document.fullscreenElement, go: () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}) }] : []),
     ...(canZoom ? [{ t: "ขยาย", go: () => setZoom(zoom + .25) }, { t: "ย่อ", go: () => setZoom(zoom - .25) }, { t: "พอดีหน้าจอ (100%)", go: () => setZoom(1) }] : []),
     "-",
@@ -967,6 +1130,8 @@ window.xpSrc = async (f, url) => {
 const openImage = () => curFile && !viewer.hidden && mediaType({ name: curFile.name }) === "image" ? entryOf(curFile) : null;
 /* แถบเครื่องมือแบบเดียวกับหน้าเอกสาร (แท็บกรมท่า พื้นสว่าง แบ่งกลุ่มมีชื่อกลุ่ม) ใช้กับรูป เสียง วิดีโอ และลิงก์ */
 const XPATHS = {
+  fit: "M3 5h18v14H3zM7 9h10v6H7z", top: "M3 4h18M6 8h12v7H6zM4 20h16", fill: "M3 5h18v14H3zM3 5l6 6M21 19l-6-6M3 19l6-6M21 5l-6 6", turn: "M20 11a8 8 0 10-2.3 6.700M20 4v7h-7", mirror: "M12 3v18M8 7l-5 5 5 5zM16 7l5 5-5 5z", pip: "M3 5h18v14H3zM12 12h7v5h-7z",
+  single: "M6 3h12v18H6z", stack: "M6 3h12v8H6zM6 14h12v7H6z", pair: "M3 5h8v14H3zM13 5h8v14h-8z", moon: "M20 15A8.500 8.500 0 019 4a8.500 8.500 0 1011 11z",
   link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5",
   lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3", italic: "M11 5h7M6 19h7M14.5 5l-5 14", underline: "M7 4v7a5 5 0 0 0 10 0V4M5 20h14",
   lines: "M10 6h10M10 12h10M10 18h10M4.5 8.5L6 6.5l1.5 2M4.5 15.5L6 17.5l1.5-2M6 7v10", place: "M4 4v16M20 4v16M8 9h8v6H8z",
@@ -1044,10 +1209,15 @@ const mediabar = el("div", { id: "mediabar", hidden: true });
 $("#stage").before(mediabar);
 const manage = mode => { const x = openImage(); if (x) XPhoto.open(x.fid, mode) };
 const beside = by => { const x = openImage(); if (!x) return; if (deck && Array.isArray(trail[ti]?.f)) return goSlide(pi + by); const list = libSort(photoList()), i = list.findIndex(y => y.fid === x.fid), y = list[(i + by + list.length) % list.length]; if (y && y !== x) libOpen(y); else toast("ในคลังมีรูปนี้รูปเดียว") };
-imgbar.append(xsTabs("รูปภาพ"), el("div", { className: "xrpane" },
+const imgMain = el("div", { className: "xrpane" },
   xsGroup("เลื่อนดู", xsButton("prev", "ก่อนหน้า", "รูปก่อนหน้า (ในคลัง)", () => beside(-1)), xsButton("next", "ถัดไป", "รูปถัดไป (ในคลัง)", () => beside(1))),
   xsGroup("จัดการ", xsButton("manage", "จัดการ", "จัดการรูปภาพ: ดาว ป้ายสี คำค้น หลายรูป", () => manage("manage")), xsButton("view", "ดูรูป", "ดูรูปเต็มจอ", () => manage("view"))),
-  xsGroup("ปรับแต่ง", xsButton("light", "ปรับแสง", "ปรับแสงและสี", () => manage("develop")), xsButton("edit", "แก้ไข", "แก้ไขรูป เลเยอร์ ข้อความ", () => manage("edit")))));
+  xsGroup("ปรับแต่ง", xsButton("light", "ปรับแสง", "ปรับแสงและสี", () => manage("develop")), xsButton("edit", "แก้ไข", "แก้ไขรูป เลเยอร์ ข้อความ", () => manage("edit"))));
+const imgView = el("div", { className: "xrpane" },
+  xsGroup("รูปแบบ", xsButton("single", "ทีละรูป", "ดูทีละรูป", () => XView.close()), xsButton("stack", "ต่อเนื่อง", "เลื่อนดูต่อเนื่อง", () => XView.read("scroll")), xsButton("pair", "สองรูป", "ดูสองรูปคู่กัน", () => XView.read("two")),
+    xsButton("manage", "ตาราง", "ภาพรวมเป็นตาราง", () => { if (!XView.grid()) manage("manage") }), xsButton("play", "สไลด์โชว์", "สไลด์โชว์อัตโนมัติ", () => XView.show())),
+  xsGroup("จอ", xsButton("moon", "พื้นมืด", "พื้นหลังมืด", () => XView.dim()), xsButton("full", "โฟกัส", "ซ่อนแถบ เหลือแต่รูป", () => XView.focus())));
+imgbar.append(...XView.tabs("img", "รูปภาพ", imgMain, imgView));
 async function photoBack() {
   if (!$("#lib").hidden) libRender();
   if (openImage() && deck) showSlide();
@@ -1086,7 +1256,7 @@ function ownTools() {
 function imgbarUI() {
   imgbar.hidden = !openImage();
   const on = !viewer.hidden && viewer.classList.contains("hasbar");
-  mediabar.hidden = !on; if (!on) mediabar.replaceChildren();
+  mediabar.hidden = !on; if (!on) { mediabar.replaceChildren(); window.XView?.reset() }
   ownTools();
 }
 new MutationObserver(imgbarUI).observe(viewer, { childList: true, attributes: true, attributeFilter: ["hidden"] });
@@ -1799,10 +1969,19 @@ function bar(kind, toggle, more) {
   const loop = xsButton("loop", "ต่อเนื่อง", "เล่นต่อเนื่อง", () => { auto = !auto; try { localStorage.setItem(AUTO, auto ? "1" : "0") } catch (e) {} mark(); toast(auto ? "เล่นต่อเนื่อง จบรายการสุดท้ายแล้ววนกลับรายการแรก" : "จบแล้วหยุด") });
   const mark = () => { loop.classList.toggle("on", auto); loop.setAttribute("aria-pressed", auto) };
   mark();
-  return el("div", { className: "xsbar xstool", role: "toolbar" }, window.xsTabs(kind), el("div", { className: "xrpane" },
-    xsGroup("เล่น", xsButton("first", "ก่อนหน้า", "ก่อนหน้า", () => goSlide(pi - 1)), toggle ? xsButton("play", "เล่น/พัก", "เล่น / หยุด", toggle) : null, xsButton("last", "ถัดไป", "ถัดไป", () => goSlide(pi + 1))),
-    toggle ? xsGroup("ตัวเลือก", loop) : null,
-    more ? xsGroup("เครื่องมือ", more) : null));
+  const tool = (key, icon, label, title, run) => { const b = xsButton(icon, label, title, run); if (key) b.dataset.mv = key; return b };
+  const video = kind === "วิดีโอ", linked = kind === "ลิงก์เว็บ", m = XView.media;
+  const view = el("div", { className: "xrpane" },
+    xsGroup("ขนาด", tool("fit", "fit", "พอดีจอ", "เห็นภาพครบทั้งหมด", m.fit), tool("top", "top", "ชิดบน", "เหลือที่ด้านล่างไว้เขียน", m.top), tool("fill", "fill", "เต็มกรอบ", "ขยายจนเต็มพื้นที่", m.fill), ...(linked ? [tool("turn", "turn", "แนวนอน", "หมุนดูเต็มจอ แม้ล็อกการหมุนไว้", m.land)] : []), tool("", "full", "เต็มจอ", "ดูเต็มจอ", m.full)),
+    ...(video ? [xsGroup("ภาพ", tool("turn", "turn", "หมุน", "หมุนภาพ 90°", m.turn), tool("flip", "mirror", "กลับด้าน", "กลับซ้ายขวา", m.flip), tool("", "pip", "ภาพในภาพ", "วิดีโอลอยเหนือหน้าอื่น", m.pip))] : []),
+    xsGroup("จอ", tool("dim", "moon", "พื้นมืด", "พื้นหลังมืด", () => XView.dim()), tool("", "full", "โฟกัส", "ซ่อนแถบ เหลือแต่งาน", () => XView.focus())),
+    xsGroup("รายการ", tool("", "view", "บานนำทาง", "รายการข้างจอ", () => XView.pane()), tool("", "manage", "ภาพรวม", "ดูทุกรายการเป็นตาราง", () => XView.grid())));
+  XView.fresh();
+  const main = el("div", { className: "xrpane" },
+    xsGroup("เล่น", xsButton("first", "ก่อนหน้า", "ก่อนหน้า", () => goSlide(pi - 1)), ...(toggle ? [xsButton("play", "เล่น/พัก", "เล่น / หยุด", toggle)] : []), xsButton("last", "ถัดไป", "ถัดไป", () => goSlide(pi + 1))),
+    ...(toggle ? [xsGroup("ตัวเลือก", loop)] : []),
+    ...(more ? [xsGroup("เครื่องมือ", ...[].concat(more))] : []));
+  return el("div", { className: "xsbar xstool", role: "toolbar" }, ...XView.tabs("media", kind, main, view));
 }
 const mount = b => $("#mediabar").replaceChildren(b);
 const edges = () => ["l", "r"].map(side => el("div", { className: "xsedge " + side, title: "ปัดเพื่อเปลี่ยนรายการ" }));
@@ -1846,27 +2025,43 @@ let yt = null;
 const ytSend = (func, args) => yt && yt.node.contentWindow?.postMessage(JSON.stringify(func ? { event: "command", func, args: args || [], id: "xs", channel: "widget" } : { event: "listening", id: "xs", channel: "widget" }), "*");
 addEventListener("message", e => {
   if (!yt || e.source !== yt.node.contentWindow || !here(yt.node)) return;
-  yt.ready = true;
+  yt.ready = true; yt.seen = Date.now();
   let d; try { d = typeof e.data === "string" ? JSON.parse(e.data) : e.data } catch (err) { return }
   const info = d && d.info;
   if (info && typeof info === "object") { if (info.playlist) yt.list = info.playlist; if (info.playlistIndex >= 0) yt.at = info.playlistIndex }
   const state = d?.event === "onStateChange" ? info : info?.playerState;
   if (state === undefined || state === null) return;
+  if (state === 1 || state === 3) yt.went = Date.now();
   if (state !== 0) { yt.state = state; return }
   if (yt.state === 0) return;
   yt.state = 0;
   if (!yt.list || yt.list.length < 2 || yt.at >= yt.list.length - 1) ended(yt.node);
 });
 const appVideo = (view, code) => { try { return view.executeJavaScript(`(()=>{const v=document.querySelector("video");if(!v||document.querySelector(".ad-showing"))return false;${code}})()`).catch(() => false) } catch (e) { return Promise.resolve(false) } };
+/* จอของลิงก์บางครั้งดับเป็นสีดำ (เครื่องคืนหน่วยความจำ กลับจากแอปอื่น หรือถูกห้ามเล่นเอง) โหลดกรอบใหม่ตามรายการปัจจุบัน */
+function linkReload() {
+  const n = deck?.node; if (!n?.matches?.(".xsweb")) return;
+  if (n.tagName === "WEBVIEW") return void n.reload();
+  if (yt?.node === n) yt = { node: n, state: -1 };
+  n.src = n.dataset.src || n.src;
+}
+/* กลับเข้าแอปแล้วตัวเล่นที่เคยตอบได้กลับเงียบ แปลว่าจอตายแล้ว */
+document.addEventListener("visibilitychange", () => {
+  const p = yt; if (document.hidden || !p?.seen || deck?.node !== p.node) return;
+  const asked = Date.now(); ytSend();
+  setTimeout(() => { if (yt === p && p.seen < asked && p.node.isConnected && !document.hidden) linkReload() }, 2500);
+});
 async function links(items) {
   let frameNode = null;
   await startDeck(items.length, async n => {
     const link = items[n].link, url = link.url, u = new URL(url);
     player.pause();
     const open = xsButton("open", "เปิดเว็บ", "เปิดเป็นแท็บเว็บ", () => intoTab(() => go(url)));
-    const done = (node, ratio, toggle, paint) => { mount(bar("ลิงก์เว็บ", toggle, open)); return { node, ratio, file: null, bar: true, extra: edges(), paint } };
+    const again = xsButton("loop", "โหลดใหม่", "โหลดหน้าจอนี้ใหม่", linkReload);
+    const done = (node, ratio, toggle, paint) => { mount(bar("ลิงก์เว็บ", toggle, node === player ? open : [open, again])); return { node, ratio, file: null, bar: true, extra: edges(), paint } };
     if (/\.(mp4|m4v|webm|mov|mp3|m4a|wav|ogg|aac)$/i.test(u.pathname)) { yt = null; const ratio = await ratioOf(url); return done(player, ratio, togglePlayer, async () => playNow()) }
     const parts = ytParts(u), ratio = parts ? 16 / 9 : 0;
+    const source = () => framed(url) + (parts ? "&enablejsapi=1" + (location.protocol.startsWith("http") ? "&origin=" + encodeURIComponent(location.origin) : "") : "");
     if (APP) {
       yt = null;
       const view = el("webview", { className: "xsweb" }); view.setAttribute("partition", "persist:classroom"); view.src = url;
@@ -1876,17 +2071,20 @@ async function links(items) {
     }
     if (parts) {
       const reuse = yt && yt.ready && yt.node === frameNode && frameNode.isConnected && parts.id && !parts.list;
-      if (reuse) { yt = { node: frameNode, state: -1, ready: true }; return done(frameNode, ratio, () => ytSend(yt.state === 1 ? "pauseVideo" : "playVideo"), async () => ytSend("loadVideoById", [parts.id, parts.start])) }
+      if (reuse) { yt = { node: frameNode, state: -1, ready: true }; return done(frameNode, ratio, () => ytSend(yt.state === 1 ? "pauseVideo" : "playVideo"), async () => {
+        frameNode.dataset.src = source(); const p = yt, asked = Date.now(); ytSend("loadVideoById", [parts.id, parts.start]);
+        /* สั่งเล่นแล้วไม่ขยับ จอจะค้างดำ โหลดใหม่ให้เห็นภาพปกและปุ่มเล่น */
+        setTimeout(() => { if (yt === p && !(p.went >= asked) && p.node.isConnected && !document.hidden) linkReload() }, 4000);
+      }) }
     }
     const node = el("iframe", { className: "xsweb", title: link.text });
     node.allow = "autoplay; fullscreen; encrypted-media; picture-in-picture"; node.referrerPolicy = "strict-origin-when-cross-origin";
-    let src = framed(url);
+    const src = source();
     if (parts) {
-      src += "&enablejsapi=1" + (location.protocol.startsWith("http") ? "&origin=" + encodeURIComponent(location.origin) : "");
       yt = { node, state: -1 }; frameNode = node;
       node.onload = () => [0, 500, 1500].forEach(ms => setTimeout(() => { ytSend(); ytSend("addEventListener", ["onStateChange"]) }, ms));
     } else yt = null;
-    node.src = src;
+    node.src = node.dataset.src = src;
     return done(node, ratio, parts ? () => ytSend(yt.state === 1 ? "pauseVideo" : "playVideo") : null);
   }, async (n, b) => { const im = shotImg(items[n].link), box = el("span", { className: "xsth" }, XIcons.icon("globe")); if (im) box.append(im); b.firstChild.replaceWith(box) }, [], items.map(x => x.name));
 }

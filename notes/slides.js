@@ -1911,5 +1911,5 @@ async function merge(items, add) {
   return x;
 }
 
-return { DECKS, TPL_MENU, INSERT_MENU, present: () => go("show"), openTool, upgrade, saveWeb, activityFrom, is: x => Object.hasOwn(DECKS, x?.media), open, close, reload, step, blankPage, ribbon, tab, act, besideItem, shelf, fix, cover, merge, get fid() { return D?.fid || null } };
+return { DECKS, TPL_MENU, INSERT_MENU, present: () => go("show"), at: () => D?.at || 0, goto: i => { if (D) jump(i) }, shots: () => D ? D.deck.pages.map(p => w => fitted(pageNode(p, D.img), w)) : [], openTool, upgrade, saveWeb, activityFrom, is: x => Object.hasOwn(DECKS, x?.media), open, close, reload, step, blankPage, ribbon, tab, act, besideItem, shelf, fix, cover, merge, get fid() { return D?.fid || null } };
 })();
