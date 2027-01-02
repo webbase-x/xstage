@@ -49,7 +49,6 @@ css.textContent = `
 .spanel input[type=range]{width:100%}
 .spanel .spics{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}.spanel .spics button{margin:0;padding:0;aspect-ratio:1;overflow:hidden}.spanel .spics img{width:100%;height:100%;object-fit:cover}
 .sbox.locked{border-style:dashed;border-color:#b45309}
-.sactbox:has(+.sunfold) .lbody{padding-top:54px}
 @media(max-width:520px){#xdeck .xrtabs .xrtab[data-tab=insert]~.lname{display:none}#xdeck .xrtabs .xrtab[data-tab=insert]~input.iname{min-width:150px}}
 .sover{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .sbox{position:absolute;border:2px solid #2563eb;box-sizing:border-box}
@@ -62,8 +61,7 @@ css.textContent = `
 .sbody>.sstage,.sbody>.sactbox,.sbody>.lbody{flex:1;min-width:0}
 .sside{flex:none;width:128px;height:auto;min-height:0;align-self:stretch;display:flex;flex-direction:column;background:var(--card);border-right:1px solid var(--line)}
 @media(max-width:480px){#xdeck .xrpane .xrgrp{padding:0 2px}#xdeck .xrpane .xrrow{gap:0}#xdeck .xrpane .xrbtn{min-width:43px;padding:2px 1px;font-size:11px}}
-.shd{display:flex;align-items:center;gap:8px;padding:8px 8px 0;font-size:.8rem;color:var(--mute)}
-.shd button,.sunfold{flex:none;width:38px;min-width:38px;height:38px;min-height:38px;margin:0;padding:0;justify-content:center;border-radius:12px;font-size:1.1rem;line-height:1}
+.shd{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 8px 0;font-size:.8rem;color:var(--mute)}
 .sstrip{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:8px;overflow-y:auto;overscroll-behavior:contain;padding:8px;-webkit-overflow-scrolling:touch}
 .sitem{position:relative;flex:none}
 .sitem.drag{opacity:.75;outline:2px dashed var(--brand);outline-offset:1px}
@@ -73,8 +71,7 @@ css.textContent = `
 .sstrip button[aria-pressed=true]{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand)}
 .sstrip button>b{position:absolute;left:3px;bottom:3px;min-width:18px;border-radius:6px;background:rgba(23,33,58,.75);color:#fff;font-size:.7rem;line-height:18px;text-align:center}
 .sstrip button.sadd{display:flex;align-items:center;justify-content:center;font-size:1.6rem;color:var(--ink);background:var(--bg);border-style:dashed}
-.sunfold{position:absolute;left:8px;top:8px;z-index:4;box-shadow:0 4px 14px #17213a33}
-:root[data-hand="left"] .sbody{flex-direction:row-reverse}:root[data-hand="left"] .sside{border-right:0;border-left:1px solid var(--line)}:root[data-hand="left"] .sunfold{left:auto;right:8px}:root[data-hand="left"] .shd{flex-direction:row-reverse}:root[data-hand="left"] .shd button,:root[data-hand="left"] .sunfold{transform:scaleX(-1)}
+:root[data-hand="left"] .sbody{flex-direction:row-reverse}:root[data-hand="left"] .sside{border-right:0;border-left:1px solid var(--line)}:root[data-hand="left"] .shd{flex-direction:row-reverse}
 .sstage.flat{display:flex;align-items:stretch;flex-direction:column;padding-top:0}
 .sstage:not(.flat){touch-action:pinch-zoom}
 .sshow.sview{background:var(--bg);align-items:flex-start;padding-top:12px;box-sizing:border-box}.sview .sfit{box-shadow:0 6px 24px rgba(23,33,58,.22)}
@@ -82,7 +79,7 @@ css.textContent = `
 #xdeck .xrtabs .xrtab{cursor:pointer}@media (max-width:520px){#xdeck .xrtabs .lname{display:none}#xdeck .xrtabs .xrtab{flex:none;padding-left:7px;padding-right:7px}#xdeck .xrtabs .xrplay{margin-left:auto;padding:0 10px}#xdeck .xrplay span{display:none}}#xdeck .xrbtn.xcolor svg{border-bottom:4px solid var(--c);box-sizing:content-box;height:19px}
 #xdeck .xrtabs .lname{flex:1;min-width:90px;margin:0 6px 2px;min-height:28px;padding:0 6px;border:0;background:transparent;box-shadow:none;color:#fff;font:inherit;font-size:13px;display:block;text-align:right;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #xdeck .xrtabs input.iname{flex:1;min-width:0;margin:0 6px 2px;min-height:28px}
-#xdeck .xrtabs .xrplay{position:sticky;right:0;flex:none;margin:0 0 3px;min-height:30px;padding:0 12px;border:0;border-radius:6px;background:#fff;color:#17213a;font-size:13px;font-weight:700}
+#xdeck .xrtabs .xrplay{position:sticky;right:0;box-shadow:8px 0 0 var(--navy2,#155e85),-6px 0 0 var(--navy2,#155e85);flex:none;margin:0 0 3px;min-height:30px;padding:0 12px;border:0;border-radius:6px;background:#fff;color:#17213a;font-size:13px;font-weight:700}
 .sstrip .spage{pointer-events:none}
 .sstrip button.sadd{position:sticky;bottom:0;right:0;z-index:3}
 .spanel{position:absolute;left:0;right:0;bottom:0;max-height:min(70%,480px);display:flex;flex-direction:column;background:var(--card);border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgba(23,33,58,.25);z-index:5}
@@ -94,20 +91,36 @@ css.textContent = `
 .sgrid button.sthumb{position:relative;min-height:0;aspect-ratio:16/9;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:#fff}
 .sgrid button.sthumb .spage{pointer-events:none}
 .ssw{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
-.spanel.stall{max-height:92%;height:92%}
+.sbody>.spanel.sdock{position:static;flex:none;width:300px;height:auto;min-height:0;max-height:none;border:0;border-left:1px solid var(--line);border-radius:0;box-shadow:none;z-index:2}
+.sbody>.spanel.sdock>header{border-bottom:1px solid var(--line);padding:4px 6px 4px 12px}.sbody>.spanel.sdock>header b{color:var(--brand)}
+.sbody>.spanel.sdock>div{flex:1;min-height:0;padding:0 10px 14px}
+.sbody>.spanel.sdock>div>.sgrid,.sbody>.spanel.sdock>div>div>.sgrid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;padding-top:8px}
+@media(min-width:1100px){.sbody>.spanel.sdock{width:360px}}
+:root[data-hand="left"] .sbody>.spanel.sdock{border-left:0;border-right:1px solid var(--line)}
+@media(max-width:699px){.sbody.docked{flex-direction:column}:root[data-hand="left"] .sbody.docked{flex-direction:column}.sbody.docked>.sside{display:none}.sbody.docked>:is(.sstage,.sactbox,.lbody){min-height:0}.sbody>.spanel.sdock{width:auto;height:auto;max-height:56%;border:0;border-top:1px solid var(--line)}.sbody>.spanel.sdock.stpane{height:56%}}
 .srow{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;overflow-y:hidden;padding:4px;margin-bottom:6px;scrollbar-width:none;flex:none}
 .srow::-webkit-scrollbar{display:none}
 .srow button{flex:none;margin:0;min-height:40px;padding:0 14px;white-space:nowrap}
 .ssw.srow button{padding:0;min-height:44px}
-@media(min-width:700px) and (min-height:700px){.srow.scats{flex-wrap:wrap}}
-.scats button[aria-pressed=true],.sdecos button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
-.sgrid.stpls{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));padding-top:4px}
-.splain{flex:none}.splain>.primary{width:100%;min-height:44px;margin:0 0 8px;justify-content:center}.spanel .ltypes button[aria-pressed=true]{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand)}
+.stools h4{margin:10px 2px 6px}
+.swords,.sdots{display:flex;flex-wrap:wrap;gap:6px}
+.swords button{margin:0;min-height:34px;padding:0 10px;font-size:.85rem}
+.sdots button{flex:none;margin:0;width:30px;min-width:30px;height:30px;min-height:30px;padding:0;justify-content:center;border-radius:50%;font-size:.8rem}
+.sdots button[aria-pressed=true]{outline:3px solid var(--brand);outline-offset:1px}
+@media(max-width:699px){.sdots{flex-wrap:nowrap;overflow-x:auto;padding:4px;scrollbar-width:none}}
+.swords button[aria-pressed=true],.stools .swide[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+.stools .swide{width:100%;min-height:40px;margin:8px 0 0;justify-content:center}
+.ssel{width:100%;box-sizing:border-box;min-height:40px;margin:8px 0 0;font:inherit;font-size:.9rem}
+.sgal{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;align-content:start;padding-top:10px}
+.sgal>h4,.sgal>.shead,.sgal>.lnote,.sgal>.sgrid{grid-column:1/-1;margin-bottom:0}
+.sgal button.stpl{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;margin:0;padding:0;min-height:0;min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:8px;white-space:normal}
+.sgal button.stpl:hover,.sgal button.stpl[aria-pressed=true]{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand)}
+.spanel.stall{max-height:92%;height:92%}
 .spanel [hidden]{display:none!important}
-.sgrid.stpls button.stpl{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;padding:0;min-height:0;overflow:hidden;border:1px solid var(--line);border-radius:10px}
+.sshot.sgame{display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#eef2ff,#fdf2f8)}.sgame i{font-style:normal;font-size:2.2rem;line-height:1.2}
 .sshot{display:block;width:100%;aspect-ratio:16/9;overflow:hidden;position:relative;background:var(--line)}
 .sshot .sfit{box-shadow:none;border-radius:0}.sshot .spage{pointer-events:none}
-.scap{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;font-size:.85rem;text-align:left;line-height:1.35}
+.scap{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 6px;font-size:.78rem;text-align:left;line-height:1.35}
 .scap b{font-weight:600}.scap i{font-style:normal;opacity:.65;white-space:nowrap}
 .shead{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.shead b{flex:1;min-width:120px}.sgrid .shead button{min-height:44px}
 .ssw button{width:44px;height:44px;min-height:44px;margin:0;padding:0;border-radius:50%;border:2px solid var(--line)}
@@ -443,14 +456,10 @@ function deckBar() {
   const play = btn("▶", () => go("show"), "xrplay"); play.append(el("span", { textContent: "นำเสนอ", style: "margin-left:.3em" })); play.dataset.mode = "show"; play.title = play.ariaLabel = "นำเสนอ";
   return ribbon({ tabs: [], name: title(), side: [play], groups: [] });
 }
-/* แถบภาพย่อด้านซ้าย พับเก็บได้เหมือนแถบเลือกรูป */
+/* แถบภาพย่อด้านซ้าย เปิดปิดจาก มุมมอง ▸ ภาพย่อ */
 function side() {
-  const fold = btn("«", () => { D.fold = true; render() }); fold.title = fold.ariaLabel = "ยุบแถบ"; fold.dataset.act = "fold";
   D.strip = el("div", { className: "sstrip" });
-  return el("aside", { className: "sside" }, el("div", { className: "shd" }, fold, el("span", { textContent: `${D.deck.pages.length} หน้า` })), D.strip);
-}
-function unfold() {
-  const b = btn("»", () => { D.fold = false; render() }, "sunfold"); b.title = b.ariaLabel = "แสดงแถบ"; b.dataset.act = "unfold"; return b;
+  return el("aside", { className: "sside" }, el("div", { className: "shd" }, el("span", { textContent: `${D.deck.pages.length} หน้า` })), D.strip);
 }
 function render() {
   if (!D) return;
@@ -467,16 +476,20 @@ function render() {
   D.stage = el("div", { className: "sstage" });
   const top = deckBar(); D.bar = top.querySelector(".xrpane");
   const body = el("div", { className: "sbody" });
-  if (D.fold) { D.strip = null; body.append(D.stage, unfold()) } else body.append(side(), D.stage);
+  if (D.fold) { D.strip = null; body.append(D.stage) } else body.append(side(), D.stage);
+  /* บานแม่แบบที่เปิดอยู่ ย้ายตามมาพร้อมตำแหน่งที่เลื่อนไว้ */
+  const pane = edit && D.paneEl, scroll = pane ? pane.lastChild.scrollTop : 0;
+  if (pane) { body.classList.add("docked"); body.append(pane) } else D.pane = D.paneEl = null;
   /* หน้าดู: มีลายเส้นหรือเปิดดินสออยู่ จึงวางกระดานทับ */
   if (edit || !p || !(D.writing || inked(p))) xBoard.off();
   D.host.replaceChildren(top, body);
+  if (pane) pane.lastChild.scrollTop = scroll;
   toolbar(); strip();
   if (!p) return chooser();
   if (!edit) return viewPage(p);
   if (p.k === "a") {
     D.stage.className = "sactbox";
-    XLesson.embed(D.stage, p, D.img, D.try ? "play" : "edit", () => { D.undo = D.undo.slice(-60); save(); thumb(D.at) });
+    XLesson.embed(D.stage, p, D.img, D.try && XLesson.playable(p, D.img) ? "play" : "edit", () => { D.undo = D.undo.slice(-60); save(); thumb(D.at) });
     return;
   }
   D.stage.classList.toggle("zoomed", D.zoom > 1);
@@ -531,7 +544,9 @@ function overlay(guides = []) {
 }
 function select(id) {
   if (D.sel === id) return;
-  endEdit(); D.sel = id; toolbar(); overlay(); closePanel();
+  endEdit(); D.sel = id; toolbar(); overlay();
+  /* บานข้างเวทีไม่ปิดเองบนจอกว้าง สไลด์จะได้ไม่ขยับหนีระหว่างแตะสองครั้ง */
+  if (matchMedia("(max-width:699px)").matches) closePanel(); else D.host.querySelector(".spanel:not(.sdock)")?.remove();
 }
 
 /* ---------- ลาก ย่อขยาย หมุน ---------- */
@@ -636,7 +651,7 @@ function toolbar() {
   if (key !== D.ctx) { D.ctx = key; if (ctx) { if (!(D.writing || e && D.tab === "anim")) D.tab = ctx[0] } else if (D.tab === "format" || D.tab === "act") D.tab = "home" }
   const head = bar.previousElementSibling, scrolled = head.scrollLeft, panes = bar.scrollLeft, was = bar.dataset.pane;
   head.querySelectorAll("[data-tab]").forEach(b => b.remove());
-  head.prepend(...(ctx ? [...TABS, ctx] : TABS).map(([id, label]) => { const b = tab(label, D.tab === id, () => { D.tab = id; toolbar(); if (id === "tpl") openTool("game") }); b.dataset.tab = id; return b }));
+  head.prepend(...(ctx ? [...TABS, ctx] : TABS).map(([id, label]) => { const b = tab(label, D.tab === id, () => { closePanel(); D.tab = id; toolbar(); if (id === "tpl") openTool("game") }); b.dataset.tab = id; return b }));
   head.scrollLeft = scrolled;
   requestAnimationFrame(() => {
     const now = head.querySelector(".xrtab.on"), end = head.querySelector(".xrplay");
@@ -663,7 +678,7 @@ function toolbar() {
       xsGroup("แก้ไข", any("search", "ค้นหา", "find", findDialog, "ค้นหาและแทนที่"), page_("level", "ชิ้นในหน้า", "selpane", selectPane, "รายการชิ้นในหน้า")),
       xsGroup("เลื่อนดู", prev, next));
   } else if (D.tab === "tpl") {
-    groups.push(xsGroup("สำเร็จรูป", ...TPL_MENU.map(([id, icon, text, label]) => any(icon, text, id === "game" ? "activity" : id === "web" ? "web" : id === "pages" ? "tpl" : "sets", () => openTool(id), label))));
+    groups.push(xsGroup("สำเร็จรูป", ...TPL_MENU.map(([id, icon, text, label]) => on(any(icon, text, id === "game" ? "activity" : id === "web" ? "web" : id === "pages" ? "tpl" : "sets", () => { if (D.pane === id) { closePanel(); toolbar() } else openTool(id) }, label), D.pane === id))));
   } else if (D.tab === "insert") {
     const add_ = ([id, icon, text, s]) => any(icon, text, s, () => openTool(id), id === "buttons" ? "ปุ่มกดและลิงก์ระหว่างหน้า" : text);
     groups.push(xsGroup("ข้อความ", add_(INSERT_MENU[0]), page_("sliders", "ท้ายกระดาษ", "footer", footerDialog, "ท้ายกระดาษ เลขหน้า และวันที่"), page_("keep", "สัญลักษณ์", "symbol", symbolPanel)),
@@ -788,14 +803,20 @@ function duplicate() { const e = selected(); if (e) add({ ...e, id: uid(), x: e.
 function remove() { const e = selected(); if (e?.lock) return toast("ปลดล็อกก่อนจึงลบได้"); if (e) change(() => { page().els = page().els.filter(q => q !== e); D.sel = null }) }
 
 /* ---------- แผงตัวเลือก ---------- */
-function closePanel() { D?.host.querySelector(".spanel")?.remove() }
+function closePanel(keepPane) {
+  if (!D) return;
+  for (const node of D.host.querySelectorAll(".spanel")) if (!(keepPane && node === D.paneEl)) node.remove();
+  if (!keepPane) { D.pane = D.paneEl = null; D.host.querySelector(".sbody")?.classList.remove("docked") }
+}
 function panel(title, ...kids) {
   closePanel(); wdropClose(); endEdit();
   const x = btn("✕", closePanel); x.title = x.ariaLabel = "ปิด"; x.dataset.s = "close";
   const box = el("div", { className: "spanel", role: "dialog" }, el("header", {}, el("b", { textContent: title }), x), el("div", {}, ...kids));
   box.setAttribute("aria-label", title); box.onpointerdown = e => e.stopPropagation();
-  /* ลอยเหนือแถบหน้าและเวที */
-  D.host.append(box); return box;
+  /* หน้าทำงาน: บานหน้าต่างข้างเวทีแบบเดียวกันทุกเครื่องมือ หน้าอื่นลอยเหนือเวที */
+  const body = D.mode === "edit" && D.host.querySelector(".sbody");
+  if (body) { box.classList.add("sdock"); body.classList.add("docked"); body.append(box) } else D.host.append(box);
+  return box;
 }
 function swatches(current, choose, none) {
   const row = el("div", { className: "ssw" });
@@ -833,7 +854,7 @@ function openTool(id) {
   if (!D) return;
   endEdit();
   if (D.mode !== "edit") { D.editId = page()?.id; D.writing = false; D.mode = "edit"; render() }
-  const box = ({ game: () => templatePanel(false, "list"), tpl: () => templatePanel(false, "list"), web: () => templatePanel(false, "web"), pages: () => templatePanel(false, "pages"), sets: () => templatePanel(false, "style"), words: wordsPanel, shape: shapePanel, buttons: buttonsPanel, photo: photoPanel, back: () => { onDesign(); bgPanel() } })[id]?.() || D.host.querySelector(".spanel");
+  const box = ({ game: () => templatePanel(false, "list"), tpl: () => templatePanel(false, "list"), web: () => templatePanel(false, "web"), pages: () => templatePanel(false, "pages"), sets: () => templatePanel(false, "sets"), words: wordsPanel, shape: shapePanel, buttons: buttonsPanel, photo: photoPanel, back: () => { onDesign(); bgPanel() } })[id]?.() || D.host.querySelector(".spanel");
   box?.classList.add("sdrawer");
   return box;
 }
@@ -945,10 +966,10 @@ const untouched = p => p && p.k === "d" && p.els.every(e => e.t === "shape" || e
 let tplTheme = -1, tplDeco = "", tplCat = "";
 const MAX = 80;
 /* ใส่หน้าจากแม่แบบ: หน้าที่ยังเป็นโครงเปล่าถูกแทน ไม่อย่างนั้นแทรกต่อจากหน้าปัจจุบัน */
-function useTemplate(pages, asNew) {
+function useTemplate(pages, asNew, keep) {
   const replace = !asNew && untouched(page());
   if (D.deck.pages.length + pages.length - (replace ? 1 : 0) > MAX) return walert("เพิ่มได้ไม่เกิน 80 หน้า");
-  closePanel();
+  if (!keep || matchMedia("(max-width:699px)").matches) closePanel();
   change(() => {
     const made = pages.map(p => ({ id: uid(), k: "d", ...p }));
     if (replace) { made[0].id = page().id; D.deck.pages.splice(D.at, 1, ...made) }
@@ -956,76 +977,100 @@ function useTemplate(pages, asNew) {
     D.sel = null; D.try = false;
   });
 }
-/* คลังแม่แบบเดียว: รายการเกมและกิจกรรม เว็บไซต์ หน้าเดี่ยว และชุดสไลด์ */
+/* คลังแม่แบบเป็นบานหน้าต่างข้างเวที: ริบบอนเลือกหมวดหลัก บานแสดงภาพตัวอย่าง หน้าที่กำลังทำยังเห็นอยู่ */
+const PANE_OF = { list: "game", web: "web", pages: "pages" };
+const PANE_NAME = { game: "เกมและกิจกรรม", web: "เว็บไซต์", pages: "หน้าเดี่ยว", sets: "ชุดสไลด์" };
+let setCat = "style";
 function templatePanel(asNew, cat) {
   asNew = asNew === true;
   const X = XTemplates;
+  if (cat === "sets") cat = setCat;
   if (cat) tplCat = cat; if (!tplCat) tplCat = "list";
+  const kind = PANE_OF[tplCat] || "sets";
+  if (kind === "sets") setCat = tplCat;
   const pick = (row, b) => { for (const c of row.children) c.setAttribute("aria-pressed", c === b) };
   const chip = (row, label, on, go) => { const b = btn(label, () => { go(); pick(row, b) }); b.setAttribute("aria-pressed", on); row.append(b); return b };
-  const cats = el("div", { className: "srow scats" }), colors = el("div", { className: "ssw srow" }), decos = el("div", { className: "srow sdecos" }), grid = el("div", { className: "sgrid stpls" });
+  const tools = el("div", { className: "stools" }), grid = el("div", { className: "sgal" });
   const colorsOf = set => tplTheme >= 0 ? THEMES[tplTheme] : set ? THEMES[set.theme] : THEMES[0];
   const shots = [];
   /* วาดตัวอย่างเฉพาะใบที่เลื่อนมาเห็น รายการยาวจะไม่หน่วง */
   const seen = new IntersectionObserver(list => { for (const v of list) if (v.isIntersecting && v.target.clientWidth) { seen.unobserve(v.target); v.target.replaceChildren(fitted(pageNode(v.target.make(), {}, true), v.target.clientWidth)) } }, { rootMargin: "200px" });
   const thumbBox = make => { const box = el("span", { className: "sshot" }); box.make = make; shots.push(box); return box };
-  const card = (make, label, note) => {
-    const b = el("button", { type: "button", className: "stpl" }, thumbBox(make), el("span", { className: "scap" }, el("b", { textContent: label }), ...(note ? [el("i", { textContent: note })] : [])));
+  const cardOf = (shot, label, note) => {
+    const b = el("button", { type: "button", className: "stpl" }, shot, el("span", { className: "scap" }, el("b", { textContent: label }), ...(note ? [el("i", { textContent: note })] : [])));
     b.title = b.ariaLabel = label; return b;
   };
+  const card = (make, label, note) => cardOf(thumbBox(make), label, note);
   const show = () => { seen.disconnect(); for (const box of shots) seen.observe(box) };
-  const tile = (id, icon, name, tip, run) => { const b = el("button", { type: "button", onclick: run }, el("i", { textContent: icon }), el("b", { textContent: name }), ...(tip ? [el("small", { textContent: tip })] : [])); b.dataset.start = id; return b };
-  const go = key => { tplCat = key; opened = null; for (const c of cats.children) c.setAttribute("aria-pressed", c.dataset.cat === key); draw(); grid.parentNode?.scrollTo(0, 0) };
-  /* เลือกทีละอย่าง หรือ "ชุดคละ" เลือกหลายเกมแล้วเพิ่มพร้อมกัน */
+  const select = (label, options, value, data, go) => {
+    const node = el("select", { className: "ssel" }, ...options.map(([v, text]) => { const o = el("option", { value: v, textContent: text }); o.dataset[data] = v || "auto"; return o }));
+    node.value = value; node.setAttribute("aria-label", label); node.onchange = () => go(node.value); return node;
+  };
+  /* เลือกทีละอย่าง หรือเลือกหลายเกมแล้วเพิ่มพร้อมกัน */
   let mixed = null;
-  const list = () => {
-    const words = el("div", { className: "srow" });
+  const games = () => {
+    const words = el("div", { className: "swords" });
     for (const [key, name] of [["", "ใส่คำเอง"], ...Object.entries(X.WORDS).map(([k, v]) => [k, v.name])]) chip(words, name, wordSet === key, () => { wordSet = key }).dataset.words = key || "own";
+    const many = btn("เลือกหลายเกม", () => { mixed = mixed ? null : new Set(); draw() }, "swide"); many.dataset.start = "mixed"; many.setAttribute("aria-pressed", !!mixed);
     const done = btn("", () => {
       if (!mixed.size) return;
       const made = [...mixed].map(id => game(id, wordSet));
       if (D.deck.pages.length + made.length > MAX) return walert("เพิ่มได้ไม่เกิน 80 หน้า");
       closePanel(); change(() => { const i = D.deck.pages.length ? D.at + 1 : 0; D.deck.pages.splice(i, 0, ...made); D.at = i; D.sel = null; D.try = false });
-    }, "primary"); done.dataset.put = "mixed";
+    }, "primary swide"); done.dataset.put = "mixed";
     const count = () => { done.textContent = "เพิ่มที่เลือก " + mixed.size + " เกม"; done.disabled = !mixed.size };
-    const games = el("div", { className: "ltypes" }, ...Object.entries(XLesson.types).map(([id, t]) => {
-      const b = tile(id, t.icon, t.name, t.tip, () => {
+    const cards = Object.entries(XLesson.types).map(([id, t]) => {
+      const b = cardOf(el("span", { className: "sshot sgame" }, el("i", { textContent: t.icon })), t.name);
+      b.title = t.tip; b.dataset.activity = id; if (mixed) b.setAttribute("aria-pressed", mixed.has(id));
+      b.onclick = () => {
         if (mixed) { if (!mixed.delete(id)) mixed.add(id); b.setAttribute("aria-pressed", mixed.has(id)); return count() }
         closePanel(); const q = game(id, wordSet); insert(q); if (wordSet) { D.try = true; render() }
-      });
-      delete b.dataset.start; b.dataset.activity = id; if (mixed) b.setAttribute("aria-pressed", mixed.has(id)); return b;
-    }));
-    const starts = el("div", { className: "ltypes" },
-      tile("slides", DECKS.slides.icon, DECKS.slides.name, DECKS.slides.tip, () => go("pages")),
-      tile("web", "🌐", "เว็บไซต์", "เว็บสำเร็จรูป เมนู ปุ่ม และบล็อกหน้าเว็บ", () => go("web")),
-      tile("mixed", DECKS.mixed.icon, DECKS.mixed.name, "เลือกหลายเกมแล้วเพิ่มพร้อมกัน", () => { mixed = mixed ? null : new Set(); draw() }));
-    starts.lastChild.setAttribute("aria-pressed", !!mixed);
+      };
+      return b;
+    });
     if (mixed) count();
-    grid.replaceChildren(el("h4", { textContent: "เริ่มจาก" }), starts, el("h4", { textContent: "เกมและกิจกรรมสำเร็จรูป" }), words, ...(mixed ? [done] : []), games, ...madeList());
+    tools.replaceChildren(el("h4", { textContent: "ชุดคำศัพท์" }), words, many, ...(mixed ? [done] : []));
+    grid.replaceChildren(...cards, ...madeList());
   };
   const web = () => {
-    const sites = el("div", { className: "sgrid" }, ...X.SITES.map(v => sheetButton("site-" + v.key, v.icon + " " + v.name, () => useSite(v.key))));
-    const blocks = el("div", { className: "sgrid stpls" }, ...Object.entries(X.BLOCKS).map(([key, v]) => {
+    const sites = X.SITES.map(v => {
+      const b = card(() => X.site(v.key, uid)[0], v.name); b.dataset.put = "site-" + v.key;
+      b.onclick = () => { closePanel(); useSite(v.key) }; return b;
+    });
+    const blocks = Object.entries(X.BLOCKS).map(([key, v]) => {
       const b = card(() => ({ k: "d", ...X.block(key, colorsNow()) }), v.name);
-      b.onclick = () => useTemplate([X.block(key, colorsNow())], asNew); b.dataset.block = key; return b;
-    }));
-    const nav = btn("🔗 สร้างเมนูเชื่อมทุกหน้า", () => { closePanel(); makeMenu() }); nav.dataset.put = "menu";
-    grid.replaceChildren(el("h4", { textContent: "เว็บไซต์สำเร็จรูปทั้งชุด" }), sites, el("h4", { textContent: "บล็อกหน้าเว็บ" }), blocks, el("h4", { textContent: "เมนูนำทาง" }), nav);
+      b.onclick = () => useTemplate([X.block(key, colorsNow())], asNew, true); b.dataset.block = key; return b;
+    });
+    const nav = btn("🔗 สร้างเมนูเชื่อมทุกหน้า", () => { closePanel(); makeMenu() }, "swide"); nav.dataset.put = "menu";
+    tools.replaceChildren(nav);
+    grid.replaceChildren(el("h4", { textContent: "เว็บไซต์สำเร็จรูปทั้งชุด" }), ...sites, el("h4", { textContent: "บล็อกหน้าเว็บ" }), ...blocks);
+  };
+  /* สีและลายของแม่แบบ ใช้ร่วมกันทั้งหน้าเดี่ยวและชุดสไลด์ */
+  const styling = redraw => {
+    const colors = el("div", { className: "sdots" });
+    const auto = chip(colors, "A", tplTheme < 0, () => { tplTheme = -1; redraw() }); auto.title = auto.ariaLabel = "สีตามแม่แบบ"; auto.dataset.theme = "auto";
+    X.THEMES.forEach(({ name, colors: [bg, , ac] }, i) => { const b = chip(colors, "", i === tplTheme, () => { tplTheme = i; redraw() }); b.style.background = `linear-gradient(135deg,${bg} 50%,${ac} 50%)`; b.title = b.ariaLabel = name; b.dataset.theme = i });
+    const decos = select("ลายประกอบ", [["", "ลายตามแม่แบบ"], ...Object.entries(X.DECOS).map(([k, d]) => [k, d.name])], tplDeco, "deco", v => { tplDeco = v; redraw() });
+    return [el("h4", { textContent: "ชุดสี" }), colors, decos];
   };
   const draw = () => {
     shots.length = 0;
-    const plain = tplCat === "list" || tplCat === "web";
-    colors.hidden = tplCat === "list"; decos.hidden = plain; grid.className = plain ? "splain" : "sgrid stpls";
-    if (tplCat === "list") list();
-    else if (tplCat === "web") web();
-    else if (tplCat === "pages") grid.replaceChildren(...Object.entries(X.LAYOUTS).map(([id, L]) => {
-      const make = () => newPage(id, colorsOf(), tplDeco), b = card(make, L.name);
-      b.onclick = () => useTemplate([X.page(id, colorsOf(), tplDeco)], asNew); b.dataset.tpl = id; return b;
-    }));
-    else grid.replaceChildren(...X.SETS.filter(s => s.cat === tplCat).map(set => {
-      const make = () => X.pagesOf({ ...set, pages: set.pages.slice(0, 1) }, colorsOf(set), tplDeco)[0];
-      const b = card(make, set.name, set.pages.length + " หน้า"); b.onclick = () => open(set); b.dataset.set = set.key; return b;
-    }));
+    if (kind === "game") games();
+    else if (kind === "web") web();
+    else if (kind === "pages") {
+      tools.replaceChildren(...styling(draw));
+      grid.replaceChildren(...Object.entries(X.LAYOUTS).map(([id, L]) => {
+        const b = card(() => newPage(id, colorsOf(), tplDeco), L.name);
+        b.onclick = () => useTemplate([X.page(id, colorsOf(), tplDeco)], asNew, true); b.dataset.tpl = id; return b;
+      }));
+    } else {
+      const cats = select("หมวดชุดสไลด์", Object.entries(X.CATS).filter(([k]) => k !== "pages"), tplCat, "cat", v => { tplCat = setCat = v; opened = null; draw(); grid.parentNode?.scrollTo(0, 0) });
+      tools.replaceChildren(cats, ...styling(() => opened ? open(opened) : draw()));
+      grid.replaceChildren(...X.SETS.filter(s => s.cat === tplCat).map(set => {
+        const make = () => X.pagesOf({ ...set, pages: set.pages.slice(0, 1) }, colorsOf(set), tplDeco)[0];
+        const b = card(make, set.name, set.pages.length + " หน้า"); b.onclick = () => open(set); b.dataset.set = set.key; return b;
+      }));
+    }
     show();
   };
   /* เปิดดูทุกหน้าของชุด: ใช้ทั้งชุด หรือแตะเอาเฉพาะหน้า */
@@ -1035,19 +1080,14 @@ function templatePanel(asNew, cat) {
     const all = btn("✓ ใช้ทั้งชุด", () => useTemplate(pages(), asNew), "primary"); all.dataset.use = "all";
     const back = btn("‹ กลับ", () => { opened = null; draw() }); back.dataset.use = "back";
     grid.replaceChildren(el("div", { className: "shead" }, back, el("b", { textContent: set.name }), all),
-      ...made.map((p, i) => { const b = card(() => p, "หน้า " + (i + 1)); b.onclick = () => useTemplate([pages()[i]], true); b.dataset.one = i; return b }));
+      ...made.map((p, i) => { const b = card(() => p, "หน้า " + (i + 1)); b.onclick = () => useTemplate([pages()[i]], true, true); b.dataset.one = i; return b }));
     opened = set; show(); grid.parentNode?.scrollTo(0, 0);
   };
   let opened = null;
-  const redraw = () => opened ? open(opened) : draw();
-  for (const [key, label] of [["list", "เกมและกิจกรรม"], ["web", "เว็บไซต์"], ...Object.entries(X.CATS)]) chip(cats, label, key === tplCat, () => { tplCat = key; opened = null; draw() }).dataset.cat = key;
-  const auto = chip(colors, "A", tplTheme < 0, () => { tplTheme = -1; redraw() }); auto.title = auto.ariaLabel = "สีตามแม่แบบ"; auto.dataset.theme = "auto";
-  X.THEMES.forEach(({ name, colors: [bg, , ac] }, i) => { const b = chip(colors, "", i === tplTheme, () => { tplTheme = i; redraw() }); b.style.background = `linear-gradient(135deg,${bg} 50%,${ac} 50%)`; b.title = b.ariaLabel = name; b.dataset.theme = i });
-  chip(decos, "ลายตามแม่แบบ", !tplDeco, () => { tplDeco = ""; redraw() }).dataset.deco = "auto";
-  for (const [key, d] of Object.entries(X.DECOS)) chip(decos, d.name, key === tplDeco, () => { tplDeco = key; redraw() }).dataset.deco = key;
-  const box = panel(asNew ? "เพิ่มหน้าจากแม่แบบ" : "แม่แบบ", cats, colors, decos, grid); box.classList.add("stall");
-  draw();
-  requestAnimationFrame(() => cats.querySelector("[aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" }));
+  const box = panel(PANE_NAME[kind], tools, grid); box.classList.add("stpane");
+  box.querySelector("[data-s=close]").onclick = () => { closePanel(); toolbar() };
+  D.pane = kind; D.paneEl = box; D.tab = "tpl";
+  toolbar(); draw();
   return box;
 }
 
@@ -1084,7 +1124,7 @@ function strip() {
   const items = D.deck.pages.map((p, i) => {
     const b = btn("", () => {
       if (D.at === i) return D.mode === "edit" ? pageMenu(b) : undefined;
-      endEdit(); closePanel(); D.at = i; D.sel = null; D.try = false; render();
+      endEdit(); closePanel(true); D.at = i; D.sel = null; D.try = false; render();
     });
     b.setAttribute("aria-pressed", i === D.at); b.setAttribute("aria-label", "หน้า " + (i + 1)); b.dataset.page = i; fill(b, p, i);
     const item = el("div", { className: "sitem" + (p.hide ? " off" : "") }, b); item.dataset.id = p.id;
@@ -1548,7 +1588,7 @@ function sorterPanel() {
     requestAnimationFrame(() => { if (shot.clientWidth) shot.replaceChildren(fitted(pageNode(p, D.img), shot.clientWidth)) });
     return b;
   }));
-  panel("เรียงหน้า", grid).classList.add("stall");
+  const box = panel("เรียงหน้า", grid); box.classList.add("stall"); box.classList.remove("sdock"); box.parentNode.classList.remove("docked"); D.host.append(box);
 }
 function outlinePanel() {
   panel("โครงร่าง", el("div", { className: "slist" }, ...D.deck.pages.map((p, i) => {

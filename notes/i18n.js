@@ -3588,7 +3588,11 @@
     ["ช่องต้นทาง: {} ช่อง","Source cells: {}"],
     ["ช่องที่ใช้ค่านี้: {} ช่อง","Cells that use this value: {}"],
     ["คอลัมน์ {}","Column {}"],
-    ["คอลัมน์ {} · {}","Column {} · {}"]
+    ["คอลัมน์ {} · {}","Column {} · {}"],
+    ["ชุดคำศัพท์","Word set"],
+    ["ลายประกอบ","Decoration"],
+    ["ชุดสี","Colour set"],
+    ["หมวดชุดสไลด์","Slide set category"]
   ];
   const TH = /[\u0E01-\u0E3A\u0E40-\u0E5B]/, norm = s => s.replace(/\s+/g, " ").trim();
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
